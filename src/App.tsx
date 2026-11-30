@@ -27,6 +27,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
+import { PriceSuggest, PriceDbPanel, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -222,6 +223,7 @@ function Editor(props: {
             <NumberField label="المرحلة" value={item.stage} onChange={(stage) => props.onStage(Math.max(1, Math.round(stage)))} hint="1 = أول بند" />
             <NumberField label="مدة يدوية" value={item.manual} onChange={(manual) => set({ manual })} hint="0 = تلقائي"  max={3650} />
             <NumberField label="سعر الوحدة (ج.م)" value={item.rate || 0} onChange={(rate) => set({ rate: Math.max(0, rate) })} hint="للتكلفة والتدفق النقدي"  suggest={() => suggestRate(item)} />
+            <PriceSuggest item={item} onApply={(rate, src) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : 'تقدير (ذكاء اصطناعي أو قواعد هندسية)'}.</div>
@@ -303,6 +305,7 @@ export function App() {
     const [loaded, setLoaded] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
     const [itemQ, setItemQ] = useState('');
+    const [dbOffer, setDbOffer] = useState<{ name: string; unit: string; rate: number }[] | null>(null);
     const [schedQ, setSchedQ] = useState('');
     const [colsOpen, setColsOpen] = useState(false);
     const [itemCols, setItemCols] = useState<string[]>(() => { try { const raw = localStorage.getItem('boq-item-cols'); const v = raw ? JSON.parse(raw) : null; return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : DEFAULT_COLS; } catch (e) { return DEFAULT_COLS; } });
@@ -316,6 +319,7 @@ export function App() {
     const [importNote, setImportNote] = useState('');
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
     const [mapFileName, setMapFileName] = useState('');
+    const [mapGuessed, setMapGuessed] = useState(false);
     const [pendingImport, setPendingImport] = useState<{ lines: string[]; lead: string; fileName: string } | null>(null);
     const [exportNote, setExportNote] = useState('');
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
@@ -896,6 +900,9 @@ export function App() {
         }
         const baseProj = base || project;
         parsed.items = uniqueCodes(baseProj.items, applyLib(parsed.items, prodLibRef.current));
+        parsed.items.forEach((it) => { if (it.rateSrc === 'file' && it.rate) it.fileRate = it.rate; });
+        const priced = parsed.items.filter((it) => it.rate && it.rate > 0).map((it) => ({ name: it.name, unit: it.unit, rate: it.rate as number }));
+        if (priced.length) setDbOffer(priced);
         const next = autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) });
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
@@ -1001,7 +1008,7 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
-            if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
+            if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `, file.name);
         } catch (error) {
             setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');
@@ -1442,6 +1449,7 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
             {importNote ? <p className="boq-note">{importNote}</p> : null}
+            {dbOffer ? <div className="boq-note boq-dboffer" role="status"><span>الملف فيه {dbOffer.length} بند مسعّر. تضيف أسعاره لقاعدة بيانات الأسعار (محفوظة في المتصفح ده بس) عشان تتقترح في مشاريع تانية؟</span><button type="button" className="boq-btn is-primary" onClick={() => { const r = mergeIntoDb(loadDb(), dbOffer, todayISO()); saveDb(r.list); setDbOffer(null); setImportNote(`اتضاف ${r.added} بند جديد وتحدّث ${r.updated} في قاعدة الأسعار.`); }}>أضف للقاعدة</button><button type="button" className="boq-btn" onClick={() => setDbOffer(null)}>لا، شكراً</button></div> : null}
             {aiBusy && aiProg ? <div className="boq-prog"><div className="boq-prog-bar"><i style={{ width: `${Math.round((aiProg.done / aiProg.total) * 100)}%` }} /></div>
                 <span>الذكاء الاصطناعي بيقدّر الدفعة {Math.min(aiProg.done + 1, aiProg.total)} من {aiProg.total}. تقدير القواعد ظاهر قدامك لحد ما يخلص.</span>
                 <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
@@ -1582,6 +1590,7 @@ export function App() {
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
                 {priceNote ? <p className="boq-note">{priceNote}</p> : null}
+                <PriceDbPanel />
                 <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: تقدير الذكاء الاصطناعي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
                 {(() => {
                     const dbl = schedule.items.filter((c) => c.inclRebar && c.rate && kindOf(c.name) === 'concrete' && schedule.items.some((r) => kindOf(r.name) === 'rebar' && elementOf(r.name) === elementOf(c.name) && r.rate));
@@ -1794,7 +1803,7 @@ export function App() {
             {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i>{entry.icon}</i><span>{entry.label}</span></button>)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}</div> : null}
-        {mapSheets && <ImportMapDialog sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
+        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
             const dup = pendingImport.lines.filter((l) => { const f = l.split('\t'); return names.has(`${f[0]}|${Number(f[1])}`); }).length;

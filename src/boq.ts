@@ -21,7 +21,8 @@ export interface Item {
     pin: number;
     preds: Pred[];
     rate?: number;
-    rateSrc?: 'ai' | 'file';
+    rateSrc?: 'ai' | 'file' | 'db';
+    fileRate?: number;
     prodSrc?: 'lib' | 'user' | 'est';
     progress?: number;
     workers?: number;

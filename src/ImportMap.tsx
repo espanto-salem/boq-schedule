@@ -12,7 +12,7 @@ const FIELDS: { key: keyof ColMap; label: string; need?: boolean }[] = [
 ];
 const letter = (n: number) => { let s = ''; let x = n + 1; while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); } return s; };
 
-export function ImportMapDialog({ sheets, onImport, onClose }: { sheets: SheetData[]; onImport: (lines: string[], note: string) => void; onClose: () => void }) {
+export function ImportMapDialog({ sheets, onImport, onClose, guessed }: { guessed?: boolean; sheets: SheetData[]; onImport: (lines: string[], note: string) => void; onClose: () => void }) {
     // أول شيت فيه خطة وبنود، وإلا أول شيت فيه صفوف كتير
     const firstGood = useMemo(() => {
         const at = sheets.findIndex((s) => { const p = detectPlan(s.rows); return p && extractItems(s, p).count > 0; });
@@ -37,7 +37,7 @@ export function ImportMapDialog({ sheets, onImport, onClose }: { sheets: SheetDa
         <div className="boq-modal-back" onClick={onClose}>
             <div className="boq-modal boq-map" role="dialog" aria-label="اختيار أعمدة الملف" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>اختار أعمدة الملف</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={onClose}>×</button></div>
-                <p className="boq-map-help">معرفتش أحدد أعمدة البنود في الملف تلقائياً. اختار الشيت وصف العناوين وعمود كل حاجة، وهتشوف معاينة البنود قبل الاستيراد.</p>
+                <p className="boq-map-help">{guessed ? 'اتأكد من الأعمدة قبل الاستيراد: الأعمدة اتخمّنت تلقائياً من محتوى الملف، وغيّر أي عمود شايفه غلط. ' : 'معرفتش أحدد أعمدة البنود في الملف تلقائياً. '}اختار الشيت وصف العناوين وعمود كل حاجة، وهتشوف معاينة البنود قبل الاستيراد.</p>
                 <div className="boq-map-grid">
                     <label className="boq-map-f">الشيت
                         <select value={sheetAt} onChange={(e) => pickSheet(Number(e.target.value))}>
