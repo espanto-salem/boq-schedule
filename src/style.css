@@ -908,3 +908,9 @@ html[data-boq-theme="dark"] select,
 html[data-boq-theme="dark"] textarea { background: var(--ds-raised); color: var(--ds-ink); border-color: var(--ds-line); }
 html[data-boq-theme="dark"] input::placeholder,
 html[data-boq-theme="dark"] textarea::placeholder { color: var(--ds-ink-4); }
+
+/* ---- wider gantt name column on big screens (was clipping long item names) ---- */
+@media (min-width: 1100px) {
+    .boq-gantt { --boq-name: 320px; }
+    .boq-gname { font-size: 13px; }
+}
