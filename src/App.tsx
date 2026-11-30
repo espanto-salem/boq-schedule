@@ -25,6 +25,7 @@ import { Gantt } from './Gantt';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
+import { LinkPanel } from './LinkPanel';
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -1232,6 +1233,7 @@ export function App() {
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                 />
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} />}
+            {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
         </section>}
 
