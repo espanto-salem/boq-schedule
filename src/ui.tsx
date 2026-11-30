@@ -86,3 +86,62 @@ export function DNum({ value, onCommit, blankZero, ...rest }: { value: number; o
         {msg ? <small className="boq-fix" role="alert">{msg}</small> : null}
     </>;
 }
+
+/** مقبض سحب لتوسيع/تضييق عمود الاسم في الجداول. السحب بيقيس عرض الخلية الحقيقي، والدبل كليك بيرجّع العمود تلقائي. */
+export function ColDrag({ onDrag, label }: { onDrag: (width: number) => void; label: string }) {
+    const start = useRef<{ x: number; w: number } | null>(null);
+    return <span
+        className="boq-coldrag"
+        role="separator"
+        aria-label={label}
+        title="اسحب لتوسيع أو تضييق العمود، ودبل كليك يرجّعه تلقائي"
+        onPointerDown={(event) => {
+            event.preventDefault();
+            const cell = event.currentTarget.parentElement;
+            const w = cell ? Math.round(cell.getBoundingClientRect().width) : 240;
+            start.current = { x: event.clientX, w };
+            try { event.currentTarget.setPointerCapture(event.pointerId); } catch (e) { void e; }
+        }}
+        onPointerMove={(event) => {
+            if (!start.current) return;
+            const next = Math.max(120, Math.min(900, start.current.w - (event.clientX - start.current.x)));
+            onDrag(next);
+        }}
+        onPointerUp={() => { start.current = null; }}
+        onPointerCancel={() => { start.current = null; }}
+        onDoubleClick={() => onDrag(0)}
+    />;
+}
+
+/** اختيار بند بالبحث بالاسم أو الكود — بدل تقليب قائمة طويلة */
+export function ItemPick({ items, value, onChange, label, placeholder }: {
+    items: { id: string; code: string; name: string; sec?: string }[];
+    value: string;
+    onChange: (id: string) => void;
+    label: string;
+    placeholder?: string;
+}) {
+    const [q, setQ] = useState('');
+    const [open, setOpen] = useState(false);
+    const chosen = items.find((it) => it.id === value) || items[0];
+    const needle = q.trim();
+    const list = (needle ? items.filter((it) => it.name.includes(needle) || it.code.includes(needle) || (it.sec || '').includes(needle)) : items).slice(0, 40);
+    const total = needle ? items.filter((it) => it.name.includes(needle) || it.code.includes(needle) || (it.sec || '').includes(needle)).length : items.length;
+    return <div className="boq-pick">
+        <span className="boq-pick-label">{label}</span>
+        <button type="button" className="boq-pick-cur" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <b>{chosen ? `${chosen.code ? `${chosen.code} · ` : ''}${chosen.name}` : 'اختار بند'}</b>
+            <em>{open ? 'اقفل' : 'غيّر'}</em>
+        </button>
+        {open ? <div className="boq-pick-panel">
+            <input className="boq-input" autoFocus value={q} onChange={(event) => setQ(event.target.value)} placeholder={placeholder || 'ابحث بالاسم أو الكود…'} aria-label={label} />
+            <p className="boq-pick-count">{total ? `${total} بند${needle ? ' مطابق' : ''}${total > list.length ? ` · معروض ${list.length}` : ''}` : 'مفيش بند بالاسم أو الكود ده.'}</p>
+            <div className="boq-pick-list" role="listbox" aria-label={label}>
+                {list.map((it) => <button key={it.id} type="button" role="option" aria-selected={it.id === value} className={`boq-pick-opt${it.id === value ? ' is-on' : ''}`} onClick={() => { onChange(it.id); setOpen(false); setQ(''); }}>
+                    <b>{it.code ? `${it.code} · ` : ''}{it.name}</b>
+                    {it.sec ? <small>{it.sec}</small> : null}
+                </button>)}
+            </div>
+        </div> : null}
+    </div>;
+}

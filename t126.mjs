@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const W = Number(process.env.W || 1280), H = Number(process.env.H || 900), T = process.env.TAG || 'p', MOB = process.env.MOB === '1';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const p = await b.newPage(); await p.setViewport({ width: W, height: H, isMobile: MOB, hasTouch: MOB, deviceScaleFactor: MOB ? 2 : 1 });
+await p.goto('https://boq-schedule.web.app/', { waitUntil: 'networkidle2', timeout: 60000 });
+const em = 'qa-' + crypto.randomBytes(4).toString('hex') + '@example.com', pw = crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]', em); await p.type('input[type=password]', pw);
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find(b => b.textContent.includes('حساب جديد')); x && x.click(); }); await sleep(3500);
+await p.evaluate(() => { const x = [...document.querySelectorAll('.boq-ob-choice')].find(b => /مشروع جديد/.test(b.textContent)); x && x.click(); }); await sleep(2500);
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find(b => /ابدأ المشروع/.test(b.textContent)); x && x.click(); }); await sleep(1500);
+const nav = async (t) => { await p.evaluate(t => { const e = [...document.querySelectorAll('button,a')].filter(e => e.textContent.trim().endsWith(t)); e.length && e[e.length - 1].click(); }, t); await sleep(1400); };
+await nav('البنود');
+const inp = await p.$('input[type=file][accept*=xlsx]'); await inp.uploadFile('/downloads/file-0e2ac117.xlsx'); await sleep(4500);
+if (await p.$('.boq-imp')) { await p.evaluate(() => { const x = [...document.querySelectorAll('.boq-imp button')].find(b => /مشروع جديد/.test(b.textContent)); x && x.click(); }); await sleep(5000); }
+await nav('الجدول'); await sleep(1500);
+await p.evaluate(() => { const el = document.getElementById('boq-prop'); if (el) el.scrollIntoView({ block: 'start' }); }); await sleep(900);
+await p.screenshot({ path: `/downloads/${T}-prop-before.png` });
+await p.evaluate(() => { const c = [...document.querySelectorAll('.boq-propcard')].find(c => /الأسرع/.test(c.textContent)); const b = [...c.querySelectorAll('button')].find(b => /طبّق/.test(b.textContent)); b && b.click(); }); await sleep(2200);
+await p.evaluate(() => { const el = document.getElementById('boq-prop'); if (el) el.scrollIntoView({ block: 'start' }); }); await sleep(600);
+await p.screenshot({ path: `/downloads/${T}-prop-after.png` });
+await p.evaluate(() => { window.scrollTo(0, 0); }); await sleep(700);
+await p.screenshot({ path: `/downloads/${T}-kpi.png` });
+await p.evaluate(() => { const el = document.getElementById('boq-s2'); if (el) el.scrollIntoView({ block: 'start' }); }); await sleep(700);
+await p.evaluate(() => { const el = document.querySelector('.boq-pick-cur'); el && el.click(); }); await sleep(800);
+const s = await p.$('.boq-pick-panel input'); if (s) { await s.type('كهرب'); await sleep(900); }
+await p.evaluate(() => { const el = document.getElementById('boq-s2'); if (el) el.scrollIntoView({ block: 'start' }); }); await sleep(500);
+await p.screenshot({ path: `/downloads/${T}-pick.png` });
+console.log('done');
+await b.close();

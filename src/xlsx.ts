@@ -298,7 +298,28 @@ const TOTAL_NAME = /^\s*(اجمال|إجمال|الاجمال|الإجمال|م�
 const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
 const cleanText = (text: string) => String(text || '').replace(/[\u200b-\u200f]/g, '').replace(/^["'«“]+|["'»”]+$/g, '').replace(/\s+/g, ' ').trim();
 
-export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; }
+export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; divisions: { name: string; count: number; total: number }[]; }
+
+/** صفوف الملاحظات والتعليمات مش أقسام: مينفعش تتحول لاسم قسم */
+const NOTE_ROW = /^(ملاحظ|ملحوظ|يجب|يرجى|يراع|يراعى|يراعى|على المقاول|علي المقاول|السعر يشمل|الاسعار تشمل|الأسعار تشمل|تنبيه|هام|يتم|يرجى ملاحظة|ملاحظات|ملاحظه|n\.?b)/i;
+const NOTE_ROW2 = /^(ال)?(أعمال|اعمال|الأعمال|الاعمال)\s*(تشمل|على|لا تشمل)/;
+const isNoteRow = (t: string) => NOTE_ROW.test(t) || NOTE_ROW2.test(t);
+const DIVISION_RULES: [RegExp, string][] = [
+    [/حريق|اطفاء|إطفاء|انذار|إنذار/, 'أعمال مكافحة الحريق'],
+    [/كاميرا|مراقب/, 'أعمال كاميرات المراقبة'],
+    [/كهرب|كهربية/, 'أعمال الكهرباء'],
+    [/غاز/, 'أعمال الغاز'],
+    [/صح|صحي|الصحى|سباك/, 'أعمال صحية'],
+    [/اعتياد|إعتياد|معتاد|عادى|عادي/, 'أعمال إعتيادية'],
+    [/تكييف|ميكانيك|تهوية/, 'أعمال ميكانيكا'],
+];
+/** اسم القسم من اسم الشيت: بشيل التشكيل والتطويل والمسافات الزيادة وبطابّق على تقسيمات المقايسة المعروفة */
+export function divisionOf(sheetName: string): string {
+    const s = String(sheetName || '').replace(/[\u0640\u200b-\u200f]/g, '').replace(/\s+/g, ' ').trim();
+    if (!s) return 'بلا قسم';
+    for (const [re, label] of DIVISION_RULES) if (re.test(s)) return label;
+    return s.replace(/^(ال)?(أعمال|اعمال)\s*/, '').trim() || s;
+}
 
 export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     const { cols } = plan;
@@ -310,6 +331,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     let ctxCodeOf = '';
     let subN = 0;
     let sec = '';
+    const division = divisionOf(sheet.name);
     const get = (row: string[], c: number) => (c >= 0 ? row[c] || '' : '');
     for (let r = plan.header + 1; r < sheet.rows.length; r++) {
         const row = sheet.rows[r] || [];
@@ -323,7 +345,11 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
         if (TOTAL_NAME.test(name)) { ctx = ''; continue; }
         if (!(qty > 0)) {
-            if (!/^[\d.\s\-]+$/.test(name)) { if (name.length <= 70) { sec = name; if (headings.length < 60) headings.push(name); } ctx = code ? name : ''; ctxCodeOf = code; }
+            if (!/^[\d.\s\-]+$/.test(name)) {
+                const clean = name.replace(/^[\d\u0660-\u0669]+\s*[-.)]\s*/, '').replace(/^[أ-ي]\s+/, '').trim();
+                if (clean.length >= 3 && clean.length <= 70 && !isNoteRow(clean)) { sec = clean; if (headings.length < 60) headings.push(clean); }
+                ctx = code ? name : ''; ctxCodeOf = code;
+            }
             continue;
         }
         let rate = parseNum(get(row, cols.rate));
@@ -343,9 +369,19 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         // الكيلو جرام بنحوّله لطن (الكمية ÷1000 والسعر ×1000) عشان الإجمالي ميتغيرش
         const outQty = isKg ? Math.round((qty / 1000) * 1e6) / 1e6 : qty;
         if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
-        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), `#sec=${tag(`${sheet.name} ${sec}`.trim()).slice(0, 80)}`].join('\t'));
+        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), `#sec=${tag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
     }
-    return { lines, count: lines.length, total, headings };
+    const divMap = new Map<string, { name: string; count: number; total: number }>();
+    lines.forEach((line) => {
+        const cells = line.split('\t');
+        const secCell = cells.find((c) => c.startsWith('#sec=')) || '#sec=بلا قسم';
+        const rateCell = cells.find((c) => c.startsWith('#rate='));
+        const name = secCell.slice(5) || 'بلا قسم';
+        const at = divMap.get(name) || { name, count: 0, total: 0 };
+        at.count += 1; at.total += (Number(cells[1]) || 0) * (rateCell ? Number(rateCell.slice(6)) || 0 : 0);
+        divMap.set(name, at);
+    });
+    return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()) };
 }
 
 export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; }
@@ -375,5 +411,5 @@ export async function readXlsxRows(file: ArrayBuffer): Promise<string[][]> {
 }
 export function rowsToBOQText(rows: string[][]): string {
     const plan = detectPlan(rows);
-    return plan ? extractItems({ name: '', rows }, plan).lines.map((l) => l.replace(/\t#sec=[^\t]*$/, '')).join('\n') : '';
+    return plan ? extractItems({ name: '', rows }, plan).lines.map((l) => l.replace(/\t#(sec|sub)=[^\t]*/g, '')).join('\n') : '';
 }

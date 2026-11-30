@@ -27,6 +27,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
+import { ColDrag, ItemPick } from './ui';
 import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
 const THEMES: { id: string; label: string }[] = [
@@ -309,12 +310,17 @@ export function App() {
     const [loaded, setLoaded] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
     const [itemQ, setItemQ] = useState('');
+    const [divF, setDivF] = useState('');
+    const [dtName, setDtName] = useLocalState('boq.dtname.v1', 0);
+    const [itName, setItName] = useLocalState('boq.itname.v1', 0);
     const [dbOffer, setDbOffer] = useState<{ name: string; unit: string; rate: number }[] | null>(null);
     const [schedQ, setSchedQ] = useState('');
     const [colsOpen, setColsOpen] = useState(false);
     const [itemCols, setItemCols] = useState<string[]>(() => { try { const raw = localStorage.getItem('boq-item-cols'); const v = raw ? JSON.parse(raw) : null; return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : DEFAULT_COLS; } catch (e) { return DEFAULT_COLS; } });
     const setCols = (next: string[]) => { setItemCols(next); try { localStorage.setItem('boq-item-cols', JSON.stringify(next)); } catch (e) { void e; } };
-    const gridCols = `minmax(0,1fr) ${itemCols.length ? itemCols.map(() => 'minmax(64px,auto)').join(' ') : ''}`;
+    const nameW = typeof itName === 'number' ? itName : 0;
+    const dtW = typeof dtName === 'number' ? dtName : 0;
+    const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(0,1fr)'} ${itemCols.length ? itemCols.map(() => 'minmax(64px,auto)').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
@@ -423,12 +429,16 @@ export function App() {
     const project = current.project;
     setHolidays(project.holidays);
 
-    const update = (rawNext: Project) => {
+    // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
+    const [scen, setScen] = useState<{ key: string; base: Project } | null>(null);
+    const update = (rawNext: Project, keepScen = false) => {
+        if (!keepScen) setScen(null);
         const next = breakCycles(rawNext);
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
     const switchTo = (id: string) => {
+        setScen(null);
         setOpenId(null);
         setConfirmClear(false);
         setConfirmDelete(false);
@@ -631,6 +641,23 @@ export function App() {
         return compute(project, { [project.whatIf.id]: target.es + project.whatIf.days });
     }, [project, baseline]);
     const schedule = simulated || baseline;
+    // أقسام المقايسة زي ما جت في الملف (أعمال مكافحة الحريق، الكهرباء...) — عشان تتأكد إن كل حاجة اتستوردت
+    const divList = (() => {
+        const map = new Map<string, { n: number; sum: number }>();
+        schedule.items.forEach((it) => {
+            const key = it.sec || '';
+            const at = map.get(key) || { n: 0, sum: 0 };
+            at.n += 1; at.sum += (it.qty || 0) * (it.rate || 0);
+            map.set(key, at);
+        });
+        return Array.from(map.entries()).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
+    })();
+    const divMatch = (it: { sec?: string }) => !divF || (it.sec || '') === divF;
+    const divPicker = divList.length > 1 ? <div className="boq-divbar" role="group" aria-label="أقسام المقايسة">
+        <span>القسم:</span>
+        <button type="button" className={divF ? '' : 'is-on'} aria-pressed={!divF} onClick={() => setDivF('')}>كل الأقسام ({schedule.items.length})</button>
+        {divList.map((d) => <button key={d.name || 'none'} type="button" className={divF === d.name ? 'is-on' : ''} aria-pressed={divF === d.name} onClick={() => setDivF(divF === d.name ? '' : d.name)} title={d.sum > 0 ? `${d.n} بند · ${money(d.sum)} ج.م` : `${d.n} بند`}>{d.name || 'بلا قسم'} ({d.n})</button>)}
+    </div> : null;
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     const open = openId ? byId.get(openId) : undefined;
     const end = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
@@ -920,7 +947,20 @@ export function App() {
         setImportText('');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setPriceOffer(rated < parsed.items.length);
-        void runAi(parsed.items.map((item) => item.id), `${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
+        // مراجعة الاستيراد قسم بقسم: عدد البنود وإجمالي كل قسم، عشان يبان إن كل حاجة اتقرت
+        const divNote = (() => {
+            const m = new Map<string, { n: number; sum: number }>();
+            parsed.items.forEach((it) => {
+                const key = it.sec || 'بلا قسم';
+                const at = m.get(key) || { n: 0, sum: 0 };
+                at.n += 1; at.sum += (it.qty || 0) * (it.rate || 0);
+                m.set(key, at);
+            });
+            if (m.size < 2) return '';
+            const parts = Array.from(m.entries()).map(([key, v]) => `${key} ${v.n}${v.sum > 0 ? ` بـ ${money(v.sum)}` : ''}`);
+            return ` الملف اتقسم على ${m.size} أقسام زي ما هو: ${parts.join(' · ')}.`;
+        })();
+        void runAi(parsed.items.map((item) => item.id), `${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1327,7 +1367,13 @@ export function App() {
 
         {page === 'schedule' && <section className="boq-sec" id="boq-prop">
         <Group label="بدايل للجدول (الأسرع / المتوازن / الأمان)" heading>
-            <Proposals project={project} onApply={update} />
+            <Proposals
+                project={project}
+                base={scen ? scen.base : null}
+                appliedKey={scen ? scen.key : null}
+                onApply={(key, next) => { const baseProject = scen ? scen.base : project; setScen({ key, base: baseProject }); update(next, true); }}
+                onReset={() => { if (!scen) return; const baseProject = scen.base; setScen(null); update(baseProject, true); }}
+            />
         </Group>
         </section>}
 
@@ -1335,9 +1381,7 @@ export function App() {
         <Group label="ماذا لو؟ تأخير نشاط" heading>
             <Paragraph>اختار نشاط وقول هيتأخر كام يوم، وهنقولك التأخير ده هيتبلع في السماحية ولا هيأخّر نهاية المشروع.</Paragraph>
             <div className="boq-tools">
-                <select value={wiId || (schedule.items[0] ? schedule.items[0].id : '')} onChange={(event) => setWiId(event.target.value)} aria-label="النشاط">
-                    {schedule.items.map((item) => <option key={item.id} value={item.id}>{item.code ? `${item.code} · ` : ''}{item.name}</option>)}
-                </select>
+                <ItemPick items={schedule.items} value={wiId || (schedule.items[0] ? schedule.items[0].id : '')} onChange={setWiId} label="النشاط" placeholder="ابحث بالاسم أو الكود أو القسم…" />
                 <input className="boq-input is-short" type="number" min={1} value={wiDays} onChange={(event) => setWiDays(Math.max(1, Math.round(Number(event.target.value) || 1)))} aria-label="التأخير بالأيام" /><SugBtn get={() => ({ value: 7, basis: 'أسبوع تأخير هو أقل رقم بيبان أثره في جداول المباني. جرّب 14 و30 كمان' })} apply={(v) => setWiDays(v)} />
                 <button type="button" className="boq-btn is-primary" disabled={!schedule.items.length} onClick={() => update({ ...project, whatIf: { id: wiId || schedule.items[0].id, days: wiDays } })}>احسب التأثير</button>
                 {project.whatIf ? <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button> : null}
@@ -1513,12 +1557,13 @@ export function App() {
                 {ITEM_COLS.map((col) => <label key={col.key} className="boq-colopt"><input type="checkbox" checked={itemCols.includes(col.key)} onChange={() => setCols(itemCols.includes(col.key) ? itemCols.filter((x) => x !== col.key) : itemCols.concat([col.key]))} /><span>{col.label}</span></label>)}
                 <button type="button" className="boq-linkbtn" onClick={() => setCols(DEFAULT_COLS)}>الأعمدة الأساسية بس</button>
             </div>}
-            <div className="boq-itable" role="table" aria-label="جدول البنود">
+            {divPicker}
+            <div className={`boq-itable${nameW > 0 ? ' is-wide' : ''}`} role="table" aria-label="جدول البنود">
                 <div className="boq-irow is-head" role="row" style={{ gridTemplateColumns: gridCols }}>
-                    <span className="boq-icell is-name">البند</span>
+                    <span className="boq-icell is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setItName(w)} /></span>
                     {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{col.label}</span>)}
                 </div>
-                {sortItems(schedule.items).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
+                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
                     <div
                         role="row"
                         tabIndex={0}
@@ -1529,6 +1574,7 @@ export function App() {
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
                         <span className="boq-icell is-name"><b>{item.code ? `${item.code} · ` : ''}{item.name}</b>
+                            {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge">حرج</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
                             <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em></span>
@@ -1563,13 +1609,15 @@ export function App() {
             <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.items.length} بند)</summary>
             <input className="boq-input" value={schedQ} onChange={(event) => setSchedQ(event.target.value)} placeholder="ابحث في الجدول بالاسم أو الكود…" aria-label="ابحث في الجدول التفصيلي" />
             {sortToggle}
+            {divPicker}
+            <div className="boq-dtwrap" style={{ ...(dtW > 0 ? { ['--dt-name' as string]: `${dtW}px`, ['--dt-minw' as string]: `${dtW + 330}px` } : {}) }}>
             <div className="boq-table">
                 <div className="boq-tr boq-th">
-                    <span className="boq-seq">م</span><span className="is-name">البند</span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
+                    <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {sortItems(schedule.items).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span className="boq-seq">{rowNo + 1}</span>
-                    <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
+                    <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
                     <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
                     <span data-label="أبكر نهاية EF">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
@@ -1579,7 +1627,8 @@ export function App() {
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
             </div>
-            {(() => { const q = schedQ.trim(); const n = schedule.items.filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {schedule.items.length}{q ? ' (بعد البحث)' : ''}.</p>; })()}
+            </div>
+            {(() => { const q = schedQ.trim(); const pool = schedule.items.filter(divMatch); const n = pool.filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
             </details>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>

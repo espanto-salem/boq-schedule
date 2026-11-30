@@ -12,6 +12,10 @@ export interface Item {
     code: string;
     trade: Trade;
     name: string;
+    /** القسم/البند الرئيسي في المقايسة زي ما جه في الملف (أعمال مكافحة الحريق، أعمال الكهرباء...) */
+    sec?: string;
+    /** البند الفرعي جوه القسم (أعمال الخرسانات المسلحة...) */
+    sub?: string;
     unit: string;
     qty: number;
     crew: number;
@@ -641,9 +645,12 @@ export function parseBOQ(text: string): ParseResult {
         let rate = 0;
         let fileCode = '';
         let secHint = '';
+        let subHint = '';
         cells.forEach((cell) => {
             const secTag = /^#sec=(.*)$/.exec(cell);
             if (secTag) { secHint = secTag[1]; return; }
+            const subTag = /^#sub=(.*)$/.exec(cell);
+            if (subTag) { subHint = subTag[1]; return; }
             const codeTag = /^#code=(.+)$/.exec(cell);
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
@@ -682,6 +689,8 @@ export function parseBOQ(text: string): ParseResult {
             pin: 0,
             preds: [],
             ...(rate > 0 ? { rate, rateSrc: 'file' as const } : {}),
+            ...(secHint ? { sec: secHint } : {}),
+            ...(subHint ? { sub: subHint } : {}),
         });
     });
     return { items, matched, unmatched };

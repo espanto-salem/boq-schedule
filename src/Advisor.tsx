@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { TRADE_LABEL, TRADE_ORDER, type Project, type Trade } from './boq';
 import { money } from './analysis';
 import { analyseRecovery, describeProblem, finishDate, messageFor, type Problem, type Solution } from './recovery';
-import { Caption, Callout, Group, Paragraph } from './ui';
+import { Caption, Callout, Group, ItemPick, Paragraph } from './ui';
 import { SugBtn } from './Extras';
 
 export function Advisor({ project, update }: { project: Project; update: (next: Project) => void }) {
@@ -58,10 +58,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                     </select></label>
                 {kind === 'delay'
                     ? <>
-                        <label className="boq-field"><span>البند المتأخر</span>
-                            <select value={itemId || (items[0] ? items[0].id : '')} onChange={(e) => setItemId(e.target.value)}>
-                                {items.map((it) => <option key={it.id} value={it.id}>{it.code ? `${it.code} · ` : ''}{it.name}</option>)}
-                            </select></label>
+                        <ItemPick items={items} value={itemId || (items[0] ? items[0].id : '')} onChange={setItemId} label="البند المتأخر" placeholder="ابحث بالاسم أو الكود أو القسم…" />
                         <label className="boq-field"><span>شكل التأخير</span>
                             <select value={mode} onChange={(e) => setMode(e.target.value as 'start' | 'slow')}>
                                 <option value="start">تأخر البداية (توريد أو تسليم موقع)</option>
