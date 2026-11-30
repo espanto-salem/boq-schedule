@@ -899,3 +899,12 @@ html[data-boq-theme="dark"] .boq-btn { background: var(--ds-raised); color: var(
 html[data-boq-theme="dark"] .boq-btn.is-primary { background: var(--ds-accent); border-color: var(--ds-accent); color: #ffffff; }
 html[data-boq-theme="dark"] .boq-irow { border-top-color: var(--ds-hairline); }
 html[data-boq-theme="dark"] .boq-editor { background: var(--ds-bg1); }
+
+html[data-boq-theme="dark"] .boq-menu button.is-on { background: var(--ds-accent); color: #ffffff; }
+html[data-boq-theme="dark"] .boq-tabbar button.is-on { background: var(--ds-accent); color: #ffffff; }
+
+html[data-boq-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-boq-theme="dark"] select,
+html[data-boq-theme="dark"] textarea { background: var(--ds-raised); color: var(--ds-ink); border-color: var(--ds-line); }
+html[data-boq-theme="dark"] input::placeholder,
+html[data-boq-theme="dark"] textarea::placeholder { color: var(--ds-ink-4); }
