@@ -303,6 +303,7 @@ export function App() {
     const [loaded, setLoaded] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
     const [itemQ, setItemQ] = useState('');
+    const [schedQ, setSchedQ] = useState('');
     const [colsOpen, setColsOpen] = useState(false);
     const [itemCols, setItemCols] = useState<string[]>(() => { try { const raw = localStorage.getItem('boq-item-cols'); const v = raw ? JSON.parse(raw) : null; return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : DEFAULT_COLS; } catch (e) { return DEFAULT_COLS; } });
     const setCols = (next: string[]) => { setItemCols(next); try { localStorage.setItem('boq-item-cols', JSON.stringify(next)); } catch (e) { void e; } };
@@ -1511,11 +1512,13 @@ export function App() {
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s4">
         <Group label="الجدول التفصيلي" heading>
+            <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.items.length} بند)</summary>
+            <input className="boq-input" value={schedQ} onChange={(event) => setSchedQ(event.target.value)} placeholder="ابحث في الجدول بالاسم أو الكود…" aria-label="ابحث في الجدول التفصيلي" />
             <div className="boq-table">
                 <div className="boq-tr boq-th">
                     <span>البند</span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage).map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                {schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
                     <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
@@ -1526,6 +1529,7 @@ export function App() {
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
             </div>
+            </details>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
         </section>}
