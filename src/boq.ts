@@ -516,8 +516,8 @@ function csvCell(value: string): string {
 
 export function csvFor(schedule: Schedule, project: Project): string {
     const rows: string[] = [[
-        'الرمز', 'البند', 'النشاط', 'الوحدة', 'الكمية', 'المدة', 'ES', 'EF', 'LS', 'LF',
-        'السماحية الكلية', 'السماحية الحرة', 'حرج', 'البداية', 'النهاية', 'السوابق',
+        'الرمز', 'البند', 'النشاط', 'الوحدة', 'الكمية', 'المدة Dur', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF',
+        'السماحية الكلية', 'السماحية الحرة', 'حرج Critical', 'البداية Start', 'النهاية Finish', 'السوابق Pred',
     ].join(',')];
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     schedule.items.forEach((item) => {

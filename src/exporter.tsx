@@ -158,7 +158,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     if (has('table')) {
         progress('بيجهّز الجدول التفصيلي…');
         const ws = wb.addWorksheet('الجدول الزمني', { views: view({ state: 'frozen', ySplit: 1, xSplit: 0 }) });
-        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'الوحدة', width: 9 }, { header: 'الكمية', width: 11 }, { header: 'المدة (يوم)', width: 10 }, { header: 'البداية', width: 12 }, { header: 'النهاية', width: 12 }, { header: 'ES', width: 7 }, { header: 'EF', width: 7 }, { header: 'LS', width: 7 }, { header: 'LF', width: 7 }, { header: 'TF', width: 7 }, { header: 'FF', width: 7 }, { header: 'حرج', width: 7 }, { header: 'السوابق', width: 26 }];
+        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'الوحدة', width: 9 }, { header: 'الكمية', width: 11 }, { header: 'المدة (يوم) Dur', width: 10 }, { header: 'البداية Start', width: 12 }, { header: 'النهاية Finish', width: 12 }, { header: 'أبكر بداية ES', width: 7 }, { header: 'أبكر نهاية EF', width: 7 }, { header: 'أخر بداية LS', width: 7 }, { header: 'أخر نهاية LF', width: 7 }, { header: 'السماحية الكلية TF', width: 7 }, { header: 'السماحية الحرة FF', width: 7 }, { header: 'حرج Critical', width: 7 }, { header: 'السوابق Pred', width: 26 }];
         const codeOf = new Map(schedule.items.map((item) => [item.id, item.code || item.name] as [string, string]));
         items.forEach((item) => ws.addRow([item.code, item.name, item.unit, item.qty, item.dur, startOf(item, c), endOf(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff, item.critical ? 'نعم' : 'لا', (item.preds || []).map((p) => `${codeOf.get(p.id) || ''} ${p.type}${p.lag ? `+${p.lag}` : ''}`).join('، ')]));
         head(ws, 1);
@@ -206,7 +206,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     if (has('critical')) {
         progress('بيجهّز المسار الحرج…');
         const ws = wb.addWorksheet('المسار الحرج', { views: view({ state: 'frozen', ySplit: 1 }) });
-        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'المدة (يوم)', width: 11 }, { header: 'البداية', width: 12 }, { header: 'النهاية', width: 12 }];
+        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'المدة (يوم) Dur', width: 11 }, { header: 'البداية Start', width: 12 }, { header: 'النهاية Finish', width: 12 }];
         items.filter((item) => item.critical).forEach((item) => ws.addRow([item.code, item.name, item.dur, startOf(item, c), endOf(item, c)]));
         head(ws, 1);
         body(ws, 2, ws.rowCount, { zebra: true });
@@ -344,14 +344,14 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
-                <Tbl cols={['الرمز', 'البند', 'المدة', 'البداية', 'النهاية']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} />
+                <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} />
             </>,
         });
     }
     if (has('table')) {
         chunk(items, ROWS).forEach((part, i, all) => pages.push({
             title: `الجدول الزمني التفصيلي (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة', 'البداية', 'النهاية', 'ES', 'EF', 'LS', 'LF', 'TF', 'FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOf(item, c), endOf(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
+            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة Dur', 'البداية Start', 'النهاية Finish', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF', 'السماحية الكلية TF', 'السماحية الحرة FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOf(item, c), endOf(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
         }));
     }
     if (has('gantt')) {
@@ -365,7 +365,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         const crit = items.filter((item) => item.critical);
         chunk(crit, ROWS).forEach((part, i, all) => pages.push({
             title: `المسار الحرج (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'المدة', 'البداية', 'النهاية']} rows={part.map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} cls={() => 'is-crit'} />,
+            body: <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={part.map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} cls={() => 'is-crit'} />,
         }));
     }
     if (has('resources')) {
