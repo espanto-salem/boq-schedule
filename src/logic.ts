@@ -34,6 +34,7 @@ export function strictStage(name: string): number | null {
     if (/عزل|ميمبرين|بيتومين/.test(text) && /أساس|قواعد|لبشة|لبشه|بدروم|أرضي/.test(text)) return 5;
     // عزل مائي عام (من غير تحديد حمامات/سطح/مطبخ): بيتفهم إنه عزل اللبشة والأساسات أولاً
     if (/عزل/.test(text) && /مائي|مائى|رطوبة|ميمبرين|بيتومين/.test(text) && !/حمام|حمامات|مطبخ|مطابخ|سطح|أسطح|سقف|حوائط|مباني|خزان|مناطق مبلولة|سباحة/.test(text)) return 5;
+    if (/اختبار|فحص|تجربة/.test(text) && /غمر|عزل|تسريب.*حمام/.test(text)) return 8;
     if (/عادية|نظافة/.test(text)) return 2;
     if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
@@ -203,10 +204,24 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
             const tile = items.filter((x) => /بلاط|سيراميك|أرضيات/.test(x.name));
             if (tile[0]) addPred(after, tile[0]);
         }
-        if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /عزل/.test(s.name); })) {
+        if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /عزل/.test(s.name) && /سطح|سقف|أسطح/.test(s.name); })) {
             const proof = items.filter((x) => /عزل/.test(x.name) && /سطح|سقف|أسطح/.test(x.name));
             if (proof[0]) addPred(after, proof[0]);
         }
+    }
+    // سلسلة الأماكن المبلولة، على البنود الموجودة فقط: تأسيس -> عزل -> اختبار غمر -> بلاط
+    const wetProof = items.filter((x) => /عزل/.test(x.name) && /حمام|مطبخ|مطابخ|مبلول/.test(x.name) && !/اختبار|فحص/.test(x.name));
+    const floodTests = items.filter((x) => /اختبار|فحص|تجربة/.test(x.name) && /غمر|عزل|تسريب.*حمام/.test(x.name));
+    for (const proof of wetProof) {
+        const rough = items.filter((x) => /تمديد|تأسيس|مواسير/.test(x.name) && /صحي|صرف|تغذية|سباكة/.test(x.name) && !/خارجي|طرق|حريق/.test(x.name));
+        rough.forEach((x) => addPred(proof, x));
+        for (const test of floodTests) {
+            addPred(test, proof);
+            test.preds = test.preds.map((p) => p.id === proof.id ? { ...p, type: 'FS' as LinkType, lag: Math.max(1, p.lag) } : p);
+        }
+    }
+    if (floodTests.length && wetProof.length) {
+        for (const tile of items.filter((x) => /سيراميك|بلاط|بورسلين/.test(x.name) && /حمام|مطبخ|مطابخ|مبلول/.test(x.name))) floodTests.forEach((x) => addPred(tile, x));
     }
     // الأرضية الخرسانية: بعد تجهيز التربة (حفر/ردم/دك) مش على الحديد بس
     for (const it of items.slice()) {
@@ -252,6 +267,25 @@ export function refineLinks(project: Project): Project {
         });
         return { ...it, preds };
     });
+    // التأسيسات داخل الحوائط بعد بدء المباني للأدوار المتكررة
+    for (const it of items) {
+        if (!/تمديد|مواسير|علب/.test(it.name) || !/أدوار|الأدوار|قطاعات|مناطق متكررة/.test(it.name)) continue;
+        for (const src of items.filter((x) => /مباني|طوب|بلوك/.test(x.name))) {
+            if (it.id === src.id || it.preds.some((p) => p.id === src.id) || reaches(items, src.id, it.id)) continue;
+            it.preds = it.preds.concat([{ id: src.id, type: 'FS', lag: 0 }]);
+        }
+    }
+    // تداخل مبدئي للأعمال الموزعة على أدوار/قطاعات، مش لأنشطة المكان الواحد
+    items = items.map((it) => ({ ...it, preds: it.preds.map((p) => {
+        const src = byId.get(p.id);
+        if (!src || p.type !== 'FS' || p.lag !== 0 || !/أدوار|الأدوار|قطاعات|مناطق متكررة/.test(it.name + ' ' + src.name)) return p;
+        const masonryRough = /مباني|طوب|بلوك/.test(src.name) && /تمديد|مواسير|علب/.test(it.name);
+        const plasterPaint = /محارة|بياض|لياسة/.test(src.name) && /دهان|معجون/.test(it.name);
+        if (!masonryRough && !plasterPaint) return p;
+        const pd = dur(src), sd = dur(it);
+        if (sd <= Math.floor(pd * 2 / 3)) return { ...p, type: 'FF' as LinkType, lag: 2 };
+        return { ...p, type: 'SS' as LinkType, lag: Math.max(1, Math.ceil(pd / 3)) };
+    }) }));
     // بند من غير لاحق (غير آخر مرحلة): اربطه بأقرب بند في مرحلة أحدث
     const hasSucc = new Set<string>();
     items.forEach((it) => it.preds.forEach((p) => hasSucc.add(p.id)));

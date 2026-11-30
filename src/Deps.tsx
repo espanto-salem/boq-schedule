@@ -63,7 +63,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         if (next.cycle) return { cycle: true } as const;
         const now = next.items.find((other) => other.id === item.id);
         if (!now) return null;
-        return { cycle: false, es: now.es, total: next.total } as const;
+        return { cycle: false, es: now.es, ef: now.ef, total: next.total } as const;
     }, [addId, addType, addLag, project, item.id, preds]);
 
     const addLink = () => {
@@ -86,6 +86,8 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
     };
 
     return <div className="boq-deps">
+        <p className="boq-muted">لإضافة علاقة: ابحث عن البند السابق، اختار نوع العلاقة وفارق الأيام، راجع المعاينة وبعدين اضغط «اربط البندين». للتغيير امسح العلاقة وأضفها من جديد، وتقدر تتراجع عن المسح.</p>
+        {preds.some((p) => p.type === 'SS' || p.type === 'FF') ? <p className="boq-warn">علاقات التداخل وفوارقها مبدئية. راجع تقسيم الأدوار والقطاعات وتوفر الأطقم قبل اعتماد الجدول.</p> : null}
         <span className="boq-preds-label">بيبدأ بعد</span>
         {preds.length === 0 && <span className="boq-muted">مفيش سوابق، البند بيبدأ من أول المشروع.</span>}
         {preds.map((pred) => <div className="boq-depcard" key={pred.id}>
@@ -147,7 +149,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
                 {preview ? <div className={`boq-deppreview${preview.cycle ? ' is-bad' : ''}`} role="status">
                     {preview.cycle
                         ? 'الربط ده هيعمل حلقة مقفولة والحساب هيتكسر، جرّب بند تاني.'
-                        : <>لو اتحط الرابط: البند هيبدأ يوم {preview.es + 1} ({fmtShort(dateFor(project.start, preview.es, project.weekend))}){preview.es !== item.es ? ` بدل يوم ${item.es + 1}` : '، زي ما هو'}، ونهاية المشروع يوم {preview.total}.</>}
+                        : <>لو اتحط الرابط: البند هيبدأ يوم {preview.es + 1} ({fmtShort(dateFor(project.start, preview.es, project.weekend))}){preview.es !== item.es ? ` بدل يوم ${item.es + 1}` : '، زي ما هو'}، وهيخلص {fmtShort(dateFor(project.start, Math.max(0, preview.ef - 1), project.weekend))}، ونهاية المشروع يوم {preview.total}.</>}
                 </div> : null}
                 {linkErr ? <div className="boq-warn" role="alert">{linkErr}</div> : null}
                 <button type="button" className="boq-btn is-primary" onClick={addLink}>اربط البندين</button>

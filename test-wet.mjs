@@ -1,0 +1,14 @@
+import {parseBOQ,rulesEstimate,compute,auditSequencing,enforceLogic} from '/tmp/seq.mjs';
+const txt='مباني طوب الأدوار\t4000\tم2\nتمديدات صحي حمامات الأدوار\t600\tم.ط\nعزل حمامات\t400\tم2\nاختبار غمر عزل الحمامات\t1\tعدد\nسيراميك حمامات\t400\tم2\nمحارة الأدوار\t3000\tم2\nدهانات الأدوار\t3000\tم2\nعزل سطح\t400\tم2\nخزانات علوية\t2\tعدد';
+const p=rulesEstimate({start:'2026-12-06',weekend:[5,6],whatIf:null,items:parseBOQ(txt).items});
+const c=compute(p);for(const x of c.items)console.log(x.name,x.stage,x.es,x.ef,x.preds.map(q=>p.items.find(i=>i.id===q.id)?.name+':'+q.type+'+'+q.lag).join(','));
+console.log('audit',auditSequencing(p.items),'cycle',c.cycle);
+const by=n=>c.items.find(x=>x.name===n);let failed=0;const ok=(n,v)=>{console.log(v?'PASS':'FAIL',n);if(!v)failed++};
+ok('rough before wet proof',by('عزل حمامات').preds.some(q=>q.id===by('تمديدات صحي حمامات الأدوار').id&&q.type==='FS'));
+ok('flood after proof +1',by('اختبار غمر عزل الحمامات').preds.some(q=>q.id===by('عزل حمامات').id&&q.type==='FS'&&q.lag>=1));
+ok('tile after flood',by('سيراميك حمامات').preds.some(q=>q.id===by('اختبار غمر عزل الحمامات').id));
+ok('roof tank after roof proof',by('خزانات علوية').preds.some(q=>q.id===by('عزل سطح').id));
+ok('distributed overlap SS',by('تمديدات صحي حمامات الأدوار').preds.some(q=>q.id===by('مباني طوب الأدوار').id&&['SS','FF'].includes(q.type)));
+ok('audit clean',auditSequencing(p.items).length===0&&!c.cycle);
+const again=enforceLogic(p).project;ok('idempotent links',JSON.stringify(p.items.map(x=>x.preds))===JSON.stringify(again.items.map(x=>x.preds)));
+process.exit(failed?1:0);
