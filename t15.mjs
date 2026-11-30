@@ -1,0 +1,15 @@
+import esbuild from 'esbuild';
+const r=await esbuild.build({entryPoints:['src/recovery.ts'],bundle:true,format:'esm',write:false});
+const b=await esbuild.build({entryPoints:['src/boq.ts'],bundle:true,format:'esm',write:false});
+const m=await import('data:text/javascript,'+encodeURIComponent(r.outputFiles[0].text));
+const bq=await import('data:text/javascript,'+encodeURIComponent(b.outputFiles[0].text));
+const proj={...bq.SAMPLE,deadline:undefined};
+const sc=bq.compute(proj);
+const crit=sc.items.filter(i=>i.critical);
+console.log('total',sc.total,'crit',crit.map(c=>c.name+':'+c.dur).join(' | '));
+const out=m.analyseRecovery(proj,{kind:'delay',id:crit[2].id,days:10,note:'تأخر توريد',mode:'start'},{wage:450,overhead:5000});
+console.log('delay',out.delay);
+out.solutions.forEach(s=>console.log(s.key,s.recovered,s.delayLeft,s.extraCost,s.net,s.peak,s.risk,s.changes.length));
+const out2=m.analyseRecovery(proj,{kind:'labor',trade:'all',pct:30,note:''},{wage:450,overhead:5000});
+console.log('labor delay',out2.delay);out2.solutions.forEach(s=>console.log(s.key,s.recovered,s.delayLeft,s.extraCost));
+console.log(m.messageFor('contractor',proj,{kind:'delay',id:crit[2].id,days:10,note:'تأخر توريد',mode:'start'},out,out.solutions[0],{wage:450,overhead:5000}));

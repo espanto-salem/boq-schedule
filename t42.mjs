@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:1366,height:900});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t));if(x)x.click()},t);await sleep(900)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي'); await sleep(1200);
+await p.evaluate(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1'));l.list[0].project.items[0].qty=99999999999999;localStorage.setItem('boq.projects.v1',JSON.stringify(l));});
+await p.reload({waitUntil:'networkidle0'}); await sleep(1500);
+console.log('toast:',await p.evaluate(()=>document.querySelector('.boq-toast')?.innerText||'NONE'));
+console.log('kpis:',await p.evaluate(()=>[...document.querySelectorAll('.boq-kpi-value')].map(e=>e.textContent).join(' | ')));
+console.log('kpi clipped?',await p.evaluate(()=>[...document.querySelectorAll('.boq-kpi-value')].some(e=>e.scrollWidth>e.clientWidth+1)));
+await p.screenshot({path:'/downloads/d-clamped.png'});
+await b.close();

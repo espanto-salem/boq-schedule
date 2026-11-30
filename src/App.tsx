@@ -10,7 +10,7 @@ import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type 
 import { isChunkError, newerVersionLive } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade,
-    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets,
+    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
@@ -22,6 +22,7 @@ import { saneRate, saneProd, prodBounds, suggestProd, suggestRate, suggestCrew }
 import { Gantt } from './Gantt';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
+import { DepsEditor } from './Deps';
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -148,10 +149,6 @@ function Editor(props: {
     onUnpin: () => void;
 }) {
     const { item, project } = props;
-    const [addId, setAddId] = useState('');
-    const [addType, setAddType] = useState<LinkType>('FS');
-    const [addLag, setAddLag] = useState(0);
-    const [linkErr, setLinkErr] = useState('');
     const [confirming, setConfirming] = useState(false);
     const [delay, setDelay] = useState(project.whatIf && project.whatIf.id === item.id ? project.whatIf.days : 5);
     const others = project.items.filter((other) => other.id !== item.id);
@@ -232,52 +229,7 @@ function Editor(props: {
             <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
         </p>}
 
-        <div className="boq-preds">
-            <span className="boq-preds-label">بيبدأ بعد</span>
-            {preds.length === 0 && <span className="boq-muted">مفيش سوابق، البند بيبدأ من أول المشروع.</span>}
-            <div className="boq-chips">
-                {preds.map((pred) => {
-                    const source = project.items.find((other) => other.id === pred.id);
-                    if (!source) return null;
-                    return <button
-                        key={pred.id}
-                        type="button"
-                        className="boq-chip"
-                        title="اضغط عشان تشيل الربط"
-                        onClick={() => set({ preds: preds.filter((other) => other.id !== pred.id) })}
-                    >{source.code ? `${source.code} · ` : ''}{source.name} <span>{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''} ×</span></button>;
-                })}
-            </div>
-            <div className="boq-addlink">
-                <select value={addId} onChange={(event) => setAddId(event.target.value)} aria-label="بند سابق">
-                    <option value="">اختار بند سابق…</option>
-                    {others.map((other) => <option key={other.id} value={other.id}>{other.code ? `${other.code} · ` : ''}{other.name}</option>)}
-                </select>
-                <select value={addType} onChange={(event) => setAddType(event.target.value as LinkType)} aria-label="نوع العلاقة">
-                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((type) => <option key={type} value={type}>{LINK_LABEL[type]}</option>)}
-                </select>
-                <input type="number" value={addLag} onChange={(event) => setAddLag(num(event.target.value))} aria-label="فارق أيام" />
-                <button
-                    type="button"
-                    className="boq-btn"
-                    disabled={!addId}
-                    onClick={() => {
-                        if (!addId) return;
-                        const source = project.items.find((other) => other.id === addId);
-                        if (wouldCycle(project.items, addId, item.id)) {
-                            setLinkErr(`مينفعش تخلي «${source ? source.name : addId}» سابق لـ«${item.name}»: «${item.name}» أصلاً من سوابقه، فالربط ده هيعمل حلقة مقفولة والحساب هيتكسر. اختار بند تاني أو امسح الرابط القديم الأول.`);
-                            return;
-                        }
-                        setLinkErr('');
-                        set({ preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag }]) });
-                        setAddId('');
-                        setAddLag(0);
-                    }}
-                >اربط</button>
-            </div>
-            {linkErr ? <div className="boq-warn" role="alert" style={{ color: '#b42318', background: '#fef3f2', border: '1px solid #fda29b', borderRadius: 8, padding: '8px 12px', margin: '8px 0' }}>{linkErr}</div> : null}
-            <span className="boq-muted">فارق الأيام بالسالب معناها تداخل بين البندين.</span>
-        </div>
+        <DepsEditor item={item} project={project} onChange={props.onChange} />
 
         <div className="boq-whatif">
             <span className="boq-preds-label">محاكاة تأخير (What-If)</span>
@@ -779,7 +731,7 @@ export function App() {
         setQQtyErr(false);
         const parsed = parseBOQ(`${qName}\t${qn}\t${qUnit}`);
         if (!parsed.items.length) { setImportNote('مقدرتش أفهم اسم البند. اكتب اسم أوضح (مثال: خرسانة أعمدة).'); return; }
-        const added = parsed.items[0];
+        const added = uniqueCodes(project.items, parsed.items)[0];
         const before = compute(project).total;
         // اربط البند الجديد بس (من غير ما نلمس علاقات الباقي): بسوابق من أقرب مرحلة أسبق
         const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((x, y) => x - y);
@@ -861,7 +813,7 @@ export function App() {
             setImportNote('مفيش بنود مقروءة. كل سطر فيه اسم البند والكمية على الأقل.');
             return;
         }
-        parsed.items = applyLib(parsed.items, prodLibRef.current);
+        parsed.items = uniqueCodes(project.items, applyLib(parsed.items, prodLibRef.current));
         const next = autoSequence({ ...project, whatIf: null, items: project.items.concat(parsed.items) });
         projectRef.current = next;
         update(next);

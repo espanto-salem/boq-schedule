@@ -164,7 +164,7 @@ export function refineLinks(project: Project): Project {
     items.forEach((it) => {
         const mine = info.get(it.id) as { st: number | null };
         if (hasSucc.has(it.id) || mine.st == null || mine.st >= 13) return;
-        const higher = items.filter((o) => o.id !== it.id && info.get(o.id)!.st != null && (info.get(o.id)!.st as number) > (mine.st as number) && !illogicalLink(it, o));
+        const higher = items.filter((o) => o.id !== it.id && o.trade === it.trade && info.get(o.id)!.st != null && (info.get(o.id)!.st as number) > (mine.st as number) && !illogicalLink(it, o));
         if (!higher.length) return;
         const low = Math.min(...higher.map((o) => info.get(o.id)!.st as number));
         higher.filter((o) => info.get(o.id)!.st === low).slice(0, 2).forEach((o) => {
@@ -216,6 +216,7 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     const hasSucc = new Set<string>();
     project.items.forEach((it) => it.preds.forEach((p) => hasSucc.add(p.id)));
     const noPred = project.items.filter((it, i) => it.preds.length === 0 && stages[i] > minSt && it.pin === 0);
-    const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt);
+    // بند من غير لاحق ومن غير سابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
+    const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && it.preds.length === 0);
     return { noPred, noSucc };
 }

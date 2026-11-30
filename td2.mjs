@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:1440,height:900});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('مشروع تجريبي'));x&&x.click()});await sleep(1500);
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('البنود'));e.length&&e[e.length-1].click()});await sleep(900);
+console.log(await p.evaluate(()=>[...document.querySelectorAll('input')].map(x=>JSON.stringify({al:x.getAttribute('aria-label'),ph:x.placeholder})).join('\n')));
+await b.close();

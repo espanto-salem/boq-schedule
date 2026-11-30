@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:1366,height:900}); p.on('pageerror',e=>console.log('pageerror',e.message));
+let dlg=''; p.on('dialog',async d=>{dlg=d.message();await d.accept()});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click()},t);await sleep(600)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('الإعدادات'));e[0].click()}); await sleep(500);
+await sleep(1500); const n0=await p.evaluate(()=>JSON.parse(localStorage.getItem('boq.projects.v1')).list.length);
+await clickT('رجّع المشروع النموذجي'); await sleep(800);
+const st=await p.evaluate(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1'));return [l.list.length,l.list.map(x=>x.name).join(' | '),!!localStorage.getItem('boq.backup.v1')]});
+console.log('dialog:',dlg.slice(0,60),'projects',n0,'->',st);
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('الجدول'));e[0].click()}); await sleep(800);
+console.log('warn', await p.evaluate(()=>(document.body.innerText.match(/\d+ بند من غير بند لاحق/)||['none'])[0]));
+await p.screenshot({path:'/downloads/sched-check.png'});
+await b.close();

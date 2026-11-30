@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t));if(x)x.click()},t);await sleep(900)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('التكلفة'));e[e.length-1].click()}); await sleep(1200);
+await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight)); await sleep(600);
+await p.screenshot({path:'/downloads/m-cost.png'});
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('المتابعة'));e[e.length-1].click()}); await sleep(1200);
+await p.evaluate(()=>window.scrollTo(0,400)); await sleep(400);
+await p.screenshot({path:'/downloads/m-track.png'});
+await b.close();

@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const p = await browser.newPage(); await p.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true }); await p.goto('http://localhost:8777/', { waitUntil: 'networkidle0' });
+const go = async (n) => { await p.evaluate((n) => [...document.querySelectorAll('.boq-tabbar button')].find(b => b.textContent.includes(n)).click(), n); await sleep(400); };
+await go('الإنتاجية'); await p.evaluate(() => document.querySelector('#boq-s-prod').scrollIntoView()); await p.screenshot({ path: '/downloads/t8-prod.png' });
+await p.evaluate(() => window.scrollBy(0, 700)); await p.screenshot({ path: '/downloads/t8-prod2.png' });
+await go('الجدول'); await p.evaluate(() => document.querySelector('#boq-s4').scrollIntoView()); await p.screenshot({ path: '/downloads/t8-table.png' });
+await go('الإعدادات'); await p.evaluate(() => document.querySelector('#boq-s-cloud').scrollIntoView()); await p.screenshot({ path: '/downloads/t8-settings.png' });
+await browser.close();

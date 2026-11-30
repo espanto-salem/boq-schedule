@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+await p.screenshot({path:'/downloads/q-auth.png'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click()},t);await sleep(900)};
+await clickT('ادخل كضيف'); await p.screenshot({path:'/downloads/q-choose.png'});
+await clickT('مشروع تجريبي'); await sleep(500); await p.screenshot({path:'/downloads/q-app.png'});
+await b.close();

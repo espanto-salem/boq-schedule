@@ -1,0 +1,32 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+for (const [tag,vp] of [['d',{width:1366,height:900}],['m',{width:390,height:844}]]) {
+const p=await b.newPage(); p.on('pageerror',e=>console.log('pageerror',e.message)); await p.setViewport(vp);
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)).click(),t);await sleep(500)};
+await p.evaluate(()=>localStorage.clear()); await p.reload({waitUntil:'networkidle0'}); await sleep(1500); await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await sleep(800);
+await p.evaluate(()=>{const els=[...document.querySelectorAll('button,a,.boq-side *')].filter(b=>b.textContent.trim()==='التحليل'||b.textContent.trim().endsWith('التحليل'));els.reverse()[0].click()});
+await sleep(600);
+const sels=await p.$$('.boq-adv-form select');
+await p.evaluate(()=>{const s=document.querySelectorAll('.boq-adv-form select')[1]; s.selectedIndex=4; s.dispatchEvent(new Event('change',{bubbles:true}));});
+await p.type('.boq-adv-wide input','تأخر توريد الحديد');
+await clickT('حلّل وقدّم'); await sleep(800);
+await clickT('معاينة'); await sleep(500);
+const el=await p.$('.boq-adv-form'); await el.evaluate(e=>e.scrollIntoView()); await sleep(300);
+await p.screenshot({path:`/downloads/adv-${tag}-1.png`});
+const imp=await p.$('.boq-adv-impact'); await imp.evaluate(e=>e.scrollIntoView()); await sleep(300);
+await p.screenshot({path:`/downloads/adv-${tag}-2.png`});
+const msg=await p.$('.boq-adv-msg'); await msg.evaluate(e=>e.scrollIntoView()); await sleep(300);
+await p.screenshot({path:`/downloads/adv-${tag}-3.png`});
+console.log(tag,'cards',await p.$$eval('.boq-adv-card',c=>c.length),(await p.$eval('.boq-adv-impact',e=>e.innerText)).replace(/\n/g,' | ').slice(0,200));
+const cost0=await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('boq.projects.v1'))).length&&(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1'));const pr=l.list.find(x=>x.id===l.current).project;return pr.items.reduce((s,i)=>s+(i.qty*(i.rate||0)+(i.extraCost||0)),0)})());
+const card=await p.$eval('.boq-adv-card',e=>e.innerText.replace(/\n/g,' ').slice(0,200)); console.log(tag,'card1',card);
+await clickT('طبّق الحل');
+await sleep(2000); const cost1=await p.evaluate(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1'));const pr=l.list.find(x=>x.id===l.current).project;return pr.items.reduce((s,i)=>s+(i.qty*(i.rate||0)+(i.extraCost||0)),0)}); console.log(tag,'cost',Math.round(cost0),'->',Math.round(cost1)); await sleep(600);
+console.log(tag,'applied',await p.evaluate(()=>/اتطبق الحل/.test(document.body.innerText)));
+await clickT('تراجع عن التطبيق'); await sleep(400);
+console.log(tag,'undone',await p.evaluate(()=>!/اتطبق الحل/.test(document.body.innerText)));
+await p.close();}
+await b.close();

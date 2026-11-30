@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const p = await browser.newPage(); p.on('pageerror', e => console.log('pageerror', e.message));
+await p.setViewport({ width: 1366, height: 900 }); await p.goto('https://boq-schedule.web.app/', { waitUntil: 'networkidle0' });
+await p.evaluate(() => document.querySelector('#boq-s4').scrollIntoView()); await sleep(300);
+await p.screenshot({ path: '/downloads/final-dates.png' });
+await p.evaluate(() => [...document.querySelectorAll('.boq-side button')].find(b => b.textContent.includes('الجدول')).click());
+await p.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('وضع الربط')).click()); await sleep(300);
+await p.evaluate(() => document.querySelector('.boq-linkbar').scrollIntoView()); await p.screenshot({ path: '/downloads/final-link.png' });
+await browser.close();

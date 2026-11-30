@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:1366,height:900});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t));if(x)x.click()},t);await sleep(900)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي'); await sleep(1000);
+await p.evaluate(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1'));const pr=l.list[0].project;pr.capacity=17;pr.cash={advance:10,retention:5,tax:14};localStorage.setItem('boq.projects.v1',JSON.stringify(l));});
+await p.reload({waitUntil:'networkidle0'}); await sleep(1200);
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('التحليل'));e[e.length-1].click()}); await sleep(1000);
+console.log('capacity field:',await p.evaluate(()=>{const i=[...document.querySelectorAll('input')].find(x=>x.closest('label')?.textContent?.includes('سعة الموقع'));return i?i.value:'NOT-FOUND'}));
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('التكلفة'));e[e.length-1].click()}); await sleep(1000);
+console.log('cash fields:',await p.evaluate(()=>[...document.querySelectorAll('input')].filter(x=>{const l=x.closest('label')?.textContent||'';return /مقدم|محجوز|ضريبة|قيمة مضافة/.test(l)}).map(x=>x.value).join(',')));
+await b.close();

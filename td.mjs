@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:1440,height:900});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+console.log('after signup:',await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,200)));
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('مشروع تجريبي'));x&&x.click()});await sleep(1500);
+console.log('after demo:',await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,300)));
+console.log('name input?',await p.evaluate(()=>!!document.querySelector('input[aria-label="اسم البند"]')));
+console.log('inputs:',await p.evaluate(()=>[...document.querySelectorAll('input')].map(i=>i.getAttribute('aria-label')||i.placeholder).join(' | ')));
+await b.close();

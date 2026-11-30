@@ -1,0 +1,10 @@
+import {readFileSync} from 'fs';
+import esbuild from 'esbuild';
+const r=await esbuild.build({entryPoints:['src/logic.ts'],bundle:true,format:'esm',write:false});
+const m=await import('data:text/javascript,'+encodeURIComponent(r.outputFiles[0].text));
+const names=['حفر قواعد','خرسانة عادية للقواعد','حديد تسليح القواعد','خرسانة مسلحة للقواعد','حديد تسليح الأعمدة','خرسانة الأعمدة','خرسانة الأسقف','حديد تسليح الأسقف','أعمال مباني طوب','تمديدات كهرباء','محارة داخلية','بلاط سيراميك','دهانات','أطقم صحية','نقاط إنارة','عزل أسطح','أبواب خشب','تسليم واختبار'];
+names.forEach(n=>console.log(m.strictStage(n),n));
+const items=names.map((n,i)=>({id:'x'+i,name:n,preds:[]}));
+const idx=n=>'x'+names.indexOf(n);
+items[names.indexOf('حفر قواعد')].preds=[{id:idx('دهانات'),type:'FS',lag:0}];
+const out=m.enforceLogic({items});console.log(out.removed,out.added);

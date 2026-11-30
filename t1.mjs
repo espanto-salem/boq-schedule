@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 200)));
+page.on('pageerror', (e) => console.log('pageerror', e.message));
+await page.setViewport({ width: 1366, height: 860 });
+await page.goto('http://localhost:8777/', { waitUntil: 'networkidle0' });
+await page.screenshot({ path: '/downloads/t-desk-schedule.png' });
+await page.evaluate(() => { window.__dl = []; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { const name = this.download; fetch(this.href).then(r => r.arrayBuffer()).then(buf => { let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); window.__dl.push({ name, b64: btoa(bin) }); }); return; } return orig.call(this); }; });
+const client = await page.createCDPSession();
+fs.mkdirSync('/tmp/dl', { recursive: true });
+await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: '/tmp/dl' });
+await page.evaluate(() => document.querySelector('.boq-side-export').click());
+await new Promise(r => setTimeout(r, 400));
+await page.screenshot({ path: '/downloads/t-modal.png' });
+const clickBtn = (txt) => page.evaluate((t) => { const b = [...document.querySelectorAll('.boq-modal-acts button')].find(x => x.textContent.includes(t)); b.click(); }, txt);
+await clickBtn('Excel');
+await page.waitForFunction(() => document.querySelector('.boq-export-msg.is-ok, .boq-export-msg.is-err'), { timeout: 120000 });
+console.log('xlsx msg:', await page.evaluate(() => document.querySelector('.boq-export-msg').textContent));
+await clickBtn('PDF');
+await new Promise(r => setTimeout(r, 500));
+await page.waitForFunction(() => /تم التنزيل: .*pdf|حصلت/.test(document.querySelector('.boq-export-msg')?.textContent || ''), { timeout: 240000 });
+console.log('pdf msg:', await page.evaluate(() => document.querySelector('.boq-export-msg').textContent));
+await new Promise(r => setTimeout(r, 1500));
+const files = await page.evaluate(() => window.__dl);
+for (const f of files) { const ext = f.name.split('.').pop(); fs.writeFileSync('/tmp/dl/out-' + (process.argv[2]||'a') + '.' + ext, Buffer.from(f.b64, 'base64')); console.log(f.name, Buffer.from(f.b64, 'base64').length); }
+await browser.close();

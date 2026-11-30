@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mobile=process.argv[2]==='m';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport(mobile?{width:390,height:800,isMobile:true,hasTouch:true}:{width:1366,height:900});
+p.on('pageerror',e=>console.log('pageerror',e.message));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click()},t);await sleep(800)};
+const side=async t=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e[e.length-1].click()},t);await sleep(900)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await side('البنود');
+for(let i=0;i<10;i++){const inp=await p.$('input[type=file][accept*=xlsx]'); if(!inp)break; await inp.uploadFile('/tmp/own.xlsx'); await sleep(1200);}
+console.log('items',await p.evaluate(()=>document.body.innerText.match(/(\d+) بند/)?.[0]));
+await side('المتابعة');
+await p.evaluate(()=>{window.__g=[];let l=performance.now();const f=()=>{const n=performance.now();window.__g.push(n-l);l=n;requestAnimationFrame(f)};requestAnimationFrame(f)});
+const sel='input[aria-label^="إنجاز"]';
+const inp=await p.$(sel);
+await inp.click();
+const t0=Date.now();
+await p.keyboard.type('4567',{delay:60});
+const typed=Date.now()-t0;
+const mx=await p.evaluate(()=>Math.max(...window.__g));
+console.log('typed ms',typed,'max frame gap',Math.round(mx));
+await sleep(500);
+console.log('value',await inp.evaluate(e=>e.value));
+await b.close();

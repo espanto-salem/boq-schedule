@@ -1,0 +1,10 @@
+import fs from 'fs';
+import { readXlsxRows, rowsToBOQText } from '../src/xlsx.ts';
+import { parseBOQ } from '../src/boq.ts';
+const b = fs.readFileSync('/downloads/test-boq.xlsx');
+const rows = await readXlsxRows(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+console.log('rows', rows.length, JSON.stringify(rows[1]));
+const text = rowsToBOQText(rows);
+console.log(text.split('\n').slice(0,3).join('\n'));
+const r = parseBOQ(text);
+console.log(r.items.length, r.items.slice(0,4).map(i=>`${i.name}|${i.qty}|${i.unit}|${i.trade}`).join('\n'));

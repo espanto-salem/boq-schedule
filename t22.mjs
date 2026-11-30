@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:1366,height:900});
+p.on('pageerror',e=>console.log('pageerror',e.message));
+const cdp=await p.createCDPSession(); await cdp.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:'/tmp/dl'});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click()},t);await sleep(800)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await clickT('تصدير تقرير'); await clickT('تنزيل Excel'); await sleep(8000);
+console.log((await import('fs')).readdirSync('/tmp/dl'));
+await b.close();

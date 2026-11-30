@@ -1,0 +1,32 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:1440,height:900});
+p.on('pageerror',e=>console.log('PAGEERR',e.message.slice(0,120)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('مشروع تجريبي'));x&&x.click()});await sleep(1500);
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('البنود'));e.length&&e[e.length-1].click()});await sleep(900);
+const r=await p.evaluate(()=>{
+  const i=[...document.querySelectorAll('input')].find(x=>(x.getAttribute('aria-label')||x.placeholder||'').includes('اسم بند'));
+  if(!i)return 'NOTFOUND';
+  const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+  s.call(i,'بند اختبار');i.dispatchEvent(new Event('input',{bubbles:true}));
+  return 'set ok, value now: '+i.value;
+});
+console.log('setField result:',r);
+const r2=await p.evaluate(()=>{
+  const i=[...document.querySelectorAll('input')].find(x=>(x.getAttribute('aria-label')||x.placeholder||'').includes('الكمية'));
+  if(!i)return 'NOTFOUND';
+  const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+  s.call(i,'0');i.dispatchEvent(new Event('input',{bubbles:true}));
+  return 'set ok: '+i.value;
+});
+console.log('qty result:',r2);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='+ إضافة بند');x&&x.click()});await sleep(500);
+console.log('note:',await p.evaluate(()=>[...document.querySelectorAll('.boq-note')].map(e=>e.innerText).join('|')));
+console.log('disabled?',await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='+ إضافة بند');return x?x.disabled:'nobtn'}));
+await b.close();

@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+p.on('pageerror',e=>console.log('pageerror',e.message));
+// simulate stale build: version.json says newer
+let hits=0;
+await p.setRequestInterception(true);
+p.on('request',r=>{ if(r.url().includes('/version.json')){hits++;r.respond({status:200,contentType:'application/json',body:'{"v":"vFAKE999"}'})} else r.continue()});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'}); await sleep(2500);
+console.log('version.json fetches (reload once expected, then stop):',hits);
+p.removeAllListeners('request'); await p.setRequestInterception(false);
+await p.evaluate(()=>sessionStorage.clear());
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click()},t);await sleep(900)};
+await p.reload({waitUntil:'networkidle0'});
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('البنود'));e[e.length-1].click()});await sleep(800);
+const opened=await p.evaluate(()=>{const r=document.querySelector('.boq-row.is-item, .boq-item, [class*=boq-row]');return !!r});
+await p.evaluate(()=>{const r=[...document.querySelectorAll('button')].find(b=>/C01|حفر/.test(b.textContent)); (r||document.querySelector('.boq-row'))?.click()});await sleep(900);
+console.log('ai buttons',await p.evaluate(()=>document.querySelectorAll('.boq-ai').length));
+await p.evaluate(()=>{[...document.querySelectorAll('.boq-ai')].forEach(b=>b.click())});await sleep(500);
+console.log(await p.evaluate(()=>[...document.querySelectorAll('.boq-sug')].map(e=>e.innerText.slice(0,110)).join(' || ')));
+await p.evaluate(()=>document.querySelector('.boq-sug')?.scrollIntoView({block:'center'}));await sleep(300);
+await p.screenshot({path:'/downloads/ai-sug.png'});
+await b.close();

@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:1366,height:900});
+p.on('pageerror',e=>console.log('pageerror',e.message)); p.on('console',m=>console.log('c',m.text().slice(0,200)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle0'});
+const clickT=async t=>{await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(t)); if(x)x.click(); else console.log('nobtn',t)},t);await sleep(800)};
+await clickT('ادخل كضيف'); await clickT('مشروع تجريبي');
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith('الإعدادات'));e[0].click()}); await sleep(600);
+await clickT('تصدير تقرير'); await clickT('MS Project (XML)');
+console.log('after XML: toast=',await p.evaluate(()=>document.querySelector('.boq-toast')?.innerText||'NONE'),'modalOpen=',await p.evaluate(()=>!![...document.querySelectorAll('button')].find(b=>b.textContent.includes('MS Project'))));
+await clickT('تصدير تقرير'); await clickT('Primavera (XER)');
+console.log('after XER: toast=',await p.evaluate(()=>document.querySelector('.boq-toast')?.innerText||'NONE'),'modalOpen=',await p.evaluate(()=>!![...document.querySelectorAll('button')].find(b=>b.textContent.includes('MS Project'))));
+await p.screenshot({path:'/downloads/export-check.png'});
+await b.close();

@@ -1,0 +1,11 @@
+import { compute, SAMPLE, parseBOQ, jsonFor, autoSequence } from '../src/boq.ts';
+const r = parseBOQ("حفر وردم الأساسات\t120\tم3\nبلاط أرضيات\t300\tم2\nتمديد مواسير صرف\t80\tم.ط\nأسلاك كهرباء\t500\tم.ط");
+console.log('parsed', r.items.length, r.matched, r.unmatched, r.items.map(i=>i.dur+':'+i.trade).join(' '));
+const p = autoSequence({ ...SAMPLE, items: r.items });
+const s = compute(p); console.log('auto total', s.total, 'cycle', s.cycle);
+const base = compute(SAMPLE);
+const id = base.criticalIds[0];
+const w = compute(SAMPLE, { [id]: 10 }); console.log('whatif', base.total, '->', w.total);
+const cyc = { ...SAMPLE, items: SAMPLE.items.map((it,i)=> i===0 ? {...it, preds:[{id:SAMPLE.items[3].id,type:'FS',lag:0}]} : it) };
+console.log('cycle detect', compute(cyc).cycle);
+console.log('json', jsonFor(SAMPLE, base).length);

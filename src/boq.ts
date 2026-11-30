@@ -612,6 +612,22 @@ export function parseBOQ(text: string): ParseResult {
     return { items, matched, unmatched };
 }
 
+/** اضمن إن أكواد البنود الجديدة مبتتكررش مع الموجود (الاستيراد بيبدأ العد من 1 كل مرة) */
+export function uniqueCodes(existing: Item[], incoming: Item[]): Item[] {
+    const used = new Set(existing.map((item) => item.code).filter(Boolean));
+    return incoming.map((item) => {
+        let code = item.code;
+        if (code && !used.has(code)) { used.add(code); return item; }
+        if (!code) return item;
+        const prefix = code.split('-')[0];
+        let n = 1;
+        while (used.has(`${prefix}-${n}`)) n += 1;
+        code = `${prefix}-${n}`;
+        used.add(code);
+        return { ...item, code };
+    });
+}
+
 function makeSample(): Project {
     const raw: Omit<Item, 'preds' | 'manual' | 'pin'>[] = [
         { id: 'c1', code: 'C01', trade: 'civil', name: 'حفر وردم الأساسات', unit: 'م3', qty: 850, crew: 2, prod: 80, stage: 1 },

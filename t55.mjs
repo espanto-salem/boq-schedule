@@ -21,12 +21,12 @@ ok('R1 reversed BOQ imported',await p.evaluate(()=>/دهانات حوائط/.tes
 await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/قدّر بالقواعد الهندسية/.test(b.textContent));x&&x.click()});await sleep(1500);
 // open دهانات editor: its preds must include محارة
 await p.evaluate(()=>{const r=[...document.querySelectorAll('.boq-item')].find(e=>/دهانات حوائط/.test(e.textContent));r&&r.click()});await sleep(800);
-ok('R2 paint follows plaster',await p.evaluate(()=>{const el=document.querySelector('.boq-preds');return el&&/محارة/.test(el.innerText)}));
+ok('R2 paint follows plaster',await p.evaluate(()=>{const s=[...document.querySelectorAll('.boq-depsentence')].map(e=>e.innerText).join('|');return /محارة/.test(s)}));
 // open محارة editor: its preds must NOT include دهانات
 await p.evaluate(()=>{const r=[...document.querySelectorAll('.boq-item')].find(e=>/محارة حوائط/.test(e.textContent));r&&r.click()});await sleep(800);
 const dbg=await p.evaluate(()=>{const open=document.querySelector('.boq-item.is-open,.boq-editor,.boq-item.open');const el=document.querySelector('.boq-preds');return 'predsBox: '+(el?el.innerText.replace(/\n/g,' | ').slice(0,150):'(none)')});
 console.log('DBG',dbg);
-ok('R3 plaster does NOT follow paint',await p.evaluate(()=>{const chips=[...document.querySelectorAll('.boq-preds .boq-chip')].map(c=>c.innerText).join('|');return !/دهانات/.test(chips)}));
+ok('R3 plaster does NOT follow paint',await p.evaluate(()=>{const s=[...document.querySelectorAll('.boq-depsentence')].map(e=>e.innerText).join('|');return !/دهانات/.test(s)}));
 ok('R4 no orphan warning',await p.evaluate(()=>!/مش مربوطة كويس/.test(document.body.innerText)));
 await nav('الجدول');
 const gantt=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-gantt [class*="row"],.boq-row,tr')].map(r=>r.innerText).join('\n');return document.body.innerText});
