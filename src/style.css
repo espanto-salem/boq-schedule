@@ -954,3 +954,5 @@ body { max-width: 100%; }
 .boq-bulkrow b.is-up { color: var(--ds-red); }
 .boq-bulkrow b.is-down { color: var(--ds-green); }
 .boq-bulkprev .boq-tools { margin-top: 10px; }
+
+@media (min-width: 900px) { .boq-steps { overflow-x: visible; flex-wrap: wrap; } .boq-step { flex: 0 0 auto; } }
