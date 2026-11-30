@@ -29,6 +29,10 @@ import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import { PriceSuggest, PriceDbPanel, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
+const THEMES: { id: string; label: string }[] = [
+    { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }, { id: 'blue', label: 'أزرق احترافي' }, { id: 'earth', label: 'ترابي' },
+];
+
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
     return new Date(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1));
@@ -330,6 +334,11 @@ export function App() {
     const [toast, setToast] = useState('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
+    const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('boq.theme.v1') || 'light'; } catch (e) { void e; return 'light'; } });
+    useEffect(() => {
+        try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
+        document.documentElement.setAttribute('data-boq-theme', theme);
+    }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
@@ -1024,6 +1033,13 @@ export function App() {
         { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
     ];
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
+    const steps: { id: string; label: string; n: number }[] = [
+        { id: 'items', label: 'البنود', n: 1 }, { id: 'prod', label: 'الإنتاجية', n: 2 }, { id: 'schedule', label: 'الجدول', n: 3 },
+        { id: 'cost', label: 'التكلفة', n: 4 }, { id: 'progress', label: 'المتابعة', n: 5 },
+    ];
+    const stepIdx = steps.findIndex((s) => s.id === page);
+    const nextStep = stepIdx >= 0 ? steps[stepIdx + 1] : undefined;
+    const goStep = (id: string) => { setPage(id); window.scrollTo({ top: 0 }); };
     // لما نافذة التصدير تتفتح: حمّل مكتبات التصدير مسبقاً واتأكد إن النسخة المفتوحة لسه أحدث نسخة
     useEffect(() => {
         if (!exportOpen) { setExportStale(false); return; }
@@ -1183,6 +1199,16 @@ export function App() {
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${schedule.items.length} بند · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${schedule.items.length} بند`} tone="critical" />
             <Kpi label={hasPrices ? 'إجمالي التكلفة' : 'نسبة المسار الحرج'} value={hasPrices ? money(an.totalCost) : `${criticalShare}%`} note={hasPrices ? 'ج.م' : `${weekendLabel(project.weekend)} راحة`} />
         </div>
+
+        {stepIdx >= 0 && <div className="boq-steps-wrap">
+            <nav className="boq-steps" aria-label="خطوات المشروع">
+                {steps.map((s, i) => <button key={s.id} type="button" className={`boq-step${page === s.id ? ' is-on' : ''}${stepIdx > i ? ' is-done' : ''}`} aria-current={page === s.id ? 'step' : undefined} onClick={() => goStep(s.id)}><b>{s.n}</b><span>{s.label}</span></button>)}
+            </nav>
+            {nextStep
+                ? <button type="button" className="boq-btn is-primary boq-stepnext" onClick={() => goStep(nextStep.id)}>الخطوة اللي بعدها: {nextStep.label} ←</button>
+                : <span className="boq-stepdone">آخر خطوة في المسار</span>}
+            <span className="boq-stepmini">خطوة {stepIdx + 1} من {steps.length} · {steps[stepIdx].label}</span>
+        </div>}
 
         {priceOffer && missingRates > 0 && <Callout title="المقايسة من غير أسعار" tone="note">
             تحب أقدّر لك أسعار الوحدات بالذكاء الاصطناعي المجاني (سوق مصر، بالجنيه)؟ هتتعلّم «تقديري» وتقدر تعدّلها، وتدخل في حساب التكلفة والتدفق النقدي والتقارير.{' '}
@@ -1666,6 +1692,17 @@ export function App() {
             </div>
             <EvmPanel project={project} update={update} an={an} />
             <DelayLog project={project} update={update} />
+        </Group>
+        </section>}
+
+        {page === 'settings' && <section className="boq-sec" id="boq-s-theme">
+        <Group label="المظهر" heading>
+            <Paragraph>اختار شكل التطبيق. الاختيار محفوظ على الجهاز ده وبيتطبق على كل مشاريعك.</Paragraph>
+            <div className="boq-themes" role="group" aria-label="اختيار المظهر">
+                {THEMES.map((t) => <button key={t.id} type="button" className={`boq-theme-opt${theme === t.id ? ' is-on' : ''}`} aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>
+                    <i className={`boq-theme-sw is-${t.id}`} aria-hidden="true" /><span>{t.label}</span>
+                </button>)}
+            </div>
         </Group>
         </section>}
 

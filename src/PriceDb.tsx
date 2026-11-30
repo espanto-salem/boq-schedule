@@ -62,21 +62,33 @@ export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: nu
             setAi(v && v > 0 ? v : 'fail');
         } catch (e) { setAi('fail'); }
     };
-    const row = (label: string, note: string, value: number | null, src: 'file' | 'db' | 'ai') => <div className="boq-psrow" key={src}>
-        <span className="boq-pslabel"><b>{label}</b><small>{note}</small></span>
-        <span className="boq-psval">{value ? `${money(value)} ج.م` : '-'}</span>
-        <button type="button" className="boq-btn" disabled={!value} onClick={() => value && onApply(value, src)}>طبّق</button>
+    const row = (label: string, note: string, value: number | null, src: 'file' | 'db' | 'ai') => <div className={`boq-pscard is-${src}`} key={src}>
+        <div className="boq-psinfo">
+            <b className="boq-psname">{label}</b>
+            <small className="boq-psnote">{note}</small>
+        </div>
+        <div className="boq-psact">
+            <span className={`boq-psprice${value ? '' : ' is-empty'}`}>{value ? `${money(value)} ج.م` : '—'}</span>
+            <button type="button" className="boq-btn boq-psapply" disabled={!value} onClick={() => value && onApply(value, src)}>طبّق</button>
+        </div>
     </div>;
     return <div className="boq-ps" role="group" aria-label="أسعار مقترحة للبند">
         <b className="boq-pstitle">أسعار مقترحة (اختار مصدر)</b>
+        <div className="boq-pslist">
         {row('من الملف', fileRate ? 'سعر المقايسة اللي اترفعت' : 'مفيش سعر من ملف لهذا البند', fileRate || null, 'file')}
         {row('قاعدة بيانات الأسعار', hit ? `أقرب بند: ${hit.entry.name.slice(0, 50)} (تطابق ${Math.round(hit.score * 100)}%)` : db.length ? 'مفيش بند قريب كفاية في القاعدة' : 'القاعدة فاضية لسه', hit ? hit.entry.rate : null, 'db')}
-        <div className="boq-psrow">
-            <span className="boq-pslabel"><b>الذكاء الاصطناعي</b><small>تقدير تقريبي، مش سعر مؤكد</small></span>
-            <span className="boq-psval">{ai === 'busy' ? 'بيحسب…' : ai === 'fail' ? 'ما ردّش' : typeof ai === 'number' ? `${money(ai)} ج.م` : '-'}</span>
-            {typeof ai === 'number'
-                ? <button type="button" className="boq-btn" onClick={() => onApply(ai, 'ai')}>طبّق</button>
-                : <button type="button" className="boq-btn" disabled={ai === 'busy'} onClick={askAi}>اقتراح</button>}
+        <div className="boq-pscard is-ai">
+            <div className="boq-psinfo">
+                <b className="boq-psname">الذكاء الاصطناعي</b>
+                <small className="boq-psnote">تقدير تقريبي، مش سعر مؤكد</small>
+            </div>
+            <div className="boq-psact">
+                <span className={`boq-psprice${typeof ai === 'number' ? '' : ' is-empty'}`}>{ai === 'busy' ? 'بيحسب…' : ai === 'fail' ? 'ما ردّش' : typeof ai === 'number' ? `${money(ai)} ج.م` : '—'}</span>
+                {typeof ai === 'number'
+                    ? <button type="button" className="boq-btn boq-psapply" onClick={() => onApply(ai, 'ai')}>طبّق</button>
+                    : <button type="button" className="boq-btn boq-psapply" disabled={ai === 'busy'} onClick={askAi}>اقتراح</button>}
+            </div>
+        </div>
         </div>
     </div>;
 }

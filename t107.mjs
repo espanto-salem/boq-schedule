@@ -1,0 +1,24 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=Number(process.env.W||390),H=900;
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:W<600,hasTouch:W<600});
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(2500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1300)};
+await nav('البنود');
+const inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/file-0e2ac117.xlsx');await sleep(4000);
+if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(5000);}
+const probe=async(tag)=>{const r=await p.evaluate(()=>{const d=document.documentElement;const wide=[...document.querySelectorAll('body *')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.right>window.innerWidth+2||b.left<-2)}).slice(0,6).map(e=>({c:(e.className||'').toString().slice(0,40),l:Math.round(e.getBoundingClientRect().left),r:Math.round(e.getBoundingClientRect().right),w:Math.round(e.getBoundingClientRect().width)}));return {sw:d.scrollWidth,iw:window.innerWidth,sl:Math.round(window.scrollX),wide}});console.log(tag,JSON.stringify(r));};
+await probe('items-page');
+await p.evaluate(()=>document.querySelectorAll('.boq-irow:not(.is-head)')[2].click());await sleep(900);
+await probe('editor-open');
+await p.evaluate(()=>{const d=document.querySelector('.boq-ps');d&&d.scrollIntoView({block:'center'})});await sleep(400);
+await probe('after-scroll');
+const box=await p.evaluate(()=>{const d=document.querySelector('.boq-ps').getBoundingClientRect();return {l:Math.round(d.left),r:Math.round(d.right),w:Math.round(d.width)}});console.log('PSBOX',JSON.stringify(box));
+await b.close();

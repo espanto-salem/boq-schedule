@@ -1,0 +1,44 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=Number(process.env.W||390),H=Number(process.env.H||900),T=process.env.TAG||'t';
+let pass=0,fail=0;const ok=(n,c,x='')=>{c?(pass++,console.log('PASS',n,x)):(fail++,console.log('FAIL',n,x))};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:W<600,hasTouch:W<600});
+p.on('pageerror',e=>console.log('ERR',e.message.slice(0,100)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(2500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1300)};
+await nav('البنود');
+const inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/file-0e2ac117.xlsx');await sleep(4000);
+if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(5000);}
+await nav('الإعدادات');
+const opts=await p.evaluate(()=>[...document.querySelectorAll('.boq-theme-opt')].map(o=>o.innerText.trim()));
+console.log('OPTS',JSON.stringify(opts));
+ok('4 themes',opts.length===4);
+for(const [i,id] of ['light','dark','blue','earth'].entries()){
+  await p.evaluate(i=>{document.querySelectorAll('.boq-theme-opt')[i].click()},i);await sleep(700);
+  const attr=await p.evaluate(()=>document.documentElement.getAttribute('data-boq-theme'));
+  const bg=await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+  const ink=await p.evaluate(()=>getComputedStyle(document.body).color);
+  console.log('THEME',id,'attr',attr,'bg',bg,'ink',ink);
+  ok('theme '+id,attr===id);
+  await p.screenshot({path:`/downloads/${T}-${id}-set.png`});
+  await nav('الجدول');await sleep(900);
+  await p.screenshot({path:`/downloads/${T}-${id}-sch.png`});
+  await nav('التكلفة');await sleep(900);
+  await p.screenshot({path:`/downloads/${T}-${id}-cost.png`});
+  await nav('الإعدادات');await sleep(700);
+}
+const sw=await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
+ok('no horizontal overflow',sw);
+const stored=await p.evaluate(()=>localStorage.getItem('boq.theme.v1'));
+ok('theme persisted',stored==='earth',String(stored));
+await p.reload({waitUntil:'networkidle2'});await sleep(2500);
+const after=await p.evaluate(()=>document.documentElement.getAttribute('data-boq-theme'));
+ok('theme survives reload',after==='earth',String(after));
+console.log('pass',pass,'fail',fail);await b.close();
