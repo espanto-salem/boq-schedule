@@ -6,6 +6,7 @@ const RULES: { re: RegExp; stage: number }[] = [
     { re: /اختبار|تسليم|تشغيل|استلام/, stage: 14 },
     { re: /تمديد|مواسير|ماسورة|علب|تأريض|تاريض|تأسيس|صرف|تغذية|مجاري/, stage: 7 },
     { re: /أطقم|خلاط|نقاط|إنارة|اضاءة|إضاءة|مفاتيح|مآخذ|بريزات|تركيب.*(صحي|كهرب)|تنسيق|رصف|لاند/, stage: 13 },
+    { re: /مصاعد|أسانسير|أسانصر|سلالم كهربائية/, stage: 12 },
     { re: /خزان|سخان|مضخ|طلمب/, stage: 12 },
     { re: /دهان|معجون|بويه|بوية|أبواب|ابواب|نجارة|ألومنيوم|الومنيوم|شبابيك|زجاج|لوحات|درابزين|حداد/, stage: 11 },
     { re: /جبس|معلق|بلاط(?!ات)|سيراميك|رخام|جرانيت|بورسلين|أرضيات|ارضيات|باركيه|أسلاك|اسلاك|كابلات|سحب/, stage: 10 },
@@ -25,15 +26,18 @@ const RULES: { re: RegExp; stage: number }[] = [
 export function strictStage(name: string): number | null {
     const text = name || '';
     // بنية تحتية: ردم الخنادق بعد المواسير واختبار الضغط (اسم البند فيه قرينة السياق)
-    if (/^\s*(ردم|دفان)/.test(text) && /مواسير|أنابيب|خندق|قناة|صرف|مياه/.test(text)) return 9;
+    if (/^\s*(ردم|دفان)/.test(text) && /مواسير|أنابيب|خنادق|قناة|قنوات|صرف|مياه/.test(text)) return 9;
+    if (/كابلات|أسلاك|اسلاك/.test(text) && /أرضية|ارضية|تحت الأرض|طرق|خنادق/.test(text)) return 7;
+    if (/طبق[ةات]\s*(ال)?أساس/.test(text)) return 11;
     if (/(دك|تمهيد).*(أساس|رصف|أسفلت|اسفلت)/.test(text)) return 9;
     if (/اختبار.*ضغط|ضغط.*اختبار|فحص|تجربة/.test(text)) return 8;
     if (/عادية|نظافة/.test(text)) return 2;
     if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
+    if (/حديد|تسليح/.test(text) && !/خرسانة|صب/.test(text)) return 3;
     for (const r of RULES) if (r.re.test(text)) return r.stage;
     if (/هوردي|فلات|سلاب|بلاطة|الأدوار|الادوار|كمرات|كمره/.test(text)) return 6;
-    if (/خرسانة|صب|حديد|تسليح|شدة|شدات/.test(text)) return 6;
+    if (/خرسانة|صب|شدة|شدات/.test(text)) return 6;
     return null;
 }
 
@@ -128,9 +132,61 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         if (mine == null || mine <= 1 || items[i].preds.length) return;
         const lower = items.filter((o) => o.id !== it.id && st.get(o.id) != null && (st.get(o.id) as number) < mine);
         if (!lower.length) return;
-        const top = Math.max(...lower.map((o) => st.get(o.id) as number));
-        lower.filter((o) => st.get(o.id) === top).slice(0, 3).forEach((o) => { if (!reaches(items, o.id, it.id) && !illogicalLink(o, it, ctx)) { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0 } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); } });
+        // انزل مرحلة مرحلة لحد ما تلاقي سوابق منطقية (ممكن أقرب مرحلة كلها روابطها ممنوعة زي المصاعد قبل الفرش)
+        const stagesDesc = Array.from(new Set(lower.map((o) => st.get(o.id) as number))).sort((a, b) => b - a);
+        for (const cand of stagesDesc) {
+            const ok = lower.filter((o) => st.get(o.id) === cand && !reaches(items, o.id, it.id) && !illogicalLink(o, it, ctx)).slice(0, 3);
+            if (ok.length) {
+                ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0 } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
+                break;
+            }
+        }
     });
+    // تقوية الحديد: أي صبّة مفيهاش سابق حديد، اربطها بأحدث بند حديد قبلها أو في نفس مرحلتها
+    const rebars = items.filter((it) => kindOf(it.name) === 'rebar');
+    if (rebars.length) {
+        for (const it of items.slice()) {
+            if (kindOf(it.name) !== 'concrete') continue;
+            const current = items.find((x) => x.id === it.id) as Item;
+            if (current.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && kindOf(s.name) === 'rebar'; })) continue;
+            const st = strictStage(it.name) ?? it.stage ?? 99;
+            const cands = rebars.filter((rb) => rb.id !== it.id && (strictStage(rb.name) ?? rb.stage ?? 99) <= st);
+            const pick = cands.sort((x, y) => (strictStage(y.name) ?? y.stage ?? 0) - (strictStage(x.name) ?? x.stage ?? 0))[0];
+            if (pick) addPred(current, pick);
+        }
+    }
+    // الخزانات والسخانات: مش بعد الدهانات ولا الشبابيك ولا الأبواب؛ السخانات بعد البلاط؛ خزان السطح بعد عزل السقف
+    for (const it of items.slice()) {
+        if (!/خزان|سخان/.test(it.name)) continue;
+        const cur2 = items.find((x) => x.id === it.id) as Item;
+        const keep = cur2.preds.filter((p) => {
+            const src = items.find((x) => x.id === p.id);
+            const bad = src && /دهان|معجون|ألومنيوم|الومنيوم|نجارة|أبواب|ابواب/.test(src.name);
+            if (bad) removed += 1;
+            return !bad;
+        });
+        if (keep.length !== cur2.preds.length) {
+            const idx = items.findIndex((x) => x.id === it.id);
+            if (idx >= 0) items[idx] = { ...items[idx], preds: keep };
+        }
+        const after = items.find((x) => x.id === it.id) as Item;
+        if (/سخان/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /بلاط|سيراميك|أرضيات/.test(s.name); })) {
+            const tile = items.filter((x) => /بلاط|سيراميك|أرضيات/.test(x.name));
+            if (tile[0]) addPred(after, tile[0]);
+        }
+        if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /عزل/.test(s.name); })) {
+            const proof = items.filter((x) => /عزل/.test(x.name) && /سطح|سقف|أسطح/.test(x.name));
+            if (proof[0]) addPred(after, proof[0]);
+        }
+    }
+    // الأرضية الخرسانية: بعد تجهيز التربة (حفر/ردم/دك) مش على الحديد بس
+    for (const it of items.slice()) {
+        if (!/أرضية خرسانية|خرسانة أرضية|صبة أرضية|أرضية صناعية/.test(it.name)) continue;
+        const cur3 = items.find((x) => x.id === it.id) as Item;
+        if (cur3.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /حفر|ردم|تسوية|دك|قواعد|لبشة/.test(s.name); })) continue;
+        const soil = items.filter((x) => /حفر|ردم|تسوية|دك/.test(x.name));
+        if (soil[0]) addPred(cur3, soil[0]);
+    }
     return { project: refineLinks({ ...project, items }), removed, added, links: linked };
 }
 
@@ -189,7 +245,9 @@ export function refineLinks(project: Project): Project {
 // فترة معالجة الخرسانة بين صبّتين متتاليتين (قواعد ← أعمدة ← أسقف). force=true يغيّر اللاج الموجود لقيمة الإعداد
 export const DEFAULT_CURING = 7;
 export function applyCuring(project: Project, force: boolean): Project {
-    const cur = project.curing ?? DEFAULT_CURING;
+    const base = project.curing ?? DEFAULT_CURING;
+    // قيم المعالجة حسب العنصر (مراجعة مهندس التخطيط): الأعمدة بعد القواعد 3 أيام، البلاطات بعد الأعمدة 7، الكابولي 21
+    const lagFor = (name: string, element: string | null): number => /كابولي|بلكونة|برندة/.test(name) ? 21 : element === 'slab' ? Math.max(base, 7) : element === 'cols' ? Math.min(base, 3) : base;
     const order = ['found', 'cols', 'slab'];
     const pours = project.items.map((it) => ({ it, el: kindOf(it.name) === 'concrete' ? elementOf(it.name) : null }));
     const items = project.items.map((it) => ({ ...it, preds: it.preds.slice() }));
@@ -199,6 +257,7 @@ export function applyCuring(project: Project, force: boolean): Project {
         if (bi < 1) return;
         pours.filter((a) => a.el === order[bi - 1]).forEach((a) => {
             const B = get(b.it.id);
+            const cur = lagFor(b.it.name, b.el);
             const ex = B.preds.find((p) => p.id === a.it.id);
             if (ex) {
                 if (ex.type === 'FS' && (force || ex.lag < cur)) ex.lag = cur;

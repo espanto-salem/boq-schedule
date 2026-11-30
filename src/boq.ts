@@ -1,4 +1,5 @@
 import { strictStage, refineLinks, enforceLogic } from './logic';
+import { illogicalLink } from './sanity';
 // BOQ → schedule engine: durations, logical links, CPM (ES/EF/LS/LF/TF/FF), calendar.
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -84,7 +85,14 @@ export const NORMS: Norm[] = [
     { id: 'n14', trade: 'civil', name: 'غرف محابس وتفتيش', unit: 'عدد', prod: 1, crew: 3 },
     { id: 'n15', trade: 'civil', name: 'تركيب الهيكل المعدني', unit: 'طن', prod: 4, crew: 4 },
     { id: 'n16', trade: 'civil', name: 'تغطية السقف صاج', unit: 'م2', prod: 200, crew: 3 },
+    { id: 'n24', trade: 'civil', name: 'تغطية ساندوتش بانل وكلادينج', unit: 'م2', prod: 150, crew: 2 },
     { id: 'n17', trade: 'civil', name: 'أرضية خرسانية', unit: 'م3', prod: 40, crew: 2 },
+    { id: 'n18', trade: 'civil', name: 'ردم الخنادق', unit: 'م3', prod: 100, crew: 2 },
+    { id: 'n19', trade: 'electrical', name: 'كابلات كهرباء', unit: 'م.ط', prod: 80, crew: 2 },
+    { id: 'n20', trade: 'civil', name: 'طبقة أساس', unit: 'م3', prod: 120, crew: 3 },
+    { id: 'n21', trade: 'civil', name: 'أرصفة وبردورات', unit: 'م.ط', prod: 60, crew: 3 },
+    { id: 'n22', trade: 'electrical', name: 'إنارة طرق', unit: 'عدد', prod: 6, crew: 2 },
+    { id: 'n23', trade: 'plumbing', name: 'مواسير مياه وصرف', unit: 'م.ط', prod: 50, crew: 2 },
     { id: 'e5', trade: 'electrical', name: 'تأريض ومانعات صواعق', unit: 'م.ط', prod: 30, crew: 1 },
 ];
 
@@ -167,7 +175,8 @@ function autoSequenceBase(project: Project): Project {
 
 // أقصى 4 سوابق من المرحلة اللي قبلها (نفس التخصص الأول)، عشان الجدول يفضل سريع وواضح في المقايسات الكبيرة
 export function linkTargets(items: Item[], item: Item, earlierStage: number, cap = 4): Item[] {
-    const pool = items.filter((other) => other.stage === earlierStage && other.id !== item.id);
+    const ctx = items.map((it) => it.name).join(' ');
+    const pool = items.filter((other) => other.stage === earlierStage && other.id !== item.id && !illogicalLink(other, item, ctx));
     const same = pool.filter((other) => other.trade === item.trade);
     const rest = pool.filter((other) => other.trade !== item.trade);
     return same.concat(rest).slice(0, cap);
@@ -522,7 +531,7 @@ const UNIT_ALIASES: { unit: string; words: string[] }[] = [
 export function normFor(name: string): Norm | null {
     let best: Norm | null = null;
     let score = 0;
-    const words = name.split(/[\s,()/\\-]+/).filter((word) => word.length > 2);
+    const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2);
     if (!words.length) return null;
     NORMS.forEach((norm) => {
         let hits = 0;
@@ -679,11 +688,16 @@ export function rulesEstimate(project: Project): Project {
     const items = project.items.map((item) => {
         const norm = normFor(item.name);
         const trade = guessTrade(item.name) || (norm ? norm.trade : item.trade);
+        const prod = norm ? norm.prod : item.prod;
+        let crew = norm ? norm.crew : item.crew;
+        // مقياس أطقم للكميات الكبيرة: من غيره بند زي حديد 2400 طن ياخد 960 يوم؛ الهدف إن البند الواحد ميتعداش ~90 يوم عمل بحد أقصى أطقم واقعي
+        const cap = trade === 'civil' ? 12 : trade === 'arch' ? 10 : 8;
+        if (prod > 0 && item.qty / (prod * crew) > 90) crew = Math.min(cap, Math.ceil(item.qty / (prod * 90)));
         return {
             ...item,
             trade,
-            prod: norm ? norm.prod : item.prod,
-            crew: norm ? norm.crew : item.crew,
+            prod,
+            crew,
             stage: guessStage(item.name, trade),
             manual: 0,
         };
