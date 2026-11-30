@@ -67,8 +67,14 @@ export function suggestCrew(item: Item): Sug | null {
 }
 
 // ---------- فحص التسلسل الهندسي: قواعد «لازم يجي قبل» المعروفة ----------
-export interface SeqRule { before: RegExp; after: RegExp; beforeNot?: RegExp; afterNot?: RegExp; reason: string }
+export interface SeqRule { before: RegExp; after: RegExp; beforeNot?: RegExp; afterNot?: RegExp; onlyIf?: RegExp; linkOnly?: boolean; reason: string }
+const INFRA = /مواسير|أنابيب|محابس|رصف|أسفلت|اسفلت|خندق/;
 export const PRECEDENCE_RULES: SeqRule[] = [
+    { onlyIf: INFRA, before: /مواسير|أنابيب|محابس/, after: /^\s*(ردم|دفان)/, reason: 'تمديد المواسير قبل الردم عليها' },
+    { onlyIf: INFRA, before: /اختبار.*ضغط|ضغط|فحص|تجربة/, after: /^\s*(ردم|دفان)/, reason: 'اختبار الضغط قبل الردم فوق المواسير' },
+    { before: /كابلات|مواسير|أنابيب/, after: /طبق[ةات] الأساس|رصف|أسفلت|اسفلت/, reason: 'المرافق (مواسير وكابلات) قبل طبقات الرصف' },
+    { before: /هيكل معدني|الهيكل المعدني|ستيل|جمالون|جملون/, after: /تغطية|كلادينج|صاج|ساندوتش/, reason: 'الهيكل المعدني قبل تغطية السقف والحوائط' },
+    { linkOnly: true, before: /هيكل معدني|الهيكل المعدني|ستيل|جمالون|جملون/, after: /حديد|تسليح/, afterNot: /هيكل/, reason: 'الهيكل المعدني بيتثبت على الخرسانة مش على حديد التسليح' },
     { before: /حفر|ردم|تسوية|تمهيد|دك/, after: /خرسانة|صب|حديد|تسليح/, reason: 'الحفر والتجهيز قبل أي أعمال خرسانة' },
     { before: /عادية|نظافة/, after: /حديد|تسليح|مسلحة/, reason: 'خرسانة النظافة قبل الحديد والخرسانة المسلحة' },
     { before: /حديد|تسليح/, after: /خرسانة|صب/, afterNot: /عادية|نظافة|حديد|تسليح/, reason: 'حديد التسليح قبل الصب' },
@@ -95,7 +101,9 @@ export interface SeqViolation { aId: string; aName: string; bId: string; bName: 
 export function auditSequencing(items: Item[]): SeqViolation[] {
     const out: SeqViolation[] = [];
     const stageOf = (it: Item) => it.stage || 0;
+    const ctx = items.map((it) => it.name).join(' ');
     for (const rule of PRECEDENCE_RULES) {
+        if (rule.onlyIf && !rule.onlyIf.test(ctx)) continue;
         const befores = items.filter((it) => rule.before.test(it.name) && !(rule.beforeNot && rule.beforeNot.test(it.name)));
         const afters = items.filter((it) => rule.after.test(it.name) && !rule.before.test(it.name) && !(rule.afterNot && rule.afterNot.test(it.name)));
         for (const b of befores) {
@@ -103,7 +111,7 @@ export function auditSequencing(items: Item[]): SeqViolation[] {
                 if (a.id === b.id) continue;
                 // رابط معكوس: اللي المفروض يتأخر جاي سابق للي المفروض يبدأ
                 if (b.preds.some((p) => p.id === a.id)) out.push({ aId: a.id, aName: a.name, bId: b.id, bName: b.name, rule: rule.reason, kind: 'link' });
-                else if (stageOf(a) < stageOf(b)) out.push({ aId: a.id, aName: a.name, bId: b.id, bName: b.name, rule: rule.reason, kind: 'order' });
+                else if (!rule.linkOnly && stageOf(a) < stageOf(b)) out.push({ aId: a.id, aName: a.name, bId: b.id, bName: b.name, rule: rule.reason, kind: 'order' });
             }
         }
     }
@@ -111,8 +119,9 @@ export function auditSequencing(items: Item[]): SeqViolation[] {
 }
 
 /** هل رابط pred -> succ مخالف للمنطق الهندسي؟ (معكوس حسب القواعد، أو تأسيسات قبل عزل مكان غير مبلول) */
-export function illogicalLink(pred: Item, succ: Item): boolean {
+export function illogicalLink(pred: Item, succ: Item, ctx?: string): boolean {
     for (const rule of PRECEDENCE_RULES) {
+        if (rule.onlyIf && !(ctx && rule.onlyIf.test(ctx))) continue;
         const predIsAfter = rule.after.test(pred.name) && !(rule.afterNot && rule.afterNot.test(pred.name)) && !rule.before.test(pred.name);
         const succIsBefore = rule.before.test(succ.name) && !(rule.beforeNot && rule.beforeNot.test(succ.name));
         if (predIsAfter && succIsBefore) return true;

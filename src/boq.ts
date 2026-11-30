@@ -77,6 +77,14 @@ export const NORMS: Norm[] = [
     { id: 'e2', trade: 'electrical', name: 'أسلاك وكابلات', unit: 'م.ط', prod: 60, crew: 2 },
     { id: 'e3', trade: 'electrical', name: 'لوحات الكهرباء', unit: 'عدد', prod: 2, crew: 1 },
     { id: 'e4', trade: 'electrical', name: 'نقاط إنارة ومفاتيح', unit: 'عدد', prod: 12, crew: 2 },
+    { id: 'n10', trade: 'civil', name: 'حفر قناة وخنادق', unit: 'م3', prod: 150, crew: 2 },
+    { id: 'n11', trade: 'civil', name: 'ردم ودك حول المواسير', unit: 'م3', prod: 100, crew: 2 },
+    { id: 'n12', trade: 'civil', name: 'رصف أسفلت طرق', unit: 'م2', prod: 500, crew: 4 },
+    { id: 'n13', trade: 'civil', name: 'طبقات الأساس تحت الرصف', unit: 'م2', prod: 300, crew: 3 },
+    { id: 'n14', trade: 'civil', name: 'غرف محابس وتفتيش', unit: 'عدد', prod: 1, crew: 3 },
+    { id: 'n15', trade: 'civil', name: 'تركيب الهيكل المعدني', unit: 'طن', prod: 4, crew: 4 },
+    { id: 'n16', trade: 'civil', name: 'تغطية السقف صاج', unit: 'م2', prod: 200, crew: 3 },
+    { id: 'n17', trade: 'civil', name: 'أرضية خرسانية', unit: 'م3', prod: 40, crew: 2 },
     { id: 'e5', trade: 'electrical', name: 'تأريض ومانعات صواعق', unit: 'م.ط', prod: 30, crew: 1 },
 ];
 

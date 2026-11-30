@@ -38,7 +38,7 @@ body { background: var(--ds-page); }
 }
 .boq-ghead .boq-glabel { height: 22px; font-size: 11px; color: var(--ds-ink-3); background: var(--ds-bg1); }
 .boq-axis { position: relative; height: 22px; }
-.boq-tick { position: absolute; top: 4px; font-size: 10px; line-height: 1; color: var(--ds-ink-3); white-space: nowrap; }
+.boq-tick { position: absolute; top: 4px; font-size: 11px; line-height: 1; color: var(--ds-ink-3); white-space: nowrap; }
 .boq-tick.is-middle { transform: translateX(-50%); }
 .boq-tick.is-end { transform: translateX(-100%); }
 
@@ -416,7 +416,7 @@ body { background: var(--ds-page); }
 
 /* ---- standalone shim ---- */
 :root {
-    --ds-page: #f3f1ec; --ds-bg1: #fff; --ds-raised: #f7f5f0; --ds-ink: #1f2a44; --ds-ink-2: #46506a; --ds-ink-3: #7a8398; --ds-ink-4: #a5acba;
+    --ds-page: #f3f1ec; --ds-bg1: #fff; --ds-raised: #f7f5f0; --ds-ink: #1f2a44; --ds-ink-2: #46506a; --ds-ink-3: #5f6a80; --ds-ink-4: #a5acba;
     --ds-hairline: #e3e0d8; --ds-line: #d5d1c6; --ds-red: #d62839; --ds-blue: #5c76ad; --ds-teal: #73a89a;
     --ds-foreground-1: #1f2a44; --ds-foreground-2: #46506a; --ds-foreground-3: #7a8398;
     --ds-font-display: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -703,3 +703,6 @@ select { text-overflow: clip; }
     .boq-typelist { grid-template-columns: 1fr; }
     .boq-depcard { flex-wrap: wrap; }
 }
+
+/* a11y: مؤشر تركيز واضح لكل العناصر التفاعلية */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="radio"]:focus-visible, [role="button"]:focus-visible { outline: 3px solid #2f6fdb; outline-offset: 2px; }

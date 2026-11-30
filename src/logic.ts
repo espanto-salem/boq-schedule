@@ -12,6 +12,8 @@ const RULES: { re: RegExp; stage: number }[] = [
     { re: /محارة|بياض|لياسة|طرطشة/, stage: 9 },
     { re: /عزل|رطوبة|بيتومين|ميمبرين/, stage: 8 },
     { re: /مباني|مبانى|طوب|بلوك|حوائط|حوايط/, stage: 7 },
+    { re: /تغطية|كلادينج|صاج|ساندوتش|سندويش/, stage: 8 },
+    { re: /هيكل معدني|الهيكل المعدني|ستيل|جمالون|جملون|هنجر|هنغار|معدنية/, stage: 7 },
     { re: /(حديد|تسليح|خرسانة|صب|شدة|شدات).*(أسقف|اسقف|سقف|بلاطات|بلاطة|كمرات|كمره|سلالم|سلم)|أسقف|اسقف|بلاطات|سلالم/, stage: 6 },
     { re: /(حديد|تسليح|خرسانة|صب|شدة|شدات).*(أعمدة|اعمدة|عمود|أعمده)|أعمدة|اعمدة/, stage: 5 },
     { re: /(خرسانة|صب).*(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة|أرضية)|قواعد|لبشة|لبشه/, stage: 4 },
@@ -22,6 +24,10 @@ const RULES: { re: RegExp; stage: number }[] = [
 // نفس القواعد لكن حديد التسليح بتاع القواعد بيتحط قبل الخرسانة: فنقدّم قاعدة الحديد على الخرسانة في المطابقة
 export function strictStage(name: string): number | null {
     const text = name || '';
+    // بنية تحتية: ردم الخنادق بعد المواسير واختبار الضغط (اسم البند فيه قرينة السياق)
+    if (/^\s*(ردم|دفان)/.test(text) && /مواسير|أنابيب|خندق|قناة|صرف|مياه/.test(text)) return 9;
+    if (/(دك|تمهيد).*(أساس|رصف|أسفلت|اسفلت)/.test(text)) return 9;
+    if (/اختبار.*ضغط|ضغط.*اختبار|فحص|تجربة/.test(text)) return 8;
     if (/عادية|نظافة/.test(text)) return 2;
     if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
@@ -49,10 +55,12 @@ export function kindOf(name: string): Kind {
 // 1) يشيل أي علاقة بتخلي بند لاحق في التسلسل الهندسي سابق لبند أبكر منه.
 // 2) يضيف حديد التسليح قبل خرسانة نفس العنصر.
 // 3) يضمن إن الأعمدة بعد القواعد والأسقف بعد الأعمدة لو الاتنين موجودين.
-export function enforceLogic(project: Project, only?: Set<string>): { project: Project; removed: number; added: number } {
+export function enforceLogic(project: Project, only?: Set<string>): { project: Project; removed: number; added: number; links: string[] } {
     const st = new Map<string, number | null>();
     project.items.forEach((it) => st.set(it.id, strictStage(it.name)));
     let removed = 0; let added = 0;
+    const linked: string[] = [];
+    const ctx = project.items.map((it) => it.name).join(' ');
     const items: Item[] = project.items.map((it) => {
         if (only && !only.has(it.id)) return it;
         const mine = st.get(it.id);
@@ -77,7 +85,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const it = items[i];
         const keep = it.preds.filter((p) => {
             const src = items.find((x) => x.id === p.id);
-            const bad = src && illogicalLink(src, it);
+            const bad = src && illogicalLink(src, it, ctx);
             if (bad) removed += 1;
             return !bad;
         });
@@ -94,9 +102,10 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     const addPred = (to: Item, from: Item) => {
         if (to.preds.some((p) => p.id === from.id) || from.id === to.id) return;
         const target = items.find((x) => x.id === to.id) as Item;
-        if (reaches(items, from.id, to.id) || illogicalLink(from, to)) return; // دورة أو رابط مخالف للمنطق
+        if (reaches(items, from.id, to.id) || illogicalLink(from, to, ctx)) return; // دورة أو رابط مخالف للمنطق
         target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0 } as Pred]);
         added += 1;
+        linked.push(`«${to.name}» بعد «${from.name}»`);
     };
     // نسخ الكائنات قبل التعديل
     for (let i = 0; i < items.length; i++) items[i] = { ...items[i], preds: items[i].preds.slice() };
@@ -120,9 +129,9 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const lower = items.filter((o) => o.id !== it.id && st.get(o.id) != null && (st.get(o.id) as number) < mine);
         if (!lower.length) return;
         const top = Math.max(...lower.map((o) => st.get(o.id) as number));
-        lower.filter((o) => st.get(o.id) === top).slice(0, 3).forEach((o) => { if (!reaches(items, o.id, it.id)) { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0 } as Pred]); added += 1; } });
+        lower.filter((o) => st.get(o.id) === top).slice(0, 3).forEach((o) => { if (!reaches(items, o.id, it.id) && !illogicalLink(o, it, ctx)) { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0 } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); } });
     });
-    return { project: refineLinks({ ...project, items }), removed, added };
+    return { project: refineLinks({ ...project, items }), removed, added, links: linked };
 }
 
 function reaches(items: Item[], from: string, target: string): boolean {
@@ -140,6 +149,7 @@ function reaches(items: Item[], from: string, target: string): boolean {
 
 // تحسينات هندسية على العلاقات: الحديد يتداخل مع الصب (مش FS كامل)، وأي بند من غير لاحق يتربط بالمرحلة اللي بعده.
 export function refineLinks(project: Project): Project {
+    const ctx = project.items.map((it) => it.name).join(' ');
     const info = new Map<string, { st: number | null; el: string | null; kind: Kind }>();
     project.items.forEach((it) => info.set(it.id, { st: strictStage(it.name), el: elementOf(it.name), kind: kindOf(it.name) }));
     const dur = (it: Item) => (it.manual > 0 ? it.manual : Math.max(1, Math.ceil((it.qty || 0) / Math.max(0.0001, (it.prod || 1) * (it.crew || 1)))));
@@ -164,7 +174,7 @@ export function refineLinks(project: Project): Project {
     items.forEach((it) => {
         const mine = info.get(it.id) as { st: number | null };
         if (hasSucc.has(it.id) || mine.st == null || mine.st >= 13) return;
-        const higher = items.filter((o) => o.id !== it.id && o.trade === it.trade && info.get(o.id)!.st != null && (info.get(o.id)!.st as number) > (mine.st as number) && !illogicalLink(it, o));
+        const higher = items.filter((o) => o.id !== it.id && o.trade === it.trade && info.get(o.id)!.st != null && (info.get(o.id)!.st as number) > (mine.st as number) && !illogicalLink(it, o, ctx));
         if (!higher.length) return;
         const low = Math.min(...higher.map((o) => info.get(o.id)!.st as number));
         higher.filter((o) => info.get(o.id)!.st === low).slice(0, 2).forEach((o) => {

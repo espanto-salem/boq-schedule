@@ -772,11 +772,19 @@ export function App() {
         const beforeAi = JSON.parse(JSON.stringify(current)) as Project;
         setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن الإنتاجية والمدد والعلاقات… (ممكن ياخد لحد دقيقة)`);
         try {
+            const sigOf = (list: Item[]) => JSON.stringify(list.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).length]));
+            const sigAtAsk = sigOf(targets);
             const result = await aiEstimateAll(targets, (done, total, waitSeconds) => {
                 setAiProg({ done, total });
                 setImportNote(`${prefix}الذكاء الاصطناعي بيقدّر على دفعات: ${done} من ${total}${waitSeconds ? ` (الخدمة المجانية بتسمح برد كل 45 ثانية، الدفعة الجاية بعد ${waitSeconds} ث)` : '…'}`);
             }, () => cancelAi.current);
             const latest = projectRef.current;
+            // لو المستخدم عدّل البنود (أو اختار «قدّر بالقواعد») والذكاء الاصطناعي شغال، متطبّقش النتيجة على تعديلاته
+            const currentTargets = latest.items.filter((item) => targets.some((t) => t.id === item.id));
+            if (currentTargets.length !== targets.length || sigOf(currentTargets) !== sigAtAsk) {
+                setImportNote(`${prefix}الذكاء الاصطناعي خلّص، بس البنود اتعدلت وهو بيشتغل فما طبّقناش نتيجته عشان متبوظش شغلك. لو عايز تقديره اضغط «قدّر بالذكاء الاصطناعي» تاني.`);
+                return;
+            }
             const byId = new Map(result.items.map((item) => [item.id, item]));
             const targetIds = new Set(targets.map((item) => item.id));
             const merged = latest.items.map((item) => {
@@ -1110,12 +1118,12 @@ export function App() {
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
-                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند المش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند اللي مش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
                     update(r.project);
-                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}.`);
+                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}. ${r.links.slice(0, 3).join('، ')}${r.added > 3 ? ' وغيرهم' : ''}`);
                 }}>اربطهم تلقائي بالقواعد الهندسية</button>
             </Callout>;
         })()}
@@ -1200,12 +1208,12 @@ export function App() {
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
-                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند المش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند اللي مش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
                     update(r.project);
-                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}.`);
+                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}. ${r.links.slice(0, 3).join('، ')}${r.added > 3 ? ' وغيرهم' : ''}`);
                 }}>اربطهم تلقائي بالقواعد الهندسية</button>
             </Callout>;
         })()}
