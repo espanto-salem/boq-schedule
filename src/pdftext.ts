@@ -35,8 +35,11 @@ function fit(pdf: Pdf, text: string, w: number): string {
 // الأقواس بتتلخبط في النص العربي المعكوس، فبنشيلها ونسيب المسافة (القراءة أوضح من قلب الأقواس)
 const mirror = (t: string) => (/[\u0600-\u06FF]/.test(t) ? t.replace(/\s*[()]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim() : t);
 const rtlParts = (t: string) => `${t}`.split(' · ');
+// نص عربي فيه حروف لاتينية (زي «برج AI»): بنقسمه لأجزاء وبنرصها من اليمين لليسار بالترتيب المنطقي، كل جزء لوحده
+const mixedRuns = (t: string): string[] => t.split(/([A-Za-z0-9][A-Za-z0-9 .\-_/]*[A-Za-z0-9]|[A-Za-z0-9])/).filter((r) => r.trim() !== '');
 const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left' | 'center' = 'right') => {
-    const parts = rtlParts(`${text}`);
+    const raw = `${text}`;
+    const parts = rtlParts(raw);
     if (parts.length > 1) {
         let right = x;
         for (const part of parts) {
@@ -45,7 +48,21 @@ const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left'
         }
         return;
     }
-    pdf.text(mirror(`${text}`), x, y, { align, lang: 'ar' });
+    if (/[\u0600-\u06FF]/.test(raw) && /[A-Za-z]/.test(raw)) {
+        const runs = mixedRuns(mirror(raw));
+        const gap = pdf.getTextWidth(' ');
+        const widths = runs.map((r) => pdf.getTextWidth(r.trim()));
+        const total = widths.reduce((a2, b2) => a2 + b2, 0) + gap * (runs.length - 1);
+        let right = align === 'right' ? x : align === 'center' ? x + total / 2 : x + total;
+        runs.forEach((r, i) => {
+            const t = r.trim();
+            if (/[\u0600-\u06FF]/.test(t)) pdf.text(t, right, y, { align: 'right', lang: 'ar' });
+            else pdf.text(t, right - widths[i], y, { align: 'left' });
+            right -= widths[i] + gap;
+        });
+        return;
+    }
+    pdf.text(mirror(raw), x, y, { align, lang: 'ar' });
 };
 
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean): Promise<{ blob: Blob; pages: number }> {
@@ -67,7 +84,10 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         first = false; heads.push(title);
         pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 16, 'F');
         pdf.setTextColor(255, 255, 255); pdf.setFont('PlexAr', 'bold'); pdf.setFontSize(14); T(pdf, title, W - MX, 10.5);
-        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9); pdf.text(mirror(`${c.name}`), MX, 10.5, { align: 'left', lang: 'ar' }); pdf.text(today, W - MX, 10.5, { align: 'right', lang: 'ar' });
+        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9);
+        // اسم المشروع وتاريخ الطباعة في خانتين منفصلتين على الشمال، والعنوان على اليمين، من غير تداخل
+        T(pdf, fit(pdf, `${c.name}`, 62), MX, 10.5, 'left');
+        pdf.text(today, MX + 70, 10.5, { align: 'left' });
         pdf.setTextColor(31, 42, 68);
     };
     const font = (bold: boolean, size: number, color = INK) => { pdf.setFont('PlexAr', bold ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(color); };
