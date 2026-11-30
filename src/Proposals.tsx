@@ -74,11 +74,12 @@ export function Proposals({ project, onApply }: { project: Project; onApply: (ne
     } else if (bal.delta === 0 && fast.delta === 0) { rec = 'safe'; why = 'التسريع مش بيوفر وقت هنا، فالأمان أحسن.'; }
 
     const apply = (o: Option) => { setApplied({ key: o.key, prev: project }); onApply(o.project); };
-    const fmtDelta = (d: number) => (d === 0 ? 'نفس المدة' : d < 0 ? `أسرع بـ ${-d} يوم` : `أبطأ بـ ${d} يوم`);
-    const fmtCost = (c: number) => (Math.abs(c) < 1 ? 'من غير تغيير' : `${c > 0 ? '+' : '-'}${money(Math.abs(c))} ج.م تقريبًا`);
+    const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {d} يوم</b>);
+    const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>من غير تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
 
     return <div className="boq-prop">
         <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة (مش ذكاء اصطناعي): بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p>
+        <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
         {applied ? <div className="boq-undo" role="status"><span>اتطبّق بديل «{(options.find((o) => o.key === applied.key) || { title: '' }).title}».</span>
             <button type="button" className="boq-linkbtn" onClick={() => { onApply(applied.prev); setApplied(null); }}>تراجع</button></div> : null}
         <div className="boq-propgrid">
@@ -86,11 +87,11 @@ export function Proposals({ project, onApply }: { project: Project; onApply: (ne
                 <span className="boq-propnum">{base.total} يوم عمل</span><span>النهاية: {fmtShort(baseEnd)}</span></div>
             {options.map((o) => <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}`}>
                 <b>{o.title}{rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
-                <span className="boq-propnum">{o.days} يوم عمل ({fmtDelta(o.delta)})</span>
+                <span className="boq-propnum">{o.days} يوم عمل</span><span>{fmtDelta(o.delta)}</span>
                 <span>النهاية: {fmtShort(o.end)}</span>
-                <span>تكلفة الأطقم الزيادة: {o.premium > 0 ? `+${money(o.premium)} ج.م تقريبًا` : 'مفيش'}</span>
+                <span>تكلفة الأطقم الزيادة: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                 <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>
-                <span><b>الأثر الصافي: {fmtCost(o.costDelta)}</b></span>
+                <span><span>الأثر الصافي: {fmtCost(o.costDelta)}</span></span>
                 <span>اتعدّل: {o.changed} بند</span>
                 <p><b>المميزات:</b> {o.pros}</p>
                 <p><b>العيوب:</b> {o.cons}</p>
