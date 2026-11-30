@@ -1235,9 +1235,9 @@ export function App() {
                         <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th></th></tr></thead>
                         <tbody>{shown.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
                             <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
-                            <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
-                            <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} /></td>
-                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)}>امسح</button></td>
+                            <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
+                            <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
+                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                         </tr>)}</tbody></table></div>
                 </>;
             })()}
