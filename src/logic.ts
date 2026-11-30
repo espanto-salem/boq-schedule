@@ -1,4 +1,4 @@
-import type { Item, Pred, Project } from './boq';
+import type { Item, Pred, Project, LinkType } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 
 // تسلسل التنفيذ الهندسي (مراحل 1 إلى 14). الترتيب هنا هو أولوية المطابقة: الأخص الأول.
@@ -31,6 +31,7 @@ export function strictStage(name: string): number | null {
     if (/طبق[ةات]\s*(ال)?أساس/.test(text)) return 11;
     if (/(دك|تمهيد).*(أساس|رصف|أسفلت|اسفلت)/.test(text)) return 9;
     if (/اختبار.*ضغط|ضغط.*اختبار|فحص|تجربة/.test(text)) return 8;
+    if (/عزل|ميمبرين|بيتومين/.test(text) && /أساس|قواعد|لبشة|لبشه|بدروم|أرضي/.test(text)) return 5;
     if (/عادية|نظافة/.test(text)) return 2;
     if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
@@ -83,6 +84,32 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
             const keep = items[i].preds.filter((p) => !reversed.has(`${items[i].id}|${p.id}`));
             if (keep.length !== items[i].preds.length) { removed += items[i].preds.length - keep.length; items[i] = { ...items[i], preds: keep }; }
         }
+    }
+    // الردم على المواسير على طبقات: يبدأ مع بداية المواسير + يومين (SS+2) مش بعد كل المواسير
+    for (const it of items.slice()) {
+        if (!/^\s*(ردم|دفان)/.test(it.name)) continue;
+        const idx = items.findIndex((x) => x.id === it.id);
+        if (idx < 0) continue;
+        let touched = false;
+        const preds = items[idx].preds.map((p) => {
+            const s = items.find((x) => x.id === p.id);
+            if (s && /مواسير|أنابيب|كابلات|أسلاك|اسلاك/.test(s.name) && !/اختبار|ضغط|فحص/.test(s.name) && p.type === 'FS') { touched = true; return { ...p, type: 'SS' as LinkType, lag: Math.max(p.lag, 2) }; }
+            return p;
+        });
+        if (touched) items[idx] = { ...items[idx], preds };
+    }
+    // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
+    for (const it of items.slice()) {
+        if (!(/عزل|ميمبرين|بيتومين/.test(it.name) && /أساس|قواعد|لبشة|لبشه|بدروم|أرضي/.test(it.name))) continue;
+        const idx = items.findIndex((x) => x.id === it.id);
+        if (idx < 0) continue;
+        let touched = false;
+        const preds = items[idx].preds.map((p) => {
+            const s = items.find((x) => x.id === p.id);
+            if (s && /قواعد|لبشة|لبشه|ميد/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) { touched = true; return { ...p, lag: 3 }; }
+            return p;
+        });
+        if (touched) items[idx] = { ...items[idx], preds };
     }
     // أي رابط مخالف للمنطق (منها تأسيسات صحي/كهرباء قبل عزل مكان غير مبلول)
     for (let i = 0; i < items.length; i += 1) {
