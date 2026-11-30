@@ -27,6 +27,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
     const [critOnly, setCritOnly] = useState(false);
+    const [showMonths, setShowMonths] = useState(true);
+    const [showDates, setShowDates] = useState(true);
+    const [showCode, setShowCode] = useState(true);
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     const sel = new Set(selected || []);
     const rowAt = (x: number, y: number): string | null => {
@@ -126,16 +129,29 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         setDrag(null);
     };
 
+    const monthSegs: { label: string; from: number; to: number }[] = [];
+    for (let day = 0; day < total; day += 1) {
+        const d = dateFor(project.start, day, project.weekend);
+        const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+        const last = monthSegs[monthSegs.length - 1];
+        if (last && last.label === label) last.to = day + 1; else monthSegs.push({ label, from: day, to: day + 1 });
+    }
     const axis = (
-        <div className="boq-axis">
-            {ticks.map((day, position) => {
-                const left = pct(Math.min(day, total), total);
-                const label = fmtShort(dateFor(project.start, Math.min(day, Math.max(0, total - 1)), project.weekend));
-                const edge = position === 0 ? 'start' : position === ticks.length - 1 ? 'end' : 'middle';
-                return <span key={`${day}-${position}`} className={`boq-tick is-${edge}`} style={{ left: `${left}%` }}>{label}</span>;
-            })}
+        <div className="boq-axiswrap">
+            {showMonths ? <div className="boq-months">
+                {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${pct(m.from, total)}%`, width: `${pct(m.to - m.from, total)}%` }}>{m.label}</span>)}
+            </div> : null}
+            <div className="boq-axis">
+                {ticks.map((day, position) => {
+                    const left = pct(Math.min(day, total), total);
+                    const label = fmtShort(dateFor(project.start, Math.min(day, Math.max(0, total - 1)), project.weekend));
+                    const edge = position === 0 ? 'start' : position === ticks.length - 1 ? 'end' : 'middle';
+                    return <span key={`${day}-${position}`} className={`boq-tick is-${edge}`} style={{ left: `${left}%` }}>{label}</span>;
+                })}
+            </div>
         </div>
     );
+    const dstr = (workIndex: number) => fmtShort(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
 
     const allTrades = groups.map((group) => group.trade as string);
     return <div className="boq-gantt">
@@ -143,6 +159,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس</button>
+            <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
+            <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
+            <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
             {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
         </div>
         <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
@@ -164,7 +183,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name} — ${row.item.dur} يوم`}
                             >
-                                <span className="boq-gcode">{row.item.code}</span>
+                                {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
                                 <span className="boq-gname">{row.item.name}</span>
                                 <button type="button" className="boq-ghide" aria-label="إخفاء البند من الرسم" title="إخفاء البند من الرسم" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
                             </div>
@@ -174,6 +193,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
+                                {showDates ? <span className="boq-gdates" style={pct(row.item.es, total) > 60 ? { right: `${100 - pct(row.item.es, total)}%` } : { left: `${pct(row.item.ef, total)}%` }}>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</span> : null}
                                 {row.item.ff > 0 && <span
                                     className="boq-float"
                                     style={{ left: `${pct(row.item.ef, total)}%`, width: `${Math.max(pct(row.item.ff, total), 0.3)}%` }}

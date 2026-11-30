@@ -771,3 +771,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .boq-proprec { margin-inline-start: 8px; background: #2a6f62; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 .boq-propwhy { color: #1d5a4f; }
 .boq-propcard .boq-btn { margin-top: auto; min-height: 44px; justify-content: center; }
+
+/* جانت على طريقة بريمافيرا: شريط الشهور وتواريخ البداية والنهاية */
+.boq-axiswrap { position: relative; width: 100%; }
+.boq-months { position: relative; height: 24px; border-bottom: 1px solid #cfd6e6; background: #eef1f8; }
+.boq-month { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-inline-start: 1px solid #cfd6e6; font-size: 12px; font-weight: 700; color: #1f2a44; white-space: nowrap; overflow: hidden; box-sizing: border-box; }
+.boq-gdates { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: #44506a; white-space: nowrap; padding: 0 6px; pointer-events: none; direction: ltr; }
+.boq-gtrack { position: relative; }
