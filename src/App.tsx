@@ -1,6 +1,6 @@
 declare const __BUILD__: string;
 import { Advisor } from './Advisor';
-import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage } from './logic';
+import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiEstimateAll, aiEstimatePrices } from './ai';
 import { readXlsxSheets, autoImport } from './xlsx';
@@ -373,7 +373,8 @@ export function App() {
     const project = current.project;
     setHolidays(project.holidays);
 
-    const update = (next: Project) => {
+    const update = (rawNext: Project) => {
+        const next = breakCycles(rawNext);
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };

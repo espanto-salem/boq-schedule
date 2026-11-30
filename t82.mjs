@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const FILE=process.env.FILE,W=Number(process.env.W||1440),H=Number(process.env.H||900),T=process.env.TAG||'sch';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:W<600,hasTouch:W<600});
+p.on('pageerror',e=>console.log('ERR',e.message.slice(0,100)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(900);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1200)};
+await nav('البنود');
+const inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile(FILE);await sleep(5000);
+const state=async(label)=>{const t=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
+  console.log(label,'loopBanner',/اعتمادية دائرية|حلقة مقفولة/.test(t),'| kpi',(t.match(/مدة المشروع\s*(\S+)/)||[])[1],(t.match(/تاريخ الانتهاء\s*(\S+)/)||[])[1],(t.match(/أنشطة حرجة\s*(\S+)/)||[])[1],'| cost',(t.match(/إجمالي التكلفة\s*([\d,]+)/)||[])[1])};
+await state('rules');await nav('الجدول');await sleep(1500);await state('rules-sched');await p.screenshot({path:`/downloads/${T}-rules.png`});
+console.log('PHASE1 DONE');
+const t0=Date.now();let done=false;
+while(Date.now()-t0<Number(process.env.WAIT||200)*1000){await sleep(5000);const note=await p.evaluate(()=>[...document.querySelectorAll('.boq-note')].map(x=>x.textContent).join(' | '));if(/الذكاء الاصطناعي خلّص|اتطبّق|اتحسّنت|خلص|فشل|مقدرش|تعذّر/.test(note)&&!/بيسأل/.test(note)){done=true;console.log('AI note:',note.slice(-200));break}}
+await nav('البنود');await state('ai-items');await nav('الجدول');await sleep(1500);await state('ai-sched');await p.screenshot({path:`/downloads/${T}-ai.png`});
+await p.evaluate(()=>window.scrollTo(0,0));
+console.log('aiDone',done,Math.round((Date.now()-t0)/1000)+'s');
+await b.close();

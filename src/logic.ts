@@ -324,7 +324,7 @@ export function refineLinks(project: Project): Project {
             hasSucc.add(it.id);
         });
     });
-    return applyCuring({ ...project, items }, false);
+    return breakCycles(applyCuring({ ...project, items }, false));
 }
 
 // فترة معالجة الخرسانة بين صبّتين متتاليتين (قواعد ← أعمدة ← أسقف). force=true يغيّر اللاج الموجود لقيمة الإعداد
@@ -373,4 +373,53 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     // بند من غير لاحق ومن غير سابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
     const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && it.preds.length === 0);
     return { noPred, noSucc };
+}
+
+
+// شبكة أمان: لو أي مسار (قواعد، ذكاء اصطناعي، معالجة الخرسانة) عمل حلقة مقفولة، نشيل العلاقات اللي بترجّع للخلف
+// (من مرحلة أحدث لأقدم) الأول، وبعدها أضعف علاقة في الحلقة، لحد ما الجدول يبقى من غير حلقات.
+export function breakCycles(project: Project): Project {
+    const stageOf = new Map(project.items.map((it) => [it.id, it.stage] as [string, number]));
+    let items = project.items;
+    for (let round = 0; round < 400; round++) {
+        const ids = new Set(items.map((it) => it.id));
+        const indeg = new Map<string, number>();
+        const succ = new Map<string, string[]>();
+        items.forEach((it) => { indeg.set(it.id, 0); succ.set(it.id, []); });
+        items.forEach((it) => (it.preds || []).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
+        const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
+        const done = new Set<string>();
+        while (queue.length) {
+            const id = queue.pop() as string;
+            done.add(id);
+            (succ.get(id) as string[]).forEach((n) => { indeg.set(n, (indeg.get(n) || 0) - 1); if (!indeg.get(n)) queue.push(n); });
+        }
+        const rest = new Set(items.filter((it) => !done.has(it.id)).map((it) => it.id));
+        if (!rest.size) break;
+        const backward = (it: Item, p: Pred) => rest.has(it.id) && rest.has(p.id) && (stageOf.get(p.id) as number) > (stageOf.get(it.id) as number);
+        let changed = false;
+        let next = items.map((it) => {
+            const keep = (it.preds || []).filter((p) => !backward(it, p));
+            if (keep.length !== (it.preds || []).length) changed = true;
+            return keep.length === (it.preds || []).length ? it : { ...it, preds: keep };
+        });
+        if (!changed) {
+            // مفيش علاقة للخلف: نشيل علاقة واحدة (الأضعف: ليها لاج أو مش FS) من الحلقة
+            let cut: { id: string; pred: string } | null = null;
+            for (const it of next) {
+                if (!rest.has(it.id)) continue;
+                for (const p of it.preds || []) {
+                    if (!rest.has(p.id)) continue;
+                    const weak = p.lag > 0 || p.type !== 'FS';
+                    if (!cut || weak) { cut = { id: it.id, pred: p.id }; if (weak) break; }
+                }
+                if (cut) break;
+            }
+            if (!cut) break;
+            const c = cut;
+            next = next.map((it) => (it.id === c.id ? { ...it, preds: it.preds.filter((p) => p.id !== c.pred) } : it));
+        }
+        items = next;
+    }
+    return items === project.items ? project : { ...project, items };
 }
