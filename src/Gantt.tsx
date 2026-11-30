@@ -59,8 +59,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const rawTicks: number[] = [];
     for (let day = 0; day <= total; day += step) rawTicks.push(day);
     if (rawTicks[rawTicks.length - 1] !== total) rawTicks.push(total);
+    const minGap = typeof window !== "undefined" && window.innerWidth < 500 ? 28 : 7;
     const px = (day: number) => pct(Math.min(day, total), total);
-    const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (px(rawTicks[index - 1]) - px(day) >= 7 && px(day) - px(rawTicks[index + 1]) >= 7));
+    const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (Math.abs(px(day) - px(rawTicks[index - 1])) >= minGap && Math.abs(px(rawTicks[index + 1]) - px(day)) >= minGap));
 
     const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
     rows.forEach((row, position) => {
