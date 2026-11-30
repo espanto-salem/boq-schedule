@@ -1,6 +1,6 @@
 declare const __BUILD__: string;
 import { Advisor } from './Advisor';
-import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport } from './logic';
+import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiEstimateAll, aiEstimatePrices } from './ai';
 import { readXlsxRows, rowsToBOQText } from './xlsx';
@@ -18,7 +18,7 @@ import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, upsertEntry, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
-import { saneRate, saneProd, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
+import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
@@ -770,11 +770,21 @@ export function App() {
         if (!targets.length) { setImportNote(`${prefix}كل البنود إنتاجيتها من مكتبتك فمحتاجناش الذكاء الاصطناعي. راجعها في صفحة «الإنتاجية».`); return; }
         setAiBusy(true); cancelAi.current = false; setAiProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
         const beforeAi = JSON.parse(JSON.stringify(current)) as Project;
-        setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن الإنتاجية والمدد والعلاقات… (ممكن ياخد لحد دقيقة)`);
+        setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن العلاقات، والمدد من القواعد الهندسية… (ممكن ياخد لحد دقيقة)`);
         try {
             const sigOf = (list: Item[]) => JSON.stringify(list.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).map((p) => p.id + p.type + p.lag).sort().join(',')]));
             const sigAtAsk = sigOf(targets);
-            const result = await aiEstimateAll(targets, (done, total, waitSeconds) => {
+            // نفس المقايسة = نفس نتيجة الذكاء الاصطناعي: بنحفظ علاقاته على بصمة البنود ونعيد استخدامها
+            const fpText = JSON.stringify(current.items.map((t) => [t.name, t.qty, t.unit, targets.some((x) => x.id === t.id)]));
+            let fpHash = 5381; for (let i = 0; i < fpText.length; i += 1) fpHash = ((fpHash * 33) ^ fpText.charCodeAt(i)) >>> 0;
+            const fpKey = `boq-ai-links:v2:${fpHash}:${targets.length}`;
+            let cachedLinks: [number, number, LinkType, number][] | null = null;
+            try { const raw = localStorage.getItem(fpKey); cachedLinks = raw ? JSON.parse(raw) : null; } catch { cachedLinks = null; }
+            const indexOf = (id: string) => current.items.findIndex((x) => x.id === id);
+            const result = cachedLinks ? ({
+                items: targets.map((t) => ({ ...t, preds: (cachedLinks as [number, number, LinkType, number][]).filter((l) => l[0] === indexOf(t.id)).map((l) => ({ id: current.items[l[1]]?.id || '', type: l[2], lag: l[3] })).filter((p) => p.id && p.id !== t.id) })),
+                relations: cachedLinks.length, model: 'cache', okItems: targets.length, failedItems: 0, chunks: 0, failedChunks: 0,
+            } as Awaited<ReturnType<typeof aiEstimateAll>>) : await aiEstimateAll(targets, (done, total, waitSeconds) => {
                 setAiProg({ done, total });
                 setImportNote(`${prefix}الذكاء الاصطناعي بيقدّر على دفعات: ${done} من ${total}${waitSeconds ? ` (الخدمة المجانية بتسمح برد كل 45 ثانية، الدفعة الجاية بعد ${waitSeconds} ث)` : '…'}`);
             }, () => cancelAi.current);
@@ -786,22 +796,33 @@ export function App() {
                 return;
             }
             const byId = new Map(result.items.map((item) => [item.id, item]));
-            const targetIds = new Set(targets.map((item) => item.id));
-            const merged = latest.items.map((item) => {
-                const hit = byId.get(item.id);
-                if (!hit) return item;
-                // العلاقات الجديدة بس على البنود اللي اتقدّرت، وبنحافظ على روابط لبنود برّه الدفعة
-                const keep = item.preds.filter((pred) => !targetIds.has(pred.id));
-                return { ...hit, preds: hit.preds.concat(keep) };
-            });
-            const finalProj = enforceLogic(linkOrphans({ ...latest, whatIf: null, items: applyLib(merged.map((it) => {
-                if (!byId.has(it.id)) return it;
-                // مرجع واحد للمدد: إنتاجية وأطقم القواعد الهندسية (بنفس مقياس الأطقم) في المسارين، والذكاء الاصطناعي بيدّي العلاقات والمرحلة بس
-                const o = beforeAi.items.find((x) => x.id === it.id);
-                if (!o || it.prodSrc) return saneProd(it).item;
-                const ref = saneProd(o).item;
-                return { ...it, prod: ref.prod, crew: ref.crew };
-            }), prodLibRef.current) })).project;
+            // نفس مكتبة الإنتاجية وتسلسل القواعد في المسارين، من غير اعتماد على مدد النموذج
+            const baseline = rulesEstimate(latest);
+            let cur2: Project = enforceLogic({ ...baseline, items: applyLib(baseline.items, prodLibRef.current) }).project;
+            const baseTotal = compute(cur2).total;
+            const ctxNames = cur2.items.map((x) => x.name).join(' ');
+            const aiLinks: [number, number, LinkType, number][] = [];
+            let tried = 0;
+            for (const it of latest.items) {
+                const hit = byId.get(it.id);
+                if (!hit) continue;
+                for (const p of hit.preds) {
+                    const predIt = cur2.items.find((x) => x.id === p.id);
+                    const curIt = cur2.items.find((x) => x.id === it.id);
+                    if (!predIt || !curIt || p.id === it.id) continue;
+                    aiLinks.push([indexOf(it.id), indexOf(predIt.id), p.type, p.lag]);
+                    if (curIt.preds.some((x) => x.id === p.id) || tried >= 400) continue;
+                    tried += 1;
+                    if (illogicalLink(predIt, curIt, ctxNames) || wouldCycle(cur2.items, p.id, it.id)) continue;
+                    const sp = strictStage(predIt.name); const ss = strictStage(curIt.name);
+                    if (sp != null && ss != null && sp > ss) continue;
+                    const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag }]) } : x)) };
+                    if (compute(trial).total <= Math.ceil(baseTotal * 1.02)) cur2 = trial;
+                }
+            }
+            if (!cachedLinks && !result.failedItems) { try { localStorage.setItem(fpKey, JSON.stringify(aiLinks)); } catch (e) { void e; } }
+            const checked = enforceLogic(linkOrphans(cur2)).project;
+            const finalProj = compute(checked).total <= Math.ceil(baseTotal * 1.02) ? checked : baseline;
             update(finalProj);
             try {
                 const after = finalProj;
@@ -809,11 +830,10 @@ export function App() {
                 rows.sort((x, y) => Math.abs(y.d1 - y.d0) - Math.abs(x.d1 - x.d0));
                 setAiCmp({ before: beforeAi, rows: rows.slice(0, 8), t0: compute(beforeAi).total, t1: compute(after).total });
             } catch (e) { void e; }
-            const aiDiff = (() => { const t0 = compute(beforeAi).total; const t1 = compute(finalProj).total; return t1 > t0 * 1.15 ? ` مدة المشروع بالذكاء الاصطناعي ${t1} يوم عمل مقابل ${t0} بالقواعد الهندسية. الفرق من تقدير إنتاجية كل بند، وتقدر ترجع للقواعد بزر «قدّر بالقواعد الهندسية».` : ''; })();
             const failed = result.failedItems
                 ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية، وتقدر تعيد بزر «قدّر بالذكاء الاصطناعي».`
                 : '';
-            setImportNote(`${prefix}الذكاء الاصطناعي قدّر الإنتاجية والمدد لـ ${result.okItems} من ${targets.length} بند وطلّع ${result.relations} علاقة.${failed} راجع وعدّل أي حاجة.${aiDiff}`);
+            setImportNote(`${prefix}المدد محسوبة بالقواعد الهندسية، والذكاء الاصطناعي راجع علاقات ${result.okItems} من ${targets.length} بند واقترح ${result.relations} علاقة.${failed} راجع وعدّل أي حاجة.`);
         } catch (error) {
             if (cancelAi.current) { setImportNote(`${prefix}اتلغى تقدير الذكاء الاصطناعي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
             setImportNote(`${prefix}النموذج المجاني ما ردّش دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر بالذكاء الاصطناعي» تاني.`);

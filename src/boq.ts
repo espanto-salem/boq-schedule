@@ -60,7 +60,7 @@ export const NORMS: Norm[] = [
     { id: 'n5', trade: 'civil', name: 'خرسانة مسلحة أعمدة', unit: 'م3', prod: 12, crew: 1 },
     { id: 'n6', trade: 'civil', name: 'خرسانة مسلحة أسقف وبلاطات', unit: 'م3', prod: 15, crew: 2 },
     { id: 'n7', trade: 'civil', name: 'مباني طوب', unit: 'م2', prod: 20, crew: 3 },
-    { id: 'n8', trade: 'civil', name: 'عزل مائي وحراري', unit: 'م2', prod: 60, crew: 2 },
+    { id: 'n8', trade: 'civil', name: 'عزل مائي وحراري', unit: 'م2', prod: 100, crew: 3 },
     { id: 'n9', trade: 'civil', name: 'خرسانة مسلحة سلالم', unit: 'م3', prod: 8, crew: 1 },
     { id: 'a1', trade: 'arch', name: 'محارة (بياض)', unit: 'م2', prod: 30, crew: 3 },
     { id: 'a2', trade: 'arch', name: 'بلاط أرضيات', unit: 'م2', prod: 14, crew: 2 },
