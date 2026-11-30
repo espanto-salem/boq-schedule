@@ -772,7 +772,7 @@ export function App() {
         const beforeAi = JSON.parse(JSON.stringify(current)) as Project;
         setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن الإنتاجية والمدد والعلاقات… (ممكن ياخد لحد دقيقة)`);
         try {
-            const sigOf = (list: Item[]) => JSON.stringify(list.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).length]));
+            const sigOf = (list: Item[]) => JSON.stringify(list.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).map((p) => p.id + p.type + p.lag).sort().join(',')]));
             const sigAtAsk = sigOf(targets);
             const result = await aiEstimateAll(targets, (done, total, waitSeconds) => {
                 setAiProg({ done, total });
