@@ -684,6 +684,7 @@ select { text-overflow: clip; }
 .boq-depdel { flex: none; }
 .boq-undo { display: flex; align-items: center; gap: 10px; background: #fff8e6; border: 1px solid #f2d388; border-radius: 10px; padding: 8px 14px; font-size: 13px; }
 .boq-depadd { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed #d5dce6; padding-top: 12px; margin-top: 4px; }
+.boq-tr > span[data-label^="سماحية"] { white-space: nowrap; }
 .boq-depadd > input.boq-input { flex: 0 0 auto; height: 44px; min-height: 44px; box-sizing: border-box; }
 .boq-depresults { display: flex; flex-direction: column; gap: 6px; }
 .boq-depoption { text-align: start; background: #fff; border: 1px solid #dfe5ee; border-radius: 10px; padding: 11px 14px; font-size: 14px; min-height: 42px; cursor: pointer; font-family: inherit; }

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { compute, dateFor, fmtShort, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
+import { enforceLogic } from './logic';
+import { enforceLogic } from './logic';
 
 function sentence(pred: Pred, sourceName: string): string {
     const lag = pred.lag;
@@ -59,7 +61,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         const nextItems = project.items.map((other) => other.id === item.id
             ? { ...other, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag }]) }
             : other);
-        const next = compute({ ...project, items: nextItems });
+        const next = compute(enforceLogic({ ...project, items: nextItems }, new Set([item.id])).project);
         if (next.cycle) return { cycle: true } as const;
         const now = next.items.find((other) => other.id === item.id);
         if (!now) return null;

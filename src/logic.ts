@@ -200,9 +200,13 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
             if (idx >= 0) items[idx] = { ...items[idx], preds: keep };
         }
         const after = items.find((x) => x.id === it.id) as Item;
-        if (/سخان/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /بلاط|سيراميك|أرضيات/.test(s.name); })) {
+        if (/سخان/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /بلاط|سيراميك|أرضيات|تمديد|مواسير/.test(s.name); })) {
             const tile = items.filter((x) => /بلاط|سيراميك|أرضيات/.test(x.name));
             if (tile[0]) addPred(after, tile[0]);
+        }
+        if (!after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /تمديد|مواسير/.test(s.name) && /صحي|صرف|تغذية|سباكة/.test(s.name); })) {
+            const rough = items.filter((x) => /تمديد|مواسير/.test(x.name) && /صحي|صرف|تغذية|سباكة/.test(x.name) && !/خارجي|حريق/.test(x.name));
+            rough.slice(0, 2).forEach((x) => addPred(after, x));
         }
         if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /عزل/.test(s.name) && /سطح|سقف|أسطح/.test(s.name); })) {
             const proof = items.filter((x) => /عزل/.test(x.name) && /سطح|سقف|أسطح/.test(x.name));
@@ -210,9 +214,10 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         }
     }
     // سلسلة الأماكن المبلولة، على البنود الموجودة فقط: تأسيس -> عزل -> اختبار غمر -> بلاط
-    const wetProof = items.filter((x) => /عزل/.test(x.name) && /حمام|مطبخ|مطابخ|مبلول/.test(x.name) && !/اختبار|فحص/.test(x.name));
+    const wetProof = items.filter((x) => /عزل/.test(x.name) && (/حمام|مطبخ|مطابخ|مبلول/.test(x.name) || strictStage(x.name) === 8) && !/اختبار|فحص/.test(x.name));
     const floodTests = items.filter((x) => /اختبار|فحص|تجربة/.test(x.name) && /غمر|عزل|تسريب.*حمام/.test(x.name));
     for (const proof of wetProof) {
+        if (!(proof.manual > 0) && proof.qty > 0 && proof.qty < 500) proof.manual = Math.max(Math.ceil(proof.qty / 50), 5);
         const rough = items.filter((x) => /تمديد|تأسيس|مواسير/.test(x.name) && /صحي|صرف|تغذية|سباكة/.test(x.name) && !/خارجي|طرق|حريق/.test(x.name));
         rough.forEach((x) => addPred(proof, x));
         for (const test of floodTests) {
@@ -221,7 +226,17 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         }
     }
     if (floodTests.length && wetProof.length) {
-        for (const tile of items.filter((x) => /سيراميك|بلاط|بورسلين/.test(x.name) && /حمام|مطبخ|مطابخ|مبلول/.test(x.name))) floodTests.forEach((x) => addPred(tile, x));
+        for (const tile of items.filter((x) => /سيراميك|بلاط|بورسلين/.test(x.name) && (/حمام|مطبخ|مطابخ|مبلول/.test(x.name) || strictStage(x.name) === 10) && !/أرضية خرسانية/.test(x.name))) floodTests.forEach((x) => addPred(tile, x));
+    }
+    // اختبار الشبكة بعد أي عزل متاح للأماكن المبلولة، حتى لو مفيش اختبار غمر صريح
+    for (const test of items.filter((x) => /اختبار|فحص|تجربة/.test(x.name) && /شبكة|ضغط/.test(x.name))) {
+        for (const proof of wetProof) if (test.id !== proof.id && !test.preds.some((p) => p.id === proof.id)) addPred(test, proof);
+    }
+    // لو مفيش اختبار غمر منفصل، اختبار الشبكة/الضغط يتأكد من عزل الأماكن المبلولة
+    if (!floodTests.length) {
+        for (const test of items.filter((x) => /اختبار|فحص|تجربة/.test(x.name) && /شبكة|ضغط/.test(x.name))) {
+            for (const proof of wetProof) if (test.id !== proof.id && !test.preds.some((p) => p.id === proof.id)) addPred(test, proof);
+        }
     }
     // الأرضية الخرسانية: بعد تجهيز التربة (حفر/ردم/دك) مش على الحديد بس
     for (const it of items.slice()) {

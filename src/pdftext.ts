@@ -34,7 +34,19 @@ function fit(pdf: Pdf, text: string, w: number): string {
 }
 // الأقواس بتتلخبط في النص العربي المعكوس، فبنشيلها ونسيب المسافة (القراءة أوضح من قلب الأقواس)
 const mirror = (t: string) => (/[\u0600-\u06FF]/.test(t) ? t.replace(/\s*[()]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim() : t);
-const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left' | 'center' = 'right') => pdf.text(mirror(`${text}`), x, y, { align, lang: 'ar' });
+const rtlParts = (t: string) => `${t}`.split(' · ');
+const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left' | 'center' = 'right') => {
+    const parts = rtlParts(`${text}`);
+    if (parts.length > 1) {
+        let right = x;
+        for (const part of parts) {
+            pdf.text(mirror(part), right, y, { align: 'right', lang: 'ar' });
+            right -= pdf.getTextWidth(mirror(part)) + pdf.getTextWidth(' · ');
+        }
+        return;
+    }
+    pdf.text(mirror(`${text}`), x, y, { align, lang: 'ar' });
+};
 
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean): Promise<{ blob: Blob; pages: number }> {
     const { jsPDF } = await import('jspdf');
@@ -55,7 +67,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         first = false; heads.push(title);
         pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 16, 'F');
         pdf.setTextColor(255, 255, 255); pdf.setFont('PlexAr', 'bold'); pdf.setFontSize(14); T(pdf, title, W - MX, 10.5);
-        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9); T(pdf, `${c.name} · ${today}`, MX, 10.5, 'left');
+        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9); pdf.text(mirror(`${c.name}`), MX, 10.5, { align: 'left', lang: 'ar' }); pdf.text(today, W - MX, 10.5, { align: 'right', lang: 'ar' });
         pdf.setTextColor(31, 42, 68);
     };
     const font = (bold: boolean, size: number, color = INK) => { pdf.setFont('PlexAr', bold ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(color); };

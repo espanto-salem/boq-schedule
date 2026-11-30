@@ -56,9 +56,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const step = dayMode
         ? total <= 150 ? 5 : total <= 400 ? 10 : total <= 1200 ? 30 : 60
         : total <= 30 ? 5 : total <= 80 ? 10 : total <= 160 ? 20 : total <= 400 ? 30 : total <= 900 ? 60 : total <= 2000 ? 120 : 365;
-    const ticks: number[] = [];
-    for (let day = 0; day <= total; day += step) ticks.push(day);
-    if (ticks[ticks.length - 1] !== total) ticks.push(total);
+    const rawTicks: number[] = [];
+    for (let day = 0; day <= total; day += step) rawTicks.push(day);
+    if (rawTicks[rawTicks.length - 1] !== total) rawTicks.push(total);
+    const px = (day: number) => pct(Math.min(day, total), total);
+    const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (px(rawTicks[index - 1]) - px(day) >= 7 && px(day) - px(rawTicks[index + 1]) >= 7));
 
     const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
     rows.forEach((row, position) => {
