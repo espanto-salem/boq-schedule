@@ -1,7 +1,7 @@
 import { strictStage, refineLinks, enforceLogic } from './logic';
 import { illogicalLink } from './sanity';
 // BOQ → schedule engine: durations, logical links, CPM (ES/EF/LS/LF/TF/FF), calendar.
-export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical';
+export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
 export interface Pred { id: string; type: LinkType; lag: number }
@@ -34,14 +34,15 @@ export interface WhatIf { id: string; days: number }
 export interface Project { ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
-export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical'];
+export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
 export const TRADE_LABEL: Record<Trade, string> = {
     civil: 'أعمال مدنية',
     arch: 'أعمال معمارية',
     plumbing: 'أعمال صحية',
     electrical: 'أعمال كهربائية',
+    mech: 'أعمال ميكانيكا وغاز',
 };
-export const TRADE_SHORT: Record<Trade, string> = { civil: 'مدني', arch: 'معماري', plumbing: 'صحي', electrical: 'كهرباء' };
+export const TRADE_SHORT: Record<Trade, string> = { civil: 'مدني', arch: 'معماري', plumbing: 'صحي', electrical: 'كهرباء', mech: 'ميكانيكا' };
 export const UNITS = ['م3', 'م2', 'م.ط', 'طن', 'عدد'];
 export const LINK_LABEL: Record<LinkType, string> = {
     FS: 'نهاية ← بداية',
@@ -96,11 +97,16 @@ export const NORMS: Norm[] = [
     { id: 'n23', trade: 'plumbing', name: 'مواسير مياه وصرف', unit: 'م.ط', prod: 50, crew: 2 },
     { id: 'e5', trade: 'electrical', name: 'تأريض ومانعات صواعق', unit: 'م.ط', prod: 30, crew: 1 },
     // محطات تموين السيارات بالغاز الطبيعي (CNG)
-    { id: 'g1', trade: 'plumbing', name: 'مواسير غاز طبيعي صلب ولحام بولي إيثيلين', unit: 'م.ط', prod: 25, crew: 2 },
+    { id: 'g0', trade: 'civil', name: 'حفر في جميع أنواع التربة والأساسات', unit: 'م3', prod: 100, crew: 2 },
+    { id: 'g1', trade: 'mech', name: 'مواسير غاز طبيعي صلب ولحام بولي إيثيلين', unit: 'م.ط', prod: 20, crew: 2 },
+    { id: 'g1b', trade: 'mech', name: 'مواسير غاز ضغط عالي ستانلس ولحام', unit: 'م.ط', prod: 10, crew: 2 },
     { id: 'g2', trade: 'civil', name: 'غرف الغاز ومحابس الغاز خرسانية', unit: 'عدد', prod: 0.5, crew: 3 },
     { id: 'g3', trade: 'civil', name: 'تركيب قطاعات حديد مظلات التموين', unit: 'طن', prod: 1.2, crew: 4 },
     { id: 'g4', trade: 'civil', name: 'جزر التموين خرسانية', unit: 'عدد', prod: 0.5, crew: 3 },
-    { id: 'g5', trade: 'plumbing', name: 'تركيب ماكينات التموين وضاغط الغاز كمبروسور', unit: 'عدد', prod: 0.5, crew: 2 },
+    { id: 'g5a', trade: 'mech', name: 'تركيب كمبروسور ضاغط الغاز', unit: 'عدد', prod: 0.2, crew: 2 },
+    { id: 'g5b', trade: 'mech', name: 'تركيب ديسبنسر ماكينة تموين الغاز', unit: 'عدد', prod: 0.5, crew: 2 },
+    { id: 'g5c', trade: 'mech', name: 'تركيب خزانات تخزين الغاز الأسطوانات', unit: 'عدد', prod: 0.5, crew: 2 },
+    { id: 'g5d', trade: 'mech', name: 'اختبار ضغط الغاز والتشغيل التجريبي والتسليم', unit: 'عدد', prod: 0.34, crew: 1 },
     { id: 'g6', trade: 'electrical', name: 'كاميرات مراقبة مخارج', unit: 'عدد', prod: 6, crew: 2 },
     { id: 'g7', trade: 'electrical', name: 'نظام إنذار الحريق وحدات الكشف واللوحة', unit: 'عدد', prod: 8, crew: 2 },
     { id: 'g8', trade: 'plumbing', name: 'صناديق وطفايات مكافحة الحريق', unit: 'عدد', prod: 8, crew: 2 },
@@ -151,8 +157,9 @@ export function guessTrade(name: string): Trade | null {
     // أعمال إنشائية واضحة في عنوان البند: مدني (حتى لو الوصف الطويل فيه «لوحات» أو «الغاز»)
     if (/خرس.?نة|حفر|ردم|تربة|تربه|دقشوم|قطاعات حديد|مظل(ة|ات)|تكسير|دكة|عازلة|عزل/.test(text.slice(0, 70)) && !/كهرب|كابل/.test(text.slice(0, 70))) return 'civil';
     if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة|مصاعد|أسانسير|كاميرا|كاميرات|نذار|كاشف|الكشف عن|كشاف|فلاشر|جرس|تليفون|معلومات/.test(text)) return 'electrical';
-    // محطات الغاز: الغاز والحريق على الصحي إلا لو المبنى/العزل/الدهان (بيتحسبوا تحت)
-    if (/غاز|حريق|إطفاء|اطفاء|طفاي|محابس|رشاشات/.test(text) && !/مباني|طوب|دهان|أبواب|بلاط|خرسانة|حفر|ردم|غرف|غرفة/.test(text)) return 'plumbing';
+    // ميكانيكا وغاز: الغاز والكمبروسور والديسبنسر والخزانات (مش صحي ولا مدني) إلا لو الاسم بيحدد غرف أو مباني أو خرسانة
+    if (/غاز|كمبروسور|ضاغط|ديسبنسر|دسبنسر|ماكينات? التموين|ضغط عالي/.test(text) && !/مباني|طوب|دهان|أبواب|بلاط|خرسانة|حفر|ردم|غرف|غرفة|مظل|جزر|كاميرا|نذار|حريق/.test(text)) return 'mech';
+    if (/حريق|إطفاء|اطفاء|طفاي|محابس|رشاشات/.test(text) && !/مباني|طوب|دهان|أبواب|بلاط|خرسانة|حفر|ردم|غرف|غرفة/.test(text)) return 'plumbing';
     if (/مظل(ة|ات)|هيكل معدني|قطاعات حديد|تكسير|إزالة|ازالة/.test(text)) return 'civil';
     // التشطيبات معمارية حتى لو الاسم فيه كلمة مدنية زي «أسقف»
     if (/جبس|معلق|دهان|معجون|بلاط(?!ات)|سيراميك|رخام|جرانيت|بورسلين|أرضيات|ارضيات|باركيه|نجارة|أبواب|ابواب|ألومنيوم|الومنيوم|شبابيك|زجاج/.test(text) && !/صحي|صرف|مواسير|تغذية/.test(text)) return 'arch';
@@ -573,6 +580,12 @@ export function normFor(name: string): Norm | null {
 // إنتاجية مبدئية بالوحدة لما مفيش نموذج مطابق (متوسط طقم واحد في مصر) — بتتعلّم «تقدير مبدئي»
 export const DEFAULT_PROD_BY_UNIT: Record<string, number> = { 'م3': 25, 'م2': 20, 'م.ط': 30, 'طن': 2, 'عدد': 4 };
 
+// بنود من غير نموذج مطابق: نزوّد الأطقم لحد 6 عشان الكميات الكبيرة ماتطلعش مدد غير منطقية (أكتر من ~30 يوم)
+function estCrew(qty: number, unit: string, prod: number): number {
+    const days = qty / Math.max(0.0001, prod);
+    return days > 30 ? Math.min(6, Math.ceil(days / 30)) : 1;
+}
+
 export interface ParseResult { items: Item[]; matched: number; unmatched: number }
 
 export function parseBOQ(text: string): ParseResult {
@@ -641,7 +654,7 @@ export function parseBOQ(text: string): ParseResult {
             name,
             unit: unit || (norm ? norm.unit : 'م2'),
             qty: qty || 1,
-            crew: norm ? norm.crew : 1,
+            crew: norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10),
             prod: norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10),
             ...(norm ? {} : { prodSrc: 'est' as const }),
             stage: guessStage(name, trade),
@@ -721,7 +734,7 @@ export function rulesEstimate(project: Project): Project {
         return {
             ...item,
             trade,
-            code: /^(مد|مع|صح|كه)-\d+$/.test(item.code || '') ? `${TRADE_SHORT[trade].slice(0, 2)}-${(item.code as string).split('-')[1]}` : item.code,
+            code: /^(مد|مع|صح|كه|مي)-\d+$/.test(item.code || '') ? `${TRADE_SHORT[trade].slice(0, 2)}-${(item.code as string).split('-')[1]}` : item.code,
             prod,
             crew,
             stage: guessStage(item.name, trade),

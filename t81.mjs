@@ -18,11 +18,13 @@ await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a')].filter(
 const cost=()=>p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' ');const m=/إجمالي التكلفة\s*([\d,]+)/.exec(t);return m?Number(m[1].replace(/,/g,'')):0});
 const names=Object.keys(exp).filter(f=>!only.length||only.some(o=>f.startsWith(o)));
 for(const f of names){
-  const before=await cost();
+  let before=await cost();
   const inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/xl-tests/'+f+'.xlsx');await sleep(3000);
+  if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/استبدل/.test(b.textContent));x&&x.click()});await sleep(3000);before=0;}
   let dlg=await p.$('.boq-map');let mapped='';
   if(dlg){await p.screenshot({path:`/downloads/map-${f.slice(0,2)}-${W}.png`});mapped='MAP';
-    await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-map button')].find(b=>/استورد البنود/.test(b.textContent));x&&x.click()});await sleep(3000);}
+    await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-map button')].find(b=>/استورد البنود/.test(b.textContent));x&&x.click()});await sleep(3000);
+    if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/استبدل/.test(b.textContent));x&&x.click()});await sleep(3000);before=0;}}
   const note=await p.evaluate(()=>(document.querySelector('.boq-note')||{}).textContent||'');
   const n=/اتضافت (\d+) بند/.exec(note);
   await sleep(1500);const after=await cost();

@@ -26,11 +26,16 @@ const RULES: { re: RegExp; stage: number }[] = [
 export function strictStage(name: string): number | null {
     const text = name || '';
     // محطات تموين الغاز (CNG): مظلات الحديد هيكل مش تسليح، والتشغيل والتجهيزات في الآخر
+    // قواعد معدات الغاز (كمبروسور/ديسبنسر/خزانات/حاويات) خرسانة قواعد في أول المشروع
+    if (/خرسانة|قواعد/.test(text) && /قواعد|أساس/.test(text) && /كمبروسور|ضاغط|ديسبنسر|ماكينات|خزانات|حاويات/.test(text) && !/تركيب (ال)?(كمبروسور|ديسبنسر)/.test(text.slice(0, 40))) return 4;
+    // تشغيل واختبار ضغط الغاز والتسليم: آخر حاجة بعد الخزانات والكمبروسور والديسبنسر والمواسير
+    if (/غاز/.test(text) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم|commission/i.test(text) && !/تركيب (ال)?(كمبروسور|ديسبنسر)/.test(text.slice(0, 40))) return 14;
+    if (/خزان(ات)?/.test(text) && /غاز|أسطوان|ضغط/.test(text) && !/خرسانة|قواعد/.test(text)) return 13;
     if (/علاوة/.test(text) && /دهان|إيبوكسي|ايبوكسي/.test(text)) return 11;
-    if (/مظل(ة|ات)|قطاعات حديد|هيكل معدني/.test(text) && !/خرسانة|قواعد/.test(text)) return 6;
+    if (/مظل(ة|ات)|قطاعات حديد/.test(text) && !/خرسانة|قواعد|دهان|طلاء/.test(text)) return 6;
     if (/أسوار|اسوار|سور\s|باب|أبواب|شباك|شبابيك|مانعة صواعق|درابزين/.test(text) && !/خرسانة|قواعد|ردم|حفر/.test(text)) return 11;
     if (/تكسير|فك\s*و?\s*إزالة|فك\s*و?\s*ازالة/.test(text)) return 1;
-    if (/غرف(ة)?\s*(ال)?(غاز|محابس|تفتيش)|جزر التموين|جزيرة/.test(text) && !/اختبار/.test(text)) return 5;
+    if (/غرف(ة)?\s*(ال)?(غاز|محابس)|جزر التموين|جزيرة/.test(text) && !/اختبار/.test(text)) return 5;
     if (/كمبروسور|ضاغط|ديسبنسر|دسبنسر|ماكينات? التموين|كاميرا|كاميرات|نذار|الكشف عن|كاشف|جرس|فلاشر|طفاي|صناديق حريق/.test(text.slice(0, 80)) && !/خرسانة|قواعد|حاويات/.test(text.slice(0, 80))) return 13;
     // بنية تحتية: ردم الخنادق بعد المواسير واختبار الضغط (اسم البند فيه قرينة السياق)
     if (/^\s*(ردم|دفان)/.test(text) && /مواسير|أنابيب|خنادق|قناة|قنوات|صرف|مياه/.test(text)) return 9;
@@ -324,7 +329,7 @@ export function refineLinks(project: Project): Project {
             hasSucc.add(it.id);
         });
     });
-    return breakCycles(applyCuring({ ...project, items }, false));
+    return breakCycles(linkGasPlant(applyCuring({ ...project, items }, false)));
 }
 
 // فترة معالجة الخرسانة بين صبّتين متتاليتين (قواعد ← أعمدة ← أسقف). force=true يغيّر اللاج الموجود لقيمة الإعداد
@@ -378,6 +383,28 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
 
 // شبكة أمان: لو أي مسار (قواعد، ذكاء اصطناعي، معالجة الخرسانة) عمل حلقة مقفولة، نشيل العلاقات اللي بترجّع للخلف
 // (من مرحلة أحدث لأقدم) الأول، وبعدها أضعف علاقة في الحلقة، لحد ما الجدول يبقى من غير حلقات.
+// معدات الغاز (كمبروسور/ديسبنسر/خزانات) تبدأ بعد معالجة قواعدها مباشرة (مش بعد الدهان والسور)، والتشغيل بعد كل المعدات والمواسير
+export const GAS_EQUIP = /كمبروسور|ضاغط|ديسبنسر|دسبنسر|ماكينات? التموين|خزان(ات)?.*(غاز|أسطوان|ضغط)/;
+export function linkGasPlant(project: Project): Project {
+    const items = project.items.map((it) => ({ ...it, preds: it.preds.slice() }));
+    const concrete = (n: string) => /خرسانة/.test(n) && /قواعد/.test(n);
+    const bases = items.filter((it) => concrete(it.name) && /ضاغط|كمبروسور|ديسبنسر|ماكينات|خزان|حاويات|غاز/.test(it.name));
+    const equip = items.filter((it) => GAS_EQUIP.test(it.name.slice(0, 80)) && !concrete(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
+    const lag = project.curing ?? DEFAULT_CURING;
+    if (bases.length) {
+        equip.forEach((it) => { it.preds = bases.filter((b) => b.id !== it.id).map((b) => ({ id: b.id, type: 'FS' as LinkType, lag })); });
+    }
+    const piping = items.filter((it) => /مواسير/.test(it.name.slice(0, 60)) && /غاز|ضغط عالي/.test(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
+    const tests = items.filter((it) => /غاز/.test(it.name) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم/.test(it.name) && !equip.includes(it));
+    tests.forEach((t) => {
+        equip.concat(piping).forEach((src) => {
+            if (src.id === t.id || t.preds.some((p) => p.id === src.id) || reaches(items, src.id, t.id)) return;
+            t.preds.push({ id: src.id, type: 'FS', lag: 0 });
+        });
+    });
+    return { ...project, items };
+}
+
 export function breakCycles(project: Project): Project {
     const stageOf = new Map(project.items.map((it) => [it.id, it.stage] as [string, number]));
     let items = project.items;

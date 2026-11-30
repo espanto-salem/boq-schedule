@@ -721,3 +721,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .boq-map-tbl td { padding: 4px 8px; border-top: 1px solid #eef0f6; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .boq-map-sum { margin: 8px 0 4px; font-weight: 700; }
 .boq-map-pv { font-size: 12.5px; color: #44506b; padding: 2px 0; }
+
+.boq-imp { width: min(520px, 100%); }
+.boq-imp-acts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.boq-imp-acts .boq-btn { min-height: 46px; justify-content: center; }
+
+/* جانت: سكرول أفقي ورأسي، طيّ المجموعات وإخفاء البنود */
+.boq-gscroll { overflow: auto; max-height: min(74vh, 760px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.boq-ghead { position: sticky; top: 0; z-index: 6; background: var(--ds-bg1); }
+.boq-gtools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.boq-gtool { min-height: 40px; padding: 6px 12px; border: 1px solid #cfd6e6; border-radius: 10px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.boq-gtool.is-on { background: #1f2a44; color: #fff; border-color: #1f2a44; }
+.boq-glabel.is-click { cursor: pointer; user-select: none; }
+.boq-gchev { flex: 0 0 auto; font-size: 11px; }
+.boq-ghide { margin-inline-start: auto; flex: 0 0 auto; min-width: 26px; height: 100%; border: 0; background: transparent; color: var(--ds-ink-3); font-size: 15px; cursor: pointer; }
+.boq-print .boq-gscroll { max-height: none; overflow: visible; }
+.boq-print .boq-gtools { display: none; }
+@media (max-width: 600px) { .boq-ghide { min-width: 30px; } }

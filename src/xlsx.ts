@@ -279,6 +279,10 @@ export function detectPlan(rows: string[][]): SheetPlan | null {
         // صف عناوين تاني تحته (زي Unit / Qty / Rate بالإنجليزي)
         const nextRow = rows[best + 1] || [];
         if (isHeaderRow(nextRow) || nextRow.filter((c) => c && headCls(c)).length >= 2) { apply(nextRow); header = best + 1; }
+        // عمود الاسم: نفضّل «وصف/Description» على «Item/بند»، ونتأكد إن محتواه نص مش أرقام (Item ممكن يكون مسلسل)
+        const specific = [rows[best] || [], nextRow].map((row) => row.findIndex((cell) => cell && parseNum(cell) !== parseNum(cell) && /وصف|بيان|تفاصيل|description|desc\b|particulars/i.test(squash(cell)) && headCls(cell) === 'name')).find((c) => c >= 0);
+        if (specific !== undefined && specific >= 0) cols.name = specific;
+        if (cols.name >= 0 && numericShare(rows, cols.name, header + 1) > 0.6) { if (cols.code < 0) cols.code = cols.name; cols.name = -1; }
         const filled = fillByContent(rows, header + 1, cols);
         return { header, cols: filled, auto: true };
     }
@@ -302,6 +306,9 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     const headings: string[] = [];
     let total = 0;
     let ctx = '';
+    let ctxCode = '';
+    let ctxCodeOf = '';
+    let subN = 0;
     let sec = '';
     const get = (row: string[], c: number) => (c >= 0 ? row[c] || '' : '');
     for (let r = plan.header + 1; r < sheet.rows.length; r++) {
@@ -316,15 +323,16 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
         if (TOTAL_NAME.test(name)) { ctx = ''; continue; }
         if (!(qty > 0)) {
-            if (!/^[\d.\s\-]+$/.test(name)) { if (name.length <= 70) { sec = name; if (headings.length < 60) headings.push(name); } ctx = code ? name : ''; }
+            if (!/^[\d.\s\-]+$/.test(name)) { if (name.length <= 70) { sec = name; if (headings.length < 60) headings.push(name); } ctx = code ? name : ''; ctxCodeOf = code; }
             continue;
         }
         let rate = parseNum(get(row, cols.rate));
         const tot = parseNum(get(row, cols.total));
         if (!(rate > 0) && tot > 0) rate = Math.round((tot / qty) * 100) / 100;
         let itemName = name;
-        if (code) ctx = '';
-        else if (ctx && ctx !== name) itemName = `${short(ctx, 60)} - ${name}`;
+        let outCode = code;
+        if (code) { ctx = ''; ctxCode = code; subN = 0; }
+        else if (ctx && ctx !== name) { itemName = `${short(ctx, 60)} - ${name}`; subN += 1; if (ctxCodeOf) outCode = `${ctxCodeOf}-${subN}`; }
         const unitCell = get(row, cols.unit);
         const kgKey = unitKey(unitCell);
         const isKg = /^(كجم|كيلو|كيلوجرام|كيلوجرامات|kg|kgs)$/.test(kgKey) || (!unitCell && /^\s*بالكيلو/.test(squash(name)));

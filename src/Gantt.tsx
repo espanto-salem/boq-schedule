@@ -24,6 +24,9 @@ function pct(value: number, total: number): number {
 }
 
 export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, linkMode, selected, onToggle, onLink }: Props) {
+    const [collapsed, setCollapsed] = useState<string[]>([]);
+    const [hidden, setHidden] = useState<string[]>([]);
+    const [critOnly, setCritOnly] = useState(false);
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     const sel = new Set(selected || []);
     const rowAt = (x: number, y: number): string | null => {
@@ -41,11 +44,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         .map((trade) => ({ trade, rows: schedule.items.filter((item) => item.trade === trade).sort((a, b) => a.es - b.es || a.stage - b.stage) }))
         .filter((group) => group.rows.length > 0);
 
-    type Row = { kind: 'group'; trade: string; label: string } | { kind: 'item'; item: Computed };
+    type Row = { kind: 'group'; trade: string; label: string; count: number; shown: number } | { kind: 'item'; item: Computed };
     const rows: Row[] = [];
     groups.forEach((group) => {
-        rows.push({ kind: 'group', trade: group.trade, label: TRADE_LABEL[group.trade] });
-        group.rows.forEach((item) => rows.push({ kind: 'item', item }));
+        const visible = group.rows.filter((item) => !hidden.includes(item.id) && (!critOnly || item.critical));
+        const open = !collapsed.includes(group.trade);
+        rows.push({ kind: 'group', trade: group.trade, label: TRADE_LABEL[group.trade], count: group.rows.length, shown: visible.length });
+        if (open) visible.forEach((item) => rows.push({ kind: 'item', item }));
     });
 
     const index = new Map<string, number>();
@@ -132,9 +137,16 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         </div>
     );
 
+    const allTrades = groups.map((group) => group.trade as string);
     return <div className="boq-gantt">
+        <div className="boq-gtools">
+            <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
+            <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
+            <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس</button>
+            {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
+        </div>
         <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
-            <div className="boq-ginner" style={dayMode ? { width: `calc(var(--boq-name) + ${total * DAY_PX}px)` } : undefined}>
+            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${total * (dayMode ? DAY_PX : 7)}px)` }}>
                 <div className="boq-ghead">
                     <div className="boq-glabel">البند</div>
                     {axis}
@@ -142,7 +154,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <div className="boq-gbody" style={{ gridTemplateRows: `repeat(${rows.length}, var(--boq-row, 30px))` }}>
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
-                            <div className="boq-glabel is-group">{row.label}</div>
+                            <div className="boq-glabel is-group is-click" role="button" tabIndex={0} aria-expanded={!collapsed.includes(row.trade)} onClick={() => setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade])))} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade]))); } }}><span className="boq-gchev">{collapsed.includes(row.trade) ? '▸' : '▾'}</span><span className="boq-gname">{row.label} ({row.shown === row.count ? row.count : `${row.shown}/${row.count}`})</span></div>
                             <div className="boq-gtrack is-group" />
                         </React.Fragment>
                         : <React.Fragment key={row.item.id}>
@@ -154,6 +166,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                             >
                                 <span className="boq-gcode">{row.item.code}</span>
                                 <span className="boq-gname">{row.item.name}</span>
+                                <button type="button" className="boq-ghide" aria-label="إخفاء البند من الرسم" title="إخفاء البند من الرسم" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
                             </div>
                             <div
                                 data-row-id={row.item.id}

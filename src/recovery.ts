@@ -268,7 +268,7 @@ export function analyseRecovery(project: Project, problem: Problem, ass: Assumpt
 
 export function describeProblem(project: Project, problem: Problem): string {
     if (problem.kind === 'delay') { const it = project.items.find((x) => x.id === problem.id); return problem.mode === 'slow' ? `بطء في «${it ? it.name : '؟'}» (المدة زادت ${problem.days} يوم)` : `تأخر بداية «${it ? it.name : '؟'}» ${problem.days} يوم`; }
-    const label: Record<string, string> = { all: 'كل التخصصات', civil: 'الأعمال المدنية', arch: 'الأعمال المعمارية', plumbing: 'الأعمال الصحية', electrical: 'الأعمال الكهربائية' };
+    const label: Record<string, string> = { all: 'كل التخصصات', civil: 'الأعمال المدنية', arch: 'الأعمال المعمارية', plumbing: 'الأعمال الصحية', electrical: 'الأعمال الكهربائية', mech: 'أعمال الميكانيكا والغاز' };
     return `نقص في العمالة (${problem.pct}% من الإنتاجية) في ${label[problem.trade]}`;
 }
 

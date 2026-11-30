@@ -281,6 +281,8 @@ export function App() {
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
+    const [mapFileName, setMapFileName] = useState('');
+    const [pendingImport, setPendingImport] = useState<{ lines: string[]; lead: string; fileName: string } | null>(null);
     const [exportNote, setExportNote] = useState('');
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
     const cancelAi = useRef(false);
@@ -847,14 +849,15 @@ export function App() {
         }
     };
 
-    const runImport = (source: string = importText, lead: string = '') => {
+    const runImport = (source: string = importText, lead: string = '', base?: Project) => {
         const parsed = parseBOQ(source);
         if (!parsed.items.length) {
             setImportNote('مفيش بنود مقروءة. كل سطر فيه اسم البند والكمية على الأقل.');
             return;
         }
-        parsed.items = uniqueCodes(project.items, applyLib(parsed.items, prodLibRef.current));
-        const next = autoSequence({ ...project, whatIf: null, items: project.items.concat(parsed.items) });
+        const baseProj = base || project;
+        parsed.items = uniqueCodes(baseProj.items, applyLib(parsed.items, prodLibRef.current));
+        const next = autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) });
         projectRef.current = next;
         update(next);
         setImportText('');
@@ -926,6 +929,25 @@ export function App() {
         }
     };
 
+    // استيراد ملف: لو المشروع الحالي فيه بنود منسألش ونضيف بصمت، بنسأل (والافتراضي مشروع جديد)
+    const offerImport = (lines: string[], lead: string, fileName: string) => {
+        if (!project.items.length) { runImport(lines.join('\n'), lead); return; }
+        setPendingImport({ lines, lead, fileName });
+    };
+    const chooseImport = (mode: 'new' | 'add' | 'replace') => {
+        const pend = pendingImport;
+        setPendingImport(null);
+        if (!pend) return;
+        const text = pend.lines.join('\n');
+        if (mode === 'add') { runImport(text, pend.lead); return; }
+        if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }); return; }
+        const id = uid();
+        const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays };
+        const name = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 60);
+        commit({ current: id, list: libRef.current.list.concat([{ id, name, project: base }]) });
+        setOpenId(null);
+        runImport(text, pend.lead, base);
+    };
     const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
@@ -936,8 +958,8 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
-            if (auto.needMap) { setMapSheets(sheets); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
-            runImport(auto.lines.join('\n'), `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `);
+            if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
+            offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `, file.name);
         } catch (error) {
             setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');
         }
@@ -1142,13 +1164,13 @@ export function App() {
             </Callout>;
         })()}
 
-        {page === 'items' && !schedule.cycle && (() => {
+        {page === 'items' && !aiBusy && !schedule.cycle && (() => {
             const orph = orphanReport(project);
             const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
-            return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
-                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند اللي مش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+            return <Callout title={`في ${orph.noPred.length + orph.noSucc.length - both.length} بند مش مربوط كويس بباقي الجدول`} tone="warning">
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
@@ -1232,13 +1254,13 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'schedule' && !schedule.cycle && (() => {
+        {page === 'schedule' && !aiBusy && !schedule.cycle && (() => {
             const orph = orphanReport(project);
             const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
-            return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
-                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند اللي مش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+            return <Callout title={`في ${orph.noPred.length + orph.noSucc.length - both.length} بند مش مربوط كويس بباقي الجدول`} tone="warning">
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
@@ -1706,7 +1728,25 @@ export function App() {
             {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i>{entry.icon}</i><span>{entry.label}</span></button>)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}</div> : null}
-        {mapSheets && <ImportMapDialog sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); runImport(lines.join('\n'), `${note} `); }} />}
+        {mapSheets && <ImportMapDialog sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
+        {pendingImport && (() => {
+            const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
+            const dup = pendingImport.lines.filter((l) => { const f = l.split('\t'); return names.has(`${f[0]}|${Number(f[1])}`); }).length;
+            const allDup = dup >= Math.max(1, Math.round(pendingImport.lines.length * 0.9));
+            return <div className="boq-modal-back" onClick={() => setPendingImport(null)}>
+                <div className="boq-modal boq-imp" role="dialog" aria-label="استيراد الملف" onClick={(event) => event.stopPropagation()}>
+                    <div className="boq-modal-head"><h2>استيراد الملف</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setPendingImport(null)}>×</button></div>
+                    <p className="boq-map-help">الملف فيه {pendingImport.lines.length} بند، والمشروع الحالي «{current.name}» فيه {project.items.length} بند. تحب تعمل إيه؟</p>
+                    {dup > 0 ? <p className="boq-note">{allDup ? 'الملف ده اتستورد قبل كده في المشروع ده (نفس البنود والكميات).' : `${dup} بند من الملف موجودين في المشروع بنفس الاسم والكمية.`}</p> : null}
+                    <div className="boq-imp-acts">
+                        <button type="button" className="boq-btn is-primary" onClick={() => chooseImport('new')}>مشروع جديد باسم الملف (مقترح)</button>
+                        <button type="button" className="boq-btn" disabled={allDup} onClick={() => chooseImport('add')}>أضفهم للمشروع الحالي</button>
+                        <button type="button" className="boq-btn" onClick={() => chooseImport('replace')}>استبدل بنود المشروع الحالي</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setPendingImport(null)}>إلغاء</button>
+                    </div>
+                </div>
+            </div>;
+        })()}
         {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير تقرير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير تقرير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>

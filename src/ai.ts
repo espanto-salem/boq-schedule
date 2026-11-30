@@ -1,14 +1,14 @@
 import type { Item, LinkType, Pred, Trade } from './boq';
 
 const ENDPOINT = 'https://text.pollinations.ai/openai';
-const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical'];
+const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
 
 export interface AiResult { items: Item[]; relations: number; model: string }
 
 const PROMPT_HEAD = `انت مهندس تخطيط مصري خبير في جداول التنفيذ للمباني (مدني، معماري، صحي، كهرباء).
 هديك بنود مقايسة بكمياتها. لكل بند قدّر:
-- trade: واحد من civil, arch, plumbing, electrical
+- trade: واحد من civil, arch, plumbing, electrical, mech (mech = ميكانيكا وغاز: مواسير الغاز والكمبروسور والديسبنسر والخزانات)
 - stage: مرحلة التنفيذ المنطقية من 1 لـ 14 (1 حفر، 2 خرسانة عادية، 3 حديد، 4 قواعد، 5 أعمدة، 6 أسقف، 7 مباني وتمديدات داخل الحوائط، 8 عزل، 9 محارة، 10 أرضيات وتشطيبات، 11 نجارة ودهانات، 12 تركيبات صحية رئيسية، 13 أطقم وتأسيس نهائي، 14 اختبار وتسليم)
 - prod: إنتاجية الفريق الواحد في اليوم بنفس وحدة البند (رقم موجب واقعي لسوق مصر)
 - crew: عدد الفرق المعقول (1 إلى 4)
