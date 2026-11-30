@@ -783,3 +783,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .boq-rcell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-start; padding-inline-start: 3px; border-inline-start: 1px solid #e3e8f2; font-size: 10px; color: #55607a; white-space: nowrap; overflow: hidden; box-sizing: border-box; direction: ltr; }
 .boq-rcell.is-day { justify-content: center; padding: 0; font-size: 10px; }
 .boq-ghead { align-items: stretch; }
+/* جدول البنود */
+.boq-itemtools { display: flex; gap: 8px; margin: 10px 0 6px; }
+.boq-itemtools .boq-input { flex: 1; }
+.boq-colpick { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; margin-bottom: 8px; background: #f6f8fc; border-radius: 12px; }
+.boq-colopt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 40px; }
+.boq-itable { border: 1px solid #dde3ef; border-radius: 14px; overflow: hidden; background: #fff; }
+.boq-irow { display: grid; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid #edf0f6; font-size: 13.5px; cursor: pointer; text-align: start; }
+.boq-irow.is-head { cursor: default; background: #f1f4fa; font-size: 12px; font-weight: 700; color: #44506a; border-top: 0; }
+.boq-irow:not(.is-head):hover { background: #f8faff; }
+.boq-irow.is-open { background: #eef3ff; }
+.boq-irow.is-crit { box-shadow: inset 3px 0 0 #d92d20; }
+.boq-icell.is-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.boq-icell.is-name b { font-weight: 600; line-height: 1.5; }
+.boq-icell { min-width: 0; overflow-wrap: anywhere; }
+.boq-ichev { font-style: normal; font-size: 12px; color: #2a6f62; margin-inline-start: auto; }
+.boq-idetail { padding: 12px; background: #fbfcff; border-top: 1px solid #dde3ef; border-bottom: 1px solid #dde3ef; }
+@media (max-width: 700px) {
+  .boq-irow.is-head { display: none; }
+  .boq-irow { display: flex !important; flex-wrap: wrap; gap: 6px 12px; padding: 12px; }
+  .boq-icell.is-name { flex: 1 1 100%; }
+  .boq-icell[data-label] { font-size: 12.5px; color: #44506a; }
+  .boq-icell[data-label]::before { content: attr(data-label) ": "; color: #8a94a6; }
+}

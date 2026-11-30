@@ -268,6 +268,20 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
     return { current: list.some((entry) => entry.id === value.current) ? value.current : list[0].id, list };
 }
 
+const DEFAULT_COLS = ['qty', 'dur', 'dates'];
+const dd = (project: Project, i: number) => fmtShort(dateFor(project.start, Math.max(0, i), project.weekend));
+const ITEM_COLS: { key: string; label: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
+    { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
+    { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
+    { key: 'dur', label: 'المدة', render: (item) => `${item.dur} يوم` },
+    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${dd(project, item.es)} ← ${dd(project, item.ef - 1)}` },
+    { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
+    { key: 'early', label: 'أبكر بداية / نهاية', render: (item, project) => `${dd(project, item.es)} / ${dd(project, item.ef - 1)}` },
+    { key: 'late', label: 'أخر بداية / نهاية', render: (item, project) => `${dd(project, item.ls)} / ${dd(project, item.lf - 1)}` },
+    { key: 'float', label: 'السماحية', render: (item) => `${item.tf} يوم` },
+    { key: 'preds', label: 'السوابق', render: (item) => String((item.preds || []).length) },
+];
+
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
@@ -276,6 +290,11 @@ export function App() {
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
+    const [itemQ, setItemQ] = useState('');
+    const [colsOpen, setColsOpen] = useState(false);
+    const [itemCols, setItemCols] = useState<string[]>(() => { try { const raw = localStorage.getItem('boq-item-cols'); const v = raw ? JSON.parse(raw) : null; return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : DEFAULT_COLS; } catch (e) { return DEFAULT_COLS; } });
+    const setCols = (next: string[]) => { setItemCols(next); try { localStorage.setItem('boq-item-cols', JSON.stringify(next)); } catch (e) { void e; } };
+    const gridCols = `minmax(0,1fr) ${itemCols.length ? itemCols.map(() => 'minmax(64px,auto)').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
@@ -1416,43 +1435,56 @@ export function App() {
             </div> : null}
             <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود، وبيستبدل أي روابط عملتها بإيدك. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
 
-            <div className="boq-items">
-                {schedule.items.slice().sort((a, b) => a.stage - b.stage || a.es - b.es).map((item) => {
-                    const startDate = dateFor(project.start, item.es, project.weekend);
-                    const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
-                    return <button
-                        key={item.id}
-                        type="button"
-                        className={`boq-item${item.id === openId ? ' is-open' : ''}`}
+            <div className="boq-itemtools">
+                <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />
+                <button type="button" className={`boq-gtool${colsOpen ? ' is-on' : ''}`} aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)}>الأعمدة</button>
+            </div>
+            {colsOpen && <div className="boq-colpick" role="group" aria-label="اختار الأعمدة">
+                {ITEM_COLS.map((col) => <label key={col.key} className="boq-colopt"><input type="checkbox" checked={itemCols.includes(col.key)} onChange={() => setCols(itemCols.includes(col.key) ? itemCols.filter((x) => x !== col.key) : itemCols.concat([col.key]))} /><span>{col.label}</span></label>)}
+                <button type="button" className="boq-linkbtn" onClick={() => setCols(DEFAULT_COLS)}>الأعمدة الأساسية بس</button>
+            </div>}
+            <div className="boq-itable" role="table" aria-label="جدول البنود">
+                <div className="boq-irow is-head" role="row" style={{ gridTemplateColumns: gridCols }}>
+                    <span className="boq-icell is-name">البند</span>
+                    {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell">{col.label}</span>)}
+                </div>
+                {schedule.items.slice().sort((a, b) => a.stage - b.stage || a.es - b.es).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
+                    <div
+                        role="row"
+                        tabIndex={0}
+                        aria-expanded={item.id === openId}
+                        className={`boq-irow${item.id === openId ? ' is-open' : ''}${item.critical ? ' is-crit' : ''}`}
+                        style={{ gridTemplateColumns: gridCols }}
                         onClick={() => pick(item.id)}
+                        onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
-                        <span className="boq-item-name">{item.code ? `${item.code} · ` : ''}{item.name}</span>
-                        <span className="boq-item-meta">
-                            {TRADE_SHORT[item.trade]} · {item.qty} {item.unit} · {item.dur} يوم · {fmtShort(startDate)} → {fmtShort(endDate)}
-                            {item.critical ? <b className="boq-badge">حرج</b> : null}
-                            {item.prodSrc === 'est' ? <b className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة — راجعها">تقدير مبدئي</b> : null}
-                        </span>
-                    </button>;
-                })}
+                        <span className="boq-icell is-name"><b>{item.code ? `${item.code} · ` : ''}{item.name}</b>
+                            {item.critical ? <i className="boq-badge">حرج</i> : null}
+                            {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
+                            <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em></span>
+                        {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" data-label={col.label}>{col.render(item, project)}</span>)}
+                    </div>
+                    {item.id === openId && open ? <div className="boq-idetail" aria-label="تفاصيل البند">
+            <Editor
+                    planned={itemPlanned(open, an.statusIdx)}
+                    key={open.id}
+                    item={open}
+                    project={project}
+                    baseline={baseline.items.find((item) => item.id === open.id)}
+                    onChange={changeItem}
+                    onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
+                    onClose={() => setOpenId(null)}
+                    onDelete={() => {
+                        update({ ...project, items: project.items.filter((item) => item.id !== open.id), whatIf: null });
+                        setOpenId(null);
+                    }}
+                    onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
+                    onUnpin={() => update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) })}
+                />
+                    </div> : null}
+                </React.Fragment>)}
                 {schedule.items.length === 0 && <p className="boq-muted">مفيش بنود. الصق مقايسة فوق أو ابدأ من مكتبة البنود.</p>}
             </div>
-
-            {open && <Editor
-                planned={itemPlanned(open, an.statusIdx)}
-                key={open.id}
-                item={open}
-                project={project}
-                baseline={baseline.items.find((item) => item.id === open.id)}
-                onChange={changeItem}
-                onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
-                onClose={() => setOpenId(null)}
-                onDelete={() => {
-                    update({ ...project, items: project.items.filter((item) => item.id !== open.id), whatIf: null });
-                    setOpenId(null);
-                }}
-                onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
-                onUnpin={() => update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) })}
-            />}
         </Group>
         </section>}
 
