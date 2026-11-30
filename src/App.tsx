@@ -336,7 +336,7 @@ export function App() {
     const cancelAi = useRef(false);
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
     // تقدير الذكاء الاصطناعي بيتعرض كمعاينة الأول، ومش بيتطبق غير لما المستخدم يوافق
-    const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string } | null>(null);
+    const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string; links: number; durChanged: number; prodChanged: number } | null>(null);
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
     const [toast, setToast] = useState('');
@@ -808,6 +808,8 @@ export function App() {
     const projectRef = useRef<Project>(project);
     projectRef.current = project;
     const [aiBusy, setAiBusy] = useState(false);
+    const aiPendScrolled = useRef(false);
+    useEffect(() => { if (!aiPend) aiPendScrolled.current = false; }, [aiPend]);
     const [wiId, setWiId] = useState('');
     const [wiDays, setWiDays] = useState(5);
     const [qName, setQName] = useState('');
@@ -916,14 +918,27 @@ export function App() {
             // معاينة بس: مفيش أي تطبيق تلقائي على الجدول
             try {
                 const after = finalProj;
-                const rows = after.items.map((it) => { const o = beforeAi.items.find((x) => x.id === it.id); return o ? { name: it.name, unit: it.unit, d0: durationOf(o), d1: durationOf(it), c0: o.crew, c1: it.crew, p0: o.prod, p1: it.prod } : null; }).filter((r): r is NonNullable<typeof r> => !!r && (r.d0 !== r.d1));
+                const beforeById = new Map(beforeAi.items.map((x) => [x.id, x] as [string, Item]));
+                let durChanged = 0, prodChanged = 0, linksAdded = 0;
+                const rows: { name: string; unit: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number }[] = [];
+                after.items.forEach((it) => {
+                    const o = beforeById.get(it.id);
+                    if (!o) return;
+                    const d0 = durationOf(o), d1 = durationOf(it);
+                    const oldPreds = new Set((o.preds || []).map((q) => q.id));
+                    linksAdded += (it.preds || []).filter((q) => !oldPreds.has(q.id)).length;
+                    const pc = o.prod !== it.prod || o.crew !== it.crew;
+                    if (d0 !== d1) durChanged += 1;
+                    if (pc) prodChanged += 1;
+                    if (d0 !== d1 || pc) rows.push({ name: it.name, unit: it.unit, d0, d1, c0: o.crew, c1: it.crew, p0: o.prod, p1: it.prod });
+                });
                 rows.sort((x, y) => Math.abs(y.d1 - y.d0) - Math.abs(x.d1 - x.d0));
                 const failed = result.failedItems
                     ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
                     : '';
-                const summary = `الذكاء الاصطناعي راجع علاقات ${result.okItems} من ${targets.length} بند واقترح ${result.relations} علاقة.${failed}`;
-                setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary });
-                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: هيغيّر مدد ${rows.length} بند والمدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
+                const summary = `الذكاء الاصطناعي راجع ${result.okItems} من ${targets.length} بند واقترح ${result.relations} علاقة.${failed}`;
+                setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged });
+                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} علاقة جديدة، و${durChanged} بند اتغيرت مدته و${prodChanged} بند اتغيرت إنتاجيته أو أطقمه. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
         } catch (error) {
@@ -1542,11 +1557,11 @@ export function App() {
             {aiBusy && aiProg ? <div className="boq-prog"><div className="boq-prog-bar"><i style={{ width: `${Math.round((aiProg.done / aiProg.total) * 100)}%` }} /></div>
                 <span>الذكاء الاصطناعي بيقدّر الدفعة {Math.min(aiProg.done + 1, aiProg.total)} من {aiProg.total}. تقدير القواعد ظاهر قدامك لحد ما يخلص.</span>
                 <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
-            {aiPend ? <div className="boq-adv-impact is-pend">
-                <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل، وهيتغيّر {aiPend.changed} بند.</div>
-                <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
-                    <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div>
-                <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات. لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
+            {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
+                <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged} بند اتغيرت مدته · {aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه</div>
+                {aiPend.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
+                    <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
+                <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
                     <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن تقدير الذكاء الاصطناعي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
