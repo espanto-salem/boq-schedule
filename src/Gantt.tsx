@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { dateFor, fmtShort, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { TERM_TIP, dateFor, fmtShort, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
 
 interface Props {
     schedule: Schedule;
@@ -161,7 +161,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         <div className="boq-gtools">
             <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
-            <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس</button>
+            <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
             <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
             <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
             <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
@@ -184,7 +184,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 data-row-id={row.item.id}
                                 className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
-                                title={`${row.item.code} · ${row.item.name} — ${row.item.dur} يوم`}
+                                title={`${row.item.code} · ${row.item.name}\nDur ${row.item.dur} | ES ${dstr(row.item.es)} | EF ${dstr(row.item.ef - 1)} | LS ${dstr(row.item.ls)} | LF ${dstr(row.item.lf - 1)} | TF ${row.item.tf} | FF ${row.item.ff}`}
                             >
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
                                 <span className="boq-gname">{row.item.name}</span>
@@ -265,9 +265,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             </div>
         </div>
         <div className="boq-legend">
-            <span><i className="boq-key is-critical" />مسار حرج</span>
-            <span><i className="boq-key is-normal" />بند عادي</span>
-            <span><i className="boq-key is-float" />السماحية الحرة</span>
+            <span><i className="boq-key is-critical" />مسار حرج Critical</span>
+            <span><i className="boq-key is-normal" />بند عادي Normal</span>
+            <span><i className="boq-key is-float" />السماحية الحرة Free Float</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تغيّر بداية البند، واسحب طرفه اليمين عشان تغيّر المدة. الحساب بيتحدّث وأنت بتسحب.'}</p>

@@ -12,7 +12,7 @@ import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type 
 import { isChunkError, newerVersionLive } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade,
-    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
+    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
@@ -282,16 +282,16 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
 const dd = (project: Project, i: number) => fmtShort(dateFor(project.start, Math.max(0, i), project.weekend));
-const ITEM_COLS: { key: string; label: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
+const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
-    { key: 'dur', label: 'المدة', render: (item) => `${item.dur} يوم` },
+    { key: 'dur', label: 'المدة Dur', tip: 'Dur', render: (item) => `${item.dur} يوم` },
     { key: 'dates', label: 'من ← إلى', render: (item, project) => `${dd(project, item.es)} ← ${dd(project, item.ef - 1)}` },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
-    { key: 'early', label: 'أبكر بداية / نهاية', render: (item, project) => `${dd(project, item.es)} / ${dd(project, item.ef - 1)}` },
-    { key: 'late', label: 'أخر بداية / نهاية', render: (item, project) => `${dd(project, item.ls)} / ${dd(project, item.lf - 1)}` },
-    { key: 'float', label: 'السماحية', render: (item) => `${item.tf} يوم` },
-    { key: 'preds', label: 'السوابق', render: (item) => String((item.preds || []).length) },
+    { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${dd(project, item.es)} / ${dd(project, item.ef - 1)}` },
+    { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${dd(project, item.ls)} / ${dd(project, item.lf - 1)}` },
+    { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${item.tf} يوم` },
+    { key: 'preds', label: 'السوابق Pred', tip: 'Pred', render: (item) => String((item.preds || []).length) },
 ];
 
 export function App() {
@@ -1467,7 +1467,7 @@ export function App() {
             <div className="boq-itable" role="table" aria-label="جدول البنود">
                 <div className="boq-irow is-head" role="row" style={{ gridTemplateColumns: gridCols }}>
                     <span className="boq-icell is-name">البند</span>
-                    {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell">{col.label}</span>)}
+                    {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{col.label}</span>)}
                 </div>
                 {schedule.items.slice().sort((a, b) => a.stage - b.stage || a.es - b.es).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
                     <div
@@ -1513,17 +1513,17 @@ export function App() {
         <Group label="الجدول التفصيلي" heading>
             <div className="boq-table">
                 <div className="boq-tr boq-th">
-                    <span>البند</span><span>المدة</span><span>أبكر بداية</span><span>أبكر نهاية</span><span>أخر بداية</span><span>أخر نهاية</span><span>سماحية كلية</span><span>سماحية حرة</span>
+                    <span>البند</span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
                 {schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage).map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
-                    <span data-label="المدة">{item.dur}</span>
-                    <span data-label="أبكر بداية">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
-                    <span data-label="أبكر نهاية">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
-                    <span data-label="أخر بداية">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls})</small></span>
-                    <span data-label="أخر نهاية">{fmtShort(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
-                    <span data-label="سماحية كلية">{item.tf} يوم</span>
-                    <span data-label="سماحية حرة">{item.ff} يوم</span>
+                    <span data-label="المدة Dur">{item.dur}</span>
+                    <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
+                    <span data-label="أبكر نهاية EF">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
+                    <span data-label="أخر بداية LS">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls})</small></span>
+                    <span data-label="أخر نهاية LF">{fmtShort(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
+                    <span data-label="سماحية كلية TF">{item.tf} يوم</span>
+                    <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
             </div>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>

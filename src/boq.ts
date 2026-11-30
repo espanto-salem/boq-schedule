@@ -44,11 +44,15 @@ export const TRADE_LABEL: Record<Trade, string> = {
 };
 export const TRADE_SHORT: Record<Trade, string> = { civil: 'مدني', arch: 'معماري', plumbing: 'صحي', electrical: 'كهرباء', mech: 'ميكانيكا' };
 export const UNITS = ['م3', 'م2', 'م.ط', 'طن', 'عدد'];
+export const TERM_TIP: Record<string, string> = {
+    ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: أخر بداية', LF: 'Late Finish: أخر نهاية',
+    TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',
+};
 export const LINK_LABEL: Record<LinkType, string> = {
-    FS: 'نهاية ← بداية',
-    SS: 'بداية ← بداية',
-    FF: 'نهاية ← نهاية',
-    SF: 'بداية ← نهاية',
+    FS: 'نهاية ← بداية (FS)',
+    SS: 'بداية ← بداية (SS)',
+    FF: 'نهاية ← نهاية (FF)',
+    SF: 'بداية ← نهاية (SF)',
 };
 
 export interface Norm { id: string; trade: Trade; name: string; unit: string; prod: number; crew: number }
@@ -140,6 +144,20 @@ const TRADE_WORDS: { trade: Trade; words: string[] }[] = [
     { trade: 'arch', words: ['محارة', 'بياض', 'بلاط', 'سيراميك', 'رخام', 'دهان', 'جبس', 'أبواب', 'ألومنيوم', 'شبابيك', 'تشطيب'] },
 ];
 
+const EN_TERMS: [RegExp, string][] = [
+    [/plain concrete|blinding|lean concrete|\bPCC\b/gi, 'خرسانة عادية'], [/reinforced concrete|\bRCC?\b/gi, 'خرسانة مسلحة'], [/excavation|excavate/gi, 'حفر'], [/backfill/gi, 'ردم'],
+    [/footings?|foundations?/gi, 'قواعد'], [/columns?/gi, 'أعمدة'], [/slabs?/gi, 'أسقف'], [/beams?/gi, 'كمرات'], [/rebar|reinforcement|steel bars?/gi, 'حديد تسليح'],
+    [/masonry|brick(work)?|blockwork/gi, 'مباني طوب'], [/plaster(ing)?/gi, 'محارة'], [/paint(ing)?/gi, 'دهانات'], [/tiles?|flooring/gi, 'بلاط'], [/waterproofing/gi, 'عزل مائي'],
+    [/pressure test(ing)?/gi, 'اختبار ضغط'], [/commissioning|handover/gi, 'تشغيل تجريبي'], [/compressors?/gi, 'كمبروسور'], [/dispensers?/gi, 'ديسبنسر'], [/tanks?/gi, 'خزانات'],
+    [/\bgas\b/gi, 'غاز'], [/pip(e|es|ing)/gi, 'مواسير'], [/cables?/gi, 'كابلات'], [/fenc(e|ing)/gi, 'سور'], [/asphalt/gi, 'أسفلت'], [/canopy/gi, 'مظلة'], [/lighting/gi, 'إنارة'], [/demolition/gi, 'تكسير'],
+];
+/** أسماء إنجليزي: نضيف مرادفها العربي عشان قواعد التصنيف والتسلسل تفهمها (الاسم الأصلي ما يتغيرش). */
+export function enTerms(name: string): string {
+    if (!name || !/[A-Za-z]/.test(name)) return name;
+    let out = name;
+    EN_TERMS.forEach(([re, ar]) => { out = out.replace(re, ar); });
+    return out;
+}
 export function guessStage(name: string, trade: Trade): number {
     const strict = strictStage(name);
     if (strict !== null) return strict;
@@ -152,7 +170,8 @@ export function guessStage(name: string, trade: Trade): number {
     return trade === 'arch' ? 10 : 7;
 }
 
-export function guessTrade(name: string): Trade | null {
+export function guessTrade(name0: string): Trade | null {
+    const name = enTerms(name0);
     const text = name || '';
     // أعمال إنشائية واضحة في عنوان البند: مدني (حتى لو الوصف الطويل فيه «لوحات» أو «الغاز»)
     if (/خرس.?نة|حفر|ردم|تربة|تربه|دقشوم|قطاعات حديد|مظل(ة|ات)|تكسير|دكة|عازلة|عزل/.test(text.slice(0, 70)) && !/كهرب|كابل/.test(text.slice(0, 70))) return 'civil';

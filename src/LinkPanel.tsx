@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project } from './boq';
+import { TERM_TIP, LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project } from './boq';
 import { illogicalLink } from './sanity';
 
 interface Props {
@@ -146,25 +146,25 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
             <select className="boq-lpsel" value={p.type} aria-label="نوع العلاقة" onChange={(e) => patchLink(to, from, { type: e.target.value as LinkType })}>
                 {(Object.keys(LINK_LABEL) as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}
             </select>
-            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق بالأيام" onChange={(e) => patchLink(to, from, { lag: Math.round(Number(e.target.value) || 0) })} />
+            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق بالأيام Lag" title={TERM_TIP.Lag} onChange={(e) => patchLink(to, from, { lag: Math.round(Number(e.target.value) || 0) })} />
             <button type="button" className="boq-lpdel" aria-label="امسح الرابط" onClick={() => dropLink(to, from)}>×</button>
         </div>;
     };
 
     return <div className="boq-lp" role="region" aria-label="علاقات البند">
         <div className="boq-lphead">
-            <div><b>{label(me)}</b><small>{TRADE_LABEL[me.trade]} · يوم {item.es + 1} لحد يوم {item.ef}{item.critical ? ' · على المسار الحرج' : ''}</small></div>
+            <div><b>{label(me)}</b><small>{TRADE_LABEL[me.trade]} · ES يوم {item.es + 1} · EF يوم {item.ef} · TF {item.tf}{item.critical ? ' · على المسار الحرج (CP)' : ''}</small></div>
             <button type="button" className="boq-lpx" aria-label="اقفل" onClick={onClose}>×</button>
         </div>
         <div className="boq-lpcols">
             <div className="boq-lpcol">
-                <h4>بيبدأ بعد ({preds.length})</h4>
+                <h4 title={TERM_TIP.Pred}>بيبدأ بعد، السوابق Pred ({preds.length})</h4>
                 {preds.length === 0 && <span className="boq-muted">مفيش سوابق.</span>}
                 {preds.map((p) => row(byId.get(p.id) as Item, 'pred'))}
                 <button type="button" className="boq-btn" onClick={() => open('pred')}>ضيف سوابق</button>
             </div>
             <div className="boq-lpcol">
-                <h4>بعده ييجي ({succs.length})</h4>
+                <h4 title={TERM_TIP.Succ}>بعده ييجي، اللواحق Succ ({succs.length})</h4>
                 {succs.length === 0 && <span className="boq-muted">مفيش لواحق.</span>}
                 {succs.map((s) => row(s, 'succ'))}
                 <button type="button" className="boq-btn" onClick={() => open('succ')}>ضيف لواحق</button>
