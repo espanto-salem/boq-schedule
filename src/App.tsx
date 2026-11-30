@@ -794,7 +794,13 @@ export function App() {
                 const keep = item.preds.filter((pred) => !targetIds.has(pred.id));
                 return { ...hit, preds: hit.preds.concat(keep) };
             });
-            const finalProj = enforceLogic(linkOrphans({ ...latest, whatIf: null, items: applyLib(merged.map((it) => (byId.has(it.id) ? saneProd(it).item : it)), prodLibRef.current) })).project;
+            const finalProj = enforceLogic(linkOrphans({ ...latest, whatIf: null, items: applyLib(merged.map((it) => {
+                if (!byId.has(it.id)) return it;
+                const s1 = saneProd(it).item;
+                // التقارب مع القواعد الهندسية: لو الذكاء الاصطناعي طلّع مدة أكتر من 1.5 مرة من تقدير القواعد، نرجع لإنتاجية وأطقم القواعد للبند ده
+                const o = beforeAi.items.find((x) => x.id === it.id);
+                return o && durationOf(s1) > durationOf(o) * 1.5 ? { ...s1, prod: o.prod, crew: o.crew } : s1;
+            }), prodLibRef.current) })).project;
             update(finalProj);
             try {
                 const after = finalProj;
@@ -802,10 +808,11 @@ export function App() {
                 rows.sort((x, y) => Math.abs(y.d1 - y.d0) - Math.abs(x.d1 - x.d0));
                 setAiCmp({ before: beforeAi, rows: rows.slice(0, 8), t0: compute(beforeAi).total, t1: compute(after).total });
             } catch (e) { void e; }
+            const aiDiff = (() => { const t0 = compute(beforeAi).total; const t1 = compute(finalProj).total; return t1 > t0 * 1.15 ? ` مدة المشروع بالذكاء الاصطناعي ${t1} يوم عمل مقابل ${t0} بالقواعد الهندسية. الفرق من تقدير إنتاجية كل بند، وتقدر ترجع للقواعد بزر «قدّر بالقواعد الهندسية».` : ''; })();
             const failed = result.failedItems
                 ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية، وتقدر تعيد بزر «قدّر بالذكاء الاصطناعي».`
                 : '';
-            setImportNote(`${prefix}الذكاء الاصطناعي قدّر الإنتاجية والمدد لـ ${result.okItems} من ${targets.length} بند وطلّع ${result.relations} علاقة.${failed} راجع وعدّل أي حاجة.`);
+            setImportNote(`${prefix}الذكاء الاصطناعي قدّر الإنتاجية والمدد لـ ${result.okItems} من ${targets.length} بند وطلّع ${result.relations} علاقة.${failed} راجع وعدّل أي حاجة.${aiDiff}`);
         } catch (error) {
             if (cancelAi.current) { setImportNote(`${prefix}اتلغى تقدير الذكاء الاصطناعي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
             setImportNote(`${prefix}النموذج المجاني ما ردّش دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر بالذكاء الاصطناعي» تاني.`);

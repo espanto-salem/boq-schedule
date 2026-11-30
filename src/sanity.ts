@@ -39,8 +39,10 @@ export function saneProd(item: Item): { item: Item; changed: boolean } {
     const b = prodBounds(item.name, item.unit);
     let prod = item.prod; let crew = item.crew;
     if (b) prod = Math.min(b[1], Math.max(b[0], prod));
-    const maxCrew = /خرسانة/.test(item.name) ? 3 : /حفر|ردم/.test(item.name) ? 4 : 8; crew = Math.min(maxCrew, Math.max(1, Math.round(crew || 1)));
-    // لو الكمية كبيرة والمدة قصيرة جداً: زوّد الأطقم بحد أقصى 8 بدل ما نكبّر الإنتاجية
+    const maxCrew = /خرسانة/.test(item.name) ? 4 : 12; crew = Math.min(maxCrew, Math.max(1, Math.round(crew || 1)));
+    // نفس مقياس الأطقم بتاع القواعد: البند الواحد ميتعداش ~90 يوم عمل لو الأطقم الواقعية تكفي
+    const cap = /خرسانة/.test(item.name) ? 4 : item.trade === 'civil' ? 12 : item.trade === 'arch' ? 10 : 8;
+    if (prod > 0 && item.qty / (prod * crew) > 90) crew = Math.min(cap, Math.max(crew, Math.ceil(item.qty / (prod * 90))));
     const changed = prod !== item.prod || crew !== item.crew;
     return { item: changed ? { ...item, prod, crew } : item, changed };
 }
