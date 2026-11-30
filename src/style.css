@@ -761,3 +761,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 700px) { .boq-lpcols { grid-template-columns: 1fr; } }
 .boq-lpopt { flex: 0 0 auto; line-height: 1.5; }
 .boq-lprow { flex: 0 0 auto; }
+/* اقتراحات الجدول البديلة */
+.boq-propgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+.boq-propcard { display: flex; flex-direction: column; gap: 6px; border: 1px solid #cfd6e6; border-radius: 16px; padding: 14px; background: #fff; font-size: 13.5px; line-height: 1.55; }
+.boq-propcard p { margin: 0; }
+.boq-propcard.is-rec { border: 2px solid #2a6f62; background: #f3faf7; }
+.boq-propcard.is-base { background: #f6f8fc; }
+.boq-propnum { font-size: 18px; font-weight: 700; }
+.boq-proprec { margin-inline-start: 8px; background: #2a6f62; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.boq-propwhy { color: #1d5a4f; }
+.boq-propcard .boq-btn { margin-top: auto; min-height: 44px; justify-content: center; }

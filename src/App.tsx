@@ -26,6 +26,7 @@ import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
+import { Proposals } from './Proposals';
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -1234,6 +1235,12 @@ export function App() {
                 />
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
+        </Group>
+        </section>}
+
+        {page === 'schedule' && <section className="boq-sec" id="boq-prop">
+        <Group label="بدايل للجدول (الأسرع / المتوازن / الأمان)" heading>
+            <Proposals project={project} onApply={update} />
         </Group>
         </section>}
 
