@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { compute, type Project, type DelayEntry } from './boq';
+import { DNum } from './ui';
+import { costOf, money, workersOf, type Analysis } from './analysis';
+
+const nv = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const Field = ({ label, value, onChange, hint, step, max, sug }: { label: string; value: number; onChange: (v: number) => void; hint?: string; step?: number; max?: number; sug?: { value: number; basis: string } }) => <label className="boq-field">
+    <span>{label}</span>
+    <DNum inputMode="decimal" min={0} max={max} step={step || 1} value={value} onCommit={onChange} />
+    {hint ? <em>{hint}</em> : null}
+    {sug ? <SugBtn get={() => sug} apply={onChange} /> : null}
+</label>;
+
+function loadOf(project: Project) {
+    const s = compute(project);
+    const days = new Array<number>(Math.max(1, s.total)).fill(0);
+    s.items.forEach((it) => { for (let d = it.es; d < it.ef; d += 1) if (d < days.length) days[d] += workersOf(it); });
+    return { s, days };
+}
+
+// تسوية جشعة: بنأجّل بنود غير حرجة (ليها سماحية) في أيام الزحمة من غير ما نأخّر نهاية المشروع
+export function levelProject(project: Project, cap: number): { project: Project; moved: number; ok: boolean } {
+    const excessOf = (pr: Project) => loadOf(pr).days.reduce((t, v) => t + Math.max(0, v - cap), 0);
+    let cur = project; let moved = 0; let ex = excessOf(cur);
+    const base = compute(project).total;
+    for (let i = 0; i < 60 && ex > 0; i += 1) {
+        const s = compute(cur);
+        let best: { pr: Project; ex: number } | null = null;
+        s.items.filter((it) => it.tf > 0 && !it.critical).forEach((c) => {
+            for (let sh = 1; sh <= Math.min(c.tf, 30); sh += 1) {
+                const next = { ...cur, items: cur.items.map((x) => (x.id === c.id ? { ...x, pin: c.es + sh } : x)) };
+                if (compute(next).total > base) break;
+                const e = excessOf(next);
+                if (e < ex && (!best || e < best.ex)) best = { pr: next, ex: e };
+            }
+        });
+        if (!best) break;
+        cur = (best as { pr: Project; ex: number }).pr; ex = (best as { pr: Project; ex: number }).ex; moved += 1;
+    }
+    return { project: cur, moved, ok: ex === 0 };
+}
+
+export function CapacityPanel({ project, update }: { project: Project; update: (p: Project) => void }) {
+    const cap = project.capacity || 0;
+    const [msg, setMsg] = useState('');
+    const { days } = loadOf(project);
+    const over = cap > 0 ? days.filter((v) => v > cap).length : 0;
+    const peak = Math.max(0, ...days);
+    return <>
+        <div className="boq-sub">سعة الموقع</div>
+        <div className="boq-pair">
+            <Field label="أقصى عدد عمال في اليوم (سعة الموقع)" value={cap} onChange={(v) => { setMsg(''); update({ ...project, capacity: Math.max(0, Math.round(v)) }); }} hint="0 = من غير حد" />
+            <div><SugBtn get={() => peak > 0 ? ({ value: Math.max(1, Math.round(peak * 0.8)), basis: `80% من ذروة العمالة الحالية (${peak}) كسعة واقعية، والتسوية هتحاول تنزّل الزحمة عليها` }) : null} apply={(v) => { setMsg(''); update({ ...project, capacity: v }); }} /></div>
+        </div>
+        {cap > 0 && over > 0 ? <div className="boq-note is-warn" role="alert">
+            تحذير: العمالة بتعدّي سعة الموقع ({cap} عامل) في {over} يوم، والذروة {peak} عامل.
+            <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => {
+                const r = levelProject(project, cap);
+                if (r.moved === 0) { setMsg('مفيش بنود غير حرجة تتأجّل من غير ما النهاية تتأخر. الحل: زوّد السعة أو راجع الأطقم.'); return; }
+                update(r.project);
+                setMsg(r.ok ? `اتأجّل ${r.moved} بند غير حرج والعمالة بقت جوه السعة، والنهاية زي ما هي.` : `اتأجّل ${r.moved} بند وفضل زحمة في أيام على المسار الحرج. النهاية زي ما هي، والباقي محتاج قرار منك.`);
+            }}>طبّق اقتراح التسوية</button></div>
+        </div> : null}
+        {cap > 0 && over === 0 ? <p className="boq-note">العمالة جوه سعة الموقع طول المشروع (الذروة {peak} عامل).</p> : null}
+        {msg ? <p className="boq-note">{msg}</p> : null}
+    </>;
+}
+
+export function CashTerms({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
+    const c = project.cash || { advance: 0, retention: 0, tax: 0 };
+    const set = (k: 'advance' | 'retention' | 'tax', v: number) => update({ ...project, cash: { ...c, [k]: Math.max(0, Math.min(100, v)) } });
+    const n = an.months.length;
+    const rows = an.months.map((m, i) => {
+        const adv = m.cost * c.advance / 100;
+        const ret = m.cost * c.retention / 100;
+        const tax = m.cost * c.tax / 100;
+        const release = i === n - 1 ? an.totalCost * c.retention / 100 : 0;
+        const first = i === 0 ? an.totalCost * c.advance / 100 : 0;
+        return { label: m.label, gross: m.cost, adv, ret, tax, net: m.cost - adv - ret + tax + release + first, note: [first ? 'شامل الدفعة المقدمة' : '', release ? 'شامل الإفراج عن الاستقطاع' : ''].filter(Boolean).join(' + ') };
+    });
+    const top = rows.slice().sort((a, b) => b.net - a.net).slice(0, 3);
+    return <>
+        <div className="boq-sub">شروط الدفع والمستخلصات</div>
+        <div className="boq-pair">
+            <Field label="دفعة مقدمة %" value={c.advance} max={100} sug={{ value: 10, basis: 'دفعة مقدمة شائعة 10 إلى 20% من قيمة العقد، حسب شروط العقد' }} onChange={(v) => set('advance', v)} hint="بتستلمها في الشهر الأول وتتخصم بالتساوي من كل مستخلص" />
+            <Field label="استقطاع ضمان أعمال %" value={c.retention} max={100} sug={{ value: 5, basis: 'استقطاع ضمان أعمال شائع 5% من كل مستخلص' }} onChange={(v) => set('retention', v)} hint="بيتخصم من كل مستخلص ويتفرج عنه في آخر شهر" />
+            <Field label="ضريبة / قيمة مضافة %" value={c.tax} max={100} sug={{ value: 14, basis: 'ضريبة القيمة المضافة في مصر 14%' }} onChange={(v) => set('tax', v)} hint="بتتضاف على قيمة كل مستخلص" />
+        </div>
+        {(c.advance || c.retention || c.tax) && n ? <>
+            <div className="boq-scroll"><table className="boq-table2">
+                <thead><tr><th>الشهر</th><th>المستخلص</th><th>خصم الدفعة المقدمة</th><th>استقطاع</th><th>ضريبة</th><th>الصافي المتوقع</th></tr></thead>
+                <tbody>{rows.map((r) => <tr key={r.label}><td>{r.label}</td><td>{money(r.gross)}</td><td>{money(r.adv)}</td><td>{money(r.ret)}</td><td>{money(r.tax)}</td><td>{money(r.net)}{r.note ? <small> ({r.note})</small> : null}</td></tr>)}</tbody>
+            </table></div>
+            <p className="boq-note">أعلى 3 دفعات صافية: {top.map((r) => `${r.label} (${money(r.net)})`).join('، ')}.</p>
+        </> : <p className="boq-note">حط نسب الدفعة المقدمة والاستقطاع والضريبة علشان يتحسب الصافي لكل مستخلص.</p>}
+    </>;
+}
+
+export function EvmPanel({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
+    const bac = an.totalCost;
+    const items = project.items;
+    const ev = items.reduce((s, it) => s + costOf(it) * Math.min(100, Math.max(0, it.progress || 0)) / 100, 0);
+    const withAc = items.filter((it) => (it.ac || 0) > 0);
+    const ac = withAc.reduce((s, it) => s + (it.ac || 0), 0);
+    const evAc = withAc.reduce((s, it) => s + costOf(it) * Math.min(100, Math.max(0, it.progress || 0)) / 100, 0);
+    const pv = bac * an.plannedNow / 100;
+    const cpi = ac > 0 && evAc > 0 ? evAc / ac : 0;
+    const spi = pv > 0 ? ev / pv : 0;
+    const eac = cpi > 0 ? bac / cpi : 0;
+    const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
+    return <>
+        <div className="boq-sub">التكلفة الفعلية وقيمة الإنجاز (EVM)</div>
+        <p className="boq-muted">اكتب التكلفة الفعلية المصروفة لكل بند (ج.م). المؤشرات بتتحسب على البنود اللي ليها تكلفة فعلية بس.</p>
+        <div className="boq-mini boq-evm">
+            <div className="boq-stat"><span>الميزانية BAC</span><b>{money(bac)}</b></div>
+            <div className="boq-stat"><span>القيمة المخططة PV</span><b>{money(pv)}</b></div>
+            <div className="boq-stat"><span>القيمة المكتسبة EV</span><b>{money(ev)}</b></div>
+            <div className="boq-stat"><span>التكلفة الفعلية AC</span><b>{money(ac)}</b></div>
+            <div className={`boq-stat ${cpi && cpi < 1 ? 'is-bad' : cpi ? 'is-good' : ''}`}><span>CPI (كفاءة التكلفة)</span><b>{f(cpi)}</b></div>
+            <div className={`boq-stat ${spi && spi < 1 ? 'is-bad' : spi ? 'is-good' : ''}`}><span>SPI (كفاءة الجدول)</span><b>{f(spi)}</b></div>
+            <div className="boq-stat"><span>التكلفة المتوقعة EAC</span><b>{eac ? money(eac) : '-'}</b></div>
+            <div className={`boq-stat ${eac && eac > bac ? 'is-bad' : ''}`}><span>الفرق المتوقع VAC</span><b>{eac ? money(bac - eac) : '-'}</b></div>
+        </div>
+        <p className="boq-note">SPI و CPI مع بعض: {cpi ? (!spi ? (cpi < 1 ? 'بتصرف أكتر من المخطط (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).' : 'التكلفة تمام (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).') : cpi < 1 && spi < 1 ? 'متأخر وبيصرف أكتر من المخطط.' : cpi < 1 ? 'ماشي في الجدول بس بتصرف أكتر من المخطط.' : spi < 1 ? 'التكلفة مظبوطة بس الجدول متأخر.' : 'الجدول والتكلفة تمام.') : 'اكتب نسبة إنجاز وتكلفة فعلية علشان تظهر القراءة.'} الإنجاز موزون بالتكلفة ({an.actualNow.toFixed(1)}%) وبالمدة ({an.actualDur.toFixed(1)}%).</p>
+        <details className="boq-more"><summary>تكلفة فعلية لكل بند</summary>
+            <div className="boq-rows boq-scroll">
+                {items.map((it) => <div className="boq-row" key={it.id}>
+                    <span className="boq-rn">{it.name}<small>المخطط {money(costOf(it))}</small></span>
+                    <DNum min={0} inputMode="decimal" placeholder="0" aria-label={`تكلفة فعلية ${it.name}`} blankZero value={it.ac || 0} onCommit={(v) => update({ ...project, items: project.items.map((x) => (x.id === it.id ? { ...x, ac: Math.max(0, v) } : x)) })} />
+                </div>)}
+            </div>
+        </details>
+    </>;
+}
+
+const CLS: Record<DelayEntry['cls'], string> = { excusable: 'مبرر', compensable: 'مبرر وله تعويض', non: 'غير مبرر' };
+export function DelayLog({ project, update }: { project: Project; update: (p: Project) => void }) {
+    const list = project.delays || [];
+    const [text, setText] = useState(''); const [party, setParty] = useState('');
+    const [cls, setCls] = useState<DelayEntry['cls']>('excusable'); const [days, setDays] = useState(1);
+    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const sum = (k?: DelayEntry['cls']) => list.filter((d) => !k || d.cls === k).reduce((s, d) => s + d.days, 0);
+    return <>
+        <div className="boq-sub">سجل التأخيرات</div>
+        <div className="boq-lib-add">
+            <input className="boq-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="تاريخ الحدث" />
+            <input className="boq-input" placeholder="السبب (مثال: تأخر توريد الحديد)" value={text} onChange={(e) => setText(e.target.value)} />
+            <input className="boq-input" placeholder="المسؤول (مقاول / عميل / مورد)" value={party} onChange={(e) => setParty(e.target.value)} />
+            <select value={cls} onChange={(e) => setCls(e.target.value as DelayEntry['cls'])} aria-label="تصنيف التأخير">{(Object.keys(CLS) as DelayEntry['cls'][]).map((k) => <option key={k} value={k}>{CLS[k]}</option>)}</select>
+            <input className="boq-input" type="number" min={0} value={days} onChange={(e) => setDays(Math.max(0, Math.round(nv(e.target.value))))} aria-label="أيام التأخير" />
+            <button type="button" className="boq-btn" disabled={!text.trim() || days <= 0} onClick={() => { update({ ...project, delays: list.concat([{ id: Math.random().toString(36).slice(2, 9), date, text: text.trim(), party: party.trim(), cls, days }]) }); setText(''); setParty(''); }}>+ سجّل التأخير</button>
+        </div>
+        {list.length ? <div className="boq-scroll"><table className="boq-table2">
+            <thead><tr><th>التاريخ</th><th>السبب</th><th>المسؤول</th><th>التصنيف</th><th>الأيام</th><th>التراكمي</th><th></th></tr></thead>
+            <tbody>{list.map((d, i) => <tr key={d.id}><td>{d.date.split('-').reverse().join('/')}</td><td>{d.text}</td><td>{d.party || '-'}</td><td>{CLS[d.cls]}</td><td>{d.days}</td><td>{list.slice(0, i + 1).reduce((s, x) => s + x.days, 0)}</td><td><button type="button" className="boq-linkbtn" onClick={() => update({ ...project, delays: list.filter((x) => x.id !== d.id) })}>شيل</button></td></tr>)}</tbody>
+        </table></div> : <p className="boq-muted">مفيش تأخيرات مسجّلة لسه.</p>}
+        {list.length ? <p className="boq-note">الإجمالي {sum()} يوم: مبرر {sum('excusable')}، مبرر وله تعويض {sum('compensable')}، غير مبرر {sum('non')}.</p> : null}
+    </>;
+}
+
+export function SugBtn({ get, apply, pop }: { get: () => { value: number; basis: string } | null; apply: (v: number) => void; pop?: boolean }) {
+    const [sg, setSg] = useState<{ value: number; basis: string } | null | 'none'>(null);
+    return <span className={pop ? 'boq-sugwrap is-pop' : 'boq-sugwrap'}>
+        <button type="button" className="boq-ai" aria-label="اقتراح AI" onClick={(e) => { e.preventDefault(); setSg(sg ? null : (get() || 'none')); }}>AI</button>
+        {sg ? <span className="boq-sug" role="status">{sg === 'none' ? 'مفيش أساس كافي لاقتراح قيمة هنا.' : <>المقترح: <b>{sg.value}</b>. الأساس: {sg.basis}. <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); apply(sg.value); setSg(null); }}>طبّق</button> <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); setSg(null); }}>تجاهل</button></>}</span> : null}
+    </span>;
+}

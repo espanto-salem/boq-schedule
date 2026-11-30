@@ -1,0 +1,106 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+const H = 240;
+
+function useWidth(): [React.RefObject<HTMLDivElement>, number] {
+    const ref = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState(520);
+    useEffect(() => {
+        const node = ref.current;
+        if (!node) return undefined;
+        const measure = () => setWidth(Math.max(280, Math.round(node.clientWidth || 520)));
+        measure();
+        if (typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+    return [ref, width];
+}
+
+function niceMax(value: number): number {
+    if (value <= 0) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(value)));
+    const norm = value / mag;
+    const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+    return step * mag;
+}
+
+function short(value: number): string {
+    if (value >= 1e6) return `${+(value / 1e6).toFixed(1)}M`;
+    if (value >= 1e3) return `${+(value / 1e3).toFixed(1)}K`;
+    return `${+value.toFixed(1)}`;
+}
+
+export interface Tick { i: number; label: string }
+
+// Bars (optionally a cumulative line on a second scale of 0..max of the line).
+export function BarChart(props: {
+    values: number[]; ticks: Tick[]; color: string; label: string; line?: number[]; lineColor?: string; lineLabel?: string;
+}) {
+    const [box, W] = useWidth();
+    const PAD = { l: 44, r: props.line ? 46 : 12, t: 16, b: 30 };
+    const n = Math.max(1, props.values.length);
+    const max = niceMax(Math.max(...props.values, 0));
+    const lineMax = props.line ? niceMax(Math.max(...props.line, 0)) : 1;
+    const iw = W - PAD.l - PAD.r;
+    const ih = H - PAD.t - PAD.b;
+    const slot = iw / n;
+    const bw = Math.max(1.5, Math.min(26, slot * 0.72));
+    const x = (i: number) => PAD.l + slot * i + slot / 2;
+    const y = (v: number) => PAD.t + ih - (v / max) * ih;
+    const yl = (v: number) => PAD.t + ih - (v / lineMax) * ih;
+    const grid = [0, 0.25, 0.5, 0.75, 1];
+    return <div ref={box} className="boq-chartbox"><svg className="boq-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={props.label} direction="ltr">
+        <defs>
+            <linearGradient id={`g-${props.color.replace(/[^a-z0-9]/gi, '')}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={props.color} stopOpacity="1" />
+                <stop offset="100%" stopColor={props.color} stopOpacity="0.55" />
+            </linearGradient>
+        </defs>
+        {grid.map((g) => <g key={g}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih - g * ih} y2={PAD.t + ih - g * ih} stroke="rgba(31,42,68,.1)" />
+            <text x={PAD.l - 6} y={PAD.t + ih - g * ih + 4} textAnchor="end" fontSize="11" fill="#6b6672">{short(max * g)}</text>
+        </g>)}
+        {props.values.map((v, i) => <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, PAD.t + ih - y(v))} rx={Math.min(4, bw / 2)} fill={`url(#g-${props.color.replace(/[^a-z0-9]/gi, '')})`} />)}
+        {props.line && <polyline fill="none" stroke={props.lineColor || '#d62839'} strokeWidth="2.2" strokeLinejoin="round" points={props.line.map((v, i) => `${x(i)},${yl(v)}`).join(' ')} />}
+        {props.line && grid.map((g) => <text key={`r${g}`} x={W - PAD.r + 6} y={PAD.t + ih - g * ih + 4} textAnchor="start" fontSize="11" fill={props.lineColor || '#d62839'}>{short(lineMax * g)}</text>)}
+        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6b6672">{t.label}</text>)}
+    </svg></div>;
+}
+
+// Planned S-curve (cumulative %) with the actual point at the status date.
+export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number }) {
+    const [box, W] = useWidth();
+    const PAD = { l: 44, r: 12, t: 16, b: 30 };
+    const n = Math.max(2, props.cum.length);
+    const iw = W - PAD.l - PAD.r;
+    const ih = H - PAD.t - PAD.b;
+    const x = (i: number) => PAD.l + (iw * i) / (n - 1);
+    const y = (v: number) => PAD.t + ih - (v / 100) * ih;
+    const pts = [`${x(0)},${y(0)}`].concat(props.cum.map((v, i) => `${x(i)},${y(v)}`));
+    const area = `${pts.join(' ')} ${x(n - 1)},${y(0)}`;
+    const si = Math.max(0, Math.min(n - 1, props.statusIdx));
+    const showStatus = props.statusIdx >= 0 && props.statusIdx <= n;
+    return <div ref={box} className="boq-chartbox"><svg className="boq-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="منحنى S" direction="ltr">
+        <defs>
+            <linearGradient id="boq-s-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#5c76ad" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#5c76ad" stopOpacity="0.02" />
+            </linearGradient>
+        </defs>
+        {[0, 25, 50, 75, 100].map((g) => <g key={g}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(g)} y2={y(g)} stroke="rgba(31,42,68,.1)" />
+            <text x={PAD.l - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="#6b6672">{g}%</text>
+        </g>)}
+        <polygon points={area} fill="url(#boq-s-fill)" />
+        <polyline fill="none" stroke="#5c76ad" strokeWidth="2.6" strokeLinejoin="round" points={pts.join(' ')} />
+        {showStatus && <g>
+            <line x1={x(si)} x2={x(si)} y1={PAD.t} y2={PAD.t + ih} stroke="#e36d42" strokeDasharray="4 4" />
+            <line x1={x(0)} y1={y(0)} x2={x(si)} y2={y(props.actual)} stroke="#d62839" strokeWidth="2.2" strokeDasharray="5 3" />
+            <circle cx={x(si)} cy={y(props.planned)} r="5" fill="#5c76ad" stroke="#fff" strokeWidth="2" />
+            <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />
+        </g>}
+        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6b6672">{t.label}</text>)}
+    </svg></div>;
+}

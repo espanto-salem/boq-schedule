@@ -1,0 +1,236 @@
+import React, { useRef, useState } from 'react';
+import { dateFor, fmtShort, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+
+interface Props {
+    schedule: Schedule;
+    project: Project;
+    openId: string | null;
+    zoom: 'week' | 'day';
+    todayIndex: number;
+    onPick: (id: string) => void;
+    onPin: (id: string, pin: number) => void;
+    onDuration: (id: string, days: number) => void;
+    linkMode?: boolean;
+    selected?: string[];
+    onToggle?: (id: string) => void;
+    onLink?: (from: string, to: string) => void;
+}
+
+const DAY_PX = 26;
+
+function pct(value: number, total: number): number {
+    if (total <= 0) return 0;
+    return Math.max(0, Math.min(100, (value / total) * 100));
+}
+
+export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, linkMode, selected, onToggle, onLink }: Props) {
+    const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
+    const sel = new Set(selected || []);
+    const rowAt = (x: number, y: number): string | null => {
+        const el = document.elementFromPoint(x, y) as HTMLElement | null;
+        const hit = el && el.closest ? (el.closest('[data-row-id]') as HTMLElement | null) : null;
+        return hit ? hit.getAttribute('data-row-id') : null;
+    };
+    const total = Math.max(1, schedule.total);
+    const dayMode = zoom === 'day';
+    const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
+    const [drag, setDrag] = useState<{ id: string; label: string } | null>(null);
+    const dragRef = useRef<{ id: string; mode: 'move' | 'resize'; startX: number; pxPerDay: number; es0: number; dur0: number } | null>(null);
+
+    const groups = TRADE_ORDER
+        .map((trade) => ({ trade, rows: schedule.items.filter((item) => item.trade === trade).sort((a, b) => a.es - b.es || a.stage - b.stage) }))
+        .filter((group) => group.rows.length > 0);
+
+    type Row = { kind: 'group'; trade: string; label: string } | { kind: 'item'; item: Computed };
+    const rows: Row[] = [];
+    groups.forEach((group) => {
+        rows.push({ kind: 'group', trade: group.trade, label: TRADE_LABEL[group.trade] });
+        group.rows.forEach((item) => rows.push({ kind: 'item', item }));
+    });
+
+    const index = new Map<string, number>();
+    rows.forEach((row, position) => {
+        if (row.kind === 'item') index.set(row.item.id, position);
+    });
+
+    const step = dayMode
+        ? total <= 150 ? 5 : total <= 400 ? 10 : total <= 1200 ? 30 : 60
+        : total <= 30 ? 5 : total <= 80 ? 10 : total <= 160 ? 20 : total <= 400 ? 30 : total <= 900 ? 60 : total <= 2000 ? 120 : 365;
+    const ticks: number[] = [];
+    for (let day = 0; day <= total; day += step) ticks.push(day);
+    if (ticks[ticks.length - 1] !== total) ticks.push(total);
+
+    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
+    rows.forEach((row, position) => {
+        if (row.kind !== 'item') return;
+        (row.item.preds || []).forEach((pred) => {
+            const from = index.get(pred.id);
+            const source = byId.get(pred.id);
+            if (from === undefined || !source) return;
+            links.push({
+                x1: pct(source.ef, total),
+                y1: from + 0.5,
+                x2: pct(row.item.es, total),
+                y2: position + 0.5,
+                hot: source.critical && row.item.critical,
+            });
+        });
+    });
+
+    const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize') => {
+        const track = event.currentTarget.parentElement as HTMLElement | null;
+        if (!track) return;
+        const rect = track.getBoundingClientRect();
+        event.stopPropagation();
+        event.preventDefault();
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        dragRef.current = { id: item.id, mode, startX: event.clientX, pxPerDay: rect.width / total, es0: item.es, dur0: item.dur };
+        setDrag({ id: item.id, label: `${item.code}: ${item.dur} يوم` });
+    };
+
+    const moveDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+        const current = dragRef.current;
+        if (!current) return;
+        const item = byId.get(current.id);
+        if (!item) return;
+        const days = Math.round((event.clientX - current.startX) / Math.max(0.6, current.pxPerDay));
+        if (current.mode === 'move') {
+            const next = Math.max(0, current.es0 + days);
+            onPin(current.id, next);
+            const label = `${item.code}: يبدأ ${fmtShort(dateFor(project.start, next, project.weekend))} · ${item.dur} يوم`;
+            setDrag({ id: current.id, label });
+        } else {
+            const next = Math.max(1, current.dur0 + days);
+            onDuration(current.id, next);
+            setDrag({ id: current.id, label: `${item.code}: ${next} يوم` });
+        }
+    };
+
+    const endDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+        if (dragRef.current) {
+            try {
+                (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+            } catch (error) {
+                void error;
+            }
+        }
+        dragRef.current = null;
+        setDrag(null);
+    };
+
+    const axis = (
+        <div className="boq-axis">
+            {ticks.map((day, position) => {
+                const left = pct(Math.min(day, total), total);
+                const label = fmtShort(dateFor(project.start, Math.min(day, Math.max(0, total - 1)), project.weekend));
+                const edge = position === 0 ? 'start' : position === ticks.length - 1 ? 'end' : 'middle';
+                return <span key={`${day}-${position}`} className={`boq-tick is-${edge}`} style={{ left: `${left}%` }}>{label}</span>;
+            })}
+        </div>
+    );
+
+    return <div className="boq-gantt">
+        <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
+            <div className="boq-ginner" style={dayMode ? { width: `calc(var(--boq-name) + ${total * DAY_PX}px)` } : undefined}>
+                <div className="boq-ghead">
+                    <div className="boq-glabel">البند</div>
+                    {axis}
+                </div>
+                <div className="boq-gbody" style={{ gridTemplateRows: `repeat(${rows.length}, var(--boq-row, 30px))` }}>
+                    {rows.map((row, position) => row.kind === 'group'
+                        ? <React.Fragment key={`g-${row.trade}`}>
+                            <div className="boq-glabel is-group">{row.label}</div>
+                            <div className="boq-gtrack is-group" />
+                        </React.Fragment>
+                        : <React.Fragment key={row.item.id}>
+                            <div
+                                data-row-id={row.item.id}
+                                className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
+                                onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
+                                title={`${row.item.code} · ${row.item.name} — ${row.item.dur} يوم`}
+                            >
+                                <span className="boq-gcode">{row.item.code}</span>
+                                <span className="boq-gname">{row.item.name}</span>
+                            </div>
+                            <div
+                                data-row-id={row.item.id}
+                                className={`boq-gtrack${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
+                                onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
+                                style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
+                            >
+                                {row.item.ff > 0 && <span
+                                    className="boq-float"
+                                    style={{ left: `${pct(row.item.ef, total)}%`, width: `${Math.max(pct(row.item.ff, total), 0.3)}%` }}
+                                />}
+                                <span
+                                    className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
+                                    style={{ left: `${pct(row.item.es, total)}%`, width: `${Math.max(pct(row.item.dur, total), 0.9)}%` }}
+                                    onPointerDown={(event) => {
+                                        if (!linkMode) return beginDrag(event, row.item, 'move');
+                                        event.stopPropagation(); event.preventDefault();
+                                        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+                                        setLinkDrag({ from: row.item.id, over: null });
+                                    }}
+                                    onPointerMove={(event) => {
+                                        if (linkMode) { if (linkDrag) { const over = rowAt(event.clientX, event.clientY); setLinkDrag({ from: linkDrag.from, over: over && over !== linkDrag.from ? over : null }); } return; }
+                                        moveDrag(event);
+                                    }}
+                                    onPointerUp={(event) => {
+                                        if (linkMode) {
+                                            const d = linkDrag; setLinkDrag(null);
+                                            if (!d) return;
+                                            const over = rowAt(event.clientX, event.clientY);
+                                            if (over && over !== d.from && onLink) onLink(d.from, over);
+                                            else if (!over || over === d.from) onToggle && onToggle(d.from);
+                                            return;
+                                        }
+                                        endDrag(event);
+                                    }}
+                                    onClick={(event) => { if (linkMode) event.stopPropagation(); }}
+                                    onPointerCancel={(event) => { if (linkMode) setLinkDrag(null); else endDrag(event); }}
+                                    onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
+                                    title={`${row.item.code} · ${row.item.dur} يوم · اسحب لتغيير البداية`}
+                                >
+                                    {pct(row.item.dur, total) >= 6 ? <em>{row.item.dur}</em> : null}
+                                    <span
+                                        className="boq-grip"
+                                        onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'resize'); }}
+                                        title="اسحب لتغيير المدة"
+                                    />
+                                </span>
+                                {pct(row.item.dur, total) < 6
+                                    ? <span className="boq-gdays" style={{ left: `${pct(row.item.ef, total)}%` }}>{row.item.dur}</span>
+                                    : null}
+                            </div>
+                        </React.Fragment>)}
+                    {todayIndex >= 0 && todayIndex <= total && <span
+                        className="boq-today"
+                        style={{ left: `calc(var(--boq-name) + (100% - var(--boq-name)) * ${pct(todayIndex, total) / 100})` }}
+                        title="النهارده"
+                    />}
+                    <svg className="boq-links" viewBox={`0 0 100 ${rows.length}`} preserveAspectRatio="none" aria-hidden="true">
+                        {links.map((link, position) => {
+                            const stub = Math.min(2.5, Math.abs(link.x2 - link.x1) / 2 + 0.6);
+                            const midX = link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub;
+                            return <polyline
+                                key={position}
+                                points={`${link.x1},${link.y1} ${midX},${link.y1} ${midX},${link.y2} ${link.x2},${link.y2}`}
+                                fill="none"
+                                stroke={link.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.22)'}
+                                strokeWidth={1}
+                                vectorEffect="non-scaling-stroke"
+                            />;
+                        })}
+                    </svg>
+                </div>
+            </div>
+        </div>
+        <div className="boq-legend">
+            <span><i className="boq-key is-critical" />مسار حرج</span>
+            <span><i className="boq-key is-normal" />بند عادي</span>
+            <span><i className="boq-key is-float" />السماحية الحرة</span>
+            {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
+        </div>
+        <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تغيّر بداية البند، واسحب طرفه اليمين عشان تغيّر المدة. الحساب بيتحدّث وأنت بتسحب.'}</p>
+    </div>;
+}

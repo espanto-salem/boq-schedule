@@ -1,0 +1,144 @@
+// Resources, cost, S-curve and progress tracking, all derived from the CPM schedule.
+import { dateFor, fmtISO, workIndexFor, workdayCalendar, type Computed, type Project, type Schedule } from './boq';
+
+export const CREW_SIZE = 4;
+
+export function workersOf(item: { workers?: number; crew: number }): number {
+    return item.workers && item.workers > 0 ? item.workers : Math.max(1, item.crew || 1) * CREW_SIZE;
+}
+
+export function costOf(item: { qty: number; rate?: number; extraCost?: number }): number {
+    return Math.max(0, (item.qty || 0) * (item.rate || 0) + (item.extraCost || 0));
+}
+
+export function itemPlanned(item: Computed, idx: number): number {
+    if (idx < 0) return 0;
+    return Math.max(0, Math.min(1, (idx + 1 - item.es) / Math.max(1, item.dur))) * 100;
+}
+
+export interface MonthRow { key: string; label: string; cost: number; cum: number }
+
+export interface Analysis {
+    total: number;
+    workers: number[];
+    equip: number[];
+    cost: number[];
+    cum: number[];
+    actualDur: number;
+    topMonths: { label: string; cost: number; pct: number; item: string }[];
+    totalCost: number;
+    byCost: boolean;
+    manDays: number;
+    peakWorkers: number;
+    peakDay: number;
+    peakEquip: number;
+    statusIdx: number;
+    plannedNow: number;
+    actualNow: number;
+    spi: number;
+    late: number;
+    months: MonthRow[];
+    statusDate: string;
+}
+
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+export function todayISO(): string {
+    return new Date().toISOString().slice(0, 10);
+}
+
+export function analyse(schedule: Schedule, project: Project): Analysis {
+    const total = Math.max(1, schedule.total);
+    const workers = new Array<number>(total).fill(0);
+    const equip = new Array<number>(total).fill(0);
+    const cost = new Array<number>(total).fill(0);
+    let totalCost = 0;
+    schedule.items.forEach((item) => { totalCost += costOf(item); });
+    const byCost = totalCost > 0;
+    let weightSum = 0;
+    const byDayItem: [number, string, number][] = [];
+    const weight = (item: Computed) => (byCost ? costOf(item) : item.dur);
+    schedule.items.forEach((item) => {
+        weightSum += weight(item);
+        const lump = item.pay === 'advance' ? 0.3 : item.pay === 'delivery' ? 0.5 : 0;
+        const perDay = (costOf(item) * (1 - lump)) / Math.max(1, item.dur);
+        if (lump > 0 && item.es < total) { cost[item.es] += costOf(item) * lump; byDayItem.push([item.es, item.name, costOf(item) * lump]); }
+        for (let day = item.es; day < Math.min(total, item.ef); day += 1) {
+            workers[day] += workersOf(item);
+            equip[day] += item.equip || 0;
+            cost[day] += perDay;
+            byDayItem.push([day, item.name, perDay]);
+        }
+    });
+    const cum = new Array<number>(total).fill(0);
+    for (let day = 0; day < total; day += 1) {
+        let acc = 0;
+        schedule.items.forEach((item) => {
+            if (item.es <= day) acc += weight(item) * Math.min(1, (day + 1 - item.es) / Math.max(1, item.dur));
+        });
+        cum[day] = weightSum > 0 ? (acc / weightSum) * 100 : 0;
+    }
+    let manDays = 0;
+    let peakWorkers = 0;
+    let peakDay = 0;
+    let peakEquip = 0;
+    workers.forEach((value, day) => {
+        manDays += value;
+        if (value > peakWorkers) { peakWorkers = value; peakDay = day; }
+    });
+    equip.forEach((value) => { if (value > peakEquip) peakEquip = value; });
+
+    const statusDate = project.statusDate || todayISO();
+    const statusIdx = workIndexFor(project.start, statusDate, project.weekend);
+    const plannedNow = statusIdx < 0 ? 0 : statusIdx >= total ? 100 : cum[statusIdx];
+    let actual = 0;
+    schedule.items.forEach((item) => { actual += weight(item) * Math.max(0, Math.min(100, item.progress || 0)) / 100; });
+    const actualNow = weightSum > 0 ? (actual / weightSum) * 100 : 0;
+    const durSum = schedule.items.reduce((s, it) => s + it.dur, 0);
+    const actualDur = durSum > 0 ? schedule.items.reduce((s, it) => s + it.dur * Math.max(0, Math.min(100, it.progress || 0)), 0) / durSum : 0;
+    const spi = plannedNow > 0 ? actualNow / plannedNow : 0;
+    const late = schedule.items.filter((item) => itemPlanned(item, statusIdx) - (item.progress || 0) > 5).length;
+
+    const dayISO = workdayCalendar(project.start, project.weekend, total);
+    const monthMap = new Map<string, number>();
+    const order: string[] = [];
+    for (let day = 0; day < total; day += 1) {
+        const key = dayISO[day].slice(0, 7);
+        if (!monthMap.has(key)) { monthMap.set(key, 0); order.push(key); }
+        monthMap.set(key, (monthMap.get(key) || 0) + cost[day]);
+    }
+    let running = 0;
+    const months = order.map((key) => {
+        const value = monthMap.get(key) || 0;
+        running += value;
+        const [year, month] = key.split('-').map(Number);
+        return { key, label: `${MONTHS[month - 1]} ${year}`, cost: value, cum: running };
+    });
+    const monthOf = (day: number) => dayISO[Math.min(Math.max(0, day), total - 1)].slice(0, 7);
+    const topMonths = months.slice().sort((x, y) => y.cost - x.cost).slice(0, 3).map((m) => {
+        const mp = new Map<string, number>();
+        byDayItem.forEach(([day, name, v]) => { if (monthOf(day) === m.key) mp.set(name, (mp.get(name) || 0) + v); });
+        const best = Array.from(mp.entries()).sort((x, y) => y[1] - x[1])[0];
+        return { label: m.label, cost: m.cost, pct: totalCost > 0 ? (m.cost / totalCost) * 100 : 0, item: best ? best[0] : '' };
+    });
+    return { total, workers, equip, cost, cum, actualDur, topMonths, totalCost, byCost, manDays, peakWorkers, peakDay, peakEquip, statusIdx, plannedNow, actualNow, spi, late, months, statusDate };
+}
+
+export function money(value: number): string {
+    const v = Math.round(value);
+    const a = Math.abs(v);
+    if (a >= 1e12) return `${(v / 1e12).toFixed(1).replace(/\.0$/, '')} تريليون`;
+    if (a >= 1e9) return `${(v / 1e9).toFixed(1).replace(/\.0$/, '')} مليار`;
+    return v.toLocaleString('en-US');
+}
+
+export function tsvFor(schedule: Schedule, project: Project): string {
+    const head = ['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة', 'التكلفة', 'المدة', 'البداية', 'النهاية', 'السماحية', 'حرج', 'العمالة', 'المعدات', 'نسبة الإنجاز %'];
+    const clean = (value: string | number) => `${value}`.replace(/[\t\r\n]+/g, ' ');
+    const rows = schedule.items.map((item) => {
+        const startDate = fmtISO(dateFor(project.start, item.es, project.weekend));
+        const endDate = fmtISO(dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend));
+        return [item.code, item.name, item.unit, item.qty, item.rate || 0, Math.round(costOf(item)), item.dur, startDate, endDate, item.tf, item.critical ? 'نعم' : 'لا', workersOf(item), item.equip || 0, item.progress || 0].map(clean).join('\t');
+    });
+    return [head.join('\t')].concat(rows).join('\n');
+}

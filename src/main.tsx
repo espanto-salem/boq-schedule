@@ -1,0 +1,48 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+import { App } from './App';
+import './style.css';
+
+class Guard extends React.Component<{ children: React.ReactNode }, { err: string }> {
+    state = { err: '' };
+    static getDerivedStateFromError(e: Error) { return { err: String(e && e.message ? e.message : e) }; }
+    reset = () => {
+        try {
+            const lib = localStorage.getItem('boq.projects.v1');
+            if (lib) localStorage.setItem('boq.corrupt.v1', lib);
+            localStorage.removeItem('boq.projects.v1'); localStorage.removeItem('boq.project.v2');
+        } catch (e) { void e; }
+        location.reload();
+    };
+    render() {
+        if (!this.state.err) return this.props.children;
+        return <div dir="rtl" lang="ar" style={{ maxWidth: 460, margin: '12vh auto', padding: 24, textAlign: 'right' }}>
+            <h2>حصلت مشكلة في عرض المشروع</h2>
+            <p>غالباً فيه رقم غير منطقي في بيانات محفوظة. نسخة من شغلك القديم اتحفظت احتياطي.</p>
+            <p style={{ color: '#888', fontSize: 12 }} dir="ltr">{this.state.err}</p>
+            <button type="button" className="boq-btn" onClick={() => location.reload()}>جرّب تاني</button>{' '}
+            <button type="button" className="boq-btn is-primary" onClick={this.reset}>امسح المشروع المعطوب وابدأ من جديد</button>
+        </div>;
+    }
+}
+
+createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);
+
+// منع أي نسخة قديمة: شيل أي service worker وكاش قديم، وتحقق من رقم الإصدار
+declare const __BUILD__: string;
+try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => undefined);
+    if ('caches' in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => undefined);
+} catch (e) { /* ignore */ }
+const checkVersion = () => {
+    fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => {
+        if (j && j.v && j.v !== __BUILD__) window.dispatchEvent(new CustomEvent('boq:newversion', { detail: j.v }));
+    }).catch(() => undefined);
+};
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setInterval(checkVersion, 60000);

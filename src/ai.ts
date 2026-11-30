@@ -1,0 +1,303 @@
+import type { Item, LinkType, Pred, Trade } from './boq';
+
+const ENDPOINT = 'https://text.pollinations.ai/openai';
+const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical'];
+const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
+
+export interface AiResult { items: Item[]; relations: number; model: string }
+
+const PROMPT_HEAD = `انت مهندس تخطيط مصري خبير في جداول التنفيذ للمباني (مدني، معماري، صحي، كهرباء).
+هديك بنود مقايسة بكمياتها. لكل بند قدّر:
+- trade: واحد من civil, arch, plumbing, electrical
+- stage: مرحلة التنفيذ المنطقية من 1 لـ 14 (1 حفر، 2 خرسانة عادية، 3 حديد، 4 قواعد، 5 أعمدة، 6 أسقف، 7 مباني وتمديدات داخل الحوائط، 8 عزل، 9 محارة، 10 أرضيات وتشطيبات، 11 نجارة ودهانات، 12 تركيبات صحية رئيسية، 13 أطقم وتأسيس نهائي، 14 اختبار وتسليم)
+- prod: إنتاجية الفريق الواحد في اليوم بنفس وحدة البند (رقم موجب واقعي لسوق مصر)
+- crew: عدد الفرق المعقول (1 إلى 4)
+وكمان اقترح العلاقات المنطقية بين البنود في relations: from (البند السابق) و to (البند اللاحق) و type واحد من FS, SS, FF, SF و lag بالأيام (0 أو رقم صغير). ما تعملش دورات. كل بند غير الأول لازم يكون له سابق على الأقل لو منطقياً، والبنود المتوازية ما تربطهاش ببعض.
+البنود جاية كمصفوفات [رقم، الاسم، الوحدة، الكمية]. رجّع JSON مضغوط فقط بدون أي شرح، بالشكل ده بالظبط (استخدم الأرقام كمعرّفات):
+{"i":[[رقم,"civil",مرحلة,إنتاجية,فرق]],"r":[[من,إلى,"FS",lag]]}
+`;
+const PROMPT_RULES = `
+قواعد هندسية إلزامية للعلاقات (منطق تنفيذ حقيقي مش اجتهاد):
+1) التسلسل: حفر ← خرسانة عادية ← حديد وشدات القواعد ← خرسانة القواعد والميد ← حديد وشدات الأعمدة ← خرسانة الأعمدة ← شدات وحديد الأسقف ← خرسانة الأسقف ← مباني ← تمديدات صحية وكهرباء داخل الحوائط ← عزل ← محارة ← أسقف معلقة وجبس ← أرضيات وبلاط ورخام ← أبواب وشبابيك ← دهانات ← أطقم صحية وتركيبات كهرباء ← اختبار وتسليم.
+2) حديد أي عنصر قبل خرسانته دايماً (FS). الأعمدة بعد خرسانة القواعد، والسقف بعد الأعمدة.
+3) التمديدات الصحية والكهربائية تيجي بعد المباني وقبل المحارة، والأسلاك بعد المحارة، والتركيبات النهائية بعد الدهانات.
+4) مفيش بند يتربط ببند أحدث منه في التسلسل. البنود المتوازية (صحي مع كهرباء) ما تتربطش ببعض.
+5) مسموح SS مع lag صغير (1 إلى 3 أيام) للأعمال المتداخلة زي المباني والتمديدات، وFF للمحارة والدهان بين الأدوار. غير كده استخدم FS بـ lag صفر.
+6) الأدوار المتكررة: كل دور بعد اللي تحته.
+`;
+const PROMPT = PROMPT_HEAD + PROMPT_RULES + 'البنود:\n';
+
+function extractJson(text: string): unknown {
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start < 0) throw new Error('no json');
+    const body = text.slice(start, end > start ? end + 1 : text.length);
+    try {
+        return JSON.parse(body);
+    } catch (error) {
+        // رد مقطوع: نقص لآخر عنصر كامل في كل قائمة ونقفل الأقواس
+        const lists = (key: string): string => {
+            const at = body.indexOf(`"${key}":[`);
+            if (at < 0) return '[]';
+            const rest = body.slice(at + key.length + 3);
+            const rows: string[] = [];
+            const re = /\[[^\[\]]*\]/g;
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(rest.slice(1)))) rows.push(m[0]);
+            return `[${rows.join(',')}]`;
+        };
+        const itemsPart = (() => { const at = body.indexOf('"i":['); const end2 = body.indexOf('"r":['); const seg = body.slice(at, end2 > at ? end2 : body.length); const rows = seg.match(/\[[^\[\]]*\]/g) || []; return `[${rows.join(',')}]`; })();
+        const relPart = (() => { const at = body.indexOf('"r":['); if (at < 0) return '[]'; const rows = body.slice(at).match(/\[[^\[\]]*\]/g) || []; return `[${rows.join(',')}]`; })();
+        void lists;
+        return JSON.parse(`{"i":${itemsPart},"r":${relPart}}`);
+    }
+}
+
+function hasCycle(ids: string[], preds: Map<string, Pred[]>): boolean {
+    const state = new Map<string, number>();
+    const visit = (id: string): boolean => {
+        const mark = state.get(id);
+        if (mark === 1) return true;
+        if (mark === 2) return false;
+        state.set(id, 1);
+        for (const pred of preds.get(id) || []) if (visit(pred.id)) return true;
+        state.set(id, 2);
+        return false;
+    };
+    return ids.some(visit);
+}
+
+async function estimateChunk(items: Item[]): Promise<AiResult> {
+    const list = items.map((item, at) => [at + 1, item.name, item.unit, item.qty]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
+    let raw: string;
+    let model = '';
+    try {
+        const response = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+                model: 'openai',
+                messages: [{ role: 'user', content: PROMPT + JSON.stringify(list) }],
+                response_format: { type: 'json_object' },
+                max_tokens: 6000,
+            }),
+        });
+        if (!response.ok) {
+            let wait = 0;
+            try { const body = await response.json(); const hit = /after (\d+)s/.exec(String(body && body.error && body.error.message)); wait = hit ? Number(hit[1]) : 0; } catch (e) { /* ignore */ }
+            const failure: Error & { status?: number; wait?: number } = new Error(`http ${response.status}`);
+            failure.status = response.status;
+            failure.wait = wait;
+            throw failure;
+        }
+        const data = await response.json();
+        raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+        model = data && data.model ? String(data.model) : '';
+    } finally {
+        clearTimeout(timer);
+    }
+    const compact = extractJson(raw) as { i?: any[][]; r?: any[][] };
+    const idAt = (n: unknown) => { const at = Number(n) - 1; return Number.isInteger(at) && at >= 0 && at < items.length ? items[at].id : ''; };
+    const parsed = {
+        items: (Array.isArray(compact.i) ? compact.i : []).map((row) => ({ id: idAt(row[0]), trade: row[1], stage: row[2], prod: row[3], crew: row[4] })),
+        relations: (Array.isArray(compact.r) ? compact.r : []).map((row) => ({ from: idAt(row[0]), to: idAt(row[1]), type: row[2], lag: row[3] })),
+    };
+    if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) throw new Error('empty');
+
+    const byId = new Map(parsed.items.filter((entry) => entry && typeof entry.id === 'string').map((entry) => [entry.id as string, entry]));
+    let touched = 0;
+    const updated = items.map((item) => {
+        const hit = byId.get(item.id);
+        if (!hit) return item;
+        const prod = Number(hit.prod);
+        const crew = Math.round(Number(hit.crew));
+        const stage = Math.round(Number(hit.stage));
+        const next = { ...item };
+        if (Number.isFinite(prod) && prod > 0 && prod < 1e6) { next.prod = prod; touched += 1; }
+        if (Number.isFinite(crew) && crew >= 1 && crew <= 6) next.crew = crew;
+        if (Number.isFinite(stage) && stage >= 1 && stage <= 14) next.stage = stage;
+        if (TRADES.includes(hit.trade)) next.trade = hit.trade;
+        next.manual = 0;
+        return next;
+    });
+    if (touched < Math.ceil(items.length / 2)) throw new Error('too few');
+
+    const ids = new Set(items.map((item) => item.id));
+    const preds = new Map<string, Pred[]>();
+    let relations = 0;
+    (Array.isArray(parsed.relations) ? parsed.relations : []).forEach((rel) => {
+        if (!rel || !ids.has(rel.from) || !ids.has(rel.to) || rel.from === rel.to) return;
+        const type: LinkType = TYPES.includes(rel.type) ? rel.type : 'FS';
+        const lag = Math.max(0, Math.min(30, Math.round(Number(rel.lag) || 0)));
+        const list2 = preds.get(rel.to) || [];
+        if (list2.some((pred) => pred.id === rel.from)) return;
+        const trial = new Map(preds);
+        trial.set(rel.to, list2.concat([{ id: rel.from, type, lag }]));
+        if (hasCycle(Array.from(ids), trial)) return;
+        preds.set(rel.to, trial.get(rel.to) as Pred[]);
+        relations += 1;
+    });
+    return {
+        items: updated.map((item) => ({ ...item, preds: preds.get(item.id) || [] })),
+        relations,
+        model,
+    };
+}
+
+const CHUNK = 25;
+const GAP_MS = 46000; // الخدمة المجانية بدون مفتاح: رد واحد كل 45 ثانية لكل جهاز
+
+export interface AiRun { items: Item[]; relations: number; model: string; okItems: number; failedItems: number; chunks: number; failedChunks: number }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// البنود المتكررة بنفس الاسم والوحدة (طوابق/مناطق) بتتبعت مرة واحدة، والنتيجة بتتنسخ على التكرارات.
+const keyOfFn = (item: Item) => `${item.name.replace(/\s+(الدور|دور|طابق|الطابق|منطقة|المنطقة|مبنى|المبنى|بلوك|عمارة|zone|floor|block)\s*\S*$/i, '').replace(/[\s\-–(]*[\d٠-٩]+\)?$/, '').replace(/\s+/g, ' ').trim()}|${item.unit}`;
+export async function aiEstimateAll(items: Item[], onProgress: (done: number, total: number, waitSeconds: number) => void, cancel?: () => boolean): Promise<AiRun> {
+    const keyOf = keyOfFn;
+    const reps: Item[] = [];
+    const repByKey = new Map<string, Item>();
+    items.forEach((item) => {
+        const key = keyOf(item);
+        if (!repByKey.has(key)) { repByKey.set(key, item); reps.push(item); }
+    });
+    const chunks: Item[][] = [];
+    for (let at = 0; at < reps.length; at += CHUNK) chunks.push(reps.slice(at, at + CHUNK));
+    const results: (AiResult | null)[] = [];
+    let lastCall = 0;
+    for (let index = 0; index < chunks.length; index++) {
+        if (cancel && cancel()) break;
+        let result: AiResult | null = null;
+        for (let attempt = 0; attempt < 4 && !result; attempt++) {
+            const wait = Math.max(0, lastCall + GAP_MS - Date.now());
+            if (wait > 0 && lastCall > 0) {
+                onProgress(index, chunks.length, Math.ceil(wait / 1000));
+                await sleep(wait);
+            }
+            lastCall = Date.now();
+            try {
+                result = await estimateChunk(chunks[index]);
+            } catch (error) {
+                const failure = error as { status?: number; wait?: number };
+                if ((globalThis as any).__aiDebug) console.log('chunk', index, 'attempt', attempt, String(error));
+                if (failure.status === 402) lastCall = Date.now() + Math.min(60, Math.max(0, failure.wait || 0)) * 1000 - GAP_MS + 1500;
+                else if (attempt >= 1) break;
+            }
+        }
+        results.push(result);
+        onProgress(index + 1, chunks.length, 0);
+    }
+    const doneById = new Map<string, Item>();
+    let relations = 0;
+    let okReps = 0;
+    let failedChunks = 0;
+    let model = '';
+    chunks.forEach((chunk, at) => {
+        const result = results[at];
+        if (!result) { failedChunks += 1; return; }
+        result.items.forEach((item) => doneById.set(item.id, item));
+        relations += result.relations;
+        okReps += chunk.length;
+        model = model || result.model;
+    });
+    if (!okReps) throw new Error('all chunks failed');
+    let okItems = 0;
+    const out = items.map((item) => {
+        const rep = repByKey.get(keyOf(item)) as Item;
+        const done = doneById.get(rep.id);
+        if (!done) return { ...item, preds: [] };
+        okItems += 1;
+        if (rep.id === item.id) return done;
+        return { ...item, prod: done.prod, crew: done.crew, stage: done.stage, trade: done.trade, manual: 0, preds: [] };
+    });
+    return { items: out, relations, model, okItems, failedItems: items.length - okItems, chunks: chunks.length, failedChunks };
+}
+
+
+// ---- تقدير الأسعار (سوق مصر، جنيه) ----
+const priceHead = () => `انت مهندس مقاولات ومقايسات مصري خبير في أسعار السوق المصري. التاريخ النهاردة ${new Date().toISOString().slice(0, 10)}: قدّر بأسعار السوق المصري في الوقت ده (مواد ومصنعيات، بعد آخر ارتفاعات الأسعار والدولار)، مش أسعار قديمة.
+هديك بنود مقايسة. لكل بند قدّر سعر الوحدة التقريبي بالجنيه المصري (EGP) شامل المواد والعمالة والمصنعية، لسوق مصر. رقم واقعي موجب واحد لكل بند بنفس وحدة البند.
+حدود واقعية للجنيه: حفر 40-180 للمتر المكعب، خرسانة عادية 1200-2200 للمتر المكعب، خرسانة مسلحة 2800-4800 للمتر المكعب، حديد تسليح 30000-52000 للطن، مباني 180-420 للمتر المربع، محارة ودهان 60-320 للمتر المربع، بلاط وسيراميك 250-2500 للمتر المربع. التزم بوحدة البند بالظبط.
+البنود جاية كمصفوفات [رقم، الاسم، الوحدة]. رجّع JSON مضغوط فقط بدون أي شرح بالشكل ده بالظبط (استخدم الأرقام كمعرّفات):
+{"p":[[رقم,سعر_الوحدة]]}
+البنود:
+`;
+const PRICE_CHUNK = 40;
+
+async function priceChunk(items: Item[]): Promise<Map<string, number>> {
+    const list = items.map((item, at) => [at + 1, item.name, item.unit]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
+    let raw = '';
+    try {
+        const response = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: priceHead() + JSON.stringify(list) }], response_format: { type: 'json_object' }, max_tokens: 4000 }),
+        });
+        if (!response.ok) {
+            let wait = 0;
+            try { const body = await response.json(); const hit = /after (\d+)s/.exec(String(body && body.error && body.error.message)); wait = hit ? Number(hit[1]) : 0; } catch (e) { /* ignore */ }
+            const failure: Error & { status?: number; wait?: number } = new Error(`http ${response.status}`);
+            failure.status = response.status;
+            failure.wait = wait;
+            throw failure;
+        }
+        const data = await response.json();
+        raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+    } finally {
+        clearTimeout(timer);
+    }
+    const out = new Map<string, number>();
+    const re = /\[\s*(\d+)\s*,\s*"?([\d.]+)"?\s*\]/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(raw))) {
+        const at = Number(m[1]) - 1;
+        const price = Number(m[2]);
+        if (at >= 0 && at < items.length && Number.isFinite(price) && price > 0 && price < 1e9) out.set(items[at].id, price);
+    }
+    if (out.size < Math.ceil(items.length / 2)) throw new Error('too few prices');
+    return out;
+}
+
+export interface PriceRun { prices: Map<string, number>; ok: number; failed: number }
+
+export async function aiEstimatePrices(items: Item[], onProgress: (done: number, total: number, waitSeconds: number) => void): Promise<PriceRun> {
+    const reps: Item[] = [];
+    const repByKey = new Map<string, Item>();
+    items.forEach((item) => {
+        const key = keyOfFn(item);
+        if (!repByKey.has(key)) { repByKey.set(key, item); reps.push(item); }
+    });
+    const chunks: Item[][] = [];
+    for (let at = 0; at < reps.length; at += PRICE_CHUNK) chunks.push(reps.slice(at, at + PRICE_CHUNK));
+    const done = new Map<string, number>();
+    let lastCall = 0;
+    for (let index = 0; index < chunks.length; index++) {
+        let got: Map<string, number> | null = null;
+        for (let attempt = 0; attempt < 4 && !got; attempt++) {
+            const wait = Math.max(0, lastCall + GAP_MS - Date.now());
+            if (wait > 0 && lastCall > 0) { onProgress(index, chunks.length, Math.ceil(wait / 1000)); await sleep(wait); }
+            lastCall = Date.now();
+            try { got = await priceChunk(chunks[index]); } catch (error) {
+                const failure = error as { status?: number; wait?: number };
+                if (failure.status === 402) lastCall = Date.now() + Math.min(60, Math.max(0, failure.wait || 0)) * 1000 - GAP_MS + 1500;
+                else if (attempt >= 1) break;
+            }
+        }
+        if (got) got.forEach((price, id) => done.set(id, price));
+        onProgress(index + 1, chunks.length, 0);
+    }
+    const prices = new Map<string, number>();
+    items.forEach((item) => {
+        const rep = repByKey.get(keyOfFn(item)) as Item;
+        const price = done.get(rep.id);
+        if (price) prices.set(item.id, price);
+    });
+    if (!prices.size) throw new Error('no prices');
+    return { prices, ok: prices.size, failed: items.length - prices.size };
+}

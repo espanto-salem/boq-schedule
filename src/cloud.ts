@@ -1,0 +1,107 @@
+import { initializeApp } from 'firebase/app';
+import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
+import { get, getDatabase, off, onValue, ref, remove, set, update, type Database } from 'firebase/database';
+
+const config = {
+    apiKey: 'AIzaSyARzKj7vYB519cAekAlyctknWf8RU9-wIc',
+    authDomain: 'mira-39d2d.firebaseapp.com',
+    projectId: 'mira-39d2d',
+    appId: '1:718048011104:web:464092b35d0345889fb405',
+    databaseURL: 'https://mira-39d2d-default-rtdb.firebaseio.com',
+};
+const app = initializeApp(config, 'boq');
+export const auth = getAuth(app);
+setPersistence(auth, browserSessionPersistence).catch(() => undefined);
+const db: Database = getDatabase(app);
+export const clientId = Math.random().toString(36).slice(2, 10);
+export type Role = 'owner' | 'editor' | 'viewer';
+export type { User };
+
+export const ekey = (email: string) => email.trim().toLowerCase().replace(/\./g, ',');
+export function onUser(cb: (u: User | null) => void) {
+    return onAuthStateChanged(auth, async (u) => {
+        if (u) {
+            try {
+                if (!u.emailVerified) await u.reload();
+                const claim = (await u.getIdTokenResult()).claims.email_verified;
+                if (u.emailVerified && claim !== true) await u.getIdToken(true);
+            } catch (e) { void e; }
+        }
+        cb(u);
+    });
+}
+export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await sendEmailVerification(c.user); } catch (e) { void e; } return c.user; }
+export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
+export const logout = () => signOut(auth);
+export const resetPw = (email: string) => sendPasswordResetEmail(auth, email);
+export const resendVerify = async () => { if (auth.currentUser) await sendEmailVerification(auth.currentUser); };
+
+export interface Remote { owner: string; ownerEmail: string; name: string; data: string; updatedAt: number; by: string; linkAccess?: string; editors?: Record<string, boolean>; viewers?: Record<string, boolean> }
+
+export function roleOf(r: Remote, u: User): Role | null {
+    if (r.owner === u.uid) return 'owner';
+    const k = u.email ? ekey(u.email) : '';
+    if (k && r.editors && r.editors[k]) return 'editor';
+    if (k && r.viewers && r.viewers[k]) return 'viewer';
+    if (r.linkAccess === 'edit') return 'editor';
+    if (r.linkAccess === 'view') return 'viewer';
+    return null;
+}
+
+export async function createRemote(id: string, u: User, name: string, data: string) {
+    const now = Date.now();
+    await set(ref(db, `boq/projects/${id}`), { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
+    await set(ref(db, `boq/users/${u.uid}/index/${id}`), { name, role: 'owner' });
+    return now;
+}
+export async function pushRemote(id: string, name: string, data: string) {
+    const now = Date.now();
+    await update(ref(db, `boq/projects/${id}`), { name, data, updatedAt: now, by: clientId });
+    return now;
+}
+export async function fetchRemote(id: string): Promise<Remote | null> {
+    const s = await get(ref(db, `boq/projects/${id}`));
+    return s.exists() ? (s.val() as Remote) : null;
+}
+export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e: Error) => void) {
+    const r = ref(db, `boq/projects/${id}`);
+    onValue(r, (s) => cb(s.exists() ? (s.val() as Remote) : null), err);
+    return () => off(r);
+}
+export async function deleteRemote(id: string, u: User) {
+    await remove(ref(db, `boq/projects/${id}`));
+    await remove(ref(db, `boq/users/${u.uid}/index/${id}`));
+}
+export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
+export async function shareEmail(id: string, name: string, owner: User, email: string, role: 'editor' | 'viewer') {
+    const k = ekey(email);
+    const other = role === 'editor' ? 'viewers' : 'editors';
+    await remove(ref(db, `boq/projects/${id}/${other}/${k}`));
+    await set(ref(db, `boq/projects/${id}/${role === 'editor' ? 'editors' : 'viewers'}/${k}`), true);
+    await set(ref(db, `boq/shared/${k}/${id}`), { name, role, ownerEmail: owner.email || '' });
+}
+export async function unshareEmail(id: string, key: string) {
+    await remove(ref(db, `boq/projects/${id}/editors/${key}`));
+    await remove(ref(db, `boq/projects/${id}/viewers/${key}`));
+    await remove(ref(db, `boq/shared/${key}/${id}`));
+}
+export function watchLists(u: User, cb: (rows: { id: string; name: string; role: Role; ownerEmail?: string }[]) => void) {
+    let mine: { id: string; name: string; role: Role }[] = [];
+    let shared: { id: string; name: string; role: Role; ownerEmail?: string }[] = [];
+    const push = () => cb(mine.concat(shared.filter((s) => !mine.some((m) => m.id === s.id))));
+    const r1 = ref(db, `boq/users/${u.uid}/index`);
+    onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role })); push(); }, (e) => console.warn('boq-idx', e.message));
+    const offs = [() => off(r1)];
+    if (u.email && u.emailVerified) {
+        const r2 = ref(db, `boq/shared/${ekey(u.email)}`);
+        onValue(r2, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>; shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail })); push(); }, (e) => console.warn('boq-shared', e.message));
+        offs.push(() => off(r2));
+    }
+    return () => offs.forEach((f) => f());
+}
+export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
+export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
+export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); }
+
+export async function saveProfile(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/profile`), json); }
+export async function loadProfile(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/profile`)); return s.exists() ? String(s.val()) : null; }

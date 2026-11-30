@@ -1,0 +1,1757 @@
+declare const __BUILD__: string;
+import { Advisor } from './Advisor';
+import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport } from './logic';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { aiEstimateAll, aiEstimatePrices } from './ai';
+import { readXlsxRows, rowsToBOQText } from './xlsx';
+import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum } from './ui';
+import { createPortal } from 'react-dom';
+import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
+import { isChunkError, newerVersionLive } from './dynload';
+import {
+    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade,
+    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets,
+    type Computed, type Item, type LinkType, type Project,
+} from './boq';
+import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
+import { BarChart, SCurve, type Tick } from './Charts';
+import { applyLib, upsertEntry, type LibEntry as ProdEntry } from './prodlib';
+import type { Remote, Role, User } from './cloud';
+import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
+import { saneRate, saneProd, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
+import { Gantt } from './Gantt';
+import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
+import { Network } from './Network';
+
+function parseISO(value: string): Date {
+    const parts = value.split('-').map(Number);
+    return new Date(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1));
+}
+
+function uid(): string {
+    return `i${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function parseNum(value: string): number | null {
+    const t = String(value).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6F0)).replace(/\u066B/g, '.').replace(/\u066C/g, '').replace(/,/g, '.').trim();
+    if (!/^-?\d*\.?\d+$/.test(t)) return null;
+    return Number(t);
+}
+function num(value: string): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function withLinks(project: Project, itemId: string): Project {
+    const target = project.items.find((item) => item.id === itemId);
+    if (!target) return project;
+    const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
+    const position = stages.indexOf(target.stage);
+    const earlier = position > 0 ? stages[position - 1] : null;
+    const preds = earlier === null
+        ? []
+        : project.items
+            .filter((item) => item.stage === earlier && item.id !== itemId)
+            .map((item) => ({ id: item.id, type: 'FS' as LinkType, lag: 0 }));
+    return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds } : item)) };
+}
+
+function normalize(project: Project | null, onClamp?: () => void): Project | null {
+    if (!project || !Array.isArray(project.items)) return null;
+    let clamped = false;
+    const clampN = (raw: unknown, lo: number, hi: number, fb: number): number => {
+        const orig = Number(raw) || fb;
+        const n = Math.min(hi, Math.max(lo, orig));
+        if (n !== orig) clamped = true;
+        return n;
+    };
+    const out = {
+        start: project.start || SAMPLE.start,
+        weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
+        whatIf: project.whatIf || null,
+        holidays: Array.isArray(project.holidays) ? project.holidays : [],
+        statusDate: project.statusDate || '',
+        deadline: project.deadline || '',
+        client: project.client || '',
+        location: project.location || '',
+        ratesDate: project.ratesDate || '',
+        name: project.name,
+        capacity: clampN(project.capacity, 0, 10000, 0),
+        curing: project.curing === undefined || project.curing === null ? undefined : clampN(project.curing, 0, 365, 0),
+        cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0) } : project.cash,
+        delays: Array.isArray(project.delays) ? project.delays.map((d) => ({ ...d, days: clampN(d.days, 0, 3650, 0) })) : project.delays,
+        items: project.items.map((item) => ({
+            ...item,
+            code: item.code || '',
+            pin: clampN(item.pin, 0, 20000, 0),
+            manual: clampN(item.manual, 0, 3650, 0),
+            qty: clampN(item.qty, 0, 1e7, 0),
+            rate: clampN(item.rate, 0, 1e9, 0),
+            crew: clampN(item.crew, 1, 500, 1),
+            prod: clampN(item.prod, 0.0001, 1e6, 20),
+            preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0) })) : [],
+        })),
+    };
+    if (clamped && onClamp) onClamp();
+    return out;
+}
+
+function NumberField(props: { label: string; value: number; onChange: (value: number) => void; step?: number; hint?: string; max?: number; suggest?: () => { value: number; basis: string } | null }) {
+    const [sg, setSg] = useState<{ value: number; basis: string } | null | 'none'>(null);
+    return <label className="boq-field">
+        <span>{props.label}{props.suggest ? <button type="button" className="boq-ai" onClick={(e) => { e.preventDefault(); setSg(props.suggest!() || 'none'); }}>اقتراح AI</button> : null}</span>
+        <DNum inputMode="decimal" step={props.step || 1} min={0} max={props.max} value={props.value} onCommit={props.onChange} />
+        {props.hint ? <em>{props.hint}</em> : null}
+        {sg === 'none' ? <em className="boq-sug">مفيش أساس كافي لاقتراح قيمة هنا.</em> : sg ? <em className="boq-sug">المقترح: <b>{sg.value}</b>. الأساس: {sg.basis}. <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); props.onChange(sg.value); setSg(null); }}>طبّق</button> <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); setSg(null); }}>تجاهل</button></em> : null}
+    </label>;
+}
+
+function isoToDmy(iso: string): string { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; }
+function dmyToIso(text: string): string | null {
+    const m = /^\s*(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\s*$/.exec(text);
+    if (!m) return null;
+    const d = Number(m[1]); const mo = Number(m[2]); const y = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 2000 || y > 2100) return null;
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function DateField(props: { value: string; onChange: (iso: string) => void; min?: string; label: string }) {
+    const [text, setText] = useState(isoToDmy(props.value));
+    const [bad, setBad] = useState(false);
+    useEffect(() => { setText(isoToDmy(props.value)); setBad(false); }, [props.value]);
+    const commit = (t: string) => { if (!t.trim()) { setBad(false); props.onChange(''); return; } const iso = dmyToIso(t); if (iso) { setBad(false); props.onChange(iso); } else setBad(true); };
+    return <span className="boq-datef">
+        <input type="text" inputMode="numeric" dir="ltr" className={bad ? 'is-bad' : ''} placeholder="يوم/شهر/سنة  مثال 15/03/2027" value={text} aria-label={props.label} onChange={(e) => { setText(e.target.value); const iso = dmyToIso(e.target.value); if (iso) { setBad(false); props.onChange(iso); } }} onBlur={(e) => commit(e.target.value)} />
+        <input type="date" aria-label={props.label + ' (اختيار من التقويم)'} value={props.value} min={props.min} onChange={(e) => props.onChange(e.target.value)} />
+        {bad ? <small className="boq-bad">التاريخ غلط. اكتبه بالشكل يوم/شهر/سنة، مثلاً 15/03/2027.</small> : null}
+    </span>;
+}
+
+function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean }) {
+    return <div className={`boq-kpi${props.tone === 'critical' ? ' is-critical' : ''}${props.main ? ' is-main' : ''}`}>
+        <span className="boq-kpi-label">{props.label}</span>
+        <strong className="boq-kpi-value">{props.value}</strong>
+        <span className="boq-kpi-note">{props.note}</span>
+    </div>;
+}
+
+function Editor(props: {
+    planned?: number | null;
+    item: Computed;
+    project: Project;
+    baseline: Computed | undefined;
+    onChange: (next: Item) => void;
+    onStage: (stage: number) => void;
+    onClose: () => void;
+    onDelete: () => void;
+    onWhatIf: (days: number | null) => void;
+    onUnpin: () => void;
+}) {
+    const { item, project } = props;
+    const [addId, setAddId] = useState('');
+    const [addType, setAddType] = useState<LinkType>('FS');
+    const [addLag, setAddLag] = useState(0);
+    const [linkErr, setLinkErr] = useState('');
+    const [confirming, setConfirming] = useState(false);
+    const [delay, setDelay] = useState(project.whatIf && project.whatIf.id === item.id ? project.whatIf.days : 5);
+    const others = project.items.filter((other) => other.id !== item.id);
+    const preds = (item.preds || []).filter((pred) => project.items.some((other) => other.id === pred.id));
+    const set = (patch: Partial<Item>) => {
+        const p2: Partial<Item> = { ...patch };
+        if (p2.qty !== undefined) p2.qty = Math.min(1e7, Math.max(0, p2.qty));
+        if (p2.crew !== undefined) p2.crew = Math.min(500, Math.max(1, Math.round(p2.crew) || 1));
+        if (p2.prod !== undefined) p2.prod = Math.min(1e6, Math.max(0.0001, p2.prod));
+        if (p2.manual !== undefined) p2.manual = Math.min(3650, Math.max(0, Math.round(p2.manual)));
+        props.onChange({ ...item, ...p2 });
+    };
+    const computed = durationOf(item);
+    const active = project.whatIf && project.whatIf.id === item.id ? project.whatIf : null;
+
+    return <div className="boq-editor">
+        <div className="boq-editor-head">
+            <strong>{item.code ? `${item.code} · ` : ''}{item.name}</strong>
+            <button type="button" className="boq-x" onClick={props.onClose} aria-label="إغلاق">×</button>
+        </div>
+
+        <div className="boq-pair">
+            <label className="boq-field">
+                <span>الرمز</span>
+                <input type="text" value={item.code} onChange={(event) => set({ code: event.target.value })} />
+            </label>
+            <label className="boq-field">
+                <span>اسم البند</span>
+                <input type="text" value={item.name} onChange={(event) => set({ name: event.target.value })} />
+            </label>
+        </div>
+
+        <div className="boq-field">
+            <span>النشاط</span>
+            <div className="boq-pills">
+                {TRADE_ORDER.map((trade) => <button
+                    key={trade}
+                    type="button"
+                    className={`boq-pill${item.trade === trade ? ' is-on' : ''}`}
+                    onClick={() => set({ trade })}
+                >{TRADE_LABEL[trade]}</button>)}
+            </div>
+        </div>
+
+        <div className="boq-pair">
+            <label className="boq-field">
+                <span>الوحدة</span>
+                <select value={item.unit} onChange={(event) => set({ unit: event.target.value })}>
+                    {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                </select>
+            </label>
+            <NumberField label="الكمية" value={item.qty} onChange={(qty) => set({ qty })} />
+            <NumberField label="عدد الأطقم" value={item.crew} onChange={(crew) => set({ crew })} hint="كل طقم شغّال"  suggest={() => suggestCrew(item)}  max={500} />
+            <NumberField label="الإنتاجية" value={item.prod} onChange={(prod) => set({ prod })} step={0.5} hint={`${item.unit} في اليوم للطقم`}  suggest={() => suggestProd(item)} />
+            <NumberField label="المرحلة" value={item.stage} onChange={(stage) => props.onStage(Math.max(1, Math.round(stage)))} hint="1 = أول بند" />
+            <NumberField label="مدة يدوية" value={item.manual} onChange={(manual) => set({ manual })} hint="0 = تلقائي"  max={3650} />
+            <NumberField label="سعر الوحدة (ج.م)" value={item.rate || 0} onChange={(rate) => set({ rate: Math.max(0, rate) })} hint="للتكلفة والتدفق النقدي"  suggest={() => suggestRate(item)} />
+            <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
+            <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
+            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : 'تقدير (ذكاء اصطناعي أو قواعد هندسية)'}.</div>
+            <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة"  suggest={() => (() => { const r = props.planned; return r == null ? null : { value: Math.round(r), basis: `المخطط لحد تاريخ المتابعة حسب الجدول (${Math.round(r)}%). عدّلها بالفعلي من الموقع` }; })()}  max={100} />
+        </div>
+
+        {(() => {
+            const pb = prodBounds(item.name, item.unit);
+            if (!pb || item.prodOk || (item.prod >= pb[0] && item.prod <= pb[1])) return null;
+            return <div className="boq-warn" role="alert" style={{ color: '#b42318', background: '#fef3f2', border: '1px solid #fda29b', borderRadius: 8, padding: '8px 12px', margin: '8px 0' }}>
+                الإنتاجية {item.prod} {item.unit}/يوم خارج المعدل المعتاد في مصر ({pb[0]} إلى {pb[1]}). راجعها أو أكّد إنك متأكد منها.
+                <button type="button" className="boq-linkbtn" onClick={() => set({ prodOk: true })}>أنا متأكد من القيمة</button>
+            </div>;
+        })()}
+        <p className="boq-calc">
+            المدة = {item.qty} {item.unit} ÷ ({item.prod} × {item.crew} طقم) = <b>{computed} يوم عمل</b>
+            {item.manual > 0 ? ' — المدة اليدوية هي المستخدمة' : ''}
+        </p>
+        {item.pin > 0 && <p className="boq-calc">
+            البند مثبّت على يوم {item.pin + 1} من بداية المشروع.
+            <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
+        </p>}
+
+        <div className="boq-preds">
+            <span className="boq-preds-label">بيبدأ بعد</span>
+            {preds.length === 0 && <span className="boq-muted">مفيش سوابق، البند بيبدأ من أول المشروع.</span>}
+            <div className="boq-chips">
+                {preds.map((pred) => {
+                    const source = project.items.find((other) => other.id === pred.id);
+                    if (!source) return null;
+                    return <button
+                        key={pred.id}
+                        type="button"
+                        className="boq-chip"
+                        title="اضغط عشان تشيل الربط"
+                        onClick={() => set({ preds: preds.filter((other) => other.id !== pred.id) })}
+                    >{source.code ? `${source.code} · ` : ''}{source.name} <span>{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''} ×</span></button>;
+                })}
+            </div>
+            <div className="boq-addlink">
+                <select value={addId} onChange={(event) => setAddId(event.target.value)} aria-label="بند سابق">
+                    <option value="">اختار بند سابق…</option>
+                    {others.map((other) => <option key={other.id} value={other.id}>{other.code ? `${other.code} · ` : ''}{other.name}</option>)}
+                </select>
+                <select value={addType} onChange={(event) => setAddType(event.target.value as LinkType)} aria-label="نوع العلاقة">
+                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((type) => <option key={type} value={type}>{LINK_LABEL[type]}</option>)}
+                </select>
+                <input type="number" value={addLag} onChange={(event) => setAddLag(num(event.target.value))} aria-label="فارق أيام" />
+                <button
+                    type="button"
+                    className="boq-btn"
+                    disabled={!addId}
+                    onClick={() => {
+                        if (!addId) return;
+                        const source = project.items.find((other) => other.id === addId);
+                        if (wouldCycle(project.items, addId, item.id)) {
+                            setLinkErr(`مينفعش تخلي «${source ? source.name : addId}» سابق لـ«${item.name}»: «${item.name}» أصلاً من سوابقه، فالربط ده هيعمل حلقة مقفولة والحساب هيتكسر. اختار بند تاني أو امسح الرابط القديم الأول.`);
+                            return;
+                        }
+                        setLinkErr('');
+                        set({ preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag }]) });
+                        setAddId('');
+                        setAddLag(0);
+                    }}
+                >اربط</button>
+            </div>
+            {linkErr ? <div className="boq-warn" role="alert" style={{ color: '#b42318', background: '#fef3f2', border: '1px solid #fda29b', borderRadius: 8, padding: '8px 12px', margin: '8px 0' }}>{linkErr}</div> : null}
+            <span className="boq-muted">فارق الأيام بالسالب معناها تداخل بين البندين.</span>
+        </div>
+
+        <div className="boq-whatif">
+            <span className="boq-preds-label">محاكاة تأخير (What-If)</span>
+            <div className="boq-addlink">
+                <NumberField label="تأخير بالأيام" value={delay} onChange={setDelay} />
+                <button type="button" className="boq-btn" onClick={() => props.onWhatIf(Math.max(1, Math.round(delay)))}>جرّب</button>
+                {active ? <button type="button" className="boq-btn is-quiet" onClick={() => props.onWhatIf(null)}>إلغاء</button> : null}
+            </div>
+        </div>
+
+        <div className="boq-editor-foot">
+            {confirming
+                ? <>
+                    <span>تشيل البند نهائي؟</span>
+                    <button type="button" className="boq-btn is-danger" onClick={props.onDelete}>أيوه، اشيله</button>
+                    <button type="button" className="boq-btn" onClick={() => setConfirming(false)}>لا</button>
+                </>
+                : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirming(true)}>امسح البند</button>}
+        </div>
+    </div>;
+}
+
+interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role }
+interface Lib { current: string; list: LibEntry[] }
+
+function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
+    if (!value || !Array.isArray(value.list) || value.list.length === 0) return null;
+    const list = value.list
+        .map((entry) => ({ id: entry.id, name: entry.name || 'مشروع', project: normalize(entry.project, onClamp), cloudId: entry.cloudId, role: entry.role }))
+        .filter((entry): entry is LibEntry => !!entry.project && !!entry.id);
+    if (!list.length) return null;
+    return { current: list.some((entry) => entry.id === value.current) ? value.current : list[0].id, list };
+}
+
+export function App() {
+    const [stored, , saved] = useLocalState('boq.project.v2', null);
+    const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
+    const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: SAMPLE }] });
+    const libRef = useRef<Lib>(lib);
+    libRef.current = lib;
+    const [loaded, setLoaded] = useState(false);
+    const [openId, setOpenId] = useState<string | null>(null);
+    const [view, setView] = useState<'gantt' | 'net'>('gantt');
+    const [zoom, setZoom] = useState<'week' | 'day'>('week');
+    const [confirmClear, setConfirmClear] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [importText, setImportText] = useState('');
+    const [importNote, setImportNote] = useState('');
+    const [exportNote, setExportNote] = useState('');
+    const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
+    const cancelAi = useRef(false);
+    const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
+    const [holidayInput, setHolidayInput] = useState('');
+    const [projOpen, setProjOpen] = useState(false);
+    const [toast, setToast] = useState('');
+    useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
+    const [page, setPage] = useState('schedule');
+    const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
+    const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
+    const [setupOpen, setSetupOpen] = useState(false);
+    const [su, setSu] = useState({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' });
+    const [libRaw, setLibRaw] = useLocalState('boq.prodlib.v1', []);
+    const prodLib: ProdEntry[] = Array.isArray(libRaw) ? (libRaw as ProdEntry[]) : [];
+    const prodLibRef = useRef<ProdEntry[]>(prodLib);
+    prodLibRef.current = prodLib;
+    const saveLib = (next: ProdEntry[]) => { prodLibRef.current = next; setLibRaw(next); };
+    const [newEntry, setNewEntry] = useState({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
+    const [interopMsg, setInteropMsg] = useState('');
+    const [cm, setCm] = useState<typeof import('./cloud') | null>(null);
+    const [cUser, setCUser] = useState<User | null | undefined>(undefined);
+    const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
+    const [cRemote, setCRemote] = useState<Remote | null>(null);
+    const [cMsg, setCMsg] = useState('');
+    const [cBusy, setCBusy] = useState(false);
+    const [cEmail, setCEmail] = useState('');
+    const [cPw, setCPw] = useState('');
+    const [shareMail, setShareMail] = useState('');
+    const [shareRole, setShareRole] = useState<'editor' | 'viewer'>('viewer');
+    const [syncNote, setSyncNote] = useState('');
+    const revRef = useRef<Record<string, number>>({});
+    const lastSent = useRef<Record<string, string>>({});
+    const [profRaw, setProfRaw] = useLocalState('boq.profile.v1', { name: '', company: '', title: '' });
+    const prof = (profRaw && typeof profRaw === 'object' ? profRaw : { name: '', company: '', title: '' }) as { name: string; company: string; title: string };
+    const [fileMsg, setFileMsg] = useState('');
+    const [linkMode, setLinkMode] = useState(false);
+    const [sel, setSel] = useState<string[]>([]);
+    const [lkType, setLkType] = useState<LinkType>('FS');
+    const [lkLag, setLkLag] = useState(0);
+    const [lkMsg, setLkMsg] = useState('');
+    const [lkFilter, setLkFilter] = useState('');
+    const [exportOpen, setExportOpen] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [exportMsg, setExportMsg] = useState<{ kind: string; text: string } | null>(null);
+    const [qQtyErr, setQQtyErr] = useState(false);
+    const [exportStale, setExportStale] = useState(false);
+    const [printSel, setPrintSel] = useState<SectionId[] | null>(null);
+    const [newVer, setNewVer] = useState('');
+    useEffect(() => {
+        const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
+        window.addEventListener('boq:newversion', onNew);
+        return () => window.removeEventListener('boq:newversion', onNew);
+    }, []);
+    const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
+    const [priceOffer, setPriceOffer] = useState(false);
+    const [priceBusy, setPriceBusy] = useState(false);
+    const [priceNote, setPriceNote] = useState('');
+    const ready = !!(saved && saved.ready && libSaved && libSaved.ready);
+
+    useEffect(() => {
+        if (!ready || loaded) return;
+        let wasClamped = false;
+        const markClamped = () => { wasClamped = true; };
+        const fromLib = normalizeLib(libStored as Lib | null, markClamped);
+        if (fromLib) {
+            libRef.current = fromLib;
+            setLibState(fromLib);
+            if (wasClamped) setLibStored(fromLib);
+        } else {
+            const legacy = normalize(stored as Project | null, markClamped);
+            if (legacy && legacy.items.length > 0) {
+                const first: Lib = { current: 'p1', list: [{ id: 'p1', name: 'مشروعي', project: legacy }] };
+                libRef.current = first;
+                setLibState(first);
+                if (wasClamped) setLibStored(first);
+            }
+        }
+        if (wasClamped) setToast('لقينا أرقام أكبر من الحدود الواقعية في مشروع محفوظ وظبطناها تلقائياً. راجع الكميات والمدد.');
+        if (fromLib || (stored && (stored as Project).items)) setChosenFlag(true);
+        setLoaded(true);
+    }, [ready, libStored, stored, loaded]);
+
+    const commit = (next: Lib) => {
+        libRef.current = next;
+        setLibState(next);
+        if (ready) setLibStored(next);
+    };
+    const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
+    const project = current.project;
+    setHolidays(project.holidays);
+
+    const update = (next: Project) => {
+        const latest = libRef.current;
+        commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
+    };
+    const switchTo = (id: string) => {
+        setOpenId(null);
+        setConfirmClear(false);
+        setConfirmDelete(false);
+        commit({ ...libRef.current, current: id });
+    };
+    const newProject = () => { setSu({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' }); setSetupOpen(true); };
+    const createFromSetup = () => {
+        const id = uid();
+        const name = su.name.trim() || `مشروع ${libRef.current.list.length + 1}`;
+        const proj: Project = { ...emptyProject(), start: su.start || emptyProject().start, weekend: su.weekend.split(',').map(Number), deadline: su.deadline, client: su.client.trim(), location: su.location.trim() };
+        setOpenId(null);
+        const base = chosenFlag ? libRef.current.list : [];
+        commit({ current: id, list: base.concat([{ id, name, project: proj }]) });
+        setChosenFlag(true); setSetupOpen(false); setPage('items'); window.scrollTo({ top: 0 });
+    };
+    const restoreBackup = () => {
+        try {
+            const raw = localStorage.getItem('boq.backup.v1');
+            const bk = raw ? JSON.parse(raw) as { at: string; lib: Lib } : null;
+            if (!bk || !bk.lib || !Array.isArray(bk.lib.list) || !bk.lib.list.length) { window.alert('مفيش نسخة احتياطية محفوظة لسه. بتتحفظ تلقائياً قبل كل استيراد أو استرجاع.'); return; }
+            if (!window.confirm(`هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${bk.lib.list.length} مشروع). المشاريع الحالية هتتبدل. تكمّل؟`)) return;
+            commit(bk.lib);
+        } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
+    };
+    const addDemoCopy = () => {
+        if (!window.confirm('هيتفتح المشروع النموذجي كمشروع جديد باسم «مشروع تجريبي (نسخة)». مشروعك الحالي مش هيتمسح ولا يتغير. تكمّل؟')) return;
+        try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
+        const id = uid();
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: JSON.parse(JSON.stringify(SAMPLE)) }]) });
+        setOpenId(null); setImportNote('');
+    };
+    const enterDemo = () => {
+        const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
+        if (existing) commit({ ...libRef.current, current: existing.id });
+        else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي', project: JSON.parse(JSON.stringify(SAMPLE)) }]) }); }
+        setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+    };
+    const newProjectOld = () => {
+        const id = uid();
+        const name = `مشروع ${libRef.current.list.length + 1}`;
+        setOpenId(null);
+        commit({ current: id, list: libRef.current.list.concat([{ id, name, project: emptyProject() }]) });
+    };
+    const duplicateProject = () => {
+        const id = uid();
+        setOpenId(null);
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: `${current.name} (نسخة)`, project: JSON.parse(JSON.stringify(current.project)) }]) });
+    };
+    const renameProject = (name: string) => {
+        const latest = libRef.current;
+        commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, name } : entry)) });
+    };
+    const deleteProject = () => {
+        const latest = libRef.current;
+        setConfirmDelete(false);
+        setOpenId(null);
+        if (latest.list.length <= 1) {
+            commit({ current: latest.current, list: latest.list.map((entry) => ({ ...entry, project: emptyProject() })) });
+            return;
+        }
+        const rest = latest.list.filter((entry) => entry.id !== latest.current);
+        commit({ current: rest[0].id, list: rest });
+    };
+
+    useEffect(() => { let on = true; import('./cloud').then((m) => { if (on) { setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => setCUser(null)); return () => { on = false; }; }, []);
+    const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
+    useEffect(() => {
+        if (!cm || !cUser) { setCRows([]); return undefined; }
+        return cm.watchLists(cUser, setCRows);
+    }, [cm, cUser]);
+    // مكتبة الإنتاجية في السحابة
+    const libSynced = useRef(false);
+    useEffect(() => {
+        if (!cm || !cUser || !loaded) { libSynced.current = false; return; }
+        void cm.loadLibCloud(cUser).then((json) => {
+            if (json) {
+                try {
+                    const remote = JSON.parse(json) as ProdEntry[];
+                    const have = new Set(prodLibRef.current.map((e) => e.id));
+                    const merged = prodLibRef.current.concat(remote.filter((e) => !have.has(e.id)));
+                    if (merged.length !== prodLibRef.current.length) saveLib(merged);
+                } catch (e) { void e; }
+            }
+            libSynced.current = true;
+        }).catch(() => void 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, loaded]);
+    useEffect(() => {
+        if (!cm || !cUser || !libSynced.current) return undefined;
+        const t = setTimeout(() => { void cm.saveLibCloud(cUser, JSON.stringify(prodLib)).catch(() => void 0); }, 1200);
+        return () => clearTimeout(t);
+    }, [cm, cUser, libRaw]);
+    useEffect(() => {
+        if (!cm || !cUser || !loaded) return;
+        void cm.loadProfile(cUser).then((json) => { if (json && !prof.name && !prof.company) { try { setProfRaw(JSON.parse(json)); } catch (e) { void e; } } }).catch(() => void 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, loaded]);
+    useEffect(() => {
+        if (!cm || !cUser || !libSynced.current) return undefined;
+        const t = setTimeout(() => { void cm.saveProfile(cUser, JSON.stringify(prof)).catch(() => void 0); }, 1500);
+        return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, profRaw]);
+    // رفع تعديلات المشروع الحالي
+    useEffect(() => {
+        const cid = current.cloudId;
+        if (!cm || !cUser || !cid || current.role === 'viewer') return undefined;
+        const data = JSON.stringify(project);
+        if (lastSent.current[cid] === data) return undefined;
+        setSyncNote('بيحفظ في السحابة…');
+        const t = setTimeout(() => {
+            cm.pushRemote(cid, current.name, data).then((ts) => { revRef.current[cid] = ts; lastSent.current[cid] = data; setSyncNote('اتحفظ في السحابة ✓'); })
+                .catch((e) => setSyncNote(`مقدرتش أحفظ في السحابة (${String((e as Error).message || e).slice(0, 60)}). الشغل محفوظ عندك على الجهاز.`));
+        }, 900);
+        return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, project, current.cloudId, current.name, current.role]);
+    // استقبال تعديلات من أجهزة/أشخاص تانيين
+    useEffect(() => {
+        if (!cm || !cUser) return undefined;
+        const offs = libRef.current.list.filter((e) => e.cloudId).map((e) => cm.watchRemote(e.cloudId as string, (r) => {
+            if (!r) return;
+            if (e.cloudId === libRef.current.list.find((x) => x.id === libRef.current.current)?.cloudId) setCRemote(r);
+            if (r.by === cm.clientId || r.updatedAt <= (revRef.current[e.cloudId as string] || 0)) return;
+            try {
+                const np = normalize(JSON.parse(r.data) as Project);
+                if (!np) return;
+                revRef.current[e.cloudId as string] = r.updatedAt;
+                lastSent.current[e.cloudId as string] = r.data;
+                const latest = libRef.current;
+                commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
+                setSyncNote('وصل تحديث جديد من السحابة ✓');
+            } catch (er) { void er; }
+        }, () => setSyncNote('مقدرتش أقرا من السحابة (صلاحية أو إنترنت).')));
+        return () => offs.forEach((f) => f());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, cloudIds]);
+    const openShared = async (cid: string) => {
+        if (!cm || !cUser) return;
+        const existing = libRef.current.list.find((x) => x.cloudId === cid);
+        if (existing) { switchTo(existing.id); return; }
+        const r = await cm.fetchRemote(cid);
+        if (!r) { setCMsg('المشروع ده مش موجود أو مفيش عندك صلاحية عليه.'); return; }
+        const role = cm.roleOf(r, cUser);
+        if (!role) { setCMsg('مفيش عندك صلاحية على المشروع ده.'); return; }
+        const np = normalize(JSON.parse(r.data) as Project);
+        if (!np) { setCMsg('بيانات المشروع تالفة.'); return; }
+        revRef.current[cid] = r.updatedAt; lastSent.current[cid] = r.data;
+        const id = uid();
+        setOpenId(null);
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) });
+        setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
+    };
+    useEffect(() => {
+        const m = /^#\/p\/([\w-]+)/.exec(window.location.hash);
+        if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => setCMsg(`ما قدرتش أفتح المشروع المشارك: ${String((e as Error).message || e).slice(0, 80)}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, loaded]);
+    const authDo = async (kind: 'in' | 'up' | 'reset') => {
+        if (!cEmail.trim()) { setCMsg('اكتب الإيميل الأول.'); return; }
+        if (kind !== 'reset' && cPw.length < 6) { setCMsg('الباسورد لازم يكون 6 حروف أو أكتر.'); return; }
+        const m = cm || await import('./cloud');
+        setCBusy(true); setCMsg('');
+        try {
+            if (kind === 'reset') { await m.resetPw(cEmail); setCMsg('بعتنا لينك تغيير الباسورد على إيميلك.'); }
+            else { if (kind === 'up') { await m.signUp(cEmail, cPw); setCMsg('اتعمل الحساب. بعتنا لك إيميل تفعيل: فعّل إيميلك عشان تشوف المشاريع اللي بتتشارك معاك بالإيميل.'); } else await m.signIn(cEmail, cPw); setCPw(''); }
+        } catch (e) {
+            const code = String((e as { code?: string }).code || e);
+            setCMsg(/email-already/.test(code) ? 'الإيميل ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'الباسورد ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'الإيميل مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'الإيميل أو الباسورد غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
+        } finally { setCBusy(false); }
+    };
+    const enableCloud = async () => {
+        if (!cm || !cUser) return;
+        setCBusy(true);
+        try {
+            const cid = uid() + uid();
+            const data = JSON.stringify(project);
+            const ts = await cm.createRemote(cid, cUser, current.name, data);
+            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            const latest = libRef.current;
+            commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCMsg('المشروع اتحفظ في السحابة، وأي تعديل هيتزامن لوحده.');
+        } catch (e) { setCMsg(`مقدرتش أرفع المشروع: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); }
+    };
+    const unlinkCloud = async (removeRemote: boolean) => {
+        if (!cm || !cUser || !current.cloudId) return;
+        const cid = current.cloudId;
+        try { if (removeRemote && current.role === 'owner') await cm.deleteRemote(cid, cUser); } catch (e) { setCMsg('مقدرتش أمسح من السحابة.'); return; }
+        const latest = libRef.current;
+        commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: undefined, role: undefined } : x)) });
+        setCRemote(null);
+        setCMsg(removeRemote ? 'اتمسح من السحابة، والنسخة اللي على جهازك فضلت.' : 'اتفصل عن السحابة، والنسخة اللي على جهازك فضلت.');
+    };
+
+    const baseline = useMemo(() => compute(project), [project]);
+    const simulated = useMemo(() => {
+        if (!project.whatIf) return null;
+        const target = baseline.items.find((item) => item.id === project.whatIf?.id);
+        if (!target) return null;
+        return compute(project, { [project.whatIf.id]: target.es + project.whatIf.days });
+    }, [project, baseline]);
+    const schedule = simulated || baseline;
+    const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
+    const open = openId ? byId.get(openId) : undefined;
+    const end = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
+    const todayIndex = workIndexFor(project.start, new Date().toISOString().slice(0, 10), project.weekend);
+    const an = useMemo(() => analyse(schedule, project), [schedule, project]);
+    const tsv = tsvFor(schedule, project);
+    const critical = schedule.items.filter((item) => item.critical).map((item) => `${item.code} ${item.name} (${item.dur} يوم)`).join('\n  - ');
+    const report = [
+        `تقرير جدول: ${current.name}`,
+        `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${schedule.total} يوم عمل`,
+        `عدد البنود: ${schedule.items.length} | الحرجة: ${schedule.criticalIds.length}`,
+        `ذروة العمالة: ${an.peakWorkers} عامل | إجمالي عامل/يوم: ${money(an.manDays)}`,
+        an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : 'التكلفة: لسه مفيش أسعار',
+        `الإنجاز المخطط لحد ${an.statusDate}: ${an.plannedNow.toFixed(1)}% | الفعلي: ${an.actualNow.toFixed(1)}%`,
+        '',
+        'المسار الحرج:',
+        `  - ${critical}`,
+        '',
+        an.totalCost > 0 ? 'التدفق النقدي الشهري:\n' + an.months.map((row) => `  ${row.label}: ${money(row.cost)} (تراكمي ${money(row.cum)})`).join('\n') : '',
+    ].join('\n');
+    const csv = csvFor(schedule, project);
+    const json = jsonFor(project, schedule);
+    const criticalShare = schedule.items.length ? Math.round((schedule.criticalIds.length / schedule.items.length) * 100) : 0;
+    const whatIfItem = project.whatIf ? baseline.items.find((item) => item.id === project.whatIf?.id) : undefined;
+    const delta = simulated ? simulated.total - baseline.total : 0;
+
+    const dayTicks = (count: number, bucket: number): Tick[] => {
+        const slots = Math.max(1, Math.ceil(an.total / bucket));
+        const wanted = Math.min(5, slots);
+        const out: Tick[] = [];
+        for (let k = 0; k < wanted; k += 1) {
+            const i = wanted === 1 ? 0 : Math.round((k * (slots - 1)) / (wanted - 1));
+            out.push({ i, label: fmtShort(dateFor(project.start, Math.min(an.total - 1, i * bucket), project.weekend)) });
+        }
+        return count > 0 ? out : [];
+    };
+    const bucket = Math.max(1, Math.ceil(an.total / 70));
+    const bucketed = (values: number[]) => {
+        const out: number[] = [];
+        for (let i = 0; i < values.length; i += bucket) out.push(Math.max(...values.slice(i, i + bucket)));
+        return out;
+    };
+    const monthTicks: Tick[] = an.months.map((row, i) => ({ i, label: `${Number(row.key.slice(5))}/${row.key.slice(2, 4)}` }))
+        .filter((_, i, all) => all.length <= 8 || i % Math.ceil(all.length / 8) === 0);
+    const scurveTicks = dayTicks(an.total, 1).map((tick) => tick);
+    const setItem = (id: string, patch: Partial<Item>) => {
+        const latest = projectRef.current;
+        update({ ...latest, items: latest.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+    };
+    const addHoliday = () => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayInput)) return;
+        const list = (project.holidays || []).filter((day) => day !== holidayInput).concat([holidayInput]).sort();
+        update({ ...project, holidays: list });
+        setHolidayInput('');
+    };
+    const goTo = (id: string) => {
+        const node = document.getElementById(id);
+        if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const trackLabel = (item: Computed) => {
+        const planned = itemPlanned(item, an.statusIdx);
+        const actual = item.progress || 0;
+        if (planned <= 0 && actual <= 0) return { text: 'لسه', cls: 'is-idle' };
+        if (planned - actual > 5) return { text: `متأخر ${Math.round(planned - actual)}%`, cls: 'is-late' };
+        return { text: actual - planned > 5 ? 'قدّام' : 'ماشي', cls: '' };
+    };
+
+    const pick = (id: string) => setOpenId((current) => (current === id ? null : id));
+
+    const changeItem = (next: Item) => {
+        const old = project.items.find((item) => item.id === next.id);
+        if (old && (old.prod !== next.prod || old.crew !== next.crew)) {
+            next = { ...next, prodSrc: 'user' };
+            if (next.prod > 0 && next.crew > 0) saveLib(upsertEntry(prodLibRef.current, next, 'من تعديلك على بند في مشروع'));
+        }
+        update({ ...project, items: project.items.map((item) => (item.id === next.id ? next : item)) });
+    };
+
+    // هل target سابق (مباشر أو غير مباشر) لـ from؟ — منطق مشترك في boq.ts
+    const reaches = (items: Item[], from: string, target: string): boolean => reachesPred(items, from, target);
+    // يضيف رابط pred -> succ ويرجع المشروع الجديد أو سبب الرفض
+    const addLinks = (pairs: [string, string][], type: LinkType, lag: number) => {
+        let items = projectRef.current.items;
+        let added = 0; let skipped = 0;
+        pairs.forEach(([from, to]) => {
+            if (from === to || reaches(items, from, to)) { skipped += 1; return; }
+            items = items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from).concat([{ id: from, type, lag }]) } : it));
+            added += 1;
+        });
+        if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); }
+        setLkMsg(added ? `اتعمل ${added} رابط${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
+    };
+    const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
+    const orderedSel = () => schedule.items.filter((it) => sel.includes(it.id)).sort((x, y) => x.es - y.es || x.stage - y.stage).map((it) => it.id);
+    const editLink = (to: string, from: string, patch: { type?: LinkType; lag?: number }) => {
+        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p)) } : it)) };
+        projectRef.current = next; update(next);
+    };
+    const deleteLink = (to: string, from: string) => {
+        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
+        projectRef.current = next; update(next);
+    };
+    const reverseLink = (to: string, from: string) => {
+        const cur = projectRef.current;
+        const link = cur.items.find((it) => it.id === to)?.preds.find((p) => p.id === from);
+        if (!link) return;
+        const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it));
+        if (reaches(stripped, to, from)) { setLkMsg('مينفعش تعكس الرابط ده: هيعمل دورة.'); return; }
+        const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => p.id !== to).concat([{ id: to, type: link.type, lag: link.lag }]) } : it));
+        const next = { ...cur, items }; projectRef.current = next; update(next); setLkMsg('اتعكس الرابط.');
+    };
+    const clearSelLinks = () => {
+        const s = new Set(sel);
+        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => ({ ...it, preds: it.preds.filter((p) => !(s.has(it.id) && s.has(p.id))) })) };
+        projectRef.current = next; update(next); setLkMsg('اتشالت الروابط اللي بين البنود المحددة.');
+    };
+
+    const addFromLibrary = (normId: string) => {
+        const norm = NORMS.find((entry) => entry.id === normId);
+        if (!norm) return;
+        const item: Item = {
+            id: uid(),
+            code: '',
+            trade: norm.trade,
+            name: norm.name,
+            unit: norm.unit,
+            qty: 100,
+            crew: norm.crew,
+            prod: norm.prod,
+            stage: guessStage(norm.name, norm.trade),
+            manual: 0,
+            pin: 0,
+            preds: [],
+        };
+        update(withLinks({ ...project, items: project.items.concat([item]) }, item.id));
+        setOpenId(item.id);
+    };
+
+    const projectRef = useRef<Project>(project);
+    projectRef.current = project;
+    const [aiBusy, setAiBusy] = useState(false);
+    const [wiId, setWiId] = useState('');
+    const [wiDays, setWiDays] = useState(5);
+    const [qName, setQName] = useState('');
+    const [qUnit, setQUnit] = useState('م2');
+    const [qQty, setQQty] = useState('');
+
+    const quickAdd = () => {
+        const qn = parseNum(qQty || '1');
+        if (qn === null || qn <= 0) { setQQtyErr(true); setImportNote('الكمية لازم تكون رقم أكبر من صفر.'); return; }
+        if (qn > 1e7) { setQQtyErr(true); setImportNote('الكمية كبيرة جداً (الحد الأقصى 10,000,000). راجع الرقم والوحدة.'); return; }
+        setQQtyErr(false);
+        const parsed = parseBOQ(`${qName}\t${qn}\t${qUnit}`);
+        if (!parsed.items.length) { setImportNote('مقدرتش أفهم اسم البند. اكتب اسم أوضح (مثال: خرسانة أعمدة).'); return; }
+        const added = parsed.items[0];
+        const before = compute(project).total;
+        // اربط البند الجديد بس (من غير ما نلمس علاقات الباقي): بسوابق من أقرب مرحلة أسبق
+        const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((x, y) => x - y);
+        const pos = stages.indexOf(added.stage);
+        const earlier = pos > 0 ? stages[pos - 1] : null;
+        const linked: Item = earlier === null
+            ? added
+            : { ...added, preds: linkTargets(project.items, added, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })) };
+        const next = { ...project, whatIf: null, items: project.items.concat([linked]) };
+        const after = compute(next).total;
+        projectRef.current = next;
+        update(next);
+        setQName('');
+        setQQty('');
+        const impact = after === before ? 'مدة المشروع زي ما هي' : after > before ? `مدة المشروع زادت من ${before} لـ ${after} يوم (+${after - before})` : `مدة المشروع قلّت من ${before} لـ ${after} يوم`;
+        const estNote = added.prodSrc === 'est' ? ` إنتاجيته تقدير مبدئي (${added.prod} ${added.unit}/يوم) مش من مكتبة — راجعها في البند.` : '';
+        const linkNote = linked.preds.length ? ` اتربط بعد: ${linked.preds.map((p) => { const o = project.items.find((x) => x.id === p.id); return o ? (o.code ? `${o.code} · ${o.name}` : o.name) : ''; }).filter(Boolean).join('، ')}.` : ' مفيش سوابق — بيبدأ مع أول المشروع.';
+        setImportNote(`اتضاف «${added.name}» (مدته ${durationOf(added)} يوم). ${impact}.${estNote}${linkNote}`);
+    };
+
+    useEffect(() => { setImportNote(''); setAiCmp(null); }, [lib.current]);
+
+    const exportChecked = (kind: 'xml' | 'xer') => {
+        if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
+        const text = kind === 'xml' ? exportMspdi(project, current.name) : exportXer(project, current.name);
+        const v = validateExport(kind, text, project);
+        if (!v.ok) { setExportNote(`ملف التصدير ما اتنزّلش لأن الفحص لقى مشاكل: ${v.problems.join('، ')}. بلّغنا لو ده بيتكرر.`); return; }
+        downloadText(text, kind === 'xml' ? `${current.name}.xml` : `${current.name}.xer`, kind === 'xml' ? 'application/xml' : 'text/plain');
+        setExportNote(`اتنزّل الملف بعد فحصه: الحقول الإلزامية موجودة، وإعادة استيراد نفس الملف رجّعت ${v.items} بند و${v.links} علاقة زي المشروع. ملحوظة صريحة: فتح الملف جوه MS Project أو Primavera نفسهم مش متاح عندنا فمش مجرّب.`);
+    };
+
+    const runAi = async (ids: string[] | null, prefix: string) => {
+        const current = projectRef.current;
+        const allT = current.items.filter((item) => !ids || ids.includes(item.id));
+        const targets = allT.filter((item) => !item.prodSrc);
+        if (!targets.length) { setImportNote(`${prefix}كل البنود إنتاجيتها من مكتبتك فمحتاجناش الذكاء الاصطناعي. راجعها في صفحة «الإنتاجية».`); return; }
+        setAiBusy(true); cancelAi.current = false; setAiProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
+        const beforeAi = JSON.parse(JSON.stringify(current)) as Project;
+        setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن الإنتاجية والمدد والعلاقات… (ممكن ياخد لحد دقيقة)`);
+        try {
+            const result = await aiEstimateAll(targets, (done, total, waitSeconds) => {
+                setAiProg({ done, total });
+                setImportNote(`${prefix}الذكاء الاصطناعي بيقدّر على دفعات: ${done} من ${total}${waitSeconds ? ` (الخدمة المجانية بتسمح برد كل 45 ثانية، الدفعة الجاية بعد ${waitSeconds} ث)` : '…'}`);
+            }, () => cancelAi.current);
+            const latest = projectRef.current;
+            const byId = new Map(result.items.map((item) => [item.id, item]));
+            const targetIds = new Set(targets.map((item) => item.id));
+            const merged = latest.items.map((item) => {
+                const hit = byId.get(item.id);
+                if (!hit) return item;
+                // العلاقات الجديدة بس على البنود اللي اتقدّرت، وبنحافظ على روابط لبنود برّه الدفعة
+                const keep = item.preds.filter((pred) => !targetIds.has(pred.id));
+                return { ...hit, preds: hit.preds.concat(keep) };
+            });
+            const finalProj = enforceLogic(linkOrphans({ ...latest, whatIf: null, items: applyLib(merged.map((it) => (byId.has(it.id) ? saneProd(it).item : it)), prodLibRef.current) })).project;
+            update(finalProj);
+            try {
+                const after = finalProj;
+                const rows = after.items.map((it) => { const o = beforeAi.items.find((x) => x.id === it.id); return o ? { name: it.name, unit: it.unit, d0: durationOf(o), d1: durationOf(it), c0: o.crew, c1: it.crew, p0: o.prod, p1: it.prod } : null; }).filter((r): r is NonNullable<typeof r> => !!r && (r.d0 !== r.d1));
+                rows.sort((x, y) => Math.abs(y.d1 - y.d0) - Math.abs(x.d1 - x.d0));
+                setAiCmp({ before: beforeAi, rows: rows.slice(0, 8), t0: compute(beforeAi).total, t1: compute(after).total });
+            } catch (e) { void e; }
+            const failed = result.failedItems
+                ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية، وتقدر تعيد بزر «قدّر بالذكاء الاصطناعي».`
+                : '';
+            setImportNote(`${prefix}الذكاء الاصطناعي قدّر الإنتاجية والمدد لـ ${result.okItems} من ${targets.length} بند وطلّع ${result.relations} علاقة.${failed} راجع وعدّل أي حاجة.`);
+        } catch (error) {
+            if (cancelAi.current) { setImportNote(`${prefix}اتلغى تقدير الذكاء الاصطناعي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
+            setImportNote(`${prefix}النموذج المجاني ما ردّش دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر بالذكاء الاصطناعي» تاني.`);
+        } finally {
+            setAiProg(null);
+            setAiBusy(false);
+        }
+    };
+
+    const runImport = (source: string = importText) => {
+        const parsed = parseBOQ(source);
+        if (!parsed.items.length) {
+            setImportNote('مفيش بنود مقروءة. كل سطر فيه اسم البند والكمية على الأقل.');
+            return;
+        }
+        parsed.items = applyLib(parsed.items, prodLibRef.current);
+        const next = autoSequence({ ...project, whatIf: null, items: project.items.concat(parsed.items) });
+        projectRef.current = next;
+        update(next);
+        setImportText('');
+        const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
+        setPriceOffer(rated < parsed.items.length);
+        void runAi(parsed.items.map((item) => item.id), `اتضافت ${parsed.items.length} بند. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
+    };
+
+    const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        try {
+            if (/\.mpp$/i.test(file.name)) throw new Error('ملف MPP ثنائي مقفول ومينفعش يتقري في المتصفح. افتحه في MS Project واعمل Save As → XML ثم ارفعه.');
+            const r = importProjectFile(file.name, await file.text());
+            let fileClamped = false;
+            const np = normalize(r.project, () => { fileClamped = true; });
+            if (!np) throw new Error('بيانات المشروع في الملف تالفة.');
+            const id = uid();
+            setOpenId(null);
+            let finalName = r.name || file.name;
+            if (libRef.current.list.some((x) => x.name === finalName)) { const dd = new Date(); finalName = `${finalName} (مستورد ${String(dd.getDate()).padStart(2, '0')}/${String(dd.getMonth() + 1).padStart(2, '0')})`; }
+            commit({ current: id, list: libRef.current.list.concat([{ id, name: finalName, project: np }]) });
+            setImportNote(`اتفتح «${finalName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${r.notes.join(' ')}`);
+            setInteropMsg('');
+        } catch (error) {
+            setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
+        }
+    };
+    const downloadText = (text: string, filename: string, mime: string) => {
+        const url = URL.createObjectURL(new Blob([text], { type: mime }));
+        const link = document.createElement('a');
+        link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setInteropMsg('');
+        setToast(`تم التنزيل: ${filename}`);
+        setExportOpen(false);
+    };
+
+    const saveProjectFile = (all: boolean) => {
+        const payload = all
+            ? { format: 'boq-schedule', version: 1, kind: 'library', exportedAt: new Date().toISOString(), projects: libRef.current.list.map((e) => ({ name: e.name, project: e.project })), prodLib: prodLibRef.current, profile: prof }
+            : { format: 'boq-schedule', version: 1, kind: 'project', exportedAt: new Date().toISOString(), name: current.name, project, prodLib: prodLibRef.current };
+        const safe = (all ? 'كل-المشاريع' : current.name).replace(/[\\/:*?"<>|]+/g, '-');
+        downloadText(JSON.stringify(payload), `${safe}.boq.json`, 'application/json');
+        setFileMsg(all ? 'اتنزّل ملف فيه كل مشاريعك ومكتبة الإنتاجية.' : `اتنزّل ملف المشروع «${current.name}». تقدر ترجّعه في أي وقت من «افتح ملف مشروع».`);
+    };
+    const openProjectFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        try {
+            const data = JSON.parse(await file.text()) as { format?: string; kind?: string; name?: string; project?: Project; projects?: { name: string; project: Project }[]; prodLib?: ProdEntry[]; profile?: typeof prof };
+            if (data.format !== 'boq-schedule') throw new Error('الملف ده مش ملف مشروع من التطبيق.');
+            const incoming = data.kind === 'library' && Array.isArray(data.projects) ? data.projects : data.project ? [{ name: data.name || file.name, project: data.project }] : [];
+            let fileClamped = false;
+            const entries = incoming.map((x) => ({ id: uid(), name: x.name || 'مشروع', project: normalize(x.project, () => { fileClamped = true; }) })).filter((x): x is { id: string; name: string; project: Project } => !!x.project);
+            if (!entries.length) throw new Error('الملف مفيهوش مشاريع مقروءة.');
+            if (fileClamped) setToast('بعض القيم في الملف كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً. راجع الكميات والمدد.');
+            if (Array.isArray(data.prodLib) && data.prodLib.length) {
+                const have = new Set(prodLibRef.current.map((e) => e.id));
+                saveLib(prodLibRef.current.concat(data.prodLib.filter((e) => e && e.id && !have.has(e.id))));
+            }
+            setOpenId(null);
+            commit({ current: entries[0].id, list: libRef.current.list.concat(entries) });
+            setFileMsg(`اتفتح ${entries.length} مشروع من الملف${data.prodLib && data.prodLib.length ? ' ومعاهم مكتبة الإنتاجية' : ''}.`);
+        } catch (error) {
+            setFileMsg(`مقدرتش أفتح الملف: ${String((error as Error).message || error)}`);
+        }
+    };
+
+    const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره أو الصق البنود في الخانة.'); return; }
+        try {
+            try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
+            const text = rowsToBOQText(await readXlsxRows(await file.arrayBuffer()));
+            if (text.split('\n').length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
+            if (!text.trim()) {
+                setImportNote('الملف اتقرا بس ملقيتش فيه بنود بكميات. لازم يكون فيه عمود للبند وعمود للكمية.');
+                return;
+            }
+            runImport(text);
+        } catch (error) {
+            setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');
+        }
+    };
+
+    const sec = (name: string) => `boq-sec${page === name ? '' : ' is-off'}`;
+    const exportCtx = { name: current.name, project, schedule, an };
+    const hasPrices = an.totalCost > 0;
+    const missingRates = project.items.filter((item) => !item.rate).length;
+    const nav: { id: string; label: string; icon: string }[] = [
+        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
+        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
+    ];
+    const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
+    // لما نافذة التصدير تتفتح: حمّل مكتبات التصدير مسبقاً واتأكد إن النسخة المفتوحة لسه أحدث نسخة
+    useEffect(() => {
+        if (!exportOpen) { setExportStale(false); return; }
+        preloadExportChunks();
+        let on = true;
+        void newerVersionLive().then((newer) => { if (on && newer) setExportStale(true); });
+        return () => { on = false; };
+    }, [exportOpen]);
+    const openPrintView = () => {
+        if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
+        if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
+        setPrintSel([...picked]);
+        setExportOpen(false);
+        setExportMsg(null);
+        setTimeout(() => { try { window.print(); } catch (e) { void e; } }, 700);
+    };
+    const runExport = async (kind: 'xlsx' | 'pdf') => {
+        if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
+        if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
+        setExporting(true);
+        setInteropMsg('');
+        setExportMsg({ kind: 'busy', text: kind === 'xlsx' ? 'بيجهّز ملف Excel، ممكن ياخد لحد 15 ثانية…' : 'بيجهّز ملف PDF، ممكن ياخد دقيقة…' });
+        try {
+            const progress = (text: string) => setExportMsg({ kind: 'busy', text });
+            const result = kind === 'xlsx' ? await exportXlsx(exportCtx, picked, progress) : await exportPdf(exportCtx, picked, progress);
+            setExportMsg(null);
+            setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
+            setExportOpen(false);
+        } catch (error) {
+            console.error('export failed', error);
+            setExportMsg({
+                kind: 'err',
+                text: isChunkError(error)
+                    ? 'مكتبات التصدير ماتحمّلتش (غالباً النت ضعيف أو الصفحة محتاجة تحديث). حدّث الصفحة وجرّب تاني، أو اضغط «معاينة للطباعة» واحفظها PDF من المتصفح.'
+                    : 'حصلت مشكلة أثناء تجهيز الملف. جرّب تقليل الأقسام، أو اضغط «معاينة للطباعة» واحفظها PDF من المتصفح.',
+            });
+        } finally {
+            setExporting(false);
+        }
+    };
+    const runPrices = async (onlyMissing: boolean) => {
+        const current2 = projectRef.current;
+        const targets = current2.items.filter((item) => (onlyMissing ? !item.rate : true));
+        if (!targets.length) return;
+        setPriceBusy(true);
+        setPriceOffer(false);
+        setPriceNote('بيسأل الذكاء الاصطناعي المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
+        try {
+            const result = await aiEstimatePrices(targets, (done, total, wait) => setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`));
+            const latest = projectRef.current;
+            update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); return price ? { ...item, rate: saneRate(item.name, item.unit, price).value, rateSrc: 'ai' as const } : item; }) });
+            setPriceNote(`اتقدّرت أسعار ${result.ok} بند${result.failed ? ` (و${result.failed} بند ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من معرفة النموذج مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
+        } catch (error) {
+            setPriceNote('النموذج المجاني ما ردّش دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
+        } finally {
+            setPriceBusy(false);
+        }
+    };
+
+    const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
+    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag && hasHint) ? 'loading' : !(cUser || guestFlag) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    if (stage !== 'app') {
+        const brand = <div className="boq-ob-brand"><span className="boq-logo-mark">CPM</span><div><b>من المقايسة للجدول</b><small>جدولة بالمسار الحرج</small></div></div>;
+        const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
+        return <div className="boq-ob" dir="rtl" lang="ar"><div className="boq-ob-card">
+            {brand}
+            {stage === 'loading' && <p className="boq-p">لحظة…</p>}
+            {stage === 'auth' && <>
+                {steps(1)}
+                <h1 className="boq-ob-h">أهلاً بيك</h1>
+                <p className="boq-p">سجّل دخولك عشان مشاريعك تتحفظ وتفتحها من أي جهاز، أو ادخل كضيف وجرّب التطبيق من غير حساب.</p>
+                <div className="boq-ob-form">
+                    <input className="boq-input" type="email" autoComplete="email" placeholder="الإيميل" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
+                    <input className="boq-input" type="password" autoComplete="current-password" placeholder="الباسورد (6 حروف أو أكتر)" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} />
+                    <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>دخول</button>
+                    <button type="button" className="boq-btn is-quiet boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
+                    <button type="button" className="boq-btn is-quiet boq-auth2" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
+                </div>
+                {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
+                <div className="boq-ob-or"><span>أو</span></div>
+                <button type="button" className="boq-btn boq-ob-guest" onClick={() => setGuestFlag(true)}>ادخل كضيف (تجربة بدون حساب)</button>
+                <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من الإعدادات.</p>
+            </>}
+            {stage === 'choose' && <>
+                {steps(2)}
+                <h1 className="boq-ob-h">تحب تبدأ إزاي؟</h1>
+                <div className="boq-ob-choices">
+                    <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
+                    <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي (Demo)</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
+                </div>
+                {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
+                    <div className="boq-sub">مشاريعك في السحابة</div>
+                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><button type="button" className="boq-btn" onClick={() => { void openShared(r.id).then(() => setChosenFlag(true)); }}>افتح</button></div>)}
+                </>}
+                {cUser && <p className="boq-caption">داخل بحساب <span dir="ltr">{cUser.email}</span></p>}
+            </>}
+            {stage === 'setup' && <>
+                {steps(3)}
+                <h1 className="boq-ob-h">بيانات المشروع</h1>
+                <p className="boq-p">املا الأساسيات، وكلها تقدر تعدّلها بعدين من الإعدادات.</p>
+                <div className="boq-ob-form">
+                    <label className="boq-field"><span>اسم المشروع</span><input autoFocus placeholder="مثال: عمارة التجمع الخامس" value={su.name} onChange={(e) => setSu({ ...su, name: e.target.value })} /></label>
+                    <div className="boq-pair">
+                        <label className="boq-field"><span>العميل / المالك (اختياري)</span><input value={su.client} onChange={(e) => setSu({ ...su, client: e.target.value })} /></label>
+                        <label className="boq-field"><span>الموقع (اختياري)</span><input value={su.location} onChange={(e) => setSu({ ...su, location: e.target.value })} /></label>
+                    </div>
+                    <div className="boq-pair">
+                        <label className="boq-field"><span>تاريخ البداية</span><DateField label="تاريخ البداية" value={su.start} onChange={(v) => setSu({ ...su, start: v })} /></label>
+                        <label className="boq-field"><span>تاريخ التسليم (لو فيه ميعاد ثابت)</span><DateField label="تاريخ التسليم" value={su.deadline} min={su.start} onChange={(v) => setSu({ ...su, deadline: v })} /></label>
+                    </div>
+                    <div className="boq-field"><span>الراحة الأسبوعية</span>
+                        <div className="boq-pills">{[['5,6', 'الجمعة والسبت'], ['5', 'الجمعة بس'], ['6,0', 'السبت والأحد']].map(([v, l]) => <button key={v} type="button" className={`boq-pill${su.weekend === v ? ' is-on' : ''}`} onClick={() => setSu({ ...su, weekend: v })}>{l}</button>)}</div>
+                    </div>
+                    {su.deadline && su.start && su.deadline < su.start && <p className="boq-export-msg is-err">تاريخ التسليم قبل تاريخ البداية.</p>}
+                    <button type="button" className="boq-btn is-primary" disabled={!su.start || (!!su.deadline && su.deadline < su.start)} onClick={createFromSetup}>ابدأ المشروع</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { setSetupOpen(false); }}>رجوع</button>
+                </div>
+            </>}
+        </div></div>;
+    }
+
+    return <div className="boq-app" dir="rtl" lang="ar">
+        <aside className="boq-side">
+            <div className="boq-logo"><span className="boq-logo-mark">CPM</span><div><b>من المقايسة للجدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "جدولة بالمسار الحرج"}</small></div></div>
+            <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
+                <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
+                <label>المشروع الحالي</label>
+                <select value={current.id} onChange={(event) => switchTo(event.target.value)} aria-label="اختار المشروع">
+                    {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                </select>
+                <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
+                <button type="button" className="boq-linkbtn boq-demolink" onClick={addDemoCopy}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
+                <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
+                <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة)'}</div>
+                <div className="boq-side-acts">
+                    <button type="button" className="boq-btn" onClick={newProject}>+ جديد</button>
+                    <button type="button" className="boq-btn" onClick={duplicateProject}>نسخة</button>
+                    {confirmDelete
+                        ? <><button type="button" className="boq-btn is-danger" onClick={deleteProject}>أيوه امسح</button><button type="button" className="boq-btn" onClick={() => setConfirmDelete(false)}>لا</button></>
+                        : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
+                </div>
+            </div>
+            <nav className="boq-menu" aria-label="الأقسام">
+                {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i>{entry.icon}</i><span>{entry.label}</span></button>)}
+            </nav>
+            <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير (Excel / PDF)</button>
+        </aside>
+        <main className="boq-main">
+        <header className="boq-top">
+            <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label}</span></div>
+            <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
+        </header>
+
+        <div className="boq-kpis">
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle ? '—' : fmtShort(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${end.getUTCFullYear()}`} />
+            <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${schedule.items.length} بند · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${schedule.items.length} بند`} tone="critical" />
+            <Kpi label={hasPrices ? 'إجمالي التكلفة' : 'نسبة المسار الحرج'} value={hasPrices ? money(an.totalCost) : `${criticalShare}%`} note={hasPrices ? 'ج.م' : `${weekendLabel(project.weekend)} راحة`} />
+        </div>
+
+        {priceOffer && missingRates > 0 && <Callout title="المقايسة من غير أسعار" tone="note">
+            تحب أقدّر لك أسعار الوحدات بالذكاء الاصطناعي المجاني (سوق مصر، بالجنيه)؟ هتتعلّم «تقديري» وتقدر تعدّلها، وتدخل في حساب التكلفة والتدفق النقدي والتقارير.{' '}
+            <button type="button" className="boq-btn is-primary" disabled={aiBusy || priceBusy} onClick={() => void runPrices(true)}>{aiBusy ? 'استنى تقدير المدد يخلص…' : 'أيوه قدّر الأسعار'}</button>{' '}
+            <button type="button" className="boq-btn is-quiet" onClick={() => setPriceOffer(false)}>لا، هدخلها بإيدي</button>
+        </Callout>}
+
+        {project.whatIf && whatIfItem && <Callout title={`محاكاة تأخير: ${whatIfItem.name} +${project.whatIf.days} يوم`} tone={delta > 0 ? 'warning' : 'note'}>
+            {delta > 0
+                ? `التأخير مش هيتغطى بالسماحية: البنود اللي بعده في سلسلته الحرجة كلها بتتزحزح، والمشروع يتأخر ${delta} يوم، والنهاية تبقى ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))}.`
+                : `التأخير اتمتص جوه سماحية البند (${whatIfItem.tf} يوم) والمشروع مش بيتأثر.`}
+            {' '}
+            <button type="button" className="boq-linkbtn" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button>
+        </Callout>}
+
+        {schedule.cycle && (() => {
+            const loop = findCyclePath(project.items, schedule.cycleIds);
+            const nameOf = (id: string) => { const it = project.items.find((entry) => entry.id === id); return it ? (it.code ? `${it.code} · ${it.name}` : it.name) : id; };
+            return <Callout title="فيه اعتمادية دائرية (حلقة مقفولة)" tone="danger">
+                الحلقة هي: {loop.map(nameOf).join(' ← ')}. مؤشرات المدة والانتهاء والحرجة واقفة لحد ما الحلقة تتفك، والتصدير مقفول. امسح أي رابط من دول بنقرة واحدة عشان تفكها:{' '}
+                <span className="boq-chips" style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                    {loop.slice(0, -1).map((succId, i) => {
+                        const predId = loop[i + 1];
+                        return <button key={`${succId}-${predId}`} type="button" className="boq-chip" title="امسح الرابط ده" onClick={() => deleteLink(succId, predId)}>
+                            {nameOf(succId)} بعد {nameOf(predId)} <span>×</span>
+                        </button>;
+                    })}
+                </span>
+            </Callout>;
+        })()}
+
+        {(page === 'schedule' || page === 'items') && !schedule.cycle && (() => {
+            const orph = orphanReport(project);
+            const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
+            if (!orph.noPred.length && !orph.noSucc.length) return null;
+            const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
+            return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند المش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+                <button type="button" className="boq-btn is-primary" onClick={() => {
+                    const r = enforceLogic(project);
+                    if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
+                    update(r.project);
+                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}.`);
+                }}>اربطهم تلقائي بالقواعد الهندسية</button>
+            </Callout>;
+        })()}
+
+        {page === 'schedule' && <section className="boq-sec">
+
+            {project.deadline && schedule.items.length > 0 && (() => {
+                const diff = Math.round((end.getTime() - parseISO(project.deadline).getTime()) / 86400000);
+                return <Callout title={diff > 0 ? `الجدول بيتأخر ${diff} يوم عن ميعاد التسليم` : 'الجدول داخل ميعاد التسليم'} tone={diff > 0 ? 'warning' : 'note'}>
+                    نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
+                </Callout>;
+            })()}
+        </section>}
+
+        {page === 'schedule' && <section className="boq-sec" id="boq-s1">
+        <Group label="الجدول الزمني" heading>
+            <div className="boq-tools">
+                <div className="boq-pills">
+                    <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
+                    <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
+                </div>
+                {view === 'gantt' && <div className="boq-pills">
+                    <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوعي</button>
+                    <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
+                </div>}
+            </div>
+            <div className="boq-linkbar">
+                <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ وضع الربط شغّال (اضغط للإيقاف)' : 'وضع الربط'}</button>
+                {linkMode && <>
+                    <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                    <label className="boq-lag">فارق <input type="number" value={lkLag} onChange={(e) => setLkLag(num(e.target.value))} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
+                    <span className="boq-muted">{sel.length ? `محدد ${sel.length} بند` : 'اضغط على بنود لتحديدها'}</span>
+                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
+                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
+                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
+                    <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>فك روابط المحدد</button>
+                    <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
+                </>}
+                {lkMsg && <p className="boq-export-msg is-ok" role="status">{lkMsg}</p>}
+            </div>
+            {view === 'gantt'
+                ? <Gantt
+                    linkMode={linkMode}
+                    selected={sel}
+                    onToggle={toggleSel}
+                    onLink={(from, to) => addLinks([[from, to]], lkType, lkLag)}
+                    schedule={schedule}
+                    project={project}
+                    openId={openId}
+                    zoom={zoom}
+                    todayIndex={todayIndex}
+                    onPick={pick}
+                    onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin } : item)) })}
+                    onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
+                />
+                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} />}
+        </Group>
+        </section>}
+
+        {page === 'schedule' && <section className="boq-sec" id="boq-s2">
+        <Group label="ماذا لو؟ تأخير نشاط" heading>
+            <Paragraph>اختار نشاط وقول هيتأخر كام يوم، وهنقولك التأخير ده هيتبلع في السماحية ولا هيأخّر نهاية المشروع.</Paragraph>
+            <div className="boq-tools">
+                <select value={wiId || (schedule.items[0] ? schedule.items[0].id : '')} onChange={(event) => setWiId(event.target.value)} aria-label="النشاط">
+                    {schedule.items.map((item) => <option key={item.id} value={item.id}>{item.code ? `${item.code} · ` : ''}{item.name}</option>)}
+                </select>
+                <input className="boq-input is-short" type="number" min={1} value={wiDays} onChange={(event) => setWiDays(Math.max(1, Math.round(Number(event.target.value) || 1)))} aria-label="التأخير بالأيام" /><SugBtn get={() => ({ value: 7, basis: 'أسبوع تأخير هو أقل رقم بيبان أثره في جداول المباني. جرّب 14 و30 كمان' })} apply={(v) => setWiDays(v)} />
+                <button type="button" className="boq-btn is-primary" disabled={!schedule.items.length} onClick={() => update({ ...project, whatIf: { id: wiId || schedule.items[0].id, days: wiDays } })}>احسب التأثير</button>
+                {project.whatIf ? <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button> : null}
+            </div>
+            {project.whatIf && whatIfItem
+                ? <p className="boq-note">{delta > 0
+                    ? `«${whatIfItem.name}» +${project.whatIf.days} يوم: مش هيتغطى بالسماحية، والمشروع يتأخر ${delta} يوم.`
+                    : `«${whatIfItem.name}» +${project.whatIf.days} يوم: اتمتص جوه السماحية (${whatIfItem.tf} يوم) والمشروع مش بيتأثر.`}</p>
+                : <span className="boq-muted">النتيجة بتظهر هنا وفوق الجدول.</span>}
+        </Group>
+        </section>}
+
+        {(page === 'schedule' || page === 'items') && !schedule.cycle && (() => {
+            const orph = orphanReport(project);
+            const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
+            if (!orph.noPred.length && !orph.noSucc.length) return null;
+            const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
+            return <Callout title={`في بنود مش مربوطة كويس (${orph.noPred.length + orph.noSucc.length - both.length} بند)`} tone="warning">
+                {orph.noPred.length ? `${orph.noPred.length} بند من غير سابق` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${orph.noSucc.length} بند من غير لاحق` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البند المش مربوط بيبوّظ حساب المسار الحرج والسماحيات.{' '}
+                <button type="button" className="boq-btn is-primary" onClick={() => {
+                    const r = enforceLogic(project);
+                    if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
+                    update(r.project);
+                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}.`);
+                }}>اربطهم تلقائي بالقواعد الهندسية</button>
+            </Callout>;
+        })()}
+
+        {page === 'schedule' && <section className="boq-sec">
+        <Group label="مدير العلاقات" heading>
+            <details className="boq-details" open={!!sel.length || !!lkFilter}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
+            <Paragraph>كل العلاقات بين البنود في مكان واحد: غيّر النوع والفارق، اعكس الاتجاه، أو امسح. اكتب في البحث لو عايز بند معين، أو حدد بنود في وضع الربط وهتظهر علاقاتها بس.</Paragraph>
+            <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
+            {(() => {
+                const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
+                const rows: { from: string; to: string; type: LinkType; lag: number }[] = [];
+                project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag }); }));
+                const q = lkFilter.trim();
+                const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
+                return <>
+                    <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}.</Caption>
+                    <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
+                        <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th></th></tr></thead>
+                        <tbody>{shown.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
+                            <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
+                            <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
+                            <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} /></td>
+                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)}>امسح</button></td>
+                        </tr>)}</tbody></table></div>
+                </>;
+            })()}
+            </details>
+        </Group>
+        </section>}
+
+        {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
+        <Group label="مكتبة الإنتاجية بتاعتك" heading>
+            <Paragraph>المكتبة دي بتاعتك. أي بند اسمه بيطابق اسم في المكتبة (ونفس الوحدة) بياخد إنتاجيتها وطقمها الأول، قبل الذكاء الاصطناعي وقبل القواعد الجاهزة. وأي تعديل بتعمله على الإنتاجية أو الأطقم في أي بند بيتحفظ هنا لوحده.</Paragraph>
+            <div className="boq-lib-add">
+                <input className="boq-input" placeholder="اسم البند (مثال: مباني طوب)" value={newEntry.name} onChange={(e) => setNewEntry({ ...newEntry, name: e.target.value })} />
+                <select value={newEntry.unit} onChange={(e) => setNewEntry({ ...newEntry, unit: e.target.value })}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+                <input className="boq-input" type="number" min={0.1} step={0.5} value={newEntry.prod} onChange={(e) => setNewEntry({ ...newEntry, prod: num(e.target.value) })} aria-label="الإنتاجية" />
+                <input className="boq-input" type="number" min={1} step={1} value={newEntry.crew} onChange={(e) => setNewEntry({ ...newEntry, crew: num(e.target.value) })} aria-label="الأطقم" />
+                <input className="boq-input" placeholder="المصدر / ملاحظة" value={newEntry.note} onChange={(e) => setNewEntry({ ...newEntry, note: e.target.value })} />
+                <button type="button" className="boq-btn is-primary" disabled={!newEntry.name.trim() || !(newEntry.prod > 0) || !(newEntry.crew > 0)} onClick={() => {
+                    saveLib(prodLib.concat([{ id: uid(), name: newEntry.name.trim(), unit: newEntry.unit, prod: newEntry.prod, crew: newEntry.crew, note: newEntry.note, origin: 'user' }]));
+                    setNewEntry({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
+                }}>أضف للمكتبة</button>
+            </div>
+            {prodLib.length === 0 ? <Caption>المكتبة فاضية لسه. أضف بند فوق، أو عدّل إنتاجية أي بند وهيتسجل هنا.</Caption> : <div className="boq-table-wrap"><table className="boq-table boq-libtable">
+                <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية/يوم/طقم</th><th>الأطقم</th><th>المصدر</th><th></th></tr></thead>
+                <tbody>{prodLib.map((e) => <tr key={e.id}>
+                    <td data-l="البند">{e.name}</td><td data-l="الوحدة">{e.unit}</td>
+                    <td data-l="الإنتاجية"><input className="boq-input boq-mini" type="number" step={0.5} value={e.prod} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, prod: num(ev.target.value) } : x)))} /></td>
+                    <td data-l="الأطقم"><input className="boq-input boq-mini" type="number" value={e.crew} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, crew: num(ev.target.value) } : x)))} /></td>
+                    <td data-l="المصدر"><input className="boq-input" value={e.note} placeholder={e.origin === 'learned' ? 'اتعلّمت من تعديلك' : 'ملاحظة'} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, note: ev.target.value } : x)))} /></td>
+                    <td><button type="button" className="boq-btn is-quiet" onClick={() => saveLib(prodLib.filter((x) => x.id !== e.id))}>حذف</button></td>
+                </tr>)}</tbody></table></div>}
+            <div className="boq-tools">
+                <button type="button" className="boq-btn" onClick={() => { const n = applyLib(project.items, prodLibRef.current); update({ ...project, items: n }); }}>طبّق المكتبة على بنود المشروع</button>
+            </div>
+        </Group>
+        <Group label="مراجعة الافتراضات" heading>
+            <Paragraph>كل بند وإنتاجيته جاية منين. غيّر الرقم هنا مباشرة وهيتحفظ في مكتبتك.</Paragraph>
+            <div className="boq-table-wrap"><table className="boq-table boq-libtable">
+                <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
+                <tbody>{schedule.items.map((it) => {
+                    const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'ذكاء اصطناعي / قواعد', c: 'is-auto' };
+                    return <tr key={it.id}>
+                        <td data-l="البند">{it.name}</td><td data-l="الوحدة">{it.unit}</td>
+                        <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
+                        <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
+                        <td data-l="المدة">{it.dur} يوم</td>
+                        <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
+                    </tr>;
+                })}</tbody></table></div>
+        </Group>
+        </section>}
+
+        {page === 'items' && <section className="boq-sec" id="boq-s3">
+        <Group label="المقايسة" heading>
+            <Paragraph>الصق المقايسة سطر لكل بند (اسم البند والكمية والوحدة)، ومتكتبش أي مدة. نموذج ذكاء اصطناعي مجاني بيقدّر الإنتاجية والمدة ويحدد العلاقات المنطقية، ولو ما ردّش التطبيق يكمّل بمكتبة الإنتاجية الاحتياطية.</Paragraph>
+            <textarea
+                className="boq-paste"
+                value={importText}
+                onChange={(event) => setImportText(event.target.value)}
+                placeholder={'مثال:\nحفر وردم الأساسات\tم3\t850\nخرسانة عادية للقواعد\tم3\t45\nمباني الطوب\tم2\t1450\nدهانات\tم2\t2400'}
+                rows={5}
+            />
+            <div className="boq-tools">
+                <label className="boq-btn is-primary boq-upload">
+                    ارفع ملف Excel (xlsx)
+                    <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onFile(event)} />
+                </label>
+                <label className="boq-btn boq-upload">
+                    استورد من MS Project / Primavera
+                    <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
+                </label>
+                <button type="button" className="boq-btn" onClick={() => runImport()} disabled={!importText.trim()}>استورد المقايسة</button>
+                <select value="" onChange={(event) => addFromLibrary(event.target.value)} aria-label="أضف بند من المكتبة">
+                    <option value="">أضف بند من مكتبة البنود…</option>
+                    {TRADE_ORDER.map((trade) => <optgroup key={trade} label={TRADE_LABEL[trade]}>
+                        {NORMS.filter((norm) => norm.trade === trade).map((norm) => <option key={norm.id} value={norm.id}>{norm.name} ({norm.unit})</option>)}
+                    </optgroup>)}
+                </select>
+                <button
+                    type="button"
+                    className="boq-btn"
+                    onClick={() => {
+                        const item: Item = {
+                            id: uid(), code: '', trade: guessTrade('') || 'civil', name: 'بند جديد', unit: 'م2', qty: 100, crew: 1, prod: 20,
+                            stage: 7, manual: 0, pin: 0, preds: [],
+                        };
+                        update(withLinks({ ...project, items: project.items.concat([item]) }, item.id));
+                        setOpenId(item.id);
+                    }}
+                >بند فاضي</button>
+                <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر بالذكاء الاصطناعي'}</button>
+                <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => update(autoSequence(project))}>اقترح العلاقات بس</button>
+            </div>
+            <div className="boq-tools">
+                <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
+                <input className={`boq-input is-short${qQtyErr ? ' is-bad' : ''}`} value={qQty} onChange={(event) => { setQQty(event.target.value); setQQtyErr(false); }} placeholder="الكمية" inputMode="decimal" aria-label="الكمية" />
+                <select value={qUnit} onChange={(event) => setQUnit(event.target.value)} aria-label="الوحدة">
+                    {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                </select>
+                <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
+            </div>
+            {importNote ? <p className="boq-note">{importNote}</p> : null}
+            {aiBusy && aiProg ? <div className="boq-prog"><div className="boq-prog-bar"><i style={{ width: `${Math.round((aiProg.done / aiProg.total) * 100)}%` }} /></div>
+                <span>الذكاء الاصطناعي بيقدّر الدفعة {Math.min(aiProg.done + 1, aiProg.total)} من {aiProg.total}. تقدير القواعد ظاهر قدامك لحد ما يخلص.</span>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
+            {aiCmp ? <div className="boq-adv-impact is-bad">
+                <div className="boq-adv-h">قبل وبعد تقدير الذكاء الاصطناعي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
+                <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
+                    <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div>
+                <Caption>الأسباب: النموذج غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.</Caption>
+                <div className="boq-tools">
+                    <button type="button" className="boq-btn" onClick={() => { update(aiCmp.before); setAiCmp(null); setImportNote('رجعنا لتقدير القواعد الهندسية.'); }}>ارجع لتقدير القواعد</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل بالذكاء الاصطناعي</button>
+                </div>
+            </div> : null}
+            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود، وبيستبدل أي روابط عملتها بإيدك. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
+
+            <div className="boq-items">
+                {schedule.items.slice().sort((a, b) => a.stage - b.stage || a.es - b.es).map((item) => {
+                    const startDate = dateFor(project.start, item.es, project.weekend);
+                    const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+                    return <button
+                        key={item.id}
+                        type="button"
+                        className={`boq-item${item.id === openId ? ' is-open' : ''}`}
+                        onClick={() => pick(item.id)}
+                    >
+                        <span className="boq-item-name">{item.code ? `${item.code} · ` : ''}{item.name}</span>
+                        <span className="boq-item-meta">
+                            {TRADE_SHORT[item.trade]} · {item.qty} {item.unit} · {item.dur} يوم · {fmtShort(startDate)} → {fmtShort(endDate)}
+                            {item.critical ? <b className="boq-badge">حرج</b> : null}
+                            {item.prodSrc === 'est' ? <b className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة — راجعها">تقدير مبدئي</b> : null}
+                        </span>
+                    </button>;
+                })}
+                {schedule.items.length === 0 && <p className="boq-muted">مفيش بنود. الصق مقايسة فوق أو ابدأ من مكتبة البنود.</p>}
+            </div>
+
+            {open && <Editor
+                planned={itemPlanned(open, an.statusIdx)}
+                key={open.id}
+                item={open}
+                project={project}
+                baseline={baseline.items.find((item) => item.id === open.id)}
+                onChange={changeItem}
+                onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
+                onClose={() => setOpenId(null)}
+                onDelete={() => {
+                    update({ ...project, items: project.items.filter((item) => item.id !== open.id), whatIf: null });
+                    setOpenId(null);
+                }}
+                onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
+                onUnpin={() => update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) })}
+            />}
+        </Group>
+        </section>}
+
+        {page === 'schedule' && <section className="boq-sec" id="boq-s4">
+        <Group label="الجدول التفصيلي" heading>
+            <div className="boq-table">
+                <div className="boq-tr boq-th">
+                    <span>البند</span><span>المدة</span><span>أبكر بداية</span><span>أبكر نهاية</span><span>أخر بداية</span><span>أخر نهاية</span><span>سماحية كلية</span><span>سماحية حرة</span>
+                </div>
+                {schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage).map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                    <span data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
+                    <span data-label="المدة">{item.dur}</span>
+                    <span data-label="أبكر بداية">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
+                    <span data-label="أبكر نهاية">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
+                    <span data-label="أخر بداية">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls})</small></span>
+                    <span data-label="أخر نهاية">{fmtShort(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
+                    <span data-label="سماحية كلية">{item.tf} يوم</span>
+                    <span data-label="سماحية حرة">{item.ff} يوم</span>
+                </div>)}
+            </div>
+            <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
+        </Group>
+        </section>}
+
+        {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
+        <Advisor project={project} update={update} />
+        </section>}
+
+        {page === 'analysis' && <section className="boq-sec" id="boq-s5">
+        <Group label="العمالة والمعدات" heading>
+            <Paragraph>العمالة اليومية لكل بند = عدد الأطقم × {CREW_SIZE} عمال، وتقدر تغيّرها (وتحط معدات) من محرر البند. الرسم بيوضّح الذروة علشان تظبط التوريد.</Paragraph>
+            <div className="boq-mini">
+                <div className="boq-stat"><span>ذروة العمالة</span><b>{an.peakWorkers} عامل</b></div>
+                <div className="boq-stat"><span>يوم الذروة</span><b>{fmtShort(dateFor(project.start, an.peakDay, project.weekend))}</b></div>
+                <div className="boq-stat"><span>إجمالي أيام العمل (عامل/يوم)</span><b>{money(an.manDays)}</b></div>
+                <div className="boq-stat"><span>ذروة المعدات</span><b>{an.peakEquip || 'لسه مفيش بيانات معدات (ضيفها من محرر البند)'}</b></div>
+            </div>
+            <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />عمال لكل يوم</span></div>
+            <BarChart values={bucketed(an.workers)} ticks={dayTicks(1, bucket)} color="#5c76ad" label="رسم توزيع العمالة" />
+            {an.peakEquip > 0 && <>
+                <div className="boq-legend2"><span><i style={{ background: '#e36d42' }} />معدات لكل يوم</span></div>
+                <BarChart values={bucketed(an.equip)} ticks={dayTicks(1, bucket)} color="#e36d42" label="رسم توزيع المعدات" />
+            </>}
+            <CapacityPanel project={project} update={update} />
+        </Group>
+        </section>}
+
+        {page === 'analysis' && <section className="boq-sec" id="boq-s6">
+        <Group label="منحنى S والتقدم المخطط" heading>
+            <Paragraph>المنحنى بيبيّن نسبة الإنجاز المخططة تراكمياً على مدار المشروع. الوزن بالتكلفة لو دخلت أسعار، وإلا بالمدة.</Paragraph>
+            <div className="boq-mini">
+                <div className="boq-stat"><span>المخطط لحد {fmtShort(parseISO(an.statusDate))}</span><b>{an.plannedNow.toFixed(1)}%</b></div>
+                <div className="boq-stat"><span>الفعلي</span><b>{an.actualNow.toFixed(1)}%</b></div>
+                <div className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
+                <div className={`boq-stat ${an.late > 0 ? 'is-bad' : ''}`}><span>بنود متأخرة</span><b>{an.late}</b></div>
+            </div>
+            <Caption>الوزن بالتكلفة معناه إن البند الغالي بياخد وزن أكبر في النسبة (الأدق ماليّاً). الوزن بالمدة بيعدّ كل يوم شغل بنفس الوزن (الأقرب للجدول). الفرق بينهم طبيعي لو البنود الغالية غير الطويلة.</Caption>
+            <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />المخطط</span><span><i style={{ background: '#d62839' }} />الفعلي (من قسم المتابعة)</span></div>
+            <SCurve cum={an.cum} ticks={scurveTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
+        </Group>
+        </section>}
+
+        {page === 'cost' && <section className="boq-sec" id="boq-s7">
+        <Group label="التكلفة والتدفق النقدي" heading>
+            <Paragraph>اكتب سعر الوحدة لكل بند (بالجنيه) والتكلفة بتتحسب = الكمية × السعر، وتتوزع على أيام تنفيذ البند لحد ما يطلع صرف كل شهر. الأسعار التجريبية في المشروع النموذجي للتجربة بس. لو المقايسة المرفوعة فيها عمود سعر الوحدة بيتاخد تلقائياً.</Paragraph>
+            <div className="boq-pricebox">
+                <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>تقدر تخلي الذكاء الاصطناعي المجاني يقدّر أسعار سوق مصر بالجنيه. الأسعار بتتعلّم «تقديري» وتقدر تعدّلها.</small></div>
+                <div className="boq-tools">
+                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند بالذكاء الاصطناعي. الأسعار دي تقديرية من معرفة النموذج بالسوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة بالذكاء الاصطناعي'}</button>
+                    {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
+                </div>
+                {priceNote ? <p className="boq-note">{priceNote}</p> : null}
+                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: تقدير الذكاء الاصطناعي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
+                {(() => {
+                    const dbl = schedule.items.filter((c) => c.inclRebar && c.rate && kindOf(c.name) === 'concrete' && schedule.items.some((r) => kindOf(r.name) === 'rebar' && elementOf(r.name) === elementOf(c.name) && r.rate));
+                    return dbl.length ? <p className="boq-note is-warn">احتمال حساب الحديد مرتين: سعر خرسانة ({dbl.map((c) => c.name).join('، ')}) متعلّم «شامل الحديد» وفي نفس الوقت بند حديد نفس العنصر ليه سعر. صفّر سعر الحديد أو شيل علامة «شامل».</p> : null;
+                })()}
+            </div>
+            <div className="boq-mini">
+                <div className="boq-stat"><span>إجمالي التكلفة (ج.م)</span><b>{money(an.totalCost)}</b></div>
+                <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
+                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length ? money(Math.max(...an.months.map((row) => row.cost))) : '0'}</b></div>
+            </div>
+            {an.totalCost > 0
+                ? <>
+                    <div className="boq-legend2"><span><i style={{ background: '#73a89a' }} />صرف الشهر</span><span><i style={{ background: '#d62839' }} />التراكمي</span></div>
+                    <BarChart values={an.months.map((row) => row.cost)} ticks={monthTicks} color="#73a89a" label="التدفق النقدي الشهري" line={an.months.map((row) => row.cum)} lineColor="#d62839" lineLabel="التراكمي" />
+                    <div className="boq-scroll">
+                        <table className="boq-table2">
+                            <thead><tr><th>الشهر</th><th>صرف الشهر</th><th>التراكمي</th><th>%</th></tr></thead>
+                            <tbody>{an.months.map((row) => <tr key={row.key}><td>{row.label}</td><td>{money(row.cost)}</td><td>{money(row.cum)}</td><td>{Math.round((row.cum / an.totalCost) * 100)}%</td></tr>)}</tbody>
+                        </table>
+                    </div>
+                    {an.topMonths.length ? <><div className="boq-sub">أعلى 3 دفعات شهرية</div><div className="boq-scroll"><table className="boq-table2"><thead><tr><th>الشهر</th><th>المبلغ</th><th>% من الإجمالي</th><th>أكبر بند فيه</th></tr></thead><tbody>{an.topMonths.map((m) => <tr key={m.label}><td>{m.label}</td><td>{money(m.cost)}</td><td>{Math.round(m.pct)}%</td><td>{m.item}</td></tr>)}</tbody></table></div><Caption>لو شهر واحد عالي بشكل مبالغ فيه، غيّر «شروط الدفع» للبند الكبير (دفعة مقدمة أو استلام مواد) عشان الصرف يتوزع.</Caption></> : null}
+                </>
+                : <p className="boq-note">لسه مفيش أسعار. اكتب سعر الوحدة في الجدول تحت وهيظهر الرسم والتدفق النقدي.</p>}
+            <CashTerms project={project} update={update} an={an} />
+            <div className="boq-rows boq-scroll">
+                <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
+                {schedule.items.map((item) => <div className="boq-row" key={item.id}>
+                    <span className="boq-rn">{item.name}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : null}</small></span>
+                    <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: undefined })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: undefined })} /></span>
+                    <span>{money(costOf(item))}</span>
+                    <div className="boq-rowx">
+                        <label>شروط الدفع <select value={item.pay || ''} onChange={(e) => setItem(item.id, { pay: (e.target.value || undefined) as Item['pay'] })}><option value="">على التنفيذ</option><option value="advance">دفعة مقدمة 30%</option><option value="delivery">استلام مواد 50%</option></select></label>
+                        {kindOf(item.name) === 'concrete' ? <label><input type="checkbox" checked={!!item.inclRebar} onChange={(e) => setItem(item.id, { inclRebar: e.target.checked })} /> السعر شامل الحديد</label> : null}
+                    </div>
+                </div>)}
+            </div>
+        </Group>
+        </section>}
+
+        {page === 'progress' && <section className="boq-sec" id="boq-s8">
+        <Group label="المتابعة: الفعلي مقابل المخطط" heading>
+            <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء.</Paragraph>
+            <div className="boq-tools">
+                <label className="boq-field"><span>تاريخ المتابعة</span>
+                    <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
+                </label>
+                <button type="button" className="boq-btn" onClick={() => update({ ...project, items: project.items.map((item) => {
+                    const row = byId.get(item.id);
+                    return row ? { ...item, progress: Math.round(itemPlanned(row, an.statusIdx)) } : item;
+                }) })}>اضبط الفعلي = المخطط</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: 0 })) })}>صفّر الإنجاز</button>
+            </div>
+            {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
+            <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.scrollTo({ top: 0 }); }}>فيه تأخير؟ افتح مستشار التعافي</button></div>
+            <div className="boq-mini">
+                <div className="boq-stat"><span>المخطط</span><b>{an.plannedNow.toFixed(1)}%</b></div>
+                <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{an.actualNow.toFixed(1)}%</b></div>
+                <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{an.actualDur.toFixed(1)}%</b></div>
+                <div className={`boq-stat ${an.plannedNow > 0 ? (an.actualNow >= an.plannedNow - 1 ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b>{(an.actualNow - an.plannedNow).toFixed(1)}%</b></div>
+            </div>
+            <div className="boq-rows boq-scroll">
+                <div className="boq-row is-track is-head"><span>البند</span><span>مخطط</span><span>فعلي %</span><span>الحالة</span></div>
+                {schedule.items.map((item) => {
+                    const tag = trackLabel(item);
+                    return <div className="boq-row is-track" key={item.id}>
+                        <span className="boq-rn">{item.name}<small>{item.code}</small></span>
+                        <span>{Math.round(itemPlanned(item, an.statusIdx))}%</span>
+                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={item.progress || 0} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /><SugBtn pop get={() => ({ value: Math.round(itemPlanned(item, an.statusIdx)), basis: `المخطط لحد تاريخ المتابعة حسب الجدول. اكتب الفعلي من الموقع لو مختلف` })} apply={(v) => setItem(item.id, { progress: v })} /></span>
+                        <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
+                    </div>;
+                })}
+            </div>
+            <EvmPanel project={project} update={update} an={an} />
+            <DelayLog project={project} update={update} />
+        </Group>
+        </section>}
+
+        {page === 'settings' && <section className="boq-sec" id="boq-s-cloud">
+        <Group label="الملف الشخصي والحفظ" heading>
+            <div className="boq-sub">بياناتك</div>
+            <div className="boq-lib-add boq-auth">
+                <input className="boq-input" placeholder="الاسم" value={prof.name} onChange={(e) => setProfRaw({ ...prof, name: e.target.value })} />
+                <input className="boq-input" placeholder="الشركة" value={prof.company} onChange={(e) => setProfRaw({ ...prof, company: e.target.value })} />
+                <input className="boq-input" placeholder="الوظيفة (مثال: مهندس تخطيط)" value={prof.title} onChange={(e) => setProfRaw({ ...prof, title: e.target.value })} />
+            </div>
+            <Caption>البيانات دي بتتحفظ على جهازك وبتظهر في أعلى القايمة، وبتتحفظ في حسابك لو داخل.</Caption>
+            <div className="boq-sub">ملفات على جهازك</div>
+            <Paragraph>احفظ المشروع كملف على جهازك وارجع افتحه في أي وقت، حتى من غير إنترنت أو حساب.</Paragraph>
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-primary" onClick={() => saveProjectFile(false)}>احفظ المشروع الحالي كملف</button>
+                <button type="button" className="boq-btn" onClick={() => saveProjectFile(true)}>احفظ كل المشاريع + المكتبة</button>
+                <label className="boq-btn boq-upload">افتح ملف مشروع<input type="file" accept=".json,application/json" onChange={(event) => void openProjectFile(event)} /></label>
+            </div>
+            {fileMsg && <p className="boq-export-msg is-ok" role="status">{fileMsg}</p>}
+            <div className="boq-sub">الحساب والسحابة</div>
+            {cUser === undefined ? <Caption>بيحمّل الحساب…</Caption> : !cUser ? <>
+                <Paragraph>سجّل بإيميل وباسورد (مجاني) عشان مشاريعك تتحفظ في السحابة وتفتحها من أي جهاز وتشاركها. من غير حساب الشغل بيفضل على جهازك زي ما هو.</Paragraph>
+                <div className="boq-lib-add boq-auth">
+                    <input className="boq-input" type="email" autoComplete="email" placeholder="الإيميل" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
+                    <input className="boq-input" type="password" autoComplete="current-password" placeholder="الباسورد (6 حروف أو أكتر)" value={cPw} onChange={(e) => setCPw(e.target.value)} />
+                    <button type="button" className="boq-btn is-primary" disabled={cBusy || !cEmail || !cPw} onClick={() => void authDo('in')}>دخول</button>
+                    <button type="button" className="boq-btn" disabled={cBusy || !cEmail || !cPw} onClick={() => void authDo('up')}>حساب جديد</button>
+                    <button type="button" className="boq-btn is-quiet" disabled={cBusy || !cEmail} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
+                </div>
+            </> : <>
+                <Paragraph>داخل بحساب <b dir="ltr">{cUser.email}</b>{cUser.emailVerified ? '' : ' (الإيميل لسه متفعّلش: المشاريع اللي بتتشارك بالإيميل مش هتظهر لحد ما تفعّله من الإيميل اللي بعتناه)'}.</Paragraph>
+                <div className="boq-tools">
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { void cm && cm.logout(); }}>تسجيل خروج</button>
+                    {!cUser.emailVerified && <button type="button" className="boq-btn is-quiet" onClick={() => { void (cm && cm.resendVerify().then(() => setCMsg('بعتنا إيميل التفعيل تاني.'))); }}>ابعت إيميل التفعيل تاني</button>}
+                </div>
+                <div className="boq-sub">المشروع الحالي: {current.name}</div>
+                {!current.cloudId ? <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void enableCloud()}>احفظ المشروع ده في السحابة</button></div> : <>
+                    <Caption>{current.role === 'viewer' ? 'قراءة فقط: تعديلاتك هنا محلية ومش بتتحفظ.' : current.role === 'editor' ? 'عندك صلاحية تعديل.' : 'إنت المالك.'} {syncNote}</Caption>
+                    {current.role === 'owner' && cRemote && <div className="boq-share">
+                        <label className="boq-field"><span>مشاركة باللينك (لأي حد مسجل دخول)</span>
+                            <select value={cRemote.linkAccess || 'none'} onChange={(e) => void (cm && current.cloudId && cm.setLinkAccess(current.cloudId, e.target.value as 'none' | 'view' | 'edit'))}>
+                                <option value="none">متقفل (بالإيميل بس)</option><option value="view">أي حد معاه اللينك يشوف بس</option><option value="edit">أي حد معاه اللينك يعدّل</option>
+                            </select></label>
+                        {cRemote.linkAccess && cRemote.linkAccess !== 'none' && <div className="boq-tools"><CopyButton text={`${window.location.origin}/#/p/${current.cloudId}`} label="انسخ لينك المشاركة" /></div>}
+                        <div className="boq-lib-add boq-auth">
+                            <input className="boq-input" type="email" placeholder="إيميل الشخص" value={shareMail} onChange={(e) => setShareMail(e.target.value)} />
+                            <select value={shareRole} onChange={(e) => setShareRole(e.target.value as 'editor' | 'viewer')}><option value="viewer">قراءة فقط</option><option value="editor">تعديل</option></select>
+                            <button type="button" className="boq-btn is-primary" disabled={!/.+@.+\..+/.test(shareMail)} onClick={() => { void (cm && current.cloudId && cm.shareEmail(current.cloudId, current.name, cUser, shareMail, shareRole).then(() => { setCMsg(`اتشارك مع ${shareMail}. هيشوفه في «الحساب والسحابة» لما يسجل بنفس الإيميل ويفعّله.`); setShareMail(''); }).catch((e) => setCMsg(`مقدرتش أشارك: ${String((e as Error).message || e).slice(0, 80)}`))); }}>شارك</button>
+                        </div>
+                        {[...Object.keys(cRemote.editors || {}).map((k) => ({ k, r: 'تعديل' })), ...Object.keys(cRemote.viewers || {}).map((k) => ({ k, r: 'قراءة' }))].map((x) => <div key={x.k} className="boq-sharerow"><span dir="ltr">{x.k.replace(/,/g, '.')}</span><span>{x.r}</span><button type="button" className="boq-btn is-quiet" onClick={() => void (cm && current.cloudId && cm.unshareEmail(current.cloudId, x.k))}>شيل</button></div>)}
+                    </div>}
+                    <div className="boq-tools">
+                        <button type="button" className="boq-btn is-quiet" onClick={() => void unlinkCloud(false)}>افصله عن السحابة (يفضل على جهازي)</button>
+                        {current.role === 'owner' && <button type="button" className="boq-btn is-quiet" onClick={() => void unlinkCloud(true)}>امسحه من السحابة</button>}
+                    </div>
+                </>}
+                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
+                    <div className="boq-sub">مشاريعك ومشاريع اتشاركت معاك</div>
+                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
+                </>}
+            </>}
+            {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
+        </Group>
+        </section>}
+
+        {page === 'settings' && <section className="boq-sec" id="boq-s9">
+        <Group label="الإعدادات" heading>
+            <div className="boq-settings">
+                <label className="boq-field">
+                    <span>تاريخ البداية</span>
+                    <DateField label="تاريخ البداية" value={project.start} onChange={(v) => v && update({ ...project, start: v })} />
+                </label>
+                <label className="boq-field">
+                    <span>تاريخ التسليم (اختياري)</span>
+                    <DateField label="ميعاد التسليم" value={project.deadline || ''} onChange={(v) => update({ ...project, deadline: v })} />
+                </label>
+                <div className="boq-field">
+                    <span>راحة أسبوعية</span>
+                    <div className="boq-pills">
+                        {[{ value: '5,6', label: 'الجمعة والسبت' }, { value: '5', label: 'الجمعة بس' }, { value: '0,6', label: 'السبت والأحد' }].map((option) => <button
+                            key={option.value}
+                            type="button"
+                            className={`boq-pill${project.weekend.slice().sort().join(',') === option.value ? ' is-on' : ''}`}
+                            onClick={() => update({ ...project, weekend: option.value.split(',').map(Number) })}
+                        >{option.label}</button>)}
+                    </div>
+                </div>
+            </div>
+            <div className="boq-field">
+                <span>إجازات رسمية وأعياد (بتتخصم من أيام العمل)</span>
+                <div className="boq-tools">
+                    <input type="date" className="boq-input" value={holidayInput} onChange={(event) => setHolidayInput(event.target.value)} aria-label="تاريخ الإجازة" />
+                    <button type="button" className="boq-btn" onClick={addHoliday} disabled={!holidayInput}>+ أضف إجازة</button>
+                </div>
+                <div className="boq-chips2">
+                    {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}<button type="button" aria-label="شيل الإجازة" onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
+                    {!(project.holidays || []).length && <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em>}
+                </div>
+            </div>
+            <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-quiet" onClick={addDemoCopy}>رجّع المشروع النموذجي</button>
+                <button type="button" className="boq-btn is-quiet" onClick={restoreBackup}>استرجع آخر نسخة احتياطية</button>
+                {confirmClear
+                    ? <>
+                        <button type="button" className="boq-btn is-danger" onClick={() => { update(emptyProject()); setOpenId(null); setConfirmClear(false); }}>أيوه، امسح الكل</button>
+                        <button type="button" className="boq-btn" onClick={() => setConfirmClear(false)}>لا</button>
+                    </>
+                    : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}
+            </div>
+            <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
+        </Group>
+        </section>}
+
+        {page === 'settings' && <section className="boq-sec" id="boq-s10">
+        <Group label="تصدير" heading>
+            <Paragraph>نزّل تقرير Excel أو PDF جاهز، وانت اللي تختار الأقسام اللي تظهر فيه: الجدول، جانت، العمالة، منحنى S، الأسعار، التدفق النقدي، المتابعة وغيرها.</Paragraph>
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-primary" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير (Excel / PDF)</button>
+            </div>
+            <Paragraph>ولو عايز تنسخ البيانات وتلصقها في أي مكان:</Paragraph>
+            <div className="boq-tools">
+                <CopyButton text={tsv} label="انسخ للإكسل (بالتكلفة)" variant="secondary" />
+                <CopyButton text={csv} label="انسخ CSV" variant="secondary" />
+                <CopyButton text={json} label="انسخ JSON" variant="secondary" />
+                <CopyButton text={report} label="انسخ تقرير ملخص" variant="secondary" />
+            </div>
+        </Group>
+        </section>}
+
+        <Closing>الحساب كله على جهازك بطريقة CPM. الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
+        </main>
+        <nav className="boq-tabbar" aria-label="الأقسام">
+            {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i>{entry.icon}</i><span>{entry.label}</span></button>)}
+        </nav>
+        {toast ? <div className="boq-toast" role="status">{toast}</div> : null}
+        {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
+            <div className="boq-modal" role="dialog" aria-label="تصدير تقرير" onClick={(event) => event.stopPropagation()}>
+                <div className="boq-modal-head"><h2>تصدير تقرير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
+                <p className="boq-p">حابب تظهر إيه في التقرير؟ علّم على الأقسام وبعدين اختار الصيغة.</p>
+                <div className="boq-modal-quick"><button type="button" className="boq-btn is-quiet" onClick={() => setPicked(SECTIONS.map((entry) => entry.id))}>تحديد الكل</button><button type="button" className="boq-btn is-quiet" onClick={() => setPicked([])}>إلغاء الكل</button></div>
+                <div className="boq-checks">
+                    {SECTIONS.map((entry) => <label key={entry.id} className={picked.includes(entry.id) ? 'is-on' : ''}>
+                        <input type="checkbox" checked={picked.includes(entry.id)} onChange={() => toggleSec(entry.id)} />
+                        <span><b>{entry.label}</b><small>{entry.hint}{(entry.id === 'prices' || entry.id === 'cashflow') && !hasPrices ? ' · (مفيش أسعار لسه)' : ''}</small></span>
+                    </label>)}
+                </div>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
+                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('pdf')}>⬇ تنزيل PDF</button>
+                    <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
+                    <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
+                    <button type="button" className="boq-btn" disabled={exporting} onClick={openPrintView}>معاينة للطباعة (بديل PDF)</button>
+                    {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
+                    {exportNote ? <p className="boq-note">{exportNote}</p> : null}
+                </div>
+                {interopMsg && <p className="boq-export-msg is-ok" role="status">{interopMsg}</p>}
+                {exportMsg && <p className={`boq-export-msg is-${exportMsg.kind}`} role="status">{exportMsg.text}</p>}
+                {exportMsg && exportMsg.kind === 'busy' ? <div className="boq-prog" aria-hidden="true"><i /></div> : null}
+                <p className="boq-caption">الملف بيتنزّل مباشرة على جهازك. الـ PDF بصفحات A4 عرضية، وكل حاجة بتتولّد على جهازك. ولو التنزيل مش راضي، «معاينة للطباعة» شغالة حتى من غير نت.</p>
+            </div>
+        </div>}
+        {newVer && createPortal(<div className="boq-updatebar" role="alert">
+            <span>فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع.</span>
+            <button type="button" onClick={() => window.location.reload()}>حدّث دلوقتي</button>
+        </div>, document.body)}
+        {printSel && createPortal(<div className="boq-printview" dir="rtl">
+            <div className="boq-printview-bar">
+                <button type="button" className="boq-btn is-primary" onClick={() => { try { window.print(); } catch (e) { void e; } }}>اطبع / احفظ PDF من المتصفح</button>
+                <button type="button" className="boq-btn" onClick={() => setPrintSel(null)}>اقفل المعاينة</button>
+            </div>
+            <div className="boq-printview-in"><PrintPages c={exportCtx} sections={printSel} /></div>
+        </div>, document.body)}
+    </div>;
+}

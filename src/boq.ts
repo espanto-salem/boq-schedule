@@ -1,0 +1,668 @@
+import { strictStage, refineLinks, enforceLogic } from './logic';
+// BOQ → schedule engine: durations, logical links, CPM (ES/EF/LS/LF/TF/FF), calendar.
+export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical';
+export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
+
+export interface Pred { id: string; type: LinkType; lag: number }
+export interface Item {
+    ac?: number;
+    prodOk?: boolean;
+    id: string;
+    code: string;
+    trade: Trade;
+    name: string;
+    unit: string;
+    qty: number;
+    crew: number;
+    prod: number;
+    stage: number;
+    manual: number;
+    pin: number;
+    preds: Pred[];
+    rate?: number;
+    rateSrc?: 'ai' | 'file';
+    prodSrc?: 'lib' | 'user' | 'est';
+    progress?: number;
+    workers?: number;
+    equip?: number;
+    extraCost?: number;
+    pay?: 'advance' | 'delivery';
+    inclRebar?: boolean;
+}
+export interface WhatIf { id: string; days: number }
+export interface Project { ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
+export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
+
+export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical'];
+export const TRADE_LABEL: Record<Trade, string> = {
+    civil: 'أعمال مدنية',
+    arch: 'أعمال معمارية',
+    plumbing: 'أعمال صحية',
+    electrical: 'أعمال كهربائية',
+};
+export const TRADE_SHORT: Record<Trade, string> = { civil: 'مدني', arch: 'معماري', plumbing: 'صحي', electrical: 'كهرباء' };
+export const UNITS = ['م3', 'م2', 'م.ط', 'طن', 'عدد'];
+export const LINK_LABEL: Record<LinkType, string> = {
+    FS: 'نهاية ← بداية',
+    SS: 'بداية ← بداية',
+    FF: 'نهاية ← نهاية',
+    SF: 'بداية ← نهاية',
+};
+
+export interface Norm { id: string; trade: Trade; name: string; unit: string; prod: number; crew: number }
+
+export const NORMS: Norm[] = [
+    { id: 'n1', trade: 'civil', name: 'حفر وردم', unit: 'م3', prod: 80, crew: 2 },
+    { id: 'n2', trade: 'civil', name: 'خرسانة عادية (نظافة)', unit: 'م3', prod: 30, crew: 1 },
+    { id: 'n3', trade: 'civil', name: 'حديد تسليح', unit: 'طن', prod: 2.5, crew: 1 },
+    { id: 'n4', trade: 'civil', name: 'خرسانة مسلحة قواعد ولبشة', unit: 'م3', prod: 20, crew: 1 },
+    { id: 'n5', trade: 'civil', name: 'خرسانة مسلحة أعمدة', unit: 'م3', prod: 12, crew: 1 },
+    { id: 'n6', trade: 'civil', name: 'خرسانة مسلحة أسقف وبلاطات', unit: 'م3', prod: 15, crew: 2 },
+    { id: 'n7', trade: 'civil', name: 'مباني طوب', unit: 'م2', prod: 20, crew: 3 },
+    { id: 'n8', trade: 'civil', name: 'عزل مائي وحراري', unit: 'م2', prod: 60, crew: 2 },
+    { id: 'n9', trade: 'civil', name: 'خرسانة مسلحة سلالم', unit: 'م3', prod: 8, crew: 1 },
+    { id: 'a1', trade: 'arch', name: 'محارة (بياض)', unit: 'م2', prod: 30, crew: 3 },
+    { id: 'a2', trade: 'arch', name: 'بلاط أرضيات', unit: 'م2', prod: 14, crew: 2 },
+    { id: 'a3', trade: 'arch', name: 'سيراميك حوائط', unit: 'م2', prod: 12, crew: 2 },
+    { id: 'a4', trade: 'arch', name: 'رخام', unit: 'م2', prod: 10, crew: 2 },
+    { id: 'a5', trade: 'arch', name: 'جبس وأسقف معلقة', unit: 'م2', prod: 16, crew: 2 },
+    { id: 'a6', trade: 'arch', name: 'دهانات', unit: 'م2', prod: 45, crew: 3 },
+    { id: 'a7', trade: 'arch', name: 'نجارة أبواب', unit: 'عدد', prod: 4, crew: 2 },
+    { id: 'a8', trade: 'arch', name: 'ألومنيوم وشبابيك', unit: 'عدد', prod: 3, crew: 2 },
+    { id: 'p1', trade: 'plumbing', name: 'تمديدات مواسير التغذية والصرف', unit: 'م.ط', prod: 40, crew: 2 },
+    { id: 'p2', trade: 'plumbing', name: 'أطقم صحية وخلاطات', unit: 'عدد', prod: 2, crew: 2 },
+    { id: 'p3', trade: 'plumbing', name: 'خزانات وسخانات', unit: 'عدد', prod: 3, crew: 1 },
+    { id: 'p4', trade: 'plumbing', name: 'اختبارات الشبكة والتسليم', unit: 'عدد', prod: 1, crew: 1 },
+    { id: 'e1', trade: 'electrical', name: 'مواسير وعلب الكهرباء', unit: 'م.ط', prod: 45, crew: 2 },
+    { id: 'e2', trade: 'electrical', name: 'أسلاك وكابلات', unit: 'م.ط', prod: 60, crew: 2 },
+    { id: 'e3', trade: 'electrical', name: 'لوحات الكهرباء', unit: 'عدد', prod: 2, crew: 1 },
+    { id: 'e4', trade: 'electrical', name: 'نقاط إنارة ومفاتيح', unit: 'عدد', prod: 12, crew: 2 },
+    { id: 'e5', trade: 'electrical', name: 'تأريض ومانعات صواعق', unit: 'م.ط', prod: 30, crew: 1 },
+];
+
+// Stage numbers follow the usual site sequence: 1 excavation … 14 handover.
+const STAGE_WORDS: { stage: number; words: string[] }[] = [
+    { stage: 1, words: ['حفر', 'ردم'] },
+    { stage: 2, words: ['عادية', 'نظافة'] },
+    { stage: 3, words: ['حديد', 'تسليح'] },
+    { stage: 4, words: ['قواعد', 'لبشة'] },
+    { stage: 5, words: ['أعمدة', 'سلالم'] },
+    { stage: 6, words: ['أسقف', 'بلاطات', 'سقف'] },
+    { stage: 7, words: ['مباني', 'طوب', 'تمديد', 'مواسير', 'علب', 'تأريض'] },
+    { stage: 8, words: ['عزل'] },
+    { stage: 9, words: ['محارة', 'بياض'] },
+    { stage: 10, words: ['بلاط', 'سيراميك', 'رخام', 'جبس', 'أسلاك', 'كابلات'] },
+    { stage: 11, words: ['دهان', 'أبواب', 'نجارة', 'ألومنيوم', 'شبابيك', 'لوحات'] },
+    { stage: 12, words: ['خزانات', 'سخانات'] },
+    { stage: 13, words: ['أطقم', 'خلاطات', 'نقاط', 'إنارة', 'مفاتيح'] },
+    { stage: 14, words: ['اختبار', 'تسليم'] },
+];
+
+const TRADE_WORDS: { trade: Trade; words: string[] }[] = [
+    { trade: 'plumbing', words: ['صحي', 'صحية', 'مواسير', 'تغذية', 'صرف', 'خلاط', 'أطقم', 'سخان', 'خزان', 'حمام'] },
+    { trade: 'electrical', words: ['كهرب', 'كهرباء', 'أسلاك', 'كابل', 'لوحات', 'إنارة', 'مفاتيح', 'تأريض', 'مواسير كهرباء'] },
+    { trade: 'civil', words: ['حفر', 'ردم', 'خرسانة', 'حديد', 'تسليح', 'قواعد', 'أعمدة', 'أسقف', 'مباني', 'طوب', 'عزل', 'لبشة'] },
+    { trade: 'arch', words: ['محارة', 'بياض', 'بلاط', 'سيراميك', 'رخام', 'دهان', 'جبس', 'أبواب', 'ألومنيوم', 'شبابيك', 'تشطيب'] },
+];
+
+export function guessStage(name: string, trade: Trade): number {
+    const strict = strictStage(name);
+    if (strict !== null) return strict;
+    const text = name || '';
+    for (const entry of STAGE_WORDS) {
+        for (const word of entry.words) {
+            if (text.includes(word)) return entry.stage;
+        }
+    }
+    return trade === 'arch' ? 10 : 7;
+}
+
+export function guessTrade(name: string): Trade | null {
+    const text = name || '';
+    if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة/.test(text)) return 'electrical';
+    if (/عزل|مباني|طوب|محارة|بياض/.test(text) && !/صحي|صرف|تغذية|سباكة/.test(text)) return /عزل|مباني|طوب/.test(text) ? 'civil' : 'arch';
+    for (const entry of TRADE_WORDS) {
+        for (const word of entry.words) {
+            if (text.includes(word)) return entry.trade;
+        }
+    }
+    return null;
+}
+
+export const MAX_QTY = 1e7;
+export const MAX_DAYS = 3650;
+export function durationOf(item: Item): number {
+    if (item.manual && item.manual > 0) return Math.min(MAX_DAYS, Math.max(1, Math.round(item.manual)));
+    const perDay = Math.max(0.0001, (item.prod || 0) * (item.crew || 0));
+    const qty = Math.min(MAX_QTY, Math.max(0, item.qty || 0));
+    const d = Math.ceil(qty / perDay);
+    return Math.min(MAX_DAYS, Math.max(1, Number.isFinite(d) ? d : 1));
+}
+
+export function autoSequence(project: Project): Project {
+    return refineLinks(autoSequenceBase(project));
+}
+function autoSequenceBase(project: Project): Project {
+    const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
+    return {
+        ...project,
+        items: project.items.map((item) => {
+            const position = stages.indexOf(item.stage);
+            const earlier = position > 0 ? stages[position - 1] : null;
+            const preds: Pred[] = earlier === null
+                ? []
+                : linkTargets(project.items, item, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }));
+            return { ...item, preds };
+        }),
+    };
+}
+
+// أقصى 4 سوابق من المرحلة اللي قبلها (نفس التخصص الأول)، عشان الجدول يفضل سريع وواضح في المقايسات الكبيرة
+export function linkTargets(items: Item[], item: Item, earlierStage: number, cap = 4): Item[] {
+    const pool = items.filter((other) => other.stage === earlierStage && other.id !== item.id);
+    const same = pool.filter((other) => other.trade === item.trade);
+    const rest = pool.filter((other) => other.trade !== item.trade);
+    return same.concat(rest).slice(0, cap);
+}
+
+// يكمّل أي بند من غير سوابق (مثلاً بين دفعات الذكاء الاصطناعي) بربطه بالمرحلة السابقة
+export function linkOrphans(project: Project): Project {
+    const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
+    return {
+        ...project,
+        items: project.items.map((item) => {
+            const position = stages.indexOf(item.stage);
+            if (item.preds.length || position <= 0) return item;
+            const targets = linkTargets(project.items, item, stages[position - 1]);
+            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })) };
+        }),
+    };
+}
+
+export interface Computed extends Item {
+    dur: number;
+    es: number;
+    ef: number;
+    ls: number;
+    lf: number;
+    tf: number;
+    ff: number;
+    critical: boolean;
+}
+
+/** هل target سابق (مباشر أو غير مباشر) لـ from؟ */
+export function reachesPred(items: Item[], from: string, target: string): boolean {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length) {
+        const id = stack.pop() as string;
+        if (id === target) return true;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const it = items.find((x) => x.id === id);
+        (it ? it.preds : []).forEach((p) => stack.push(p.id));
+    }
+    return false;
+}
+
+/** إضافة رابط from -> to هتعمل حلقة مقفولة؟ */
+export function wouldCycle(items: Item[], from: string, to: string): boolean {
+    return from === to || reachesPred(items, from, to);
+}
+
+/** استخرج حلقة واحدة فعلية من مجموعة البنود الدائرية: [أ، ب، ج، أ] حيث كل تالٍ سابقُه اللي قبله. */
+export function findCyclePath(items: Item[], cycleIds: string[]): string[] {
+    const inSet = new Set(cycleIds);
+    const map = new Map(items.map((it) => [it.id, it] as [string, Item]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const dfs = (id: string): string[] | null => {
+        state.set(id, 1); stack.push(id);
+        const it = map.get(id);
+        for (const p of it ? it.preds : []) {
+            if (!inSet.has(p.id)) continue;
+            const st = state.get(p.id) || 0;
+            if (st === 1) { const i = stack.indexOf(p.id); return stack.slice(i).concat([p.id]); }
+            if (st === 0) { const r = dfs(p.id); if (r) return r; }
+        }
+        stack.pop(); state.set(id, 2);
+        return null;
+    };
+    for (const id of cycleIds) {
+        if (!(state.get(id) || 0)) { const r = dfs(id); if (r) return r; }
+    }
+    return cycleIds;
+}
+
+export interface Schedule {
+    items: Computed[];
+    total: number;
+    cycle: boolean;
+    cycleIds: string[];
+    criticalIds: string[];
+}
+
+export function compute(project: Project, constraints?: Record<string, number>): Schedule {
+    const items = project.items;
+    const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));
+    const dur = new Map(items.map((item) => [item.id, durationOf(item)] as [string, number]));
+    const preds = new Map<string, Pred[]>();
+    items.forEach((item) => {
+        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id)));
+    });
+
+    // Kahn topological order; whatever is left sits in a cycle and has its links dropped.
+    const indegree = new Map<string, number>();
+    items.forEach((item) => indegree.set(item.id, (preds.get(item.id) || []).length));
+    const queue = items.filter((item) => (indegree.get(item.id) || 0) === 0).map((item) => item.id);
+    const order: string[] = [];
+    while (queue.length) {
+        const id = queue.shift() as string;
+        order.push(id);
+        items.forEach((item) => {
+            const list = preds.get(item.id) || [];
+            const hits = list.filter((pred) => pred.id === id).length;
+            if (hits > 0) {
+                const value = (indegree.get(item.id) || 0) - hits;
+                indegree.set(item.id, value);
+                if (value === 0) queue.push(item.id);
+            }
+        });
+    }
+    const cycleIds = items.filter((item) => !order.includes(item.id)).map((item) => item.id);
+    const cycle = cycleIds.length > 0;
+    cycleIds.forEach((id) => {
+        preds.set(id, []);
+        order.push(id);
+    });
+
+    const es = new Map<string, number>();
+    const ef = new Map<string, number>();
+    order.forEach((id) => {
+        const d = dur.get(id) as number;
+        let start = Math.max(0, (byId.get(id) as Item).pin || 0, constraints?.[id] ?? 0);
+        (preds.get(id) || []).forEach((pred) => {
+            const pEs = es.get(pred.id) || 0;
+            const pEf = ef.get(pred.id) || 0;
+            const lag = pred.lag || 0;
+            if (pred.type === 'SS') start = Math.max(start, pEs + lag);
+            else if (pred.type === 'FF') start = Math.max(start, pEf + lag - d);
+            else if (pred.type === 'SF') start = Math.max(start, pEs + lag - d);
+            else start = Math.max(start, pEf + lag);
+        });
+        start = Math.min(Math.max(0, start), 20000);
+        es.set(id, start);
+        ef.set(id, start + d);
+    });
+
+    const total = items.reduce((max, item) => Math.max(max, ef.get(item.id) || 0), 0);
+    const ls = new Map<string, number>();
+    const lf = new Map<string, number>();
+    order.slice().reverse().forEach((id) => {
+        const d = dur.get(id) as number;
+        let finish = total;
+        items.forEach((other) => {
+            (preds.get(other.id) || []).forEach((pred) => {
+                if (pred.id !== id) return;
+                const lag = pred.lag || 0;
+                const oLs = ls.has(other.id) ? (ls.get(other.id) as number) : total;
+                const oLf = lf.has(other.id) ? (lf.get(other.id) as number) : total;
+                if (pred.type === 'SS') finish = Math.min(finish, oLs - lag + d);
+                else if (pred.type === 'FF') finish = Math.min(finish, oLf - lag);
+                else if (pred.type === 'SF') finish = Math.min(finish, oLf - lag + d);
+                else finish = Math.min(finish, oLs - lag);
+            });
+        });
+        lf.set(id, finish);
+        ls.set(id, finish - d);
+    });
+
+    const out: Computed[] = items.map((item) => {
+        const d = dur.get(item.id) as number;
+        const start = es.get(item.id) || 0;
+        const finish = ef.get(item.id) || 0;
+        const lateStart = ls.get(item.id) || 0;
+        const lateFinish = lf.get(item.id) || 0;
+        const tf = Math.max(0, Math.round(lateStart - start));
+        return {
+            ...item,
+            dur: d,
+            es: start,
+            ef: finish,
+            ls: lateStart,
+            lf: lateFinish,
+            tf,
+            ff: 0,
+            critical: tf === 0 && total > 0,
+        };
+    });
+
+    const byIdOut = new Map(out.map((item) => [item.id, item] as [string, Computed]));
+    out.forEach((item) => {
+        let free = total - item.ef;
+        out.forEach((other) => {
+            (other.preds || []).forEach((pred) => {
+                if (pred.id !== item.id) return;
+                const lag = pred.lag || 0;
+                const candidate = pred.type === 'SS' ? other.es - lag - item.es
+                    : pred.type === 'FF' ? other.ef - lag - item.ef
+                        : pred.type === 'SF' ? other.ef - lag - item.es
+                            : other.es - lag - item.ef;
+                free = Math.min(free, candidate);
+            });
+        });
+        item.ff = Math.max(0, Math.round(free));
+    });
+
+    const criticalIds = out.filter((item) => item.critical).sort((a, b) => a.es - b.es).map((item) => item.id);
+    void byIdOut;
+    return { items: out, total, cycle, cycleIds, criticalIds };
+}
+
+const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+let HOLIDAYS = new Set<string>();
+export function setHolidays(list: string[] | undefined): void {
+    HOLIDAYS = new Set(list || []);
+}
+
+function isWorkday(date: Date, weekend: number[]): boolean {
+    return weekend.indexOf(date.getUTCDay()) === -1 && !HOLIDAYS.has(date.toISOString().slice(0, 10));
+}
+
+function parseStart(start: string): Date {
+    const parts = (start || '2026-12-06').split('-').map(Number);
+    return new Date(Date.UTC(parts[0] || 2026, (parts[1] || 12) - 1, parts[2] || 6));
+}
+
+export function dateFor(start: string, workIndex: number, weekend: number[]): Date {
+    const cursor = parseStart(start);
+    let guard = 0;
+    while (!isWorkday(cursor, weekend) && guard < 90) {
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        guard += 1;
+    }
+    let counted = 0;
+    while (counted < workIndex && guard < 10000) {
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        if (isWorkday(cursor, weekend)) counted += 1;
+        guard += 1;
+    }
+    return cursor;
+}
+
+// Working-day index of a calendar date; negative when it falls before the project start.
+// كل تواريخ أيام الشغل من أول المشروع في مسار واحد (بدل استدعاء dateFor لكل يوم)
+export function workdayCalendar(start: string, weekend: number[], total: number): string[] {
+    const out: string[] = [];
+    const cursor = parseStart(start);
+    let guard = 0;
+    while (!isWorkday(cursor, weekend) && guard < 90) { cursor.setUTCDate(cursor.getUTCDate() + 1); guard += 1; }
+    while (out.length < total && guard < 400000) {
+        if (isWorkday(cursor, weekend)) out.push(fmtISO(cursor));
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        guard += 1;
+    }
+    const last = out[out.length - 1] || fmtISO(cursor);
+    while (out.length < total) out.push(last);
+    return out;
+}
+
+export function workIndexFor(start: string, dateISO: string, weekend: number[]): number {
+    const target = parseStart(dateISO);
+    const cursor = parseStart(start);
+    if (target.getTime() < cursor.getTime()) return -1;
+    let index = -1;
+    let guard = 0;
+    while (cursor.getTime() <= target.getTime() && guard < 20000) {
+        if (isWorkday(cursor, weekend)) index += 1;
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        guard += 1;
+    }
+    return index;
+}
+
+export function fmtShort(date: Date): string {
+    return `${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
+}
+
+export function fmtFull(date: Date): string {
+    return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`;
+}
+
+export function fmtISO(date: Date): string {
+    const month = `${date.getUTCMonth() + 1}`.padStart(2, '0');
+    const day = `${date.getUTCDate()}`.padStart(2, '0');
+    return `${date.getUTCFullYear()}-${month}-${day}`;
+}
+
+export function weekendLabel(weekend: number[]): string {
+    const set = weekend.slice().sort().join(',');
+    if (set === '5,6') return 'الجمعة والسبت';
+    if (set === '5') return 'الجمعة';
+    if (set === '0,6') return 'السبت والأحد';
+    if (!weekend.length) return 'من غير راحة أسبوعية';
+    return weekend.map((day) => DAY_NAMES[day]).join(' و');
+}
+
+function csvCell(value: string): string {
+    return `"${`${value}`.replace(/"/g, '""')}"`;
+}
+
+export function csvFor(schedule: Schedule, project: Project): string {
+    const rows: string[] = [[
+        'الرمز', 'البند', 'النشاط', 'الوحدة', 'الكمية', 'المدة', 'ES', 'EF', 'LS', 'LF',
+        'السماحية الكلية', 'السماحية الحرة', 'حرج', 'البداية', 'النهاية', 'السوابق',
+    ].join(',')];
+    const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
+    schedule.items.forEach((item) => {
+        const startDate = dateFor(project.start, item.es, project.weekend);
+        const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+        const preds = (item.preds || [])
+            .map((pred) => byId.get(pred.id))
+            .filter(Boolean)
+            .map((pred) => `${(pred as Computed).code} (${pred.type}${pred.lag ? ` ${pred.lag}` : ''})`)
+            .join(' + ');
+        rows.push([
+            item.code, item.name, TRADE_SHORT[item.trade], item.unit, `${item.qty}`, `${item.dur}`,
+            `${item.es}`, `${item.ef}`, `${item.ls}`, `${item.lf}`, `${item.tf}`, `${item.ff}`,
+            item.critical ? 'نعم' : 'لا',
+            `${startDate.getUTCDate()}/${startDate.getUTCMonth() + 1}/${startDate.getUTCFullYear()}`,
+            `${endDate.getUTCDate()}/${endDate.getUTCMonth() + 1}/${endDate.getUTCFullYear()}`,
+            preds,
+        ].map(csvCell).join(','));
+    });
+    return rows.join('\n');
+}
+
+export function jsonFor(project: Project, schedule: Schedule): string {
+    return JSON.stringify({
+        project: { start: project.start, weekend: project.weekend, whatIf: project.whatIf },
+        totals: { days: schedule.total, activities: schedule.items.length, critical: schedule.criticalIds.length },
+        activities: schedule.items.map((item) => ({
+            code: item.code,
+            name: item.name,
+            trade: item.trade,
+            unit: item.unit,
+            qty: item.qty,
+            crew: item.crew,
+            productivity: item.prod,
+            duration: item.dur,
+            es: item.es,
+            ef: item.ef,
+            ls: item.ls,
+            lf: item.lf,
+            totalFloat: item.tf,
+            freeFloat: item.ff,
+            critical: item.critical,
+            predecessors: (item.preds || []).map((pred) => ({ code: (schedule.items.find((other) => other.id === pred.id) || {}).code || pred.id, type: pred.type, lag: pred.lag })),
+        })),
+    }, null, 2);
+}
+
+// ---- BOQ paste parser -------------------------------------------------------
+const UNIT_ALIASES: { unit: string; words: string[] }[] = [
+    { unit: 'م3', words: ['م3', 'م³', 'm3', 'متر مكعب', 'مكعب'] },
+    { unit: 'م2', words: ['م2', 'م²', 'm2', 'متر مسطح', 'مسطح'] },
+    { unit: 'م.ط', words: ['م.ط', 'م ط', 'م', 'متر', 'م.ل', 'متر طولي', 'طولى', 'ml', 'م.طولى'] },
+    { unit: 'طن', words: ['طن', 'ton'] },
+    { unit: 'عدد', words: ['عدد', 'no', 'pc', 'قطعة', 'وحدات'] },
+];
+
+// مطابقة صارمة: كلمة واحدة ضعيفة (زي «اختبار») ماتكفيش — لازم كلمتين على الأقل،
+// أو بند من كلمة واحدة تطابق كلمة مميزة في اسم النموذج.
+export function normFor(name: string): Norm | null {
+    let best: Norm | null = null;
+    let score = 0;
+    const words = name.split(/[\s,()/\\-]+/).filter((word) => word.length > 2);
+    if (!words.length) return null;
+    NORMS.forEach((norm) => {
+        let hits = 0;
+        words.forEach((word) => {
+            if (norm.name.includes(word)) hits += 1;
+        });
+        if (hits > score) {
+            score = hits;
+            best = norm;
+        }
+    });
+    if (score >= 2) return best;
+    if (score === 1 && words.length === 1 && words[0].length >= 4) return best;
+    return null;
+}
+
+// إنتاجية مبدئية بالوحدة لما مفيش نموذج مطابق (متوسط طقم واحد في مصر) — بتتعلّم «تقدير مبدئي»
+export const DEFAULT_PROD_BY_UNIT: Record<string, number> = { 'م3': 25, 'م2': 20, 'م.ط': 30, 'طن': 2, 'عدد': 4 };
+
+export interface ParseResult { items: Item[]; matched: number; unmatched: number }
+
+export function parseBOQ(text: string): ParseResult {
+    const items: Item[] = [];
+    let matched = 0;
+    let unmatched = 0;
+    let counter = 0;
+    text.split(/\r?\n/).forEach((line) => {
+        const raw = line.trim();
+        if (!raw || raw.length < 3) return;
+        let cells = raw.split('\t');
+        if (cells.length < 2) cells = raw.split(',');
+        if (cells.length < 2) cells = raw.split(/\s{2,}/);
+        if (cells.length < 2) cells = raw.split(/\s+-\s+|\s+–\s+/);
+        cells = cells.map((cell) => cell.trim()).filter(Boolean);
+        if (!cells.length) return;
+        if (cells.length < 2) {
+            // سطر واحد بمسافات عادية: نفصل الكلمات، والرقم والوحدة يتعرفوا في أي مكان
+            const words = cells[0].split(/\s+/);
+            const isNum = (w: string) => /^[\d.,٬]+$/.test(w);
+            const isUnit = (w: string) => UNIT_ALIASES.some((entry) => entry.words.some((word) => w === word || w.toLowerCase() === word));
+            const numAt = words.findIndex(isNum);
+            const unitAt = words.findIndex(isUnit);
+            if (numAt >= 0 || unitAt >= 0) {
+                const name = words.filter((_, at) => at !== numAt && at !== unitAt).join(' ');
+                cells = [name, numAt >= 0 ? words[numAt] : '', unitAt >= 0 ? words[unitAt] : ''].filter(Boolean);
+            }
+        }
+
+        let qty = 0;
+        let unit = '';
+        const rest: string[] = [];
+        let rate = 0;
+        let fileCode = '';
+        cells.forEach((cell) => {
+            const codeTag = /^#code=(.+)$/.exec(cell);
+            if (codeTag) { fileCode = codeTag[1]; return; }
+            const rateTag = /^#rate=([\d.]+)$/.exec(cell);
+            if (rateTag) { rate = Number(rateTag[1]); return; }
+            const numeric = Number(cell.replace(/[,٬\s]/g, ''));
+            if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
+            if (!qty && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) {
+                qty = numeric;
+                return;
+            }
+            const unitHit = UNIT_ALIASES.find((entry) => entry.words.some((word) => cell === word || cell.toLowerCase() === word));
+            if (!unit && unitHit) {
+                unit = unitHit.unit;
+                return;
+            }
+            rest.push(cell);
+        });
+        const name = rest.join(' ').replace(/\s+/g, ' ').trim();
+        if (!name) return;
+        const norm = normFor(name);
+        const trade = guessTrade(name) || (norm ? norm.trade : 'civil');
+        if (norm) matched += 1; else unmatched += 1;
+        counter += 1;
+        items.push({
+            id: `p${Date.now().toString(36)}${counter}`,
+            code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
+            trade,
+            name,
+            unit: unit || (norm ? norm.unit : 'م2'),
+            qty: qty || 1,
+            crew: norm ? norm.crew : 1,
+            prod: norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10),
+            ...(norm ? {} : { prodSrc: 'est' as const }),
+            stage: guessStage(name, trade),
+            manual: 0,
+            pin: 0,
+            preds: [],
+            ...(rate > 0 ? { rate, rateSrc: 'file' as const } : {}),
+        });
+    });
+    return { items, matched, unmatched };
+}
+
+function makeSample(): Project {
+    const raw: Omit<Item, 'preds' | 'manual' | 'pin'>[] = [
+        { id: 'c1', code: 'C01', trade: 'civil', name: 'حفر وردم الأساسات', unit: 'م3', qty: 850, crew: 2, prod: 80, stage: 1 },
+        { id: 'c2', code: 'C02', trade: 'civil', name: 'خرسانة عادية (نظافة) للقواعد', unit: 'م3', qty: 45, crew: 1, prod: 30, stage: 2 },
+        { id: 'c3', code: 'C03', trade: 'civil', name: 'حديد تسليح القواعد واللبشة', unit: 'طن', qty: 18, crew: 1, prod: 2.5, stage: 3 },
+        { id: 'c4', code: 'C04', trade: 'civil', name: 'خرسانة مسلحة للقواعد', unit: 'م3', qty: 120, crew: 1, prod: 20, stage: 4 },
+        { id: 'c5', code: 'C05', trade: 'civil', name: 'خرسانة مسلحة الأعمدة', unit: 'م3', qty: 55, crew: 1, prod: 12, stage: 5 },
+        { id: 'c6', code: 'C06', trade: 'civil', name: 'خرسانة مسلحة الأسقف والبلاطات', unit: 'م3', qty: 150, crew: 2, prod: 15, stage: 6 },
+        { id: 'c7', code: 'C07', trade: 'civil', name: 'مباني الطوب للحوائط', unit: 'م2', qty: 1450, crew: 3, prod: 20, stage: 7 },
+        { id: 'c8', code: 'C08', trade: 'civil', name: 'عزل الأسطح والأساسات', unit: 'م2', qty: 520, crew: 2, prod: 60, stage: 8 },
+        { id: 'a1', code: 'A01', trade: 'arch', name: 'محارة الحوائط والأسقف', unit: 'م2', qty: 2600, crew: 3, prod: 30, stage: 9 },
+        { id: 'a2', code: 'A02', trade: 'arch', name: 'بلاط الأرضيات', unit: 'م2', qty: 480, crew: 2, prod: 14, stage: 10 },
+        { id: 'a3', code: 'A03', trade: 'arch', name: 'سيراميك حوائط الحمامات والمطابخ', unit: 'م2', qty: 260, crew: 2, prod: 12, stage: 10 },
+        { id: 'a4', code: 'A04', trade: 'arch', name: 'أعمال الجبس والأسقف المعلقة', unit: 'م2', qty: 420, crew: 2, prod: 16, stage: 10 },
+        { id: 'a5', code: 'A05', trade: 'arch', name: 'نجارة الأبواب', unit: 'عدد', qty: 34, crew: 2, prod: 4, stage: 11 },
+        { id: 'a6', code: 'A06', trade: 'arch', name: 'الألومنيوم والشبابيك', unit: 'عدد', qty: 42, crew: 2, prod: 3, stage: 11 },
+        { id: 'a7', code: 'A07', trade: 'arch', name: 'دهانات (معجون ووجهين)', unit: 'م2', qty: 2400, crew: 3, prod: 45, stage: 11 },
+        { id: 'p1', code: 'P01', trade: 'plumbing', name: 'تمديدات مواسير التغذية والصرف', unit: 'م.ط', qty: 780, crew: 2, prod: 40, stage: 7 },
+        { id: 'p2', code: 'P02', trade: 'plumbing', name: 'خزانات وسخانات', unit: 'عدد', qty: 6, crew: 1, prod: 3, stage: 12 },
+        { id: 'p3', code: 'P03', trade: 'plumbing', name: 'الأطقم الصحية والخلاطات', unit: 'عدد', qty: 22, crew: 2, prod: 2, stage: 13 },
+        { id: 'p4', code: 'P04', trade: 'plumbing', name: 'اختبار الشبكة والتسليم', unit: 'عدد', qty: 1, crew: 1, prod: 1, stage: 14 },
+        { id: 'e1', code: 'E01', trade: 'electrical', name: 'مواسير وعلب الكهرباء', unit: 'م.ط', qty: 1200, crew: 2, prod: 45, stage: 7 },
+        { id: 'e2', code: 'E02', trade: 'electrical', name: 'أسلاك وكابلات', unit: 'م.ط', qty: 1800, crew: 2, prod: 60, stage: 10 },
+        { id: 'e3', code: 'E03', trade: 'electrical', name: 'لوحات الكهرباء', unit: 'عدد', qty: 8, crew: 1, prod: 2, stage: 11 },
+        { id: 'e4', code: 'E04', trade: 'electrical', name: 'نقاط الإنارة والمفاتيح', unit: 'عدد', qty: 190, crew: 2, prod: 12, stage: 13 },
+    ];
+    const SAMPLE_RATES: Record<string, number> = { 'م3': 2500, 'م2': 250, 'م.ط': 120, 'طن': 38000, 'عدد': 1800 };
+    const items: Item[] = raw.map((item) => ({ ...item, manual: 0, pin: 0, preds: [], rate: SAMPLE_RATES[item.unit] || 0 }));
+    // enforceLogic بيتكلف هنا عشان الديمو يطلع بعلاقات منطقية من أول مرة (من غير روابط تأسيسات على العزل مثلاً)
+    return enforceLogic(autoSequence({ start: '2026-12-06', weekend: [5, 6], items, whatIf: null })).project;
+}
+
+export const SAMPLE: Project = makeSample();
+
+export function emptyProject(): Project {
+    return { start: '2026-12-06', weekend: [5, 6], items: [], whatIf: null };
+}
+
+// تقدير بالقواعد الهندسية (بدون إنترنت): إنتاجية من المكتبة + مرحلة بالكلمات + علاقات من تسلسل المراحل
+export function rulesEstimate(project: Project): Project {
+    const items = project.items.map((item) => {
+        const norm = normFor(item.name);
+        const trade = guessTrade(item.name) || (norm ? norm.trade : item.trade);
+        return {
+            ...item,
+            trade,
+            prod: norm ? norm.prod : item.prod,
+            crew: norm ? norm.crew : item.crew,
+            stage: guessStage(item.name, trade),
+            manual: 0,
+        };
+    });
+    return enforceLogic(autoSequence({ ...project, whatIf: null, items })).project;
+}
