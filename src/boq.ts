@@ -126,19 +126,19 @@ export const NORMS: Norm[] = [
 
 // Stage numbers follow the usual site sequence: 1 excavation … 14 handover.
 const STAGE_WORDS: { stage: number; words: string[] }[] = [
-    { stage: 1, words: ['حفر', 'ردم'] },
+    { stage: 1, words: ['حفر', 'ردم', 'تربة', 'تربه', 'إحلال', 'احلال', 'أحلال', 'تسوية', 'تمهيد'] },
     { stage: 2, words: ['عادية', 'نظافة'] },
     { stage: 3, words: ['حديد', 'تسليح'] },
     { stage: 4, words: ['قواعد', 'لبشة'] },
     { stage: 5, words: ['أعمدة', 'سلالم'] },
     { stage: 6, words: ['أسقف', 'بلاطات', 'سقف'] },
     { stage: 7, words: ['مباني', 'طوب', 'تمديد', 'مواسير', 'علب', 'تأريض'] },
-    { stage: 8, words: ['عزل'] },
+    { stage: 8, words: ['عزل', 'عازل', 'عازلة'] },
     { stage: 9, words: ['محارة', 'بياض'] },
-    { stage: 10, words: ['بلاط', 'سيراميك', 'رخام', 'جبس', 'أسلاك', 'كابلات'] },
+    { stage: 10, words: ['بلاط', 'سيراميك', 'رخام', 'جبس', 'أسلاك', 'كابلات', 'دقشوم', 'أسفلت', 'اسفلت', 'طبقة أساس', 'موزايكو', 'أرضيات', 'ارضيات'] },
     { stage: 11, words: ['دهان', 'أبواب', 'نجارة', 'ألومنيوم', 'شبابيك', 'لوحات'] },
     { stage: 12, words: ['خزانات', 'سخانات'] },
-    { stage: 13, words: ['أطقم', 'خلاطات', 'نقاط', 'إنارة', 'مفاتيح'] },
+    { stage: 13, words: ['أطقم', 'خلاطات', 'نقاط', 'إنارة', 'مفاتيح', 'مفتاح', 'مرحاض', 'حوض', 'سيفون', 'كشاف', 'مقبس', 'صندوق توصيل', 'لوحة توزيع', 'شفاط', 'جاليتراب', 'مزراب', 'برداية'] },
     { stage: 14, words: ['اختبار', 'تسليم'] },
 ];
 
@@ -170,6 +170,15 @@ export function guessStage(name: string, trade: Trade): number {
     for (const entry of STAGE_WORDS) {
         for (const word of entry.words) {
             if (text.includes(word)) return entry.stage;
+        }
+    }
+    // مطابقة على الاسم المعالج كمان (enTerms بتحوّل بعض الكلمات فمابتطابقش الاسم الأصلي)
+    const alt = enTerms(text);
+    if (alt && alt !== text) {
+        for (const entry of STAGE_WORDS) {
+            for (const word of entry.words) {
+                if (alt.includes(word)) return entry.stage;
+            }
         }
     }
     return trade === 'arch' ? 10 : 7;
@@ -217,10 +226,16 @@ function autoSequenceBase(project: Project): Project {
         ...project,
         items: project.items.map((item) => {
             const position = stages.indexOf(item.stage);
-            const earlier = position > 0 ? stages[position - 1] : null;
+            // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
+            const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
+            const earlier = position > 0
+                ? (foundationSeal ? (stages.filter((s) => s < 8 && s <= 4).pop() ?? stages[position - 1]) : stages[position - 1])
+                : null;
             const preds: Pred[] = earlier === null
                 ? []
-                : linkTargets(project.items, item, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }));
+                : (foundationSeal
+                    ? project.items.filter((other) => other.stage === earlier && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }))
+                    : linkTargets(project.items, item, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })));
             return { ...item, preds };
         }),
     };
@@ -230,9 +245,9 @@ function autoSequenceBase(project: Project): Project {
 export function linkTargets(items: Item[], item: Item, earlierStage: number, cap = 4): Item[] {
     const ctx = items.map((it) => it.name).join(' ');
     const pool = items.filter((other) => other.stage === earlierStage && other.id !== item.id && !illogicalLink(other, item, ctx));
-    const same = pool.filter((other) => other.trade === item.trade);
-    const rest = pool.filter((other) => other.trade !== item.trade);
-    return same.concat(rest).slice(0, cap);
+    // الأقرب منطقياً: نفس القسم ونفس التخصص الأول، وبعدها نفس التخصص، وبعدها نفس القسم، وأخيراً الباقي
+    const key = (other: Item) => (other.trade === item.trade ? 0 : 2) + (item.sec && other.sec === item.sec ? 0 : 1);
+    return pool.slice().sort((a, b) => key(a) - key(b)).slice(0, cap);
 }
 
 // يكمّل أي بند من غير سوابق (مثلاً بين دفعات الذكاء الاصطناعي) بربطه بالمرحلة السابقة
@@ -610,12 +625,10 @@ function estCrew(qty: number, unit: string, prod: number): number {
     return days > 30 ? Math.min(6, Math.ceil(days / 30)) : 1;
 }
 
-export interface ParseResult { items: Item[]; matched: number; unmatched: number }
+export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[] }
 
 export function parseBOQ(text: string): ParseResult {
-    const items: Item[] = [];
-    let matched = 0;
-    let unmatched = 0;
+    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; raw: string }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
@@ -672,9 +685,8 @@ export function parseBOQ(text: string): ParseResult {
         if (!name) return;
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
-        if (norm) matched += 1; else unmatched += 1;
         counter += 1;
-        items.push({
+        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, item: {
             id: `p${Date.now().toString(36)}${counter}`,
             code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
             trade,
@@ -691,9 +703,22 @@ export function parseBOQ(text: string): ParseResult {
             ...(rate > 0 ? { rate, rateSrc: 'file' as const } : {}),
             ...(secHint ? { sec: secHint } : {}),
             ...(subHint ? { sub: subHint } : {}),
-        });
+        } });
     });
-    return { items, matched, unmatched };
+    // سطر مالوش كمية في مقايسة فيها كميات = سطر مش مفهوم، مايتحوّلش لبند بكمية مخترعة
+    const blockHasQty = drafts.some((draft) => draft.hasQty);
+    const looksProse = (name: string) => /[.؟!]$/.test(name) || name.split(/\s+/).length >= 12;
+    const items: Item[] = [];
+    const unresolved: string[] = [];
+    let matched = 0;
+    let unmatched = 0;
+    drafts.forEach((draft) => {
+        const keep = draft.hasQty || (!blockHasQty && !looksProse(draft.item.name));
+        if (!keep) { unresolved.push(draft.raw); return; }
+        items.push(draft.item);
+        if (draft.hadNorm) matched += 1; else unmatched += 1;
+    });
+    return { items, matched, unmatched, unresolved };
 }
 
 /** اضمن إن أكواد البنود الجديدة مبتتكررش مع الموجود (الاستيراد بيبدأ العد من 1 كل مرة) */

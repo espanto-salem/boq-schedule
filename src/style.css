@@ -1,4 +1,6 @@
 html, body, #root { margin: 0; min-height: 100%; }
+/* منع تكبير الخط التلقائي في متصفحات الموبايل (بيعمل سطور متراكبة في النصوص العربية الطويلة) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--ds-page); }
 
 /* ---- KPI cards ---- */
@@ -26,6 +28,7 @@ body { background: var(--ds-page); }
     margin-bottom: 10px;
 }
 .boq-gscroll { overflow-x: auto; overflow-y: hidden; }
+.boq-gzoom { font-size: 11.5px; color: var(--ds-ink-3); padding: 4px 6px; white-space: nowrap; }
 .boq-gscroll.is-day { padding-bottom: 6px; }
 .boq-ginner { min-width: 100%; }
 .boq-ghead {
@@ -572,7 +575,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 @media(max-width:700px){.boq-auth{grid-template-columns:1fr}}
 .boq-dayn{color:#5f6a80;font-size:11px}
 .boq-details>summary{cursor:pointer;font-weight:600;padding:10px 12px;background:#f3f5fa;border-radius:10px;margin:6px 0}
-.boq-sub{font-size:16px;margin:18px 0 6px;color:#1f2a44}
+.boq-sub{font-size:16px;margin:18px 0 6px;color:var(--ds-ink)}
 @media(max-width:700px){.boq-libtable,.boq-libtable tbody{display:block;width:100%;min-width:0}.boq-table-wrap{overflow:visible}.boq-libtable td{width:auto}}
 .boq-dayn{display:block;white-space:nowrap}
 .boq-ob{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#1f2a44 0%,#2d3b63 55%,#e36d42 160%)}
@@ -975,15 +978,15 @@ body { max-width: 100%; }
 .boq-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .boq-pick-label { font-size: 12.5px; color: var(--ds-ink-3); font-weight: 600; }
 .boq-pick-cur { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; font: inherit; font-size: 13.5px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ds-hairline); background: var(--ds-bg1); color: var(--ds-ink); cursor: pointer; min-height: 44px; }
-.boq-pick-cur b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boq-pick-cur b { font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .boq-pick-cur em { font-style: normal; margin-inline-start: auto; font-size: 12px; color: #2a6f62; white-space: nowrap; }
 .boq-pick-panel { border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-bg1); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .boq-pick-count { margin: 0; font-size: 11.5px; color: var(--ds-ink-3); }
 .boq-pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
-.boq-pick-opt { display: flex; flex-direction: column; gap: 2px; text-align: start; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--ds-ink); cursor: pointer; }
+.boq-pick-opt { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; text-align: start; font: inherit; font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--ds-ink); cursor: pointer; }
 .boq-pick-opt:hover { background: var(--ds-raised); }
 .boq-pick-opt.is-on { border-color: var(--ds-accent); background: var(--ds-raised); }
-.boq-pick-opt b { font-weight: 600; }
+.boq-pick-opt b { font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word; }
 .boq-pick-opt small { font-size: 11px; color: var(--ds-ink-3); }
 
 .boq-proplive { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--ds-hairline); background: var(--ds-raised); font-size: 13px; color: var(--ds-ink-2); }

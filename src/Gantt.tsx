@@ -41,6 +41,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const dayMode = zoom === 'day';
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     const [drag, setDrag] = useState<{ id: string; label: string } | null>(null);
+    const [scale, setScale] = useState(1);
     const dragRef = useRef<{ id: string; mode: 'move' | 'resize'; startX: number; pxPerDay: number; es0: number; dur0: number } | null>(null);
 
     const groups = TRADE_ORDER
@@ -159,6 +160,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const allTrades = groups.map((group) => group.trade as string);
     return <div className="boq-gantt">
         <div className="boq-gtools">
+            <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
+            <button type="button" className="boq-gtool" aria-label="تصغير الجانت" title="تصغير الجانت" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
+            <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
+            <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
@@ -168,7 +173,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
         </div>
         <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
-            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${total * (dayMode ? DAY_PX : 7)}px)` }}>
+            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${Math.round(total * (dayMode ? DAY_PX : 7) * scale)}px)` }}>
                 <div className="boq-ghead">
                     <div className="boq-glabel">البند</div>
                     {axis}

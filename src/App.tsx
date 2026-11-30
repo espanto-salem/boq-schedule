@@ -67,13 +67,14 @@ function withLinks(project: Project, itemId: string): Project {
     return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds } : item)) };
 }
 
-function normalize(project: Project | null, onClamp?: () => void): Project | null {
+function normalize(project: Project | null, onClamp?: (notes: string[]) => void): Project | null {
     if (!project || !Array.isArray(project.items)) return null;
-    let clamped = false;
-    const clampN = (raw: unknown, lo: number, hi: number, fb: number): number => {
+    const notes: string[] = [];
+    const clampN = (raw: unknown, lo: number, hi: number, fb: number, label = ''): number => {
         const orig = Number(raw) || fb;
         const n = Math.min(hi, Math.max(lo, orig));
-        if (n !== orig) clamped = true;
+        const said = raw === undefined || raw === null || raw === '' ? String(n) : String(raw);
+        if (n !== orig || String(n) !== said) notes.push(`${label || 'قيمة'}: «${said}» ← ${n}`);
         return n;
     };
     const out = {
@@ -106,16 +107,26 @@ function normalize(project: Project | null, onClamp?: () => void): Project | nul
         }).map((item) => ({
             ...item,
             code: item.code || '',
-            pin: clampN(item.pin, 0, 20000, 0),
-            manual: clampN(item.manual, 0, 3650, 0),
-            qty: clampN(item.qty, 0, 1e7, 0),
-            rate: clampN(item.rate, 0, 1e9, 0),
-            crew: clampN(item.crew, 1, 500, 1),
-            prod: clampN(item.prod, 0.0001, 1e6, 20),
-            preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0) })) : [],
+            pin: clampN(item.pin, 0, 20000, 0, `بداية مثبتة «${String(item.name || '').slice(0, 24)}»`),
+            manual: clampN(item.manual, 0, 3650, 0, `مدة يدوية «${String(item.name || '').slice(0, 24)}»`),
+            qty: clampN(item.qty, 0, 1e7, 0, `كمية «${String(item.name || '').slice(0, 24)}»`),
+            rate: clampN(item.rate, 0, 1e9, 0, `سعر «${String(item.name || '').slice(0, 24)}»`),
+            crew: clampN(item.crew, 1, 500, 1, `طقم «${String(item.name || '').slice(0, 24)}»`),
+            prod: clampN(item.prod, 0.0001, 1e6, 20, `إنتاجية «${String(item.name || '').slice(0, 24)}»`),
+            preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0, `تأخير علاقة «${String(item.name || '').slice(0, 24)}»`) })) : [],
         })),
     };
-    if (clamped && onClamp) onClamp();
+    // روابط سابقة مستحيلة (لبند مش موجود أو للبند نفسه) بتتشال — وبنقول ده صريح
+    const ids = new Set(out.items.map((item) => item.id));
+    out.items = out.items.map((item) => {
+        const kept = (item.preds || []).filter((q) => {
+            if (q.id === item.id) { notes.push(`رابط «${String(item.name || '').slice(0, 24)}» كان بيربط البند بنفسه فاتشال`); return false; }
+            if (!ids.has(q.id)) { notes.push(`رابط «${String(item.name || '').slice(0, 24)}» كان لبند مش موجود فاتشال`); return false; }
+            return true;
+        });
+        return kept.length === (item.preds || []).length ? item : { ...item, preds: kept };
+    });
+    if (notes.length && onClamp) onClamp(notes);
     return out;
 }
 
@@ -313,7 +324,6 @@ export function App() {
     const [divF, setDivF] = useState('');
     const [dtName, setDtName] = useLocalState('boq.dtname.v1', 0);
     const [itName, setItName] = useLocalState('boq.itname.v1', 0);
-    const [dbOffer, setDbOffer] = useState<{ name: string; unit: string; rate: number }[] | null>(null);
     const [schedQ, setSchedQ] = useState('');
     const [colsOpen, setColsOpen] = useState(false);
     const [itemCols, setItemCols] = useState<string[]>(() => { try { const raw = localStorage.getItem('boq-item-cols'); const v = raw ? JSON.parse(raw) : null; return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : DEFAULT_COLS; } catch (e) { return DEFAULT_COLS; } });
@@ -895,6 +905,7 @@ export function App() {
             const ctxNames = cur2.items.map((x) => x.name).join(' ');
             const aiLinks: [number, number, LinkType, number][] = [];
             let tried = 0;
+            let linksRejected = 0;
             for (const it of latest.items) {
                 const hit = byId.get(it.id);
                 if (!hit) continue;
@@ -906,8 +917,12 @@ export function App() {
                     if (curIt.preds.some((x) => x.id === p.id) || tried >= 400) continue;
                     tried += 1;
                     if (illogicalLink(predIt, curIt, ctxNames) || wouldCycle(cur2.items, p.id, it.id)) continue;
-                    const sp = strictStage(predIt.name); const ss = strictStage(curIt.name);
-                    if (sp != null && ss != null && sp > ss) continue;
+                    // ترتيب تنفيذي دايماً (guessStage بيرجع مرحلة لكل بند حتى لو الاسم ملقاش كلمة مفتاحية)
+                    const sp = guessStage(predIt.name, predIt.trade); const ss = guessStage(curIt.name, curIt.trade);
+                    if (sp > ss) { linksRejected += 1; continue; }
+                    // الصحي والكهرباء شغل متوازي: مفيش رابط بينهم
+                    const parallel = (x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing');
+                    if (parallel(predIt.trade, curIt.trade)) { linksRejected += 1; continue; }
                     const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag }]) } : x)) };
                     if (compute(trial).total <= Math.ceil(baseTotal * 1.02)) cur2 = trial;
                 }
@@ -919,7 +934,7 @@ export function App() {
             try {
                 const after = finalProj;
                 const beforeById = new Map(beforeAi.items.map((x) => [x.id, x] as [string, Item]));
-                let durChanged = 0, prodChanged = 0, linksAdded = 0;
+                let durChanged = 0, prodChanged = 0, linksAdded = 0, linksRemoved = 0;
                 const rows: { name: string; unit: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number }[] = [];
                 after.items.forEach((it) => {
                     const o = beforeById.get(it.id);
@@ -927,6 +942,8 @@ export function App() {
                     const d0 = durationOf(o), d1 = durationOf(it);
                     const oldPreds = new Set((o.preds || []).map((q) => q.id));
                     linksAdded += (it.preds || []).filter((q) => !oldPreds.has(q.id)).length;
+                    const newPreds = new Set((it.preds || []).map((q) => q.id));
+                    linksRemoved += (o.preds || []).filter((q) => !newPreds.has(q.id)).length;
                     const pc = o.prod !== it.prod || o.crew !== it.crew;
                     if (d0 !== d1) durChanged += 1;
                     if (pc) prodChanged += 1;
@@ -936,9 +953,9 @@ export function App() {
                 const failed = result.failedItems
                     ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
                     : '';
-                const summary = `الذكاء الاصطناعي راجع ${result.okItems} من ${targets.length} بند واقترح ${result.relations} علاقة.${failed}`;
+                const summary = `الذكاء الاصطناعي راجع ${result.okItems} بند من ${latest.items.length} بند (${targets.length} منهم كانوا محتاجين علاقات)، واقترح ${result.relations} علاقة، ودخل الجدول ${linksAdded} رابط جديد${linksRemoved ? ` بعد ما اتشال ${linksRemoved} رابط قديم` : ''}${linksRejected ? `، واتجاهل ${linksRejected} رابط مخالف لترتيب التنفيذ (بند لاحق قبل سابق أو ربط صحي بكهرباء)` : ''}.${failed}`;
                 setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged });
-                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} علاقة جديدة، و${durChanged} بند اتغيرت مدته و${prodChanged} بند اتغيرت إنتاجيته أو أطقمه. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
+                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي +${linksAdded - linksRemoved} بعد شيل ${linksRemoved})` : ''}، و${durChanged} بند اتغيرت مدته و${prodChanged} بند اتغيرت إنتاجيته أو أطقمه. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
         } catch (error) {
@@ -950,22 +967,27 @@ export function App() {
         }
     };
 
-    const runImport = (source: string = importText, lead: string = '', base?: Project) => {
+    const runImport = (source: string = importText, lead: string = '', base?: Project, fromPaste = true) => {
         const parsed = parseBOQ(source);
+        const leftOver = parsed.unresolved || [];
+        const leftNote = leftOver.length
+            ? ` ${leftOver.length} سطر مش بند واضح (ناقصه كمية أو وحدة) ما اتضافش ومش داخل في الجدول ولا التكلفة: ${leftOver.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}${leftOver.length > 3 ? ' وغيرهم' : ''}.`
+            : '';
         if (!parsed.items.length) {
-            setImportNote('مفيش بنود مقروءة. كل سطر فيه اسم البند والكمية على الأقل.');
+            setImportNote(`مفيش بنود مقروءة. كل سطر لازم يكون فيه اسم البند والكمية (والوحدة لو متاحة).${leftNote}`);
             return;
         }
         const baseProj = base || project;
         parsed.items = uniqueCodes(baseProj.items, applyLib(parsed.items, prodLibRef.current));
         parsed.items.forEach((it) => { if (it.rateSrc === 'file' && it.rate) it.fileRate = it.rate; });
         const priced = parsed.items.filter((it) => it.rate && it.rate > 0).map((it) => ({ name: it.name, unit: it.unit, rate: it.rate as number }));
-        if (priced.length) setDbOffer(priced);
+        let dbSeed = { added: 0, updated: 0, total: loadDb().length };
+        if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
         const next = autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) });
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
-        setImportText('');
+        setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setPriceOffer(rated < parsed.items.length);
         // مراجعة الاستيراد قسم بقسم: عدد البنود وإجمالي كل قسم، عشان يبان إن كل حاجة اتقرت
@@ -981,7 +1003,7 @@ export function App() {
             const parts = Array.from(m.entries()).map(([key, v]) => `${key} ${v.n}${v.sum > 0 ? ` بـ ${money(v.sum)}` : ''}`);
             return ` الملف اتقسم على ${m.size} أقسام زي ما هو: ${parts.join(' · ')}.`;
         })();
-        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».`);
+        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1031,17 +1053,29 @@ export function App() {
             const data = JSON.parse(await file.text()) as { format?: string; kind?: string; name?: string; project?: Project; projects?: { name: string; project: Project }[]; prodLib?: ProdEntry[]; profile?: typeof prof };
             if (data.format !== 'boq-schedule') throw new Error('الملف ده مش ملف مشروع من التطبيق.');
             const incoming = data.kind === 'library' && Array.isArray(data.projects) ? data.projects : data.project ? [{ name: data.name || file.name, project: data.project }] : [];
-            let fileClamped = false;
-            const entries = incoming.map((x) => ({ id: uid(), name: x.name || 'مشروع', project: normalize(x.project, () => { fileClamped = true; }) })).filter((x): x is { id: string; name: string; project: Project } => !!x.project);
+            const repairs: string[] = [];
+            const taken = new Set(libRef.current.list.map((entry) => entry.name));
+            const uniqueName = (base: string) => {
+                let name = base; let n = 2;
+                while (taken.has(name)) { name = `${base} (${n})`; n += 1; }
+                taken.add(name);
+                return name;
+            };
+            const entries = incoming.map((x) => ({ id: uid(), name: uniqueName(x.name || 'مشروع'), project: normalize(x.project, (notes) => { repairs.push(...notes); }) })).filter((x): x is { id: string; name: string; project: Project } => !!x.project);
             if (!entries.length) throw new Error('الملف مفيهوش مشاريع مقروءة.');
-            if (fileClamped) setToast('بعض القيم في الملف كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً. راجع الكميات والمدد.');
+            const linkRepairs = repairs.filter((row) => row.startsWith('رابط '));
+            const valueRepairs = repairs.filter((row) => !row.startsWith('رابط '));
+            if (repairs.length) setToast(`الملف كان فيه ${valueRepairs.length} قيمة مش سليمة اتصلحت${linkRepairs.length ? ` و${linkRepairs.length} رابط مش سليم اتجاهل` : ''}. راجعها في مشروع «${entries[0].name}».`);
             if (Array.isArray(data.prodLib) && data.prodLib.length) {
                 const have = new Set(prodLibRef.current.map((e) => e.id));
                 saveLib(prodLibRef.current.concat(data.prodLib.filter((e) => e && e.id && !have.has(e.id))));
             }
             setOpenId(null);
             commit({ current: entries[0].id, list: libRef.current.list.concat(entries) });
-            setFileMsg(`اتفتح ${entries.length} مشروع من الملف${data.prodLib && data.prodLib.length ? ' ومعاهم مكتبة الإنتاجية' : ''}.`);
+            const repNote = repairs.length
+                ? ` اتصلح ${valueRepairs.length} قيمة${linkRepairs.length ? ` واتجاهل ${linkRepairs.length} رابط مش سليم (لبند مش موجود أو للبند نفسه)` : ''}: ${repairs.slice(0, 5).join('، ')}${repairs.length > 5 ? `، وغيرهم ${repairs.length - 5}` : ''}. راجع القيم دي قبل ما تعتمد الجدول.`
+                : '';
+            setFileMsg(`اتفتح ${entries.length} مشروع من الملف${data.prodLib && data.prodLib.length ? ' ومعاهم مكتبة الإنتاجية' : ''}.${repNote}`);
         } catch (error) {
             setFileMsg(`مقدرتش أفتح الملف: ${String((error as Error).message || error)}`);
         }
@@ -1049,7 +1083,7 @@ export function App() {
 
     // استيراد ملف: لو المشروع الحالي فيه بنود منسألش ونضيف بصمت، بنسأل (والافتراضي مشروع جديد)
     const offerImport = (lines: string[], lead: string, fileName: string) => {
-        if (!project.items.length) { runImport(lines.join('\n'), lead); return; }
+        if (!project.items.length) { runImport(lines.join('\n'), lead, undefined, false); return; }
         setPendingImport({ lines, lead, fileName });
     };
     const chooseImport = (mode: 'new' | 'add' | 'replace') => {
@@ -1057,8 +1091,8 @@ export function App() {
         setPendingImport(null);
         if (!pend) return;
         const text = pend.lines.join('\n');
-        if (mode === 'add') { runImport(text, pend.lead); return; }
-        if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }); return; }
+        if (mode === 'add') { runImport(text, pend.lead, undefined, false); return; }
+        if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }, false); return; }
         const id = uid();
         const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays };
         const rawName = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 56);
@@ -1067,7 +1101,7 @@ export function App() {
         while (taken.has(name)) { name = `${rawName} (${n})`; n += 1; }
         commit({ current: id, list: libRef.current.list.concat([{ id, name, project: base }]) });
         setOpenId(null);
-        runImport(text, pend.lead, base);
+        runImport(text, pend.lead, base, false);
     };
     const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files && event.target.files[0];
@@ -1553,7 +1587,6 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
             {importNote ? <p className="boq-note">{importNote}</p> : null}
-            {dbOffer ? <div className="boq-note boq-dboffer" role="status"><span>الملف فيه {dbOffer.length} بند مسعّر. تضيف أسعاره لقاعدة بيانات الأسعار (محفوظة في المتصفح ده بس) عشان تتقترح في مشاريع تانية؟</span><button type="button" className="boq-btn is-primary" onClick={() => { const r = mergeIntoDb(loadDb(), dbOffer, todayISO()); saveDb(r.list); setDbOffer(null); setImportNote(`اتضاف ${r.added} بند جديد وتحدّث ${r.updated} في قاعدة الأسعار.`); }}>أضف للقاعدة</button><button type="button" className="boq-btn" onClick={() => setDbOffer(null)}>لا، شكراً</button></div> : null}
             {aiBusy && aiProg ? <div className="boq-prog"><div className="boq-prog-bar"><i style={{ width: `${Math.round((aiProg.done / aiProg.total) * 100)}%` }} /></div>
                 <span>الذكاء الاصطناعي بيقدّر الدفعة {Math.min(aiProg.done + 1, aiProg.total)} من {aiProg.total}. تقدير القواعد ظاهر قدامك لحد ما يخلص.</span>
                 <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
