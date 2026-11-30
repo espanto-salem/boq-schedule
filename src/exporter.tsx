@@ -439,21 +439,10 @@ export function PrintPages({ c, sections }: { c: Ctx; sections: SectionId[] }) {
 }
 
 export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: string) => void): Promise<{ filename: string; bytes: number; pages: number }> {
-    const { jsPDF } = await dynImport(() => import('jspdf'));
-    const pages = buildPages(c, sections);
-    if (!pages.length) throw new Error('no sections');
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
-    const sub = `${c.name} · ${fmtISO(new Date())}`;
-    for (let i = 0; i < pages.length; i += 1) {
-        progress(`بيطلّع صفحة ${i + 1} من ${pages.length}…`);
-        const canvas = await renderCanvas(<Page title={pages[i].title} sub={sub} n={i + 1} total={pages.length}>{pages[i].body}</Page>, PW, 1.6);
-        if (i > 0) pdf.addPage('a4', 'landscape');
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
-        canvas.width = 0; canvas.height = 0;
-    }
-    pdf.setProperties({ title: `${c.name} - جدول CPM` });
-    const blob = pdf.output('blob');
+    if (!sections.length) throw new Error('no sections');
+    const { exportPdfText } = await dynImport(() => import('./pdftext'));
+    const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c));
     const filename = `${safeName(c.name)} - جدول CPM.pdf`;
     save(blob, filename);
-    return { filename, bytes: blob.size, pages: pages.length };
+    return { filename, bytes: blob.size, pages };
 }

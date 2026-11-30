@@ -1,0 +1,195 @@
+// تصدير PDF بنص حقيقي (قابل للتحديد والبحث) بخط IBM Plex Sans Arabic، من غير صور.
+import { dateFor, TRADE_LABEL, TRADE_ORDER, type Computed } from './boq';
+import { costOf, itemPlanned, money } from './analysis';
+import type { Ctx, SectionId } from './exporter';
+import regularUrl from './fonts/plex-arabic-regular.ttf';
+import boldUrl from './fonts/plex-arabic-bold.ttf';
+
+const W = 297; const H = 210; const MX = 12; const TOP = 24; const BOT = 192;
+const INK = '#1f2a44'; const MUTE = '#5f6a80'; const RED = '#d62839'; const BLUE = '#5c76ad'; const LINE = '#d9dde6';
+
+export const dmy = (iso: string): string => { const p = iso.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso; };
+const iso = (d: Date) => `${d.getUTCFullYear()}-${`${d.getUTCMonth() + 1}`.padStart(2, '0')}-${`${d.getUTCDate()}`.padStart(2, '0')}`;
+
+async function b64(url: string): Promise<string> {
+    const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+
+type Pdf = any;
+const statusOf = (item: Computed, c: Ctx) => {
+    const planned = itemPlanned(item, c.an.statusIdx); const actual = item.progress || 0;
+    if (planned <= 0 && actual <= 0) return 'لسه';
+    if (planned - actual > 5) return `متأخر ${Math.round(planned - actual)}%`;
+    return actual - planned > 5 ? 'قدّام' : 'ماشي';
+};
+const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (ذكاء اصطناعي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+
+function fit(pdf: Pdf, text: string, w: number): string {
+    let t = `${text}`;
+    if (pdf.getTextWidth(t) <= w) return t;
+    while (t.length > 1 && pdf.getTextWidth(t + '…') > w) t = t.slice(0, -1);
+    return t + '…';
+}
+// الأقواس بتتلخبط في النص العربي المعكوس، فبنشيلها ونسيب المسافة (القراءة أوضح من قلب الأقواس)
+const mirror = (t: string) => (/[\u0600-\u06FF]/.test(t) ? t.replace(/\s*[()]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim() : t);
+const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left' | 'center' = 'right') => pdf.text(mirror(`${text}`), x, y, { align, lang: 'ar' });
+
+export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean): Promise<{ blob: Blob; pages: number }> {
+    const { jsPDF } = await import('jspdf');
+    const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
+    const pdf: Pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    pdf.addFileToVFS('plex-r.ttf', rb); pdf.addFont('plex-r.ttf', 'PlexAr', 'normal');
+    pdf.addFileToVFS('plex-b.ttf', bb); pdf.addFont('plex-b.ttf', 'PlexAr', 'bold');
+    const { project, schedule, an } = c;
+    const items = sortedItems;
+    const dOf = (n: number) => dmy(iso(dateFor(project.start, Math.max(0, Math.min(an.total - 1, n)), project.weekend)));
+    const sOf = (it: Computed) => dmy(iso(dateFor(project.start, it.es, project.weekend)));
+    const eOf = (it: Computed) => dmy(iso(dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend)));
+    const today = dmy(iso(new Date()));
+    const heads: string[] = [];
+    let first = true;
+    const newPage = (title: string) => {
+        if (!first) pdf.addPage('a4', 'landscape');
+        first = false; heads.push(title);
+        pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 16, 'F');
+        pdf.setTextColor(255, 255, 255); pdf.setFont('PlexAr', 'bold'); pdf.setFontSize(14); T(pdf, title, W - MX, 10.5);
+        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9); T(pdf, `${c.name} · ${today}`, MX, 10.5, 'left');
+        pdf.setTextColor(31, 42, 68);
+    };
+    const font = (bold: boolean, size: number, color = INK) => { pdf.setFont('PlexAr', bold ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(color); };
+    const stats = (list: [string, string | number, boolean?][], y: number) => {
+        const n = list.length; const cols = Math.min(n, 5); const gap = 4; const bw = (W - 2 * MX - gap * (cols - 1)) / cols; let yy = y;
+        list.forEach(([label, value, red], i) => {
+            const col = i % cols; const row = Math.floor(i / cols); const x = W - MX - col * (bw + gap); yy = y + row * 24;
+            pdf.setDrawColor(LINE); pdf.setFillColor(247, 245, 240); pdf.roundedRect(x - bw, yy, bw, 20, 2, 2, 'FD');
+            font(false, 9, MUTE); T(pdf, label, x - 3, yy + 7); font(true, 14, red ? RED : INK); T(pdf, `${value}`, x - 3, yy + 16);
+        });
+        return y + Math.ceil(n / cols) * 24;
+    };
+    const table = (cols: { h: string; w: number; al?: 'right' | 'center' }[], rows: (string | number)[][], y0: number, crit?: (i: number) => boolean, est?: (i: number) => boolean) => {
+        const tw = W - 2 * MX; const sum = cols.reduce((a, b) => a + b.w, 0); const rh = 7.4;
+        const xs: number[] = []; let acc = W - MX; cols.forEach((cl) => { const cw = (cl.w / sum) * tw; xs.push(acc); acc -= cw; });
+        const cw = (i: number) => (cols[i].w / sum) * tw;
+        pdf.setFillColor(31, 42, 68); pdf.rect(MX, y0, tw, rh, 'F'); font(true, 9, '#ffffff');
+        cols.forEach((cl, i) => (cl.al === 'center' ? T(pdf, cl.h, xs[i] - cw(i) / 2, y0 + 5, 'center') : T(pdf, cl.h, xs[i] - 2, y0 + 5)));
+        rows.forEach((row, r) => {
+            const y = y0 + rh * (r + 1);
+            if (crit && crit(r)) { pdf.setFillColor(251, 227, 229); pdf.rect(MX, y, tw, rh, 'F'); } else if (est && est(r)) { pdf.setFillColor(255, 243, 196); pdf.rect(MX, y, tw, rh, 'F'); } else if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, y, tw, rh, 'F'); }
+            font(false, 9, INK);
+            row.forEach((cell, i) => { const t = fit(pdf, `${cell}`, cw(i) - 3); if (cols[i].al === 'center') T(pdf, t, xs[i] - cw(i) / 2, y + 5, 'center'); else T(pdf, t, xs[i] - 2, y + 5); });
+            pdf.setDrawColor(LINE); pdf.line(MX, y + rh, W - MX, y + rh);
+        });
+        return y0 + rh * (rows.length + 1);
+    };
+    const chunk = <X,>(l: X[], n: number): X[][] => { const o: X[][] = []; for (let i = 0; i < l.length; i += n) o.push(l.slice(i, i + n)); return o.length ? o : [[]]; };
+    const note = (text: string, y: number, color = MUTE) => { font(false, 9, color); T(pdf, text, W - MX, y); };
+    const bars = (values: number[], y0: number, h: number, color: string, label: string, line?: number[], ticks?: string[]) => {
+        const x0 = MX + 14; const x1 = W - MX; const w = x1 - x0; const max = Math.max(1, ...values, ...(line || [0]));
+        font(true, 10, INK); T(pdf, label, W - MX, y0 - 2);
+        pdf.setDrawColor(LINE); pdf.line(x0, y0 + h, x1, y0 + h); pdf.line(x0, y0, x0, y0 + h);
+        font(false, 8, MUTE); T(pdf, money(max), x0 - 1, y0 + 2, 'right'); T(pdf, '0', x0 - 1, y0 + h, 'right');
+        const bw = w / values.length; pdf.setFillColor(color);
+        values.forEach((v, i) => { const bh = (v / max) * h; pdf.rect(x0 + i * bw + 0.2, y0 + h - bh, Math.max(0.4, bw - 0.4), bh, 'F'); });
+        if (ticks) { font(false, 8, MUTE); ticks.forEach((t, k) => T(pdf, t, x0 + (w * k) / Math.max(1, ticks.length - 1), y0 + h + 5, 'center')); }
+        if (line) { pdf.setDrawColor(RED); pdf.setLineWidth(0.5); line.forEach((v, i) => { if (i) pdf.line(x0 + (i - 0.5) * bw, y0 + h - (line[i - 1] / max) * h, x0 + (i + 0.5) * bw, y0 + h - (v / max) * h); }); pdf.setLineWidth(0.2); }
+    };
+
+    if (sections.includes('summary')) {
+        progress('بيكتب ملخص المشروع…');
+        newPage('ملخص المشروع');
+        const crit = items.filter((it) => it.critical);
+        let y = stats([
+            ['مدة المشروع', `${schedule.total} يوم عمل`, true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
+            ['ذروة العمالة', `${an.peakWorkers} عامل`], ['إجمالي التكلفة', an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'], [`المخطط لحد ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
+        ], TOP);
+        if (hasEst) { note('بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
+        font(true, 11); T(pdf, 'أهم بنود المسار الحرج', W - MX, y + 6);
+        table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 44 }, { h: 'المدة', w: 8, al: 'center' }, { h: 'البداية', w: 14, al: 'center' }, { h: 'النهاية', w: 14, al: 'center' }], crit.slice(0, 8).map((it) => [it.code, it.name, it.dur, sOf(it), eOf(it)]), y + 9);
+    }
+    if (sections.includes('table')) {
+        const parts = chunk(items, 19);
+        parts.forEach((part, i) => {
+            progress('بيكتب الجدول الزمني…'); newPage(`الجدول الزمني التفصيلي (${i + 1}/${parts.length})`);
+            table([{ h: 'الرمز', w: 7 }, { h: 'البند', w: 30 }, { h: 'الوحدة', w: 6 }, { h: 'الكمية', w: 8, al: 'center' }, { h: 'المدة', w: 6, al: 'center' }, { h: 'البداية', w: 11, al: 'center' }, { h: 'النهاية', w: 11, al: 'center' }, ...['ES', 'EF', 'LS', 'LF', 'TF', 'FF'].map((h) => ({ h, w: 5, al: 'center' as const }))],
+                part.map((it) => [it.code, it.name, it.unit, it.qty, it.dur, sOf(it), eOf(it), it.es, it.ef, it.ls, it.lf, it.tf, it.ff]), TOP, (k) => !!part[k].critical);
+        });
+    }
+    if (sections.includes('gantt')) {
+        const byTrade = TRADE_ORDER.flatMap((t) => items.filter((it) => it.trade === t));
+        const parts = chunk(byTrade, 16);
+        parts.forEach((part, i) => {
+            progress('بيرسم جانت…'); newPage(`مخطط جانت (${i + 1}/${parts.length})`);
+            const lw = 80; const gx0 = MX; const gx1 = W - MX - lw; const gw = gx1 - gx0; const rh = 8.2; const total = Math.max(1, an.total);
+            font(false, 8, MUTE);
+            for (let k = 0; k <= 4; k += 1) { const x = gx1 - (gw * k) / 4; pdf.setDrawColor(LINE); pdf.line(x, TOP + 4, x, TOP + 4 + rh * part.length + 2); T(pdf, dOf(Math.round(((total - 1) * k) / 4)), x, TOP + 2, 'center'); }
+            part.forEach((it, r) => {
+                const y = TOP + 6 + r * rh;
+                font(false, 9, INK); T(pdf, fit(pdf, `${it.code} · ${it.name}`, lw - 3), W - MX, y + 5);
+                const bx = gx0 + (it.es / total) * gw; const bw = Math.max(0.8, (Math.max(1, it.ef - it.es) / total) * gw);
+                const left = gx1 - (bx - gx0) - bw; // RTL: الأقدم عند اليمين
+                pdf.setFillColor(it.critical ? RED : BLUE); pdf.roundedRect(gx0 + (gx1 - gx0) - (bx - gx0) - bw, y + 1, bw, rh - 3, 1, 1, 'F');
+                void left;
+            });
+            note('الأحمر: مسار حرج · الأزرق: بند عادي · الزمن من اليمين لليسار', BOT + 6);
+        });
+    }
+    if (sections.includes('critical')) {
+        const crit = items.filter((it) => it.critical); const parts = chunk(crit, 19);
+        parts.forEach((part, i) => { progress('بيكتب المسار الحرج…'); newPage(`المسار الحرج (${i + 1}/${parts.length})`); table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 44 }, { h: 'المدة', w: 8, al: 'center' }, { h: 'البداية', w: 14, al: 'center' }, { h: 'النهاية', w: 14, al: 'center' }], part.map((it) => [it.code, it.name, it.dur, sOf(it), eOf(it)]), TOP, () => true); });
+    }
+    const bucket = Math.max(1, Math.ceil(an.total / 70));
+    const bk = (v: number[]) => { const o: number[] = []; for (let i = 0; i < v.length; i += bucket) o.push(Math.max(...v.slice(i, i + bucket))); return o; };
+    if (sections.includes('resources')) {
+        progress('بيرسم العمالة…'); newPage('العمالة والمعدات');
+        let y = stats([['ذروة العمالة', `${an.peakWorkers} عامل`], ['يوم الذروة', dOf(an.peakDay)], ['إجمالي عامل/يوم', money(an.manDays)], ['ذروة المعدات', an.peakEquip]], TOP);
+        const rt = [0, 1, 2, 3, 4].map((k) => dOf(Math.round(((bk(an.workers).length - 1) * k) / 4) * bucket));
+        bars(bk(an.workers), y + 8, an.peakEquip > 0 ? 50 : 100, BLUE, 'العمالة', undefined, rt);
+        if (an.peakEquip > 0) bars(bk(an.equip), y + 76, 50, '#e36d42', 'المعدات', undefined, rt);
+    }
+    if (sections.includes('scurve')) {
+        progress('بيرسم منحنى S…'); newPage('منحنى S');
+        const y = stats([[`المخطط لحد ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['SPI', an.plannedNow > 0 ? an.spi.toFixed(2) : '-'], ['بنود متأخرة', an.late]], TOP);
+        const x0 = MX + 14; const w = W - MX - x0; const h = 100; const y0 = y + 8; const n = an.cum.length;
+        pdf.setDrawColor(LINE); pdf.line(x0, y0 + h, x0 + w, y0 + h); pdf.line(x0, y0, x0, y0 + h);
+        font(false, 8, MUTE); T(pdf, '100%', x0 - 1, y0 + 2); T(pdf, '0%', x0 - 1, y0 + h);
+        [0, 1, 2, 3, 4].forEach((k) => { const idx = Math.round(((n - 1) * k) / 4); T(pdf, dOf(idx), x0 + (w * k) / 4, y0 + h + 5, 'center'); });
+        pdf.setDrawColor(BLUE); pdf.setLineWidth(0.7);
+        for (let i = 1; i < n; i += Math.max(1, Math.floor(n / 150))) { const j = Math.max(0, i - Math.max(1, Math.floor(n / 150))); pdf.line(x0 + (w * j) / (n - 1), y0 + h - (an.cum[j] / 100) * h, x0 + (w * i) / (n - 1), y0 + h - (an.cum[i] / 100) * h); }
+        pdf.setLineWidth(0.2);
+        note('الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.', BOT + 6);
+    }
+    if (sections.includes('prices')) {
+        const parts = chunk(items, 19);
+        parts.forEach((part, i) => {
+            progress('بيكتب الأسعار…'); newPage(`الأسعار وتكلفة البنود (${i + 1}/${parts.length})`);
+            const yEnd = table([{ h: 'الرمز', w: 7 }, { h: 'البند', w: 34 }, { h: 'الوحدة', w: 7 }, { h: 'الكمية', w: 9, al: 'center' }, { h: 'سعر الوحدة (ج.م)', w: 13, al: 'center' }, { h: 'الإجمالي (ج.م)', w: 13, al: 'center' }, { h: 'مصدر السعر', w: 16 }],
+                part.map((it) => [it.code, it.name, it.unit, it.qty, it.rate ? money(it.rate) : '-', it.rate ? money(costOf(it)) : '-', srcLabel(it)]), TOP, undefined, (k) => part[k].rateSrc === 'ai');
+            if (i === parts.length - 1) { font(true, 11); T(pdf, `إجمالي التكلفة: ${money(an.totalCost)} ج.م`, W - MX, yEnd + 8); if (hasEst) note('الصفوف الصفراء أسعار تقديرية بالذكاء الاصطناعي لسوق مصر وتحتاج مراجعة.', yEnd + 14, RED); }
+        });
+    }
+    if (sections.includes('cashflow')) {
+        progress('بيكتب التدفق النقدي…'); newPage('التدفق النقدي الشهري');
+        if (an.totalCost > 0) {
+            const y = stats([['إجمالي التكلفة', `${money(an.totalCost)} ج.م`], ['متوسط الصرف الشهري', money(an.totalCost / Math.max(1, an.months.length))], ['أعلى شهر', money(Math.max(...an.months.map((r) => r.cost)))]], TOP);
+            bars(an.months.map((r) => r.cost), y + 8, 100, '#73a89a', 'التدفق (الأحمر: التراكمي)', an.months.map((r) => r.cum), an.months.length > 1 ? [an.months[0].label, an.months[an.months.length - 1].label] : [an.months[0].label]);
+            const parts = chunk(an.months, 14);
+            parts.forEach((part, i) => { newPage(`جدول التدفق النقدي (${i + 1}/${parts.length})`); table([{ h: 'الشهر', w: 12 }, { h: 'صرف الشهر (ج.م)', w: 14, al: 'center' }, { h: 'التراكمي (ج.م)', w: 14, al: 'center' }, { h: 'نسبة التراكمي', w: 10, al: 'center' }], part.map((r) => [r.label, money(r.cost), money(r.cum), `${Math.round((r.cum / an.totalCost) * 100)}%`]), TOP); });
+        } else note('مفيش أسعار في المشروع، فالتدفق النقدي مش متاح.', TOP + 6, RED);
+    }
+    if (sections.includes('progress')) {
+        const parts = chunk(items, 17);
+        parts.forEach((part, i) => {
+            progress('بيكتب المتابعة…'); newPage(`المتابعة: الفعلي مقابل المخطط (${i + 1}/${parts.length})`);
+            let y = TOP; if (i === 0) y = stats([['تاريخ المتابعة', dmy(an.statusDate)], ['المخطط', `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['بنود متأخرة', an.late]], TOP) + 2;
+            table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 40 }, { h: 'المخطط %', w: 10, al: 'center' }, { h: 'الفعلي %', w: 10, al: 'center' }, { h: 'الحالة', w: 12 }], part.map((it) => [it.code, it.name, Math.round(itemPlanned(it, an.statusIdx)), it.progress || 0, statusOf(it, c)]), y, (k) => statusOf(part[k], c).startsWith('متأخر'));
+        });
+    }
+    // ترقيم الصفحات
+    const total = pdf.getNumberOfPages();
+    for (let p = 1; p <= total; p += 1) { pdf.setPage(p); font(false, 8, MUTE); T(pdf, 'جدول CPM من المقايسة', W - MX, H - 6); T(pdf, `${p} / ${total}`, MX, H - 6, 'left'); }
+    pdf.setProperties({ title: `${c.name} - جدول CPM`, subject: 'جدول CPM', creator: 'من المقايسة لجدول زمني CPM' });
+    void BOT; void TRADE_LABEL;
+    return { blob: pdf.output('blob'), pages: total };
+}
