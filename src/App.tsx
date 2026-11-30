@@ -1029,13 +1029,25 @@ export function App() {
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
     const nav: { id: string; label: string; icon: string }[] = [
-        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
-        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
+        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
+        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
     ];
+    const [sortRaw, setSortRaw] = useLocalState('boq.sortmode.v1', 'boq');
+    const sortMode: 'boq' | 'finish' = sortRaw === 'finish' ? 'finish' : 'boq';
+    const orderIdx = new Map<string, number>();
+    project.items.forEach((it, i) => orderIdx.set(it.id, i));
+    const sortItems = <T extends { id: string; ef: number }>(list: T[]): T[] => list.slice().sort((a, b) => sortMode === 'finish'
+        ? (a.ef - b.ef || (orderIdx.get(a.id) ?? 0) - (orderIdx.get(b.id) ?? 0))
+        : (orderIdx.get(a.id) ?? 0) - (orderIdx.get(b.id) ?? 0));
+    const sortToggle = <div className="boq-sorttog" role="group" aria-label="ترتيب الجدول">
+        <span>الترتيب:</span>
+        <button type="button" className={sortMode === 'boq' ? 'is-on' : ''} aria-pressed={sortMode === 'boq'} onClick={() => setSortRaw('boq')}>ترتيب المقايسة</button>
+        <button type="button" className={sortMode === 'finish' ? 'is-on' : ''} aria-pressed={sortMode === 'finish'} onClick={() => setSortRaw('finish')}>تاريخ النهاية</button>
+    </div>;
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     const steps: { id: string; label: string; n: number }[] = [
-        { id: 'items', label: 'البنود', n: 1 }, { id: 'prod', label: 'الإنتاجية', n: 2 }, { id: 'schedule', label: 'الجدول', n: 3 },
-        { id: 'cost', label: 'التكلفة', n: 4 }, { id: 'progress', label: 'المتابعة', n: 5 },
+        { id: 'items', label: 'البنود', n: 1 }, { id: 'schedule', label: 'الجدول', n: 2 },
+        { id: 'cost', label: 'التكلفة', n: 3 }, { id: 'progress', label: 'المتابعة', n: 4 }, { id: 'prod', label: 'الإنتاجية', n: 5 },
     ];
     const stepIdx = steps.findIndex((s) => s.id === page);
     const nextStep = stepIdx >= 0 ? steps[stepIdx + 1] : undefined;
@@ -1495,6 +1507,7 @@ export function App() {
                 <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />
                 <button type="button" className={`boq-gtool${colsOpen ? ' is-on' : ''}`} aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)}>الأعمدة</button>
             </div>
+            {sortToggle}
             {colsOpen && <div className="boq-colpick" role="group" aria-label="اختار الأعمدة">
                 {ITEM_COLS.map((col) => <label key={col.key} className="boq-colopt"><input type="checkbox" checked={itemCols.includes(col.key)} onChange={() => setCols(itemCols.includes(col.key) ? itemCols.filter((x) => x !== col.key) : itemCols.concat([col.key]))} /><span>{col.label}</span></label>)}
                 <button type="button" className="boq-linkbtn" onClick={() => setCols(DEFAULT_COLS)}>الأعمدة الأساسية بس</button>
@@ -1504,7 +1517,7 @@ export function App() {
                     <span className="boq-icell is-name">البند</span>
                     {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{col.label}</span>)}
                 </div>
-                {schedule.items.slice().sort((a, b) => a.stage - b.stage || a.es - b.es).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
+                {sortItems(schedule.items).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
                     <div
                         role="row"
                         tabIndex={0}
@@ -1548,12 +1561,14 @@ export function App() {
         <Group label="الجدول التفصيلي" heading>
             <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.items.length} بند)</summary>
             <input className="boq-input" value={schedQ} onChange={(event) => setSchedQ(event.target.value)} placeholder="ابحث في الجدول بالاسم أو الكود…" aria-label="ابحث في الجدول التفصيلي" />
+            {sortToggle}
             <div className="boq-table">
                 <div className="boq-tr boq-th">
-                    <span>البند</span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
+                    <span className="boq-seq">م</span><span className="is-name">البند</span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
-                    <span data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
+                {sortItems(schedule.items).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                    <span className="boq-seq">{rowNo + 1}</span>
+                    <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
                     <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
                     <span data-label="أبكر نهاية EF">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
@@ -1563,6 +1578,7 @@ export function App() {
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
             </div>
+            {(() => { const q = schedQ.trim(); const n = schedule.items.filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {schedule.items.length}{q ? ' (بعد البحث)' : ''}.</p>; })()}
             </details>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>

@@ -1,0 +1,30 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=Number(process.env.W||980),H=Number(process.env.H||800),T=process.env.TAG||'y';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+p.on('pageerror',e=>console.log('ERR',e.message.slice(0,100)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(2500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1300)};
+await nav('البنود');
+const inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/file-0e2ac117.xlsx');await sleep(4500);
+if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(5000);}
+// long project name
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(b=>/خيارات المشروع/.test(b.textContent));b&&b.click()});await sleep(1200);
+const renamed=await p.evaluate(()=>{const ins=[...document.querySelectorAll('input[type=text]')].filter(i=>i.offsetParent);const n=ins.find(i=>/اسم المشروع|اسم/.test(i.getAttribute('aria-label')||''))||ins[0];if(!n)return 'noinput';
+ const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(n,'BOQ REV 03 - مبنى إداري متكامل الدور الأرضي والأول (مسعره) نسخة نهائية 2026');n.dispatchEvent(new Event('input',{bubbles:true}));n.blur();return n.value.slice(0,30)});
+console.log('RENAMED',renamed);await sleep(1500);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(b=>/خيارات المشروع/.test(b.textContent));b&&b.click()});await sleep(800);
+const probe=async(tag)=>{const r=await p.evaluate(()=>{const d=document.documentElement;const vw=window.innerWidth;
+ const wide=[...document.querySelectorAll('body *')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.right>vw+2||b.left<-2)}).slice(0,10).map(e=>({c:(e.className||'').toString().slice(0,34),t:(e.textContent||'').trim().slice(0,14),w:Math.round(e.getBoundingClientRect().width),l:Math.round(e.getBoundingClientRect().left),r:Math.round(e.getBoundingClientRect().right)}));
+ return {vw,sw:d.scrollWidth,over:d.scrollWidth>vw+1,wide}});console.log(tag,JSON.stringify(r));};
+await probe('items-longname');
+await p.screenshot({path:`/downloads/${T}-items.png`});
+await nav('الجدول');await sleep(1200);await probe('gantt');await p.screenshot({path:`/downloads/${T}-gantt.png`});
+console.log('done');await b.close();
