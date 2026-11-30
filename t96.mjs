@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=Number(process.env.W||390),H=Number(process.env.H||800),T=process.env.TAG||'m';
+const FILE='/downloads/file-0e2ac117.xlsx';
+let pass=0,fail=0;const ok=(n,c,x='')=>{c?(pass++,console.log('PASS',n,x)):(fail++,console.log('FAIL',n,x))};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:W<600,hasTouch:W<600});
+p.on('pageerror',e=>console.log('ERR',e.message.slice(0,100)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(2500);
+const txt=()=>p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1200)};
+const kpi=async()=>{const t=await txt();return {cost:(t.match(/إجمالي التكلفة\s*([\d,]+)/)||[])[1],items:(t.match(/من (\d+) بند/)||[])[1]}};
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+await nav('البنود');
+await p.evaluate(()=>{const t=document.querySelector('textarea');const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;set.call(t,'حفر أساسات\t300\tم3\nخرسانة عادية\t30\tم3\nخرسانة مسلحة قواعد\t60\tم3');t.dispatchEvent(new Event('input',{bubbles:true}))});await sleep(300);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(b=>/استورد المقايسة/.test(b.textContent)).click()});await sleep(8000);
+await nav('الجدول');await sleep(1500);
+await p.evaluate(()=>{const x=document.querySelectorAll('.boq-glabel.is-item')[1];x.click()});await sleep(1000);
+// remove all links of this item
+for(let i=0;i<6;i++){await p.evaluate(()=>{const x=document.querySelector('.boq-lpdel');x&&x.click()});await sleep(250);}
+const c0=await p.evaluate(()=>[...document.querySelectorAll('.boq-lpcol h4')].map(h=>h.textContent).join('|'));console.log(c0);
+await p.evaluate(()=>{[...document.querySelectorAll('.boq-lp .boq-btn')].find(b=>/الذكاء الاصطناعي/.test(b.textContent)).click()});await sleep(25000);
+const c1=await p.evaluate(()=>[...document.querySelectorAll('.boq-lpcol h4')].map(h=>h.textContent).join('|'));console.log(c1);
+const note=await p.evaluate(()=>(document.querySelector('.boq-lp .boq-export-msg')||{}).textContent);console.log(note);
+ok('AI/fallback suggests links for obvious chain',c0!==c1&&/اتضاف/.test(note||''));
+console.log('pass',pass,'fail',fail);await b.close();

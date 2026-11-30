@@ -12,7 +12,7 @@ import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type 
 import { isChunkError, newerVersionLive } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade,
-    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes,
+    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
@@ -85,7 +85,19 @@ function normalize(project: Project | null, onClamp?: () => void): Project | nul
         curing: project.curing === undefined || project.curing === null ? undefined : clampN(project.curing, 0, 365, 0),
         cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0) } : project.cash,
         delays: Array.isArray(project.delays) ? project.delays.map((d) => ({ ...d, days: clampN(d.days, 0, 3650, 0) })) : project.delays,
-        items: project.items.map((item) => ({
+        items: project.items.map((raw) => {
+            // ملفات قديمة من غير أطقم/إنتاجية: ما نملاش بقيم افتراضية تنفّخ المدد
+            const item: Item = { ...raw };
+            const legacy = raw as unknown as Record<string, unknown>;
+            if (!(Number(item.prod) > 0) || !(Number(item.crew) > 0)) {
+                const stored = Number(legacy.dur ?? legacy.days ?? legacy.duration);
+                const norm = normFor(String(item.name || ""));
+                if (!(item.manual > 0) && Number.isFinite(stored) && stored > 0) item.manual = Math.round(stored);
+                else if (norm) { item.prod = Number(item.prod) > 0 ? item.prod : norm.prod; item.crew = Number(item.crew) > 0 ? item.crew : norm.crew; }
+                else if (!(item.manual > 0) && Number(item.qty) > 0) { item.crew = Number(item.crew) > 0 ? item.crew : 1; item.prod = Math.max(Number(item.qty) / 10, 0.0001); }
+            }
+            return item;
+        }).map((item) => ({
             ...item,
             code: item.code || '',
             pin: clampN(item.pin, 0, 20000, 0),
@@ -687,14 +699,19 @@ export function App() {
     // يضيف رابط pred -> succ ويرجع المشروع الجديد أو سبب الرفض
     const addLinks = (pairs: [string, string][], type: LinkType, lag: number) => {
         let items = projectRef.current.items;
-        let added = 0; let skipped = 0;
+        let added = 0; let skipped = 0; let flipped = 0;
         pairs.forEach(([from, to]) => {
-            if (from === to || reaches(items, from, to)) { skipped += 1; return; }
-            items = items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from).concat([{ id: from, type, lag }]) } : it));
+            if (from === to) { skipped += 1; return; }
+            let a = from; let b = to;
+            if (reaches(items, a, b)) {
+                if (reaches(items, b, a)) { skipped += 1; return; }
+                a = to; b = from; flipped += 1;
+            }
+            items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag }]) } : it));
             added += 1;
         });
         if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); }
-        setLkMsg(added ? `اتعمل ${added} رابط${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
+        setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     const orderedSel = () => schedule.items.filter((it) => sel.includes(it.id)).sort((x, y) => x.es - y.es || x.stage - y.stage).map((it) => it.id);
@@ -879,12 +896,13 @@ export function App() {
         const baseProj = base || project;
         parsed.items = uniqueCodes(baseProj.items, applyLib(parsed.items, prodLibRef.current));
         const next = autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) });
+        const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
         setImportText('');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setPriceOffer(rated < parsed.items.length);
-        void runAi(parsed.items.map((item) => item.id), `${lead}اتضافت ${parsed.items.length} بند. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
+        void runAi(parsed.items.map((item) => item.id), `${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -964,7 +982,10 @@ export function App() {
         if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }); return; }
         const id = uid();
         const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays };
-        const name = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 60);
+        const rawName = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 56);
+        const taken = new Set(libRef.current.list.map((entry) => entry.name));
+        let name = rawName; let n = 2;
+        while (taken.has(name)) { name = `${rawName} (${n})`; n += 1; }
         commit({ current: id, list: libRef.current.list.concat([{ id, name, project: base }]) });
         setOpenId(null);
         runImport(text, pend.lead, base);
@@ -979,7 +1000,7 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
-            if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
+            if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `, file.name);
         } catch (error) {
             setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');

@@ -118,6 +118,19 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         let cur = items; let n = 0;
         okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
         okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
+        if (!n) {
+            // لو الذكاء الاصطناعي ما اقترحش حاجة صالحة: القواعد، وبعدها أقرب جار قبل وبعد في ترتيب المقايسة
+            const rs = ruleSuggest();
+            let pp = rs.p; let ss = rs.s;
+            if (!pp.length && !ss.length) {
+                const at = items.findIndex((x) => x.id === item.id);
+                if (at > 0) pp = [items[at - 1].id];
+                if (at >= 0 && at < items.length - 1) ss = [items[at + 1].id];
+            }
+            pp.forEach((id) => { if (allowed(cur, id, item.id) && !(byId.get(item.id) as Item).preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
+            ss.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
+            if (n) by = 'القواعد (ترتيب البنود في المقايسة)';
+        }
         if (n) setItems(cur);
         setAiNote(n ? `اتضاف ${n} رابط باقتراح ${by}. مفيش حلقات مقفولة، ولو مش عاجبك الرابط امسحه بالعلامة ×.` : `مفيش روابط جديدة مناسبة اتلقت (${by}).`);
         setAiBusy(false);
