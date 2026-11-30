@@ -796,10 +796,11 @@ export function App() {
             });
             const finalProj = enforceLogic(linkOrphans({ ...latest, whatIf: null, items: applyLib(merged.map((it) => {
                 if (!byId.has(it.id)) return it;
-                const s1 = saneProd(it).item;
-                // التقارب مع القواعد الهندسية: لو الذكاء الاصطناعي طلّع مدة أكتر من 1.5 مرة من تقدير القواعد، نرجع لإنتاجية وأطقم القواعد للبند ده
+                // مرجع واحد للمدد: إنتاجية وأطقم القواعد الهندسية (بنفس مقياس الأطقم) في المسارين، والذكاء الاصطناعي بيدّي العلاقات والمرحلة بس
                 const o = beforeAi.items.find((x) => x.id === it.id);
-                return o && durationOf(s1) > durationOf(o) * 1.5 ? { ...s1, prod: o.prod, crew: o.crew } : s1;
+                if (!o || it.prodSrc) return saneProd(it).item;
+                const ref = saneProd(o).item;
+                return { ...it, prod: ref.prod, crew: ref.crew };
             }), prodLibRef.current) })).project;
             update(finalProj);
             try {

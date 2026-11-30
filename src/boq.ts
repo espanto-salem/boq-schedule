@@ -85,6 +85,7 @@ export const NORMS: Norm[] = [
     { id: 'n14', trade: 'civil', name: 'غرف محابس وتفتيش', unit: 'عدد', prod: 1, crew: 3 },
     { id: 'n15', trade: 'civil', name: 'تركيب الهيكل المعدني', unit: 'طن', prod: 4, crew: 4 },
     { id: 'n16', trade: 'civil', name: 'تغطية السقف صاج', unit: 'م2', prod: 200, crew: 3 },
+    { id: 'n25', trade: 'electrical', name: 'تركيب مصاعد', unit: 'عدد', prod: 0.03, crew: 2 },
     { id: 'n24', trade: 'civil', name: 'تغطية ساندوتش بانل وكلادينج', unit: 'م2', prod: 150, crew: 2 },
     { id: 'n17', trade: 'civil', name: 'أرضية خرسانية', unit: 'م3', prod: 40, crew: 2 },
     { id: 'n18', trade: 'civil', name: 'ردم الخنادق', unit: 'م3', prod: 100, crew: 2 },
@@ -135,7 +136,11 @@ export function guessStage(name: string, trade: Trade): number {
 
 export function guessTrade(name: string): Trade | null {
     const text = name || '';
-    if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة/.test(text)) return 'electrical';
+    if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة|مصاعد|أسانسير/.test(text)) return 'electrical';
+    // التشطيبات معمارية حتى لو الاسم فيه كلمة مدنية زي «أسقف»
+    if (/جبس|معلق|دهان|معجون|بلاط(?!ات)|سيراميك|رخام|جرانيت|بورسلين|أرضيات|ارضيات|باركيه|نجارة|أبواب|ابواب|ألومنيوم|الومنيوم|شبابيك|زجاج/.test(text) && !/صحي|صرف|مواسير|تغذية/.test(text)) return 'arch';
+    // الاختبارات والتسليم العامة تتبع الأعمال المدنية إلا لو الاسم يحدد تخصص
+    if (/اختبار|تسليم|استلام|تشغيل/.test(text) && !/صحي|صرف|مواسير|تغذية|كهرب|حريق|تكييف/.test(text)) return 'civil';
     if (/عزل|مباني|طوب|محارة|بياض/.test(text) && !/صحي|صرف|تغذية|سباكة/.test(text)) return /عزل|مباني|طوب/.test(text) ? 'civil' : 'arch';
     for (const entry of TRADE_WORDS) {
         for (const word of entry.words) {
@@ -696,6 +701,7 @@ export function rulesEstimate(project: Project): Project {
         return {
             ...item,
             trade,
+            code: /^(مد|مع|صح|كه)-\d+$/.test(item.code || '') ? `${TRADE_SHORT[trade].slice(0, 2)}-${(item.code as string).split('-')[1]}` : item.code,
             prod,
             crew,
             stage: guessStage(item.name, trade),
