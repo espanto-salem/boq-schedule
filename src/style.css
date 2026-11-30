@@ -547,7 +547,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-sharerow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #e3e7ef;border-radius:10px;margin:6px 0}
 .boq-share{display:grid;gap:8px;margin:8px 0}
 @media(max-width:700px){.boq-auth{grid-template-columns:1fr}}
-.boq-dayn{color:#8a8f9c;font-size:11px}
+.boq-dayn{color:#5f6a80;font-size:11px}
 .boq-details>summary{cursor:pointer;font-weight:600;padding:10px 12px;background:#f3f5fa;border-radius:10px;margin:6px 0}
 .boq-sub{font-size:16px;margin:18px 0 6px;color:#1f2a44}
 @media(max-width:700px){.boq-libtable,.boq-libtable tbody{display:block;width:100%;min-width:0}.boq-table-wrap{overflow:visible}.boq-libtable td{width:auto}}

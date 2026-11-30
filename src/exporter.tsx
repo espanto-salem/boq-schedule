@@ -276,6 +276,10 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         ws.getCell(1, 8).value = `تاريخ المتابعة: ${an.statusDate}`; ws.getCell(1, 9).value = `مخطط ${an.plannedNow.toFixed(1)}% / فعلي ${an.actualNow.toFixed(1)}%`;
     }
 
+    // التواريخ خلايا تاريخ حقيقية بصيغة يوم/شهر/سنة (مش نص)
+    wb.eachSheet((ws: any) => ws.eachRow((row: any) => row.eachCell((cell: any) => {
+        if (typeof cell.value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell.value)) { cell.value = parseISO(cell.value); cell.numFmt = 'dd/mm/yyyy'; cell.alignment = { ...(cell.alignment || {}), horizontal: 'center' }; }
+    })));
     progress('بيكتب ملف الإكسل…');
     const buffer: ArrayBuffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

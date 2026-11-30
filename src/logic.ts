@@ -32,6 +32,8 @@ export function strictStage(name: string): number | null {
     if (/(دك|تمهيد).*(أساس|رصف|أسفلت|اسفلت)/.test(text)) return 9;
     if (/اختبار.*ضغط|ضغط.*اختبار|فحص|تجربة/.test(text)) return 8;
     if (/عزل|ميمبرين|بيتومين/.test(text) && /أساس|قواعد|لبشة|لبشه|بدروم|أرضي/.test(text)) return 5;
+    // عزل مائي عام (من غير تحديد حمامات/سطح/مطبخ): بيتفهم إنه عزل اللبشة والأساسات أولاً
+    if (/عزل/.test(text) && /مائي|مائى|رطوبة|ميمبرين|بيتومين/.test(text) && !/حمام|حمامات|مطبخ|مطابخ|سطح|أسطح|سقف|حوائط|مباني|خزان|مناطق مبلولة|سباحة/.test(text)) return 5;
     if (/عادية|نظافة/.test(text)) return 2;
     if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
@@ -100,7 +102,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     }
     // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
     for (const it of items.slice()) {
-        if (!(/عزل|ميمبرين|بيتومين/.test(it.name) && /أساس|قواعد|لبشة|لبشه|بدروم|أرضي/.test(it.name))) continue;
+        if (!(/عزل|ميمبرين|بيتومين/.test(it.name) && strictStage(it.name) === 5)) continue;
         const idx = items.findIndex((x) => x.id === it.id);
         if (idx < 0) continue;
         let touched = false;
