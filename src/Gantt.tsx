@@ -132,22 +132,25 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const monthSegs: { label: string; from: number; to: number }[] = [];
     for (let day = 0; day < total; day += 1) {
         const d = dateFor(project.start, day, project.weekend);
-        const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+        const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         const last = monthSegs[monthSegs.length - 1];
         if (last && last.label === label) last.to = day + 1; else monthSegs.push({ label, from: day, to: day + 1 });
+    }
+    const firstWork = ((Math.max(...project.weekend) + 1) % 7);
+    const rulerSegs: { label: string; from: number; to: number }[] = [];
+    for (let day = 0; day < total; day += 1) {
+        const d = dateFor(project.start, day, project.weekend);
+        if (dayMode) { rulerSegs.push({ label: String(d.getUTCDate()), from: day, to: day + 1 }); continue; }
+        const last = rulerSegs[rulerSegs.length - 1];
+        if (day === 0 || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: fmtShort(d), from: day, to: total }); }
     }
     const axis = (
         <div className="boq-axiswrap">
             {showMonths ? <div className="boq-months">
                 {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${pct(m.from, total)}%`, width: `${pct(m.to - m.from, total)}%` }}>{m.label}</span>)}
             </div> : null}
-            <div className="boq-axis">
-                {ticks.map((day, position) => {
-                    const left = pct(Math.min(day, total), total);
-                    const label = fmtShort(dateFor(project.start, Math.min(day, Math.max(0, total - 1)), project.weekend));
-                    const edge = position === 0 ? 'start' : position === ticks.length - 1 ? 'end' : 'middle';
-                    return <span key={`${day}-${position}`} className={`boq-tick is-${edge}`} style={{ left: `${left}%` }}>{label}</span>;
-                })}
+            <div className="boq-axis boq-ruler">
+                {rulerSegs.map((g) => <span key={g.from} className={`boq-rcell${dayMode ? ' is-day' : ''}`} style={{ left: `${pct(g.from, total)}%`, width: `${pct(g.to - g.from, total)}%` }}>{g.label}</span>)}
             </div>
         </div>
     );
