@@ -28,7 +28,7 @@ async function unzip(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
         const name = dec.decode(buf.subarray(p + 46, p + 46 + nlen));
         const dataStart = lho + 30 + u16(buf, lho + 26) + u16(buf, lho + 28);
         const raw = buf.subarray(dataStart, dataStart + csize);
-        if (/^xl\/(sharedStrings\.xml|worksheets\/sheet\d+\.xml|workbook\.xml)$/.test(name)) {
+        if (/^xl\/(sharedStrings\.xml|worksheets\/[^/]+\.xml|workbook\.xml|_rels\/workbook\.xml\.rels)$/.test(name)) {
             out.set(name, method === 0 ? raw : await inflateRaw(raw));
         }
         p += 46 + nlen + elen + clen;
@@ -59,7 +59,10 @@ function colIndex(ref: string): number {
     return n - 1;
 }
 
-export async function readXlsxRows(file: ArrayBuffer): Promise<string[][]> {
+export interface SheetData { name: string; rows: string[][]; }
+
+// يقرا كل الشيتات (بالترتيب اللي في الملف) ويرجع صفوف كل شيت بنفس ترقيم إكسيل
+export async function readXlsxSheets(file: ArrayBuffer): Promise<SheetData[]> {
     if (file.byteLength > 25 * 1024 * 1024) throw new Error('الملف كبير جداً');
     const files = await unzip(new Uint8Array(file));
     const dec = new TextDecoder();
@@ -71,104 +74,298 @@ export async function readXlsxRows(file: ArrayBuffer): Promise<string[][]> {
         let m: RegExpExecArray | null;
         while ((m = re.exec(xml))) shared.push(textOf(m[1]));
     }
-    const sheets = Array.from(files.keys()).filter((key) => /^xl\/worksheets\/[^/]+\.xml$/.test(key)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-    if (!sheets.length) throw new Error('no sheet');
-    const parse = (sheetName: string): string[][] => {
-        const xml = dec.decode(files.get(sheetName) as Uint8Array);
+    const paths = Array.from(files.keys()).filter((key) => /^xl\/worksheets\/[^/]+\.xml$/.test(key)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    if (!paths.length) throw new Error('no sheet');
+    // أسماء الشيتات من workbook.xml
+    const named: { name: string; path: string }[] = [];
+    const wb = files.get('xl/workbook.xml');
+    const rels = files.get('xl/_rels/workbook.xml.rels');
+    if (wb && rels) {
+        const relMap = new Map<string, string>();
+        const relXml = dec.decode(rels);
+        const rr = /<Relationship\b([^>]*)\/?>/g;
+        let m: RegExpExecArray | null;
+        while ((m = rr.exec(relXml))) {
+            const id = /\bId="([^"]*)"/.exec(m[1]);
+            const target = /\bTarget="([^"]*)"/.exec(m[1]);
+            if (id && target) relMap.set(id[1], target[1].replace(/^\/?(xl\/)?/, 'xl/'));
+        }
+        const wbXml = dec.decode(wb);
+        const sr = /<sheet\b([^>]*)\/?>/g;
+        while ((m = sr.exec(wbXml))) {
+            const nm = /\bname="([^"]*)"/.exec(m[1]);
+            const rid = /\br:id="([^"]*)"/.exec(m[1]);
+            const path = rid ? relMap.get(rid[1]) : '';
+            if (nm && path && files.has(path)) named.push({ name: decodeXml(nm[1]).trim(), path });
+        }
+    }
+    const list = named.length ? named : paths.map((path, at) => ({ name: `شيت ${at + 1}`, path }));
+    const parse = (path: string): string[][] => {
+        const xml = dec.decode(files.get(path) as Uint8Array);
         const rows: string[][] = [];
-        const rowRe = /<row[^>]*>([\s\S]*?)<\/row>/g;
+        const rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
         let rm: RegExpExecArray | null;
         while ((rm = rowRe.exec(xml))) {
-            if (rows.length >= 20000) throw new Error('صفوف كتير');
+            const rAttr = /\br="(\d+)"/.exec(rm[1]);
+            const at = rAttr ? Number(rAttr[1]) - 1 : rows.length;
+            if (at >= 20000) break;
+            while (rows.length < at) rows.push([]);
             const cells: string[] = [];
             const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
             let cm: RegExpExecArray | null;
-            while ((cm = cellRe.exec(rm[1]))) {
+            while ((cm = cellRe.exec(rm[2] || ''))) {
                 const attrs = cm[1];
                 const body = cm[2] || '';
-                const ref = /r="([A-Z]+\d+)"/.exec(attrs);
-                const type = /t="(\w+)"/.exec(attrs);
+                const ref = /\br="([A-Z]+\d+)"/.exec(attrs);
+                const type = /\bt="(\w+)"/.exec(attrs);
                 const v = /<v>([\s\S]*?)<\/v>/.exec(body);
                 let value = '';
                 if (type && type[1] === 's' && v) value = shared[Number(v[1])] || '';
                 else if (type && type[1] === 'inlineStr') value = textOf(body);
-                else if (v) value = decodeXml(v[1]);
-                const at = Math.min(200, ref ? colIndex(ref[1]) : cells.length);
-                while (cells.length < at) cells.push('');
-                cells[at] = value.trim();
+                else if (type && type[1] === 'e') value = '';
+                else if (type && type[1] === 'b') value = v && v[1] === '1' ? '1' : '0';
+                else if (v) {
+                    value = decodeXml(v[1]);
+                    if (!type || type[1] === 'n') { const num = Number(value); if (Number.isFinite(num) && value.trim() !== '') value = String(Number(num.toPrecision(12))); }
+                }
+                const col = Math.min(200, ref ? colIndex(ref[1]) : cells.length);
+                while (cells.length < col) cells.push('');
+                cells[col] = value.replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '').trim();
             }
-            rows.push(cells);
+            rows[at] = cells;
         }
         return rows;
     };
-    // أول شيت فيه عمود كمية وعمود بند (ملف التصدير بتاعنا أول شيت فيه ملخص، والبنود في شيت تاني)
-    let first: string[][] | null = null;
-    for (const name of sheets) {
-        const rows = parse(name);
-        if (first === null) first = rows;
-        const head = rows.slice(0, 15).some((row) => row.some((c) => /كمي|الكمية|qty|quantity/i.test(c)) && row.some((c) => /بند|وصف|بيان|item|description/i.test(c)));
-        if (head) return rows;
-    }
-    return first || [];
+    return list.map((entry) => ({ name: entry.name, rows: parse(entry.path) }));
 }
 
-const QTY_HEAD = /كمي|الكمية|qty|quantity/i;
-const NAME_HEAD = /بند|وصف|بيان|item|description/i;
-const CODE_HEAD = /^\s*(رقم|كود|م|code|no\.?|#|ser)|رقم البند|كود البند|item\s*(no|code)/i;
-const UNIT_HEAD = /وحد|unit/i;
-const PRICE_HEAD = /سعر|فئة|price|rate/i;
-const TOTAL_HEAD = /إجمال|اجمال|total|amount|قيمة|مبلغ/i;
+// تحويل الأرقام العربية/الفارسية وفواصلها لأرقام عادية
+export function normDigits(text: string): string {
+    return String(text || '')
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+        .replace(/٫/g, '.').replace(/[٬،]/g, ',');
+}
 
-// يحوّل صفوف الجدول لنص "اسم<TAB>الكمية<TAB>الوحدة" يفهمه parseBOQ
+export function parseNum(raw: string): number {
+    let s = normDigits(raw).replace(/[\s\u00a0]/g, '');
+    if (!s || !/^-?[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
+    if (s.includes(',') && s.includes('.')) s = s.replace(/,/g, '');
+    else if (s.includes(',')) s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+}
+
+const squash = (s: string) => normDigits(s).toLowerCase().replace(/[\u064b-\u065f\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+const unitKey = (s: string) => squash(s).replace(/[\s./\\\-_()]+/g, '').replace(/²/g, '2').replace(/³/g, '3');
+
+const UNIT_MAP: Record<string, string[]> = {
+    'م3': ['م3', 'م³', 'm3', 'مكعب', 'مترمكعب', 'مترمكعبه', 'cum', 'cbm'],
+    'م2': ['م2', 'm2', 'مسطح', 'مترمسطح', 'مترمربع', 'مربع', 'sqm', 'مم'],
+    'م.ط': ['م', 'مط', 'مل', 'متر', 'طولي', 'مترطولي', 'ml', 'lm', 'm', 'rm', 'مطولي'],
+    'طن': ['طن', 'ton', 'tons', 'tonne', 'mt'],
+    'عدد': ['عدد', 'بالعدد', 'no', 'nr', 'pc', 'pcs', 'قطعه', 'وحده', 'وحدات', 'مقطوعيه', 'بالمقطوعيه', 'مقطوعه', 'مقطوع', 'ls', 'lumpsum', 'lump', 'set', 'طقم', 'مجموعه', 'لوحه', 'each', 'ea', 'bulk'],
+};
+const UNIT_LOOKUP = new Map<string, string>();
+Object.keys(UNIT_MAP).forEach((unit) => UNIT_MAP[unit].forEach((w) => UNIT_LOOKUP.set(unitKey(w), unit)));
+export function normUnit(raw: string): string {
+    const key = unitKey(raw || '');
+    if (!key || key.length > 18) return '';
+    return UNIT_LOOKUP.get(key) || '';
+}
+function unitFromName(name: string): string {
+    const n = squash(name);
+    if (/^(ب)?(ال)?متر\s*(ال)?مسطح|^بالمتر المربع/.test(n)) return 'م2';
+    if (/^(ب)?(ال)?متر\s*(ال)?مكعب/.test(n)) return 'م3';
+    if (/^(ب)?(ال)?متر\s*(ال)?طولي|^بالمتر الطولي/.test(n)) return 'م.ط';
+    if (/^بالطن/.test(n)) return 'طن';
+    if (/^بالعدد|^بالمقطوعيه/.test(n)) return 'عدد';
+    return '';
+}
+
+type Cls = 'code' | 'name' | 'qty' | 'unit' | 'rate' | 'total';
+function headCls(cell: string): Cls | '' {
+    if (!cell || cell.length > 34) return '';
+    const s = squash(cell).replace(/[\n\r]+/g, ' ');
+    if (/^(م|م\.|م\/|مسلسل|مسلسله|رقم|كود|الكود|رقم البند|كود البند|no\.?|#|ser\.?|sr\.?|sl\.?|code|item no\.?|item code|s\/n|ر\.م|الرقم)$/.test(s)) return 'code';
+    if (/اجمال|مجموع|total|amount|قيمه|مبلغ|اجمالي/.test(s)) return 'total';
+    if (/سعر|فئه|فئات|rate|price/.test(s)) return 'rate';
+    if (/كمي|qty|quantit/.test(s)) return 'qty';
+    if (/وحد|\bunit\b|uom|u\.m/.test(s)) return 'unit';
+    if (/بند|بنود|وصف|بيان|اعمال|تفاصيل|مواصفات|item|description|desc|particulars|work/.test(s)) return 'name';
+    return '';
+}
+const isHeaderRow = (row: string[]) => {
+    const set = new Set<string>();
+    row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
+    return set.size >= 2 && (set.has('qty') || set.has('unit'));
+};
+
+export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; }
+export interface SheetPlan { header: number; cols: ColMap; auto: boolean; }
+export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1 };
+
+function numericShare(rows: string[][], col: number, from: number): number {
+    let n = 0; let ok = 0;
+    for (let r = from; r < Math.min(rows.length, from + 200); r++) { const v = rows[r] && rows[r][col]; if (v) { n += 1; if (parseNum(v) === parseNum(v)) ok += 1; } }
+    return n ? ok / n : 0;
+}
+function fillByContent(rows: string[][], from: number, cols: ColMap): ColMap {
+    const out = { ...cols };
+    const width = rows.slice(from, from + 200).reduce((m, r) => Math.max(m, (r || []).length), 0);
+    const taken = () => Object.values(out).filter((c) => c >= 0);
+    if (out.unit < 0) {
+        let best = -1; let bestShare = 0.3;
+        for (let c = 0; c < width; c++) {
+            if (taken().includes(c)) continue;
+            let n = 0; let hit = 0;
+            for (let r = from; r < Math.min(rows.length, from + 200); r++) { const v = rows[r] && rows[r][c]; if (v) { n += 1; if (normUnit(v)) hit += 1; } }
+            if (n >= 2 && hit / n > bestShare) { bestShare = hit / n; best = c; }
+        }
+        out.unit = best;
+    }
+    if (out.name < 0) {
+        let best = -1; let bestLen = 0;
+        for (let c = 0; c < width; c++) {
+            if (taken().includes(c)) continue;
+            let tot = 0; let n = 0;
+            for (let r = from; r < Math.min(rows.length, from + 200); r++) { const v = rows[r] && rows[r][c]; if (v && parseNum(v) !== parseNum(v)) { tot += v.length; n += 1; } }
+            if (n >= 2 && tot / n > bestLen) { bestLen = tot / n; best = c; }
+        }
+        out.name = best;
+    }
+    if (out.qty < 0) {
+        const nums: number[] = [];
+        for (let c = 0; c < width; c++) { if (taken().includes(c)) continue; if (numericShare(rows, c, from) >= 0.7) nums.push(c); }
+        // عمود مسلسل (1,2,3...) مش كمية
+        const filtered = nums.filter((c) => {
+            const vals: number[] = [];
+            for (let r = from; r < Math.min(rows.length, from + 30); r++) { const v = parseNum((rows[r] && rows[r][c]) || ''); if (v === v) vals.push(v); }
+            const serial = vals.length >= 3 && vals.every((v, i) => i === 0 || v === vals[i - 1] + 1);
+            if (serial && out.code < 0) out.code = c;
+            return !serial;
+        });
+        if (out.unit >= 0) {
+            const after = filtered.filter((c) => c > out.unit).sort((a, b) => a - b)[0];
+            const before = filtered.filter((c) => c < out.unit).sort((a, b) => b - a)[0];
+            out.qty = after !== undefined ? after : before !== undefined ? before : -1;
+        } else out.qty = filtered.length ? filtered[0] : -1;
+        if (out.qty >= 0 && out.rate < 0) {
+            const next = filtered.filter((c) => c > out.qty).sort((a, b) => a - b)[0];
+            if (next !== undefined) out.rate = next;
+        }
+    }
+    return out;
+}
+
+export function detectPlan(rows: string[][]): SheetPlan | null {
+    let best = -1; let bestScore = 0;
+    for (let r = 0; r < Math.min(rows.length, 100); r++) {
+        const row = rows[r] || [];
+        const set = new Set<string>();
+        row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
+        if (!set.has('qty') || set.size < 2) continue;
+        if (set.size > bestScore) { bestScore = set.size; best = r; }
+    }
+    if (best >= 0) {
+        let header = best;
+        const cols = { ...NO_COLS };
+        const apply = (row: string[]) => row.forEach((cell, c) => {
+            if (parseNum(cell) === parseNum(cell)) return;
+            const cls = headCls(cell);
+            if (cls && cols[cls] < 0) cols[cls] = c;
+        });
+        apply(rows[best] || []);
+        // صف عناوين تاني تحته (زي Unit / Qty / Rate بالإنجليزي)
+        const nextRow = rows[best + 1] || [];
+        if (isHeaderRow(nextRow) || nextRow.filter((c) => c && headCls(c)).length >= 2) { apply(nextRow); header = best + 1; }
+        const filled = fillByContent(rows, header + 1, cols);
+        return { header, cols: filled, auto: true };
+    }
+    // مفيش صف عناوين: نستنتج من المحتوى
+    const first = rows.findIndex((row) => row && row.some((c) => c && c.trim()));
+    if (first < 0) return null;
+    const cols = fillByContent(rows, first, NO_COLS);
+    if (cols.qty < 0 || cols.name < 0) return null;
+    return { header: -1, cols, auto: false };
+}
+
+const TOTAL_NAME = /^\s*(اجمال|إجمال|الاجمال|الإجمال|مجموع|المجموع|جمله|الجمله|اجمالى|total|sub\s*-?total|grand total|الاجمالي)/i;
+const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
+const cleanText = (text: string) => String(text || '').replace(/[\u200b-\u200f]/g, '').replace(/^["'«“]+|["'»”]+$/g, '').replace(/\s+/g, ' ').trim();
+
+export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; }
+
+export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
+    const { cols } = plan;
+    const lines: string[] = [];
+    const headings: string[] = [];
+    let total = 0;
+    let ctx = '';
+    let sec = '';
+    const get = (row: string[], c: number) => (c >= 0 ? row[c] || '' : '');
+    for (let r = plan.header + 1; r < sheet.rows.length; r++) {
+        const row = sheet.rows[r] || [];
+        if (!row.some((c) => c)) continue;
+        if (r > plan.header + 1 && isHeaderRow(row)) continue;
+        const name = cleanText(get(row, cols.name));
+        const code = cleanText(get(row, cols.code));
+        const qty = parseNum(get(row, cols.qty));
+        if (!name) continue;
+        // ملف من غير صف عناوين: الصف الأول لو الكمية فيه نص يبقى هو العناوين
+        if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
+        if (TOTAL_NAME.test(name)) { ctx = ''; continue; }
+        if (!(qty > 0)) {
+            if (!/^[\d.\s\-]+$/.test(name)) { if (name.length <= 70) { sec = name; if (headings.length < 60) headings.push(name); } ctx = code ? name : ''; }
+            continue;
+        }
+        let rate = parseNum(get(row, cols.rate));
+        const tot = parseNum(get(row, cols.total));
+        if (!(rate > 0) && tot > 0) rate = Math.round((tot / qty) * 100) / 100;
+        let itemName = name;
+        if (code) ctx = '';
+        else if (ctx && ctx !== name) itemName = `${short(ctx, 60)} - ${name}`;
+        const unitCell = get(row, cols.unit);
+        const kgKey = unitKey(unitCell);
+        const isKg = /^(كجم|كيلو|كيلوجرام|كيلوجرامات|kg|kgs)$/.test(kgKey) || (!unitCell && /^\s*بالكيلو/.test(squash(name)));
+        const unit = isKg ? 'طن' : normUnit(unitCell) || unitFromName(name) || (itemName !== name ? unitFromName(ctx) : '');
+        itemName = short(itemName, 120);
+        total += qty * (rate > 0 ? rate : 0);
+        const tag = (v: string) => v.replace(/[\t\n]/g, ' ');
+        // الكيلو جرام بنحوّله لطن (الكمية ÷1000 والسعر ×1000) عشان الإجمالي ميتغيرش
+        const outQty = isKg ? Math.round((qty / 1000) * 1e6) / 1e6 : qty;
+        if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
+        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), `#sec=${tag(`${sheet.name} ${sec}`.trim()).slice(0, 80)}`].join('\t'));
+    }
+    return { lines, count: lines.length, total, headings };
+}
+
+export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; }
+
+// استيراد تلقائي لكل الشيتات اللي فيها بنود
+export function autoImport(sheets: SheetData[]): ImportSummary {
+    const out: ImportSummary = { sheets: [], lines: [], needMap: false };
+    const run = (wantAuto: boolean) => sheets.forEach((sheet) => {
+        const plan = detectPlan(sheet.rows);
+        if (!plan || plan.auto !== wantAuto) return;
+        const res = extractItems(sheet, plan);
+        if (!res.count || (!wantAuto && res.count < 3)) return;
+        out.sheets.push({ name: sheet.name, count: res.count, total: res.total });
+        out.lines.push(...res.lines);
+    });
+    run(true);
+    // مفيش عناوين واضحة في أي شيت: نخمّن من المحتوى ونطلب مراجعة المستخدم
+    if (!out.lines.length) { run(false); out.needMap = true; }
+    return out;
+}
+
+// واجهات قديمة (لسه مستخدمة في الاختبارات)
+export async function readXlsxRows(file: ArrayBuffer): Promise<string[][]> {
+    const sheets = await readXlsxSheets(file);
+    const hit = sheets.find((s) => detectPlan(s.rows)?.auto && extractItems(s, detectPlan(s.rows) as SheetPlan).count > 0);
+    return (hit || sheets[0]).rows;
+}
 export function rowsToBOQText(rows: string[][]): string {
-    let nameCol = -1;
-    let qtyCol = -1;
-    let unitCol = -1;
-    let priceCol = -1;
-    let headerAt = -1;
-    let codeCol = -1;
-    rows.slice(0, 15).some((row, at) => {
-        const q = row.findIndex((cell) => QTY_HEAD.test(cell));
-        if (q < 0) return false;
-        headerAt = at;
-        qtyCol = q;
-        nameCol = row.findIndex((cell) => NAME_HEAD.test(cell) && !CODE_HEAD.test(cell));
-        codeCol = row.findIndex((cell) => CODE_HEAD.test(cell));
-        if (nameCol < 0) {
-            // أطول عمود نصي في أول 30 صف بعد العنوان
-            let best = -1; let bestLen = 0;
-            row.forEach((_, c) => { if (c === qtyCol || c === codeCol) return; let tot = 0; let n = 0; rows.slice(at + 1, at + 31).forEach((r) => { const v = r[c] || ''; if (v && !/^-?[\d.,٬]+$/.test(v)) { tot += v.length; n += 1; } }); if (n && tot / n > bestLen) { bestLen = tot / n; best = c; } });
-            nameCol = best;
-        }
-        unitCol = row.findIndex((cell) => UNIT_HEAD.test(cell) && !PRICE_HEAD.test(cell));
-        priceCol = row.findIndex((cell) => PRICE_HEAD.test(cell) && !TOTAL_HEAD.test(cell));
-        return true;
-    });
-    const isNum = (cell: string) => cell !== '' && /^-?[\d.,٬]+$/.test(cell) && Number(cell.replace(/[,٬]/g, '')) > 0;
-    const out: string[] = [];
-    rows.forEach((row, at) => {
-        if (at <= headerAt) return;
-        let name = '';
-        let qty = '';
-        let unit = '';
-        let rate = '';
-        let code = '';
-        if (headerAt >= 0 && qtyCol >= 0) {
-            qty = row[qtyCol] || '';
-            name = nameCol >= 0 ? row[nameCol] || '' : row.filter((cell) => cell && !isNum(cell))[0] || '';
-            unit = unitCol >= 0 ? row[unitCol] || '' : '';
-            rate = priceCol >= 0 ? row[priceCol] || '' : '';
-            code = codeCol >= 0 && codeCol !== nameCol ? String(row[codeCol] || '').trim() : '';
-        } else {
-            const texts = row.filter((cell) => cell && !isNum(cell));
-            name = texts.slice().sort((a, b) => b.length - a.length)[0] || '';
-            unit = texts.find((cell) => cell !== name && cell.length <= 6) || '';
-            const nums = row.filter(isNum);
-            qty = nums.length > 1 ? nums[1] : nums[0] || '';
-        }
-        if (!name || !isNum(qty)) return;
-        const rateNum = isNum(rate) ? Number(rate.replace(/[,٬]/g, '')) : 0;
-        out.push([name, qty, unit].concat(rateNum > 0 ? [`#rate=${rateNum}`] : []).concat(code && code.length <= 14 && !/\t/.test(code) ? [`#code=${code}`] : []).join('\t'));
-    });
-    return out.join('\n');
+    const plan = detectPlan(rows);
+    return plan ? extractItems({ name: '', rows }, plan).lines.map((l) => l.replace(/\t#sec=[^\t]*$/, '')).join('\n') : '';
 }

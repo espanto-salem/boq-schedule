@@ -708,3 +708,16 @@ select { text-overflow: clip; }
 
 /* a11y: مؤشر تركيز واضح لكل العناصر التفاعلية */
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="radio"]:focus-visible, [role="button"]:focus-visible { outline: 3px solid #2f6fdb; outline-offset: 2px; }
+
+/* شاشة اختيار أعمدة ملف Excel */
+.boq-map { width: min(760px, 100%); }
+.boq-map-help { margin: 8px 0 10px; font-size: 13.5px; color: #55607a; line-height: 1.7; }
+.boq-map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.boq-map-f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.boq-map-f select, .boq-map-f input { min-height: 42px; padding: 6px 10px; border: 1px solid #cfd6e6; border-radius: 10px; font: inherit; background: #fff; }
+.boq-map-scroll { overflow-x: auto; margin: 12px 0 6px; border: 1px solid #e1e6f2; border-radius: 10px; }
+.boq-map-tbl { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.boq-map-tbl th { background: #eef1f9; padding: 4px 8px; position: sticky; top: 0; }
+.boq-map-tbl td { padding: 4px 8px; border-top: 1px solid #eef0f6; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.boq-map-sum { margin: 8px 0 4px; font-weight: 700; }
+.boq-map-pv { font-size: 12.5px; color: #44506b; padding: 2px 0; }

@@ -95,6 +95,18 @@ export const NORMS: Norm[] = [
     { id: 'n22', trade: 'electrical', name: 'إنارة طرق', unit: 'عدد', prod: 6, crew: 2 },
     { id: 'n23', trade: 'plumbing', name: 'مواسير مياه وصرف', unit: 'م.ط', prod: 50, crew: 2 },
     { id: 'e5', trade: 'electrical', name: 'تأريض ومانعات صواعق', unit: 'م.ط', prod: 30, crew: 1 },
+    // محطات تموين السيارات بالغاز الطبيعي (CNG)
+    { id: 'g1', trade: 'plumbing', name: 'مواسير غاز طبيعي صلب ولحام بولي إيثيلين', unit: 'م.ط', prod: 25, crew: 2 },
+    { id: 'g2', trade: 'civil', name: 'غرف الغاز ومحابس الغاز خرسانية', unit: 'عدد', prod: 0.5, crew: 3 },
+    { id: 'g3', trade: 'civil', name: 'تركيب قطاعات حديد مظلات التموين', unit: 'طن', prod: 1.2, crew: 4 },
+    { id: 'g4', trade: 'civil', name: 'جزر التموين خرسانية', unit: 'عدد', prod: 0.5, crew: 3 },
+    { id: 'g5', trade: 'plumbing', name: 'تركيب ماكينات التموين وضاغط الغاز كمبروسور', unit: 'عدد', prod: 0.5, crew: 2 },
+    { id: 'g6', trade: 'electrical', name: 'كاميرات مراقبة مخارج', unit: 'عدد', prod: 6, crew: 2 },
+    { id: 'g7', trade: 'electrical', name: 'نظام إنذار الحريق وحدات الكشف واللوحة', unit: 'عدد', prod: 8, crew: 2 },
+    { id: 'g8', trade: 'plumbing', name: 'صناديق وطفايات مكافحة الحريق', unit: 'عدد', prod: 8, crew: 2 },
+    { id: 'g9', trade: 'electrical', name: 'كشافات إنارة المحطة ليد', unit: 'عدد', prod: 10, crew: 2 },
+    { id: 'g10', trade: 'civil', name: 'تكسير وإزالة أرضيات خرسانية', unit: 'م2', prod: 60, crew: 3 },
+    { id: 'g11', trade: 'civil', name: 'ترابيع خرسانية انترلوك', unit: 'م2', prod: 60, crew: 3 },
 ];
 
 // Stage numbers follow the usual site sequence: 1 excavation … 14 handover.
@@ -136,7 +148,12 @@ export function guessStage(name: string, trade: Trade): number {
 
 export function guessTrade(name: string): Trade | null {
     const text = name || '';
-    if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة|مصاعد|أسانسير/.test(text)) return 'electrical';
+    // أعمال إنشائية واضحة في عنوان البند: مدني (حتى لو الوصف الطويل فيه «لوحات» أو «الغاز»)
+    if (/خرس.?نة|حفر|ردم|تربة|تربه|دقشوم|قطاعات حديد|مظل(ة|ات)|تكسير|دكة|عازلة|عزل/.test(text.slice(0, 70)) && !/كهرب|كابل/.test(text.slice(0, 70))) return 'civil';
+    if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة|مصاعد|أسانسير|كاميرا|كاميرات|نذار|كاشف|الكشف عن|كشاف|فلاشر|جرس|تليفون|معلومات/.test(text)) return 'electrical';
+    // محطات الغاز: الغاز والحريق على الصحي إلا لو المبنى/العزل/الدهان (بيتحسبوا تحت)
+    if (/غاز|حريق|إطفاء|اطفاء|طفاي|محابس|رشاشات/.test(text) && !/مباني|طوب|دهان|أبواب|بلاط|خرسانة|حفر|ردم|غرف|غرفة/.test(text)) return 'plumbing';
+    if (/مظل(ة|ات)|هيكل معدني|قطاعات حديد|تكسير|إزالة|ازالة/.test(text)) return 'civil';
     // التشطيبات معمارية حتى لو الاسم فيه كلمة مدنية زي «أسقف»
     if (/جبس|معلق|دهان|معجون|بلاط(?!ات)|سيراميك|رخام|جرانيت|بورسلين|أرضيات|ارضيات|باركيه|نجارة|أبواب|ابواب|ألومنيوم|الومنيوم|شبابيك|زجاج/.test(text) && !/صحي|صرف|مواسير|تغذية/.test(text)) return 'arch';
     // الاختبارات والتسليم العامة تتبع الأعمال المدنية إلا لو الاسم يحدد تخصص
@@ -536,7 +553,7 @@ const UNIT_ALIASES: { unit: string; words: string[] }[] = [
 export function normFor(name: string): Norm | null {
     let best: Norm | null = null;
     let score = 0;
-    const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2);
+    const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2 && word !== 'أسفل' && word !== 'اسفل');
     if (!words.length) return null;
     NORMS.forEach((norm) => {
         let hits = 0;
@@ -590,7 +607,10 @@ export function parseBOQ(text: string): ParseResult {
         const rest: string[] = [];
         let rate = 0;
         let fileCode = '';
+        let secHint = '';
         cells.forEach((cell) => {
+            const secTag = /^#sec=(.*)$/.exec(cell);
+            if (secTag) { secHint = secTag[1]; return; }
             const codeTag = /^#code=(.+)$/.exec(cell);
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
@@ -611,7 +631,7 @@ export function parseBOQ(text: string): ParseResult {
         const name = rest.join(' ').replace(/\s+/g, ' ').trim();
         if (!name) return;
         const norm = normFor(name);
-        const trade = guessTrade(name) || (norm ? norm.trade : 'civil');
+        const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         if (norm) matched += 1; else unmatched += 1;
         counter += 1;
         items.push({

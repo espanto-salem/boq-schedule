@@ -3,7 +3,9 @@ import { Advisor } from './Advisor';
 import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiEstimateAll, aiEstimatePrices } from './ai';
-import { readXlsxRows, rowsToBOQText } from './xlsx';
+import { readXlsxSheets, autoImport } from './xlsx';
+import type { SheetData } from './xlsx';
+import { ImportMapDialog } from './ImportMap';
 import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum } from './ui';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
@@ -278,6 +280,7 @@ export function App() {
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
+    const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
     const [exportNote, setExportNote] = useState('');
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
     const cancelAi = useRef(false);
@@ -843,7 +846,7 @@ export function App() {
         }
     };
 
-    const runImport = (source: string = importText) => {
+    const runImport = (source: string = importText, lead: string = '') => {
         const parsed = parseBOQ(source);
         if (!parsed.items.length) {
             setImportNote('مفيش بنود مقروءة. كل سطر فيه اسم البند والكمية على الأقل.');
@@ -856,7 +859,7 @@ export function App() {
         setImportText('');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setPriceOffer(rated < parsed.items.length);
-        void runAi(parsed.items.map((item) => item.id), `اتضافت ${parsed.items.length} بند. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
+        void runAi(parsed.items.map((item) => item.id), `${lead}اتضافت ${parsed.items.length} بند. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -929,13 +932,11 @@ export function App() {
         if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره أو الصق البنود في الخانة.'); return; }
         try {
             try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
-            const text = rowsToBOQText(await readXlsxRows(await file.arrayBuffer()));
-            if (text.split('\n').length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
-            if (!text.trim()) {
-                setImportNote('الملف اتقرا بس ملقيتش فيه بنود بكميات. لازم يكون فيه عمود للبند وعمود للكمية.');
-                return;
-            }
-            runImport(text);
+            const sheets = await readXlsxSheets(await file.arrayBuffer());
+            const auto = autoImport(sheets);
+            if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
+            if (auto.needMap) { setMapSheets(sheets); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
+            runImport(auto.lines.join('\n'), `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `);
         } catch (error) {
             setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');
         }
@@ -1140,7 +1141,7 @@ export function App() {
             </Callout>;
         })()}
 
-        {(page === 'schedule' || page === 'items') && !schedule.cycle && (() => {
+        {page === 'items' && !schedule.cycle && (() => {
             const orph = orphanReport(project);
             const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
@@ -1230,7 +1231,7 @@ export function App() {
         </Group>
         </section>}
 
-        {(page === 'schedule' || page === 'items') && !schedule.cycle && (() => {
+        {page === 'schedule' && !schedule.cycle && (() => {
             const orph = orphanReport(project);
             const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
@@ -1704,6 +1705,7 @@ export function App() {
             {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i>{entry.icon}</i><span>{entry.label}</span></button>)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}</div> : null}
+        {mapSheets && <ImportMapDialog sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); runImport(lines.join('\n'), `${note} `); }} />}
         {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير تقرير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير تقرير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
