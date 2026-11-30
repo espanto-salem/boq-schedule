@@ -990,4 +990,4 @@ body { max-width: 100%; }
 .boq-proplive b { color: var(--ds-ink); }
 .boq-propcard.is-on { border-color: var(--ds-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ds-accent) 22%, transparent); }
 .boq-proprec.is-live { background: #2a6f62; color: #fff; }
-.boq-pick-panel .boq-input { height: 44px; min-height: 44px; flex: 0 0 auto; }
+.boq-pick-panel .boq-input { box-sizing: border-box; height: 46px; min-height: 46px; padding: 10px 12px; flex: 0 0 auto; }

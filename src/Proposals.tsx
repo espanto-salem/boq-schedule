@@ -63,7 +63,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             const s = compute(r.project);
             const premium = ref.items.reduce((sum, it) => (r.changed.has(it.id) && key !== 'safe' ? sum + costOf(it) * PREMIUM : sum), 0);
             const delta = s.total - baseSch.total;
-            return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, s.total, ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
+            return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
         return [
             mk('fast', 'الأسرع', boost(ref, 2, 4, 3), 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
@@ -74,7 +74,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
 
     if (!options.length) return <p className="boq-muted">ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.</p>;
     const dl = ref.deadline ? new Date(ref.deadline + 'T00:00:00') : null;
-    const baseEnd = dateFor(ref.start, baseSch.total, ref.weekend);
+    const baseEnd = dateFor(ref.start, Math.max(0, baseSch.total - 1), ref.weekend);
     let rec: Option['key'] = 'balanced';
     let why = 'بيوفر وقت من غير تكلفة وضغط كبيرين.';
     const bal = options.find((o) => o.key === 'balanced') as Option; const fast = options.find((o) => o.key === 'fast') as Option;
