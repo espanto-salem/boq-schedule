@@ -30,6 +30,10 @@ export function strictStage(name: string): number | null {
     const raw = name || '';
     const both = `${text} ${raw}`;
     const head = both.slice(0, 90);
+    // عزل الأساسات (رأسي/أفقي/قصة الردم/بدروم) = مرحلة 5، بعد صب القواعد وقبل الردم
+    if (/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/حرارة|حراري/.test(head)
+        && /أساس|اساس|قواعد|لبشة|لبشه|بدروم|قصة (ال)?ردم|رأسية وأفقية/.test(both)
+        && !/حمام|حمامات|مطبخ|مطابخ|سطح|أسطح|سقف|خزان|مناطق مبلولة|سباحة/.test(both)) return 5;
     // عزل (رأسي/أفقي/ممبرين/بيتومين) = مرحلة 8، حتى لو الاسم فيه «دهان»
     if (/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/حرارة|حراري/.test(head)) return 8;
     if (/ترب|إحلال|احلال/.test(head) && !/خرسانة|قواعد|أعمدة|سقف|مبان|بلاط|دهان|عزل/.test(head)) return 1;
@@ -58,7 +62,13 @@ export function strictStage(name: string): number | null {
     if (/عزل/.test(text) && /مائي|مائى|رطوبة|ميمبرين|بيتومين/.test(text) && !/حمام|حمامات|مطبخ|مطابخ|سطح|أسطح|سقف|حوائط|مباني|خزان|مناطق مبلولة|سباحة/.test(text)) return 5;
     if (/اختبار|فحص|تجربة/.test(text) && /غمر|عزل|تسريب.*حمام/.test(text)) return 8;
     if (/عادية|نظافة/.test(text)) return 2;
-    if (/^\s*(حفر|ردم|تسوية|إزالة|ازالة)/.test(text)) return 1;
+    // الردم الهندسي: ردم حول الأساسات/داخل المبنى/خلف الحوائط بييجي بعد صب القواعد والمعالجة (مرحلة 5)،
+    // مش مع الحفر في مرحلة 1. الاستثناء: تربة الإحلال/الطبقة تحت القواعد دي فعلاً قبل الصب (مرحلة 1).
+    if (/^\s*(ردم|دفان)/.test(text) || /(ردم|دفان)/.test(both)) {
+        if (/تحت (ال)?(قواعد|لبشة|لبشه|أساس|اساس)|إحلال|احلال|ترب(ة|ه)|طبقة (ال)?أساس|دقشوم/.test(both)) return 1;
+        return 5;
+    }
+    if (/^\s*(حفر|تسوية|إزالة|ازالة)/.test(text)) return 1;
     if (/(حديد|تسليح)/.test(text) && /(قواعد|لبشة|لبشه|ميد|أساس|اساس|رقاب|سملة)/.test(text)) return 3;
     if (/حديد|تسليح/.test(text) && !/خرسانة|صب/.test(text)) return 3;
     for (const r of RULES) if (r.re.test(text)) return r.stage;
@@ -122,6 +132,19 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
             return p;
         });
         if (touched) items[idx] = { ...items[idx], preds };
+    }
+    // الردم بعد عزل الأساسات (أو خرسانة القواعد لو مفيش عزل) — مش قبلهم أبداً
+    for (const it of items.slice()) {
+        if (!/(ردم|دفان)/.test(it.name)) continue;
+        if (/مواسير|أنابيب|خنادق|صرف|مياه|كابلات/.test(it.name)) continue;
+        const idx = items.findIndex((x) => x.id === it.id);
+        if (idx < 0) continue;
+        const ins = items.find((x) => x.id !== it.id && /عازل|عزل|ميمبرين|بيتومين/.test(x.name) && strictStage(x.name) === 5);
+        const found = items.find((x) => x.id !== it.id && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(x.name) && /خرسانة|صب/.test(x.name) && strictStage(x.name) === 4);
+        const anchor = ins || found;
+        if (!anchor) continue;
+        if (items[idx].preds.some((q) => q.id === anchor.id)) continue;
+        items[idx] = { ...items[idx], preds: items[idx].preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1 }]) };
     }
     // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
     for (const it of items.slice()) {

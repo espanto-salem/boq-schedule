@@ -954,8 +954,11 @@ export function App() {
                     ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
                     : '';
                 const summary = `الذكاء الاصطناعي راجع ${result.okItems} بند من ${latest.items.length} بند (${targets.length} منهم كانوا محتاجين علاقات)، واقترح ${result.relations} علاقة، ودخل الجدول ${linksAdded} رابط جديد${linksRemoved ? ` بعد ما اتشال ${linksRemoved} رابط قديم` : ''}${linksRejected ? `، واتجاهل ${linksRejected} رابط مخالف لترتيب التنفيذ (بند لاحق قبل سابق أو ربط صحي بكهرباء)` : ''}.${failed}`;
+                const netLinks = linksAdded - linksRemoved;
+                const netTxt = netLinks < 0 ? `-${Math.abs(netLinks)}` : `+${netLinks}`;
+                const changeTxt = [durChanged ? `${durChanged} بند اتغيرت مدته` : '', prodChanged ? `${prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' و') || 'من غير أي تغيير في مدة أو إنتاجية أي بند';
                 setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged });
-                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي +${linksAdded - linksRemoved} بعد شيل ${linksRemoved})` : ''}، و${durChanged} بند اتغيرت مدته و${prodChanged} بند اتغيرت إنتاجيته أو أطقمه. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
+                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
         } catch (error) {
@@ -1591,7 +1594,7 @@ export function App() {
                 <span>الذكاء الاصطناعي بيقدّر الدفعة {Math.min(aiProg.done + 1, aiProg.total)} من {aiProg.total}. تقدير القواعد ظاهر قدامك لحد ما يخلص.</span>
                 <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
-                <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged} بند اتغيرت مدته · {aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه</div>
+                <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${aiPend.durChanged} بند اتغيرت مدته` : '', aiPend.prodChanged ? `${aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'من غير تغيير في مدة أو إنتاجية أي بند'}</div>
                 {aiPend.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>

@@ -172,7 +172,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         const ws = wb.addWorksheet('جانت', { views: view({ state: 'frozen', ySplit: 2, xSplit: 2 }) });
         const step = Math.max(1, Math.ceil(schedule.total / 120));
         const cols = Math.ceil(schedule.total / step);
-        ws.getColumn(1).width = 8; ws.getColumn(2).width = 42;
+        ws.getColumn(1).width = 8; ws.getColumn(2).width = 52;
         ws.getCell(1, 1).value = 'الرمز'; ws.getCell(1, 2).value = 'البند';
         for (let k = 0; k < cols; k += 1) {
             ws.getColumn(3 + k).width = 3.2;
@@ -194,6 +194,9 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
                 ws.getCell(r, 1).value = item.code;
                 ws.getCell(r, 2).value = item.name;
                 ws.getCell(r, 1).font = { name: 'Arial', size: 9 }; ws.getCell(r, 2).font = { name: 'Arial', size: 10 };
+                ws.getCell(r, 2).alignment = { wrapText: true, vertical: 'middle', horizontal: 'right', readingOrder: 'rtl' };
+                ws.getCell(r, 1).alignment = { vertical: 'middle', horizontal: 'center' };
+                ws.getRow(r).height = 34;
                 const from = Math.floor(item.es / step);
                 const to = Math.floor(Math.max(item.es, item.ef - 1) / step);
                 for (let k = from; k <= to; k += 1) ws.getCell(r, 3 + k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.critical ? 'FFD62839' : 'FF5C76AD' } };
