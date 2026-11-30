@@ -27,7 +27,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
-import { PriceSuggest, PriceDbPanel, loadDb, saveDb, mergeIntoDb } from './PriceDb';
+import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
 const THEMES: { id: string; label: string }[] = [
     { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }, { id: 'blue', label: 'أزرق احترافي' }, { id: 'earth', label: 'ترابي' },
@@ -388,6 +388,7 @@ export function App() {
     const [priceOffer, setPriceOffer] = useState(false);
     const [priceBusy, setPriceBusy] = useState(false);
     const [priceNote, setPriceNote] = useState('');
+    const [bulkUndo, setBulkUndo] = useState<{ id: string; rate: number; rateSrc?: Item['rateSrc'] }[] | null>(null);
     const ready = !!(saved && saved.ready && libSaved && libSaved.ready);
 
     useEffect(() => {
@@ -1632,6 +1633,21 @@ export function App() {
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
                 {priceNote ? <p className="boq-note">{priceNote}</p> : null}
+                <BulkPricing
+                    items={project.items}
+                    totalNow={an.totalCost}
+                    canUndo={!!bulkUndo}
+                    onApply={(rates) => {
+                        setBulkUndo(project.items.map((it) => ({ id: it.id, rate: it.rate || 0, rateSrc: it.rateSrc })));
+                        update({ ...project, items: project.items.map((it) => { const r = rates.get(it.id); return r ? { ...it, rate: r.rate, rateSrc: r.src } : it; }) });
+                    }}
+                    onUndo={() => {
+                        if (!bulkUndo) return;
+                        const m = new Map(bulkUndo.map((row) => [row.id, row]));
+                        update({ ...project, items: project.items.map((it) => { const row = m.get(it.id); return row ? { ...it, rate: row.rate, rateSrc: row.rateSrc } : it; }) });
+                        setBulkUndo(null);
+                    }}
+                />
                 <PriceDbPanel />
                 <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: تقدير الذكاء الاصطناعي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
                 {(() => {

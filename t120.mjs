@@ -1,0 +1,50 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=Number(process.env.W||390),H=Number(process.env.H||900),T=process.env.TAG||'b',MOB=process.env.MOB==='1';
+let pass=0,fail=0;const ok=(n,c,x='')=>{c?(pass++,console.log('PASS',n,x)):(fail++,console.log('FAIL',n,x))};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();await p.setViewport({width:W,height:H,isMobile:MOB,hasTouch:MOB,deviceScaleFactor:MOB?2:1});
+p.on('pageerror',e=>console.log('ERR',e.message.slice(0,120)));
+await p.goto('https://boq-schedule.web.app/',{waitUntil:'networkidle2',timeout:60000});
+const em='qa-'+crypto.randomBytes(4).toString('hex')+'@example.com',pw=crypto.randomBytes(9).toString('base64url');
+await p.type('input[type=email]',em);await p.type('input[type=password]',pw);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('حساب جديد'));x&&x.click()});await sleep(3500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-ob-choice')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(2500);
+await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(b=>/ابدأ المشروع/.test(b.textContent));x&&x.click()});await sleep(1500);
+const nav=async(t)=>{await p.evaluate(t=>{const e=[...document.querySelectorAll('button,a')].filter(e=>e.textContent.trim().endsWith(t));e.length&&e[e.length-1].click()},t);await sleep(1300)};
+const txt=()=>p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
+const kpi=async()=>{const t=await txt();return {cost:(t.match(/إجمالي التكلفة\s*([\d,]+)/)||[])[1],items:(t.match(/من (\d+) بند/)||[])[1]}};
+await nav('البنود');
+let inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/file-0e2ac117.xlsx');await sleep(4500);
+if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(5000);}
+await p.evaluate(()=>{const b=document.querySelector('.boq-dboffer button');const x=[...document.querySelectorAll('.boq-dboffer button')].find(b=>/أضف للقاعدة/.test(b.textContent));x&&x.click()});await sleep(900);
+console.log('DB',(await p.evaluate(()=>document.querySelector('.boq-note')?.innerText||'')).slice(0,60));
+// second project: odd_layout (no prices)
+inp=await p.$('input[type=file][accept*=xlsx]');await inp.uploadFile('/downloads/odd_layout-77204083.xlsx');await sleep(4000);
+if(await p.$('.boq-map')){await p.evaluate(()=>{const e=[...document.querySelectorAll('.boq-map button')].find(b=>/استورد البنود/.test(b.textContent));e&&e.click()});await sleep(4000);}
+if(await p.$('.boq-imp')){await p.evaluate(()=>{const x=[...document.querySelectorAll('.boq-imp button')].find(b=>/مشروع جديد/.test(b.textContent));x&&x.click()});await sleep(5000);}
+const k0=await kpi();console.log('K0',JSON.stringify(k0));
+await nav('التكلفة');await sleep(1200);
+const hasBulk=!!(await p.$('#boq-bulk'));
+ok('bulk pricing block present',hasBulk);
+await p.evaluate(()=>{const d=document.getElementById('boq-bulk');if(d){d.open=true;d.scrollIntoView({block:'start'})}});await sleep(600);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('#boq-bulk button')].find(b=>/من قاعدة بيانات الأسعار/.test(b.textContent));b&&b.click()});await sleep(1200);
+const prev=await p.evaluate(()=>{const e=document.querySelector('.boq-bulkprev');return e?e.innerText.replace(/\s+/g,' '):''});
+console.log('PREVIEW',prev.slice(0,200));
+ok('preview shows source and totals',/قاعدة بيانات الأسعار/.test(prev)&&/الإجمالي بعد التسعير/.test(prev));
+await p.screenshot({path:`/downloads/${T}-preview.png`});
+await p.evaluate(()=>{const b=[...document.querySelectorAll('.boq-bulkprev button')].find(b=>/طبّق على/.test(b.textContent));b&&b.click()});await sleep(1500);
+const k1=await kpi();console.log('K1',JSON.stringify(k1));
+ok('total changed after bulk apply',k1.cost!==k0.cost,k0.cost+' -> '+k1.cost);
+const msg=await p.evaluate(()=>document.querySelector('#boq-bulk .boq-export-msg')?.innerText||'');
+console.log('MSG',msg.slice(0,120));
+ok('apply confirmation shown',/اتسعرت/.test(msg));
+await p.screenshot({path:`/downloads/${T}-applied.png`});
+await p.evaluate(()=>{const b=[...document.querySelectorAll('#boq-bulk button')].find(b=>/تراجع/.test(b.textContent));b&&b.click()});await sleep(1500);
+const k2=await kpi();console.log('K2',JSON.stringify(k2));
+ok('undo restored the total',k2.cost===k0.cost,k0.cost+' vs '+k2.cost);
+await p.screenshot({path:`/downloads/${T}-undo.png`});
+const ov=await p.evaluate(()=>({vw:window.innerWidth,sw:document.documentElement.scrollWidth}));
+ok('no page overflow',ov.sw<=ov.vw+1,JSON.stringify(ov));
+console.log('pass',pass,'fail',fail);await b.close();
