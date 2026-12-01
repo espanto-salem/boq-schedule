@@ -1,5 +1,5 @@
 import type { Item, Pred, Project, LinkType } from './boq';
-import { enTerms } from './boq';
+import { enTerms, findCyclePath } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 
 // تسلسل التنفيذ الهندسي (مراحل 1 إلى 14). الترتيب هنا هو أولوية المطابقة: الأخص الأول.
@@ -448,6 +448,48 @@ export function applyCuring(project: Project, force: boolean): Project {
         });
     });
     return { ...project, items };
+}
+
+export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified'; text: string }
+
+/** مراجعة تلقائية للعلاقات بعد الاشتقاق: بترصد النقط اللي محتاجة عين المستخدم من غير ما تغيّر أي حاجة. */
+export function auditLinks(project: Project): LinkIssue[] {
+    const items = project.items;
+    const issues: LinkIssue[] = [];
+    if (!items.length) return issues;
+    const clip = (n: string) => (n.length > 60 ? `${n.slice(0, 60)}…` : n);
+    // 1) اعتمادية دائرية (حلقة مقفولة) — كشف كان بالترتيب الطوبولوجي
+    const ids = new Set(items.map((it) => it.id));
+    const indeg = new Map<string, number>();
+    const succ = new Map<string, string[]>();
+    items.forEach((it) => { indeg.set(it.id, 0); succ.set(it.id, []); });
+    items.forEach((it) => (it.preds || []).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
+    const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
+    const done = new Set<string>();
+    while (queue.length) {
+        const id = queue.pop() as string;
+        done.add(id);
+        (succ.get(id) as string[]).forEach((n) => { indeg.set(n, (indeg.get(n) || 0) - 1); if (!indeg.get(n)) queue.push(n); });
+    }
+    const cycIds = items.filter((it) => !done.has(it.id)).map((it) => it.id);
+    if (cycIds.length) {
+        const loop = findCyclePath(items, cycIds);
+        const nameOf = (id: string) => { const it = items.find((x) => x.id === id); return it ? `«${clip(it.name)}»` : id; };
+        issues.push({ kind: 'cycle', text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من وضع الربط` });
+    }
+    // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
+    auditSequencing(items).filter((v) => v.kind === 'link').slice(0, 15).forEach((v) => {
+        issues.push({ kind: 'reversed', text: `«${clip(v.aName)}» سابق «${clip(v.bName)}» والمفروض العكس (${v.rule})` });
+    });
+    // 3) بند بيبدأ من أول يوم من غير أي سابق وهو مش من مرحلة البداية
+    orphanReport(project).noPred.slice(0, 15).forEach((it) => {
+        issues.push({ kind: 'dayzero', text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من وضع الربط` });
+    });
+    // 4) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
+    items.filter((it) => strictStage(it.name) === null).slice(0, 15).forEach((it) => {
+        issues.push({ kind: 'unclassified', text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبياً — راجع مكانه في التسلسل` });
+    });
+    return issues;
 }
 
 export function noSuccessor(project: Project): Item[] {

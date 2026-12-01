@@ -1,6 +1,6 @@
 declare const __BUILD__: string;
 import { Advisor } from './Advisor';
-import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage } from './logic';
+import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, type LinkIssue } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiEstimateAll, aiEstimatePrices } from './ai';
 import { readXlsxSheets, autoImport } from './xlsx';
@@ -994,6 +994,7 @@ export function App() {
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
+        setLinkAudit(auditLinks(next));
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setImportGaps({ noRate: parsed.items.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsed.items.filter((it) => !(it.qty > 0)).map((it) => it.name) });
@@ -1132,6 +1133,8 @@ export function App() {
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
+    const [linkAudit, setLinkAudit] = useState<LinkIssue[] | null>(null);
+    const [rulesOpen, setRulesOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
@@ -1336,6 +1339,12 @@ export function App() {
             <button type="button" className="boq-btn is-quiet" onClick={() => setImportGaps(null)}>فهمت</button>
         </Callout>}
 
+        {linkAudit && linkAudit.length > 0 && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
+            الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. التطبيق مش بيغيّر حاجة من نفسه غير القواعد المؤكدة — راجع وعدّل من «وضع الربط» في صفحة الجدول:
+            <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
+            <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
+        </Callout>}
+
         {project.whatIf && whatIfItem && <Callout title={`محاكاة تأخير: ${whatIfItem.name} +${project.whatIf.days} يوم`} tone={delta > 0 ? 'warning' : 'note'}>
             {delta > 0
                 ? `التأخير مش هيتغطى بالسماحية: البنود اللي بعده في سلسلته الحرجة كلها بتتزحزح، والمشروع يتأخر ${delta} يوم، والنهاية تبقى ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))}.`
@@ -1406,6 +1415,7 @@ export function App() {
             </div>
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ وضع الربط شغّال (اضغط للإيقاف)' : 'وضع الربط'}</button>
+                <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
                 {linkMode && <>
                     <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                     <label className="boq-lag">فارق <input type="number" value={lkLag} onChange={(e) => setLkLag(num(e.target.value))} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
@@ -1418,6 +1428,11 @@ export function App() {
                 </>}
                 {lkMsg && <p className="boq-export-msg is-ok" role="status">{lkMsg}</p>}
             </div>
+            {rulesOpen && <Callout title="إزاي بيبني التطبيق الترتيب والعلاقات؟" tone="note">
+                الترتيب بيتبني من قواعد تنفيذ ثابتة (مش ذكاء اصطناعي ولا تخمين): حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم.{' '}
+                حديد التسليح بيسبق صب نفس العنصر، وبين صبّات الهيكل بتحسب فترة المعالجة اللي بتحددها من الإعدادات. بنود المرحلة الواحدة بتتربط بأقرب مرحلة قبلها، وأي رابط بيخالف الترتيب ده مش بيتعمل تلقائياً أبداً.{' '}
+                التصنيف بيقرأ نشاط البند من أول اسمه مش أي كلمة في وصفه الطويل. لو وصف بند مش مطابق لأي قاعدة، بيتحط تقريبياً وبيظهر في كارت «علاقات محتاجة مراجعة» عشان تظبطه بإيدك — ومفيش أي تعديل تلقائي بيحصل على علاقات عملتها بنفسك من غير ما تشوفه.
+            </Callout>}
             {view === 'gantt'
                 ? <Gantt
                     linkMode={linkMode}
@@ -1596,7 +1611,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر بالذكاء الاصطناعي'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => update(autoSequence(project))}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
@@ -1612,6 +1627,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }}>إلغاء التقدير</button></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
                 <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${aiPend.durChanged} بند اتغيرت مدته` : '', aiPend.prodChanged ? `${aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'من غير تغيير في مدة أو إنتاجية أي بند'}</div>
+                {aiPend.issues.length ? <div className="boq-adv-audit"><b>المراجعة التلقائية على الخطة دي رصدت {aiPend.issues.length} نقطة تستاهل عينك:</b><ul className="boq-issues">{aiPend.issues.slice(0, 10).map((issue, i) => <li key={i}>{issue.text}</li>)}</ul></div> : <Caption>المراجعة التلقائية على الخطة دي: سليمة، مفيش نقاط محتاجة مراجعة.</Caption>}
                 {aiPend.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>

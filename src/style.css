@@ -1011,3 +1011,5 @@ body { max-width: 100%; }
 .boq-proprec.is-live { background: #2a6f62; color: #fff; }
 .boq-pick-panel .boq-input { box-sizing: border-box; height: 46px; min-height: 46px; padding: 10px 12px; flex: 0 0 auto; }
 .boq-adv-impact.is-pend { border-color: var(--ds-blue); background: color-mix(in srgb, var(--ds-blue) 6%, var(--ds-bg1)); }
+.boq-issues { margin: 8px 0 4px; padding-inline-start: 20px; font-size: 12.5px; line-height: 1.9; max-height: 240px; overflow: auto; }
+.boq-adv-audit { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ds-hairline); font-size: 12.5px; }
