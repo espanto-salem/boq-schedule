@@ -62,6 +62,25 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     };
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
+    // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
+    const padB = Math.max(5, Math.min(21, Math.round(total * 0.07)));
+    const padA = padB;
+    const span = total + padB + padA;
+    // موضع يوم الشغل i على المسار بعد إزاحة هامش البداية
+    const X = (i: number) => pct(i + padB, span);
+    // تاريخ أي مؤشر على المسار — يدعم المؤشرات السالبة (أيام هامش البداية) بالمشي لورا من أول يوم شغل
+    const dateAt = (i: number): Date => {
+        if (i >= 0) return dateFor(project.start, i, project.weekend);
+        const cursor = dateFor(project.start, 0, project.weekend);
+        let counted = 0;
+        let guard = 0;
+        while (counted > i && guard < 2000) {
+            cursor.setUTCDate(cursor.getUTCDate() - 1);
+            if (project.weekend.indexOf(cursor.getUTCDay()) === -1) counted -= 1;
+            guard += 1;
+        }
+        return cursor;
+    };
     const scrollRef = useRef<HTMLDivElement>(null);
     const nameRef = useRef<HTMLDivElement>(null);
     const [boxW, setBoxW] = useState(0);
@@ -113,12 +132,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         ? total <= 150 ? 5 : total <= 400 ? 10 : total <= 1200 ? 30 : 60
         : total <= 30 ? 5 : total <= 80 ? 10 : total <= 160 ? 20 : total <= 400 ? 30 : total <= 900 ? 60 : total <= 2000 ? 120 : 365;
     const rawTicks: number[] = [];
-    for (let day = 0; day <= total; day += step) rawTicks.push(day);
-    if (rawTicks[rawTicks.length - 1] !== total) rawTicks.push(total);
+    for (let day = -padB; day <= total + padA; day += step) rawTicks.push(day);
+    if (rawTicks[rawTicks.length - 1] !== total + padA) rawTicks.push(total + padA);
     const minGap = typeof window !== "undefined" && window.innerWidth < 500 ? 28 : 7;
-    const px = (day: number) => pct(Math.min(day, total), total);
+    const px = (day: number) => pct(Math.max(0, Math.min(day + padB, span)), span);
     const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (Math.abs(px(day) - px(rawTicks[index - 1])) >= minGap && Math.abs(px(rawTicks[index + 1]) - px(day)) >= minGap));
 
+    const TOP_ROWS = 1; // صف معلم «بداية المشروع» فوق البنود — «نهاية المشروع» تحتها
     const MILE_ROWS = 2;
     const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
     rows.forEach((row, position) => {
@@ -128,10 +148,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             const source = byId.get(pred.id);
             if (from === undefined || !source) return;
             links.push({
-                x1: pct(source.ef, total),
-                y1: from + MILE_ROWS + 0.5,
-                x2: pct(row.item.es, total),
-                y2: position + MILE_ROWS + 0.5,
+                x1: X(source.ef),
+                y1: from + TOP_ROWS + 0.5,
+                x2: X(row.item.es),
+                y2: position + TOP_ROWS + 0.5,
                 hot: source.critical && row.item.critical,
             });
         });
@@ -144,7 +164,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         event.stopPropagation();
         event.preventDefault();
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-        dragRef.current = { id: item.id, mode, startX: event.clientX, pxPerDay: rect.width / total, es0: item.es, dur0: item.dur };
+        dragRef.current = { id: item.id, mode, startX: event.clientX, pxPerDay: rect.width / span, es0: item.es, dur0: item.dur };
         setDrag({ id: item.id, label: `${item.code}: ${item.dur} يوم` });
     };
 
@@ -180,31 +200,32 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
     const fitPx = Math.max(200, boxW - namePx);
-    const trackPx = Math.max(160, Math.round(Math.max(total * (dayMode ? DAY_PX : 7), boxW > 0 ? fitPx : 0) * scale));
+    const trackPx = Math.max(160, Math.round(Math.max(span * (dayMode ? DAY_PX : 7), boxW > 0 ? fitPx : 0) * scale));
     const END_PAD = 96;
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
-    for (let day = 0; day < total; day += 1) {
-        const d = dateFor(project.start, day, project.weekend);
+    for (let day = -padB; day < total + padA; day += 1) {
+        const d = dateAt(day);
         const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         const last = monthSegs[monthSegs.length - 1];
         if (last && last.label === label) last.to = day + 1; else monthSegs.push({ label, from: day, to: day + 1 });
     }
     const firstWork = ((Math.max(...project.weekend) + 1) % 7);
     const rulerSegs: { label: string; from: number; to: number }[] = [];
-    for (let day = 0; day < total; day += 1) {
-        const d = dateFor(project.start, day, project.weekend);
+    for (let day = -padB; day < total + padA; day += 1) {
+        const d = dateAt(day);
         if (dayMode) { rulerSegs.push({ label: String(d.getUTCDate()), from: day, to: day + 1 }); continue; }
         const last = rulerSegs[rulerSegs.length - 1];
-        if (day === 0 || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: fmtShort(d), from: day, to: total }); }
+        if (day === -padB || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: fmtShort(d), from: day, to: total + padA }); }
     }
+    if (rulerSegs.length > 0) rulerSegs[rulerSegs.length - 1].to = total + padA;
     const axis = (
         <div className="boq-axiswrap">
             {showMonths ? <div className="boq-months">
-                {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${pct(m.from, total)}%`, width: `${pct(m.to - m.from, total)}%` }}>{m.label}</span>)}
+                {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
             </div> : null}
             <div className="boq-axis boq-ruler">
-                {rulerSegs.map((g) => <span key={g.from} className={`boq-rcell${dayMode ? ' is-day' : ''}`} style={{ left: `${pct(g.from, total)}%`, width: `${pct(g.to - g.from, total)}%` }}>{g.label}</span>)}
+                {rulerSegs.map((g) => <span key={g.from} className={`boq-rcell${dayMode ? ' is-day' : ''}`} style={{ left: `${X(g.from)}%`, width: `${pct(g.to - g.from, span)}%` }}>{g.label}</span>)}
             </div>
         </div>
     );
@@ -235,13 +256,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
                     <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
                     <div className="boq-gtrack is-mile">
-                        <span className="boq-mile is-start" title={`بداية المشروع — ${dstr(0)}`} />
-                        <span className="boq-mdate is-start">{dstr(0)}</span>
-                    </div>
-                    <div className="boq-glabel is-mile"><span className="boq-gname">نهاية المشروع</span></div>
-                    <div className="boq-gtrack is-mile">
-                        <span className="boq-mile is-end" title={`نهاية المشروع — ${dstr(total - 1)}`} />
-                        <span className="boq-mdate is-end">{dstr(total - 1)}</span>
+                        <span className="boq-mile is-start" style={{ left: `${X(0)}%` }} title={`بداية المشروع — ${dstr(0)}`} />
+                        <span className="boq-mdate is-start" style={{ left: `${X(0)}%`, marginLeft: '15px' }}>{dstr(0)}</span>
                     </div>
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
@@ -265,14 +281,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
-                                {showDates ? <span className="boq-gdates" style={pct(row.item.es, total) > 60 ? { right: `${100 - pct(row.item.es, total)}%` } : { left: `${pct(row.item.ef, total)}%` }}>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</span> : null}
+                                {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</span> : null}
                                 {row.item.ff > 0 && <span
                                     className="boq-float"
-                                    style={{ left: `${pct(row.item.ef, total)}%`, width: `${Math.max(pct(row.item.ff, total), 0.3)}%` }}
+                                    style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
                                 />}
                                 <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
-                                    style={{ left: `${pct(row.item.es, total)}%`, width: `${Math.max(pct(row.item.dur, total), 0.9)}%` }}
+                                    style={{ left: `${X(row.item.es)}%`, width: `${Math.max(pct(row.item.dur, span), 0.9)}%` }}
                                     onPointerDown={(event) => {
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
                                         event.stopPropagation(); event.preventDefault();
@@ -299,21 +315,26 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
                                     title={`${row.item.code} · ${row.item.dur} يوم · اسحب لتغيير البداية`}
                                 >
-                                    {pct(row.item.dur, total) >= 6 ? <em>{row.item.dur}</em> : null}
+                                    {pct(row.item.dur, span) >= 6 ? <em>{row.item.dur}</em> : null}
                                     <span
                                         className="boq-grip"
                                         onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'resize'); }}
                                         title="اسحب لتغيير المدة"
                                     />
                                 </span>
-                                {pct(row.item.dur, total) < 6
-                                    ? <span className="boq-gdays" style={{ left: `${pct(row.item.ef, total)}%` }}>{row.item.dur}</span>
+                                {pct(row.item.dur, span) < 6
+                                    ? <span className="boq-gdays" style={{ left: `${X(row.item.ef)}%` }}>{row.item.dur}</span>
                                     : null}
                             </div>
                         </React.Fragment>)}
+                    <div className="boq-glabel is-mile"><span className="boq-gname">نهاية المشروع</span></div>
+                    <div className="boq-gtrack is-mile">
+                        <span className="boq-mile is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-10px' }} title={`نهاية المشروع — ${dstr(total - 1)}`} />
+                        <span className="boq-mdate is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-15px', transform: 'translateY(-50%) translateX(-100%)' }}>{dstr(total - 1)}</span>
+                    </div>
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
-                        style={{ left: `${Math.round(trackPx * pct(todayIndex, total) / 100)}px` }}
+                        style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
                     <svg className="boq-links" viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
