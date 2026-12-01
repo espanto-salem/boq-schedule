@@ -50,7 +50,12 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
         setAuditBusy(true); setAuditErr('');
-        try { setAudit(await aiAuditRelations(project)); } catch (e) { setAuditErr('مدقق الذكاء الاصطناعي مش متاح دلوقتي — جرب تاني بعد شوية.'); }
+        try { setAudit(await aiAuditRelations(project)); } catch (e) {
+            const code = e instanceof Error ? e.message : '';
+            setAuditErr(code === 'busy' ? 'الخدمة المجانية مضغوطة دلوقتي — استنى دقيقة وجرب تاني.'
+                : code === 'slow' ? 'الخدمة بطيئة مع حجم المشروع — جرب تاني، ولو تكرر قسّم المراجعة على مراحل.'
+                : 'مدقق الذكاء الاصطناعي مش متاح دلوقتي — جرب تاني بعد شوية.');
+        }
         setAuditBusy(false);
     };
     const addMissing = (from: string, to: string, why: string) => {

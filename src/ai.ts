@@ -380,11 +380,16 @@ export interface AuditResult { flags: AuditFlag[]; missing: AuditFlag[]; model: 
 export async function aiAuditRelations(project: { items: Item[] }): Promise<AuditResult> {
     const items = project.items;
     const num = new Map(items.map((it, i) => [it.id, i + 1]));
+    // حمولة مضغوطة عشان المشاريع الكبيرة: أسماء مقصوصة لأول 70 حرف (نفس أساس حكم القواعد)، وعلاقات FS+0 من غير نوع/فارق
     const links: unknown[] = [];
-    items.forEach((it) => (it.preds || []).forEach((p) => { if (num.has(p.id)) links.push([num.get(p.id), num.get(it.id), p.type, p.lag]); }));
-    const list = items.map((it, i) => [i + 1, it.name, it.stage, it.trade]);
+    items.forEach((it) => (it.preds || []).forEach((p) => {
+        if (!num.has(p.id)) return;
+        if (p.type === 'FS' && !p.lag) links.push([num.get(p.id), num.get(it.id)]);
+        else links.push([num.get(p.id), num.get(it.id), p.type, p.lag]);
+    }));
+    const list = items.map((it, i) => [i + 1, (it.name || '').slice(0, 70), it.stage]);
     const prompt = `انت مهندس تخطيط مصري خبير (50 سنة خبرة) بتراجع منطق جدول تنفيذ اتولد تلقائياً لمشروع.
-البنود: [رقم، الاسم، المرحلة، التخصص]. العلاقات: [سابق، لاحق، النوع، الفارق بالأيام].
+البنود: [رقم، الاسم، المرحلة]. العلاقات: [سابق، لاحق] (نهاية←بداية بدون فاصل) أو [سابق، لاحق، النوع، الفارق بالأيام] لو غير كده.
 راجع العلاقات دي بعين ناقدة:
 1) flags: علاقات موجودة مش منطقية تنفيذياً (معكوسة، أو اعتمادية غير حقيقية) — لكل وحدة [من، إلى، "السبب باختصار بالعربي"].
 2) missing: علاقات لازمة غايبة (سابق منطقي مش موجود) — [من، إلى، "السبب"].
@@ -394,8 +399,32 @@ export async function aiAuditRelations(project: { items: Item[] }): Promise<Audi
 ${JSON.stringify(list)}
 العلاقات:
 ${JSON.stringify(links)}`;
-    const { raw, model } = await askAi(prompt, 4000);
-    const parsed = extractJson(raw) as { flags?: unknown[][]; missing?: unknown[][] };
+    let raw = ''; let model = '';
+    try {
+        const out = await askAi(prompt, 8000);
+        raw = out.raw; model = out.model;
+    } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (/429|402/.test(msg)) throw new Error('busy');
+        if (/abort|abortError/i.test(msg) || (e instanceof DOMException && e.name === 'AbortError')) throw new Error('slow');
+        throw new Error('down');
+    }
+    let parsed: { flags?: unknown[][]; missing?: unknown[][] } = {};
+    try { parsed = extractJson(raw) as typeof parsed; } catch (e) {
+        // رد مقطوع: التقط صفوف المصفوفتين المتاحة
+        const grab = (key: string): unknown[][] => {
+            const at = raw.indexOf(`"${key}":[`);
+            if (at < 0) return [];
+            const rows: unknown[][] = [];
+            const re = /\[[^\[\]]*\]/g;
+            let m: RegExpExecArray | null;
+            const seg = raw.slice(at);
+            while ((m = re.exec(seg))) { try { rows.push(JSON.parse(m[0]) as unknown[]); } catch (e2) { void e2; } }
+            return rows;
+        };
+        parsed = { flags: grab('flags'), missing: grab('missing') };
+        if (!(parsed.flags as unknown[]).length && !(parsed.missing as unknown[]).length) throw new Error('audit parse');
+    }
     const idAt = (n: unknown) => { const it = items[Number(n) - 1]; return it ? it.id : ''; };
     const conv = (rows: unknown[][] | undefined): AuditFlag[] => (Array.isArray(rows) ? rows : [])
         .map((r) => ({ from: idAt(r && r[0]), to: idAt(r && r[1]), why: String((r && r[2]) || '') }))
