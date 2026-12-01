@@ -416,6 +416,8 @@ export function App() {
     const [lkLag, setLkLag] = useState(0);
     const [lkMsg, setLkMsg] = useState('');
     const [lkFilter, setLkFilter] = useState('');
+    const [lkOpen, setLkOpen] = useState(false);
+    const [relReview, setRelReview] = useState(false);
     const [exportOpen, setExportOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [exportMsg, setExportMsg] = useState<{ kind: string; text: string } | null>(null);
@@ -506,7 +508,7 @@ export function App() {
         try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
         const id = uid();
         commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: JSON.parse(JSON.stringify(SAMPLE)) }]) });
-        setOpenId(null); setImportNote('');
+        setOpenId(null); setImportNote(''); setRelReview(false);
     };
     const enterDemo = () => {
         const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
@@ -1060,7 +1062,7 @@ export function App() {
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
-        setLinkAudit(auditLinks(next));
+        setLinkAudit(auditLinks(next)); setRelReview(true);
         // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
         if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
@@ -1450,6 +1452,20 @@ export function App() {
             <button type="button" className="boq-btn is-quiet" onClick={() => setImportGaps(null)}>فهمت</button>
         </Callout>}
 
+        {relReview && project.items.length > 0 && (() => {
+            const all = project.items.flatMap((it) => it.preds);
+            const cnt = (k: string) => all.filter((p) => (p.src || '') === k).length;
+            const orph = orphanReport(project);
+            const warn = linkAudit ? linkAudit.filter((i) => i.kind === 'cycle' || i.kind === 'reversed').length : 0;
+            return <Callout title="فحص العلاقات بعد الاستيراد" tone={warn ? 'warning' : 'note'}>
+                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} بذكاء اصطناعي، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. بنود معزولة من غير سابق ولا لاحق: {orph.noSucc.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
+                <div className="boq-audit-act">
+                    <button type="button" className="boq-btn is-primary" onClick={() => { setLkOpen(true); setPage('schedule'); window.setTimeout(() => document.getElementById('boq-relmgr')?.scrollIntoView({ block: 'start' }), 150); }}>راجع كل العلاقات</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setRelReview(false)}>تمام</button>
+                </div>
+            </Callout>;
+        })()}
+
         {linkAudit && linkAudit.length > 0 && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. التطبيق مش بيغيّر حاجة من نفسه غير القواعد المؤكدة — راجع وعدّل من «وضع الربط» في صفحة الجدول:
             <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
@@ -1628,7 +1644,7 @@ export function App() {
 
         {page === 'schedule' && <section className="boq-sec">
         <Group label="مدير العلاقات" heading>
-            <details className="boq-details" open={!!sel.length || !!lkFilter}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
+            <details className="boq-details" id="boq-relmgr" open={!!sel.length || !!lkFilter || lkOpen} onToggle={(e) => setLkOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
             <Paragraph>كل العلاقات بين البنود في مكان واحد: غيّر النوع والفارق، اعكس الاتجاه، أو امسح. اكتب في البحث لو عايز بند معين، أو حدد بنود في وضع الربط وهتظهر علاقاتها بس.</Paragraph>
             <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
             {(() => {
