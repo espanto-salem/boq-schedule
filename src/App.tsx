@@ -2142,14 +2142,14 @@ export function App() {
                     {!(project.holidays || []).length && <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em>}
                 </div>
             </div>
-            <div className="boq-field">
-                <span>مفتاح Gemini المجاني (اختياري)</span>
-                <div className="boq-tools">
-                    <input type="password" className="boq-input" defaultValue={geminiKey()} placeholder="AIza..." aria-label="مفتاح Gemini" onBlur={(e) => { setGeminiKey(e.target.value.trim()); e.target.value = geminiKey(); }} />
-                    {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={(e) => { setGeminiKey(''); const inp = (e.target as HTMLElement).parentElement?.querySelector('input'); if (inp) inp.value = ''; }}>مسح المفتاح</button>}
+            <details className="boq-field">
+                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح Gemini المجاني (مش مطلوب — التطبيق شغال من غيره)</summary>
+                <div className="boq-tools" style={{ marginTop: 6 }}>
+                    <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح Gemini" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
+                    {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
                 </div>
-                <em className="boq-muted">مفتاح مجاني من Google AI Studio من غير أي فوترة. بيتخزن على جهازك بس، ولو موجود بيتستخدم قبل خدمة Pollinations المجانية. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
-            </div>
+                <em className="boq-muted">المدقق والتوليد شغالين تلقائياً بخدمة مجانية من غير أي مفتاح. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+            </details>
                         <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
                 <button type="button" className="boq-btn is-quiet" onClick={() => setDemoConfirm(true)}>رجّع المشروع النموذجي</button>

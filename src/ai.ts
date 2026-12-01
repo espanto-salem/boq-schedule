@@ -17,7 +17,7 @@ async function askGemini(prompt: string, maxTokens: number): Promise<{ raw: stri
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -30,7 +30,7 @@ async function askGemini(prompt: string, maxTokens: number): Promise<{ raw: stri
         const data = await response.json();
         const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
         if (!raw) throw new Error('gemini empty');
-        return { raw, model: String(data?.modelVersion || 'gemini-2.0-flash') };
+        return { raw, model: String(data?.modelVersion || 'gemini-3.8-flash') };
     } finally {
         clearTimeout(timer);
     }
