@@ -677,6 +677,7 @@ export function parseBOQ(text: string): ParseResult {
         let fileCode = '';
         let secHint = '';
         let subHint = '';
+        const hasRateTag = cells.some((cell) => /^#rate=/.test(cell));
         cells.forEach((cell) => {
             const secTag = /^#sec=(.*)$/.exec(cell);
             if (secTag) { secHint = secTag[1]; return; }
@@ -688,7 +689,7 @@ export function parseBOQ(text: string): ParseResult {
             if (rateTag) { rate = Number(rateTag[1]); return; }
             const numeric = Number(cell.replace(/[,٬\s]/g, ''));
             if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
-            if (!qty && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) {
+            if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && hasRateTag)) && /^[\d.,٬\s]+$/.test(cell)) {
                 qty = numeric;
                 return;
             }

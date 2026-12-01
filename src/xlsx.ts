@@ -345,6 +345,18 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
         if (TOTAL_NAME.test(name)) { ctx = ''; continue; }
         if (!(qty > 0)) {
+            const rateOnly = parseNum(get(row, cols.rate));
+            if (rateOnly > 0 && !/^[\d.\s\-]+$/.test(name)) {
+                // بند متسعر بس مالوش كمية: يدخل بكمية 0 ويظهر في كارت البيانات الناقصة
+                let zeroName = name;
+                let zeroCode = code;
+                if (code) { ctx = ''; ctxCode = code; subN = 0; }
+                else if (ctx && ctx !== name) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) zeroCode = `${ctxCodeOf}-${subN}`; }
+                const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
+                const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
+                lines.push([short(zeroName, 4000), '0', zeroUnit, `#rate=${rateOnly}`, ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), `#sec=${zeroTag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
+                continue;
+            }
             if (!/^[\d.\s\-]+$/.test(name)) {
                 const clean = name.replace(/^[\d\u0660-\u0669]+\s*[-.)]\s*/, '').replace(/^[أ-ي]\s+/, '').trim();
                 if (clean.length >= 3 && clean.length <= 70 && !isNoteRow(clean)) { sec = clean; if (headings.length < 60) headings.push(clean); }
