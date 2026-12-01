@@ -777,7 +777,7 @@ export function App() {
         const cur = projectRef.current;
         const flagged = new Set((linkAudit || []).flatMap((issue) => issue.ids || []));
         if (!flagged.size || aiLinkBusy || aiBusy) return;
-        setAiLinkBusy(true); setAiLinkDone(null);
+        setAiLinkBusy(true); setAiLinkDone(null); setAiLinkErr('');
         try {
             const { pairs } = await aiFixLinks(cur.items.map((it) => ({ id: it.id, name: it.name })), flagged);
             let items = cur.items;
@@ -804,7 +804,7 @@ export function App() {
             setAiLinkDone({ links: made, rejected, left });
         } catch (e) {
             void e;
-            setImportNote('النموذج المجاني ما ردّش على الربط التلقائي دلوقتي. حاول تاني بعد شوية، أو اربطهم يدوي من وضع الربط.');
+            setAiLinkErr('النموذج المجاني مشغول أو ما ردّش دلوقتي — حاول تاني بعد دقيقة، أو اربطهم يدوي من «وضع الربط».');
         } finally {
             setAiLinkBusy(false);
         }
@@ -1176,6 +1176,7 @@ export function App() {
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
     const [linkAudit, setLinkAudit] = useState<LinkIssue[] | null>(null);
     const [aiLinkBusy, setAiLinkBusy] = useState(false);
+    const [aiLinkErr, setAiLinkErr] = useState('');
     const [aiLinkDone, setAiLinkDone] = useState<{ links: string[]; rejected: number; left: number } | null>(null);
     const [aiDoneNote, setAiDoneNote] = useState('');
     const aiDoneTimer = useRef(0);
@@ -1395,6 +1396,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
             </div>
             {aiLinkBusy ? <AiBar label="الذكاء الاصطناعي بيربط البنود المعلّقة…" prog={null} /> : null}
+            {aiLinkErr ? <p className="boq-note">{aiLinkErr}</p> : null}
         </Callout>}
 
         {aiLinkDone ? <Callout title="الربط التلقائي خلص" tone="note">
