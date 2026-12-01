@@ -1,4 +1,4 @@
-import { strictStage, refineLinks, enforceLogic, kindOf, elementOf } from './logic';
+import { strictStage, refineLinks, enforceLogic, kindOf, elementOf, applyCrossRules } from './logic';
 import { illogicalLink } from './sanity';
 // BOQ → schedule engine: durations, logical links, CPM (ES/EF/LS/LF/TF/FF), calendar.
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
@@ -224,7 +224,7 @@ export function durationOf(item: Item): number {
 }
 
 export function autoSequence(project: Project): Project {
-    const refined = refineLinks(autoSequenceBase(project));
+    const refined = applyCrossRules(refineLinks(autoSequenceBase(project)));
     // إزالة أي سابق مكرر لنفس البند (ممكن يتكرر من دمج القواعد المختلفة)
     return {
         ...refined,

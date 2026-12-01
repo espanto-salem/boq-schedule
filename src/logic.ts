@@ -44,10 +44,17 @@ export function strictStage(name: string): number | null {
     if (/جريليا|حوامل كابلات|كابل تراي|cable tray/i.test(head.slice(0, 70))) return 7;
     // خرسانة أرضيات الموقع والأرصفة والبردورات: أعمال خارجية بعد طبقة الأساس (مرحلة 6) — مش آخر المشروع
     if (/أرضيات الموقع|ارضيات الموقع/.test(head.slice(0, 80)) && /خرسانة/.test(head)) return 7;
+    // تربة الإحلال أول المشروع حتى لو وصف البند فيه اختبارات أو كلمات تانية
+    if (/إحلال|احلال/.test(head.slice(0, 70)) && /ترب/.test(head.slice(0, 70))) return 1;
+    // الكشافات والإضاءة تركيب نهائي حتى لو «بالمظلة»؛ الشفاطات والأطقم الصحية والسخانات تركيبات نهائية
+    if (/كشاف|كشافات/.test(head.slice(0, 60))) return 13;
+    if (/مرحاض|حوض (غسيل|مطبخ)|بيديه|بانيو|خلاط|سخان|شفاط/.test(head.slice(0, 70)) && !/خرسانة|قواعد/.test(head.slice(0, 70))) return 13;
+    // سيفون الأرضية وصرف الأرضيات تأسيسات بتتركب قبل التشطيب
+    if (/سيفون أرضية|سيفون ارضية/.test(head.slice(0, 70))) return 7;
     // المحارة والبياض تشطيب بعد المباني — حتى لو الوصف فيه «حديد مجلفن» أو «سلك شبك»
     if (/محارة|بياض|لياسة|تخشين|طرطشة/.test(head) && !/تكسير/.test(act)) return 9;
     // الدهانات والبوية تشطيب آخر المشروع — حتى لو البند «لزوم الأسقف» (مش سقف خرساني)
-    if (/دهان|دهانات|معجون|بويه|بوية|بلاستيك|طلاء/.test(head) && !/عازل|عزل|ميمبرين|بيتومين|إيبوكسي|ايبوكسي|مظل(ة|ات)|هاوسينج|حديد/.test(head)) return 11;
+    if (/دهان|دهانات|معجون|بويه|بوية|بلاستيك|طلاء/.test(head) && !/مواسير|ماسورة|أنابيب|U\.?P\.?V\.?C|عازل|عزل|ميمبرين|بيتومين|إيبوكسي|ايبوكسي|مظل(ة|ات)|هاوسينج|حديد/.test(head)) return 11;
     // المظلات والهياكل المعدنية (حديد 37/هاوسينج/قطاعات): عنوان البند هو الحكم — الوصف بيذكر قواعد ودهانات واختبارات ضمن نفس البند
     if (/مظل(ة|ات)|هاوسينج|هيكل معدني|هيكل حديد|قطاعات حديد/.test(act)) return 6;
     // المباني مرحلة 7 حتى لو الوصف فيه كلمات تشطيب أو اختبارات
@@ -599,4 +606,61 @@ export function breakCycles(project: Project): Project {
         items = next;
     }
     return items === project.items ? project : { ...project, items };
+}
+
+
+// قواعد تسلسل عابرة للتخصصات: بتتطبق بعد توليد السوابق وبتضمن التسليمات الأساسية حتى لو البندين في نفس المرحلة الرقمية.
+const roleOf = (it: Item): string | null => {
+    const head = enTerms(it.name || '').slice(0, 90);
+    const st = strictStage(it.name);
+    if (/تكسير|هدم|إزالة|ازالة|فك\s/.test(head.slice(0, 40))) return null;
+    if (/مباني|مبانى|طوب|بلوك/.test(head) && !/غرف(ة)?\s*(تفتيش|ال?غاز)|دكت|مانهول/.test(head)) return 'mason';
+    if (/محارة|بياض|لياسة|تخشين|طرطشة/.test(head)) return 'plaster';
+    if (/مرحاض|حوض (غسيل|مطبخ)|بيديه|بانيو|خلاط|سخان|أطقم صحية|أطقم/.test(head)) return 'fixture';
+    if (/كشاف|مفاتيح|بريزات|بريزة|مقبس|شفاط|لوحة توزيع|لوحة تحكم|كاميرا|كاميرات|كشف|إنذار|انذار|جرس|فلاشر|صندوق توصيل/.test(head) && st !== 14) return 'efinal';
+    if (/دهان|دهانات|معجون|بويه|بوية/.test(head) && !/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/مواسير/.test(head)) return 'paint';
+    if (/سيراميك|بلاط|رخام|جرانيت|بورسلين|موزايكو|باركيه/.test(head) && !/تكسير/.test(head)) return 'floor';
+    if ((it.trade === 'plumbing' || it.trade === 'electrical' || it.trade === 'mech') && st === 7
+        && /تأسيس|تأسيسات|تمديد|دائرة|دوائر|مخرج|علب|شامل المواسير|سباكة|صرف داخلي/.test(head)
+        && !/غرف(ة)?|أرضي|خنادق|HDPE|كابل|مجرى|فخار|بئر|بير/.test(head)) return 'rough';
+    if (st === 14) return 'test';
+    return null;
+};
+export function applyCrossRules(project: Project): Project {
+    const roles = new Map<string, string>();
+    project.items.forEach((it) => { const r = roleOf(it); if (r) roles.set(it.id, r); });
+    const by = (r: string) => project.items.filter((it) => roles.get(it.id) === r);
+    const RULES2: { from: string; to: string; type: LinkType; lag: number }[] = [
+        { from: 'mason', to: 'rough', type: 'SS', lag: 5 },
+        { from: 'rough', to: 'plaster', type: 'FS', lag: 0 },
+        { from: 'mason', to: 'plaster', type: 'FS', lag: 0 },
+        { from: 'floor', to: 'fixture', type: 'FS', lag: 0 },
+        { from: 'paint', to: 'efinal', type: 'FS', lag: 0 },
+        { from: 'paint', to: 'fixture', type: 'FS', lag: 0 },
+        { from: 'plaster', to: 'floor', type: 'FS', lag: 0 },
+        { from: 'plaster', to: 'paint', type: 'FS', lag: 0 },
+        { from: 'floor', to: 'paint', type: 'FS', lag: 0 },
+        { from: 'efinal', to: 'test', type: 'FS', lag: 0 },
+        { from: 'fixture', to: 'test', type: 'FS', lag: 0 },
+        { from: 'paint', to: 'test', type: 'FS', lag: 0 },
+    ];
+    const items = project.items.map((it) => ({ ...it, preds: it.preds.slice() }));
+    const idx = new Map(items.map((it, i) => [it.id, i]));
+    // السوابق المتجاهلة: بنود مرحلتها الرقمية بعد اللاحق (عشان ما نعملش حلقة)
+    const reach = (from: string, target: string): boolean => {
+        const seen = new Set<string>(); const st = [from];
+        while (st.length) { const id = st.pop() as string; if (id === target) return true; if (seen.has(id)) continue; seen.add(id); (items[idx.get(id) as number]?.preds || []).forEach((q) => st.push(q.id)); }
+        return false;
+    };
+    RULES2.forEach((r) => {
+        by(r.from).forEach((a) => by(r.to).forEach((b) => {
+            if (a.id === b.id) return;
+            const bi = idx.get(b.id) as number;
+            if (items[bi].preds.some((q) => q.id === a.id)) return;
+            if (reach(a.id, b.id)) return; // موجودة بشكل غير مباشر
+            if (reach(b.id, a.id)) return; // هتعمل حلقة
+            items[bi].preds.push({ id: a.id, type: r.type, lag: r.lag, src: 'rules' as const });
+        }));
+    });
+    return { ...project, items };
 }
