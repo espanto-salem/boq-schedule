@@ -222,10 +222,22 @@ export function autoSequence(project: Project): Project {
 }
 function autoSequenceBase(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
+    const isConcrete = (n: string) => /خرسانة|صب/.test(n);
+    const isFound = (n: string) => /قواعد|لبشة|لبشه|أساس|اساس|ميد|رقاب|سملة/.test(n) && !/عزل|ردم|دفان|حفر/.test(n);
+    const isCols = (n: string) => /أعمدة|اعمدة|عمود/.test(n);
+    const isSlab = (n: string) => /أسقف|اسقف|سقف|بلاطات|بلاطة|كمرات|كمره|سلالم|سلم/.test(n) && !/معلق|جبس/.test(n);
     return {
         ...project,
         items: project.items.map((item) => {
             const position = stages.indexOf(item.stage);
+            // الهيكل الخرساني بيتسلسل على نفسه: الأعمدة بعد القواعد بـ 3 أيام معالجة، والأسقف بعد الأعمدة بـ 7.
+            // مفيش عمود أو سقف بيستنى عزل الأساسات أو الردم — دي أعمال بتتم بالتوازي حوالين الهيكل.
+            if (isConcrete(item.name || '') && (isCols(item.name || '') || isSlab(item.name || ''))) {
+                const wantCols = isSlab(item.name || '') && !isCols(item.name || '');
+                const pool = project.items.filter((o) => o.id !== item.id && isConcrete(o.name || '') && (wantCols ? isCols(o.name || '') : isFound(o.name || '')));
+                const fallback = wantCols && !pool.length ? project.items.filter((o) => o.id !== item.id && isConcrete(o.name || '') && isFound(o.name || '')) : pool;
+                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: wantCols ? 7 : 3 })) };
+            }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
             const earlier = position > 0
@@ -601,6 +613,8 @@ export function normFor(name: string): Norm | null {
     let score = 0;
     const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2 && word !== 'أسفل' && word !== 'اسفل');
     if (!words.length) return null;
+    // الكشافات ووحدات الإضاءة ليها نموذج مخصوص (g9): كلمة «تركيب» مع «الغاز» في الوصف كانت بتخطفها لنموذج الكمبروسور
+    if (/كشاف|كشافات|سبوت|لمب(ة|ات)/.test(name)) { const lamp = NORMS.find((n) => n.id === 'g9'); if (lamp) return lamp; }
     NORMS.forEach((norm) => {
         let hits = 0;
         words.forEach((word) => {
