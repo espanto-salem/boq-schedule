@@ -11,6 +11,8 @@ const config = {
 };
 const app = initializeApp(config, 'boq');
 export const auth = getAuth(app);
+// حساب مالك الموقع: لوحة الإدارة وقراءة بيانات المتابعة مقصورة عليه
+export const ADMIN_UID = 'y8NvDCCuKpMjzz8KSE2wgtFYbT72';
 setPersistence(auth, browserSessionPersistence).catch(() => undefined);
 const db: Database = getDatabase(app);
 export const clientId = Math.random().toString(36).slice(2, 10);
@@ -26,9 +28,30 @@ export function onUser(cb: (u: User | null) => void) {
                 const claim = (await u.getIdTokenResult()).claims.email_verified;
                 if (u.emailVerified && claim !== true) await u.getIdToken(true);
             } catch (e) { void e; }
+            void touchMeta(u);
         }
         cb(u);
     });
+}
+
+// سجل متابعة للوحة الإدارة: الإيميل وآخر نشاط وعدد المشاريع السحابية — من غير أي محتوى مقايسات
+const metaLast: Record<string, number> = {};
+export async function syncMeta(u: User) {
+    const idx = await get(ref(db, `boq/users/${u.uid}/index`));
+    const v = (idx.exists() ? idx.val() : {}) as Record<string, { name: string }>;
+    const all = Object.values(v).map((x) => x.name);
+    const names = all.slice(0, 10).join('، ').slice(0, 450);
+    await set(ref(db, `boq/meta/users/${u.uid}`), { email: u.email || '', verified: !!u.emailVerified, lastSeen: Date.now(), projects: all.length, names });
+}
+export function touchMeta(u: User) {
+    const now = Date.now();
+    if (metaLast[u.uid] && now - metaLast[u.uid] < 6 * 60 * 60 * 1000) return Promise.resolve();
+    metaLast[u.uid] = now;
+    return syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
+}
+export async function listMetaUsers(): Promise<Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>> {
+    const s = await get(ref(db, 'boq/meta/users'));
+    return s.exists() ? (s.val() as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>) : {};
 }
 export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await sendEmailVerification(c.user); } catch (e) { void e; } return c.user; }
 export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
@@ -52,6 +75,7 @@ export async function createRemote(id: string, u: User, name: string, data: stri
     const now = Date.now();
     await set(ref(db, `boq/projects/${id}`), { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
     await set(ref(db, `boq/users/${u.uid}/index/${id}`), { name, role: 'owner' });
+    await syncMeta(u);
     return now;
 }
 export async function pushRemote(id: string, name: string, data: string) {
@@ -71,6 +95,7 @@ export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e:
 export async function deleteRemote(id: string, u: User) {
     await remove(ref(db, `boq/projects/${id}`));
     await remove(ref(db, `boq/users/${u.uid}/index/${id}`));
+    await syncMeta(u);
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
 export async function shareEmail(id: string, name: string, owner: User, email: string, role: 'editor' | 'viewer') {
@@ -101,7 +126,7 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
 }
 export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
-export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); }
+export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); await syncMeta(u); }
 
 export async function saveProfile(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/profile`), json); }
 export async function loadProfile(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/profile`)); return s.exists() ? String(s.val()) : null; }

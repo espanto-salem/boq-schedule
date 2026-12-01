@@ -36,7 +36,8 @@ export interface Item {
     inclRebar?: boolean;
 }
 export interface WhatIf { id: string; days: number }
-export interface Project { ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
+export const RULES_VERSION = 3;
+export interface Project { rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
 export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
@@ -786,7 +787,7 @@ function makeSample(): Project {
 export const SAMPLE: Project = makeSample();
 
 export function emptyProject(): Project {
-    return { start: '2026-12-06', weekend: [5, 6], items: [], whatIf: null };
+    return { start: '2026-12-06', weekend: [5, 6], items: [], whatIf: null, rulesV: RULES_VERSION };
 }
 
 // تقدير بالقواعد الهندسية (بدون إنترنت): إنتاجية من المكتبة + مرحلة بالكلمات + علاقات من تسلسل المراحل
@@ -809,5 +810,5 @@ export function rulesEstimate(project: Project): Project {
             manual: 0,
         };
     });
-    return enforceLogic(autoSequence({ ...project, whatIf: null, items })).project;
+    return { ...enforceLogic(autoSequence({ ...project, whatIf: null, items })).project, rulesV: RULES_VERSION };
 }

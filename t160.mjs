@@ -1,0 +1,50 @@
+import puppeteer from 'puppeteer-core';
+import crypto from 'crypto';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+p.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 200)));
+await p.goto('https://boq-schedule.web.app/', { waitUntil: 'networkidle2', timeout: 60000 });
+const em = 'qa-' + crypto.randomBytes(4).toString('hex') + '@example.com';
+const pw = crypto.randomBytes(9).toString('base64url');
+console.log('ACCOUNT', em);
+await p.type('input[type=email]', em);
+await p.type('input[type=password]', pw);
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('حساب جديد')); x && x.click(); });
+await sleep(3600);
+await p.evaluate(() => { const x = [...document.querySelectorAll('.boq-ob-choice')].find((x) => /مشروع جديد/.test(x.textContent)); x && x.click(); });
+await sleep(1700);
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((x) => /ابدأ المشروع/.test(x.textContent)); x && x.click(); });
+await sleep(1100);
+const nav = async (t) => { await p.evaluate((t) => { const es = [...document.querySelectorAll('button,a')].filter((e) => e.textContent.trim().endsWith(t)); if (es.length) es[es.length - 1].click(); }, t); await sleep(1300); };
+await nav('البنود');
+const inp = await p.$('input[type=file][accept*=xlsx]');
+await inp.uploadFile('/downloads/file-0e2ac117.xlsx');
+await sleep(5000);
+if (await p.$('.boq-imp')) { await p.evaluate(() => { const x = [...document.querySelectorAll('.boq-imp button')].find((x) => /مشروع جديد/.test(x.textContent)); x && x.click(); }); await sleep(2500); }
+const kpi = async () => p.evaluate(() => {
+    const txt = document.body.innerText;
+    const grab = (re) => { const m = txt.match(re); return m ? m[0].replace(/\s+/g, ' ') : ''; };
+    return { dur: grab(/\d+\s*يوم عمل/), end: grab(/تاريخ الانتهاء[^0-9]{0,10}[\d/]+\s*\d{4}/) || grab(/\d{1,2}\/\d{1,2}\s*20\d\d/), crit: grab(/\d+\s*من\s*\d+\s*بند/) || grab(/أنشطة حرجة\s*\d+/) };
+});
+await nav('الجدول');
+console.log('KPI-AFTER-IMPORT', JSON.stringify(await kpi()));
+await p.screenshot({ path: '/downloads/v112-import-kpi.png' });
+// rules re-derive #1
+await nav('البنود');
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((x) => /قدّر بالقواعد الهندسية/.test(x.textContent)); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } });
+await sleep(2500);
+const note1 = await p.evaluate(() => { const n = document.querySelector('.boq-note'); return n ? n.textContent.trim().slice(0, 200) : ''; });
+console.log('NOTE-RULES1', note1);
+await nav('الجدول');
+console.log('KPI-AFTER-RULES1', JSON.stringify(await kpi()));
+await p.screenshot({ path: '/downloads/v112-rules-kpi.png' });
+// rules re-derive #2 (idempotency)
+await nav('البنود');
+await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((x) => /قدّر بالقواعد الهندسية/.test(x.textContent)); x && x.click(); });
+await sleep(2500);
+await nav('الجدول');
+console.log('KPI-AFTER-RULES2', JSON.stringify(await kpi()));
+await b.close();
+console.log('DONE');

@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
 import { isChunkError, newerVersionLive } from './dynload';
 import {
-    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade,
+    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade, RULES_VERSION,
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
@@ -19,6 +19,8 @@ import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, upsertEntry, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
+import { ADMIN_UID } from './cloud';
+import { AdminPanel } from './AdminPanel';
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
@@ -81,6 +83,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         start: project.start || SAMPLE.start,
         weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
         whatIf: project.whatIf || null,
+        rulesV: clampN(project.rulesV, 0, 999, 0),
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
         statusDate: project.statusDate || '',
         deadline: project.deadline || '',
@@ -818,6 +821,7 @@ export function App() {
     const projectRef = useRef<Project>(project);
     projectRef.current = project;
     const [aiBusy, setAiBusy] = useState(false);
+    const [staleDismissed, setStaleDismissed] = useSessionState('boq:staleDismissed', false);
     const aiPendScrolled = useRef(false);
     useEffect(() => { if (!aiPend) aiPendScrolled.current = false; }, [aiPend]);
     const [wiId, setWiId] = useState('');
@@ -987,7 +991,7 @@ export function App() {
         let dbSeed = { added: 0, updated: 0, total: loadDb().length };
         if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
         // نفس التصحيحات الهندسية اللي بيطبقها زر «قدّر بالقواعد الهندسية» عشان الاستيراد وإعادة الاشتقاق يطلعوا نفس النتيجة دايماً
-        const next = enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) })).project;
+        const next = { ...enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) })).project, rulesV: RULES_VERSION };
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
@@ -1132,6 +1136,8 @@ export function App() {
         { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
         { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
     ];
+    // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
+    if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
     const [sortRaw, setSortRaw] = useLocalState('boq.sortmode.v1', 'boq');
     const sortMode: 'boq' | 'finish' = sortRaw === 'finish' ? 'finish' : 'boq';
     const orderIdx = new Map<string, number>();
@@ -1336,6 +1342,12 @@ export function App() {
             <button type="button" className="boq-linkbtn" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button>
         </Callout>}
 
+        {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning">
+            المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
+            <button type="button" className="boq-linkbtn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتحدّث الجدول بقواعد الترتيب الجديدة.'); }}>حدّث الجدول بالقواعد الجديدة</button>{' '}
+            <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
+        </Callout>}
+
         {schedule.cycle && (() => {
             const loop = findCyclePath(project.items, schedule.cycleIds);
             const nameOf = (id: string) => { const it = project.items.find((entry) => entry.id === id); return it ? (it.code ? `${it.code} · ${it.name}` : it.name) : id; };
@@ -1495,6 +1507,8 @@ export function App() {
             </details>
         </Group>
         </section>}
+
+        {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
         <Group label="مكتبة الإنتاجية بتاعتك" heading>

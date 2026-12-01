@@ -552,7 +552,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     .boq-main { padding: 14px 12px 96px; }
     .boq-top h1 { font-size: 20px; }
     .boq-top-export { display: inline-flex; }
-    .boq-tabbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(7, 1fr); background: #fff; border-top: 1px solid var(--ds-hairline); box-shadow: 0 -10px 30px -18px rgba(31,42,68,.5); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+    .boq-tabbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); background: #fff; border-top: 1px solid var(--ds-hairline); box-shadow: 0 -10px 30px -18px rgba(31,42,68,.5); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
     .boq-tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; padding: 6px 2px; border-radius: 12px; color: var(--ds-ink-3); font-size: 10px; cursor: pointer; }
     .boq-tabbar button i { font-style: normal; font-size: 19px; line-height: 1; }
     .boq-tabbar button.is-on { color: #1f2a44; font-weight: 600; background: #f1f4fb; }
