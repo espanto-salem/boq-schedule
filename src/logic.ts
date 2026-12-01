@@ -40,6 +40,8 @@ export function strictStage(name: string): number | null {
     if (/حديد|تسليح/.test(head) && /بلاطة|بلاطات|أرضية خرسانية|ارضية خرسانية/.test(head) && !/تكسير/.test(act)) return 6;
     // لوحات التوزيع والمفاتيح الرئيسية وصناديق التوصيل ومقابس المعلومات تركيبات كهرباء نهائية
     if (/لوحة توزيع|مفتاح شنيدر|صندوق توصيل|مقبس معلومات|لوحة تحكم/.test(head.slice(0, 70)) && !/خرسانة|قواعد/.test(head.slice(0, 70))) return 13;
+    // ترابيع الخرسانة (بلاطات الحوش والأرصفة) أعمال خارجية فوق طبقة الأساس مش خرسانة أساسات
+    if (/ترابيع/.test(head.slice(0, 70)) && !/تكسير|هدم|إزالة|ازالة|طبقة أساس|دقشوم/.test(head.slice(0, 70))) return 7;
     // الأسوار والبوابات الحديد تشطيب خارجي حتى لو فيها ميدة خرسانة (مش أساسات المبنى)
     if (/أسوار|اسوار/.test(head.slice(0, 60)) && !/تكسير|هدم|فك|إزالة|ازالة/.test(act)) return 11;
     // شبكات تحت الأرض (مواسير صرف/حريق/غاز، غرف تفتيش، مجاري فخار، كابلات ومواسير كهرباء تحت الأرض، بئر أرضي): مع الأساسات وقبل طبقة الأساس والرصف
@@ -667,6 +669,39 @@ export function applyCrossRules(project: Project): Project {
             if (reach(b.id, a.id)) return; // هتعمل حلقة
             items[bi].preds.push({ id: a.id, type: r.type, lag: r.lag, src: 'rules' as const });
         }));
+    });
+    // المظلة: هيكلها وتغطيتها بيتبعوا الأساسات والأعمدة بس، ومش سابق للمباني والتشطيبات (بس سابق لكشافاتها)
+    const head = (it: Item) => (it.name || '').slice(0, 80);
+    const isCanopy = (it: Item) => /مظل(ة|ات)|قطاعات حديد لزوم|تغطية السقف/.test(head(it));
+    const isLamp = (it: Item) => /كشاف/.test(head(it).slice(0, 60));
+    const canopies = items.filter(isCanopy);
+    items.forEach((it) => {
+        if (isCanopy(it)) {
+            it.preds = it.preds.filter((q) => { const pi = items[idx.get(q.id) as number]; return pi && (isCanopy(pi) || /خرسانة (مسلحة|عادية)/.test(head(pi))); });
+        } else if (!isLamp(it) && (it.stage || 0) < 13) {
+            it.preds = it.preds.filter((q) => !isCanopy(items[idx.get(q.id) as number]));
+        }
+    });
+    const steel = canopies.find((c) => /قطاعات حديد|هيكل/.test(head(c)));
+    canopies.forEach((c) => { if (steel && c.id !== steel.id && !c.preds.some((q) => q.id === steel.id) && !reach(c.id, steel.id)) c.preds.push({ id: steel.id, type: 'FS', lag: 0, src: 'rules' as const }); });
+    const roof = canopies.find((c) => /تغطية السقف/.test(head(c)));
+    if (roof) items.forEach((it) => { if (isLamp(it) && /بالمظل|المظل/.test((it.name || '').slice(0, 120)) && !it.preds.some((q) => q.id === roof.id) && !reach(roof.id, it.id) ) it.preds.push({ id: roof.id, type: 'FS', lag: 0, src: 'rules' as const }); });
+    // بلاطات الحوش (ترابيع) بعد طبقة الأساس
+    const baseCourse = items.filter((it) => /طبقة أساس|دقشوم/.test(head(it).slice(0, 40)));
+    items.filter((it) => /ترابيع/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const }); }));
+    // الهدم قبل الحفر، والحفر قبل الإحلال
+    const demo = items.filter((it) => /تكسير|هدم|فك\s*و?\s*(إزالة|ازالة)|إزالة|ازالة/.test(head(it).slice(0, 40)) && !/اختبار/.test(head(it).slice(0, 40)));
+    const dig = items.filter((it) => /^.{0,25}حفر/.test(head(it)));
+    const repl = items.filter((it) => /إحلال|احلال/.test(head(it).slice(0, 70)) && /ترب/.test(head(it).slice(0, 70)));
+    const link = (a: Item, b: Item) => { if (a.id !== b.id && !b.preds.some((q) => q.id === a.id) && !reach(a.id, b.id) && !reach(b.id, a.id)) b.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const }); };
+    demo.forEach((d) => dig.forEach((g) => link(d, g)));
+    dig.forEach((g) => repl.forEach((r) => link(g, r)));
+    // المباني بعد الهيكل الخرساني (أساسات وأعمدة)، ومش بعد طبقة الأساس بتاعة الحوش
+    const structure = items.filter((it) => /خرسانة مسلحة/.test(head(it).slice(0, 60)) && /أعمدة|اعمدة|أساسات|اساسات/.test(head(it).slice(0, 90)) && !/أسوار|مظل/.test(head(it).slice(0, 40)));
+    items.forEach((it) => {
+        if (roles.get(it.id) !== 'mason') return;
+        it.preds = it.preds.filter((q) => !/طبقة أساس|دقشوم/.test(head(items[idx.get(q.id) as number])));
+        structure.forEach((st) => link(st, it));
     });
     return { ...project, items };
 }

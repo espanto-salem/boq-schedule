@@ -103,7 +103,7 @@ export interface SeqViolation { aId: string; aName: string; bId: string; bName: 
 
 /** افحص البنود ضد قواعد التسلسل: رابط معكوس (link) أو مرحلة مخالفة (order). */
 // الأسوار والمظلات: القواعد بتتطبق على عنوان البند بس (وصفها بيذكر ميدة وأساسات وحديد وهي مش عناصر إنشائية)
-const rn = (it: Item): string => (/أسوار|اسوار|مظل(ة|ات)/.test((it.name || '').slice(0, 40)) ? it.name.slice(0, 40) : it.name);
+const rn = (it: Item): string => ((it.name || '').length > 90 ? (it.name || '').slice(0, /أسوار|اسوار|مظل(ة|ات)/.test((it.name || '').slice(0, 40)) ? 40 : 90) : it.name);
 export function auditSequencing(items: Item[]): SeqViolation[] {
     const out: SeqViolation[] = [];
     const stageOf = (it: Item) => it.stage || 0;
