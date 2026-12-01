@@ -673,6 +673,31 @@ export function normFor(name: string): Norm | null {
     // معدلات موثقة من قاعدة المعرفة kb/README.md (مراجعة Noor، تقدير سوق مصر 2024-2026): الدهان 20-35 م2/يوم/دهّان، نقطة كهرباء 8-12/يوم/فني
     if (/دهانات? بلاستيك|دهان (ال)?واجهات|توريد ودهان/.test(name) && !/عازل|عزل|مواسير/.test(name)) return { id: 'kb1', trade: 'arch', name: 'دهانات بلاستيك (kb)', unit: 'م2', prod: 28, crew: 2 };
     if (/^[^\n]{0,40}(مخرج مفتاح|مخرج بريزة|دائرة بريزة)/.test(name) && !/كشاف/.test(name)) return { id: 'kb2', trade: 'electrical', name: 'نقاط كهرباء (kb)', unit: 'عدد', prod: 10, crew: 2 };
+    // معدلات kb (رأي Noor، خبرة سوق مصر 2024-2026، مفيش كود): الرقم = منتصف مدى الفني الواحد، والطاقم حسب تقديرها. بند غامض/بثقة منخفضة (صاج Z) مش مضاف: يفضل تقدير عام
+    {
+        const h = name.slice(0, 90);
+        const KB: [RegExp, Norm][] = [
+            [/كابل نحاس ضغط منخفض/, { id: 'kb3', trade: 'electrical', name: 'كابل نحاس 1kV (kb)', unit: 'م.ط', prod: 80, crew: 2 }],
+            [/مواسير\s*U\.?P\.?V\.?C[^.]{0,30}10\s*بار/i, { id: 'kb4', trade: 'plumbing', name: 'مواسير UPVC تحت الأرض (kb)', unit: 'م.ط', prod: 17.5, crew: 2 }],
+            [/غرفة تفتيش من المباني[^]{0,40}40\s*[×x]\s*40/, { id: 'kb5', trade: 'civil', name: 'غرفة تفتيش 40 (kb)', unit: 'عدد', prod: 2.5, crew: 1 }],
+            [/غرفة تفتيش من المباني[^]{0,40}60\s*[×x]\s*60/, { id: 'kb6', trade: 'civil', name: 'غرفة تفتيش 60 (kb)', unit: 'عدد', prod: 1.75, crew: 1 }],
+            [/غرفة تفتيش من المباني[^]{0,40}100\s*[×x]\s*100/, { id: 'kb7', trade: 'civil', name: 'غرفة تفتيش 100 (kb)', unit: 'عدد', prod: 0.9, crew: 1 }],
+            [/مفتاح شنيدر\s*125/, { id: 'kb8', trade: 'electrical', name: 'مفتاح 125 أمبير (kb)', unit: 'عدد', prod: 3.5, crew: 1 }],
+            [/مفتاح شنيدر\s*630/, { id: 'kb9', trade: 'electrical', name: 'مفتاح 630 أمبير (kb)', unit: 'عدد', prod: 1, crew: 1 }],
+            [/لوحة توزيع/, { id: 'kb10', trade: 'electrical', name: 'لوحة توزيع (kb)', unit: 'عدد', prod: 1, crew: 1 }],
+            [/كاشف الدخان|الكشف عن الدخان|SMOKE DETECTOR/i, { id: 'kb11', trade: 'electrical', name: 'كاشف دخان (kb)', unit: 'عدد', prod: 17.5, crew: 2 }],
+            [/الكشف اليدوى|الكشف اليدوي|كاسر زجاج/, { id: 'kb12', trade: 'electrical', name: 'كاسر زجاج (kb)', unit: 'عدد', prod: 12.5, crew: 2 }],
+            [/وحدة الجرس|وحدة فلاشر/, { id: 'kb13', trade: 'electrical', name: 'جرس/فلاشر إنذار (kb)', unit: 'عدد', prod: 10, crew: 2 }],
+            [/لوحة تحكم/, { id: 'kb14', trade: 'electrical', name: 'لوحة تحكم إنذار (kb)', unit: 'عدد', prod: 0.75, crew: 1 }],
+            [/مقبس معلومات|مخرج معلومات/, { id: 'kb15', trade: 'electrical', name: 'مخرج معلومات RJ45 (kb)', unit: 'عدد', prod: 17.5, crew: 2 }],
+            [/صندوق توصيل تليفونات/, { id: 'kb16', trade: 'electrical', name: 'صندوق تليفونات (kb)', unit: 'عدد', prod: 2.5, crew: 1 }],
+            [/جاليتراب/, { id: 'kb17', trade: 'plumbing', name: 'جاليتراب (kb)', unit: 'عدد', prod: 5, crew: 2 }],
+            [/مزراب|جرجور/, { id: 'kb18', trade: 'plumbing', name: 'مزراب جرجوري (kb)', unit: 'عدد', prod: 4, crew: 2 }],
+            [/شفاط/, { id: 'kb19', trade: 'arch', name: 'شفاط حمام (kb)', unit: 'عدد', prod: 5, crew: 2 }],
+            [/(ألواح|الواح)\s*(ال)?(استيروبور|ستايروفوم)|استيروبور/, { id: 'kb20', trade: 'civil', name: 'عزل استيروبور أسطح (kb)', unit: 'م2', prod: 70, crew: 3 }],
+        ];
+        for (const [re, nm] of KB) if (re.test(h)) return nm;
+    }
     // الكشافات ووحدات الإضاءة ليها نموذج مخصوص (g9): كلمة «تركيب» مع «الغاز» في الوصف كانت بتخطفها لنموذج الكمبروسور
     if (/كشاف|كشافات|سبوت|لمب(ة|ات)/.test(name)) { const lamp = NORMS.find((n) => n.id === 'g9'); if (lamp) return lamp; }
     NORMS.forEach((norm) => {

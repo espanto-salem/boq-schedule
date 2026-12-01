@@ -1,0 +1,140 @@
+يا نور، تكملة لقاعدة المعرفة. محتاج معدلات إنتاجية واقعية لسوق مصر لكل بند من دول، بالوحدة/يوم للفني الواحد ثم للطاقم (حدد تكوين الطاقم)، وقولي صراحة لو الرقم مش مؤكد أو بيعتمد على مورد/مواصفة:
+1) توريد وتركيب كابل نحاس ضغط منخفض 1 كيلو فولت داخل مواسير (م.ط/يوم)
+2) مواسير U.P.V.C 10 بار قطر 4 بوصة تحت الأرض شامل الوصلات (م.ط/يوم)
+3) غرفة تفتيش مباني طوب 25 سم بأبعاد 40×40 و60×60 و100×100 سم شاملة المحارة والغطاء (غرفة/يوم)
+4) تركيب مفتاح شنيدر 125 و630 أمبير 3 فاز ولوحة توزيع فرعية 18 خط (عدد/يوم)
+5) أجهزة إنذار الحريق: كاشف دخان، كاسر زجاج، جرس، فلاشر، ولوحة تحكم (عدد/يوم)
+6) مخرج معلومات/مقبس RJ45 وصندوق توصيل تليفونات (عدد/يوم)
+7) جاليتراب بلاستيك ومزراب جرجوري (عدد/يوم)
+8) شفاط حمام (عدد/يوم)
+9) صاج مجلفن أملس بحرف Z (م.ط/يوم)
+10) عزل حراري ألواح استيروبور للأسطح (م2/يوم)
+اكتبيها كجدول مختصر، واذكري مصدر كل رقم (كود/خبرة سوق) ومستوى ثقتك.
+
+ملحوظة قبل الجدول: مفيش كود مصري بيدي معدلات إنتاجية. كل الأرقام دي خبرة سوق مصر 2024-2026، تركيب فقط ما لم يُذكر غير ذلك، بافتراض الشغل جاهز والخامة في الموقع ويوم 8 ساعات. التوريد والاختبار والبرمجة منفصلة حيث أذكرها.
+
+البند	فني واحد / يوم	الطاقم / يوم	المصدر والثقة
+1) كابل نحاس 1kV في مواسير	60-100 م.ط سحب، لمقاطع حتى 35 مم². لمقاطع 95-185 مم²: 30-50 م.ط	2 كهربائي + مساعد: 150-220 م.ط مسارات مستقيمة جاهزة، تنزل 40% مع انحناءات وسقالات	خبرة سوق، متوسطة — مش مؤكد بدون المقطع وطول المسار
+2) مواسير UPVC 10 بار 4" تحت الأرض شامل الوصلات	سباك: 15-20 م.ط	2 سباك + مساعد: 35-50 م.ط (خندق جاهز). لو شامل حفر وردم يدوي: 20-30 م.ط	خبرة سوق، متوسطة-عالية
+3) غرفة تفتيش طوب 25 سم شامل محارة وغطاء	—	بنا + مساعد: 40×40: 2-3 غرفة، 60×60: 1.5-2، 100×100: 0.8-1	خبرة سوق، متوسطة-عالية. الغطاء المصبوب يضيف يوم. تعتمد على العمق والمياه الجوفية
+4) شنايدر 125 أمبير 3 فاز	كهربائي: 2-3 عدد	كهربائي + مساعد: 3-4 عدد	خبرة سوق، متوسطة — يعتمد على الموديل وحجم الكابل
+4) شنايدر 630 أمبير 3 فاز	كهربائي: 0.5-1 عدد	2 كهربائي + مساعد: 1 عدد، أحياناً 1 كل 1.5 يوم	خبرة سوق، متوسطة — يعتمد على الموديل والتوصيلات
+4) لوحة توزيع فرعية 18 خط	كهربائي: 0.5-1 عدد	2 كهربائي: 1-1.5 عدد تركيب وتوصيل واختبار	خبرة سوق، متوسطة — يعتمد على الموديل والـBusbar
+5) كاشف دخان	فني: 15-20 عدد	2 فني: 30-40 عدد	خبرة سوق، متوسطة. يفترض التوصيلات جاهزة
+5) كاسر زجاج	فني: 10-15 عدد	2 فني: 20-25 عدد	خبرة سوق، متوسطة
+5) جرس / فلاشر	فني: 8-12 عدد لكل نوع	2 فني: 15-20 عدد	خبرة سوق، متوسطة
+5) لوحة تحكم إنذار	—	2 فني: 0.5-1 عدد، برمجة واختبار 1-2 يوم حسب عدد اللوبات	خبرة سوق، منخفضة-متوسطة — يعتمد كلياً على المورد (Notifier / Hochiki وغيره) وعدد اللوبات
+6) مخرج RJ45	فني: 15-20 عدد	2 فني: 30-40 عدد شامل الاختبار	خبرة سوق، متوسطة. Cat6A أقل 20-30% من Cat6
+6) صندوق توصيل تليفونات	فني: 2-3 عدد	فني + مساعد: 3-5 عدد	خبرة سوق، متوسطة — يعتمد على عدد الأزواج
+7) جاليتراب بلاستيك	سباك: 4-6 عدد	2 سباك: 8-10 عدد	خبرة سوق، متوسطة
+7) جرجوري (مزراب مطر)	فني: 3-5 عدد	2 فني: 6-8 عدد	خبرة سوق، منخفضة-متوسطة — يعتمد على الارتفاع والسقالات
+8) شفاط حمام	فني: 4-6 عدد	2 فني: 8-10 عدد	خبرة سوق، متوسطة-عالية لو الدكت جاهز، منخفضة لو فيه دكت جديد
+9) صاج مجلفن أملس بحرف Z	صاجي: 15-25 م.ط	2 صاجي + مساعد: 30-45 م.ط مسارات مستقيمة	خبرة سوق، منخفضة — البند غامض. افترضت فلاشينج/تغطية سمك 0.5-0.7 مم. لو المقصود Z Purlin إنشائي، الرقم مختلف تماماً ويحتاج توضيح
+10) عزل حراري ستايروفوم أسطح	عامل: 60-80 م²	3 عمال: 180-240 م² فرد ولصق فقط، بدون سكريد	خبرة سوق، متوسطة-عالية. تعتمد على السمك والتقطيع والميول
+
+قواعد استخدام في التطبيق: أي رقم بثقة منخفضة أو يعتمد على مورد يُعلَّم بتحذير ويطلب الموديل/المقطع/السمك قبل الحساب. والاختبار والبرمجة والتوريد لا تُحسب ضمن يوم التركيب.
+
+Noor
+Connected
+2 scheduled tasks
+Agentic feature tour
+10:04 am
+NOX TALE daily prep
+10:40 am
+See all scheduled tasks
+Today
+Estimate Egyptian construction productivity rates
+Searched memory; no Egyptian productivity rates found
+12:15 am
+Yesterday
+Build construction knowledge base
+Searched memory for BOQ precedence and productivity
+9:03 pm
+Review film production options
+Presented Atlas production options for confirmation
+4:11 pm
+Review AI transparency spec
+Prepared transparency spec review for approval
+2:08 pm
+Review batch spec file
+Shared batch spec with Mostafa in chat
+2:08 pm
+Review implementation plan and AI card
+Asked for approval on new order and transparency card
+1:08 pm
+Review Atlas clips script
+Prepared options for clips 1-6 and 7-36
+12:10 pm
+Fix Adam's t-shirt
+Fixed Adam's t-shirt to plain crewneck
+3:13 am
+Recreate final clip with camera break
+Recreated final clip with camera break
+3:09 am
+Review final clip version
+Reviewed frames from the final clip version
+3:07 am
+Re-render clip in grey t-shirts
+Re-rendered clip in grey t-shirts
+3:05 am
+Review next clip
+Reviewed the new 10-second clip frames
+3:03 am
+Create next clip version
+Rendered next clip with Karim tense
+3:01 am
+Recreate clip with no screen text
+Recreated clip with no screen text
+2:59 am
+Generate next clip scene
+Generated and reviewed next clip frame-by-frame
+2:58 am
+Re-render clip with separate beds
+Re-rendered clip with separate sleeping spots
+2:56 am
+Create new 10-second clip
+Created 10-second clip of Karim and Adam
+2:53 am
+Assemble 60-second video
+Updated memory notes for long film after Atlas
+1:42 am
+Re-render mobile back view
+Re-rendered clip with mobile back view
+1:40 am
+Re-render corrected clip 3
+Re-rendered clip 3 with corrected mobile framing
+1:38 am
+Re-render clip 3 correctly
+Re-rendered clip 3 with correct framing
+1:36 am
+Explain upside-down mobile view
+Asked for choice on re-clipping clip 3
+1:35 am
+Check Adam character consistency
+Updated memory notes for Adam's copy ending
+1:26 am
+Choose stronger ending for script
+Edited memory notes for script ending
+1:20 am
+Finalize closed ending for clips
+Created options widget for closed ending
+1:14 am
+Close film ending
+Truncated NOX TALE topic #5 scenario description
+1:13 am
+Review BOQ schedule app
+Completed BOQ schedule review and added questions
+12:59 am
+Suggest viral video topics
+Cleaned up memory file and finished
+12:59 am
+Review project file contents
+Reviewed .boq.json validity and contents
+12:56 am
+Suggest viral YouTube topics
+Asked you to choose one topic to write scenario
+12:55 am
+Inspect schedule export files
+Inspected four schedule export files
+12:54 am
+Message
