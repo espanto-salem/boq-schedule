@@ -304,6 +304,12 @@ function Editor(props: {
 }
 
 interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role }
+
+// سجل تغييرات الذكاء الاصطناعي لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
+const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
+const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
+const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
+const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
 interface Lib { current: string; list: LibEntry[] }
 
 function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
@@ -365,6 +371,7 @@ export function App() {
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
     // تقدير الذكاء الاصطناعي بيتعرض كمعاينة الأول، ومش بيتطبق غير لما المستخدم يوافق
     const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string; links: number; durChanged: number; prodChanged: number; issues: LinkIssue[] } | null>(null);
+    const [aiLogTick, setAiLogTick] = useState(0);
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
     const [toast, setToast] = useState('');
@@ -1604,18 +1611,19 @@ export function App() {
             <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
             {(() => {
                 const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
-                const rows: { from: string; to: string; type: LinkType; lag: number }[] = [];
-                project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag }); }));
+                const rows: { from: string; to: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }[] = [];
+                project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src }); }));
                 const q = lkFilter.trim();
                 const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
                 return <>
                     <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}.</Caption>
                     <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
-                        <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th></th></tr></thead>
+                        <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                         <tbody>{shown.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
                             <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
                             <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                             <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
+                            <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'ذكاء اصطناعي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
                             <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                         </tr>)}</tbody></table></div>
                 </>;
@@ -1731,7 +1739,7 @@ export function App() {
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); appendAiLog(libRef.current.current, `طبّق تقدير الذكاء الاصطناعي: المدة ${pend.t0} ← ${pend.t1} يوم عمل · ${pend.links} علاقة جديدة${pend.durChanged ? ` · ${pend.durChanged} بند اتغيرت مدته` : ''}${pend.prodChanged ? ` · ${pend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''}`); setAiLogTick((t) => t + 1); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
                     <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن تقدير الذكاء الاصطناعي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
                 </div>
             </div> : null}
@@ -1746,6 +1754,7 @@ export function App() {
                 </div>
             </div> : null}
             <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود فوراً، وبيستبدل أي روابط عملتها بإيدك، وبعدها الذكاء الاصطناعي بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
+            {(() => { void aiLogTick; const log = readAiLog(current.id); return log.length ? <details className="boq-details"><summary>سجل تغييرات الذكاء الاصطناعي على المشروع ده ({log.length})</summary><ul className="boq-issues">{log.map((e, i) => <li key={i}><b>{fmtLogAt(e.at)}</b> — {e.text}</li>)}</ul></details> : null; })()}
 
             <div className="boq-itemtools">
                 <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />
