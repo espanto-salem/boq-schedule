@@ -349,7 +349,7 @@ export function App() {
     const cancelAi = useRef(false);
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
     // تقدير الذكاء الاصطناعي بيتعرض كمعاينة الأول، ومش بيتطبق غير لما المستخدم يوافق
-    const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string; links: number; durChanged: number; prodChanged: number } | null>(null);
+    const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string; links: number; durChanged: number; prodChanged: number; issues: LinkIssue[] } | null>(null);
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
     const [toast, setToast] = useState('');
@@ -960,7 +960,7 @@ export function App() {
                 const netLinks = linksAdded - linksRemoved;
                 const netTxt = netLinks < 0 ? `-${Math.abs(netLinks)}` : `+${netLinks}`;
                 const changeTxt = [durChanged ? `${durChanged} بند اتغيرت مدته` : '', prodChanged ? `${prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' و') || 'من غير أي تغيير في مدة أو إنتاجية أي بند';
-                setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged });
+                setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged, issues: auditLinks(finalProj) });
                 setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
@@ -995,6 +995,8 @@ export function App() {
         projectRef.current = next;
         update(next);
         setLinkAudit(auditLinks(next));
+        // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
+        if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
         setImportGaps({ noRate: parsed.items.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsed.items.filter((it) => !(it.qty > 0)).map((it) => it.name) });
@@ -1429,9 +1431,10 @@ export function App() {
                 {lkMsg && <p className="boq-export-msg is-ok" role="status">{lkMsg}</p>}
             </div>
             {rulesOpen && <Callout title="إزاي بيبني التطبيق الترتيب والعلاقات؟" tone="note">
-                الترتيب بيتبني من قواعد تنفيذ ثابتة (مش ذكاء اصطناعي ولا تخمين): حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم.{' '}
-                حديد التسليح بيسبق صب نفس العنصر، وبين صبّات الهيكل بتحسب فترة المعالجة اللي بتحددها من الإعدادات. بنود المرحلة الواحدة بتتربط بأقرب مرحلة قبلها، وأي رابط بيخالف الترتيب ده مش بيتعمل تلقائياً أبداً.{' '}
-                التصنيف بيقرأ نشاط البند من أول اسمه مش أي كلمة في وصفه الطويل. لو وصف بند مش مطابق لأي قاعدة، بيتحط تقريبياً وبيظهر في كارت «علاقات محتاجة مراجعة» عشان تظبطه بإيدك — ومفيش أي تعديل تلقائي بيحصل على علاقات عملتها بنفسك من غير ما تشوفه.
+                الخطة الأولى بيبنيها الذكاء الاصطناعي من نص كل بند ومعناه التنفيذي، وبتوصلك في معاينة تعتمدها أو تستغني عنها — مفيش خطة بتتطبّق من غير ضغطة منك.{' '}
+                تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو النموذج اقترحه.{' '}
+                وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من وضع الربط.{' '}
+                لو خدمة الذكاء الاصطناعي المجانية مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
             </Callout>}
             {view === 'gantt'
                 ? <Gantt
@@ -1611,7 +1614,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر بالذكاء الاصطناعي'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); if (!aiBusy && sug.items.some((it) => !it.prodSrc)) void runAi(null, 'بعد اقتراح العلاقات: '); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
@@ -1632,7 +1635,7 @@ export function App() {
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
                     <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن تقدير الذكاء الاصطناعي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
                 </div>
             </div> : null}
@@ -1646,7 +1649,7 @@ export function App() {
                     <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل بالذكاء الاصطناعي</button>
                 </div>
             </div> : null}
-            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود، وبيستبدل أي روابط عملتها بإيدك. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
+            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود فوراً، وبيستبدل أي روابط عملتها بإيدك، وبعدها الذكاء الاصطناعي بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
 
             <div className="boq-itemtools">
                 <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />

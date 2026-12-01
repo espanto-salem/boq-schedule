@@ -346,8 +346,18 @@ function reaches(items: Item[], from: string, target: string): boolean {
 }
 
 // تحسينات هندسية على العلاقات: الحديد يتداخل مع الصب (مش FS كامل)، وأي بند من غير لاحق يتربط بالمرحلة اللي بعده.
+// ممنوع تكرار نفس السابق لنفس البند (كان بيحصل من تداخل خطوات الاشتقاق)
+function dedupePreds(items: Item[]): Item[] {
+    return items.map((it) => {
+        const seen = new Set<string>();
+        const preds = it.preds.filter((p) => { if (seen.has(p.id)) return false; seen.add(p.id); return true; });
+        return preds.length === it.preds.length ? it : { ...it, preds };
+    });
+}
+
 export function refineLinks(project: Project): Project {
     const ctx = project.items.map((it) => it.name).join(' ');
+    project = { ...project, items: dedupePreds(project.items) };
     const info = new Map<string, { st: number | null; el: string | null; kind: Kind }>();
     project.items.forEach((it) => info.set(it.id, { st: strictStage(it.name), el: elementOf(it.name), kind: kindOf(it.name) }));
     const dur = (it: Item) => (it.manual > 0 ? it.manual : Math.max(1, Math.ceil((it.qty || 0) / Math.max(0.0001, (it.prod || 1) * (it.crew || 1)))));
@@ -420,7 +430,8 @@ export function refineLinks(project: Project): Project {
             hasSucc.add(it.id);
         });
     });
-    return breakCycles(linkGasPlant(applyCuring({ ...project, items }, false)));
+    const out = breakCycles(linkGasPlant(applyCuring({ ...project, items }, false)));
+    return { ...out, items: dedupePreds(out.items) };
 }
 
 // فترة معالجة الخرسانة بين صبّتين متتاليتين (قواعد ← أعمدة ← أسقف). force=true يغيّر اللاج الموجود لقيمة الإعداد

@@ -140,7 +140,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     const TOP_ROWS = 1; // صف معلم «بداية المشروع» فوق البنود — «نهاية المشروع» تحتها
     const MILE_ROWS = 2;
-    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
+    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number }[] = [];
     rows.forEach((row, position) => {
         if (row.kind !== 'item') return;
         (row.item.preds || []).forEach((pred) => {
@@ -153,9 +153,25 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 x2: X(row.item.es),
                 y2: position + TOP_ROWS + 0.5,
                 hot: source.critical && row.item.critical,
+                fan: 0,
             });
         });
     });
+    // تباعد الأسهم المتجمعة على نفس العمود الزمني (زي بنود التركيبات المتوازية في آخر المشروع) عشان مترسمش فوق بعضها
+    {
+        const bucketOf = links.map((l) => Math.round(l.x2 * 2) / 2);
+        const counts = new Map<number, number>();
+        bucketOf.forEach((k) => counts.set(k, (counts.get(k) || 0) + 1));
+        const seen = new Map<number, number>();
+        links.forEach((l, i) => {
+            const k = bucketOf[i];
+            const n = counts.get(k) || 1;
+            if (n < 2) return;
+            const idx = seen.get(k) || 0;
+            seen.set(k, idx + 1);
+            l.fan = Math.max(-3, Math.min(3, idx - (n - 1) / 2)) * 1.2;
+        });
+    }
 
     const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize') => {
         const track = event.currentTarget.parentElement as HTMLElement | null;
@@ -281,7 +297,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
-                                {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</span> : null}
+                                {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
                                 {row.item.ff > 0 && <span
                                     className="boq-float"
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
@@ -340,7 +356,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     <svg className="boq-links" viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const stub = Math.min(2.5, Math.abs(link.x2 - link.x1) / 2 + 0.6);
-                            const midX = link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub;
+                            const midX = Math.max(0.4, Math.min(99.6, (link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub) + link.fan));
                             return <polyline
                                 key={position}
                                 points={`${link.x1},${link.y1} ${midX},${link.y1} ${midX},${link.y2} ${link.x2},${link.y2}`}
