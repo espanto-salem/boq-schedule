@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compute, dateFor, durationOf, fmtShort, type Item, type Project } from './boq';
 import { costOf, money } from './analysis';
+import { aiProposeAlternatives, type AiAlts } from './ai';
 
 // افتراضات التقدير (بتتعرض للمستخدم): تكلفة تسريع الأطقم والمصاريف غير المباشرة لليوم
 const PREMIUM = 0.04;
@@ -21,6 +22,42 @@ function boost(project: Project, factor: number, minDur: number, passes: number)
         }) };
     }
     return { project: cur, changed };
+}
+
+// أطقم الذكاء الاصطناعي: زيادة فقط، على بنود المسار الحرج غير اليدوية، بحد أدنى للمدة وأقصى 6 أطقم
+function crewMoves(project: Project, moves: [number, number][], critList: Item[], minDur: number): { project: Project; changed: Set<string> } {
+    const byId = new Map(moves.map(([idx, crew]) => [critList[idx - 1] ? critList[idx - 1].id : '', crew] as [string, number]));
+    const changed = new Set<string>();
+    const items = project.items.map((it) => {
+        const crew = byId.get(it.id);
+        if (!crew || it.manual > 0 || durationOf(it) < minDur) return it;
+        const next = Math.min(6, Math.max(it.crew || 1, crew));
+        if (next === (it.crew || 1)) return it;
+        changed.add(it.id);
+        return { ...it, crew: next };
+    });
+    return { project: { ...project, items }, changed };
+}
+
+// فواصل الذكاء الاصطناعي: أيام فاصلة على روابط FS بين فئات مختلفة، بحد أقصى 5 أيام للرابط
+function lagMoves(project: Project, moves: [number, number][], critList: Item[]): { project: Project; changed: Set<string> } {
+    const byIdAll = new Map(project.items.map((x) => [x.id, x] as [string, Item]));
+    const lagById = new Map(moves.map(([idx, days]) => [critList[idx - 1] ? critList[idx - 1].id : '', Math.min(3, Math.max(1, days))] as [string, number]));
+    const changed = new Set<string>();
+    const items = project.items.map((it) => {
+        const days = lagById.get(it.id);
+        if (!days) return it;
+        let touched = false;
+        const preds = it.preds.map((p) => {
+            const src = byIdAll.get(p.id);
+            if (src && p.type === 'FS' && src.trade !== it.trade) { touched = true; return { ...p, lag: Math.min(5, p.lag + days) }; }
+            return p;
+        });
+        if (!touched) return it;
+        changed.add(it.id);
+        return { ...it, preds };
+    });
+    return { project: { ...project, items }, changed };
 }
 
 function safeBuffer(project: Project): { project: Project; changed: Set<string> } {
@@ -57,6 +94,36 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const ref = base || project;
     const baseSch = useMemo(() => compute(ref), [ref]);
     const baseCost = useMemo(() => ref.items.reduce((s, it) => s + costOf(it), 0), [ref]);
+
+    // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام الذكاء الاصطناعي
+    const critList = useMemo(() => (baseSch.cycle ? [] : baseSch.items.filter((x) => x.critical && !(x.manual > 0)).map((x) => ref.items.find((t) => t.id === x.id)).filter(Boolean) as Item[]), [baseSch, ref]);
+
+    // بدائل الذكاء الاصطناعي: بتتسأل مرة واحدة لكل حالة جدول (بصمة)، ومتخزنة محليًا لنفس البصمة
+    const [ai, setAi] = useState<{ state: 'idle' | 'loading' | 'done' | 'failed'; model: string; alts: AiAlts | null }>({ state: 'idle', model: '', alts: null });
+    const [retry, setRetry] = useState(0);
+    const fpRef = useRef('');
+    const fp = useMemo(() => {
+        const s = JSON.stringify(ref.items.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).map((p) => p.id + p.type + p.lag).sort().join('')]));
+        let h = 5381;
+        for (let i = 0; i < s.length; i += 1) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+        return h;
+    }, [ref]);
+    useEffect(() => {
+        if (!ref.items.length || baseSch.cycle || !critList.length) return;
+        if (fpRef.current === String(fp)) return;
+        fpRef.current = String(fp);
+        const cacheKey = `boq-ai-alts:v1:${fp}`;
+        let cached: AiAlts | null = null;
+        try { const raw = localStorage.getItem(cacheKey); cached = raw ? JSON.parse(raw) : null; } catch { cached = null; }
+        if (cached && ((cached.fast && cached.fast.length) || (cached.balanced && cached.balanced.length) || (cached.safe && cached.safe.length))) {
+            setAi({ state: 'done', model: cached.model || '', alts: cached });
+            return;
+        }
+        setAi({ state: 'loading', model: '', alts: null });
+        aiProposeAlternatives(critList.map((item) => ({ item, dur: durationOf(item) })), baseSch.total)
+            .then((alts) => { try { localStorage.setItem(cacheKey, JSON.stringify(alts)); } catch (e) { void e; } setAi({ state: 'done', model: alts.model, alts }); })
+            .catch(() => setAi({ state: 'failed', model: '', alts: null }));
+    }, [fp, retry, ref, baseSch, critList]);
     const options = useMemo((): Option[] => {
         if (baseSch.cycle || !ref.items.length) return [];
         const mk = (key: Option['key'], title: string, r: { project: Project; changed: Set<string> }, pros: string, cons: string): Option => {
@@ -65,12 +132,22 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             const delta = s.total - baseSch.total;
             return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
-        return [
+        const heuristic = (): Option[] => [
             mk('fast', 'الأسرع', boost(ref, 2, 4, 3), 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
             mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
             mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
         ];
-    }, [ref, baseSch, baseCost]);
+        // بدائل الذكاء الاصطناعي: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
+        if (ai.state === 'done' && ai.alts) {
+            const aiOptions = [
+                mk('fast', 'الأسرع', crewMoves(ref, ai.alts.fast, critList, 3), 'بينهي المشروع أبكر ما يمكن: الذكاء الاصطناعي زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
+                mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: الذكاء الاصطناعي زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
+                mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'الذكاء الاصطناعي حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
+            ];
+            if (aiOptions.some((o) => o.changed > 0)) return aiOptions;
+        }
+        return heuristic();
+    }, [ref, baseSch, baseCost, ai, critList]);
 
     if (!options.length) return <p className="boq-muted">ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.</p>;
     const dl = ref.deadline ? new Date(ref.deadline + 'T00:00:00') : null;
@@ -89,8 +166,9 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>من غير تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
     const liveSch = compute(project);
 
+    const modelName = ai.model && ai.model !== 'cache' ? ai.model : '';
     return <div className="boq-prop">
-        <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة (مش ذكاء اصطناعي): بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p>
+        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها نموذج الذكاء الاصطناعي المجاني{modelName ? ` (${modelName})` : ''} على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' الذكاء الاصطناعي بيظبّط البدائل على مشروعك دلوقتي وهيتحدّثوا لوحدهم أول ما يرد…' : ''}{ai.state === 'failed' ? ' نموذج الذكاء الاصطناعي ما ردّش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={() => { fpRef.current = ''; setRetry((r) => r + 1); }}>جرّب بالذكاء الاصطناعي تاني</button> : null}</p>}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
         <div className="boq-proplive" role="status">

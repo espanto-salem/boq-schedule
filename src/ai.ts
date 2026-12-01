@@ -301,3 +301,66 @@ export async function aiEstimatePrices(items: Item[], onProgress: (done: number,
     if (!prices.size) throw new Error('no prices');
     return { prices, ok: prices.size, failed: items.length - prices.size };
 }
+
+
+// ---- بدائل الجدول بالذكاء الاصطناعي (نفس النموذج ونفس المسار) ----
+export interface AiAlts {
+    fast: [number, number][];      // [رقم البند في القائمة, الأطقم الجديدة]
+    balanced: [number, number][];
+    safe: [number, number][];      // [رقم البند, أيام الفاصل المضافة]
+    model: string;
+}
+
+async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 70000);
+        try {
+            const response = await fetch(ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
+                body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' }, max_tokens: maxTokens }),
+            });
+            if (!response.ok) {
+                let wait = 0;
+                try { const body = await response.json(); const hit = /after (\d+)s/.exec(String(body && body.error && body.error.message)); wait = hit ? Number(hit[1]) : 0; } catch (e) { void e; }
+                if ((response.status === 402 || response.status === 429) && attempt < 2) { await sleep(Math.min(60, Math.max(5, wait || 20)) * 1000); continue; }
+                throw new Error(`http ${response.status}`);
+            }
+            const data = await response.json();
+            return { raw: String(data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content || '' : ''), model: data && data.model ? String(data.model) : '' };
+        } catch (error) {
+            lastErr = error;
+            if (attempt < 2) await sleep(4000);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('ai failed');
+}
+
+export async function aiProposeAlternatives(crit: { item: Item; dur: number }[], total: number): Promise<AiAlts> {
+    const list = crit.map((entry, at) => [at + 1, entry.item.name, entry.item.unit, entry.item.qty, entry.dur, entry.item.crew || 1, entry.item.trade]);
+    const prompt = `انت مهندس تخطيط مصري خبير في تسريع وتأمين جداول تنفيذ المباني.
+دي بنود المسار الحرج لمشروع مدته ${total} يوم عمل، جاية كمصفوفات [رقم، الاسم، الوحدة، الكمية، المدة بالأيام، الأطقم الحالية، الفئة].
+مطلوب 3 بدائل للجدول:
+1) "fast" الأسرع: زوّد الأطقم على البنود اللي تسريعها منطقي فعلاً (مدتها 3 أيام أو أكتر وبتتجزأ على مساحات أو أدوار، زي الخرسانة والمباني والمحارة والبلاط). ما تزودش أطقم بنود مدتها يوم أو يومين، ولا بنود اختبارات أو تسليم أو توريدات. أقصى عدد أطقم 6، والرقم الجديد لازم يكون أكبر من الحالي.
+2) "balanced" المتوازن: نفس الفكرة بس بزيادة أقل وعلى أطول البنود بس (مدة 5 أيام أو أكتر).
+3) "safe" الأكثر أمانًا: من غير تسريع، حط فاصل زمني (من 1 لـ 3 أيام) قبل البنود اللي بتعتمد على فئة مختلفة (زي محارة بعد مباني، دهانات بعد محارة، تركيبات بعد دهانات).
+رجّع JSON مضغوط فقط بدون أي شرح بالشكل ده بالظبط (استخدم الأرقام كمعرّفات):
+{"fast":[[رقم,أطقم]],"balanced":[[رقم,أطقم]],"safe":[[رقم,أيام_فاصلة]]}
+البنود:
+` + JSON.stringify(list);
+    const { raw, model } = await askAi(prompt, 4000);
+    const compact = extractJson(raw) as { fast?: unknown[]; balanced?: unknown[]; safe?: unknown[] };
+    const pairs = (rows: unknown[] | undefined, max: number): [number, number][] => (Array.isArray(rows) ? rows : [])
+        .map((row) => [Math.round(Number((row as unknown[])[0])), Math.round(Number((row as unknown[])[1]))] as [number, number])
+        .filter((row) => Number.isInteger(row[0]) && row[0] >= 1 && row[0] <= crit.length && Number.isFinite(row[1]) && row[1] >= 1 && row[1] <= max);
+    const fast = pairs(compact.fast, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+    const balanced = pairs(compact.balanced, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+    const safe = pairs(compact.safe, 3);
+    if (!fast.length && !balanced.length && !safe.length) throw new Error('empty alts');
+    return { fast, balanced, safe, model };
+}
