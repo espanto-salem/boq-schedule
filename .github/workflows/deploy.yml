@@ -1,0 +1,18 @@
+name: نشر الموقع
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node build.mjs
+      - run: cp devops/firebase.json firebase.json
+      - run: npx -y firebase-tools@latest deploy --only hosting:boq-schedule --project mira-39d2d --token "${{ secrets.FIREBASE_TOKEN }}"
