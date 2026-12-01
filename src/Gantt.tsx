@@ -140,7 +140,12 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     const TOP_ROWS = 1; // صف معلم «بداية المشروع» فوق البنود — «نهاية المشروع» تحتها
     const MILE_ROWS = 2;
-    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number }[] = [];
+    // بداية ونهاية شريط كل صف بند على المسار — بتتحسب مرة وتتستخدم في تمرير الأسهم من غير ما تعدي على أي شريط
+    const rowSpanX = new Map<number, { a: number; b: number }>();
+    rows.forEach((row, position) => {
+        if (row.kind === 'item') rowSpanX.set(position, { a: X(row.item.es), b: X(row.item.ef) });
+    });
+    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; mid: number }[] = [];
     rows.forEach((row, position) => {
         if (row.kind !== 'item') return;
         (row.item.preds || []).forEach((pred) => {
@@ -154,6 +159,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 y2: position + TOP_ROWS + 0.5,
                 hot: source.critical && row.item.critical,
                 fan: 0,
+                mid: 0,
             });
         });
     });
@@ -172,6 +178,36 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             l.fan = Math.max(-3, Math.min(3, idx - (n - 1) / 2)) * 1.2;
         });
     }
+    // عمود التمرير الرأسي لكل سهم يتختار في ممر فاضي خالص:
+    // - السهم الراجع (السابق بينتهي بعد بداية التالي) يلف من يمين كل الأشرطة اللي بين الصفين بدل ما يقطعها،
+    //   وده اللي كان بيبوظ شكل آخر الجدول (بنود التشطيبات الصغيرة المكدسة في نفس العمود الزمني)
+    // - السهم الأمامي يفضل جنب نهاية السابق، ولو العمود ده مزدحم يجرب جنب بداية التالي، ولو برضه مزدحم يلف يمين
+    links.forEach((l) => {
+        const stub = Math.min(2.5, Math.abs(l.x2 - l.x1) / 2 + 0.6);
+        const lo = Math.min(l.y1, l.y2);
+        const hi = Math.max(l.y1, l.y2);
+        let maxEf = -Infinity;
+        rowSpanX.forEach((spanX, position) => {
+            const y = position + TOP_ROWS + 0.5;
+            if (y <= lo || y >= hi) return;
+            if (spanX.b > maxEf) maxEf = spanX.b;
+        });
+        const crosses = (x: number): boolean => {
+            let hit = false;
+            rowSpanX.forEach((spanX, position) => {
+                const y = position + TOP_ROWS + 0.5;
+                if (y <= lo || y >= hi || hit) return;
+                if (x > spanX.a - 0.15 && x < spanX.b + 0.15) hit = true;
+            });
+            return hit;
+        };
+        const clampX = (x: number) => Math.max(0.4, Math.min(99.6, x));
+        const right = clampX(Math.max(l.x1, l.x2, maxEf === -Infinity ? l.x1 : maxEf) + stub + l.fan * 0.9);
+        if (l.x2 <= l.x1) { l.mid = right; return; }
+        const ideal = clampX(l.x1 + stub);
+        const before = clampX(l.x2 - stub);
+        l.mid = !crosses(ideal) ? ideal : !crosses(before) ? before : right;
+    });
 
     const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize') => {
         const track = event.currentTarget.parentElement as HTMLElement | null;
@@ -355,11 +391,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     />}
                     <svg className="boq-links" viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
-                            const stub = Math.min(2.5, Math.abs(link.x2 - link.x1) / 2 + 0.6);
-                            const midX = Math.max(0.4, Math.min(99.6, (link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub) + link.fan));
                             return <polyline
                                 key={position}
-                                points={`${link.x1},${link.y1} ${midX},${link.y1} ${midX},${link.y2} ${link.x2},${link.y2}`}
+                                points={`${link.x1},${link.y1} ${link.mid},${link.y1} ${link.mid},${link.y2} ${link.x2},${link.y2}`}
                                 fill="none"
                                 stroke={link.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.22)'}
                                 strokeWidth={1}
