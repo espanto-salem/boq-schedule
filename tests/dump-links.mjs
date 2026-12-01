@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
+import { parseBOQ, autoSequence, compute, emptyProject } from '../src/boq.ts';
+import { enforceLogic } from '../src/logic.ts';
+const buf = fs.readFileSync('/downloads/file-99ce2ee3.xlsx');
+const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const parsed = parseBOQ(autoImport(sheets).lines.join('\n'));
+const p = enforceLogic(autoSequence({ ...emptyProject('x'), whatIf: null, items: parsed.items })).project;
+const sch = compute(p);
+const nm = (id) => (p.items.find((i) => i.id === id)?.name || '?').replace(/\s+/g, ' ').slice(0, 38);
+p.items.forEach((it, i) => { console.log(`${i + 1}. ${it.name.replace(/\s+/g, ' ').slice(0, 45)} [d=${it.dur ?? ''}] <- ` + it.preds.map((q) => `${nm(q.id)}(${q.type}${q.lag ? '+' + q.lag : ''})`).join(' | ')); });
+console.log('total', sch.total);
+console.log('--- stage/trade');
+p.items.forEach((it, i) => console.log(`${i + 1} st=${it.stage} tr=${it.trade} sec=${(it.sec||'').slice(0,18)} | ${it.name.replace(/\s+/g,' ').slice(0,70)}`));

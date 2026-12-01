@@ -271,6 +271,8 @@ export function autoSequenceBase(project: Project): Project {
                         const targets = linkTargets(project.items, item, stages[pi]);
                         if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const })); break; }
                     }
+                    const smart = smartTargets(project.items, item);
+                    if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const }));
                 }
             }
             return { ...item, preds };
@@ -285,6 +287,28 @@ export function linkTargets(items: Item[], item: Item, earlierStage: number, cap
     // الأقرب منطقياً: نفس القسم ونفس التخصص الأول، وبعدها نفس التخصص، وبعدها نفس القسم، وأخيراً الباقي
     const key = (other: Item) => (other.trade === item.trade ? 0 : 2) + (item.sec && other.sec === item.sec ? 0 : 1);
     return pool.slice().sort((a, b) => key(a) - key(b)).slice(0, cap);
+}
+
+/** سوابق ذكية: أقرب مرحلة سابقة في نفس التخصص (ونفس القسم الأول). لو مفيش، أقرب مرحلة في تخصص تاني.
+ *  الإزالات (مرحلة 1) مش سابق لتركيبات التأسيس والتشطيب في تخصص تاني. */
+export function smartTargets(items: Item[], item: Item, cap = 3): Item[] {
+    const ctx = items.map((it) => it.name).join(' ');
+    const canopy = /تغطية|صاج|مظل|معدنية|هاوسينج/;
+    const itemCanopy = canopy.test((item.name || '').slice(0, 70));
+    const ok = (o: Item) => o.id !== item.id && o.stage < item.stage && (o.stage > 1 || item.stage <= 3) && !illogicalLink(o, item, ctx);
+    const secKey = (o: Item) => (item.sec && o.sec === item.sec ? 0 : 1);
+    const pick = (pool: Item[]) => {
+        if (!pool.length) return [] as Item[];
+        const top = Math.max(...pool.map((o) => o.stage));
+        return pool.filter((o) => o.stage === top).sort((a, b) => secKey(a) - secKey(b)).slice(0, cap);
+    };
+    // مظلة/صاج/هيكل معدني مش سابق لأعمال تانية (مباني، تأسيسات، أرصفة) إلا لو البند نفسه من نفس النوع
+    const earlier = items.filter(ok);
+    const clean = itemCanopy ? earlier : earlier.filter((o) => !canopy.test((o.name || '').slice(0, 70)));
+    const pool = clean.length ? clean : earlier;
+    const own = pick(pool.filter((o) => o.trade === item.trade));
+    if (own.length) return own;
+    return pick(pool);
 }
 
 // يكمّل أي بند من غير سوابق (مثلاً بين دفعات الذكاء الاصطناعي) بربطه بالمرحلة السابقة
@@ -764,6 +788,11 @@ export function parseBOQ(text: string): ParseResult {
         if (draft.veto) { unresolved.push(draft.raw); return; }
         const keep = draft.hasQty || (draft.item.rate || 0) > 0 || (!blockHasQty && !looksProse(draft.item.name));
         if (!keep) { unresolved.push(draft.raw); return; }
+        // «نفس مواصفات البند السابق...» بند تابع: بيرث المرحلة والتخصص من البند اللي قبله مش من كلمات وصفه
+        const prev = items[items.length - 1];
+        if (prev && /^(بال\S+\s*[-–:]?\s*)?(نفس\s+مواصفات\s+البند\s+السابق|تعلية\s+(فى|في)\s+البند\s+السابق)/.test(draft.item.name)) {
+            draft.item.stage = prev.stage; draft.item.trade = prev.trade;
+        }
         items.push(draft.item);
         if (draft.hadNorm) matched += 1; else unmatched += 1;
     });
