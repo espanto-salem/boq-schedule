@@ -986,7 +986,8 @@ export function App() {
         const priced = parsed.items.filter((it) => it.rate && it.rate > 0).map((it) => ({ name: it.name, unit: it.unit, rate: it.rate as number }));
         let dbSeed = { added: 0, updated: 0, total: loadDb().length };
         if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
-        const next = autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) });
+        // نفس التصحيحات الهندسية اللي بيطبقها زر «قدّر بالقواعد الهندسية» عشان الاستيراد وإعادة الاشتقاق يطلعوا نفس النتيجة دايماً
+        const next = enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) })).project;
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);

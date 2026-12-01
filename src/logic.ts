@@ -87,6 +87,8 @@ export function strictStage(name: string): number | null {
 
 type Kind = 'rebar' | 'concrete' | null;
 export function elementOf(name: string): string | null {
+    // أسوار ومظلات مش عناصر إنشائية رئيسية حتى لو وصفها فيه «ميدة خرسانية» أو «حديد»: منعشلتش سلسلة قواعد ← أعمدة ← أسقف
+    if (/أسوار|اسوار|سور|مظلة|مظلات/.test(name)) return null;
     if (/قواعد|لبشة|لبشه|أساس|اساس|ميد|رقاب|سملة/.test(name)) return 'found';
     if (/أعمدة|اعمدة|عمود/.test(name)) return 'cols';
     if (/أسقف|اسقف|سقف|بلاطات|بلاطة|كمرات|كمره/.test(name)) return 'slab';
@@ -94,6 +96,8 @@ export function elementOf(name: string): string | null {
     return null;
 }
 export function kindOf(name: string): Kind {
+    // بنود التكسير والإزالة مش حديد تسليح ولا صبّة حتى لو اسمها فيه «خرسانة مسلحة» أو «حديد تسليح»
+    if (/تكسير|إزالة|ازالة|هدم/.test(name)) return null;
     if (/حديد|تسليح/.test(name)) return 'rebar';
     if (/خرسانة|صب/.test(name)) return 'concrete';
     return null;
@@ -233,7 +237,9 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
             const current = items.find((x) => x.id === it.id) as Item;
             if (current.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && kindOf(s.name) === 'rebar'; })) continue;
             const st = strictStage(it.name) ?? it.stage ?? 99;
-            const cands = rebars.filter((rb) => rb.id !== it.id && (strictStage(rb.name) ?? rb.stage ?? 99) <= st);
+            const el = elementOf(it.name);
+            // لازم حديد لنفس العنصر الإنشائي: أي بند حديد عام (زي حديد مظلات) ما يأخرش صبّة مش تبعه
+            const cands = el ? rebars.filter((rb) => rb.id !== it.id && elementOf(rb.name) === el && (strictStage(rb.name) ?? rb.stage ?? 99) <= st) : [];
             const pick = cands.sort((x, y) => (strictStage(y.name) ?? y.stage ?? 0) - (strictStage(x.name) ?? x.stage ?? 0))[0];
             if (pick) addPred(current, pick);
         }
