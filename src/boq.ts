@@ -1,4 +1,4 @@
-import { strictStage, refineLinks, enforceLogic } from './logic';
+import { strictStage, refineLinks, enforceLogic, kindOf, elementOf } from './logic';
 import { illogicalLink } from './sanity';
 // BOQ → schedule engine: durations, logical links, CPM (ES/EF/LS/LF/TF/FF), calendar.
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
@@ -168,17 +168,20 @@ export function guessStage(name: string, trade: Trade): number {
     const strict = strictStage(name);
     if (strict !== null) return strict;
     const text = name || '';
+    // مرحلة 1 (حفر/ردم/تكسير) تتحدد من نشاط البند في أوله مش من ذكر عارض في وصف طويل
     for (const entry of STAGE_WORDS) {
+        const scope = entry.stage === 1 ? text.slice(0, 60) : text;
         for (const word of entry.words) {
-            if (text.includes(word)) return entry.stage;
+            if (scope.includes(word)) return entry.stage;
         }
     }
     // مطابقة على الاسم المعالج كمان (enTerms بتحوّل بعض الكلمات فمابتطابقش الاسم الأصلي)
     const alt = enTerms(text);
     if (alt && alt !== text) {
         for (const entry of STAGE_WORDS) {
+            const scope = entry.stage === 1 ? alt.slice(0, 60) : alt;
             for (const word of entry.words) {
-                if (alt.includes(word)) return entry.stage;
+                if (scope.includes(word)) return entry.stage;
             }
         }
     }
@@ -188,8 +191,10 @@ export function guessStage(name: string, trade: Trade): number {
 export function guessTrade(name0: string): Trade | null {
     const name = enTerms(name0);
     const text = name || '';
+    // المحارة والبياض معمار حتى لو الوصف فيه «سلك شبك» أو «حديد مجلفن»
+    if (/محارة|بياض|لياسة|تخشين|طرطشة/.test(text.slice(0, 70)) && !/تكسير/.test(text.slice(0, 40))) return 'arch';
     // أعمال إنشائية واضحة في عنوان البند: مدني (حتى لو الوصف الطويل فيه «لوحات» أو «الغاز»)
-    if (/خرس.?نة|حفر|ردم|تربة|تربه|دقشوم|قطاعات حديد|مظل(ة|ات)|تكسير|دكة|عازلة|عزل/.test(text.slice(0, 70)) && !/كهرب|كابل/.test(text.slice(0, 70))) return 'civil';
+    if (/خرس.?نة|حفر|ردم|تربة|تربه|دقشوم|قطاعات حديد|مظل(ة|ات)|هاوسينج|هيكل معدني|تكسير|دكة|عازلة|عزل/.test(text.slice(0, 70)) && !/كهرب|كابل/.test(text.slice(0, 70))) return 'civil';
     if (/كهرب|أسلاك|اسلاك|كابل|إنارة|انارة|مفاتيح|لوحات|تأريض|تاريض|لوحة|مصاعد|أسانسير|كاميرا|كاميرات|نذار|كاشف|الكشف عن|كشاف|فلاشر|جرس|تليفون|معلومات/.test(text)) return 'electrical';
     // ميكانيكا وغاز: الغاز والكمبروسور والديسبنسر والخزانات (مش صحي ولا مدني) إلا لو الاسم بيحدد غرف أو مباني أو خرسانة
     if (/غاز|كمبروسور|كمبرسور|كباس|ضاغط|ديسبنسر|دسبنسر|ماكين(ة|ات) (ال)?تموين|ضغط عالي|(اختبار|فحص)\s*(ال)?ضغط|تشغيل تجريبي/.test(text) && !/مباني|طوب|دهان|أبواب|بلاط|خرسانة|حفر|ردم|غرف|غرفة|مظل|جزر|كاميرا|نذار|حريق/.test(text)) return 'mech';
@@ -219,36 +224,55 @@ export function durationOf(item: Item): number {
 }
 
 export function autoSequence(project: Project): Project {
-    return refineLinks(autoSequenceBase(project));
+    const refined = refineLinks(autoSequenceBase(project));
+    // إزالة أي سابق مكرر لنفس البند (ممكن يتكرر من دمج القواعد المختلفة)
+    return {
+        ...refined,
+        items: refined.items.map((item) => {
+            const seen = new Set<string>();
+            const preds = item.preds.filter((p) => {
+                const key = `${p.id}|${p.type}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+            return preds.length === item.preds.length ? item : { ...item, preds };
+        }),
+    };
 }
-function autoSequenceBase(project: Project): Project {
+export function autoSequenceBase(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
-    const isConcrete = (n: string) => /خرسانة|صب/.test(n);
-    const isFound = (n: string) => /قواعد|لبشة|لبشه|أساس|اساس|ميد|رقاب|سملة/.test(n) && !/عزل|ردم|دفان|حفر/.test(n);
-    const isCols = (n: string) => /أعمدة|اعمدة|عمود/.test(n);
-    const isSlab = (n: string) => /أسقف|اسقف|سقف|بلاطات|بلاطة|كمرات|كمره|سلالم|سلم/.test(n) && !/معلق|جبس/.test(n);
+    // تصنيف الصبّات من kindOf/elementOf (فيهم حماية من كلمات الوصف المضللة زي «تكسير المكعبات» و«رقاب الأعمدة»)
+    const elOf = (it: Item) => (kindOf(it.name || '') === 'concrete' ? elementOf(it.name || '') : null);
+    const isPour = (it: Item, el: string) => elOf(it) === el;
     return {
         ...project,
         items: project.items.map((item) => {
             const position = stages.indexOf(item.stage);
             // الهيكل الخرساني بيتسلسل على نفسه: الأعمدة بعد القواعد بـ 3 أيام معالجة، والأسقف بعد الأعمدة بـ 7.
             // مفيش عمود أو سقف بيستنى عزل الأساسات أو الردم — دي أعمال بتتم بالتوازي حوالين الهيكل.
-            if (isConcrete(item.name || '') && (isCols(item.name || '') || isSlab(item.name || ''))) {
-                const wantCols = isSlab(item.name || '') && !isCols(item.name || '');
-                const pool = project.items.filter((o) => o.id !== item.id && isConcrete(o.name || '') && (wantCols ? isCols(o.name || '') : isFound(o.name || '')));
-                const fallback = wantCols && !pool.length ? project.items.filter((o) => o.id !== item.id && isConcrete(o.name || '') && isFound(o.name || '')) : pool;
-                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: wantCols ? 7 : 3 })) };
+            const el = elOf(item);
+            if (el === 'cols' || el === 'slab' || el === 'stairs') {
+                const prevEl = el === 'cols' ? 'found' : 'cols';
+                const pool = project.items.filter((o) => o.id !== item.id && isPour(o, prevEl));
+                const fallback = !pool.length && prevEl === 'cols' ? project.items.filter((o) => o.id !== item.id && isPour(o, 'found')) : pool;
+                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7 })) };
             }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
-            const earlier = position > 0
-                ? (foundationSeal ? (stages.filter((s) => s < 8 && s <= 4).pop() ?? stages[position - 1]) : stages[position - 1])
-                : null;
-            const preds: Pred[] = earlier === null
-                ? []
-                : (foundationSeal
-                    ? project.items.filter((other) => other.stage === earlier && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }))
-                    : linkTargets(project.items, item, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })));
+            // نزول تدريجي لأقرب مرحلة سابقة فيها بنود صالحة للربط — مفيش بند في مرحلة متأخرة يبدأ من يوم 0 من غير سابق
+            let preds: Pred[] = [];
+            if (position > 0) {
+                if (foundationSeal) {
+                    const anchor = stages.filter((s) => s < 8 && s <= 4).pop() ?? stages[position - 1];
+                    preds = project.items.filter((other) => other.stage === anchor && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }));
+                } else {
+                    for (let pi = position - 1; pi >= 0; pi--) {
+                        const targets = linkTargets(project.items, item, stages[pi]);
+                        if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })); break; }
+                    }
+                }
+            }
             return { ...item, preds };
         }),
     };

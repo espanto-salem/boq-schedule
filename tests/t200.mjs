@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
+import { parseBOQ, enTerms } from '../src/boq.ts';
+const buf = fs.readFileSync('/downloads/file-99ce2ee3.xlsx');
+const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const parsed = parseBOQ(autoImport(sheets).lines.join('\n'));
+const it = parsed.items.find((i) => i.code === '108');
+const name = it.name;
+const text = enTerms(name);
+console.log('NAME:', name.slice(0, 400));
+console.log('EN-CHANGED:', text !== name ? text.slice(0, 200) : 'no');
+console.log('تكسير?', /تكسير/.test(text), 'فك?', /فك\s*و?\s*إزالة|فك\s*و?\s*ازالة/.test(text), 'ردم?', /ردم|دفان/.test(text), '^حفر?', /^\s*(حفر|تسوية|إزالة|ازالة)/.test(text));

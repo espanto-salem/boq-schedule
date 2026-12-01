@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
+import { parseBOQ, enTerms } from '../src/boq.ts';
+const buf = fs.readFileSync('/downloads/file-99ce2ee3.xlsx');
+const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const parsed = parseBOQ(autoImport(sheets).lines.join('\n'));
+const it17 = parsed.items.find((i) => i.code === '17' && i.sec && i.sec.includes('إعتياد'));
+const name = it17.name;
+console.log('FULL LEN', name.length);
+console.log(name);
+const text = enTerms(name);
+const both = `${text} ${name}`;
+const head = both.slice(0, 90);
+console.log('HEAD:', head);
+console.log('ترب in head?', /ترب|إحلال|احلال/.test(head), '| خرسانة in head?', /خرسانة/.test(head));
+console.log('حفر anywhere?', /حفر/.test(text), 'ردم?', /ردم|دفان/.test(both), 'تسوية?', /تسوية/.test(text), 'إزالة?', /إزالة|ازالة/.test(text), 'دك?', /دك/.test(text), 'تمهيد?', /تمهيد/.test(text));

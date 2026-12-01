@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
+import { parseBOQ } from '../src/boq.ts';
+import { strictStage } from '../src/logic.ts';
+const buf = fs.readFileSync('/downloads/file-99ce2ee3.xlsx');
+const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const parsed = parseBOQ(autoImport(sheets).lines.join('\n'));
+const l = parsed.items.find((i) => i.code === '13' && (i.sec || '').includes('الكهرب'));
+console.log(JSON.stringify(l.name));
+console.log('strictStage:', strictStage(l.name));
+const it18 = parsed.items.find((i) => i.code === '18' && (i.sec || '').includes('إعتياد'));
+console.log(JSON.stringify(it18.name.slice(0, 400)));

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtShort, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { TERM_TIP, dateFor, fmtShort, TRADE_LABEL, type Computed, type Project, type Schedule } from './boq';
 import { ColDrag, useLocalState } from './ui';
 
 interface Props {
@@ -29,8 +29,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
-    const [gNameRaw, setGNameW] = useLocalState('boq.gname.v1', 0);
-    const gNameW = typeof gNameRaw === 'number' ? Math.max(0, gNameRaw) : 0;
+    const [gNameRaw, setGNameSaved] = useLocalState('boq.gname.v1', 0);
+    const [gNameLive, setGNameLive] = useState<number | null>(null);
+    const nameCap = Math.max(240, Math.min(900, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.62)));
+    const gNameSavedW = typeof gNameRaw === 'number' ? Math.max(0, Math.min(nameCap, gNameRaw)) : 0;
+    const gNameW = gNameLive !== null ? gNameLive : gNameSavedW;
     useEffect(() => {
         const onChange = () => { if (!document.fullscreenElement) setFull(false); };
         document.addEventListener('fullscreenchange', onChange);
@@ -59,21 +62,45 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     };
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const nameRef = useRef<HTMLDivElement>(null);
+    const [boxW, setBoxW] = useState(0);
+    const [namePx, setNamePx] = useState(0);
+    useEffect(() => {
+        const measure = () => {
+            if (scrollRef.current) setBoxW(scrollRef.current.clientWidth);
+            if (nameRef.current) setNamePx(Math.round(nameRef.current.getBoundingClientRect().width));
+        };
+        measure();
+        const ro = new ResizeObserver(measure);
+        if (scrollRef.current) ro.observe(scrollRef.current);
+        if (nameRef.current) ro.observe(nameRef.current);
+        return () => ro.disconnect();
+    }, []);
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     const [drag, setDrag] = useState<{ id: string; label: string } | null>(null);
     const [scale, setScale] = useState(1);
     const dragRef = useRef<{ id: string; mode: 'move' | 'resize'; startX: number; pxPerDay: number; es0: number; dur0: number } | null>(null);
 
-    const groups = TRADE_ORDER
-        .map((trade) => ({ trade, rows: schedule.items.filter((item) => item.trade === trade).sort((a, b) => a.es - b.es || a.stage - b.stage) }))
-        .filter((group) => group.rows.length > 0);
+    // التقسيم في الجانت = نفس تقسيم شيتات ملف الإكسل (item.sec)، والترتيب بأقرب بداية
+    const secOf = (item: Computed) => (item.sec && item.sec.trim()) || TRADE_LABEL[item.trade];
+    const groupMap = new Map<string, Computed[]>();
+    schedule.items.forEach((item) => {
+        const key = secOf(item);
+        const list = groupMap.get(key) || [];
+        list.push(item);
+        groupMap.set(key, list);
+    });
+    const groups = Array.from(groupMap.entries())
+        .map(([sec, items]) => ({ trade: sec, rows: items.sort((a, b) => a.es - b.es || a.stage - b.stage) }))
+        .sort((a, b) => Math.min(...a.rows.map((item) => item.es)) - Math.min(...b.rows.map((item) => item.es)));
 
     type Row = { kind: 'group'; trade: string; label: string; count: number; shown: number } | { kind: 'item'; item: Computed };
     const rows: Row[] = [];
     groups.forEach((group) => {
         const visible = group.rows.filter((item) => !hidden.includes(item.id) && (!critOnly || item.critical));
         const open = !collapsed.includes(group.trade);
-        rows.push({ kind: 'group', trade: group.trade, label: TRADE_LABEL[group.trade], count: group.rows.length, shown: visible.length });
+        rows.push({ kind: 'group', trade: group.trade, label: group.trade, count: group.rows.length, shown: visible.length });
         if (open) visible.forEach((item) => rows.push({ kind: 'item', item }));
     });
 
@@ -92,6 +119,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const px = (day: number) => pct(Math.min(day, total), total);
     const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (Math.abs(px(day) - px(rawTicks[index - 1])) >= minGap && Math.abs(px(rawTicks[index + 1]) - px(day)) >= minGap));
 
+    const MILE_ROWS = 2;
     const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean }[] = [];
     rows.forEach((row, position) => {
         if (row.kind !== 'item') return;
@@ -101,9 +129,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             if (from === undefined || !source) return;
             links.push({
                 x1: pct(source.ef, total),
-                y1: from + 0.5,
+                y1: from + MILE_ROWS + 0.5,
                 x2: pct(row.item.es, total),
-                y2: position + 0.5,
+                y2: position + MILE_ROWS + 0.5,
                 hot: source.critical && row.item.critical,
             });
         });
@@ -150,6 +178,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         setDrag(null);
     };
 
+    // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
+    const fitPx = Math.max(200, boxW - namePx);
+    const trackPx = Math.max(160, Math.round(Math.max(total * (dayMode ? DAY_PX : 7), boxW > 0 ? fitPx : 0) * scale));
+    const END_PAD = 96;
+
     const monthSegs: { label: string; from: number; to: number }[] = [];
     for (let day = 0; day < total; day += 1) {
         const d = dateFor(project.start, day, project.weekend);
@@ -193,13 +226,23 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
             {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
         </div>
-        <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
-            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${Math.round(total * (dayMode ? DAY_PX : 7) * scale)}px)` }}>
-                <div className="boq-ghead">
-                    <div className="boq-glabel">البند<ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameW(w)} /></div>
+        <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
+            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
+                <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)` }}>
+                    <div ref={nameRef} className="boq-glabel">البند<ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameLive(w)} onCommit={(w) => { setGNameSaved(w); setGNameLive(null); }} /></div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateRows: `repeat(${rows.length}, var(--boq-row, 30px))` }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
+                    <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
+                    <div className="boq-gtrack is-mile">
+                        <span className="boq-mile is-start" title={`بداية المشروع — ${dstr(0)}`} />
+                        <span className="boq-mdate is-start">{dstr(0)}</span>
+                    </div>
+                    <div className="boq-glabel is-mile"><span className="boq-gname">نهاية المشروع</span></div>
+                    <div className="boq-gtrack is-mile">
+                        <span className="boq-mile is-end" title={`نهاية المشروع — ${dstr(total - 1)}`} />
+                        <span className="boq-mdate is-end">{dstr(total - 1)}</span>
+                    </div>
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
                             <div className="boq-glabel is-group is-click" role="button" tabIndex={0} aria-expanded={!collapsed.includes(row.trade)} onClick={() => setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade])))} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade]))); } }}><span className="boq-gchev">{collapsed.includes(row.trade) ? '▸' : '▾'}</span><span className="boq-gname">{row.label} ({row.shown === row.count ? row.count : `${row.shown}/${row.count}`})</span></div>
@@ -270,10 +313,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         </React.Fragment>)}
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
-                        style={{ left: `calc(var(--boq-name) + (100% - var(--boq-name)) * ${pct(todayIndex, total) / 100})` }}
+                        style={{ left: `calc(var(--boq-name) + ${Math.round(trackPx * pct(todayIndex, total) / 100)}px)` }}
                         title="النهارده"
                     />}
-                    <svg className="boq-links" viewBox={`0 0 100 ${rows.length}`} preserveAspectRatio="none" aria-hidden="true">
+                    <svg className="boq-links" style={{ left: 'var(--boq-name)', width: `${trackPx}px` }} viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const stub = Math.min(2.5, Math.abs(link.x2 - link.x1) / 2 + 0.6);
                             const midX = link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub;
@@ -294,6 +337,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-critical" />مسار حرج Critical</span>
             <span><i className="boq-key is-normal" />بند عادي Normal</span>
             <span><i className="boq-key is-float" />السماحية الحرة Free Float</span>
+            <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تغيّر بداية البند، واسحب طرفه اليمين عشان تغيّر المدة. الحساب بيتحدّث وأنت بتسحب.'}</p>

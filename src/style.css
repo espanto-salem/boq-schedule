@@ -103,6 +103,15 @@ body { background: var(--ds-page); }
     opacity: 0.6; pointer-events: none; z-index: 2;
 }
 
+.boq-glabel.is-mile { font-size: 10.5px; font-weight: 700; color: var(--ds-accent); }
+.boq-gtrack.is-mile { background-color: rgba(31,42,68,.03); }
+.boq-mile { position: absolute; top: 50%; width: 10px; height: 10px; background: var(--ds-accent); border-radius: 2px; z-index: 2; }
+.boq-mile.is-start { left: 5px; transform: translateY(-50%) rotate(45deg); }
+.boq-mile.is-end { left: auto; right: 5px; transform: translateY(-50%) rotate(45deg); }
+.boq-mdate { position: absolute; top: 50%; transform: translateY(-50%); font-size: 9.5px; font-weight: 600; color: var(--ds-accent); white-space: nowrap; }
+.boq-mdate.is-start { left: 20px; }
+.boq-mdate.is-end { right: 20px; }
+.boq-key.is-mile { width: 9px; height: 9px; transform: rotate(45deg); background: var(--ds-accent); border-radius: 1px; }
 .boq-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--ds-ink-2); }
 .boq-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .boq-key { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
@@ -975,9 +984,11 @@ body { max-width: 100%; }
 .boq-dtwrap { max-width: 100%; overflow-x: auto; }
 .boq-tr { grid-template-columns: 34px var(--dt-name, minmax(0, 1fr)) 40px 34px 34px 34px 34px 30px 30px; min-width: var(--dt-minw, 0); }
 .boq-itable.is-wide { overflow-x: auto; }
-.boq-coldrag { display: inline-block; width: 14px; align-self: stretch; min-height: 18px; margin-inline-start: 6px; cursor: col-resize; border-inline-start: 1px dashed var(--ds-line); touch-action: none; }
+.boq-coldrag { display: inline-flex; align-items: center; justify-content: center; width: 18px; align-self: stretch; min-height: 18px; margin-inline-start: 6px; cursor: col-resize; border-inline-start: 1px dashed var(--ds-line); touch-action: none; }
+.boq-coldrag::before { content: ""; width: 2px; height: 55%; border-radius: 1px; background: var(--ds-line); box-shadow: 4px 0 0 var(--ds-line); }
 .boq-coldrag:hover { border-inline-start-color: var(--ds-accent); }
-@media (max-width: 700px) { .boq-coldrag { width: 22px; margin-inline-start: 2px; } }
+.boq-coldrag:hover::before, .boq-coldrag:active::before { background: var(--ds-accent); box-shadow: 4px 0 0 var(--ds-accent); }
+@media (max-width: 700px) { .boq-coldrag { width: 28px; margin-inline-start: 2px; } }
 
 .boq-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .boq-pick-label { font-size: 12.5px; color: var(--ds-ink-3); font-weight: 600; }

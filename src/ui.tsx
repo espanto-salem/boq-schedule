@@ -88,8 +88,17 @@ export function DNum({ value, onCommit, blankZero, ...rest }: { value: number; o
 }
 
 /** مقبض سحب لتوسيع/تضييق عمود الاسم في الجداول. السحب بيقيس عرض الخلية الحقيقي، والدبل كليك بيرجّع العمود تلقائي. */
-export function ColDrag({ onDrag, label }: { onDrag: (width: number) => void; label: string }) {
-    const start = useRef<{ x: number; w: number } | null>(null);
+export function ColDrag({ onDrag, label, onCommit }: { onDrag: (width: number) => void; label: string; onCommit?: (width: number) => void }) {
+    const start = useRef<{ x: number; w: number; dir: number } | null>(null);
+    const frame = useRef(0);
+    const pendingW = useRef(0);
+    const emit = () => { frame.current = 0; onDrag(pendingW.current); };
+    const stop = (commit: boolean) => {
+        if (!start.current) return;
+        start.current = null;
+        if (frame.current) { window.cancelAnimationFrame(frame.current); frame.current = 0; onDrag(pendingW.current); }
+        if (commit && onCommit) onCommit(pendingW.current);
+    };
     return <span
         className="boq-coldrag"
         role="separator"
@@ -99,17 +108,21 @@ export function ColDrag({ onDrag, label }: { onDrag: (width: number) => void; la
             event.preventDefault();
             const cell = event.currentTarget.parentElement;
             const w = cell ? Math.round(cell.getBoundingClientRect().width) : 240;
-            start.current = { x: event.clientX, w };
+            // اتجاه السحب يتبع اتجاه الصفحة: RTL العمود على اليمين فيتوسّع بالسحب شمال، LTR العكس
+            const dir = getComputedStyle(event.currentTarget).direction === 'ltr' ? 1 : -1;
+            start.current = { x: event.clientX, w, dir };
+            pendingW.current = w;
             try { event.currentTarget.setPointerCapture(event.pointerId); } catch (e) { void e; }
         }}
         onPointerMove={(event) => {
             if (!start.current) return;
-            const next = Math.max(120, Math.min(900, start.current.w - (event.clientX - start.current.x)));
-            onDrag(next);
+            const max = Math.max(240, Math.min(900, Math.round(window.innerWidth * 0.62)));
+            pendingW.current = Math.max(96, Math.min(max, start.current.w + start.current.dir * (event.clientX - start.current.x)));
+            if (!frame.current) frame.current = window.requestAnimationFrame(emit);
         }}
-        onPointerUp={() => { start.current = null; }}
-        onPointerCancel={() => { start.current = null; }}
-        onDoubleClick={() => onDrag(0)}
+        onPointerUp={() => stop(true)}
+        onPointerCancel={() => stop(false)}
+        onDoubleClick={() => { pendingW.current = 0; onDrag(0); if (onCommit) onCommit(0); }}
     />;
 }
 
