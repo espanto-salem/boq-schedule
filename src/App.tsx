@@ -1605,9 +1605,9 @@ export function App() {
             </div> : null}
             {aiCmp ? <div className="boq-adv-impact is-bad">
                 <div className="boq-adv-h">قبل وبعد تقدير الذكاء الاصطناعي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
-                <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
-                    <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div>
-                <Caption>الأسباب: النموذج غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.</Caption>
+                {aiCmp.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
+                    <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
+                <Caption>{aiCmp.rows.length ? 'الأسباب: النموذج غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.' : 'مفيش بند اتغيرت مدته أو إنتاجيته — الفرق في المدة الكلية جاي من ترتيب العلاقات الجديدة بس. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.'}</Caption>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn" onClick={() => { update(aiCmp.before); setAiCmp(null); setImportNote('رجعنا لتقدير القواعد الهندسية.'); }}>ارجع لتقدير القواعد</button>
                     <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل بالذكاء الاصطناعي</button>
