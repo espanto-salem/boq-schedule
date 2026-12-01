@@ -202,7 +202,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             return hit;
         };
         const clampX = (x: number) => Math.max(0.4, Math.min(99.6, x));
-        const right = clampX(Math.max(l.x1, l.x2, maxEf === -Infinity ? l.x1 : maxEf) + stub + l.fan * 0.9);
+        // الممر اليمين: يمين أبعد نقطة بتوصلها أي شريحة بين الصفين + الـ stub. التباعد fan يتحرك يمين بس وبخطوة صغيرة،
+        // ولو الممر المتباعد عدى على شريط (أو اتحشر في حرف الرسم) بنرجع للممر الأساسي — الأهم ألا يقطع أي شريط
+        const base = Math.max(l.x1, l.x2, maxEf === -Infinity ? l.x1 : maxEf) + stub;
+        let right = clampX(base + Math.abs(l.fan) * 0.35);
+        if (crosses(right)) right = clampX(base);
         if (l.x2 <= l.x1) { l.mid = right; return; }
         const ideal = clampX(l.x1 + stub);
         const before = clampX(l.x2 - stub);
