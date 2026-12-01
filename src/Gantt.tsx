@@ -313,10 +313,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         </React.Fragment>)}
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
-                        style={{ left: `calc(var(--boq-name) + ${Math.round(trackPx * pct(todayIndex, total) / 100)}px)` }}
+                        style={{ left: `${Math.round(trackPx * pct(todayIndex, total) / 100)}px` }}
                         title="النهارده"
                     />}
-                    <svg className="boq-links" style={{ left: 'var(--boq-name)', width: `${trackPx}px` }} viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
+                    <svg className="boq-links" viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const stub = Math.min(2.5, Math.abs(link.x2 - link.x1) / 2 + 0.6);
                             const midX = link.x2 > link.x1 ? link.x2 - stub : link.x2 + stub;
