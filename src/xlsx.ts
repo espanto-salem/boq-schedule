@@ -358,12 +358,12 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         let itemName = name;
         let outCode = code;
         if (code) { ctx = ''; ctxCode = code; subN = 0; }
-        else if (ctx && ctx !== name) { itemName = `${short(ctx, 60)} - ${name}`; subN += 1; if (ctxCodeOf) outCode = `${ctxCodeOf}-${subN}`; }
+        else if (ctx && ctx !== name) { itemName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) outCode = `${ctxCodeOf}-${subN}`; }
         const unitCell = get(row, cols.unit);
         const kgKey = unitKey(unitCell);
         const isKg = /^(كجم|كيلو|كيلوجرام|كيلوجرامات|kg|kgs)$/.test(kgKey) || (!unitCell && /^\s*بالكيلو/.test(squash(name)));
         const unit = isKg ? 'طن' : normUnit(unitCell) || unitFromName(name) || (itemName !== name ? unitFromName(ctx) : '');
-        itemName = short(itemName, 120);
+        itemName = short(itemName, 4000);
         total += qty * (rate > 0 ? rate : 0);
         const tag = (v: string) => v.replace(/[\t\n]/g, ' ');
         // الكيلو جرام بنحوّله لطن (الكمية ÷1000 والسعر ×1000) عشان الإجمالي ميتغيرش

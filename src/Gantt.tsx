@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TERM_TIP, dateFor, fmtShort, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { ColDrag, useLocalState } from './ui';
 
 interface Props {
     schedule: Schedule;
@@ -26,6 +27,25 @@ function pct(value: number, total: number): number {
 export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, linkMode, selected, onToggle, onLink }: Props) {
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const [full, setFull] = useState(false);
+    const [gNameRaw, setGNameW] = useLocalState('boq.gname.v1', 0);
+    const gNameW = typeof gNameRaw === 'number' ? Math.max(0, gNameRaw) : 0;
+    useEffect(() => {
+        const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+        document.addEventListener('fullscreenchange', onChange);
+        return () => document.removeEventListener('fullscreenchange', onChange);
+    }, []);
+    const toggleFull = () => {
+        if (full) {
+            if (document.fullscreenElement) { try { void document.exitFullscreen(); } catch (e) { void e; } }
+            setFull(false);
+            return;
+        }
+        const el = rootRef.current;
+        if (el) { try { const req = el.requestFullscreen() as unknown as Promise<void> | undefined; if (req && req.catch) req.catch(() => undefined); } catch (e) { void e; } }
+        setFull(true);
+    };
     const [critOnly, setCritOnly] = useState(false);
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
@@ -158,12 +178,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const dstr = (workIndex: number) => fmtShort(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
 
     const allTrades = groups.map((group) => group.trade as string);
-    return <div className="boq-gantt">
+    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
         <div className="boq-gtools">
             <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
             <button type="button" className="boq-gtool" aria-label="تصغير الجانت" title="تصغير الجانت" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
             <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
             <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
+            <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
             <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
@@ -175,7 +196,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         <div className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${Math.round(total * (dayMode ? DAY_PX : 7) * scale)}px)` }}>
                 <div className="boq-ghead">
-                    <div className="boq-glabel">البند</div>
+                    <div className="boq-glabel">البند<ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameW(w)} /></div>
                     {axis}
                 </div>
                 <div className="boq-gbody" style={{ gridTemplateRows: `repeat(${rows.length}, var(--boq-row, 30px))` }}>
