@@ -81,7 +81,7 @@ export const PRECEDENCE_RULES: SeqRule[] = [
     { before: /حفر|تسوية|تمهيد|دك/, beforeNot: /ردم|دفان/, after: /خرسانة|صب|حديد|تسليح/, reason: 'الحفر والتجهيز قبل أي أعمال خرسانة' },
     { before: /قواعد|لبشة|لبشه|ميد|أساس|اساس/, beforeNot: /حفر|ردم|دفان|إحلال|احلال|عزل/, after: /ردم|دفان/, afterNot: /إحلال|احلال|تحت (ال)?(قواعد|أساس|اساس)|مواسير|خنادق|صرف|مياه|كابلات/, reason: 'الردم حول الأساسات بعد صب القواعد ومعالجتها' },
     { before: /عادية|نظافة/, after: /حديد|تسليح|مسلحة/, reason: 'خرسانة النظافة قبل الحديد والخرسانة المسلحة' },
-    { before: /حديد|تسليح/, after: /خرسانة|صب/, afterNot: /عادية|نظافة|حديد|تسليح/, reason: 'حديد التسليح قبل الصب' },
+    { before: /حديد|تسليح/, beforeNot: /أسوار|اسوار|مظل|قطاعات حديد|باب حديد|ألومنيوم|الومنيوم|هاوسينج/, after: /خرسانة|صب/, afterNot: /عادية|نظافة|حديد|تسليح/, reason: 'حديد التسليح قبل الصب' },
     { before: /قواعد|لبشة|لبشه|ميد|سملة|أساس/, beforeNot: /عزل|حفر|ردم/, after: /أعمدة|اعمدة/, reason: 'الأساسات قبل الأعمدة' },
     { before: /أعمدة|اعمدة/, after: /أسقف|اسقف|بلاطات|كمرات|كمره|سلالم/, reason: 'الأعمدة قبل الأسقف' },
     { before: /بلاطات|(خرسانة|صب|مسلحة).*(أسقف|اسقف)|هوردي|فلات/, after: /مباني|مبانى|طوب|بلوك/, reason: 'سقف الدور قبل مبانيه' },
@@ -102,14 +102,16 @@ export const PRECEDENCE_RULES: SeqRule[] = [
 export interface SeqViolation { aId: string; aName: string; bId: string; bName: string; rule: string; kind: 'link' | 'order' }
 
 /** افحص البنود ضد قواعد التسلسل: رابط معكوس (link) أو مرحلة مخالفة (order). */
+// الأسوار والمظلات: القواعد بتتطبق على عنوان البند بس (وصفها بيذكر ميدة وأساسات وحديد وهي مش عناصر إنشائية)
+const rn = (it: Item): string => (/أسوار|اسوار|مظل(ة|ات)/.test((it.name || '').slice(0, 40)) ? it.name.slice(0, 40) : it.name);
 export function auditSequencing(items: Item[]): SeqViolation[] {
     const out: SeqViolation[] = [];
     const stageOf = (it: Item) => it.stage || 0;
     const ctx = items.map((it) => it.name).join(' ');
     for (const rule of PRECEDENCE_RULES) {
         if (rule.onlyIf && !rule.onlyIf.test(ctx)) continue;
-        const befores = items.filter((it) => rule.before.test(it.name) && !(rule.beforeNot && rule.beforeNot.test(it.name)));
-        const afters = items.filter((it) => rule.after.test(it.name) && !rule.before.test(it.name) && !(rule.afterNot && rule.afterNot.test(it.name)));
+        const befores = items.filter((it) => rule.before.test(rn(it)) && !(rule.beforeNot && rule.beforeNot.test(rn(it))));
+        const afters = items.filter((it) => rule.after.test(rn(it)) && !rule.before.test(rn(it)) && !(rule.afterNot && rule.afterNot.test(rn(it))));
         for (const b of befores) {
             for (const a of afters) {
                 if (a.id === b.id) continue;
@@ -126,8 +128,8 @@ export function auditSequencing(items: Item[]): SeqViolation[] {
 export function illogicalLink(pred: Item, succ: Item, ctx?: string): boolean {
     for (const rule of PRECEDENCE_RULES) {
         if (rule.onlyIf && !(ctx && rule.onlyIf.test(ctx))) continue;
-        const predIsAfter = rule.after.test(pred.name) && !(rule.afterNot && rule.afterNot.test(pred.name)) && !rule.before.test(pred.name);
-        const succIsBefore = rule.before.test(succ.name) && !(rule.beforeNot && rule.beforeNot.test(succ.name));
+        const predIsAfter = rule.after.test(rn(pred)) && !(rule.afterNot && rule.afterNot.test(rn(pred))) && !rule.before.test(rn(pred));
+        const succIsBefore = rule.before.test(rn(succ)) && !(rule.beforeNot && rule.beforeNot.test(rn(succ)));
         if (predIsAfter && succIsBefore) return true;
     }
     if (/عزل|ميمبرين|بيتومين/.test(succ.name) && !/حمام|مطبخ|رطوبة|بدروم|سقاية/.test(succ.name)

@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
+import { parseBOQ, autoSequence, emptyProject } from '../src/boq.ts';
+import { enforceLogic, auditLinks } from '../src/logic.ts';
+const buf = fs.readFileSync('/downloads/file-0e2ac117.xlsx');
+const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const parsed = parseBOQ(autoImport(sheets).lines.join('\n'));
+const p = enforceLogic(autoSequence({ ...emptyProject('x'), whatIf: null, items: parsed.items })).project;
+const idx=(id)=>p.items.findIndex(i=>i.id===id)+1;
+auditLinks(p).forEach(a=>console.log(a.kind||a.type, (a.ids||[]).map(idx).join('->'), String(a.text).slice(-90)));
