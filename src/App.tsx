@@ -359,6 +359,7 @@ export function App() {
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
@@ -1036,21 +1037,26 @@ export function App() {
     const runImport = (source: string = importText, lead: string = '', base?: Project, fromPaste = true) => {
         const parsed = parseBOQ(source);
         const leftOver = parsed.unresolved || [];
+        if (!parsed.items.length) {
+            setImportNote(`مفيش بنود مقروءة. كل سطر لازم يكون فيه اسم البند والكمية (والوحدة لو متاحة).${leftOver.length ? ` ${leftOver.length} سطر مش بند واضح (ناقصه كمية أو وحدة) ما اتضافش: ${leftOver.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}${leftOver.length > 3 ? ' وغيرهم' : ''}.` : ''}`);
+            return;
+        }
+        parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste });
+    };
+    const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean }) => {
+        setImportReview(null);
+        const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
         const leftNote = leftOver.length
             ? ` ${leftOver.length} سطر مش بند واضح (ناقصه كمية أو وحدة) ما اتضافش ومش داخل في الجدول ولا التكلفة: ${leftOver.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}${leftOver.length > 3 ? ' وغيرهم' : ''}.`
             : '';
-        if (!parsed.items.length) {
-            setImportNote(`مفيش بنود مقروءة. كل سطر لازم يكون فيه اسم البند والكمية (والوحدة لو متاحة).${leftNote}`);
-            return;
-        }
-        const baseProj = base || project;
-        parsed.items = uniqueCodes(baseProj.items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        parsed.items.forEach((it) => { if (it.rateSrc === 'file' && it.rate) it.fileRate = it.rate; });
-        const priced = parsed.items.filter((it) => it.rate && it.rate > 0).map((it) => ({ name: it.name, unit: it.unit, rate: it.rate as number }));
+        const baseProj = rev.base || project;
+        parsedItems.forEach((it) => { if (it.rateSrc === 'file' && it.rate) it.fileRate = it.rate; });
+        const priced = parsedItems.filter((it) => it.rate && it.rate > 0).map((it) => ({ name: it.name, unit: it.unit, rate: it.rate as number }));
         let dbSeed = { added: 0, updated: 0, total: loadDb().length };
         if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
         // نفس التصحيحات الهندسية اللي بيطبقها زر «قدّر بالقواعد الهندسية» عشان الاستيراد وإعادة الاشتقاق يطلعوا نفس النتيجة دايماً
-        const next = { ...enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsed.items) })).project, rulesV: RULES_VERSION };
+        const next = { ...enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) })).project, rulesV: RULES_VERSION };
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
@@ -1058,12 +1064,12 @@ export function App() {
         // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
         if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
-        const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
-        setImportGaps({ noRate: parsed.items.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsed.items.filter((it) => !(it.qty > 0)).map((it) => it.name) });
+        const rated = parsedItems.filter((item) => item.rate && item.rate > 0).length;
+        setImportGaps({ noRate: parsedItems.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsedItems.filter((it) => !(it.qty > 0)).map((it) => it.name) });
         // مراجعة الاستيراد قسم بقسم: عدد البنود وإجمالي كل قسم، عشان يبان إن كل حاجة اتقرت
         const divNote = (() => {
             const m = new Map<string, { n: number; sum: number }>();
-            parsed.items.forEach((it) => {
+            parsedItems.forEach((it) => {
                 const key = it.sec || 'بلا قسم';
                 const at = m.get(key) || { n: 0, sum: 0 };
                 at.n += 1; at.sum += (it.qty || 0) * (it.rate || 0);
@@ -1073,7 +1079,7 @@ export function App() {
             const parts = Array.from(m.entries()).map(([key, v]) => `${key} ${v.n}${v.sum > 0 ? ` بـ ${money(v.sum)}` : ''}`);
             return ` الملف اتقسم على ${m.size} أقسام زي ما هو: ${parts.join(' · ')}.`;
         })();
-        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${rated < parsed.items.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة بالذكاء الاصطناعي» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
+        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${rated < parsedItems.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة بالذكاء الاصطناعي» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1387,6 +1393,22 @@ export function App() {
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setDemoConfirm(false); addDemoCopy(); }}>افتح التجريبي</button>
                                 <button type="button" className="boq-btn" onClick={() => setDemoConfirm(false)}>تراجع</button>
+                            </div>
+                        </div>
+                    </div>, document.body)}
+                    {importReview && createPortal(<div className="boq-modal-back" onClick={() => setImportReview(null)}>
+                        <div className="boq-modal" role="dialog" aria-label="مراجعة الاستيراد قبل التنفيذ" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>راجع قبل الاستيراد</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportReview(null)}>×</button></div>
+                            <p className="boq-note">اتعرفنا على <b>{importReview.items.length} بند</b> هيدخلوا الجدول{importReview.base ? ' بدل البنود الحالية' : ''}. راجع الأرقام دي الأول:</p>
+                            <ul className="boq-issues">
+                                <li>من غير سعر: <b>{importReview.items.filter((it) => !(it.rate > 0)).length}</b> بند (مش هيتدخلوا في التكلفة لحد ما تسعّرهم)</li>
+                                <li>من غير كمية واضحة: <b>{importReview.items.filter((it) => !(it.qty > 0)).length}</b> بند</li>
+                                <li>بإنتاجية تقديرية عامة (مش من مكتبتك ولا القاعدة العامة): <b>{importReview.items.filter((it) => !it.prodSrc || it.prodSrc === 'est').length}</b> بند — راجع مددهم بعد الاستيراد</li>
+                                {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
+                            </ul>
+                            <div className="boq-modal-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>استورد البنود دي</button>
+                                <button type="button" className="boq-btn" onClick={() => setImportReview(null)}>تراجع</button>
                             </div>
                         </div>
                     </div>, document.body)}
