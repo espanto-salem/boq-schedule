@@ -352,6 +352,7 @@ export function App() {
     const [zoom, setZoom] = useState<'week' | 'day'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const [demoConfirm, setDemoConfirm] = useState(false);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
@@ -494,7 +495,6 @@ export function App() {
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
     const addDemoCopy = () => {
-        if (!window.confirm('هيتفتح المشروع النموذجي كمشروع جديد باسم «مشروع تجريبي (نسخة)». مشروعك الحالي مش هيتمسح ولا يتغير. تكمّل؟')) return;
         try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
         const id = uid();
         commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: JSON.parse(JSON.stringify(SAMPLE)) }]) });
@@ -1355,7 +1355,7 @@ export function App() {
                     {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
                 <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
-                <button type="button" className="boq-linkbtn boq-demolink" onClick={addDemoCopy}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
+                <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
                 <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة) — لو مسحت بيانات المتصفح هيتمسح'}</div>
                 <div className="boq-side-acts">
@@ -1373,6 +1373,16 @@ export function App() {
                             </div>
                         </div>, document.body)
                         : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
+                    {demoConfirm && createPortal(<div className="boq-modal-back" onClick={() => setDemoConfirm(false)}>
+                        <div className="boq-modal" role="dialog" aria-label="فتح المشروع التجريبي" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>المشروع التجريبي</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDemoConfirm(false)}>×</button></div>
+                            <p className="boq-note">هيتفتح المشروع النموذجي كمشروع جديد باسم «مشروع تجريبي (نسخة)». مشروعك الحالي مش هيتمسح ولا يتغير.</p>
+                            <div className="boq-modal-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => { setDemoConfirm(false); addDemoCopy(); }}>افتح التجريبي</button>
+                                <button type="button" className="boq-btn" onClick={() => setDemoConfirm(false)}>تراجع</button>
+                            </div>
+                        </div>
+                    </div>, document.body)}
                 </div>
             </div>
             <nav className="boq-menu" aria-label="الأقسام">
@@ -2077,7 +2087,7 @@ export function App() {
             </div>
             <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-quiet" onClick={addDemoCopy}>رجّع المشروع النموذجي</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => setDemoConfirm(true)}>رجّع المشروع النموذجي</button>
                 <button type="button" className="boq-btn is-quiet" onClick={restoreBackup}>استرجع آخر نسخة احتياطية</button>
                 {confirmClear
                     ? <>

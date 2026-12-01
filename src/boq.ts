@@ -670,7 +670,7 @@ function estCrew(qty: number, unit: string, prod: number): number {
 export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[] }
 
 export function parseBOQ(text: string): ParseResult {
-    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; raw: string }[] = [];
+    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; raw: string }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
@@ -727,13 +727,14 @@ export function parseBOQ(text: string): ParseResult {
             rest.push(cell);
         });
         // حماية من البند الوهمي: رقم وحيد شكله سنة (1900-2100) في سطر مفيهوش وحدة = تاريخ/عنوان مش كمية
-        if (qty >= 1900 && qty <= 2100 && !unit && !rate && numericCells.length === 1) qty = 0;
+        let veto = false;
+        if (qty >= 1900 && qty <= 2100 && !unit && !rate && numericCells.length === 1) { qty = 0; veto = true; }
         const name = rest.join(' ').replace(/\s+/g, ' ').trim();
         if (!name) return;
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         counter += 1;
-        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, item: {
+        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, item: {
             id: `p${Date.now().toString(36)}${counter}`,
             code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
             trade,
@@ -760,6 +761,7 @@ export function parseBOQ(text: string): ParseResult {
     let matched = 0;
     let unmatched = 0;
     drafts.forEach((draft) => {
+        if (draft.veto) { unresolved.push(draft.raw); return; }
         const keep = draft.hasQty || (draft.item.rate || 0) > 0 || (!blockHasQty && !looksProse(draft.item.name));
         if (!keep) { unresolved.push(draft.raw); return; }
         items.push(draft.item);

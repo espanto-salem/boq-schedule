@@ -31,6 +31,7 @@ const statusOf = (item: Computed, an: Analysis) => {
 const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (ذكاء اصطناعي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 // تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
 const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;
+const dmyISO = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : s; };
 // startOf/endOf بصيغة ISO عشان الإكسل بيحولها لخلايا تاريخ حقيقية بعرض يوم/شهر/سنة؛ والطباعة بتستخدم نسخة النص
 const startOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, item.es, c.project.weekend));
 const endOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
@@ -347,7 +348,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label="البنود الحرجة" value={schedule.criticalIds.length} tone="red" />
                     <Stat label="ذروة العمالة" value={`${an.peakWorkers} عامل`} />
                     <Stat label="إجمالي التكلفة" value={an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'} />
-                    <Stat label={`المخطط لحد ${an.statusDate}`} value={`${an.plannedNow.toFixed(1)}%`} />
+                    <Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
                     <Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} />
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
@@ -390,7 +391,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         pages.push({
             title: 'منحنى S',
             body: <>
-                <div className="boq-pgrid is-4"><Stat label={`المخطط لحد ${an.statusDate}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
+                <div className="boq-pgrid is-4"><Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
                 <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
                 <div className="boq-pcap">الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.</div>
             </>,
@@ -424,7 +425,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         chunk(items, ROWS).forEach((part, i, all) => pages.push({
             title: `المتابعة: الفعلي مقابل المخطط (${i + 1}/${all.length})`,
             body: <>
-                {i === 0 && <div className="boq-pgrid is-4"><Stat label="تاريخ المتابعة" value={an.statusDate} /><Stat label="المخطط" value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="بنود متأخرة" value={an.late} /></div>}
+                {i === 0 && <div className="boq-pgrid is-4"><Stat label="تاريخ المتابعة" value={dmyISO(an.statusDate)} /><Stat label="المخطط" value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="بنود متأخرة" value={an.late} /></div>}
                 <Tbl cols={['الرمز', 'البند', 'المخطط %', 'الفعلي %', 'الحالة']} rows={part.map((item) => [item.code, item.name, Math.round(itemPlanned(item, an.statusIdx)), item.progress || 0, statusOf(item, an)])} cls={(k) => (statusOf(part[k], an).startsWith('متأخر') ? 'is-crit' : '')} />
             </>,
         }));
