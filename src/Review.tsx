@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
+import { aiAuditRelations, type AuditResult } from './ai';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
@@ -12,6 +13,9 @@ interface RelRow { item: Item; pred: Pred; predItem?: Item }
 export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void }) {
     const { project } = props;
     const [filter, setFilter] = useState<'proposed' | 'accepted' | 'all'>('proposed');
+    const [audit, setAudit] = useState<AuditResult | null>(null);
+    const [auditBusy, setAuditBusy] = useState(false);
+    const [auditErr, setAuditErr] = useState('');
     const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);
     const rows = useMemo(() => {
         const out: RelRow[] = [];
@@ -43,6 +47,21 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action: 'modify', note: `${type}+${lag}` }, items);
     };
 
+    const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
+    const runAudit = async () => {
+        setAuditBusy(true); setAuditErr('');
+        try { setAudit(await aiAuditRelations(project)); } catch (e) { setAuditErr('مدقق الذكاء الاصطناعي مش متاح دلوقتي — جرب تاني بعد شوية.'); }
+        setAuditBusy(false);
+    };
+    const addMissing = (from: string, to: string, why: string) => {
+        const items = project.items.map((it) => it.id !== to ? it : {
+            ...it,
+            preds: it.preds.some((p) => p.id === from) ? it.preds : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${why}`, conf: 'med' as const, status: 'proposed' as const }]),
+        });
+        record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'modify', note: 'إضافة علاقة من اقتراح المدقق' }, items);
+        setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
+    };
+
     return (
         <div className="review-panel">
             <p className="boq-muted" style={{ margin: '4px 0 10px' }}>
@@ -52,7 +71,22 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposed.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
+                <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق الذكاء'}</button>
             </div>
+            {auditErr && <p className="boq-warn">{auditErr}</p>}
+            {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق الذكاء ({audit.model || 'AI'}): {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
+            {audit && audit.missing.length > 0 && (
+                <div className="boq-depcard" style={{ display: 'block', marginBottom: 8 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>علاقات المدقق بيقترح إضافتها</div>
+                    {audit.missing.map((m, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '3px 0', fontSize: 13 }}>
+                            <span>«{byId.get(m.to)?.name || m.to}» بعد «{byId.get(m.from)?.name || m.from}»</span>
+                            <span className="boq-muted">— {m.why}</span>
+                            <button type="button" className="boq-linkbtn" onClick={() => addMissing(m.from, m.to, m.why)}>أضفها للمراجعة</button>
+                        </div>
+                    ))}
+                </div>
+            )}
             {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : 'مفيش علاقات هنا.'}</p>}
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
                 {shown.map((row, i) => {
@@ -70,6 +104,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : 'مقترحة'}</span>
                             </div>
                             {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
+                            {flagFor(row).map((f, i) => <div key={i} className="boq-warn" style={{ fontSize: 13, marginBottom: 6 }}>ملاحظة المدقق: {f.why}</div>)}
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 {st !== 'accepted' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
                                 <button type="button" className="boq-linkbtn" onClick={() => act(row, 'reject')}>رفض</button>

@@ -26,6 +26,7 @@ import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate
 import { Gantt } from './Gantt';
 import { KbPanel } from './KbPanel';
 import { ReviewPanel } from './Review';
+import { geminiKey, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
@@ -2141,7 +2142,15 @@ export function App() {
                     {!(project.holidays || []).length && <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em>}
                 </div>
             </div>
-            <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
+            <div className="boq-field">
+                <span>مفتاح Gemini المجاني (اختياري)</span>
+                <div className="boq-tools">
+                    <input type="password" className="boq-input" defaultValue={geminiKey()} placeholder="AIza..." aria-label="مفتاح Gemini" onBlur={(e) => { setGeminiKey(e.target.value.trim()); e.target.value = geminiKey(); }} />
+                    {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={(e) => { setGeminiKey(''); const inp = (e.target as HTMLElement).parentElement?.querySelector('input'); if (inp) inp.value = ''; }}>مسح المفتاح</button>}
+                </div>
+                <em className="boq-muted">مفتاح مجاني من Google AI Studio من غير أي فوترة. بيتخزن على جهازك بس، ولو موجود بيتستخدم قبل خدمة Pollinations المجانية. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+            </div>
+                        <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
                 <button type="button" className="boq-btn is-quiet" onClick={() => setDemoConfirm(true)}>رجّع المشروع النموذجي</button>
                 <button type="button" className="boq-btn is-quiet" onClick={restoreBackup}>استرجع آخر نسخة احتياطية</button>

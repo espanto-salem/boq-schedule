@@ -6,6 +6,36 @@ const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
 
 export interface AiResult { items: Item[]; relations: number; model: string }
 
+
+// مفتاح Gemini المجاني (AI Studio) اختياري وبيتخزن محلياً على جهاز المستخدم — من غير أي Billing
+export const geminiKey = (): string => { try { return localStorage.getItem('boq.geminiKey') || ''; } catch (e) { return ''; } };
+export const setGeminiKey = (key: string) => { try { key ? localStorage.setItem('boq.geminiKey', key) : localStorage.removeItem('boq.geminiKey'); } catch (e) { void e; } };
+
+async function askGemini(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
+    const key = geminiKey();
+    if (!key) throw new Error('no gemini key');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
+    try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json', maxOutputTokens: maxTokens },
+            }),
+        });
+        if (!response.ok) throw new Error(`gemini http ${response.status}`);
+        const data = await response.json();
+        const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+        if (!raw) throw new Error('gemini empty');
+        return { raw, model: String(data?.modelVersion || 'gemini-2.0-flash') };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 const PROMPT_HEAD = `انت مهندس تخطيط مصري خبير في جداول التنفيذ للمباني (مدني، معماري، صحي، كهرباء).
 هديك بنود مقايسة بكمياتها. لكل بند قدّر:
 - trade: واحد من civil, arch, plumbing, electrical, mech (mech = ميكانيكا وغاز: مواسير الغاز والكمبروسور والديسبنسر والخزانات)
@@ -312,6 +342,7 @@ export interface AiAlts {
 }
 
 async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
+    if (geminiKey()) { try { return await askGemini(prompt, maxTokens); } catch (e) { void e; } }
     let lastErr: unknown = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         const controller = new AbortController();
@@ -339,6 +370,37 @@ async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; 
         }
     }
     throw lastErr instanceof Error ? lastErr : new Error('ai failed');
+}
+
+
+export interface AuditFlag { from: string; to: string; why: string }
+export interface AuditResult { flags: AuditFlag[]; missing: AuditFlag[]; model: string }
+
+// مدقق منطق الجدول بالذكاء الاصطناعي (م3): يراجع العلاقات المولدة ويبلّغ عن المشكوك فيه والناقص — اقتراحاته للمراجعة فقط ومبتتطبقش لوحدها
+export async function aiAuditRelations(project: { items: Item[] }): Promise<AuditResult> {
+    const items = project.items;
+    const num = new Map(items.map((it, i) => [it.id, i + 1]));
+    const links: unknown[] = [];
+    items.forEach((it) => (it.preds || []).forEach((p) => { if (num.has(p.id)) links.push([num.get(p.id), num.get(it.id), p.type, p.lag]); }));
+    const list = items.map((it, i) => [i + 1, it.name, it.stage, it.trade]);
+    const prompt = `انت مهندس تخطيط مصري خبير (50 سنة خبرة) بتراجع منطق جدول تنفيذ اتولد تلقائياً لمشروع.
+البنود: [رقم، الاسم، المرحلة، التخصص]. العلاقات: [سابق، لاحق، النوع، الفارق بالأيام].
+راجع العلاقات دي بعين ناقدة:
+1) flags: علاقات موجودة مش منطقية تنفيذياً (معكوسة، أو اعتمادية غير حقيقية) — لكل وحدة [من، إلى، "السبب باختصار بالعربي"].
+2) missing: علاقات لازمة غايبة (سابق منطقي مش موجود) — [من، إلى، "السبب"].
+متتشددش: العلاقة المعقولة سيبها، وركّز على الغلطات الواضحة اللي تضر الجدول. حد أقصى 15 ملاحظة لكل نوع، الأهم الأول.
+رجّع JSON فقط بالشكل: {"flags":[[من,إلى,"سبب"]],"missing":[[من,إلى,"سبب"]]}
+البنود:
+${JSON.stringify(list)}
+العلاقات:
+${JSON.stringify(links)}`;
+    const { raw, model } = await askAi(prompt, 4000);
+    const parsed = extractJson(raw) as { flags?: unknown[][]; missing?: unknown[][] };
+    const idAt = (n: unknown) => { const it = items[Number(n) - 1]; return it ? it.id : ''; };
+    const conv = (rows: unknown[][] | undefined): AuditFlag[] => (Array.isArray(rows) ? rows : [])
+        .map((r) => ({ from: idAt(r && r[0]), to: idAt(r && r[1]), why: String((r && r[2]) || '') }))
+        .filter((f) => f.from && f.to && f.why).slice(0, 15);
+    return { flags: conv(parsed.flags), missing: conv(parsed.missing), model };
 }
 
 export async function aiProposeAlternatives(crit: { item: Item; dur: number }[], total: number): Promise<AiAlts> {
