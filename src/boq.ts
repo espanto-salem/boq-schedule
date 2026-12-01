@@ -4,7 +4,7 @@ import { illogicalLink } from './sanity';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number }
+export interface Pred { id: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }
 export interface Item {
     ac?: number;
     prodOk?: boolean;
@@ -27,7 +27,7 @@ export interface Item {
     rate?: number;
     rateSrc?: 'ai' | 'file' | 'db';
     fileRate?: number;
-    prodSrc?: 'lib' | 'user' | 'est';
+    prodSrc?: 'lib' | 'user' | 'est' | 'rules';
     progress?: number;
     workers?: number;
     equip?: number;
@@ -256,7 +256,7 @@ export function autoSequenceBase(project: Project): Project {
                 const prevEl = el === 'cols' ? 'found' : 'cols';
                 const pool = project.items.filter((o) => o.id !== item.id && isPour(o, prevEl));
                 const fallback = !pool.length && prevEl === 'cols' ? project.items.filter((o) => o.id !== item.id && isPour(o, 'found')) : pool;
-                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7 })) };
+                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7, src: 'rules' as const })) };
             }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
@@ -265,11 +265,11 @@ export function autoSequenceBase(project: Project): Project {
             if (position > 0) {
                 if (foundationSeal) {
                     const anchor = stages.filter((s) => s < 8 && s <= 4).pop() ?? stages[position - 1];
-                    preds = project.items.filter((other) => other.stage === anchor && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 }));
+                    preds = project.items.filter((other) => other.stage === anchor && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const }));
                 } else {
                     for (let pi = position - 1; pi >= 0; pi--) {
                         const targets = linkTargets(project.items, item, stages[pi]);
-                        if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })); break; }
+                        if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const })); break; }
                     }
                 }
             }
@@ -296,7 +296,7 @@ export function linkOrphans(project: Project): Project {
             const position = stages.indexOf(item.stage);
             if (item.preds.length || position <= 0) return item;
             const targets = linkTargets(project.items, item, stages[position - 1]);
-            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })) };
+            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const })) };
         }),
     };
 }
@@ -834,6 +834,7 @@ export function rulesEstimate(project: Project): Project {
             code: /^(مد|مع|صح|كه|مي)-\d+$/.test(item.code || '') ? `${TRADE_SHORT[trade].slice(0, 2)}-${(item.code as string).split('-')[1]}` : item.code,
             prod,
             crew,
+            prodSrc: norm ? ('rules' as const) : item.prodSrc,
             stage: guessStage(item.name, trade),
             manual: 0,
         };

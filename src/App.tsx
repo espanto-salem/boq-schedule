@@ -245,7 +245,7 @@ function Editor(props: {
             <PriceSuggest item={item} onApply={(rate, src) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
-            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : 'تقدير (ذكاء اصطناعي أو قواعد هندسية)'}.</div>
+            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : item.prodSrc === 'rules' ? 'قواعد هندسية (معدلات قياسية)' : 'تقدير (ذكاء اصطناعي أو قواعد هندسية)'}.</div>
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة"  suggest={() => (() => { const r = props.planned; return r == null ? null : { value: Math.round(r), basis: `المخطط لحد تاريخ المتابعة حسب الجدول (${Math.round(r)}%). عدّلها بالفعلي من الموقع` }; })()}  max={100} />
         </div>
 
@@ -765,7 +765,7 @@ export function App() {
                 if (reaches(items, b, a)) { skipped += 1; return; }
                 a = to; b = from; flipped += 1;
             }
-            items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag }]) } : it));
+            items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag, src: 'user' as const }]) } : it));
             added += 1;
         });
         if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); setLinkAudit(auditLinks(next)); }
@@ -795,7 +795,7 @@ export function App() {
                     || guessStage(predIt.name, predIt.trade) > guessStage(curIt.name, curIt.trade)
                     || ((x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing'))(predIt.trade, curIt.trade);
                 if (bad) { rejected += 1; return; }
-                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0 }]) } : x));
+                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0, src: 'ai' as const }]) } : x));
                 made.push(`${nameOf(a)} ← ${nameOf(b)}`);
             });
             let left = 0;
@@ -963,7 +963,7 @@ export function App() {
                     // الصحي والكهرباء شغل متوازي: مفيش رابط بينهم
                     const parallel = (x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing');
                     if (parallel(predIt.trade, curIt.trade)) { linksRejected += 1; continue; }
-                    const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag }]) } : x)) };
+                    const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag, src: 'ai' as const }]) } : x)) };
                     if (compute(trial).total <= Math.ceil(baseTotal * 1.02)) cur2 = trial;
                 }
             }
@@ -1343,12 +1343,21 @@ export function App() {
                 <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={addDemoCopy}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
-                <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة)'}</div>
+                <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة) — لو مسحت بيانات المتصفح هيتمسح'}</div>
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn" onClick={newProject}>+ جديد</button>
                     <button type="button" className="boq-btn" onClick={duplicateProject}>نسخة</button>
                     {confirmDelete
-                        ? <><button type="button" className="boq-btn is-danger" onClick={deleteProject}>أيوه امسح</button><button type="button" className="boq-btn" onClick={() => setConfirmDelete(false)}>لا</button></>
+                        ? createPortal(<div className="boq-modal-back" onClick={() => setConfirmDelete(false)}>
+                            <div className="boq-modal" role="dialog" aria-label="تأكيد مسح المشروع" onClick={(e) => e.stopPropagation()}>
+                                <div className="boq-modal-head"><h2>مسح مشروع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setConfirmDelete(false)}>×</button></div>
+                                <p className="boq-note">هتمسح مشروع «{current.name}» نهائيًا من جهازك{current.cloudId ? ' ومن حسابك على السحابة' : ''}، ومفيش تراجع عن الخطوة دي. لو محتاج تحتفظ بنسخة، اعمل «نسخة» منه الأول.</p>
+                                <div className="boq-modal-acts">
+                                    <button type="button" className="boq-btn is-danger" onClick={deleteProject}>أيوه، امسح المشروع</button>
+                                    <button type="button" className="boq-btn" onClick={() => setConfirmDelete(false)}>تراجع</button>
+                                </div>
+                            </div>
+                        </div>, document.body)
                         : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
                 </div>
             </div>
@@ -1626,7 +1635,7 @@ export function App() {
             <div className="boq-table-wrap"><table className="boq-table boq-libtable">
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
                 <tbody>{schedule.items.map((it) => {
-                    const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'ذكاء اصطناعي / قواعد', c: 'is-auto' };
+                    const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
                         <td data-l="البند">{it.name}</td><td data-l="الوحدة">{it.unit}</td>
                         <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
@@ -2136,6 +2145,7 @@ export function App() {
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
             <span>فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع.</span>
             <button type="button" onClick={() => window.location.reload()}>حدّث دلوقتي</button>
+            <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
         {printSel && createPortal(<div className="boq-printview" dir="rtl">
             <div className="boq-printview-bar">
