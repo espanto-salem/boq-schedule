@@ -1,0 +1,62 @@
+// نقطة الدخول لقاعدة المعرفة المنظمة: تجميع كل السجلات + بحث بالمعرف + فحص سلامة.
+import { KB_VERSION, CHANGELOG, type KBMeta } from './types';
+import { PRECEDENCE_RULES, type PrecedenceRule } from './precedence';
+import { STAGE_RULES, type StageRule } from './stages';
+import { STAGE_SPECIAL } from './stageSpecial';
+import { CROSS_RULES, type CrossRule } from './cross';
+import { CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, DEFAULT_CURING_DAYS } from './curing';
+import { PROD_RULES, type ProdRule } from './productivity';
+
+export { KB_VERSION, CHANGELOG };
+export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, DEFAULT_CURING_DAYS };
+export type { PrecedenceRule, StageRule, CrossRule, ProdRule, KBMeta };
+
+/** كل سجلات قاعدة المعرفة في قائمة واحدة */
+export function allRules(): KBMeta[] {
+    return [
+        ...PRECEDENCE_RULES,
+        ...STAGE_RULES,
+        ...STAGE_SPECIAL,
+        ...CROSS_RULES,
+        ...CURING_RULES,
+        CUR_INSULATION_LAG,
+        CUR_BACKFILL_LAG,
+        ...PROD_RULES,
+    ];
+}
+
+const BY_ID = new Map<string, KBMeta>(allRules().map((r) => [r.id, r]));
+
+/** سجل قاعدة بالمعرف (لعرض السبب والمصدر في شاشة المراجعة) */
+export function ruleById(id: string): KBMeta | null {
+    return BY_ID.get(id) || null;
+}
+
+/** فحص سلامة قاعدة المعرفة: معرفات مكررة، سجلات ناقصة، مراجع معطلة. ترجع قائمة عيوب (فارغة = سليمة). */
+export function kbAudit(): string[] {
+    const bad: string[] = [];
+    const rules = allRules();
+    const seen = new Set<string>();
+    for (const r of rules) {
+        if (!r.id || seen.has(r.id)) bad.push(`معرف مكرر أو مفقود: ${r.id || '(فارغ)'}`);
+        seen.add(r.id);
+        if (!r.name) bad.push(`${r.id}: بدون اسم`);
+        if (!r.reason) bad.push(`${r.id}: بدون سبب هندسي`);
+        if (!(r.v > 0)) bad.push(`${r.id}: رقم نسخة غير صالح`);
+        if (r.type !== 'hard' && r.type !== 'soft') bad.push(`${r.id}: نوع غير معروف`);
+        if (!r.src || !r.src.ref || !r.src.status) bad.push(`${r.id}: بدون مصدر أو حالة تحقق`);
+        if (r.src && r.src.status === 'unverified' && r.status === 'active') bad.push(`${r.id}: قاعدة غير موثقة ومفعّلة`);
+        if (r.status !== 'active' && r.status !== 'deprecated') bad.push(`${r.id}: حالة غير معروفة`);
+    }
+    if (!KB_VERSION) bad.push('KB_VERSION مفقود');
+    if (!CHANGELOG.length || CHANGELOG[CHANGELOG.length - 1].version !== KB_VERSION) bad.push('سجل التغييرات لا يطابق KB_VERSION');
+    return bad;
+}
+
+/** ملخص قاعدة المعرفة للعرض */
+export function kbStats(): { version: string; total: number; active: number; byStatus: Record<string, number> } {
+    const rules = allRules();
+    const byStatus: Record<string, number> = {};
+    rules.forEach((r) => { byStatus[r.src.status] = (byStatus[r.src.status] || 0) + 1; });
+    return { version: KB_VERSION, total: rules.length, active: rules.filter((r) => r.status === 'active').length, byStatus };
+}
