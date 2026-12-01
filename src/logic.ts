@@ -186,7 +186,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const anchor = ins || found;
         if (!anchor) continue;
         if (items[idx].preds.some((q) => q.id === anchor.id)) continue;
-        items[idx] = { ...items[idx], preds: items[idx].preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1 }]) };
+        items[idx] = { ...items[idx], preds: items[idx].preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'عزل الأساسات بعد خرسانة القواعد + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]) };
     }
     // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
     for (const it of items.slice()) {
@@ -224,7 +224,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         if (to.preds.some((p) => p.id === from.id) || from.id === to.id) return;
         const target = items.find((x) => x.id === to.id) as Item;
         if (reaches(items, from.id, to.id) || illogicalLink(from, to, ctx)) return; // دورة أو رابط مخالف للمنطق
-        target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0 } as Pred]);
+        target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0, src: 'rules', reason: 'استكمال شبكة العلاقات: البند كان من غير سابق/لاحق كافي', conf: 'low', status: 'proposed' } as Pred]);
         added += 1;
         linked.push(`«${to.name}» بعد «${from.name}»`);
     };
@@ -254,7 +254,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         for (const cand of stagesDesc) {
             const ok = lower.filter((o) => st.get(o.id) === cand && !reaches(items, o.id, it.id) && !illogicalLink(o, it, ctx)).slice(0, 3);
             if (ok.length) {
-                ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0 } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
+                ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0, src: 'rules', reason: 'البند كان من غير سابق صالح، اتربط بأقرب مرحلة سابقة منطقية', conf: 'low', status: 'proposed' } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
                 break;
             }
         }
@@ -386,7 +386,7 @@ export function refineLinks(project: Project): Project {
         if (!/تمديد|مواسير|علب/.test(it.name) || !/أدوار|الأدوار|قطاعات|مناطق متكررة/.test(it.name)) continue;
         for (const src of items.filter((x) => /مباني|طوب|بلوك/.test(x.name))) {
             if (it.id === src.id || it.preds.some((p) => p.id === src.id) || reaches(items, src.id, it.id)) continue;
-            it.preds = it.preds.concat([{ id: src.id, type: 'FS', lag: 0 }]);
+            it.preds = it.preds.concat([{ id: src.id, type: 'FS', lag: 0, src: 'rules', reason: 'تمديدات الأدوار المتكررة بعد مباني كل دور', conf: 'med', status: 'proposed' } as Pred]);
         }
     }
     // تداخل مبدئي للأعمال الموزعة على أدوار/قطاعات، مش لأنشطة المكان الواحد
@@ -418,7 +418,7 @@ export function refineLinks(project: Project): Project {
         const found = items.find((x) => x.id !== it.id && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(x.name) && /خرسانة|صب/.test(x.name) && strictStage(x.name) === 4);
         const anchor = ins || found;
         if (!anchor || it.preds.some((q) => q.id === anchor.id)) continue;
-        it.preds = it.preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1 }]);
+        it.preds = it.preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'عزل الأساسات بعد خرسانة القواعد + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]);
     }
     // بند من غير لاحق (غير آخر مرحلة): اربطه بأقرب بند في مرحلة أحدث
     const hasSucc = new Set<string>();
@@ -432,7 +432,7 @@ export function refineLinks(project: Project): Project {
         const low = Math.min(...higher.map((o) => info.get(o.id)!.st as number));
         higher.filter((o) => info.get(o.id)!.st === low).slice(0, 2).forEach((o) => {
             if (o.preds.some((p) => p.id === it.id) || reaches(items, o.id, it.id)) return;
-            o.preds.push({ id: it.id, type: 'FS', lag: 0 } as Pred);
+            o.preds.push({ id: it.id, type: 'FS', lag: 0, src: 'rules', reason: 'ترتيب المراحل: العنصر في مرحلة أبكر من اللاحق في نفس التخصص', ruleRef: 'STAGE', conf: 'med', status: 'proposed' } as Pred);
             hasSucc.add(it.id);
         });
     });
@@ -462,7 +462,7 @@ export function applyCuring(project: Project, force: boolean): Project {
             if (ex) {
                 if (ex.type === 'FS' && (force || ex.lag < cur)) ex.lag = cur;
             } else if (cur > 0 && !reaches(items, B.id, a.it.id)) {
-                B.preds.push({ id: a.it.id, type: 'FS', lag: cur } as Pred);
+                B.preds.push({ id: a.it.id, type: 'FS', lag: cur, src: 'rules', reason: 'فترة معالجة الخرسانة بين صبّتين متتاليتين قبل فك الشدة أو الحمل', ruleRef: 'CUR', conf: 'high', status: 'proposed' } as Pred);
             }
         });
     });
@@ -544,14 +544,14 @@ export function linkGasPlant(project: Project): Project {
     const equip = items.filter((it) => GAS_EQUIP.test(it.name.slice(0, 80)) && !concrete(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
     const lag = project.curing ?? DEFAULT_CURING;
     if (bases.length) {
-        equip.forEach((it) => { it.preds = bases.filter((b) => b.id !== it.id).map((b) => ({ id: b.id, type: 'FS' as LinkType, lag })); });
+        equip.forEach((it) => { it.preds = bases.filter((b) => b.id !== it.id).map((b) => ({ id: b.id, type: 'FS' as LinkType, lag, src: 'rules' as const, reason: 'معدات المحطة بتركب بعد خرسانة قواعدها ومعالجتها', conf: 'high' as const, status: 'proposed' as const })); });
     }
     const piping = items.filter((it) => /مواسير/.test(it.name.slice(0, 60)) && /غاز|ضغط عالي/.test(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
     const tests = items.filter((it) => ((/غاز/.test(it.name) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم/.test(it.name)) || (/(اختبار|فحص)\s*(ال)?ضغط|تشغيل تجريبي|تسليم (ال)?محطة/.test(it.name) && !/مياه|صرف|حريق|ردم|خرسانة|شبكة/.test(it.name))) && !equip.includes(it) && (bases.length || equip.length));
     tests.forEach((t) => {
         equip.concat(piping).forEach((src) => {
             if (src.id === t.id || t.preds.some((p) => p.id === src.id) || reaches(items, src.id, t.id)) return;
-            t.preds.push({ id: src.id, type: 'FS', lag: 0 });
+            t.preds.push({ id: src.id, type: 'FS', lag: 0, src: 'rules', reason: 'الاختبار والتشغيل التجريبي بعد تركيب المعدات والمواسير', conf: 'high', status: 'proposed' } as Pred);
         });
     });
     return { ...project, items };
@@ -642,7 +642,7 @@ export function applyCrossRules(project: Project): Project {
             if (items[bi].preds.some((q) => q.id === a.id)) return;
             if (reach(a.id, b.id)) return; // موجودة بشكل غير مباشر
             if (reach(b.id, a.id)) return; // هتعمل حلقة
-            items[bi].preds.push({ id: a.id, type: r.rel, lag: r.lag, src: 'rules' as const });
+            items[bi].preds.push({ id: a.id, type: r.rel, lag: r.lag, src: 'rules' as const, reason: r.reason, ruleRef: r.id, conf: 'high' as const, status: 'proposed' as const });
         }));
     });
     // المظلة: هيكلها وتغطيتها بيتبعوا الأساسات والأعمدة بس، ومش سابق للمباني والتشطيبات (بس سابق لكشافاتها)
@@ -658,17 +658,17 @@ export function applyCrossRules(project: Project): Project {
         }
     });
     const steel = canopies.find((c) => /قطاعات حديد|هيكل/.test(head(c)));
-    canopies.forEach((c) => { if (steel && c.id !== steel.id && !c.preds.some((q) => q.id === steel.id) && !reach(c.id, steel.id)) c.preds.push({ id: steel.id, type: 'FS', lag: 0, src: 'rules' as const }); });
+    canopies.forEach((c) => { if (steel && c.id !== steel.id && !c.preds.some((q) => q.id === steel.id) && !reach(c.id, steel.id)) c.preds.push({ id: steel.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الهيكل المعدني قبل تغطية السقف والحوائط', ruleRef: 'PREC-04', conf: 'high' as const, status: 'proposed' as const }); });
     const roof = canopies.find((c) => /تغطية السقف/.test(head(c)));
-    if (roof) items.forEach((it) => { if (isLamp(it) && /بالمظل|المظل/.test((it.name || '').slice(0, 120)) && !it.preds.some((q) => q.id === roof.id) && !reach(roof.id, it.id) ) it.preds.push({ id: roof.id, type: 'FS', lag: 0, src: 'rules' as const }); });
+    if (roof) items.forEach((it) => { if (isLamp(it) && /بالمظل|المظل/.test((it.name || '').slice(0, 120)) && !it.preds.some((q) => q.id === roof.id) && !reach(roof.id, it.id) ) it.preds.push({ id: roof.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'كشافات المظلة بتركب بعد تغطية سقف المظلة', conf: 'high' as const, status: 'proposed' as const }); });
     // بلاطات الحوش (ترابيع) بعد طبقة الأساس
     const baseCourse = items.filter((it) => /طبقة أساس|دقشوم/.test(head(it).slice(0, 40)));
-    items.filter((it) => /ترابيع/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const }); }));
+    items.filter((it) => /ترابيع/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'بلاطات الترابيع بعد طبقة الأساس/الدقشوم', conf: 'high' as const, status: 'proposed' as const }); }));
     // الهدم قبل الحفر، والحفر قبل الإحلال
     const demo = items.filter((it) => /تكسير|هدم|فك\s*و?\s*(إزالة|ازالة)|إزالة|ازالة/.test(head(it).slice(0, 40)) && !/اختبار/.test(head(it).slice(0, 40)));
     const dig = items.filter((it) => /^.{0,25}حفر/.test(head(it)));
     const repl = items.filter((it) => /إحلال|احلال/.test(head(it).slice(0, 70)) && /ترب/.test(head(it).slice(0, 70)));
-    const link = (a: Item, b: Item) => { if (a.id !== b.id && !b.preds.some((q) => q.id === a.id) && !reach(a.id, b.id) && !reach(b.id, a.id)) b.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const }); };
+    const link = (a: Item, b: Item) => { if (a.id !== b.id && !b.preds.some((q) => q.id === a.id) && !reach(a.id, b.id) && !reach(b.id, a.id)) b.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الهدم والإزالة قبل الحفر، والحفر قبل الإحلال', ruleRef: 'PREC-07', conf: 'high' as const, status: 'proposed' as const }); };
     demo.forEach((d) => dig.forEach((g) => link(d, g)));
     dig.forEach((g) => repl.forEach((r) => link(g, r)));
     // المباني بعد الهيكل الخرساني (أساسات وأعمدة)، ومش بعد طبقة الأساس بتاعة الحوش

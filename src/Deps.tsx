@@ -59,7 +59,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         if (!addId) return null;
         if (wouldCycle(project.items, addId, item.id)) return { cycle: true } as const;
         const nextItems = project.items.map((other) => other.id === item.id
-            ? { ...other, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag }]) }
+            ? { ...other, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) }
             : other);
         const next = compute(enforceLogic({ ...project, items: nextItems }, new Set([item.id])).project);
         if (next.cycle) return { cycle: true } as const;
@@ -76,7 +76,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         }
         setLinkErr('');
         setUndo(null);
-        props.onChange({ ...item, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag }]) });
+        props.onChange({ ...item, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) });
         setAddId('');
         setQuery('');
         setAddLag(0);

@@ -25,6 +25,7 @@ import { exportMspdi, exportXer, importProjectFile, validateExport } from './int
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { KbPanel } from './KbPanel';
+import { ReviewPanel } from './Review';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
@@ -820,7 +821,7 @@ export function App() {
                     || guessStage(predIt.name, predIt.trade) > guessStage(curIt.name, curIt.trade)
                     || ((x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing'))(predIt.trade, curIt.trade);
                 if (bad) { rejected += 1; return; }
-                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0, src: 'ai' as const }]) } : x));
+                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: 'اقترحها الذكاء الاصطناعي واعتمدها المهندس من المعاينة', conf: 'med' as const, status: 'accepted' as const }]) } : x));
                 made.push(`${nameOf(a)} ← ${nameOf(b)}`);
             });
             let left = 0;
@@ -906,7 +907,7 @@ export function App() {
         const earlier = pos > 0 ? stages[pos - 1] : null;
         const linked: Item = earlier === null
             ? added
-            : { ...added, preds: linkTargets(project.items, added, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0 })) };
+            : { ...added, preds: linkTargets(project.items, added, earlier).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط تلقائي للبند الجديد بأقرب مرحلة سابقة', conf: 'med' as const, status: 'proposed' as const })) };
         const next = { ...project, whatIf: null, items: project.items.concat([linked]) };
         const after = compute(next).total;
         projectRef.current = next;
@@ -1212,6 +1213,7 @@ export function App() {
     const aiDoneTimer = useRef(0);
     const [priceProg, setPriceProg] = useState<{ done: number; total: number } | null>(null);
     const [rulesOpen, setRulesOpen] = useState(false);
+    const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
@@ -1561,6 +1563,7 @@ export function App() {
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ وضع الربط شغّال (اضغط للإيقاف)' : 'وضع الربط'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
+                <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
                     <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                     <label className="boq-lag">فارق <input type="number" value={lkLag} onChange={(e) => setLkLag(num(e.target.value))} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
@@ -1579,6 +1582,9 @@ export function App() {
                 وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من وضع الربط.{' '}
                 لو خدمة الذكاء الاصطناعي المجانية مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
                 <KbPanel />
+            </Callout>}
+            {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
+                <ReviewPanel project={project} onChange={update} />
             </Callout>}
             {view === 'gantt'
                 ? <Gantt

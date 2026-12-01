@@ -135,7 +135,7 @@ async function estimateChunk(items: Item[]): Promise<AiResult> {
         const list2 = preds.get(rel.to) || [];
         if (list2.some((pred) => pred.id === rel.from)) return;
         const trial = new Map(preds);
-        trial.set(rel.to, list2.concat([{ id: rel.from, type, lag }]));
+        trial.set(rel.to, list2.concat([{ id: rel.from, type, lag, src: 'ai' as const, reason: 'اقترحها الذكاء الاصطناعي من وصف البنود', conf: 'med' as const, status: 'proposed' as const }]));
         if (hasCycle(Array.from(ids), trial)) return;
         preds.set(rel.to, trial.get(rel.to) as Pred[]);
         relations += 1;

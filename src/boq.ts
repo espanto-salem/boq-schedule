@@ -5,7 +5,8 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }
+export interface Pred { id: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' }
+export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
 export interface Item {
     ac?: number;
     prodOk?: boolean;
@@ -38,7 +39,7 @@ export interface Item {
 }
 export interface WhatIf { id: string; days: number }
 export const RULES_VERSION = 3;
-export interface Project { rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
+export interface Project { feedback?: FeedbackEntry[]; rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
 export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
@@ -257,7 +258,7 @@ export function autoSequenceBase(project: Project): Project {
                 const prevEl = el === 'cols' ? 'found' : 'cols';
                 const pool = project.items.filter((o) => o.id !== item.id && isPour(o, prevEl));
                 const fallback = !pool.length && prevEl === 'cols' ? project.items.filter((o) => o.id !== item.id && isPour(o, 'found')) : pool;
-                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7, src: 'rules' as const })) };
+                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7, src: 'rules' as const, reason: 'تسلسل العناصر الإنشائية: كل عنصر بيعتمد على صب العنصر اللي قبله (قواعد ← أعمدة ← أسقف)', ruleRef: 'CUR', conf: 'high' as const, status: 'proposed' as const })) };
             }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
@@ -266,14 +267,14 @@ export function autoSequenceBase(project: Project): Project {
             if (position > 0) {
                 if (foundationSeal) {
                     const anchor = stages.filter((s) => s < 8 && s <= 4).pop() ?? stages[position - 1];
-                    preds = project.items.filter((other) => other.stage === anchor && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const }));
+                    preds = project.items.filter((other) => other.stage === anchor && other.id !== item.id).slice(0, 3).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'عزل الأساسات بيتم بعد صب القواعد/اللبشة مباشرة، مش بعد المباني', conf: 'high' as const, status: 'proposed' as const }));
                 } else {
                     for (let pi = position - 1; pi >= 0; pi--) {
                         const targets = linkTargets(project.items, item, stages[pi]);
-                        if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const })); break; }
+                        if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط تلقائي بأقرب مرحلة سابقة (نفس التخصص والقسم أولاً)', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const })); break; }
                     }
                     const smart = smartTargets(project.items, item);
-                    if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const }));
+                    if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'سوابق ذكية: أقرب مرحلة سابقة في نفس التخصص', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const }));
                 }
             }
             return { ...item, preds };
@@ -326,7 +327,7 @@ export function linkOrphans(project: Project): Project {
             const position = stages.indexOf(item.stage);
             if (item.preds.length || position <= 0) return item;
             const targets = linkTargets(project.items, item, stages[position - 1]);
-            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const })) };
+            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استكمال تلقائي: البند كان من غير سابق، اتربط بالمرحلة السابقة', conf: 'low' as const, status: 'proposed' as const })) };
         }),
     };
 }

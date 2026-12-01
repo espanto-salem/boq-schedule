@@ -1,0 +1,103 @@
+import { useMemo, useState } from 'react';
+import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
+
+// شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
+const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
+const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', ai: 'ذكاء اصطناعي', user: 'المهندس' };
+const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
+const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
+
+interface RelRow { item: Item; pred: Pred; predItem?: Item }
+
+export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void }) {
+    const { project } = props;
+    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'all'>('proposed');
+    const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);
+    const rows = useMemo(() => {
+        const out: RelRow[] = [];
+        project.items.forEach((item) => (item.preds || []).forEach((pred) => out.push({ item, pred, predItem: byId.get(pred.id) })));
+        return out;
+    }, [project.items, byId]);
+    const statusOf = (r: RelRow) => r.pred.status ?? (r.pred.src === 'user' ? 'accepted' : 'proposed');
+    const proposed = rows.filter((r) => statusOf(r) === 'proposed');
+    const accepted = rows.filter((r) => statusOf(r) === 'accepted');
+    const shown = filter === 'all' ? rows : filter === 'accepted' ? accepted : proposed;
+    const log = project.feedback || [];
+
+    const record = (entry: FeedbackEntry, items: Item[]) => {
+        props.onChange({ ...project, items, feedback: (project.feedback || []).concat([entry]) });
+    };
+    const act = (row: RelRow, action: 'accept' | 'reject') => {
+        const items = project.items.map((it) => {
+            if (it.id !== row.item.id) return it;
+            if (action === 'reject') return { ...it, preds: it.preds.filter((p) => !(p.id === row.pred.id && p.type === row.pred.type)) };
+            return { ...it, preds: it.preds.map((p) => (p.id === row.pred.id && p.type === row.pred.type ? { ...p, status: 'accepted' as const } : p)) };
+        });
+        record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action }, items);
+    };
+    const modify = (row: RelRow, type: LinkType, lag: number) => {
+        const items = project.items.map((it) => it.id !== row.item.id ? it : {
+            ...it,
+            preds: it.preds.map((p) => (p.id === row.pred.id ? { ...p, type, lag, status: 'accepted' as const } : p)),
+        });
+        record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action: 'modify', note: `${type}+${lag}` }, items);
+    };
+
+    return (
+        <div className="review-panel">
+            <p className="boq-muted" style={{ margin: '4px 0 10px' }}>
+                كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
+            </p>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposed.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
+            </div>
+            {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : 'مفيش علاقات هنا.'}</p>}
+            <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
+                {shown.map((row, i) => {
+                    const st = statusOf(row);
+                    return (
+                        <div className="boq-depcard" key={`${row.item.id}-${row.pred.id}-${i}`} style={{ display: 'block' }}>
+                            <div style={{ fontWeight: 600 }}>
+                                «{row.item.name}» بعد «{row.predItem ? row.predItem.name : row.pred.id}»
+                                <span className="boq-muted"> — {row.pred.type}{row.pred.lag ? `+${row.pred.lag}` : ''}</span>
+                            </div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
+                                <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'rules']}</span>
+                                {row.pred.conf && <span className="boq-deptag">{CONF_LABEL[row.pred.conf]}</span>}
+                                {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
+                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : 'مقترحة'}</span>
+                            </div>
+                            {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                                {st !== 'accepted' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
+                                <button type="button" className="boq-linkbtn" onClick={() => act(row, 'reject')}>رفض</button>
+                                <select className="boq-input" style={{ width: 'auto', padding: '2px 6px' }} value={row.pred.type} onChange={(e) => modify(row, e.target.value as LinkType, row.pred.lag)}>
+                                    {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                                <input className="boq-input" style={{ width: 64, padding: '2px 6px' }} type="number" min={0} max={30} value={row.pred.lag}
+                                    onChange={(e) => modify(row, row.pred.type, Math.max(0, Math.min(30, Math.round(Number(e.target.value) || 0))))} />
+                                <span className="boq-muted" style={{ fontSize: 12 }}>نوع العلاقة وفارق الأيام (أي تعديل بيتعتمد ويتسجل)</span>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+            <details style={{ marginTop: 10 }}>
+                <summary>سجل ملاحظات المهندس ({log.length})</summary>
+                {log.length === 0 && <p className="boq-muted">لسه مفيش قرارات مسجلة.</p>}
+                <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                    {log.slice().reverse().slice(0, 50).map((f, i) => {
+                        const it = byId.get(f.itemId); const pr = byId.get(f.predId);
+                        return (
+                            <div key={i} className="boq-muted" style={{ fontSize: 12, padding: '3px 0' }}>
+                                {ACTION_LABEL[f.action]} علاقة «{it ? it.name : f.itemId}» بعد «{pr ? pr.name : f.predId}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
+                            </div>
+                        );
+                    })}
+                </div>
+            </details>
+        </div>
+    );
+}

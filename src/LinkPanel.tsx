@@ -116,8 +116,8 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         const okP = sugg.p.filter((id) => { const o = byId.get(id); return o && allowed(items, id, item.id) && !illogicalLink(o, me, ctx) && (stages.get(id) ?? 0) <= (stages.get(item.id) ?? 99); });
         const okS = sugg.s.filter((id) => { const o = byId.get(id); return o && allowed(items, item.id, id) && !illogicalLink(me, o, ctx) && (stages.get(id) ?? 99) >= (stages.get(item.id) ?? 0); });
         let cur = items; let n = 0;
-        okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
-        okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
+        okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
+        okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
         if (!n) {
             // لو الذكاء الاصطناعي ما اقترحش حاجة صالحة: القواعد، وبعدها أقرب جار قبل وبعد في ترتيب المقايسة
             const rs = ruleSuggest();
@@ -127,8 +127,8 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
                 if (at > 0) pp = [items[at - 1].id];
                 if (at >= 0 && at < items.length - 1) ss = [items[at + 1].id];
             }
-            pp.forEach((id) => { if (allowed(cur, id, item.id) && !(byId.get(item.id) as Item).preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
-            ss.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0 }]) } : x)); n += 1; } });
+            pp.forEach((id) => { if (allowed(cur, id, item.id) && !(byId.get(item.id) as Item).preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
+            ss.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
             if (n) by = 'القواعد (ترتيب البنود في المقايسة)';
         }
         if (n) setItems(cur);
