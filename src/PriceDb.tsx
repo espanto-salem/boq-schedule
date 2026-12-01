@@ -3,6 +3,8 @@ import type { Item } from './boq';
 import { aiEstimatePrices } from './ai';
 import { money } from './analysis';
 import { saneRate } from './sanity';
+import { AiBar } from './ui';
+import { GLOBAL_PRICES } from './globalseed';
 
 export interface DbEntry { name: string; unit: string; rate: number; date: string; src?: 'file' | 'manual' | 'ai' }
 const KEY = 'boq-pricedb-v1';
@@ -25,6 +27,12 @@ function unitKey(u: string): string { return String(u || '').replace(/[\s.]/g, '
 
 /** أقرب بند في القاعدة: مطابقة تامة الأول، وبعدها تشابه كلمات (Jaccard) + وحدة متطابقة.
  *  لو أفضل مطابقة تقريبية ومفيش فرق واضح عن اللي بعدها، بنرجع null بدل ما نطبّق سعر بند تاني بالغلط. */
+/** قاعدة الأسعار الفعّالة = القاعدة المحلية (الجهاز) فوق القاعدة العامة لكل المستخدمين (اتبنت من ملف محطة الفردوس) — المحلية بتكسب عند التعارض. */
+export function allDb(local: DbEntry[]): DbEntry[] {
+    const keys = new Set(local.map((e) => `${e.name}|${unitKey(e.unit)}`));
+    return local.concat(GLOBAL_PRICES.filter((g) => !keys.has(`${g.name}|${unitKey(g.unit)}`)));
+}
+
 export function matchDb(db: DbEntry[], name: string, unit: string): { entry: DbEntry; score: number } | null {
     const ukey = unitKey(unit);
     const exact = db.find((entry) => entry.name === name && unitKey(entry.unit) === ukey)
@@ -64,7 +72,7 @@ export function mergeIntoDb(db: DbEntry[], items: { name: string; unit: string; 
 /** ٣ مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / الذكاء الاصطناعي (تقدير). */
 export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: number, src: 'file' | 'db' | 'ai') => void }) {
     const [ai, setAi] = useState<number | null | 'busy' | 'fail'>(null);
-    const db = loadDb();
+    const db = allDb(loadDb());
     const hit = matchDb(db, item.name, item.unit);
     const fileRate = item.fileRate && item.fileRate > 0 ? item.fileRate : (item.rateSrc === 'file' && item.rate ? item.rate : 0);
     const askAi = async () => {
@@ -151,7 +159,8 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
     const [plan, setPlan] = useState<{ rates: Map<string, number>; label: string } | null>(null);
     const [busy, setBusy] = useState('');
     const [done, setDone] = useState('');
-    const db = loadDb();
+    const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
+    const db = allDb(loadDb());
     const changed = plan ? items.filter((it) => { const r = plan.rates.get(it.id); return r && r > 0 && Math.abs(r - (it.rate || 0)) > 0.001; }).length : 0;
     const delta = plan ? items.reduce((sum, it) => { const r = plan.rates.get(it.id); return r && r > 0 ? sum + (r - (it.rate || 0)) * (it.qty || 0) : sum; }, 0) : 0;
     const applyFromDb = (source: DbEntry[]) => {
@@ -195,13 +204,16 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
     const fromAi = async () => {
         setPlan(null);
         setBusy('بيسأل الذكاء الاصطناعي المجاني عن أسعار السوق المصري… الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة.');
+        setProg({ done: 0, total: Math.max(1, Math.ceil(items.length / 25)) });
         try {
-            const run = await aiEstimatePrices(items, (d, t, w) => setBusy(`بيقدّر الأسعار: ${d} من ${t}${w ? ` (الدفعة الجاية بعد ${w} ث)` : '…'}`));
+            const run = await aiEstimatePrices(items, (d, t, w) => { setProg({ done: d, total: t }); setBusy(`بيقدّر الأسعار: ${d} من ${t}${w ? ` (الدفعة الجاية بعد ${w} ث)` : '…'}`); });
             const rates = new Map<string, number>();
             items.forEach((it) => { const v = run.prices.get(it.id); if (v && v > 0) rates.set(it.id, saneRate(it.name, it.unit, v).value); });
             setBusy(rates.size ? '' : 'الخدمة المجانية ما ردّتش. جرب تاني بعد شوية أو استخدم مصدر تاني.');
+            if (rates.size) setDone('خلصت بنجاح ✓ تقدير الذكاء الاصطناعي جاهز للمعاينة.');
             setPlan(rates.size ? { rates, label: 'تقدير الذكاء الاصطناعي' } : null);
         } catch (e) { void e; setBusy('حصلت مشكلة في الاتصال بالخدمة المجانية. جرب تاني.'); }
+        finally { setProg(null); }
     };
     return <details className="boq-details" id="boq-bulk"><summary>سعّر المقايسة كلها (تسعير جماعي)</summary>
         <p className="boq-caption">اختار مصدر السعر، وهتشوف معاينة قبل ما يتطبق على أي بند. تعديل سعر بند واحد بيفضل زي ما هو من جدول التكلفة تحت. <b>قاعدة الأسعار مشتركة لكل مشاريعك على الجهاز ده</b>، مش خاصة بالمشروع المفتوح.</p>
@@ -212,6 +224,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
             <button type="button" className="boq-btn is-quiet" onClick={seedFromProject}>املأ القاعدة من أسعار المشروع ده</button>
             {canUndo ? <button type="button" className="boq-btn is-quiet" onClick={() => { onUndo(); setPlan(null); setDone('تم التراجع: الأسعار رجعت زي ما كانت.'); }}>تراجع عن آخر تسعير جماعي</button> : null}
         </div>
+        {prog ? <AiBar label="الذكاء الاصطناعي بيقدّر الأسعار…" prog={prog} /> : null}
         {busy ? <p className="boq-note">{busy}</p> : null}
         {plan ? <div className="boq-bulkprev">
             <div className="boq-bulkrow"><span>المصدر</span><b>{plan.label}</b></div>

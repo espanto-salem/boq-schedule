@@ -364,3 +364,24 @@ export async function aiProposeAlternatives(crit: { item: Item; dur: number }[],
     if (!fast.length && !balanced.length && !safe.length) throw new Error('empty alts');
     return { fast, balanced, safe, model };
 }
+
+export interface AiFixRun { pairs: [string, string][]; model: string }
+
+/** ربط تلقائي للبنود المعلّقة في كارت المراجعة: النموذج بيحدد سوابق كل بند معلّق من بنود المشروع نفسه. */
+export async function aiFixLinks(items: { id: string; name: string }[], flagged: Set<string>): Promise<AiFixRun> {
+    const list = items.map((it, at) => `${at + 1}. ${it.name.slice(0, 90)}${flagged.has(it.id) ? '  [محتاج ربط]' : ''}`);
+    const prompt = `انت مهندس تخطيط وتنفيذ مصري خبير في الجدولة بالمسار الحرج. دي بنود مقايسة مشروع (رقم. اسم البند)، والبنود اللي آخرها [محتاج ربط] واقفة من غير سابق منطقي أو اتجاه علاقتها محتاج تصحيح.
+لكل بند [محتاج ربط] حدد البنود اللي لازم تشتغل قبله مباشرة (سوابقه) من القائمة، بترتيب التنفيذ الهندسي الصحيح: تكسير وإزالة أولاً، حفر ثم ردم، خرسانة عادية ثم مسلحة، مباني بعد الخرسانة، محارة قبل دهان، صحي وكهرباء وغاز بعد الخرسانات وقبل التشطيبات وبالتوازي مع بعضها، اختبارات وتشغيل وتسليم في الآخر. ممنوع ترجع بند لاحق كسابق لبند أقدم، وممنوع البند يبقى سابق لنفسه. البنود غير المعلّقة علاقاتها الحالية سليمة، متقترحش لها روابط.
+رد JSON فقط بالشكل: {"r":[[رقم السابق, رقم البند المحتاج ربط], ...]}
+البنود:
+${list.join('\n')}`;
+    const { raw, model } = await askAi(prompt, 3000);
+    const parsed = extractJson(raw) as { r?: unknown };
+    const pairs: [string, string][] = [];
+    (Array.isArray(parsed.r) ? parsed.r : []).forEach((row) => {
+        if (!Array.isArray(row)) return;
+        const a = Number(row[0]) - 1; const b = Number(row[1]) - 1;
+        if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && items[a] && items[b] && a !== b) pairs.push([items[a].id, items[b].id]);
+    });
+    return { pairs, model };
+}

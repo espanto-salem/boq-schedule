@@ -24,6 +24,12 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
     const [critOnly, setCritOnly] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
     const netRef = useRef<HTMLDivElement>(null);
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const dragRef = useRef<{ from: string; startX: number; startY: number; moved: boolean } | null>(null);
+    const onLinkRef = useRef(onLink);
+    const onToggleRef = useRef(onToggle);
+    onLinkRef.current = onLink;
+    onToggleRef.current = onToggle;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null; px: number; py: number } | null>(null);
     const sel = new Set(selected || []);
 
@@ -103,6 +109,66 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         return hit ? hit.getAttribute('data-node-id') : null;
     };
 
+    // تتبع السحب على مستوى النافذة (مش على المربع نفسه): بيشتغل مع اللمس الحقيقي حتى لو المتصفح ما عملش pointer capture
+    useEffect(() => {
+        if (!linkMode) return undefined;
+        const autoScroll = (clientX: number, clientY: number) => {
+            const wrap = wrapRef.current;
+            if (wrap) {
+                const r = wrap.getBoundingClientRect();
+                const M = 40; const V = 16;
+                if (clientX > r.right - M) wrap.scrollLeft += V;
+                else if (clientX < r.left + M) wrap.scrollLeft -= V;
+                if (wrap.scrollHeight > wrap.clientHeight) {
+                    if (clientY > r.bottom - M) wrap.scrollTop += V;
+                    else if (clientY < r.top + M) wrap.scrollTop -= V;
+                }
+            }
+            const root = rootRef.current;
+            if (root && root.classList.contains('is-full')) {
+                if (clientY > window.innerHeight - 70) root.scrollTop += 16;
+                else if (clientY < 70) root.scrollTop -= 16;
+            } else if (clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+            else if (clientY < 70) window.scrollBy(0, -14);
+        };
+        const move = (event: PointerEvent) => {
+            const d = dragRef.current;
+            if (!d) return;
+            if (!d.moved && Math.hypot(event.clientX - d.startX, event.clientY - d.startY) < 9) return;
+            d.moved = true;
+            const pt = netPoint(event.clientX, event.clientY);
+            const over = nodeAt(event.clientX, event.clientY);
+            setLinkDrag({ from: d.from, over: over && over !== d.from ? over : null, px: pt.x, py: pt.y });
+            autoScroll(event.clientX, event.clientY);
+        };
+        const up = (event: PointerEvent) => {
+            const d = dragRef.current;
+            if (!d) return;
+            dragRef.current = null;
+            const wasMoved = d.moved;
+            const from = d.from;
+            setLinkDrag((cur) => {
+                if (cur) {
+                    const over = nodeAt(event.clientX, event.clientY);
+                    if (over && over !== from && onLinkRef.current) onLinkRef.current(from, over);
+                } else if (!wasMoved && onToggleRef.current) onToggleRef.current(from);
+                return null;
+            });
+        };
+        const cancel = () => { dragRef.current = null; setLinkDrag(null); };
+        window.addEventListener('pointermove', move, { passive: true });
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', cancel);
+        return () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', cancel);
+            dragRef.current = null;
+            setLinkDrag(null);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkMode, scale]);
+
     const dragFrom = linkDrag ? position.get(linkDrag.from) : undefined;
     const dragSpot = linkDrag && dragFrom ? { x: linkDrag.px - NODE_W / 2, y: linkDrag.py - NODE_H / 2 } : null;
 
@@ -115,7 +181,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
         </div>
-        <div className="boq-net-wrap" dir="ltr">
+        <div ref={wrapRef} className="boq-net-wrap" dir="ltr">
             <div style={{ width: Math.ceil(width * scale), height: Math.ceil(height * scale), position: 'relative' }}>
                 <div ref={netRef} className={`boq-net${linkDrag ? ' is-linking' : ''}`} style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }} dir="ltr">
                     <svg className="boq-net-edges" width={width} height={height} aria-hidden="true">
@@ -167,28 +233,9 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                                 : { left: spot.x, top: spot.y, width: NODE_W, height: NODE_H }}
                             onPointerDown={(event) => {
                                 if (!linkMode) return;
-                                event.stopPropagation();
                                 event.preventDefault();
-                                try { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); } catch (e) { void e; }
-                                const pt = netPoint(event.clientX, event.clientY);
-                                setLinkDrag({ from: item.id, over: null, px: pt.x, py: pt.y });
+                                dragRef.current = { from: item.id, startX: event.clientX, startY: event.clientY, moved: false };
                             }}
-                            onPointerMove={(event) => {
-                                if (!linkMode || !linkDrag || linkDrag.from !== item.id) return;
-                                const pt = netPoint(event.clientX, event.clientY);
-                                const over = nodeAt(event.clientX, event.clientY);
-                                setLinkDrag({ from: linkDrag.from, over: over && over !== linkDrag.from ? over : null, px: pt.x, py: pt.y });
-                            }}
-                            onPointerUp={(event) => {
-                                if (!linkMode) return;
-                                const drag = linkDrag;
-                                setLinkDrag(null);
-                                if (!drag || drag.from !== item.id) return;
-                                const over = nodeAt(event.clientX, event.clientY);
-                                if (over && over !== drag.from && onLink) onLink(drag.from, over);
-                                else if (onToggle) onToggle(drag.from);
-                            }}
-                            onPointerCancel={() => { if (linkMode) setLinkDrag(null); }}
                             onClick={() => { if (!linkMode) onPick(item.id); }}
                             title={`${item.name} — ${item.dur} يوم · سماحية ${item.tf}`}
                         >

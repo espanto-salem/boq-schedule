@@ -461,7 +461,7 @@ export function applyCuring(project: Project, force: boolean): Project {
     return { ...project, items };
 }
 
-export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified'; text: string }
+export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified'; text: string; ids?: string[] }
 
 /** مراجعة تلقائية للعلاقات بعد الاشتقاق: بترصد النقط اللي محتاجة عين المستخدم من غير ما تغيّر أي حاجة. */
 export function auditLinks(project: Project): LinkIssue[] {
@@ -486,19 +486,19 @@ export function auditLinks(project: Project): LinkIssue[] {
     if (cycIds.length) {
         const loop = findCyclePath(items, cycIds);
         const nameOf = (id: string) => { const it = items.find((x) => x.id === id); return it ? `«${clip(it.name)}»` : id; };
-        issues.push({ kind: 'cycle', text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من وضع الربط` });
+        issues.push({ kind: 'cycle', ids: loop, text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من وضع الربط` });
     }
     // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
     auditSequencing(items).filter((v) => v.kind === 'link').slice(0, 15).forEach((v) => {
-        issues.push({ kind: 'reversed', text: `«${clip(v.aName)}» سابق «${clip(v.bName)}» والمفروض العكس (${v.rule})` });
+        issues.push({ kind: 'reversed', ids: [v.aId, v.bId], text: `«${clip(v.aName)}» سابق «${clip(v.bName)}» والمفروض العكس (${v.rule})` });
     });
     // 3) بند بيبدأ من أول يوم من غير أي سابق وهو مش من مرحلة البداية
     orphanReport(project).noPred.slice(0, 15).forEach((it) => {
-        issues.push({ kind: 'dayzero', text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من وضع الربط` });
+        issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من وضع الربط` });
     });
     // 4) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
     items.filter((it) => strictStage(it.name) === null).slice(0, 15).forEach((it) => {
-        issues.push({ kind: 'unclassified', text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبياً — راجع مكانه في التسلسل` });
+        issues.push({ kind: 'unclassified', ids: [it.id], text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبياً — راجع مكانه في التسلسل` });
     });
     return issues;
 }

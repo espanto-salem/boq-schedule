@@ -1017,8 +1017,23 @@ body { max-width: 100%; }
 /* شبكة AON: نفس إمكانيات الجانت (ملء شاشة، تحديد، سحب ربط) */
 .boq-netroot.is-full { position: fixed; inset: 0; z-index: 2000; margin: 0; border-radius: 0; border: 0; overflow: auto; max-height: none; padding: 12px 14px 10px; background: var(--ds-bg1); }
 .boq-netroot.is-full .boq-gtools { position: sticky; top: 0; z-index: 6; background: var(--ds-bg1); padding-block: 2px 6px; }
-.boq-netroot.is-linkmode .boq-node { touch-action: none; }
+.boq-netroot.is-linkmode .boq-node { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .boq-node.is-sel { box-shadow: 0 0 0 2px var(--ds-blue); border-color: var(--ds-blue); }
 .boq-node.is-target { box-shadow: 0 0 0 2.5px rgba(22,135,84,.95), 0 10px 24px -10px rgba(22,135,84,.55); border-color: rgba(22,135,84,.95); transform: scale(1.05); }
 .boq-node.is-lift { box-shadow: 0 18px 34px -12px rgba(31,42,68,.55); cursor: grabbing; transition: none; pointer-events: none; }
 .boq-net.is-linking .boq-node:not(.is-lift):not(.is-target) { opacity: .5; }
+
+/* شريط تقدم الذكاء الاصطناعي — بار لطيف جنب الكلمة */
+.boq-aibar { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; padding: 8px 12px; background: var(--ds-raised); border-radius: 12px; }
+.boq-aibar-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boq-aibar-track { flex: 1; min-width: 60px; height: 8px; border-radius: 99px; background: rgba(92,118,173,.16); overflow: hidden; }
+.boq-aibar-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #4f7dd1, #7ba4ec); transition: width .45s ease; position: relative; overflow: hidden; }
+.boq-aibar-track i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 20%, rgba(255,255,255,.5) 50%, transparent 80%); animation: boqshine 1.3s linear infinite; }
+.boq-aibar-track.is-indet i { width: 35%; transition: none; animation: boqindet 1.15s ease-in-out infinite; }
+@keyframes boqshine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes boqindet { 0% { margin-inline-start: 0; } 50% { margin-inline-start: 65%; } 100% { margin-inline-start: 0; } }
+.boq-aibar-pct { font-size: 12px; font-weight: 700; color: #4f7dd1; min-width: 36px; text-align: center; }
+.boq-aidone { display: inline-flex; align-items: center; gap: 6px; color: #1c7c4a; font-weight: 700; font-size: 13px; margin: 6px 0; animation: boqpop .35s ease; }
+.boq-aidone small { color: var(--ds-ink-3); font-weight: 500; }
+@keyframes boqpop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.boq-audit-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
