@@ -29,8 +29,13 @@ const statusOf = (item: Computed, an: Analysis) => {
     return actual - planned > 5 ? 'قدّام' : 'ماشي';
 };
 const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (ذكاء اصطناعي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+// تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
+const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;
+// startOf/endOf بصيغة ISO عشان الإكسل بيحولها لخلايا تاريخ حقيقية بعرض يوم/شهر/سنة؛ والطباعة بتستخدم نسخة النص
 const startOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, item.es, c.project.weekend));
 const endOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
+const startOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, item.es, c.project.weekend));
+const endOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
 const sortedItems = (c: Ctx) => c.schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
 const hasEstimates = (c: Ctx) => c.schedule.items.some((item) => item.rateSrc === 'ai');
 
@@ -347,14 +352,14 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
-                <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} />
+                <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
             </>,
         });
     }
     if (has('table')) {
         chunk(items, ROWS).forEach((part, i, all) => pages.push({
             title: `الجدول الزمني التفصيلي (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة Dur', 'البداية Start', 'النهاية Finish', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF', 'السماحية الكلية TF', 'السماحية الحرة FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOf(item, c), endOf(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
+            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة Dur', 'البداية Start', 'النهاية Finish', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF', 'السماحية الكلية TF', 'السماحية الحرة FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOfP(item, c), endOfP(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
         }));
     }
     if (has('gantt')) {
@@ -368,7 +373,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         const crit = items.filter((item) => item.critical);
         chunk(crit, ROWS).forEach((part, i, all) => pages.push({
             title: `المسار الحرج (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={part.map((item) => [item.code, item.name, item.dur, startOf(item, c), endOf(item, c)])} cls={() => 'is-crit'} />,
+            body: <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={part.map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} cls={() => 'is-crit'} />,
         }));
     }
     if (has('resources')) {
@@ -437,7 +442,7 @@ export function preloadExportChunks() {
 /** معاينة للطباعة: نفس صفحات التقرير من غير أي مكتبات إضافية — بديل آمن للـ PDF. */
 export function PrintPages({ c, sections }: { c: Ctx; sections: SectionId[] }) {
     const pages = buildPages(c, sections);
-    const sub = `${c.name} · ${fmtISO(new Date())}`;
+    const sub = `${c.name} · ${dmyf(new Date())}`;
     return <div className="boq-printpages">
         {pages.map((p, i) => <div key={i} className="boq-printpage">
             <Page title={p.title} sub={sub} n={i + 1} total={pages.length}>{p.body}</Page>

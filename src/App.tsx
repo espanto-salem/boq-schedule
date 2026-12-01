@@ -80,7 +80,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         return n;
     };
     const out = {
-        start: project.start || SAMPLE.start,
+        start: /^\d{4}-\d{2}-\d{2}$/.test(project.start || '') ? project.start : SAMPLE.start,
         weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
         whatIf: project.whatIf || null,
         rulesV: clampN(project.rulesV, 0, 999, 0),
@@ -95,9 +95,11 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         curing: project.curing === undefined || project.curing === null ? undefined : clampN(project.curing, 0, 365, 0),
         cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0) } : project.cash,
         delays: Array.isArray(project.delays) ? project.delays.map((d) => ({ ...d, days: clampN(d.days, 0, 3650, 0) })) : project.delays,
-        items: project.items.map((raw) => {
+        items: project.items.map((raw, rawIdx) => {
             // ملفات قديمة من غير أطقم/إنتاجية: ما نملاش بقيم افتراضية تنفّخ المدد
             const item: Item = { ...raw };
+            if (typeof item.id !== 'string' || !item.id) item.id = `fix${rawIdx}`;
+            if (typeof item.name !== 'string' || !item.name.trim()) item.name = `بند من غير اسم ${rawIdx + 1}`;
             const legacy = raw as unknown as Record<string, unknown>;
             if (!(Number(item.prod) > 0) || !(Number(item.crew) > 0)) {
                 const stored = Number(legacy.dur ?? legacy.days ?? legacy.duration);
@@ -119,6 +121,18 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
             preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0, `تأخير علاقة «${String(item.name || '').slice(0, 24)}»`) })) : [],
         })),
     };
+    // معرفات مكررة (ملف تالف) بتكسر الروابط والجداول — بنفردها بصمت
+    {
+        const seen = new Set<string>();
+        out.items = out.items.map((item, i) => {
+            if (!seen.has(item.id)) { seen.add(item.id); return item; }
+            let nid = `${item.id}-${i}`;
+            while (seen.has(nid)) nid += 'x';
+            seen.add(nid);
+            notes.push(`بند «${String(item.name || '').slice(0, 24)}» كان له نفس معرف بند تاني فاتميّز`);
+            return { ...item, id: nid };
+        });
+    }
     // روابط سابقة مستحيلة (لبند مش موجود أو للبند نفسه) بتتشال — وبنقول ده صريح
     const ids = new Set(out.items.map((item) => item.id));
     out.items = out.items.map((item) => {
@@ -1767,6 +1781,7 @@ export function App() {
                     onClose={() => setOpenId(null)}
                     onDelete={() => {
                         update({ ...project, items: project.items.filter((item) => item.id !== open.id), whatIf: null });
+                        setImportNote('');
                         setOpenId(null);
                     }}
                     onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}

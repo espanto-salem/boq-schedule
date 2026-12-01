@@ -702,6 +702,7 @@ export function parseBOQ(text: string): ParseResult {
         let secHint = '';
         let subHint = '';
         const hasRateTag = cells.some((cell) => /^#rate=/.test(cell));
+        const numericCells: number[] = [];
         cells.forEach((cell) => {
             const secTag = /^#sec=(.*)$/.exec(cell);
             if (secTag) { secHint = secTag[1]; return; }
@@ -715,6 +716,7 @@ export function parseBOQ(text: string): ParseResult {
             if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
             if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && hasRateTag)) && /^[\d.,٬\s]+$/.test(cell)) {
                 qty = numeric;
+                numericCells.push(numeric);
                 return;
             }
             const unitHit = UNIT_ALIASES.find((entry) => entry.words.some((word) => cell === word || cell.toLowerCase() === word));
@@ -724,6 +726,8 @@ export function parseBOQ(text: string): ParseResult {
             }
             rest.push(cell);
         });
+        // حماية من البند الوهمي: رقم وحيد شكله سنة (1900-2100) في سطر مفيهوش وحدة = تاريخ/عنوان مش كمية
+        if (qty >= 1900 && qty <= 2100 && !unit && !rate && numericCells.length === 1) qty = 0;
         const name = rest.join(' ').replace(/\s+/g, ' ').trim();
         if (!name) return;
         const norm = normFor(name);
