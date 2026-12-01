@@ -306,6 +306,11 @@ export function smartTargets(items: Item[], item: Item, cap = 3): Item[] {
     const earlier = items.filter(ok);
     const clean = itemCanopy ? earlier : earlier.filter((o) => !canopy.test((o.name || '').slice(0, 70)));
     const pool = clean.length ? clean : earlier;
+    // الاختبار والتسليم النهائي بعد آخر أعمال المشروع من كل التخصصات، مش بعد تخصصه بس
+    if (item.stage >= 14) {
+        const lastStages = Array.from(new Set(pool.map((o) => o.stage))).sort((a, b) => b - a).slice(0, 2);
+        return pool.filter((o) => lastStages.includes(o.stage)).sort((a, b) => b.stage - a.stage || secKey(a) - secKey(b)).slice(0, 8);
+    }
     const own = pick(pool.filter((o) => o.trade === item.trade));
     if (own.length) return own;
     return pick(pool);
