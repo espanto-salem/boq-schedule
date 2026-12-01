@@ -134,7 +134,7 @@ export function money(value: number): string {
 
 export function tsvFor(schedule: Schedule, project: Project): string {
     const head = ['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة', 'التكلفة', 'المدة Dur', 'البداية Start', 'النهاية Finish', 'السماحية TF', 'حرج Critical', 'العمالة', 'المعدات', 'نسبة الإنجاز %'];
-    const clean = (value: string | number) => `${value}`.replace(/[\t\r\n]+/g, ' ');
+    const clean = (value: string | number) => { const t = `${value}`.replace(/[\t\r\n]+/g, ' '); return /^[=+\-@]/.test(t) ? `'${t}` : t; };
     const rows = schedule.items.map((item) => {
         const startDate = fmtISO(dateFor(project.start, item.es, project.weekend));
         const endDate = fmtISO(dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend));

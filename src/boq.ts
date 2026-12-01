@@ -544,7 +544,10 @@ export function weekendLabel(weekend: number[]): string {
 }
 
 function csvCell(value: string): string {
-    return `"${`${value}`.replace(/"/g, '""')}"`;
+    // حماية من حقن الصيغ: أي خلية تبدأ بعلامة صيغة تتسبق بعلامة تنصيص عشان الإكسل يقراها كنص
+    const t = `${value}`;
+    const safe = /^[\t\r ]*[=+\-@]/.test(t) ? `'${t}` : t;
+    return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export function csvFor(schedule: Schedule, project: Project): string {
