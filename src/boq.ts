@@ -710,7 +710,7 @@ export function parseBOQ(text: string): ParseResult {
             trade,
             name,
             unit: unit || (norm ? norm.unit : 'م2'),
-            qty: qty || 1,
+            qty: qty > 0 ? qty : (rate > 0 ? 0 : 1),
             crew: norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10),
             prod: norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10),
             ...(norm ? {} : { prodSrc: 'est' as const }),
@@ -731,7 +731,7 @@ export function parseBOQ(text: string): ParseResult {
     let matched = 0;
     let unmatched = 0;
     drafts.forEach((draft) => {
-        const keep = draft.hasQty || (!blockHasQty && !looksProse(draft.item.name));
+        const keep = draft.hasQty || (draft.item.rate || 0) > 0 || (!blockHasQty && !looksProse(draft.item.name));
         if (!keep) { unresolved.push(draft.raw); return; }
         items.push(draft.item);
         if (draft.hadNorm) matched += 1; else unmatched += 1;

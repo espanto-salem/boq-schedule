@@ -406,7 +406,6 @@ export function App() {
         return () => window.removeEventListener('boq:newversion', onNew);
     }, []);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
-    const [priceOffer, setPriceOffer] = useState(false);
     const [priceBusy, setPriceBusy] = useState(false);
     const [priceNote, setPriceNote] = useState('');
     const [bulkUndo, setBulkUndo] = useState<{ id: string; rate: number; rateSrc?: Item['rateSrc'] }[] | null>(null);
@@ -997,7 +996,7 @@ export function App() {
         update(next);
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsed.items.filter((item) => item.rate && item.rate > 0).length;
-        setPriceOffer(rated < parsed.items.length);
+        setImportGaps({ noRate: parsed.items.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsed.items.filter((it) => !(it.qty > 0)).map((it) => it.name) });
         // مراجعة الاستيراد قسم بقسم: عدد البنود وإجمالي كل قسم، عشان يبان إن كل حاجة اتقرت
         const divNote = (() => {
             const m = new Map<string, { n: number; sum: number }>();
@@ -1011,7 +1010,7 @@ export function App() {
             const parts = Array.from(m.entries()).map(([key, v]) => `${key} ${v.n}${v.sum > 0 ? ` بـ ${money(v.sum)}` : ''}`);
             return ` الملف اتقسم على ${m.size} أقسام زي ما هو: ${parts.join(' · ')}.`;
         })();
-        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
+        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${rated < parsed.items.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة بالذكاء الاصطناعي» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1132,6 +1131,8 @@ export function App() {
     const exportCtx = { name: current.name, project, schedule, an };
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
+    const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
+    const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
         { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
@@ -1203,7 +1204,6 @@ export function App() {
         const targets = current2.items.filter((item) => (onlyMissing ? !item.rate : true));
         if (!targets.length) return;
         setPriceBusy(true);
-        setPriceOffer(false);
         setPriceNote('بيسأل الذكاء الاصطناعي المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
         try {
             const result = await aiEstimatePrices(targets, (done, total, wait) => setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`));
@@ -1328,10 +1328,12 @@ export function App() {
             <span className="boq-stepmini">خطوة {stepIdx + 1} من {steps.length} · {steps[stepIdx].label}</span>
         </div>}
 
-        {priceOffer && missingRates > 0 && <Callout title="المقايسة من غير أسعار" tone="note">
-            تحب أقدّر لك أسعار الوحدات بالذكاء الاصطناعي المجاني (سوق مصر، بالجنيه)؟ هتتعلّم «تقديري» وتقدر تعدّلها، وتدخل في حساب التكلفة والتدفق النقدي والتقارير.{' '}
-            <button type="button" className="boq-btn is-primary" disabled={aiBusy || priceBusy} onClick={() => void runPrices(true)}>{aiBusy ? 'استنى تقدير المدد يخلص…' : 'أيوه قدّر الأسعار'}</button>{' '}
-            <button type="button" className="boq-btn is-quiet" onClick={() => setPriceOffer(false)}>لا، هدخلها بإيدي</button>
+        {importGaps && (importGaps.noRate.length > 0 || importGaps.noQty.length > 0) && <Callout title="بنود ناقصها بيانات (من الملف)" tone="warning">
+            الأسعار اتنقلت من الملف زي ما هي من غير أي تقدير.{' '}
+            {importGaps.noRate.length ? <>من غير سعر ({importGaps.noRate.length}): {importGaps.noRate.slice(0, 5).map(clipName).join('، ')}{importGaps.noRate.length > 5 ? ' وغيرهم' : ''}.{' '}</> : null}
+            {importGaps.noQty.length ? <>من غير كمية ({importGaps.noQty.length}): {importGaps.noQty.slice(0, 5).map(clipName).join('، ')}{importGaps.noQty.length > 5 ? ' وغيرهم' : ''}.{' '}</> : null}
+            تقدر تكمّل البيانات دي بنفسك من صفحة البنود أو التكلفة، ولو حابب تقدير بالذكاء الاصطناعي هتلاقي زر «قدّر الأسعار الناقصة» في صفحة التكلفة — مفيش تقدير بيحصل من نفسه.{' '}
+            <button type="button" className="boq-btn is-quiet" onClick={() => setImportGaps(null)}>فهمت</button>
         </Callout>}
 
         {project.whatIf && whatIfItem && <Callout title={`محاكاة تأخير: ${whatIfItem.name} +${project.whatIf.days} يوم`} tone={delta > 0 ? 'warning' : 'note'}>
