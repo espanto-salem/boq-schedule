@@ -1013,3 +1013,12 @@ body { max-width: 100%; }
 .boq-adv-impact.is-pend { border-color: var(--ds-blue); background: color-mix(in srgb, var(--ds-blue) 6%, var(--ds-bg1)); }
 .boq-issues { margin: 8px 0 4px; padding-inline-start: 20px; font-size: 12.5px; line-height: 1.9; max-height: 240px; overflow: auto; }
 .boq-adv-audit { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ds-hairline); font-size: 12.5px; }
+
+/* شبكة AON: نفس إمكانيات الجانت (ملء شاشة، تحديد، سحب ربط) */
+.boq-netroot.is-full { position: fixed; inset: 0; z-index: 2000; margin: 0; border-radius: 0; border: 0; overflow: auto; max-height: none; padding: 12px 14px 10px; background: var(--ds-bg1); }
+.boq-netroot.is-full .boq-gtools { position: sticky; top: 0; z-index: 6; background: var(--ds-bg1); padding-block: 2px 6px; }
+.boq-netroot.is-linkmode .boq-node { touch-action: none; }
+.boq-node.is-sel { box-shadow: 0 0 0 2px var(--ds-blue); border-color: var(--ds-blue); }
+.boq-node.is-target { box-shadow: 0 0 0 2.5px rgba(22,135,84,.95), 0 10px 24px -10px rgba(22,135,84,.55); border-color: rgba(22,135,84,.95); transform: scale(1.05); }
+.boq-node.is-lift { box-shadow: 0 18px 34px -12px rgba(31,42,68,.55); cursor: grabbing; transition: none; pointer-events: none; }
+.boq-net.is-linking .boq-node:not(.is-lift):not(.is-target) { opacity: .5; }

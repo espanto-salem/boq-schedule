@@ -768,7 +768,7 @@ export function App() {
             items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag }]) } : it));
             added += 1;
         });
-        if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); }
+        if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); setLinkAudit(auditLinks(next)); }
         setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
@@ -1451,7 +1451,7 @@ export function App() {
                     onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin } : item)) })}
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                 />
-                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} />}
+                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag)} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
         </section>}

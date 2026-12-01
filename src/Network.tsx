@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { dateFor, fmtShort, type Computed, type Project, type Schedule } from './boq';
 
 interface Props {
@@ -6,6 +6,10 @@ interface Props {
     project: Project;
     openId: string | null;
     onPick: (id: string) => void;
+    linkMode?: boolean;
+    selected?: string[];
+    onToggle?: (id: string) => void;
+    onLink?: (from: string, to: string) => void;
 }
 
 const NODE_W = 152;
@@ -14,10 +18,36 @@ const GAP_X = 54;
 const GAP_Y = 16;
 const PAD = 10;
 
-export function Network({ schedule, project, openId, onPick }: Props) {
-    const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
+export function Network({ schedule, project, openId, onPick, linkMode, selected, onToggle, onLink }: Props) {
+    const [scale, setScale] = useState(1);
+    const [full, setFull] = useState(false);
+    const [critOnly, setCritOnly] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const netRef = useRef<HTMLDivElement>(null);
+    const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null; px: number; py: number } | null>(null);
+    const sel = new Set(selected || []);
+
+    useEffect(() => {
+        const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+        document.addEventListener('fullscreenchange', onChange);
+        return () => document.removeEventListener('fullscreenchange', onChange);
+    }, []);
+    const toggleFull = () => {
+        if (full) {
+            if (document.fullscreenElement) { try { void document.exitFullscreen(); } catch (e) { void e; } }
+            setFull(false);
+            return;
+        }
+        const el = rootRef.current;
+        if (el) { try { const req = el.requestFullscreen() as unknown as Promise<void> | undefined; if (req && req.catch) req.catch(() => undefined); } catch (e) { void e; } }
+        setFull(true);
+    };
+
+    // فلتر المسار الحرج: بيخلي الشبكة بالبنود الحرجة بس — والمستويات بتتحسب من جديد على الظاهر
+    const shown = critOnly ? schedule.items.filter((item) => item.critical) : schedule.items;
+    const byId = new Map(shown.map((item) => [item.id, item] as [string, Computed]));
     const level = new Map<string, number>();
-    const ordered = schedule.items.slice().sort((a, b) => a.es - b.es || a.code.localeCompare(b.code));
+    const ordered = shown.slice().sort((a, b) => a.es - b.es || a.code.localeCompare(b.code));
     ordered.forEach((item) => {
         const levels = (item.preds || []).map((pred) => level.get(pred.id)).filter((value): value is number => value !== undefined);
         level.set(item.id, levels.length ? Math.max(...levels) + 1 : 0);
@@ -45,7 +75,7 @@ export function Network({ schedule, project, openId, onPick }: Props) {
     });
 
     const edges: { from: { x: number; y: number }; to: { x: number; y: number }; hot: boolean }[] = [];
-    schedule.items.forEach((item) => {
+    shown.forEach((item) => {
         const to = position.get(item.id);
         if (!to) return;
         (item.preds || []).forEach((pred) => {
@@ -60,49 +90,120 @@ export function Network({ schedule, project, openId, onPick }: Props) {
         });
     });
 
-    return <div className="boq-net-wrap">
-        <div className="boq-net" style={{ width, height }} dir="ltr">
-            <svg className="boq-net-edges" width={width} height={height} aria-hidden="true">
-                <defs>
-                    <marker id="boq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-                        <path d="M0,0 L8,4 L0,8 z" fill="rgba(77,53,51,0.45)" />
-                    </marker>
-                    <marker id="boq-arrow-hot" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-                        <path d="M0,0 L8,4 L0,8 z" fill="rgba(237,49,62,0.7)" />
-                    </marker>
-                </defs>
-                {edges.map((edge, index) => {
-                    const midX = (edge.from.x + edge.to.x) / 2;
-                    return <polyline
-                        key={index}
-                        points={`${edge.from.x},${edge.from.y} ${midX},${edge.from.y} ${midX},${edge.to.y} ${edge.to.x - 2},${edge.to.y}`}
-                        fill="none"
-                        stroke={edge.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.28)'}
-                        strokeWidth={1.2}
-                        markerEnd={edge.hot ? 'url(#boq-arrow-hot)' : 'url(#boq-arrow)'}
-                    />;
-                })}
-            </svg>
-            {schedule.items.map((item) => {
-                const spot = position.get(item.id);
-                if (!spot) return null;
-                const start = dateFor(project.start, item.es, project.weekend);
-                const end = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
-                return <button
-                    key={item.id}
-                    type="button"
-                    dir="rtl"
-                    className={`boq-node${item.critical ? ' is-critical' : ''}${item.id === openId ? ' is-open' : ''}`}
-                    style={{ left: spot.x, top: spot.y, width: NODE_W, height: NODE_H }}
-                    onClick={() => onPick(item.id)}
-                    title={`${item.name} — ${item.dur} يوم · سماحية ${item.tf}`}
-                >
-                    <span className="boq-node-top"><b>{item.code}</b><em>{item.dur} يوم</em></span>
-                    <span className="boq-node-name">{item.name}</span>
-                    <span className="boq-node-foot">{fmtShort(start)} → {fmtShort(end)} · TF {item.tf}</span>
-                </button>;
-            })}
+    // إحداثيات داخل الشبكة (بالبكسل غير المكبّر) من نقطة على الشاشة
+    const netPoint = (clientX: number, clientY: number): { x: number; y: number } => {
+        const el = netRef.current;
+        if (!el) return { x: 0, y: 0 };
+        const rect = el.getBoundingClientRect();
+        return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+    };
+    const nodeAt = (clientX: number, clientY: number): string | null => {
+        const el = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+        const hit = el && el.closest ? (el.closest('[data-node-id]') as HTMLElement | null) : null;
+        return hit ? hit.getAttribute('data-node-id') : null;
+    };
+
+    const dragFrom = linkDrag ? position.get(linkDrag.from) : undefined;
+    const dragSpot = linkDrag && dragFrom ? { x: linkDrag.px - NODE_W / 2, y: linkDrag.py - NODE_H / 2 } : null;
+
+    return <div ref={rootRef} className={`boq-netroot${full ? ' is-full' : ''}${linkMode ? ' is-linkmode' : ''}`}>
+        <div className="boq-gtools">
+            <button type="button" className="boq-gtool" aria-label="تكبير الشبكة" title="تكبير الشبكة" onClick={() => setScale((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
+            <button type="button" className="boq-gtool" aria-label="تصغير الشبكة" title="تصغير الشبكة" onClick={() => setScale((z) => Math.max(0.4, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
+            <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
+            <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
+            <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
+            <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
         </div>
-        <p className="boq-hint">كل مربع نشاط، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج. اضغط أي نشاط تعدّله.</p>
+        <div className="boq-net-wrap" dir="ltr">
+            <div style={{ width: Math.ceil(width * scale), height: Math.ceil(height * scale), position: 'relative' }}>
+                <div ref={netRef} className={`boq-net${linkDrag ? ' is-linking' : ''}`} style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }} dir="ltr">
+                    <svg className="boq-net-edges" width={width} height={height} aria-hidden="true">
+                        <defs>
+                            <marker id="boq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M0,0 L8,4 L0,8 z" fill="rgba(77,53,51,0.45)" />
+                            </marker>
+                            <marker id="boq-arrow-hot" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M0,0 L8,4 L0,8 z" fill="rgba(237,49,62,0.7)" />
+                            </marker>
+                            <marker id="boq-arrow-new" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                                <path d="M0,0 L8,4 L0,8 z" fill="rgba(22,135,84,0.9)" />
+                            </marker>
+                        </defs>
+                        {edges.map((edge, index) => {
+                            const midX = (edge.from.x + edge.to.x) / 2;
+                            return <polyline
+                                key={index}
+                                points={`${edge.from.x},${edge.from.y} ${midX},${edge.from.y} ${midX},${edge.to.y} ${edge.to.x - 2},${edge.to.y}`}
+                                fill="none"
+                                stroke={edge.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.28)'}
+                                strokeWidth={1.2}
+                                markerEnd={edge.hot ? 'url(#boq-arrow-hot)' : 'url(#boq-arrow)'}
+                            />;
+                        })}
+                        {linkDrag && dragFrom ? <polyline
+                            points={`${dragFrom.x + NODE_W},${dragFrom.y + NODE_H / 2} ${(dragFrom.x + NODE_W + linkDrag.px) / 2},${dragFrom.y + NODE_H / 2} ${(dragFrom.x + NODE_W + linkDrag.px) / 2},${linkDrag.py} ${linkDrag.px - 2},${linkDrag.py}`}
+                            fill="none"
+                            stroke="rgba(22,135,84,0.9)"
+                            strokeWidth={2}
+                            strokeDasharray="6 4"
+                            markerEnd="url(#boq-arrow-new)"
+                        /> : null}
+                    </svg>
+                    {shown.map((item) => {
+                        const spot = position.get(item.id);
+                        if (!spot) return null;
+                        const start = dateFor(project.start, item.es, project.weekend);
+                        const end = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+                        const lifted = linkDrag && linkDrag.from === item.id && dragSpot;
+                        return <button
+                            key={item.id}
+                            type="button"
+                            dir="rtl"
+                            data-node-id={item.id}
+                            className={`boq-node${item.critical ? ' is-critical' : ''}${item.id === openId ? ' is-open' : ''}${sel.has(item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === item.id ? ' is-target' : ''}${lifted ? ' is-lift' : ''}`}
+                            style={lifted && dragSpot
+                                ? { left: dragSpot.x, top: dragSpot.y, width: NODE_W, height: NODE_H, zIndex: 30 }
+                                : { left: spot.x, top: spot.y, width: NODE_W, height: NODE_H }}
+                            onPointerDown={(event) => {
+                                if (!linkMode) return;
+                                event.stopPropagation();
+                                event.preventDefault();
+                                try { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); } catch (e) { void e; }
+                                const pt = netPoint(event.clientX, event.clientY);
+                                setLinkDrag({ from: item.id, over: null, px: pt.x, py: pt.y });
+                            }}
+                            onPointerMove={(event) => {
+                                if (!linkMode || !linkDrag || linkDrag.from !== item.id) return;
+                                const pt = netPoint(event.clientX, event.clientY);
+                                const over = nodeAt(event.clientX, event.clientY);
+                                setLinkDrag({ from: linkDrag.from, over: over && over !== linkDrag.from ? over : null, px: pt.x, py: pt.y });
+                            }}
+                            onPointerUp={(event) => {
+                                if (!linkMode) return;
+                                const drag = linkDrag;
+                                setLinkDrag(null);
+                                if (!drag || drag.from !== item.id) return;
+                                const over = nodeAt(event.clientX, event.clientY);
+                                if (over && over !== drag.from && onLink) onLink(drag.from, over);
+                                else if (onToggle) onToggle(drag.from);
+                            }}
+                            onPointerCancel={() => { if (linkMode) setLinkDrag(null); }}
+                            onClick={() => { if (!linkMode) onPick(item.id); }}
+                            title={`${item.name} — ${item.dur} يوم · سماحية ${item.tf}`}
+                        >
+                            <span className="boq-node-top"><b>{item.code}</b><em>{item.dur} يوم</em></span>
+                            <span className="boq-node-name">{item.name}</span>
+                            <span className="boq-node-foot">{fmtShort(start)} → {fmtShort(end)} · TF {item.tf}</span>
+                        </button>;
+                    })}
+                </div>
+            </div>
+        </div>
+        <p className="boq-hint">{linkMode
+            ? (linkDrag
+                ? (linkDrag.over ? `سيبه هنا: «${(byId.get(linkDrag.from) || {}).code}» هيبقى سابق لـ «${(byId.get(linkDrag.over) || {}).code}».` : 'سيب المربع على البند اللي هيشتغل بعده عشان يتربطوا.')
+                : 'وضع الربط: اسحب أي مربع وافلته على مربع تاني — الأول يبقى سابق للتاني. ولو ضغطت على مربعات من غير سحب بتتحدد وتقدر تربطها مرة واحدة من اللوحة اللي فوق.')
+            : 'كل مربع نشاط، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج. اضغط أي نشاط تعدّله.'}</p>
     </div>;
 }
