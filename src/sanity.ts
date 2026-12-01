@@ -47,25 +47,25 @@ export function saneProd(item: Item): { item: Item; changed: boolean } {
     return { item: changed ? { ...item, prod, crew } : item, changed };
 }
 
-export interface Sug { value: number; basis: string }
+export interface Sug { value: number; basis: string; conf?: string; range?: string }
 const mid = (b: [number, number]) => Math.round(Math.sqrt(b[0] * b[1]) * 10) / 10;
 export function suggestProd(item: Item): Sug | null {
     const toks = (item.name || '').split(/\s+/).filter((t) => t.length > 2);
     const hit = NORMS.filter((n) => n.unit === item.unit && n.trade === item.trade).map((n) => ({ n, sc: toks.filter((t) => n.name.includes(t)).length })).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc)[0];
-    if (hit) return { value: hit.n.prod, basis: `معدل الإنتاجية المعتاد لـ«${hit.n.name}»: ${hit.n.prod} ${item.unit}/يوم للطقم (جدول الإنتاجية في التطبيق)` };
+    if (hit) return { value: hit.n.prod, basis: `معدل الإنتاجية المعتاد لـ«${hit.n.name}»: ${hit.n.prod} ${item.unit}/يوم للطقم (جدول الإنتاجية في التطبيق)`, conf: 'عالية — من جدول إنتاجية معتاد' };
     const b = prodBounds(item.name, item.unit);
-    return b ? { value: mid(b), basis: `منتصف المدى المعتاد في مصر (${b[0]} إلى ${b[1]} ${item.unit}/يوم للطقم)` } : null;
+    return b ? { value: mid(b), basis: `منتصف المدى المعتاد في مصر (${b[0]} إلى ${b[1]} ${item.unit}/يوم للطقم)`, conf: 'متوسطة — منتصف مدى عام', range: `${b[0]} إلى ${b[1]} ${item.unit}/يوم للطقم` } : null;
 }
 export function suggestRate(item: Item): Sug | null {
     const b = priceBounds(item.name, item.unit);
-    return b ? { value: Math.round(Math.sqrt(b[0] * b[1])), basis: `منتصف المدى السوقي التقديري (${b[0]} إلى ${b[1]} ج.م/${item.unit}). تقدير مش سعر حي، راجعه مع موردك` } : null;
+    return b ? { value: Math.round(Math.sqrt(b[0] * b[1])), basis: `منتصف المدى السوقي التقديري (${b[0]} إلى ${b[1]} ج.م/${item.unit}). تقدير مش سعر حي، راجعه مع موردك`, conf: 'منخفضة — تقدير سوقي عام من غير تاريخ سعر', range: `${b[0]} إلى ${b[1]} ج.م/${item.unit}` } : null;
 }
 export function suggestCrew(item: Item): Sug | null {
     if (!(item.qty > 0) || !(item.prod > 0)) return null;
     const maxCrew = /خرسانة/.test(item.name) ? 3 : /حفر|ردم/.test(item.name) ? 4 : 8;
     const need = Math.ceil(item.qty / item.prod / 10); // هدف: البند يخلص في حوالي 10 أيام عمل
     const v = Math.max(1, Math.min(maxCrew, need));
-    return { value: v, basis: `عدد أطقم يخلّص ${item.qty} ${item.unit} في حوالي 10 أيام بإنتاجية ${item.prod}، وبحد أقصى ${maxCrew} أطقم لنوع البند` };
+    return { value: v, basis: `عدد أطقم يخلّص ${item.qty} ${item.unit} في حوالي 10 أيام بإنتاجية ${item.prod}، وبحد أقصى ${maxCrew} أطقم لنوع البند`, conf: 'متوسطة — قاعدة حسابية ثابتة', range: `1 إلى ${maxCrew} طقم` };
 }
 
 // ---------- فحص التسلسل الهندسي: قواعد «لازم يجي قبل» المعروفة ----------
