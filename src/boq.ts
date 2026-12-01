@@ -670,6 +670,9 @@ export function normFor(name: string): Norm | null {
     let score = 0;
     const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2 && word !== 'أسفل' && word !== 'اسفل');
     if (!words.length) return null;
+    // معدلات موثقة من قاعدة المعرفة kb/README.md (مراجعة Noor، تقدير سوق مصر 2024-2026): الدهان 20-35 م2/يوم/دهّان، نقطة كهرباء 8-12/يوم/فني
+    if (/دهانات? بلاستيك|دهان (ال)?واجهات|توريد ودهان/.test(name) && !/عازل|عزل|مواسير/.test(name)) return { id: 'kb1', trade: 'arch', name: 'دهانات بلاستيك (kb)', unit: 'م2', prod: 28, crew: 2 };
+    if (/^[^\n]{0,40}(مخرج مفتاح|مخرج بريزة|دائرة بريزة)/.test(name) && !/كشاف/.test(name)) return { id: 'kb2', trade: 'electrical', name: 'نقاط كهرباء (kb)', unit: 'عدد', prod: 10, crew: 2 };
     // الكشافات ووحدات الإضاءة ليها نموذج مخصوص (g9): كلمة «تركيب» مع «الغاز» في الوصف كانت بتخطفها لنموذج الكمبروسور
     if (/كشاف|كشافات|سبوت|لمب(ة|ات)/.test(name)) { const lamp = NORMS.find((n) => n.id === 'g9'); if (lamp) return lamp; }
     NORMS.forEach((norm) => {
