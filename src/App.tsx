@@ -11,13 +11,13 @@ import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
 import { isChunkError, newerVersionLive } from './dynload';
 import {
-    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade, RULES_VERSION,
+    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade, RULES_VERSION,
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
-import { applyLib, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
+import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloud';
 import { AdminPanel } from './AdminPanel';
@@ -1122,6 +1122,38 @@ export function App() {
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
         setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste });
     };
+    // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← الذكاء يقدّر المعدل ويدققه،
+    // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
+    interface ProdProposal { name: string; unit: string; prod: number; crew: number; why: string }
+    const [prodProps, setProdProps] = useState<ProdProposal[]>([]);
+    const proposeProdRates = async (items: Item[]) => {
+        if (!cUser || cUser.uid !== ADMIN_UID) return;
+        const fresh = items.filter((it) => it.prodSrc === 'est' && it.qty > 0 && !findEntry(withGlobal(prodLibRef.current), it.name, it.unit));
+        if (!fresh.length) return;
+        try {
+            const run = await aiEstimateAll(fresh, () => void 0);
+            const libNow = withGlobal(prodLibRef.current);
+            const seen = new Set<string>();
+            const out: ProdProposal[] = [];
+            run.items.forEach((it) => {
+                const key = `${libKey(it.name)}|${it.unit}`;
+                if (seen.has(key) || findEntry(libNow, it.name, it.unit)) return;
+                const base = DEFAULT_PROD_BY_UNIT[it.unit] || 10;
+                // تدقيق المنطقية: معدل موجب في حدود معقولة لوحدة البند وطاقم من 1 لـ 6
+                if (!(it.prod > 0) || it.prod < base * 0.05 || it.prod > base * 20) return;
+                if (!(it.crew >= 1 && it.crew <= 6)) return;
+                seen.add(key);
+                out.push({ name: it.name, unit: it.unit, prod: it.prod, crew: it.crew, why: 'تقدير الذكاء لمعدل السوق المصري — البند ده مالوش معدل مسجل في المكتبة' });
+            });
+            if (out.length) setProdProps(out);
+        } catch (e) { void e; }
+    };
+    const adoptProdProp = (pr: ProdProposal) => {
+        const entry: ProdEntry = { id: `u${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, name: pr.name, unit: pr.unit, prod: pr.prod, crew: pr.crew, note: 'اقتراح الذكاء — اعتماد الأدمن', origin: 'user' };
+        saveLib(prodLibRef.current.filter((e) => !(libKey(e.name) === libKey(pr.name) && e.unit === pr.unit)).concat([entry]));
+        setProdProps((cur) => cur.filter((x) => x !== pr));
+    };
+
     // التدقيق الآلي بعد الاستيراد/الإنشاء: المدقق بيعدّي على العلاقات فورًا، وإضافته بتتطبق بس لو موافقة للقواعد الهندسية
     // (مش بتخالف ترتيب المراحل، مش بتخالف قاعدة معروفة، ومش بتعمل حلقة) — أي حاجة تانية بتفضل زي ما القواعد سابتها
     const autoAuditImported = async (base: Project) => {
@@ -1172,6 +1204,7 @@ export function App() {
         update(next);
         setLinkAudit(auditLinks(next)); setRelReview(true);
         void autoAuditImported(next);
+        void proposeProdRates(parsedItems);
         // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
         if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
@@ -1323,8 +1356,8 @@ export function App() {
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
-        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' },
-        { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'analysis', label: 'التحليل', icon: '◔' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
+        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'schedule', label: 'الجدول', icon: '▤' },
+        { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'analysis', label: 'التحليل', icon: '◔' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
     if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
@@ -1342,8 +1375,8 @@ export function App() {
     </div>;
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     const steps: { id: string; label: string; n: number }[] = [
-        { id: 'items', label: 'البنود', n: 1 }, { id: 'schedule', label: 'الجدول', n: 2 },
-        { id: 'cost', label: 'التكلفة', n: 3 }, { id: 'progress', label: 'المتابعة', n: 4 }, { id: 'prod', label: 'الإنتاجية', n: 5 },
+        { id: 'items', label: 'البنود', n: 1 }, { id: 'cost', label: 'التكلفة', n: 2 }, { id: 'prod', label: 'الإنتاجية', n: 3 },
+        { id: 'schedule', label: 'الجدول', n: 4 }, { id: 'progress', label: 'المتابعة', n: 5 },
     ];
     const stepIdx = steps.findIndex((s) => s.id === page);
     const nextStep = stepIdx >= 0 ? steps[stepIdx + 1] : undefined;
@@ -1648,6 +1681,21 @@ export function App() {
                 </div>
             </Callout>;
         })()}
+
+        {prodProps.length > 0 && cUser && cUser.uid === ADMIN_UID && <Callout title={`معدلات إنتاجية جديدة مقترحة (${prodProps.length})`} tone="info">
+            البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. الذكاء قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
+            <ul className="boq-issues">{prodProps.map((pr, i) => (
+                <li key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1, minWidth: 200 }}>«{pr.name.length > 70 ? pr.name.slice(0, 70) + '…' : pr.name}» — {pr.prod} {pr.unit}/يوم × {pr.crew} {pr.crew === 1 ? 'فريق' : 'فرق'}</span>
+                    <button type="button" className="boq-linkbtn" onClick={() => adoptProdProp(pr)}>أضفها للمكتبة</button>
+                    <button type="button" className="boq-linkbtn" onClick={() => setProdProps((cur) => cur.filter((x) => x !== pr))}>تجاهل</button>
+                </li>
+            ))}</ul>
+            <div className="boq-audit-act">
+                <button type="button" className="boq-btn is-primary" onClick={() => { prodProps.forEach((pr) => adoptProdProp(pr)); }}>اعتمد كل البنود</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => setProdProps([])}>تجاهل الكل</button>
+            </div>
+        </Callout>}
 
         {linkAudit && linkAudit.length > 0 && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. التطبيق مش بيغيّر حاجة من نفسه غير القواعد المؤكدة — راجع وعدّل من «وضع الربط» في صفحة الجدول:
