@@ -1122,3 +1122,4 @@ body { max-width: 100%; }
 .boq-libnew { display: block; width: 100%; padding: 11px 14px; margin: 4px 0 10px; border: 1.5px dashed var(--ds-accent); border-radius: 10px; background: transparent; color: var(--ds-accent); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; text-align: center; }
 .boq-libnew:hover { background: var(--ds-accent-soft, rgba(227,109,66,.12)); }
 .boq-sidelib { width: 100%; }
+.boq-logo-mark svg { width: 62%; height: 62%; display: block; }

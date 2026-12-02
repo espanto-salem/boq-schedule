@@ -1377,7 +1377,7 @@ export function App() {
     const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag && hasHint) ? 'loading' : !(cUser || guestFlag) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     if (stage !== 'app') {
-        const brand = <div className="boq-ob-brand"><span className="boq-logo-mark">CPM</span><div><b>من المقايسة للجدول</b><small>جدولة بالمسار الحرج</small></div></div>;
+        const brand = <div className="boq-ob-brand"><span className="boq-logo-mark" aria-hidden><svg viewBox="0 0 64 64"><rect x="13" y="15" width="36" height="9" rx="4.5" fill="#fff"/><rect x="19" y="28" width="32" height="9" rx="4.5" fill="#fff" opacity=".78"/><rect x="13" y="41" width="24" height="9" rx="4.5" fill="#fff" opacity=".58"/></svg></span><div><b>جدول</b><small>من المقايسة للجدول الزمني</small></div></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
         return <div className="boq-ob" dir="rtl" lang="ar"><div className="boq-ob-card">
             {brand}
@@ -1438,7 +1438,7 @@ export function App() {
 
     return <div className="boq-app" dir="rtl" lang="ar">
         <aside className="boq-side">
-            <div className="boq-logo"><span className="boq-logo-mark">CPM</span><div><b>من المقايسة للجدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "جدولة بالمسار الحرج"}</small></div></div>
+            <div className="boq-logo"><span className="boq-logo-mark" aria-hidden><svg viewBox="0 0 64 64"><rect x="13" y="15" width="36" height="9" rx="4.5" fill="#fff"/><rect x="19" y="28" width="32" height="9" rx="4.5" fill="#fff" opacity=".78"/><rect x="13" y="41" width="24" height="9" rx="4.5" fill="#fff" opacity=".58"/></svg></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
             <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
                 <label>المشروع الحالي</label>

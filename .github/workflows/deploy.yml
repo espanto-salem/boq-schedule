@@ -14,6 +14,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node build.mjs
-      - run: npx -y firebase-tools@latest deploy --only hosting:boq-schedule --project mira-39d2d --token "$FIREBASE_TOKEN"
+      - run: npx -y firebase-tools@latest hosting:sites:create gadwal --project mira-39d2d --token "$FIREBASE_TOKEN" || echo "site gadwal already exists"
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+      - run: npx -y firebase-tools@latest deploy --only hosting:boq-schedule,hosting:gadwal --project mira-39d2d --token "$FIREBASE_TOKEN"
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
