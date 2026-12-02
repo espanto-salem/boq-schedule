@@ -40,7 +40,17 @@ try {
 } catch (e) { /* ignore */ }
 const checkVersion = () => {
     fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => {
-        if (j && j.v && j.v !== __BUILD__) window.dispatchEvent(new CustomEvent('boq:newversion', { detail: j.v }));
+        if (!j || !j.v) return;
+        if (j.v === __BUILD__) { try { sessionStorage.removeItem('boq.autoupdate'); } catch (e) { void e; } return; }
+        window.dispatchEvent(new CustomEvent('boq:newversion', { detail: j.v }));
+        // تحديث تلقائي بعد ثواني (شغل المستخدم محفوظ محليًا) — التنقل لرابط فيه ?v= بيكسر أي كاش عنيد (متصفح أو بروكسي شبكة) لأن الرابط نفسه اتغير، عكس الريلود العادي. مرة واحدة بس عشان مندخلش في لوب لو الكاش رجّع نسخة قديمة تاني
+        try {
+            if (sessionStorage.getItem('boq.autoupdate') !== j.v) {
+                sessionStorage.setItem('boq.autoupdate', j.v);
+                const target = j.v;
+                setTimeout(() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(target) + window.location.hash); }, 5000);
+            }
+        } catch (e) { void e; }
     }).catch(() => undefined);
 };
 checkVersion();

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, type User } from './cloud';
+
+declare const __BUILD__: string;
 import { Caption, Group } from './ui';
 
 interface MetaRow { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }
@@ -20,6 +22,7 @@ export function AdminPanel({ user }: { user: User }) {
     const [actMsg, setActMsg] = useState('');
     const [busy, setBusy] = useState('');
     const [ver, setVer] = useState('');
+    const bundleVer = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
     useEffect(() => {
         let on = true;
         listMetaUsers(user)
@@ -72,7 +75,7 @@ export function AdminPanel({ user }: { user: User }) {
                 <div className="boq-kpis">
                     <div className="boq-kpi"><span className="boq-kpi-label">حسابات استخدمت السحابة</span><b className="boq-kpi-value">{rows ? list.length : '…'}</b></div>
                     <div className="boq-kpi"><span className="boq-kpi-label">مشاريع سحابية</span><b className="boq-kpi-value">{rows ? totalProjects : '…'}</b></div>
-                    <div className="boq-kpi"><span className="boq-kpi-label">نسخة التطبيق</span><b className="boq-kpi-value" style={{ fontSize: 14, lineHeight: 1.4, direction: 'ltr', display: 'inline-block', wordBreak: 'break-all' }}>{ver || '…'}</b></div>
+                    <div className="boq-kpi"><span className="boq-kpi-label">نسخة التطبيق عندك</span><b className="boq-kpi-value" style={{ fontSize: 14, lineHeight: 1.4, direction: 'ltr', display: 'inline-block', wordBreak: 'break-all' }}>{bundleVer}{ver && ver !== bundleVer ? ` (أحدث: ${ver})` : ''}</b></div>
                 </div>
                 {err ? <p className="boq-note">{err}</p> : null}
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
