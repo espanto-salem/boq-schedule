@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtShort, TRADE_LABEL, type Computed, type Project, type Schedule } from './boq';
+import { TERM_TIP, dateFor, fmtShort, shortName, TRADE_LABEL, type Computed, type Project, type Schedule } from './boq';
 import { ColDrag, useLocalState } from './ui';
 
 interface Props {
@@ -133,6 +133,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     rows.forEach((row, position) => {
         if (row.kind === 'item') index.set(row.item.id, position);
     });
+    // رقم ثابت لكل بند (ترتيبه في المشروع) زي عمود ID في برامج الجدولة
+    const seqOf = new Map<string, number>(schedule.items.map((item, i) => [item.id, i + 1]));
 
     const step = dayMode
         ? total <= 150 ? 5 : total <= 400 ? 10 : total <= 1200 ? 30 : 60
@@ -221,7 +223,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     });
 
     const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize' | 'stretch') => {
-        const track = event.currentTarget.parentElement as HTMLElement | null;
+        // مقياس البكسل لكل يوم لازم يتحسب من عرض المسار كله، مش من عرض الشريط — وإلا حساسية السحب تختلف حسب طول البند
+        const track = (event.currentTarget as HTMLElement).closest('.boq-gtrack') as HTMLElement | null;
         if (!track) return;
         const rect = track.getBoundingClientRect();
         event.stopPropagation();
@@ -339,8 +342,26 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name}\nDur ${row.item.dur} | ES ${dstr(row.item.es)} | EF ${dstr(row.item.ef - 1)} | LS ${dstr(row.item.ls)} | LF ${dstr(row.item.lf - 1)} | TF ${row.item.tf} | FF ${row.item.ff}`}
                             >
+                                <span className="boq-gnum">{seqOf.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname">{row.item.name}</span>
+                                <span className="boq-gname">{shortName(row.item.name, row.item.unit)}</span>
+                                <input
+                                    key={`${row.item.id}:${row.item.dur}`}
+                                    className="boq-gdur"
+                                    type="number"
+                                    min={1}
+                                    max={999}
+                                    defaultValue={row.item.dur}
+                                    title="المدة بالأيام: عدّلها واضغط Enter وكل الجدول هيتحدث فورًا"
+                                    aria-label={`مدة البند ${row.item.code} بالأيام`}
+                                    onClick={(event) => event.stopPropagation()}
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                    onBlur={(event) => {
+                                        const next = Math.max(1, Math.min(999, Math.round(Number(event.currentTarget.value) || row.item.dur)));
+                                        if (next !== row.item.dur) onDuration(row.item.id, next); else event.currentTarget.value = `${row.item.dur}`;
+                                    }}
+                                />
                                 <button type="button" className="boq-ghide" aria-label="إخفاء البند من الرسم" title="إخفاء البند من الرسم" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
                             </div>
                             <div

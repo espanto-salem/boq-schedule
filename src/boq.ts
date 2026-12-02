@@ -52,6 +52,36 @@ export const TRADE_LABEL: Record<Trade, string> = {
 };
 export const TRADE_SHORT: Record<Trade, string> = { civil: 'مدني', arch: 'معماري', plumbing: 'صحي', electrical: 'كهرباء', mech: 'ميكانيكا' };
 export const UNITS = ['م3', 'م2', 'م.ط', 'طن', 'عدد'];
+
+// اسم مختصر للجانت: جوهر البند (النوع + المواصفة الأساسية) مع الوحدة، والاسم الكامل يفضل في الجدول والتلميح
+export function shortUnit(unit: string): string {
+    const u = `${unit || ''}`.trim();
+    if (!u) return '';
+    if (u.length <= 4) return u;
+    if (/متر\s*مكعب|مكعب/.test(u)) return 'م3';
+    if (/متر\s*مسطح|مسطح/.test(u)) return 'م2';
+    if (/متر\s*طولي|طولي/.test(u)) return 'م.ط';
+    if (/طن/.test(u)) return 'طن';
+    if (/كيلو|كجم/.test(u)) return 'كجم';
+    if (/عدد|قطعة/.test(u)) return 'عدد';
+    return u.slice(0, 4);
+}
+export function shortName(name: string, unit: string): string {
+    // نشيل ذيل الوحدة («- بالمتر المكعب») وأفعال التوريد الافتتاحية، ونكثف الحشو الشائع، ونقفل بوحدة مختصرة
+    let t = `${name || ''}`.replace(/\s+/g, ' ').trim();
+    const tailParts = t.split(/\s[-–—]\s/);
+    if (tailParts.length > 1 && /^(ب|ل)?(المتر|العدد|الطن|الكيلو|القطعة|المترا|م3|م2)/.test(tailParts[tailParts.length - 1].trim())) tailParts.pop();
+    t = tailParts.join(' - ');
+    t = t.replace(/^(توريد\s+(و|وعمل|وتركيب|وتنفيذ|وصب|وبناء|ودهان|وتجهيز|وفرش)\s+)+/, '');
+    t = t.replace(/^(عمل|تركيب|تنفيذ|صب)\s+/, '');
+    t = t.replace(/في أي نوع من أنواع\s+(ال)?/g, 'بأي نوع ');
+    t = t.replace(/\s{2,}/g, ' ').trim();
+    const words = t.split(' ').filter(Boolean);
+    if (words.length > 7) t = `${words.slice(0, 6).join(' ')}…`;
+    const su = shortUnit(unit);
+    if (su && !t.includes(su)) t = `${t} ${su}`;
+    return t || `${name}`;
+}
 export const TERM_TIP: Record<string, string> = {
     ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: أخر بداية', LF: 'Late Finish: أخر نهاية',
     TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',

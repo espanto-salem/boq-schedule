@@ -1,5 +1,5 @@
 // تصدير PDF بنص حقيقي (قابل للتحديد والبحث) بخط IBM Plex Sans Arabic، من غير صور.
-import { dateFor, TRADE_LABEL, TRADE_ORDER, type Computed } from './boq';
+import { dateFor, shortName, TRADE_LABEL, TRADE_ORDER, type Computed } from './boq';
 import { costOf, itemPlanned, money } from './analysis';
 import type { Ctx, SectionId } from './exporter';
 import regularUrl from './fonts/plex-arabic-regular.ttf';
@@ -177,7 +177,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const pages2: { it: Computed; lines: string[] }[][] = [];
         let curRows: { it: Computed; lines: string[] }[] = []; let yy = yTop;
         byTrade.forEach((it) => {
-            const lines = wrapName(`${it.code} · ${it.name}`, nameW - 2);
+            const lines = wrapName(`${it.code} · ${shortName(it.name, it.unit)}`, nameW - 2);
             if (yy + rowH(lines) > yBot && curRows.length) { pages2.push(curRows); curRows = []; yy = yTop; }
             curRows.push({ it, lines }); yy += rowH(lines);
         });
@@ -234,7 +234,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 });
             });
             pdf.setLineWidth(0.2);
-            note('الأحمر: مسار حرج · الأزرق: بند عادي · الأسهم: علاقات التبعية · الزمن من اليمين لليسار', yEnd + 6);
+            note('الأحمر: مسار حرج · الأزرق: بند عادي · الأسهم: علاقات التبعية · الزمن من اليمين لليسار · الأسماء مختصرة والكامل في جدول البنود', yEnd + 6);
         });
     }
     if (sections.includes('critical')) {

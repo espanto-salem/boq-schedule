@@ -434,6 +434,8 @@ export function App() {
         return () => window.removeEventListener('boq:newversion', onNew);
     }, []);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
+    const [orphanAsk, setOrphanAsk] = useState<{ kind: 'xlsx' | 'pdf'; ids: string[] } | null>(null);
+    const [exportAfterLink, setExportAfterLink] = useState<'xlsx' | 'pdf' | null>(null);
     const [priceBusy, setPriceBusy] = useState(false);
     const [priceNote, setPriceNote] = useState('');
     const [bulkUndo, setBulkUndo] = useState<{ id: string; rate: number; rateSrc?: Item['rateSrc'] }[] | null>(null);
@@ -1258,9 +1260,16 @@ export function App() {
         setExportMsg(null);
         setTimeout(() => { try { window.print(); } catch (e) { void e; } }, 700);
     };
-    const runExport = async (kind: 'xlsx' | 'pdf') => {
+    const runExport = async (kind: 'xlsx' | 'pdf', force = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
+        // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات الذكي الأول
+        if (!force && (picked.includes('table') || picked.includes('gantt'))) {
+            const hasSucc = new Set<string>();
+            project.items.forEach((item) => item.preds.forEach((p) => hasSucc.add(p.id)));
+            const orphans = project.items.filter((item) => item.preds.length === 0 && !hasSucc.has(item.id));
+            if (orphans.length > 0) { setOrphanAsk({ kind, ids: orphans.map((item) => item.id) }); return; }
+        }
         setExporting(true);
         setInteropMsg('');
         setExportMsg({ kind: 'busy', text: kind === 'xlsx' ? 'بيجهّز ملف Excel، ممكن ياخد لحد 15 ثانية…' : 'بيجهّز ملف PDF، ممكن ياخد دقيقة…' });
@@ -1282,6 +1291,23 @@ export function App() {
             setExporting(false);
         }
     };
+    // ربط البنود المعزولة بنفس محرك العلاقات المستخدم عند الاستيراد، وبعدين نكمل التصدير بالنسخة المحدثة
+    const linkOrphansAndExport = () => {
+        if (!orphanAsk) return;
+        const { kind, ids } = orphanAsk;
+        setOrphanAsk(null);
+        const res = enforceLogic(project, new Set(ids));
+        update(res.project);
+        setToast(res.added > 0 ? `اتربط ${res.added} بند تلقائيًا قبل التصدير` : 'المحرك مالقاش ربط مناسب لبعض البنود — التصدير هيكمل زي ما هو');
+        setExportAfterLink(kind);
+    };
+    useEffect(() => {
+        if (!exportAfterLink) return;
+        const kind = exportAfterLink;
+        setExportAfterLink(null);
+        void runExport(kind);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [exportAfterLink, exportCtx]);
     const runPrices = async (onlyMissing: boolean) => {
         const current2 = projectRef.current;
         const targets = current2.items.filter((item) => (onlyMissing ? !item.rate : true));
@@ -2218,6 +2244,15 @@ export function App() {
                         <span><b>{entry.label}</b><small>{entry.hint}{(entry.id === 'prices' || entry.id === 'cashflow') && !hasPrices ? ' · (مفيش أسعار لسه)' : ''}</small></span>
                     </label>)}
                 </div>
+                {orphanAsk ? <div className="boq-export-msg is-warn" role="alert">
+                    <b>{orphanAsk.ids.length} بند مفيش بينهم أي علاقة تبعية (لا سابق ولا لاحق).</b>
+                    <br />البنود دي هتظهر في الجدول كأنها بتبدأ من أول يوم. تحب تربطهم بمحرك العلاقات الذكي الأول ولا تصدّر زي ما هو؟
+                    <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn is-primary" onClick={linkOrphansAndExport}>اربطهم وأكمل التصدير</button>
+                        <button type="button" className="boq-btn" onClick={() => { const kind = orphanAsk.kind; setOrphanAsk(null); void runExport(kind, true); }}>صدّر زي ما هو</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setOrphanAsk(null)}>إلغاء</button>
+                    </div>
+                </div> : null}
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('pdf')}>⬇ تنزيل PDF</button>
