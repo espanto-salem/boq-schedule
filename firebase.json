@@ -204,5 +204,8 @@
         }
       ]
     }
-  ]
+  ],
+  "database": {
+    "rules": "devops/rtdb-rules.json"
+  }
 }

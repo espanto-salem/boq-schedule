@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ADMIN_UID, listBlocked, listMetaUsers, setBlocked, wipeUserData, type User } from './cloud';
+import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, type User } from './cloud';
 import { Caption, Group } from './ui';
 
 interface MetaRow { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }
@@ -15,6 +15,7 @@ const fmtDay = (ts?: number) => {
 export function AdminPanel({ user }: { user: User }) {
     const [rows, setRows] = useState<Record<string, MetaRow> | null>(null);
     const [blocked, setBlockedSet] = useState<Record<string, boolean>>({});
+    const [prem, setPremSet] = useState<Record<string, boolean>>({});
     const [err, setErr] = useState('');
     const [actMsg, setActMsg] = useState('');
     const [busy, setBusy] = useState('');
@@ -25,6 +26,7 @@ export function AdminPanel({ user }: { user: User }) {
             .then((r) => { if (on) setRows(r); })
             .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${String((e as Error).message || e).slice(0, 120)}`); });
         listBlocked().then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
+        listPremium().then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);
@@ -38,6 +40,16 @@ export function AdminPanel({ user }: { user: User }) {
             setActMsg(on ? `اتحظر ${email}: المزامنة السحابية متوقفة عنه.` : `اتفك حظر ${email}.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
+    const premiumUser = async (uid: string, email: string, on: boolean) => {
+        if (on && !window.confirm(`تفعيل بريميوم مدى الحياة لـ ${email}؟ هتتفتح له كل ميزات «سلاحك السري» من غير حدود.`)) return;
+        if (!on && !window.confirm(`إلغاء بريميوم ${email}؟ هيرجع للحد المجاني (محاولة واحدة لكل ميزة).`)) return;
+        setBusy(uid); setActMsg('');
+        try {
+            await setPremium(uid, on);
+            setPremSet((p) => { const n = { ...p }; if (on) n[uid] = true; else delete n[uid]; return n; });
+            setActMsg(on ? `اتفعل بريميوم مدى الحياة لـ ${email}.` : `اتلغى بريميوم ${email}.`);
+        } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
+    };
     const wipeUser = async (uid: string, email: string) => {
         if (!window.confirm(`مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع. حساب الدخول نفسه بيتمسح من Firebase Console ← Authentication.`)) return;
         if (!window.confirm('تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟')) return;
@@ -46,6 +58,7 @@ export function AdminPanel({ user }: { user: User }) {
             await wipeUserData(uid);
             setRows((r) => { if (!r) return r; const n = { ...r }; delete n[uid]; return n; });
             setBlockedSet((b) => { const n = { ...b }; delete n[uid]; return n; });
+            setPremSet((p) => { const n = { ...p }; delete n[uid]; return n; });
             setActMsg(`اتمسحت بيانات ${email} من قاعدة البيانات. لو عايز تمسح حساب دخوله كمان: Firebase Console ← Authentication ← Users ← ⋮ ← Delete.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
@@ -64,11 +77,13 @@ export function AdminPanel({ user }: { user: User }) {
                 {err ? <p className="boq-note">{err}</p> : null}
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
                 {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
-                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>الإيميل</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td>{r.names || '-'}</td><td>{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>الإيميل</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td>{r.names || '-'}</td><td>{prem[uid] ? <b className="boq-cmdok">مدى الحياة</b> : 'مجاني'}</td><td>{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                        <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>
                     </div></td></tr>)}</tbody></table></div> : null}
+                <Caption>«فعّل بريميوم» بيفتح كل ميزات «سلاحك السري» للحساب ده مدى الحياة من غير حدود — التفعيل اليدوي ده هو بوابة الاشتراك الحالية لحد ما يتربط الدفع.</Caption>
                 <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. الباسوردات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>

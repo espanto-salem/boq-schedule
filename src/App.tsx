@@ -409,6 +409,7 @@ export function App() {
     const [cMsg, setCMsg] = useState('');
     const [cBusy, setCBusy] = useState(false);
     const [cBlocked, setCBlocked] = useState(false);
+    const [cPremium, setCPremium] = useState(false);
     const [cEmail, setCEmail] = useState('');
     const [cPw, setCPw] = useState('');
     const [shareMail, setShareMail] = useState('');
@@ -588,6 +589,11 @@ export function App() {
     useEffect(() => {
         if (!cm || !cUser) { setCBlocked(false); return undefined; }
         return cm.watchBlocked(cUser, setCBlocked);
+    }, [cm, cUser]);
+    // حالة بريميوم مدى الحياة من لوحة الإدارة: بتفتح ميزات «سلاحك السري» من غير حدود
+    useEffect(() => {
+        if (!cm || !cUser) { setCPremium(false); return undefined; }
+        return cm.watchPremium(cUser, setCPremium);
     }, [cm, cUser]);
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
     useEffect(() => {
@@ -1804,7 +1810,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} />}
+        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} />}
         {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">

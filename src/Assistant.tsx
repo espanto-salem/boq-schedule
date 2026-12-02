@@ -8,8 +8,8 @@ const ENDPOINT = 'https://text.pollinations.ai/openai';
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة على الجهاز، وبريميوم يفتح الكل */
 type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
 const AI_USAGE_KEY = 'boq.aiusage.v1';
-const AI_PREMIUM_KEY = 'boq.premium.v1';
 const AI_FREE_LIMIT = 1;
+const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»' };
 
 type AiUsage = Record<AiFeature, number>;
@@ -20,10 +20,7 @@ function loadAiUsage(): AiUsage {
         return { ask: Number(raw.ask) || 0, cmd: Number(raw.cmd) || 0, radar: Number(raw.radar) || 0, report: Number(raw.report) || 0 };
     } catch { return empty; }
 }
-function loadAiPremium(): boolean { try { return localStorage.getItem(AI_PREMIUM_KEY) === '1'; } catch { return false; } }
-
 function UpgradeCard({ feature }: { feature: AiFeature }) {
-    const [noted, setNoted] = useState(false);
     return <div className="boq-upgrade">
         <span className="boq-upgrade-badge">بريميوم</span>
         <h3>خلصت محاولتك المجانية في {AI_FEATURE_NAME[feature]}</h3>
@@ -34,10 +31,22 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
             <li>رادار المخاطر المصري قبل كل تعديل كبير</li>
             <li>تقرير الاستشاري الأسبوعي بضغطة</li>
         </ul>
-        <button type="button" className="boq-btn boq-upgrade-cta" onClick={() => setNoted(true)}>اشترك في بريميوم</button>
-        {noted ? <p className="boq-note">بوابة الدفع لسه بتتجهز — هنعلمك أول ما الاشتراك يتفعل.</p> : null}
-        <small>المحاولة المجانية مرة واحدة لكل ميزة على الجهاز ده.</small>
+        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">تواصل مع المطور</a>
+        <small>البريميوم بيتفعّل على حسابك مدى الحياة بعد التواصل — ومحاولتك المجانية مرة واحدة لكل ميزة.</small>
     </div>;
+}
+
+function SignInGate({ onSignIn }: { onSignIn: () => void }) {
+    return <section className="boq-sec">
+        <h1 className="boq-h1">سلاحك السري</h1>
+        <div className="boq-upgrade">
+            <span className="boq-upgrade-badge">للمسجلين بس</span>
+            <h3>سجل دخول علشان تقدر تجرب المستشار</h3>
+            <p>ميزات «سلاحك السري» الأربعة — اسأل جدولك، عدّل الجدول بأمر نصي، رادار المخاطر المصري، تقرير الاستشاري بضغطة — للحسابات المسجلة: تجرب كل ميزة مرة مجانًا، وبريميوم يفتحها بلا حدود.</p>
+            <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجل دخول / اعمل حساب مجاني</button>
+            <small>التسجيل مجاني — إيميل وباسورد بس، وشغلك الحالي على الجهاز مش بيضيع.</small>
+        </div>
+    </section>;
 }
 
 interface Msg { role: 'user' | 'bot'; text: string }
@@ -583,14 +592,13 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     </div>;
 }
 
-export function Assistant({ project, schedule, name, onApply }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void }) {
+export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
     const [usage, setUsage] = useState<AiUsage>(loadAiUsage);
-    const [premium] = useState<boolean>(loadAiPremium);
 
     const consume = (feature: AiFeature) => setUsage((prev) => {
         const next = { ...prev, [feature]: (prev[feature] || 0) + 1 };
@@ -629,6 +637,8 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
         }
     };
 
+    if (!authReady) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل بيانات الحساب…</p></section>;
+    if (!signedIn) return <SignInGate onSignIn={onSignIn} />;
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
         <p className="boq-note">مساعد ذكي فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيشاور النموذج الذكي على نفس الأرقام — من غير ما يخترع رقم واحد.</p>

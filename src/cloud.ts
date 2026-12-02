@@ -149,6 +149,15 @@ export function watchBlocked(u: User, cb: (on: boolean) => void) {
     return () => off(r);
 }
 
+// بريميوم مدى الحياة: علامة لكل حساب بتتفعل يدوياً من لوحة الإدارة، وبتفتح ميزات «سلاحك السري» من غير حدود
+export async function setPremium(uid: string, on: boolean) { if (on) await set(ref(db, `boq/premium/${uid}`), true); else await remove(ref(db, `boq/premium/${uid}`)); }
+export async function listPremium(): Promise<Record<string, boolean>> { const s = await get(ref(db, 'boq/premium')); return s.exists() ? (s.val() as Record<string, boolean>) : {}; }
+export function watchPremium(u: User, cb: (on: boolean) => void) {
+    const r = ref(db, `boq/premium/${u.uid}`);
+    onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
+    return () => off(r);
+}
+
 // مسح بيانات مستخدم نهائياً: مشاريعه السحابية وفهرسه وسجل متابعته وعلامة حظره. حساب الدخول نفسه بيتعطّل/يتمسح من لوحة تحكم Firebase بس
 export async function wipeUserData(uid: string) {
     const owned = await get(query(ref(db, 'boq/projects'), orderByChild('owner'), equalTo(uid)));
@@ -159,4 +168,5 @@ export async function wipeUserData(uid: string) {
     await remove(ref(db, `boq/users/${uid}`));
     await remove(ref(db, `boq/meta/users/${uid}`));
     await remove(ref(db, `boq/blocked/${uid}`));
+    await remove(ref(db, `boq/premium/${uid}`));
 }
