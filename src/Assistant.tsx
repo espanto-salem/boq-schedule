@@ -427,7 +427,7 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
             {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
             {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
-        {risks && !busy ? <ResultActions
+        {risks ? <ResultActions
             text={(risks.length ? risks.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}\n${r.detail}`).join('\n\n') : 'الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها.') + (aiText ? `\n\nخلاصة الذكاء الاصطناعي:\n${aiText}` : '')}
             pdfTitle="رادار المخاطر المصري"
             project={name}
