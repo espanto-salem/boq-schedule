@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ADMIN_UID, listMetaUsers, type User } from './cloud';
+import { ADMIN_UID, listBlocked, listMetaUsers, setBlocked, wipeUserData, type User } from './cloud';
 import { Caption, Group } from './ui';
 
 interface MetaRow { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }
@@ -14,16 +14,41 @@ const fmtDay = (ts?: number) => {
 // لوحة الإدارة: متاحة لحساب مالك الموقع بس، والصلاحية متفرضة كمان من قواعد قاعدة البيانات نفسها
 export function AdminPanel({ user }: { user: User }) {
     const [rows, setRows] = useState<Record<string, MetaRow> | null>(null);
+    const [blocked, setBlockedSet] = useState<Record<string, boolean>>({});
     const [err, setErr] = useState('');
+    const [actMsg, setActMsg] = useState('');
+    const [busy, setBusy] = useState('');
     const [ver, setVer] = useState('');
     useEffect(() => {
         let on = true;
         listMetaUsers()
             .then((r) => { if (on) setRows(r); })
             .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${String((e as Error).message || e).slice(0, 120)}`); });
+        listBlocked().then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);
+    const explain = (e: unknown) => `العملية ماتمّتش: ${String((e as Error).message || e).slice(0, 110)}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من Firebase Console ← Realtime Database ← Rules.`;
+    const blockUser = async (uid: string, email: string, on: boolean) => {
+        if (on && !window.confirm(`حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).`)) return;
+        setBusy(uid); setActMsg('');
+        try {
+            await setBlocked(uid, on);
+            setBlockedSet((b) => { const n = { ...b }; if (on) n[uid] = true; else delete n[uid]; return n; });
+            setActMsg(on ? `اتحظر ${email}: المزامنة السحابية متوقفة عنه.` : `اتفك حظر ${email}.`);
+        } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
+    };
+    const wipeUser = async (uid: string, email: string) => {
+        if (!window.confirm(`مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع. حساب الدخول نفسه بيتمسح من Firebase Console ← Authentication.`)) return;
+        if (!window.confirm('تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟')) return;
+        setBusy(uid); setActMsg('');
+        try {
+            await wipeUserData(uid);
+            setRows((r) => { if (!r) return r; const n = { ...r }; delete n[uid]; return n; });
+            setBlockedSet((b) => { const n = { ...b }; delete n[uid]; return n; });
+            setActMsg(`اتمسحت بيانات ${email} من قاعدة البيانات. لو عايز تمسح حساب دخوله كمان: Firebase Console ← Authentication ← Users ← ⋮ ← Delete.`);
+        } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
+    };
     if (user.uid !== ADMIN_UID) return null;
     const list = rows ? Object.entries(rows).sort((a, b) => (b[1].lastSeen || 0) - (a[1].lastSeen || 0)) : [];
     const totalProjects = list.reduce((s, [, r]) => s + (r.projects || 0), 0);
@@ -38,8 +63,13 @@ export function AdminPanel({ user }: { user: User }) {
                 </div>
                 {err ? <p className="boq-note">{err}</p> : null}
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
-                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>الإيميل</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th></tr></thead>
-                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td>{r.names || '-'}</td></tr>)}</tbody></table></div> : null}
+                {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
+                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>الإيميل</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td>{r.names || '-'}</td><td>{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                        <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
+                        <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>
+                    </div></td></tr>)}</tbody></table></div> : null}
+                <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. الباسوردات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>
         </section>

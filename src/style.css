@@ -1070,3 +1070,7 @@ body { max-width: 100%; }
 .boq-gscroll { cursor: grab; }
 .boq-gscroll.is-pan { cursor: grabbing; }
 .boq-gscroll.is-pan * { user-select: none; -webkit-user-select: none; }
+/* مكتبة المشاريع */
+.boq-liblist { display: grid; gap: 8px; margin: 10px 0; max-height: 52vh; overflow: auto; }
+.boq-librow { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--ds-line); border-radius: 10px; }
+.boq-librow.is-current { border-color: rgba(232,98,61,.55); }

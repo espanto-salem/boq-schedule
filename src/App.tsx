@@ -378,6 +378,7 @@ export function App() {
     const [aiLogTick, setAiLogTick] = useState(0);
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
+    const [libOpen, setLibOpen] = useState(false);
     const [toast, setToast] = useState('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
@@ -403,6 +404,7 @@ export function App() {
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsg] = useState('');
     const [cBusy, setCBusy] = useState(false);
+    const [cBlocked, setCBlocked] = useState(false);
     const [cEmail, setCEmail] = useState('');
     const [cPw, setCPw] = useState('');
     const [shareMail, setShareMail] = useState('');
@@ -536,19 +538,53 @@ export function App() {
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, name } : entry)) });
     };
-    const deleteProject = () => {
+    const renameEntry = (id: string, name: string) => {
+        commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, name } : x)) });
+    };
+    const duplicateEntry = (id: string) => {
+        const src = libRef.current.list.find((x) => x.id === id);
+        if (!src) return;
+        const nid = uid();
+        commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: `${src.name} (نسخة)`, project: JSON.parse(JSON.stringify(src.project)) }]) });
+    };
+    const enableCloudFor = async (id: string) => {
+        if (!cm || !cUser || cBlocked) return;
+        const entry = libRef.current.list.find((x) => x.id === id);
+        if (!entry || entry.cloudId) return;
+        setCBusy(true);
+        try {
+            const cid = uid() + uid();
+            const data = JSON.stringify(entry.project);
+            const ts = await cm.createRemote(cid, cUser, entry.name, data);
+            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCMsg(`«${entry.name}» اتحفظ في السحابة، وأي تعديل هيتزامن لوحده.`);
+        } catch (e) { setCMsg(`مقدرتش أرفع المشروع: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); }
+    };
+    const deleteEntry = (id: string) => {
         const latest = libRef.current;
-        setConfirmDelete(false);
-        setOpenId(null);
+        const entry = latest.list.find((x) => x.id === id);
+        if (!entry) return;
+        if (entry.cloudId && entry.role === 'owner' && cm && cUser) { void cm.deleteRemote(entry.cloudId, cUser).catch(() => setCMsg('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.')); }
         if (latest.list.length <= 1) {
-            commit({ current: latest.current, list: latest.list.map((entry) => ({ ...entry, project: emptyProject() })) });
+            commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) });
             return;
         }
-        const rest = latest.list.filter((entry) => entry.id !== latest.current);
-        commit({ current: rest[0].id, list: rest });
+        const rest = latest.list.filter((x) => x.id !== id);
+        commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest });
+    };
+    const deleteProject = () => {
+        setConfirmDelete(false);
+        setOpenId(null);
+        deleteEntry(libRef.current.current);
     };
 
     useEffect(() => { let on = true; import('./cloud').then((m) => { if (on) { setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => setCUser(null)); return () => { on = false; }; }, []);
+    // حالة حظر الحساب من لوحة الإدارة: بتوقف أي مزامنة سحابية (الشغل المحلي شغال عادي)
+    useEffect(() => {
+        if (!cm || !cUser) { setCBlocked(false); return undefined; }
+        return cm.watchBlocked(cUser, setCBlocked);
+    }, [cm, cUser]);
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
     useEffect(() => {
         if (!cm || !cUser) { setCRows([]); return undefined; }
@@ -590,7 +626,7 @@ export function App() {
     // رفع تعديلات المشروع الحالي
     useEffect(() => {
         const cid = current.cloudId;
-        if (!cm || !cUser || !cid || current.role === 'viewer') return undefined;
+        if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked) return undefined;
         const data = JSON.stringify(project);
         if (lastSent.current[cid] === data) return undefined;
         setSyncNote('بيحفظ في السحابة…');
@@ -600,7 +636,7 @@ export function App() {
         }, 900);
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cm, cUser, project, current.cloudId, current.name, current.role]);
+    }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked]);
     // استقبال تعديلات من أجهزة/أشخاص تانيين
     useEffect(() => {
         if (!cm || !cUser) return undefined;
@@ -656,7 +692,7 @@ export function App() {
         } finally { setCBusy(false); }
     };
     const enableCloud = async () => {
-        if (!cm || !cUser) return;
+        if (!cm || !cUser || cBlocked) return;
         setCBusy(true);
         try {
             const cid = uid() + uid();
@@ -678,6 +714,13 @@ export function App() {
         setCMsg(removeRemote ? 'اتمسح من السحابة، والنسخة اللي على جهازك فضلت.' : 'اتفصل عن السحابة، والنسخة اللي على جهازك فضلت.');
     };
 
+    // اسم المشروع السحابي في الفهرس بيتبع أي إعادة تسمية (بهدوء عشان مايبعتش مع كل حرف)
+    useEffect(() => {
+        if (!cm || !cUser || !current.cloudId || current.role !== 'owner' || cBlocked) return undefined;
+        const t = setTimeout(() => { void cm.indexRename(cUser, current.cloudId as string, current.name).catch(() => void 0); }, 1500);
+        return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, current.name, current.cloudId, current.role, cBlocked]);
     const baseline = useMemo(() => compute(project), [project]);
     const simulated = useMemo(() => {
         if (!project.whatIf) return null;
@@ -1404,6 +1447,7 @@ export function App() {
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
                 <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة) — لو مسحت بيانات المتصفح هيتمسح'}</div>
                 <div className="boq-side-acts">
+                    <button type="button" className="boq-btn" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     <button type="button" className="boq-btn" onClick={newProject}>+ جديد</button>
                     <button type="button" className="boq-btn" onClick={duplicateProject}>نسخة</button>
                     {confirmDelete
@@ -1418,6 +1462,32 @@ export function App() {
                             </div>
                         </div>, document.body)
                         : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
+                    {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
+                        <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
+                            <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع السحابي بيتحفظ لايف مع كل تعديل.</p>
+                            <div className="boq-liblist">
+                                {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current.id ? ' is-current' : ''}`}>
+                                    <input className="boq-input" defaultValue={entry.name} aria-label={`اسم المشروع ${entry.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? `سحابة — بيتحفظ لايف${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}` : 'على الجهاز بس'}</span>
+                                    <div className="boq-tools">
+                                        {entry.id !== current.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>حفظ باسم</button>
+                                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>احفظ في السحابة</button> : null}
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
+                                    </div>
+                                </div>)}
+                            </div>
+                            {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
+                                <div className="boq-sub">مشاريع في السحابة لسه متفتحتش على الجهاز ده</div>
+                                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
+                            </>}
+                            <div className="boq-modal-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
+                                <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
+                            </div>
+                        </div>
+                    </div>, document.body)}
                     {demoConfirm && createPortal(<div className="boq-modal-back" onClick={() => setDemoConfirm(false)}>
                         <div className="boq-modal" role="dialog" aria-label="فتح المشروع التجريبي" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>المشروع التجريبي</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDemoConfirm(false)}>×</button></div>
@@ -2102,6 +2172,7 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" disabled={cBusy || !cEmail} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
                 </div>
             </> : <>
+                {cBlocked ? <p className="boq-note">الإدارة أوقفت الحفظ والمزامنة السحابية لحسابك. شغلك على جهازك شغال عادي ومحفوظ محلياً.</p> : null}
                 <Paragraph>داخل بحساب <b dir="ltr">{cUser.email}</b>{cUser.emailVerified ? '' : ' (الإيميل لسه متفعّلش: المشاريع اللي بتتشارك بالإيميل مش هتظهر لحد ما تفعّله من الإيميل اللي بعتناه)'}.</Paragraph>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn is-quiet" onClick={() => { void cm && cm.logout(); }}>تسجيل خروج</button>

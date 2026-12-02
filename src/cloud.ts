@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
-import { get, getDatabase, off, onValue, ref, remove, set, update, type Database } from 'firebase/database';
+import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, set, update, type Database } from 'firebase/database';
 
 const config = {
     apiKey: 'AIzaSyARzKj7vYB519cAekAlyctknWf8RU9-wIc',
@@ -130,3 +130,31 @@ export async function indexRename(u: User, id: string, name: string) { await upd
 
 export async function saveProfile(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/profile`), json); }
 export async function loadProfile(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/profile`)); return s.exists() ? String(s.val()) : null; }
+
+// إعادة تسمية مشروع سحابي: الاسم في المشروع نفسه وفي فهرس المستخدم مع بعض
+export async function renameRemote(u: User, id: string, name: string) {
+    await update(ref(db, `boq/projects/${id}`), { name });
+    await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name });
+    await syncMeta(u);
+}
+
+// حظر حساب من لوحة الإدارة: علامة في قاعدة البيانات، والتطبيق بيوقف لها كل مزامنة سحابية للحساب ده
+export async function setBlocked(uid: string, on: boolean) { if (on) await set(ref(db, `boq/blocked/${uid}`), true); else await remove(ref(db, `boq/blocked/${uid}`)); }
+export async function listBlocked(): Promise<Record<string, boolean>> { const s = await get(ref(db, 'boq/blocked')); return s.exists() ? (s.val() as Record<string, boolean>) : {}; }
+export function watchBlocked(u: User, cb: (on: boolean) => void) {
+    const r = ref(db, `boq/blocked/${u.uid}`);
+    onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
+    return () => off(r);
+}
+
+// مسح بيانات مستخدم نهائياً: مشاريعه السحابية وفهرسه وسجل متابعته وعلامة حظره. حساب الدخول نفسه بيتعطّل/يتمسح من لوحة تحكم Firebase بس
+export async function wipeUserData(uid: string) {
+    const owned = await get(query(ref(db, 'boq/projects'), orderByChild('owner'), equalTo(uid)));
+    if (owned.exists()) {
+        const v = owned.val() as Record<string, unknown>;
+        await Promise.all(Object.keys(v).map((id) => remove(ref(db, `boq/projects/${id}`))));
+    }
+    await remove(ref(db, `boq/users/${uid}`));
+    await remove(ref(db, `boq/meta/users/${uid}`));
+    await remove(ref(db, `boq/blocked/${uid}`));
+}
