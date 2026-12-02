@@ -72,6 +72,8 @@ body { background: var(--ds-page); }
 .boq-mile.is-user { background: #2e9e5b; transform: translateY(-50%) rotate(45deg); margin-left: -5px; box-shadow: 0 1px 4px rgba(46, 158, 91, 0.5); }
 .boq-key.is-ms { width: 9px; height: 9px; transform: rotate(45deg); background: #2e9e5b; border-radius: 1px; }
 .boq-today-tag { position: absolute; top: 2px; right: 3px; background: var(--ds-red); color: #fff; font-size: 9px; font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 4px; pointer-events: none; }
+.boq-glabel.is-head { align-items: center; font-size: 10px; font-weight: 700; color: var(--ds-ink-3); }
+.boq-gdur-h { flex: none; width: 42px; text-align: center; font-size: 10px; }
 .boq-gdur { flex: none; width: 42px; min-height: 24px; padding: 1px 2px; border: 1px solid var(--ds-hairline); border-radius: 6px; font: inherit; font-size: 11px; text-align: center; background: rgba(127, 127, 127, 0.08); color: inherit; }
 .boq-gdur:focus { outline: none; border-color: var(--ds-blue); box-shadow: 0 0 0 2px rgba(92, 118, 173, 0.25); background: rgba(127, 127, 127, 0.14); }
 .boq-export-msg.is-warn { background: #f7f3e6; color: #7a5b12; }

@@ -154,11 +154,12 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const wbs = wbsOf(schedule);
         const pcol = phaseColorOf(schedule);
         const MS_GREEN = '#2e9e5b';
-        // تخطيط الصفحة: أعمدة البيانات على اليمين (البند/المدة/البداية/النهاية) والرسم على الشمال، والزمن من اليمين لليسار
+        // تخطيط الصفحة LTR زي المرجع: أعمدة البيانات على الشمال (البند/المدة/البداية/النهاية) والرسم على اليمين، والزمن من الشمال لليمين — النصوص العربية تفضل مقروءة صح
         const nameW = 74; const durW = 10; const dtW = 17;
-        const gx1 = W - MX - (nameW + durW + dtW * 2) - 2; const gx0 = MX; const gw = gx1 - gx0;
+        const labelW = nameW + durW + dtW * 2;
+        const gx0 = MX + labelW + 2; const gx1 = W - MX; const gw = gx1 - gx0;
         const total = Math.max(1, an.total);
-        const xOf = (day: number) => gx1 - (Math.max(0, Math.min(total, day)) / total) * gw;
+        const xOf = (day: number) => gx0 + (Math.max(0, Math.min(total, day)) / total) * gw;
         // خطوة المحور الزمني: أصغر خطوة نظيفة تدينا 15 علامة أو أقل على نطاق المشروع كله
         const step = [5, 7, 10, 14, 15, 30, 60, 90].find((s) => Math.ceil(total / s) <= 15) || 120;
         const dm = (day: number) => { const d = dateFor(project.start, Math.max(0, Math.min(total - 1, day)), project.weekend); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
@@ -209,10 +210,10 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         pages2.forEach((part, i) => {
             progress('بيرسم جانت…'); newPage(`مخطط جانت (${i + 1}/${pages2.length})`);
             font(true, 8, MUTE);
-            T(pdf, 'البند', W - MX - 1, TOP + 5);
-            T(pdf, 'المدة', W - MX - nameW - durW / 2, TOP + 5, 'center');
-            T(pdf, 'البداية', W - MX - nameW - durW - dtW / 2, TOP + 5, 'center');
-            T(pdf, 'النهاية', W - MX - nameW - durW - dtW - dtW / 2, TOP + 5, 'center');
+            T(pdf, 'البند', MX + nameW - 1, TOP + 5);
+            T(pdf, 'المدة', MX + nameW + durW / 2, TOP + 5, 'center');
+            T(pdf, 'البداية', MX + nameW + durW + dtW / 2, TOP + 5, 'center');
+            T(pdf, 'النهاية', MX + nameW + durW + dtW + dtW / 2, TOP + 5, 'center');
             let y = yTop; const yAt: number[] = [];
             part.forEach((row) => { yAt.push(y); y += rowHOf(row); });
             const yEnd = y;
@@ -226,17 +227,17 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 const y0 = yAt[r];
                 if (row.kind === 'group') {
                     pdf.setFillColor(238, 240, 245); pdf.rect(MX, y0 - 4.2, W - 2 * MX, 7.2, 'F');
-                    pdf.setFillColor(row.color); pdf.rect(W - MX - 3.4, y0 - 3.2, 2.8, 2.8, 'F');
-                    font(true, 9, INK); T(pdf, `${row.w} ${row.label}`, W - MX - 4.8, y0 + 1);
+                    pdf.setFillColor(row.color); pdf.rect(MX + 0.6, y0 - 3.2, 2.8, 2.8, 'F');
+                    font(true, 9, INK); T(pdf, `${row.w} ${row.label}`, MX + nameW - 1, y0 + 1);
                     return;
                 }
                 const { it, lines } = row; const rh = rowH(lines);
                 font(false, 8.5, INK);
-                lines.forEach((ln, li) => T(pdf, ln, W - MX - 1, y0 + (lines.length > 1 ? li * 4.4 : 1.4)));
+                lines.forEach((ln, li) => T(pdf, ln, MX + nameW - 1, y0 + (lines.length > 1 ? li * 4.4 : 1.4)));
                 font(false, 8, MUTE);
-                T(pdf, `${it.dur}`, W - MX - nameW - durW / 2, y0 + 1.4, 'center');
-                T(pdf, sOf(it), W - MX - nameW - durW - dtW / 2, y0 + 1.4, 'center');
-                T(pdf, eOf(it), W - MX - nameW - durW - dtW - dtW / 2, y0 + 1.4, 'center');
+                T(pdf, `${it.dur}`, MX + nameW + durW / 2, y0 + 1.4, 'center');
+                T(pdf, sOf(it), MX + nameW + durW + dtW / 2, y0 + 1.4, 'center');
+                T(pdf, eOf(it), MX + nameW + durW + dtW + dtW / 2, y0 + 1.4, 'center');
                 if (it.milestone) {
                     // المايلستون بيترسم معيّن أخضر على تاريخ بدايته زي المرجع
                     const cx = xOf(it.es); const cy = y0 - 0.4; const rr = 2.1;
@@ -245,8 +246,8 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                     pdf.triangle(cx, cy + rr, cx - rr, cy, cx + rr, cy, 'F');
                     return;
                 }
-                const bxR = xOf(it.es); const bw = Math.max(0.9, (Math.max(1, it.ef - it.es) / total) * gw);
-                pdf.setFillColor(it.critical ? RED : (pcol.get(it.id) || BLUE)); pdf.roundedRect(bxR - bw, y0 - 2.6, bw, Math.min(4.6, rh - 3), 1, 1, 'F');
+                const bxL = xOf(it.es); const bw = Math.max(0.9, (Math.max(1, it.ef - it.es) / total) * gw);
+                pdf.setFillColor(it.critical ? RED : (pcol.get(it.id) || BLUE)); pdf.roundedRect(bxL, y0 - 2.6, bw, Math.min(4.6, rh - 3), 1, 1, 'F');
             });
             // خط «اليوم» الأحمر المتقطع لو النهارده جوه مدة المشروع
             if (todayIdx >= 0 && todayIdx <= total) {
@@ -274,8 +275,9 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                     const lt = pred.type || 'FS';
                     const x1 = lt === 'SS' || lt === 'SF' ? xOf(src.es) : xOf(src.ef);
                     const x2 = lt === 'FF' || lt === 'SF' ? xOf(it.ef) : xOf(it.es);
-                    const enterRight = lt === 'FS' || lt === 'SS';
-                    const mid = enterRight ? x2 + 2.2 : x2 - 2.2;
+                    // الزمن من الشمال لليمين: FS/SS تدخل الشريط من شماله، FF/SF من يمينه
+                    const enterLeft = lt === 'FS' || lt === 'SS';
+                    const mid = enterLeft ? x2 - 2.2 : x2 + 2.2;
                     const hot = src.critical && it.critical;
                     const colr = hot ? RED : '#8b96ab';
                     pdf.setDrawColor(colr); pdf.setLineWidth(0.35);
@@ -283,7 +285,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                     pdf.line(mid, yAt[pr] - 0.4, mid, yAt[r2] - 0.4);
                     pdf.line(mid, yAt[r2] - 0.4, x2, yAt[r2] - 0.4);
                     pdf.setFillColor(colr);
-                    const d = enterRight ? 1 : -1;
+                    const d = enterLeft ? -1 : 1;
                     pdf.triangle(x2, yAt[r2] - 0.4, x2 + d * 1.8, yAt[r2] - 1.5, x2 + d * 1.8, yAt[r2] + 0.7, 'F');
                 });
             });

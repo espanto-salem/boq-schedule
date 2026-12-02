@@ -313,7 +313,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)` }}>
-                    <div ref={nameRef} className="boq-glabel">البند<ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameLive(w)} onCommit={(w) => { setGNameSaved(w); setGNameLive(null); }} /></div>
+                    <div ref={nameRef} className="boq-glabel is-head">
+                        <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
+                        {showCode ? <span className="boq-gcode">الكود</span> : null}
+                        <span className="boq-gname">البند</span>
+                        <span className="boq-gdur-h">المدة</span>
+                        <ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameLive(w)} onCommit={(w) => { setGNameSaved(w); setGNameLive(null); }} />
+                    </div>
                     {axis}
                 </div>
                 <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
