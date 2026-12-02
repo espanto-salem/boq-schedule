@@ -1483,14 +1483,14 @@ export function App() {
                             <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع السحابي بيتحفظ لايف مع كل تعديل.</p>
                             <div className="boq-liblist">
-                                {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current.id ? ' is-current' : ''}`}>
-                                    <input className="boq-input" defaultValue={entry.name} aria-label={`اسم المشروع ${entry.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                                {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                                    <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? `سحابة — بيتحفظ لايف${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}` : 'على الجهاز بس'}</span>
                                     <div className="boq-tools">
-                                        {entry.id !== current.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
+                                        {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>حفظ باسم</button>
                                         {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>احفظ في السحابة</button> : null}
-                                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
                                     </div>
                                 </div>)}
                             </div>
@@ -2242,6 +2242,24 @@ export function App() {
                 </>}
             </>}
             {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
+        </Group>
+        <Group label="إدارة المشاريع" heading>
+            <Paragraph>كل مشاريعك: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع السحابي بيتحفظ لايف مع كل تعديل.</Paragraph>
+            <div className="boq-liblist">
+                {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                    <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? `سحابة — بيتحفظ لايف${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}` : 'على الجهاز بس'}</span>
+                    <div className="boq-tools">
+                        {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); window.scrollTo({ top: 0 }); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
+                        <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>حفظ باسم</button>
+                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>احفظ في السحابة</button> : null}
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
+                    </div>
+                </div>)}
+            </div>
+            <div className="boq-modal-acts">
+                <button type="button" className="boq-btn is-primary" onClick={() => { newProject(); window.scrollTo({ top: 0 }); }}>+ مشروع جديد</button>
+            </div>
         </Group>
         </section>}
 
