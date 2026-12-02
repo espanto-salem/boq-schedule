@@ -1482,6 +1482,7 @@ export function App() {
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع السحابي بيتحفظ لايف مع كل تعديل.</p>
+                            <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
                                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />

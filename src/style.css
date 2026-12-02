@@ -1119,3 +1119,5 @@ body { max-width: 100%; }
 .boq-gauge-v.is-good { color: #2f9e6b; }
 .boq-gauge-v.is-bad { color: var(--ds-red); }
 @media (max-width: 700px) { .boq-gauge { grid-template-columns: 1fr; gap: 4px; } }
+.boq-libnew { display: block; width: 100%; padding: 11px 14px; margin: 4px 0 10px; border: 1.5px dashed var(--ds-accent); border-radius: 10px; background: transparent; color: var(--ds-accent); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; text-align: center; }
+.boq-libnew:hover { background: var(--ds-accent-soft, rgba(227,109,66,.12)); }
