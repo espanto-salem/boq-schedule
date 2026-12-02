@@ -1450,21 +1450,7 @@ export function App() {
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
                 <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة) — لو مسحت بيانات المتصفح هيتمسح'}</div>
                 <div className="boq-side-acts">
-                    <button type="button" className="boq-btn" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
-                    <button type="button" className="boq-btn" onClick={newProject}>+ جديد</button>
-                    <button type="button" className="boq-btn" onClick={duplicateProject}>نسخة</button>
-                    {confirmDelete
-                        ? createPortal(<div className="boq-modal-back" onClick={() => setConfirmDelete(false)}>
-                            <div className="boq-modal" role="dialog" aria-label="تأكيد مسح المشروع" onClick={(e) => e.stopPropagation()}>
-                                <div className="boq-modal-head"><h2>مسح مشروع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setConfirmDelete(false)}>×</button></div>
-                                <p className="boq-note">هتمسح مشروع «{current.name}» نهائيًا من جهازك{current.cloudId ? ' ومن حسابك على السحابة' : ''}، ومفيش تراجع عن الخطوة دي. لو محتاج تحتفظ بنسخة، اعمل «نسخة» منه الأول.</p>
-                                <div className="boq-modal-acts">
-                                    <button type="button" className="boq-btn is-danger" onClick={deleteProject}>أيوه، امسح المشروع</button>
-                                    <button type="button" className="boq-btn" onClick={() => setConfirmDelete(false)}>تراجع</button>
-                                </div>
-                            </div>
-                        </div>, document.body)
-                        : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
+                    <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع — جديد، نسخة، مسح، سحابة</button>
                     {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
             <div className="boq-verify-card">
                 <div className="boq-verify-ic" aria-hidden>✉</div>
