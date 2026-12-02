@@ -49,9 +49,8 @@ export function touchMeta(u: User) {
     metaLast[u.uid] = now;
     return syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
 }
-export async function listMetaUsers(): Promise<Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>> {
-    const s = await get(ref(db, 'boq/meta/users'));
-    return s.exists() ? (s.val() as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>) : {};
+export async function listMetaUsers(u: User): Promise<Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>> {
+    return ((await adminGet(u, 'boq/meta/users')) || {}) as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>;
 }
 const verifyMail = (u: User) => { auth.languageCode = 'ar'; return sendEmailVerification(u, { url: 'https://boq-schedule.web.app' }); };
 export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await verifyMail(c.user); } catch (e) { void e; } return c.user; }
@@ -141,8 +140,8 @@ export async function renameRemote(u: User, id: string, name: string) {
 }
 
 // حظر حساب من لوحة الإدارة: علامة في قاعدة البيانات، والتطبيق بيوقف لها كل مزامنة سحابية للحساب ده
-export async function setBlocked(uid: string, on: boolean) { if (on) await set(ref(db, `boq/blocked/${uid}`), true); else await remove(ref(db, `boq/blocked/${uid}`)); }
-export async function listBlocked(): Promise<Record<string, boolean>> { const s = await get(ref(db, 'boq/blocked')); return s.exists() ? (s.val() as Record<string, boolean>) : {}; }
+export async function setBlocked(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/blocked/${uid}`, on ? true : null); }
+export async function listBlocked(u: User): Promise<Record<string, boolean>> { return ((await adminGet(u, 'boq/blocked')) || {}) as Record<string, boolean>; }
 export function watchBlocked(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/blocked/${u.uid}`);
     onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
@@ -150,8 +149,18 @@ export function watchBlocked(u: User, cb: (on: boolean) => void) {
 }
 
 // بريميوم مدى الحياة: علامة لكل حساب بتتفعل يدوياً من لوحة الإدارة، وبتفتح ميزات «سلاحك السري» من غير حدود
-export async function setPremium(uid: string, on: boolean) { if (on) await set(ref(db, `boq/premium/${uid}`), true); else await remove(ref(db, `boq/premium/${uid}`)); }
-export async function listPremium(): Promise<Record<string, boolean>> { const s = await get(ref(db, 'boq/premium')); return s.exists() ? (s.val() as Record<string, boolean>) : {}; }
+export async function setPremium(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/premium/${uid}`, on ? true : null); }
+export async function listPremium(u: User): Promise<Record<string, boolean>> { return ((await adminGet(u, 'boq/premium')) || {}) as Record<string, boolean>; }
+// قراءة علامة بريميوم لحساب معين بنفس علاج العداد (timeout + REST) — الـ watcher لوحده ممكن يعلّق على شبكات بتحجب الويب سوكت
+export async function loadPremiumFlag(u: User): Promise<boolean> {
+    try {
+        const s = await withTimeout(get(ref(db, `boq/premium/${u.uid}`)), 8000);
+        return s.exists() && s.val() === true;
+    } catch (e) {
+        const j = await restCall(u, `boq/premium/${u.uid}`, 'GET').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+        return j === true;
+    }
+}
 export function watchPremium(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/premium/${u.uid}`);
     onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
@@ -166,12 +175,12 @@ export type AiUsage = Record<AiFeature, number>;
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     return await Promise.race([p, new Promise<T>((_, rej) => { setTimeout(() => rej(new Error('timeout')), ms); })]);
 }
-async function restCall(u: User, path: string, method: 'GET' | 'PUT', val?: number): Promise<unknown> {
+async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'DELETE', val?: unknown, queryStr?: string): Promise<unknown> {
     const tok = await withTimeout(u.getIdToken(), 10000);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 10000);
     try {
-        const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}`, { method, body: method === 'PUT' ? JSON.stringify(val) : undefined, signal: ctl.signal });
+        const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}${queryStr ? `&${queryStr}` : ''}`, { method, body: method === 'PUT' ? JSON.stringify(val) : undefined, signal: ctl.signal });
         if (res.status === 401 || res.status === 403) throw new Error('PERMISSION_DENIED');
         if (!res.ok) throw new Error(`HTTP_${res.status}`);
         return await res.json();
@@ -179,6 +188,24 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT', val?: numb
         if ((e as Error).name === 'AbortError') throw new Error('timeout');
         throw e;
     } finally { clearTimeout(t); }
+}
+// قراءات وكتابات لوحة الإدارة: نفس علاج العداد — الـ SDK بيعلّق على بعض الشبكات، فـ timeout وبعدين REST
+async function adminGet(u: User, path: string): Promise<unknown> {
+    try {
+        const s = await withTimeout(get(ref(db, path)), 8000);
+        return s.exists() ? s.val() : null;
+    } catch (e) {
+        return await restCall(u, path, 'GET').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+    }
+}
+async function adminWrite(u: User, path: string, val: unknown): Promise<void> {
+    try {
+        if (val === null || val === undefined) await withTimeout(remove(ref(db, path)), 8000);
+        else await withTimeout(set(ref(db, path), val), 8000);
+    } catch (e) {
+        if (val === null || val === undefined) await restCall(u, path, 'DELETE').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+        else await restCall(u, path, 'PUT', val).catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+    }
 }
 export async function loadAiUsage(u: User): Promise<AiUsage> {
     let v: Partial<AiUsage> = {};
@@ -210,15 +237,19 @@ export async function bumpAiUsage(u: User, feature: AiFeature): Promise<number> 
 }
 
 // مسح بيانات مستخدم نهائياً: مشاريعه السحابية وفهرسه وسجل متابعته وعلامة حظره. حساب الدخول نفسه بيتعطّل/يتمسح من لوحة تحكم Firebase بس
-export async function wipeUserData(uid: string) {
-    const owned = await get(query(ref(db, 'boq/projects'), orderByChild('owner'), equalTo(uid)));
-    if (owned.exists()) {
-        const v = owned.val() as Record<string, unknown>;
-        await Promise.all(Object.keys(v).map((id) => remove(ref(db, `boq/projects/${id}`))));
+export async function wipeUserData(u: User, uid: string) {
+    let ownedIds: string[] = [];
+    try {
+        const owned = await withTimeout(get(query(ref(db, 'boq/projects'), orderByChild('owner'), equalTo(uid))), 8000);
+        if (owned.exists()) ownedIds = Object.keys(owned.val() as Record<string, unknown>);
+    } catch (e) {
+        const j = await restCall(u, 'boq/projects', 'GET', undefined, `orderBy=${encodeURIComponent('"owner"')}&equalTo=${encodeURIComponent(`"${uid}"`)}`).catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+        if (j && typeof j === 'object') ownedIds = Object.keys(j as Record<string, unknown>);
     }
-    await remove(ref(db, `boq/users/${uid}`));
-    await remove(ref(db, `boq/meta/users/${uid}`));
-    await remove(ref(db, `boq/blocked/${uid}`));
-    await remove(ref(db, `boq/premium/${uid}`));
-    await remove(ref(db, `boq/aiusage/${uid}`));
+    await Promise.all(ownedIds.map((id) => adminWrite(u, `boq/projects/${id}`, null)));
+    await adminWrite(u, `boq/users/${uid}`, null);
+    await adminWrite(u, `boq/meta/users/${uid}`, null);
+    await adminWrite(u, `boq/blocked/${uid}`, null);
+    await adminWrite(u, `boq/premium/${uid}`, null);
+    await adminWrite(u, `boq/aiusage/${uid}`, null);
 }

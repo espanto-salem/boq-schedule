@@ -594,10 +594,12 @@ export function App() {
         if (!cm || !cUser) { setCBlocked(false); return undefined; }
         return cm.watchBlocked(cUser, setCBlocked);
     }, [cm, cUser]);
-    // حالة بريميوم مدى الحياة من لوحة الإدارة: بتفتح ميزات «سلاحك السري» من غير حدود
+    // حالة بريميوم مدى الحياة من لوحة الإدارة: بتفتح ميزات «سلاحك السري» من غير حدود — وحساب مالك الموقع دايمًا بريميوم
     useEffect(() => {
         if (!cm || !cUser) { setCPremium(false); return undefined; }
-        return cm.watchPremium(cUser, setCPremium);
+        if (cUser.uid === ADMIN_UID) setCPremium(true);
+        cm.loadPremiumFlag(cUser).then((on) => setCPremium((prev) => prev || on)).catch(() => undefined);
+        return cm.watchPremium(cUser, (on) => setCPremium(on || cUser.uid === ADMIN_UID));
     }, [cm, cUser]);
     // عداد المحاولات المجانية لـ«سلاحك السري»: سحابي لكل حساب — القواعد بتمنع التصفير أو المسح من جهاز المستخدم
     useEffect(() => {

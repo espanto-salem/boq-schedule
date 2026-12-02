@@ -22,11 +22,11 @@ export function AdminPanel({ user }: { user: User }) {
     const [ver, setVer] = useState('');
     useEffect(() => {
         let on = true;
-        listMetaUsers()
+        listMetaUsers(user)
             .then((r) => { if (on) setRows(r); })
             .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${String((e as Error).message || e).slice(0, 120)}`); });
-        listBlocked().then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
-        listPremium().then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
+        listBlocked(user).then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
+        listPremium(user).then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);
@@ -35,7 +35,7 @@ export function AdminPanel({ user }: { user: User }) {
         if (on && !window.confirm(`حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).`)) return;
         setBusy(uid); setActMsg('');
         try {
-            await setBlocked(uid, on);
+            await setBlocked(user, uid, on);
             setBlockedSet((b) => { const n = { ...b }; if (on) n[uid] = true; else delete n[uid]; return n; });
             setActMsg(on ? `اتحظر ${email}: المزامنة السحابية متوقفة عنه.` : `اتفك حظر ${email}.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
@@ -45,7 +45,7 @@ export function AdminPanel({ user }: { user: User }) {
         if (!on && !window.confirm(`إلغاء بريميوم ${email}؟ هيرجع للحد المجاني (محاولة واحدة لكل ميزة).`)) return;
         setBusy(uid); setActMsg('');
         try {
-            await setPremium(uid, on);
+            await setPremium(user, uid, on);
             setPremSet((p) => { const n = { ...p }; if (on) n[uid] = true; else delete n[uid]; return n; });
             setActMsg(on ? `اتفعل بريميوم مدى الحياة لـ ${email}.` : `اتلغى بريميوم ${email}.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
@@ -55,7 +55,7 @@ export function AdminPanel({ user }: { user: User }) {
         if (!window.confirm('تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟')) return;
         setBusy(uid); setActMsg('');
         try {
-            await wipeUserData(uid);
+            await wipeUserData(user, uid);
             setRows((r) => { if (!r) return r; const n = { ...r }; delete n[uid]; return n; });
             setBlockedSet((b) => { const n = { ...b }; delete n[uid]; return n; });
             setPremSet((p) => { const n = { ...p }; delete n[uid]; return n; });
