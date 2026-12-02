@@ -380,6 +380,8 @@ export function App() {
     const [projOpen, setProjOpen] = useState(false);
     const [libOpen, setLibOpen] = useState(false);
     const [userMenu, setUserMenu] = useState(false);
+    const [needVerify, setNeedVerify] = useState(false);
+    const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
@@ -686,7 +688,7 @@ export function App() {
         setCBusy(true); setCMsg('');
         try {
             if (kind === 'reset') { await m.resetPw(cEmail); setCMsg('بعتنا لينك تغيير الباسورد على إيميلك.'); }
-            else { if (kind === 'up') { await m.signUp(cEmail, cPw); setCMsg('اتعمل الحساب. بعتنا لك إيميل تفعيل: فعّل إيميلك عشان تشوف المشاريع اللي بتتشارك معاك بالإيميل.'); } else await m.signIn(cEmail, cPw); setCPw(''); }
+            else { if (kind === 'up') { await m.signUp(cEmail, cPw); setNeedVerify(true); setVerifyMsg(''); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
         } catch (e) {
             const code = String((e as { code?: string }).code || e);
             setCMsg(/email-already/.test(code) ? 'الإيميل ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'الباسورد ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'الإيميل مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'الإيميل أو الباسورد غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
@@ -1463,7 +1465,20 @@ export function App() {
                             </div>
                         </div>, document.body)
                         : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmDelete(true)}>مسح</button>}
-                    {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
+                    {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
+            <div className="boq-verify-card">
+                <div className="boq-verify-ic" aria-hidden>✉</div>
+                <h2>فعّل حسابك من إيميلك</h2>
+                <p>بعتنا لينك التفعيل على <b dir="ltr">{cUser.email}</b>. افتح الإيميل ودوس على اللينك عشان حسابك يتفعّل — ده بيأمّن حسابك ومشاريعك. لو مش لاقي الإيميل بص في الرسايل المهملة (Spam).</p>
+                {verifyMsg && <p className="boq-verify-msg">{verifyMsg}</p>}
+                <div className="boq-verify-actions">
+                    <button type="button" className="boq-btn is-primary" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنراجع…'); void m.refreshVerified().then((ok) => { if (ok) { setNeedVerify(false); setVerifyMsg(''); setCMsg('تم تفعيل حسابك. أهلا بيك!'); } else setVerifyMsg('الحساب لسه متفعّلش — اتأكد إنك دست على اللينك في الإيميل الأول.'); }); }}>فعّلت حسابي — كمّل</button>
+                    <button type="button" className="boq-btn" onClick={() => { const m = cm; if (!m) return; void m.resendVerify().then(() => setVerifyMsg('بعتنا لينك التفعيل تاني.')).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { setNeedVerify(false); setVerifyMsg(''); void (cm && cm.logout()); }}>تسجيل خروج</button>
+                </div>
+            </div>
+        </div>}
+        {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع السحابي بيتحفظ لايف مع كل تعديل.</p>

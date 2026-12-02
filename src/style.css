@@ -1095,3 +1095,11 @@ body { max-width: 100%; }
 .boq-userdrop button:hover { background: var(--ds-raised); }
 .boq-userdrop button.is-danger { color: #f87171; border-top: 1px solid var(--ds-hairline); border-radius: 0 0 9px 9px; margin-top: 4px; }
 .boq-userdrop button.is-danger:hover { background: rgba(248, 113, 113, .12); }
+
+.boq-verify-gate { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ds-bg0) 82%, transparent); backdrop-filter: blur(6px); padding: 20px; }
+.boq-verify-card { max-width: 440px; width: 100%; background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 18px; padding: 28px; text-align: center; box-shadow: 0 24px 60px rgba(15, 20, 32, .4); animation: boq-dropin .18s ease-out; }
+.boq-verify-ic { font-size: 34px; margin-bottom: 8px; }
+.boq-verify-card h2 { font-size: 20px; font-weight: 800; margin: 0 0 10px; }
+.boq-verify-card p { font-size: 14px; line-height: 1.9; color: var(--ds-ink-2); margin: 0 0 14px; }
+.boq-verify-msg { color: var(--ds-accent); font-weight: 600; }
+.boq-verify-actions { display: grid; gap: 8px; }

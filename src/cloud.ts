@@ -53,11 +53,13 @@ export async function listMetaUsers(): Promise<Record<string, { email?: string; 
     const s = await get(ref(db, 'boq/meta/users'));
     return s.exists() ? (s.val() as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>) : {};
 }
-export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await sendEmailVerification(c.user); } catch (e) { void e; } return c.user; }
+const verifyMail = (u: User) => { auth.languageCode = 'ar'; return sendEmailVerification(u, { url: 'https://boq-schedule.web.app' }); };
+export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await verifyMail(c.user); } catch (e) { void e; } return c.user; }
 export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
 export const logout = () => signOut(auth);
 export const resetPw = (email: string) => sendPasswordResetEmail(auth, email);
-export const resendVerify = async () => { if (auth.currentUser) await sendEmailVerification(auth.currentUser); };
+export const resendVerify = async () => { if (auth.currentUser) await verifyMail(auth.currentUser); };
+export const refreshVerified = async () => { if (!auth.currentUser) return false; await auth.currentUser.reload(); return auth.currentUser.emailVerified; };
 
 export interface Remote { owner: string; ownerEmail: string; name: string; data: string; updatedAt: number; by: string; linkAccess?: string; editors?: Record<string, boolean>; viewers?: Record<string, boolean> }
 
