@@ -647,7 +647,7 @@ export function applyCrossRules(project: Project): Project {
     });
     // المظلة: هيكلها وتغطيتها بيتبعوا الأساسات والأعمدة بس، ومش سابق للمباني والتشطيبات (بس سابق لكشافاتها)
     const head = (it: Item) => (it.name || '').slice(0, 80);
-    const isCanopy = (it: Item) => /مظل(ة|ات)|قطاعات حديد لزوم|تغطية السقف/.test(head(it));
+    const isCanopy = (it: Item) => /مظل(ة|ات)|قطاعات حديد لزوم|تغطية السقف/.test(head(it)) && !/قواعد|أساس|اساس|خرسانة|حفر|ردم|عزل/.test(head(it).slice(0, 40));
     const isLamp = (it: Item) => /كشاف/.test(head(it).slice(0, 60));
     const canopies = items.filter(isCanopy);
     items.forEach((it) => {
