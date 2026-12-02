@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
-import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, set, update, type Database } from 'firebase/database';
+import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 
 const config = {
     apiKey: 'AIzaSyARzKj7vYB519cAekAlyctknWf8RU9-wIc',
@@ -158,6 +158,19 @@ export function watchPremium(u: User, cb: (on: boolean) => void) {
     return () => off(r);
 }
 
+// عداد المحاولات المجانية لميزات «سلاحك السري»: لكل حساب في السحابة (مش لكل جهاز) — القواعد بتمنع المستخدم يصغّر أو يمسح عداده
+export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
+export type AiUsage = Record<AiFeature, number>;
+export async function loadAiUsage(u: User): Promise<AiUsage> {
+    const s = await get(ref(db, `boq/aiusage/${u.uid}`));
+    const v = (s.exists() ? s.val() : {}) as Partial<AiUsage>;
+    return { ask: Number(v.ask) || 0, cmd: Number(v.cmd) || 0, radar: Number(v.radar) || 0, report: Number(v.report) || 0 };
+}
+export async function bumpAiUsage(u: User, feature: AiFeature): Promise<number> {
+    const r = await runTransaction(ref(db, `boq/aiusage/${u.uid}/${feature}`), (cur) => (typeof cur === 'number' ? cur : 0) + 1);
+    return typeof r.snapshot.val() === 'number' ? (r.snapshot.val() as number) : 1;
+}
+
 // مسح بيانات مستخدم نهائياً: مشاريعه السحابية وفهرسه وسجل متابعته وعلامة حظره. حساب الدخول نفسه بيتعطّل/يتمسح من لوحة تحكم Firebase بس
 export async function wipeUserData(uid: string) {
     const owned = await get(query(ref(db, 'boq/projects'), orderByChild('owner'), equalTo(uid)));
@@ -169,4 +182,5 @@ export async function wipeUserData(uid: string) {
     await remove(ref(db, `boq/meta/users/${uid}`));
     await remove(ref(db, `boq/blocked/${uid}`));
     await remove(ref(db, `boq/premium/${uid}`));
+    await remove(ref(db, `boq/aiusage/${uid}`));
 }

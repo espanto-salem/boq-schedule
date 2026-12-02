@@ -32,7 +32,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
-import { Assistant, AI_TAB_LABEL } from './Assistant';
+import { Assistant, AI_TAB_LABEL, type AiFeature, type AiUsage } from './Assistant';
 import { ColDrag, ItemPick } from './ui';
 import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
@@ -410,6 +410,7 @@ export function App() {
     const [cBusy, setCBusy] = useState(false);
     const [cBlocked, setCBlocked] = useState(false);
     const [cPremium, setCPremium] = useState(false);
+    const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
     const [cEmail, setCEmail] = useState('');
     const [cPw, setCPw] = useState('');
     const [shareMail, setShareMail] = useState('');
@@ -595,6 +596,17 @@ export function App() {
         if (!cm || !cUser) { setCPremium(false); return undefined; }
         return cm.watchPremium(cUser, setCPremium);
     }, [cm, cUser]);
+    // عداد المحاولات المجانية لـ«سلاحك السري»: سحابي لكل حساب — القواعد بتمنع التصفير أو المسح من جهاز المستخدم
+    useEffect(() => {
+        if (!cm || !cUser) { setAiUsage(null); return undefined; }
+        let on = true;
+        cm.loadAiUsage(cUser).then((u) => { if (on) setAiUsage(u); }).catch(() => { if (on) setAiUsage({ ask: 0, cmd: 0, radar: 0, report: 0 }); });
+        return () => { on = false; };
+    }, [cm, cUser]);
+    const consumeAi = (feature: AiFeature) => {
+        setAiUsage((prev) => ({ ...(prev || { ask: 0, cmd: 0, radar: 0, report: 0 }), [feature]: ((prev && prev[feature]) || 0) + 1 }));
+        if (cm && cUser) cm.bumpAiUsage(cUser, feature).then((n) => setAiUsage((prev) => (prev ? { ...prev, [feature]: n } : prev))).catch(() => undefined);
+    };
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
     useEffect(() => {
         if (!cm || !cUser) { setCRows([]); return undefined; }
@@ -1810,7 +1822,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} />}
+        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} onConsume={consumeAi} />}
         {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">

@@ -5,21 +5,13 @@ import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 export const AI_TAB_LABEL = 'سلاحك السري';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
-/** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة على الجهاز، وبريميوم يفتح الكل */
-type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
-const AI_USAGE_KEY = 'boq.aiusage.v1';
+/** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
+export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
+export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»' };
 
-type AiUsage = Record<AiFeature, number>;
-function loadAiUsage(): AiUsage {
-    const empty: AiUsage = { ask: 0, cmd: 0, radar: 0, report: 0 };
-    try {
-        const raw = JSON.parse(localStorage.getItem(AI_USAGE_KEY) || '{}') as Partial<AiUsage>;
-        return { ask: Number(raw.ask) || 0, cmd: Number(raw.cmd) || 0, radar: Number(raw.radar) || 0, report: Number(raw.report) || 0 };
-    } catch { return empty; }
-}
 function UpgradeCard({ feature }: { feature: AiFeature }) {
     return <div className="boq-upgrade">
         <span className="boq-upgrade-badge">بريميوم</span>
@@ -32,7 +24,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
             <li>تقرير الاستشاري الأسبوعي بضغطة</li>
         </ul>
         <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">تواصل مع المطور</a>
-        <small>البريميوم بيتفعّل على حسابك مدى الحياة بعد التواصل — ومحاولتك المجانية مرة واحدة لكل ميزة.</small>
+        <small>البريميوم بيتفعّل على حسابك مدى الحياة بعد التواصل — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
     </div>;
 }
 
@@ -592,20 +584,14 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     </div>;
 }
 
-export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void }) {
+export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
-    const [usage, setUsage] = useState<AiUsage>(loadAiUsage);
-
-    const consume = (feature: AiFeature) => setUsage((prev) => {
-        const next = { ...prev, [feature]: (prev[feature] || 0) + 1 };
-        try { localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next)); } catch { /* تجاهل */ }
-        return next;
-    });
-    const locked = (feature: AiFeature) => !premium && (usage[feature] || 0) >= AI_FREE_LIMIT;
+    const consume = onConsume;
+    const locked = (feature: AiFeature) => !premium && ((usage && usage[feature]) || 0) >= AI_FREE_LIMIT;
     const chatLocked = locked('ask');
 
     const send = async (raw: string) => {
@@ -639,6 +625,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
 
     if (!authReady) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل بيانات الحساب…</p></section>;
     if (!signedIn) return <SignInGate onSignIn={onSignIn} />;
+    if (!usage && !premium) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل حسابك…</p></section>;
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
         <p className="boq-note">مساعد ذكي فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيشاور النموذج الذكي على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
