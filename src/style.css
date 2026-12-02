@@ -1066,3 +1066,7 @@ body { max-width: 100%; }
 .boq-aidone small { color: var(--ds-ink-3); font-weight: 500; }
 @keyframes boqpop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .boq-audit-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+/* سحب الشريط الزمني لتحريك الجانت */
+.boq-gscroll { cursor: grab; }
+.boq-gscroll.is-pan { cursor: grabbing; }
+.boq-gscroll.is-pan * { user-select: none; -webkit-user-select: none; }

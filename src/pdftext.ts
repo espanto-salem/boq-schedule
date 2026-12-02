@@ -160,8 +160,9 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const gx0 = MX + labelW + 2; const gx1 = W - MX; const gw = gx1 - gx0;
         const total = Math.max(1, an.total);
         const xOf = (day: number) => gx0 + (Math.max(0, Math.min(total, day)) / total) * gw;
-        // خطوة المحور الزمني: أصغر خطوة نظيفة تدينا 15 علامة أو أقل على نطاق المشروع كله
-        const step = [5, 7, 10, 14, 15, 30, 60, 90].find((s) => Math.ceil(total / s) <= 15) || 120;
+        // خطوة المحور الزمني: أصغر خطوة نظيفة في حدود عدد العلامات المسموح — العدد بيتبع مقياس العرض المختار في التطبيق (يومي أدق، شهري أوسع)
+        const tickCap = c.zoom === 'day' ? 30 : c.zoom === 'month' ? 8 : 15;
+        const step = [5, 7, 10, 14, 15, 30, 60, 90].find((s) => Math.ceil(total / s) <= tickCap) || 120;
         const dm = (day: number) => { const d = dateFor(project.start, Math.max(0, Math.min(total - 1, day)), project.weekend); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
         // لف اسم البند على سطرين بحد أقصى بدل قطعه بعلامة حذف
         const wrapName = (text: string, w: number): string[] => {

@@ -358,7 +358,7 @@ export function App() {
     const dtW = typeof dtName === 'number' ? dtName : 0;
     const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(0,1fr)'} ${itemCols.length ? itemCols.map(() => 'minmax(64px,auto)').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
-    const [zoom, setZoom] = useState<'week' | 'day'>('week');
+    const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
@@ -1204,7 +1204,7 @@ export function App() {
     };
 
     const sec = (name: string) => `boq-sec${page === name ? '' : ' is-off'}`;
-    const exportCtx = { name: current.name, project, schedule, an };
+    const exportCtx = { name: current.name, project, schedule, an, zoom };
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
@@ -1583,6 +1583,7 @@ export function App() {
                     <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
                 </div>
                 {view === 'gantt' && <div className="boq-pills">
+                    <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهري</button>
                     <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوعي</button>
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}

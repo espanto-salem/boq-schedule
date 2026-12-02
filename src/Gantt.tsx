@@ -6,7 +6,7 @@ interface Props {
     schedule: Schedule;
     project: Project;
     openId: string | null;
-    zoom: 'week' | 'day';
+    zoom: 'week' | 'day' | 'month';
     todayIndex: number;
     onPick: (id: string) => void;
     onPin: (id: string, pin: number) => void;
@@ -65,6 +65,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     };
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
+    const monthMode = zoom === 'month';
     // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
     const padB = Math.max(5, Math.min(21, Math.round(total * 0.07)));
     const padA = padB;
@@ -130,7 +131,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     const step = dayMode
         ? total <= 150 ? 5 : total <= 400 ? 10 : total <= 1200 ? 30 : 60
-        : total <= 30 ? 5 : total <= 80 ? 10 : total <= 160 ? 20 : total <= 400 ? 30 : total <= 900 ? 60 : total <= 2000 ? 120 : 365;
+        : monthMode
+            ? total <= 90 ? 30 : total <= 400 ? 60 : total <= 1200 ? 120 : 365
+            : total <= 30 ? 5 : total <= 80 ? 10 : total <= 160 ? 20 : total <= 400 ? 30 : total <= 900 ? 60 : total <= 2000 ? 120 : 365;
     const rawTicks: number[] = [];
     for (let day = -padB; day <= total + padA; day += step) rawTicks.push(day);
     if (rawTicks[rawTicks.length - 1] !== total + padA) rawTicks.push(total + padA);
@@ -214,6 +217,41 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         l.mid = !crosses(ideal) ? ideal : !crosses(before) ? before : right;
     });
 
+    // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
+    const panRef = useRef<{ x: number; y: number; sl: number; st: number; on: boolean } | null>(null);
+    const panDown = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== 'mouse') return;
+        const t = event.target as HTMLElement;
+        if (t.closest('button, input, select, a, .boq-bar, .boq-grip, .boq-coldrag')) return;
+        panRef.current = { x: event.clientX, y: event.clientY, sl: event.currentTarget.scrollLeft, st: event.currentTarget.scrollTop, on: false };
+    };
+    const panMove = (event: React.PointerEvent<HTMLDivElement>) => {
+        const p = panRef.current;
+        if (!p) return;
+        const dx = event.clientX - p.x;
+        const dy = event.clientY - p.y;
+        if (!p.on && Math.hypot(dx, dy) < 5) return;
+        if (!p.on) {
+            p.on = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.currentTarget.classList.add('is-pan');
+        }
+        event.currentTarget.scrollLeft = p.sl - dx;
+        event.currentTarget.scrollTop = p.st - dy;
+    };
+    const panEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+        const p = panRef.current;
+        panRef.current = null;
+        if (!p || !p.on) return;
+        const el = event.currentTarget;
+        el.classList.remove('is-pan');
+        try { el.releasePointerCapture(event.pointerId); } catch (error) { void error; }
+        // ابتلاع الضغطة اللي بعد السحب عشان صف تحت المؤشر ميتفتحش بالغلط
+        const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+        el.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 50);
+    };
+
     const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize' | 'stretch') => {
         // مقياس البكسل لكل يوم لازم يتحسب من عرض المسار كله، مش من عرض الشريط — وإلا حساسية السحب تختلف حسب طول البند
         const track = (event.currentTarget as HTMLElement).closest('.boq-gtrack') as HTMLElement | null;
@@ -263,7 +301,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
     const fitPx = Math.max(200, boxW - namePx);
-    const trackPx = Math.max(160, Math.round(Math.max(span * (dayMode ? DAY_PX : 7), boxW > 0 ? fitPx : 0) * scale));
+    const trackPx = Math.max(160, Math.round(Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0) * scale));
     const END_PAD = 96;
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
@@ -278,14 +316,29 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     for (let day = -padB; day < total + padA; day += 1) {
         const d = dateAt(day);
         if (dayMode) { rulerSegs.push({ label: String(d.getUTCDate()), from: day, to: day + 1 }); continue; }
+        if (monthMode) {
+            const last = rulerSegs[rulerSegs.length - 1];
+            const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', timeZone: 'UTC' });
+            if (last && last.label === label) last.to = day + 1; else rulerSegs.push({ label, from: day, to: day + 1 });
+            continue;
+        }
         const last = rulerSegs[rulerSegs.length - 1];
         if (day === -padB || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: fmtShort(d), from: day, to: total + padA }); }
     }
     if (rulerSegs.length > 0) rulerSegs[rulerSegs.length - 1].to = total + padA;
+    const yearSegs: { label: string; from: number; to: number }[] = [];
+    monthSegs.forEach((m) => {
+        const label = m.label.replace(/^\S+\s*/, '');
+        const last = yearSegs[yearSegs.length - 1];
+        if (last && last.label === label) last.to = m.to; else yearSegs.push({ label, from: m.from, to: m.to });
+    });
     const axis = (
         <div className="boq-axiswrap">
-            {showMonths ? <div className="boq-months">
+            {showMonths && !monthMode ? <div className="boq-months">
                 {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
+            </div> : null}
+            {showMonths && monthMode ? <div className="boq-months">
+                {yearSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
             </div> : null}
             <div className="boq-axis boq-ruler">
                 {rulerSegs.map((g) => <span key={g.from} className={`boq-rcell${dayMode ? ' is-day' : ''}`} style={{ left: `${X(g.from)}%`, width: `${pct(g.to - g.from, span)}%` }}>{g.label}</span>)}
@@ -310,7 +363,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
             {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
         </div>
-        <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr">
+        <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head">
