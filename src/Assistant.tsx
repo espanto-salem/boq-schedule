@@ -56,6 +56,9 @@ function digest(project: Project, schedule: ReturnType<typeof compute>, an: Anal
     const upcoming = schedule.items
         .filter((it) => it.es > an.statusIdx)
         .sort((a, b) => a.es - b.es).slice(0, 6);
+    const pricedAll = schedule.items.filter((it) => costOf(it) > 0).sort((a, b) => costOf(b) - costOf(a));
+    const pricedTop = pricedAll.slice(0, 12);
+    const pricedBottom = pricedAll.length > 12 ? pricedAll.slice(-3).reverse() : [];
     const lines = [
         `المشروع: ${name}`,
         `البداية: ${fmtDay(project, 0)} | النهاية: ${end} | المدة: ${schedule.total} يوم عمل${project.deadline ? ` | ميعاد التسليم التعاقدي: ${project.deadline}` : ''}`,
@@ -66,6 +69,9 @@ function digest(project: Project, schedule: ReturnType<typeof compute>, an: Anal
         crit.length ? `أهم البنود الحرجة (بالتكلفة): ${crit.map((it) => `${it.name} — ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join(' | ')}` : '',
         behind.length ? `بنود متأخرة عن المخطط: ${behind.map((row) => `${row.it.name} (مخطط ${row.planned.toFixed(0)}% / فعلي ${row.actual.toFixed(0)}%)`).join(' | ')}` : 'مفيش بنود متأخرة عن المخطط',
         upcoming.length ? `أقرب بنود جاية: ${upcoming.map((it) => `${it.name} يبدأ ${fmtDay(project, it.es)}`).join(' | ')}` : '',
+        pricedTop.length ? `أسعار البنود (الأعلى تكلفة أولاً — عندك منها كل بند مسعّر): ${pricedTop.map((it) => `${it.name} = ${money(costOf(it))} ج.م (${it.qty} ${it.unit} × ${money(it.rate || 0)} ج.م/${it.unit})`).join(' | ')}${pricedAll.length > 12 ? ` | …وفيه ${pricedAll.length - 12} بند مسعّر أقل` : ''}` : '',
+        pricedBottom.length ? `أرخص البنود المسعّرة: ${pricedBottom.map((it) => `${it.name} = ${money(costOf(it))} ج.م`).join(' | ')}` : '',
+        `كميات البنود (الأكبر أولاً): ${[...schedule.items].sort((a, b) => b.qty - a.qty).slice(0, 8).map((it) => `${it.name}: ${it.qty} ${it.unit}`).join(' | ')}`,
     ];
     return lines.filter(Boolean).join('\n');
 }
@@ -137,6 +143,54 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
         return parts.join('\n');
     }
 
+    // أسئلة «الأغلى/الأرخص/الأكبر/الأطول»: أغلى بند، أرخص بند، أكبر كمية، أطول مدة — محسوبة من المقايسة مباشرة
+    if (has(/اغلي|ارخص|اعلي|اقل|اكبر|اصغر|اطول|اقصر|اكثر/)) {
+        const priced = items.filter((it) => costOf(it) > 0);
+        const wantsCost = has(/سعر|تكلفه|فلوس|قيمه|صرف/) || (!has(/كميه|مده|مدد|يوم|وحده/) && has(/بند|بنود/));
+        if (has(/اغلي|اعلي|اكبر|اكثر/) && wantsCost) {
+            if (!priced.length) return 'لسه مفيش أسعار مدخلة للبنود — سعّر البنود من صفحة التكلفة الأول وبعدها اسألني عن أغلى بند.';
+            const top = [...priced].sort((a, b) => costOf(b) - costOf(a));
+            const it = top[0];
+            const topRate = [...priced].filter((x) => (x.rate || 0) > 0).sort((a, b) => (b.rate || 0) - (a.rate || 0))[0];
+            return `أغلى بند إجمالي في المشروع: «${it.name}» (${it.code || 'بلا كود'}) — ${money(costOf(it))} ج.م (${it.qty} ${it.unit} × ${money(it.rate || 0)} ج.م)${an.totalCost > 0 ? `، يعني ${((costOf(it) / an.totalCost) * 100).toFixed(1)}% من إجمالي التكلفة` : ''}.${top.length > 1 ? `\nاللي بعده: ${top.slice(1, 4).map((x) => `${x.name} (${money(costOf(x))} ج.م)`).join('، ')}.` : ''}${topRate && topRate.id !== it.id ? `\nأعلى بند في سعر الوحدة: «${topRate.name}» — ${money(topRate.rate || 0)} ج.م/${topRate.unit}.` : ''}`;
+        }
+        if (has(/ارخص|اقل|اصغر/) && wantsCost) {
+            if (!priced.length) return 'لسه مفيش أسعار مدخلة للبنود — سعّر البنود من صفحة التكلفة الأول وبعدها اسألني عن أرخص بند.';
+            const bot = [...priced].sort((a, b) => costOf(a) - costOf(b))[0];
+            const unpriced = items.length - priced.length;
+            return `أرخص بند مسعّر: «${bot.name}» (${bot.code || 'بلا كود'}) — ${money(costOf(bot))} ج.م (${bot.qty} ${bot.unit} × ${money(bot.rate || 0)} ج.م).${unpriced ? `\nملحوظة: فيه ${unpriced} بند من غير سعر مسجل — مش داخلين في المقارنة.` : ''}`;
+        }
+        if (has(/كميه/) && has(/اكبر|اكثر|اعلي/)) {
+            const top = [...items].sort((a, b) => b.qty - a.qty)[0];
+            return `أكبر بند كمية: «${top.name}» (${top.code || 'بلا كود'}) — ${top.qty} ${top.unit}.${costOf(top) > 0 ? ` إجمالي تكلفته ${money(costOf(top))} ج.م.` : ' من غير سعر مسجل.'}`;
+        }
+        if (has(/مده|يوم/) && has(/اطول|اكبر|اكثر/)) {
+            const top = [...items].sort((a, b) => b.dur - a.dur)[0];
+            return `أطول بند مدة: «${top.name}» — ${top.dur} يوم عمل، من ${fmtDay(project, top.es)} لـ ${fmtDay(project, top.ef - 1)}${top.critical ? '، وهو على المسار الحرج' : ''}.`;
+        }
+    }
+
+    // البنود اللي شغالة في شهر معين
+    const MONTHS: [RegExp, number][] = [[/يناير/, 0], [/فبراير/, 1], [/مارس/, 2], [/ابريل/, 3], [/مايو/, 4], [/يونيو|يونيه/, 5], [/يوليو|يوليه/, 6], [/اغسطس/, 7], [/سبتمبر/, 8], [/اكتوبر/, 9], [/نوفمبر/, 10], [/ديسمبر/, 11]];
+    const MONTH_NAME = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    const monthHit = MONTHS.find(([re]) => re.test(q));
+    if (monthHit && has(/بند|بنود|شغل|تشتغل|هيشتغل|هيتعمل|شغال|صرف|مصروف|تكلفه/)) {
+        const m = monthHit[1];
+        const projStart = dateFor(project.start, 0, project.weekend);
+        const projEnd = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
+        const active = items.filter((it) => {
+            const s = dateFor(project.start, it.es, project.weekend);
+            const e = dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend);
+            for (let y = projStart.getFullYear(); y <= projEnd.getFullYear(); y++) {
+                if (s <= new Date(y, m + 1, 0) && e >= new Date(y, m, 1)) return true;
+            }
+            return false;
+        }).sort((a, b) => a.es - b.es);
+        if (!active.length) return `مفيش بنود شغالة في ${MONTH_NAME[m]} — الجدول كله من ${fmtDay(project, 0)} لـ ${fmtDay(project, schedule.total - 1)}.`;
+        const monthCost = active.reduce((sum, it) => sum + costOf(it), 0);
+        return `البنود اللي بتشتغل (كلها أو جزء منها) في ${MONTH_NAME[m]} — ${active.length} بند:\n${active.slice(0, 12).map((it) => `- ${it.name}: من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}${costOf(it) > 0 ? ` (${money(costOf(it))} ج.م)` : ''}`).join('\n')}${active.length > 12 ? `\n…وفيه ${active.length - 12} بند كمان (الجدول الكامل في صفحة الجدول).` : ''}${monthCost > 0 ? `\nمجموع قيمة البنود دي كاملة (مش جزء الشهر بس): ${money(monthCost)} ج.م.` : ''}`;
+    }
+
     // ميعاد الانتهاء والمدة
     if (has(/هنخلص|يخلص|نخلص|تسليم|ميعاد|مده المشروع|نهايه|اخر المشروع/)) {
         const end = fmtDay(project, schedule.total - 1);
@@ -169,10 +223,14 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
         }
     }
 
-    if (has(/اهلا|السلام|هاي|صباح|مساء|ازيك|عامل ايه/)) return `أهلاً بيك! أنا فاهم مشروع «${name}» كله: الجدول، المسار الحرج، التكلفة، ونسب الإنجاز. اسأل زي ما بتحكي في الموقع: «إيه اللي بيأخرنا؟»، «بند المحارة يبدأ امتى؟»، «لو العمالة قلت النص؟». ولو السؤال محتاج رأي أوسع، بشاور النموذج الذكي — بس الأرقام دايماً من حسابات مشروعك الحقيقية.`;
+    if (has(/اهلا|السلام|هاي|صباح|مساء|ازيك|عامل ايه/)) return `أهلاً بيك! أنا فاهم مشروع «${name}» كله: الجدول، المسار الحرج، التكلفة، الأسعار، الكميات، ونسب الإنجاز. اسأل زي ما بتحكي في الموقع: «أغلى بند؟»، «البنود اللي تشتغل في يناير؟»، «إيه اللي بيأخرنا؟»، «بند المحارة يبدأ امتى؟»، «لو العمالة قلت النص؟». ولو السؤال محتاج رأي أوسع، بشاور النموذج الذكي — بس الأرقام دايماً من حسابات مشروعك الحقيقية.`;
 
     return null;
 }
+
+// صادرات للاختبار الآلي بس — مش جزء من واجهة التطبيق
+export const __test_deterministic = deterministic;
+export const __test_digest = digest;
 
 async function askAI(question: string, facts: string, history: Msg[]): Promise<string> {
     const controller = new AbortController();
@@ -586,7 +644,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
 
 export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, usageErrorCode, onRetryUsage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; usageErrorCode: string; onRetryUsage: () => void; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
-    const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
+    const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
