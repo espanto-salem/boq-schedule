@@ -10,6 +10,9 @@ const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعت�
 
 interface RelRow { item: Item; pred: Pred; predItem?: Item }
 
+// اسم البند في كروت المراجعة مختصر عشان الكارت يفضل مقروء، والاسم الكامل في التلميح
+const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…');
+
 export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void }) {
     const { project } = props;
     const [filter, setFilter] = useState<'proposed' | 'accepted' | 'all'>('proposed');
@@ -47,6 +50,20 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action: 'modify', note: `${type}+${lag}` }, items);
     };
 
+    // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
+    const acceptShown = () => {
+        const targets = shown.filter((r) => statusOf(r) === 'proposed');
+        if (!targets.length) return;
+        if (!window.confirm(`اعتماد ${targets.length} علاقة معروضة دفعة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
+        const keys = new Set(targets.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
+        const items = project.items.map((it) => ({
+            ...it,
+            preds: it.preds.map((p) => (keys.has(`${it.id}|${p.id}|${p.type}`) ? { ...p, status: 'accepted' as const } : p)),
+        }));
+        const entries: FeedbackEntry[] = targets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
+        props.onChange({ ...project, items, feedback: (project.feedback || []).concat(entries) });
+    };
+
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
         setAuditBusy(true); setAuditErr('');
@@ -77,6 +94,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق الذكاء'}</button>
+                <button type="button" className="boq-btn is-quiet" disabled={!shown.some((r) => statusOf(r) === 'proposed')} onClick={acceptShown}>اعتماد كل المعروضة ({shown.filter((r) => statusOf(r) === 'proposed').length})</button>
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
             {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق الذكاء ({audit.model || 'AI'}): {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
@@ -85,7 +103,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>علاقات المدقق بيقترح إضافتها</div>
                     {audit.missing.map((m, i) => (
                         <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '3px 0', fontSize: 13 }}>
-                            <span>«{byId.get(m.to)?.name || m.to}» بعد «{byId.get(m.from)?.name || m.from}»</span>
+                            <span title={`${byId.get(m.to)?.name || m.to} ← ${byId.get(m.from)?.name || m.from}`}>«{short(byId.get(m.to)?.name || m.to)}» بعد «{short(byId.get(m.from)?.name || m.from)}»</span>
                             <span className="boq-muted">— {m.why}</span>
                             <button type="button" className="boq-linkbtn" onClick={() => addMissing(m.from, m.to, m.why)}>أضفها للمراجعة</button>
                         </div>
@@ -98,8 +116,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                     const st = statusOf(row);
                     return (
                         <div className="boq-depcard" key={`${row.item.id}-${row.pred.id}-${i}`} style={{ display: 'block' }}>
-                            <div style={{ fontWeight: 600 }}>
-                                «{row.item.name}» بعد «{row.predItem ? row.predItem.name : row.pred.id}»
+                            <div style={{ fontWeight: 600 }} title={`${row.item.name} ← ${row.predItem ? row.predItem.name : row.pred.id}`}>
+                                «{short(row.item.name)}» بعد «{short(row.predItem ? row.predItem.name : row.pred.id)}»
                                 <span className="boq-muted"> — {row.pred.type}{row.pred.lag ? `+${row.pred.lag}` : ''}</span>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
@@ -132,7 +150,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         const it = byId.get(f.itemId); const pr = byId.get(f.predId);
                         return (
                             <div key={i} className="boq-muted" style={{ fontSize: 12, padding: '3px 0' }}>
-                                {ACTION_LABEL[f.action]} علاقة «{it ? it.name : f.itemId}» بعد «{pr ? pr.name : f.predId}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
+                                {ACTION_LABEL[f.action]} علاقة «{short(it ? it.name : f.itemId, 60)}» بعد «{short(pr ? pr.name : f.predId, 60)}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
                             </div>
                         );
                     })}
