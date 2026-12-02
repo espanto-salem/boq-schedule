@@ -1,4 +1,4 @@
-import type { Item, Pred, Project, LinkType } from './boq';
+import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { enTerms, findCyclePath } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
@@ -701,4 +701,30 @@ export function applyCrossRules(project: Project): Project {
         structure.forEach((st) => link(st, it));
     });
     return { ...project, items };
+}
+
+// اعتماد آلي لعلاقات مشروع جديد أو مقايسة مستوردة: كل علاقة مقترحة (قواعد أو مدقق) بتتعتمد من نفسها —
+// طلب المالك: إنشاء/استيراد ← ربط ← تدقيق ← اعتماد بيحصل لوحده من غير تدخل، وكل اعتماد بينتج قيد في سجل الملاحظات من جهة الاستدعاء
+export function autoAcceptRels(project: Project): { project: Project; accepted: { itemId: string; predId: string }[] } {
+    const accepted: { itemId: string; predId: string }[] = [];
+    const items = project.items.map((it) => {
+        if (!it.preds.some((p) => (p.status ?? (p.src === 'user' ? 'accepted' : 'proposed')) !== 'accepted')) return it;
+        return {
+            ...it,
+            preds: it.preds.map((p) => {
+                const st = p.status ?? (p.src === 'user' ? 'accepted' : 'proposed');
+                if (st === 'accepted') return p;
+                accepted.push({ itemId: it.id, predId: p.id });
+                return { ...p, status: 'accepted' as const };
+            }),
+        };
+    });
+    return { project: { ...project, items }, accepted };
+}
+
+// مشروع جديد أو مقايسة مستوردة بتجهز نهائيًا: اعتماد آلي لكل العلاقات المقترحة + ختم نسخة القواعد + تسجيل كل اعتماد في سجل الملاحظات
+export function finalizeFreshProject(project: Project, rulesV: number, note: string): Project {
+    const acc = autoAcceptRels(project);
+    const fb: FeedbackEntry[] = acc.accepted.map((a) => ({ ts: new Date().toISOString(), itemId: a.itemId, predId: a.predId, action: 'accept', note }));
+    return { ...acc.project, rulesV, feedback: (acc.project.feedback || []).concat(fb) };
 }

@@ -1,8 +1,8 @@
 declare const __BUILD__: string;
 import { Advisor } from './Advisor';
-import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, type LinkIssue } from './logic';
+import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
+import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport } from './xlsx';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
@@ -342,7 +342,7 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
-    const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: SAMPLE }] });
+    const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }] });
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
@@ -523,13 +523,13 @@ export function App() {
     const addDemoCopy = () => {
         try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
         const id = uid();
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: JSON.parse(JSON.stringify(SAMPLE)) }]) });
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) });
         setOpenId(null); setImportNote(''); setRelReview(false);
     };
     const enterDemo = () => {
         const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
         if (existing) commit({ ...libRef.current, current: existing.id });
-        else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي', project: JSON.parse(JSON.stringify(SAMPLE)) }]) }); }
+        else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) }); }
         setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
     };
     const newProjectOld = () => {
@@ -1122,6 +1122,37 @@ export function App() {
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
         setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste });
     };
+    // التدقيق الآلي بعد الاستيراد/الإنشاء: المدقق بيعدّي على العلاقات فورًا، وإضافته بتتطبق بس لو موافقة للقواعد الهندسية
+    // (مش بتخالف ترتيب المراحل، مش بتخالف قاعدة معروفة، ومش بتعمل حلقة) — أي حاجة تانية بتفضل زي ما القواعد سابتها
+    const autoAuditImported = async (base: Project) => {
+        let cur = base;
+        try {
+            const audit = await aiAuditRelations(base);
+            const byId = new Map(base.items.map((it) => [it.id, it] as [string, Item]));
+            const ctx = base.items.map((x) => x.name).join(' ');
+            let items2 = base.items;
+            let fixes = 0;
+            for (const m of audit.missing.slice(0, 20)) {
+                const from = byId.get(m.from); const to = byId.get(m.to);
+                if (!from || !to) continue;
+                const freshTo = items2.find((it) => it.id === m.to);
+                if (!freshTo || freshTo.preds.some((p) => p.id === m.from)) continue;
+                const sf = strictStage(from.name); const st = strictStage(to.name);
+                if (sf != null && st != null && sf > st) continue;
+                if (illogicalLink(from, to, ctx)) continue;
+                if (wouldCycle(items2, m.from, m.to)) continue;
+                items2 = items2.map((it) => it.id === m.to ? { ...it, preds: it.preds.concat([{ id: m.from, type: 'FS' as const, lag: 0, src: 'ai' as const, reason: `مدقق آلي عند الاستيراد: ${m.why}`, conf: 'med' as const, status: 'accepted' as const }]) } : it);
+                fixes += 1;
+            }
+            if (fixes) cur = enforceLogic({ ...base, items: items2 }).project;
+        } catch (e) { void e; }
+        if (projectRef.current !== base) return; // المستخدم عدّل حاجة أثناء المراجعة — منطبّقش فوق تعديلاته
+        const finalP = finalizeFreshProject(cur, RULES_VERSION, 'اعتماد آلي بعد مراجعة المدقق');
+        projectRef.current = finalP;
+        update(finalP);
+        setLinkAudit(auditLinks(finalP));
+    };
+
     const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean }) => {
         setImportReview(null);
         const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
@@ -1134,11 +1165,13 @@ export function App() {
         let dbSeed = { added: 0, updated: 0, total: loadDb().length };
         if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
         // نفس التصحيحات الهندسية اللي بيطبقها زر «قدّر بالقواعد الهندسية» عشان الاستيراد وإعادة الاشتقاق يطلعوا نفس النتيجة دايماً
-        const next = { ...enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) })).project, rulesV: RULES_VERSION };
+        // استيراد/إنشاء: ربط بالقواعد ← تدقيق ← اعتماد آلي كامل من غير تدخل المستخدم (طلب المالك)
+        const next = finalizeFreshProject(enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) })).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         update(next);
         setLinkAudit(auditLinks(next)); setRelReview(true);
+        void autoAuditImported(next);
         // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
         if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
