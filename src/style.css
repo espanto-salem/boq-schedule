@@ -1174,3 +1174,20 @@ body { max-width: 100%; }
 .boq-result-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .boq-result-acts .boq-btn { padding: 6px 14px; font-size: 12.5px; min-height: 32px; }
 .boq-chat-msg .boq-result-acts { margin-top: 8px; }
+
+/* جاهزية التنفيذ: معيّن المشتريات على الجانت + شرائح القيود */
+.boq-procure { position: absolute; top: 50%; width: 8px; height: 8px; background: #e07b2a; border-radius: 1px; transform: translateY(-50%) rotate(45deg); margin-left: -4px; z-index: 2; box-shadow: 0 1px 4px rgba(224, 123, 42, 0.55); pointer-events: auto; }
+.boq-procure.is-late { background: #d62839; box-shadow: 0 1px 4px rgba(214, 40, 57, 0.6); }
+.boq-key.is-procure { width: 8px; height: 8px; transform: rotate(45deg); background: #e07b2a; border-radius: 1px; }
+.boq-ready-row span { width: 100%; }
+.boq-ready-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.boq-ready-chip { border: 1px solid var(--ds-hairline); background: transparent; color: var(--ds-ink-2); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-family: inherit; cursor: pointer; }
+.boq-ready-chip.s1 { border-color: var(--ds-green); color: var(--ds-green); background: rgba(29,122,77,.1); }
+.boq-ready-chip.s2 { border-color: var(--ds-red); color: var(--ds-red); background: rgba(237,49,62,.1); }
+.boq-ready-pred { color: var(--ds-red); font-weight: 700; }
+.boq-ready-proc { display: inline-block; margin-top: 4px; }
+.boq-ready-proc.is-late { color: var(--ds-red); font-weight: 700; }
+.boq-ready-proc.is-soon { color: var(--ds-accent); font-weight: 700; }
+.boq-ready-c.is-ready { color: var(--ds-green); }
+.boq-ready-c.is-partial { color: var(--ds-accent); }
+.boq-ready-c.is-blocked { color: var(--ds-red); }

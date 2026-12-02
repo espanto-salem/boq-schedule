@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtShort, ganttGroups, phaseColorOf, shortName, wbsOf, type Computed, type Project, type Schedule } from './boq';
+import { TERM_TIP, dateFor, fmtShort, ganttGroups, phaseColorOf, shortName, wbsOf, type Computed, type Project, type Schedule } from './boq'
+import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
 interface Props {
@@ -426,6 +427,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                             >
                                 {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
                                 {row.item.milestone ? <span className="boq-mile is-user" style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · مايلستون — ${dstr(row.item.es)}`} /> : null}
+                                {!row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
                                 {!row.item.milestone && row.item.ff > 0 && <span
                                     className="boq-float"
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
@@ -515,6 +517,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-float" />السماحية الحرة Free Float</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span><i className="boq-key is-ms" />مايلستون</span>
+            <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
             <span>لون لكل مرحلة · الخطوط برؤوس الأسهم: علاقات التبعية بين البنود</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>

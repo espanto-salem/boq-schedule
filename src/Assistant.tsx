@@ -2,16 +2,17 @@ import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
+import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
 export const AI_TAB_LABEL = 'سلاحك السري';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
-export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
+export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready';
 export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
-const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»' };
+const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»' };
 
 /** أزرار ثابتة تحت أي نتيجة من «سلاحك السري»: «تمام» يخفي النتيجة، «انسخ» ينسخها، «طلّعها في تقرير» يصدّرها PDF مستقل */
 function ResultActions({ text, pdfTitle, project, filename, onDismiss }: { text: string; pdfTitle: string; project: string; filename: string; onDismiss: () => void }) {
@@ -617,6 +618,129 @@ function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Pro
     </div>;
 }
 
+// ===== جاهزية التنفيذ =====
+
+const MARK_LABEL = ['لسه', 'جاهز', 'مانع'];
+
+function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string; onApply: (next: Project) => void; locked: boolean; onConsume: () => void }) {
+    const [rows, setRows] = useState<ReadyRow[] | null>(null);
+    const [issues, setIssues] = useState<ProdIssue[]>([]);
+    const [aiText, setAiText] = useState('');
+    const [aiErr, setAiErr] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const marks: ReadyMarks = project.readiness || {};
+
+    const scan = async () => {
+        if (busy) return;
+        setBusy(true); setAiText(''); setAiErr(false);
+        const found = readinessRows(project, schedule.items, an);
+        const probs = prodIssues(schedule.items);
+        setRows(found); setIssues(probs);
+        onConsume();
+        try {
+            const facts = [
+                `المشروع: ${name} | تاريخ المتابعة: ${an.statusDate}`,
+                `البنود اللي بتبدأ خلال 3 أسابيع (${found.length}):`,
+                ...found.slice(0, 14).map((row) => {
+                    const v = VERDICT_LABEL[verdictOf(row, marks[row.item.id] || {})];
+                    const proc = row.plan ? ` | خامة حرجة: ${row.plan.material} — آخر تقديم للاعتماد ${fmtDay(project, Math.max(0, row.plan.submit))}` : '';
+                    const preds = row.predsDone ? '' : ` | السابق لسه مخلصش: ${row.pendingPreds.slice(0, 3).join('، ')}`;
+                    return `- ${row.item.name} (يبدأ ${fmtDay(project, row.item.es)}) — ${v}${preds}${proc}`;
+                }),
+                probs.length ? `إنتاجيات غير واقعية (${probs.length}): ${probs.slice(0, 5).map((is) => `${is.item.name} (مفترض ${is.implied.toFixed(1)} ${is.item.unit}/يوم للفريق)`).join('، ')}` : 'مفيش إنتاجيات غير واقعية.',
+            ].join('\n');
+            const reply = await askAI(
+                'دي نتايج فحص «جاهزية التنفيذ» لجدول مشروع. لخصلي لمدير الموقع في 4-6 سطور: إيه البنود اللي بتبدأ قريب ومش جاهزة، وإيه أخطر ميعاد شراء/اعتماد خامة، وإيه أول 3 حركات عملية يعملها الأسبوع ده. التزم بالنتايج دي فقط من غير اختراع أي بند أو خامة.',
+                facts, [],
+            );
+            setAiText(reply);
+        } catch (error) {
+            void error;
+            setAiErr(true);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const cycle = (itemId: string, key: ReadyCheckKey) => {
+        const cur = (marks[itemId] && marks[itemId][key]) || 0;
+        onApply({ ...project, readiness: { ...marks, [itemId]: { ...(marks[itemId] || {}), [key]: (cur + 1) % 3 } } });
+    };
+
+    const resultText = () => {
+        if (!rows) return '';
+        const counts = { ready: 0, partial: 0, blocked: 0 };
+        rows.forEach((row) => { counts[verdictOf(row, marks[row.item.id] || {})] += 1; });
+        const lines = [
+            `فحص جاهزية التنفيذ — ${name} — تاريخ المتابعة ${an.statusDate}`,
+            `${rows.length} بند يبدأ خلال 3 أسابيع: جاهز ${counts.ready} · جاهز جزئيًا ${counts.partial} · مش جاهز ${counts.blocked}`,
+            '',
+            ...rows.map((row, i) => {
+                const m = marks[row.item.id] || {};
+                const checks = READY_CHECKS.map((c) => `${c.label}: ${MARK_LABEL[m[c.key] || 0]}`).join(' | ');
+                const proc = row.plan ? `\nخامة حرجة: ${row.plan.material} — آخر تقديم للاعتماد ${fmtDay(project, Math.max(0, row.plan.submit))} · الاعتماد والتعاقد ${fmtDay(project, Math.max(0, row.plan.approve))} · التوريد للموقع ${fmtDay(project, Math.max(0, row.plan.supply))}` : '';
+                const preds = row.predsDone ? '' : `\nالسابق لسه مخلصش: ${row.pendingPreds.join('، ')}`;
+                return `${i + 1}) ${row.item.name} — يبدأ ${fmtDay(project, row.item.es)} — ${VERDICT_LABEL[verdictOf(row, m)]}\n${checks}${preds}${proc}`;
+            }),
+        ];
+        if (issues.length) {
+            lines.push('', `إنتاجيات غير واقعية (${issues.length}):`);
+            issues.forEach((is) => lines.push(`- «${is.item.name}»: مفترض ${is.implied.toFixed(1)} ${is.item.unit}/يوم للفريق والمعدل القياسي ${is.bench} — ${is.needCrews <= 6 ? `محتاج ${is.needCrews} فرق بدل ${is.item.crew || 1}` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}`));
+        }
+        if (aiText) lines.push('', `خلاصة الذكاء الاصطناعي:\n${aiText}`);
+        return lines.join('\n');
+    };
+
+    return <div className="boq-cmdbox">
+        <h2 className="boq-h2">جاهزية التنفيذ</h2>
+        <p className="boq-note">قبل ما أي بند يبدأ: هل الرسومات والخامات والمعدات والفريق ومنطقة العمل جاهزين فعلًا؟ الفحص بيحسب آخر ميعاد لحل كل مانع، وبيظبط مواعيد اعتماد وتوريد الخامات الحرجة بالجدولة العكسية (ومعيّن برتقالي ◆ على الجانت عند آخر ميعاد شراء)، وبيكشف المدد اللي إنتاجيتها مش واقعية ويقترح الفرق المطلوبة. أشر على كل قيد: لسه ← جاهز ← مانع — تأشيراتك بتتحفظ مع المشروع.</p>
+        {locked ? <UpgradeCard feature="ready" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيفحص…' : 'افحص الجاهزية دلوقتي'}</button></div>}
+        {rows ? <>
+            {(() => {
+                const counts = { ready: 0, partial: 0, blocked: 0 };
+                rows.forEach((row) => { counts[verdictOf(row, marks[row.item.id] || {})] += 1; });
+                return <p className="boq-note"><b>{rows.length}</b> بند يبدأ خلال 3 أسابيع — جاهز: <b className="boq-ready-c is-ready">{counts.ready}</b> · جزئيًا: <b className="boq-ready-c is-partial">{counts.partial}</b> · مش جاهز: <b className="boq-ready-c is-blocked">{counts.blocked}</b></p>;
+            })()}
+            <div className="boq-cmdops">
+                {rows.map((row) => {
+                    const m = marks[row.item.id] || {};
+                    const verdict = verdictOf(row, m);
+                    const urg = row.plan ? procureUrgency(row.plan, an.statusIdx) : null;
+                    return <div key={row.item.id} className={`boq-cmdop boq-ready-row is-${verdict}`}>
+                        <span>
+                            <b className={`boq-risk-tag is-${verdict === 'ready' ? 'ai' : verdict === 'partial' ? 'mid' : 'high'}`}>{VERDICT_LABEL[verdict]}</b>
+                            <b>{row.item.code} · {row.item.name}</b>
+                            <br /><small>البداية: {fmtDay(project, row.item.es)}{row.daysLeft <= 0 ? ' (شغال دلوقتي)' : ` (بعد ${row.daysLeft} يوم عمل)`} — أي مانع لازم يتحل قبل التاريخ ده.</small>
+                            {!row.predsDone ? <><br /><small className="boq-ready-pred">السابق لسه مخلصش: {row.pendingPreds.join('، ')}</small></> : null}
+                            <span className="boq-ready-checks">
+                                {READY_CHECKS.map((c) => {
+                                    const st = m[c.key] || 0;
+                                    return <button key={c.key} type="button" className={`boq-ready-chip s${st}`} title="اضغط للتبديل: لسه ← جاهز ← مانع" onClick={() => cycle(row.item.id, c.key)}>{c.label}: {MARK_LABEL[st]}</button>;
+                                })}
+                            </span>
+                            {row.plan && urg ? <><br /><small className={`boq-ready-proc is-${urg}`}>خامة حرجة: {row.plan.material} — آخر تقديم للاعتماد {fmtDay(project, Math.max(0, row.plan.submit))} · الاعتماد والتعاقد {fmtDay(project, Math.max(0, row.plan.approve))} · التوريد للموقع {fmtDay(project, Math.max(0, row.plan.supply))}{urg === 'late' ? ' — متأخر! اتحرك فورًا' : urg === 'soon' ? ' — قريب، تابعه' : ''}</small></> : null}
+                        </span>
+                    </div>;
+                })}
+                {!rows.length ? <div className="boq-cmdop"><span>مفيش بنود بتبدأ خلال 3 أسابيع من تاريخ المتابعة — حدّث تاريخ المتابعة لو المشروع متقدم.</span></div> : null}
+                {issues.length ? <div className="boq-cmdop boq-ready-issues"><span><b className="boq-risk-tag is-mid">إنتاجيات غير واقعية ({issues.length})</b>
+                    {issues.slice(0, 6).map((is) => <small key={is.item.id} style={{ display: 'block', marginTop: 4 }}>«{is.item.name}»: مفترض {is.implied.toFixed(1)} {is.item.unit}/يوم للفريق والمعدل القياسي {is.bench} — {is.needCrews <= 6 ? `الحل: ${is.needCrews} فرق بدل ${is.item.crew || 1}` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}</small>)}
+                </span></div> : null}
+                {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
+                {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
+                {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص الجاهزية دلوقتي» تاني بعد دقيقة.</span></div> : null}
+            </div>
+            <ResultActions
+                text={resultText()}
+                pdfTitle="جاهزية التنفيذ"
+                project={name}
+                filename="جاهزية-التنفيذ.pdf"
+                onDismiss={() => { setRows(null); setIssues([]); setAiText(''); setAiErr(false); }}
+            />
+        </> : null}
+    </div>;
+}
+
 // ===== تقرير الاستشاري بضغطة =====
 
 function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string; locked: boolean; onConsume: () => void }) {
@@ -764,6 +888,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
+        <ReadyPanel project={project} schedule={schedule} an={an} name={name} onApply={onApply} locked={locked('ready')} onConsume={() => consume('ready')} />
         <CmdEditor project={project} onApply={onApply} name={name} locked={locked('cmd')} onConsume={() => consume('cmd')} />
         <RiskRadar project={project} schedule={schedule} an={an} name={name} locked={locked('radar')} onConsume={() => consume('radar')} />
         <ConsultantReport project={project} schedule={schedule} an={an} name={name} locked={locked('report')} onConsume={() => consume('report')} />

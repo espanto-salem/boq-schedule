@@ -41,7 +41,7 @@ export interface Item {
 }
 export interface WhatIf { id: string; days: number }
 export const RULES_VERSION = 4;
-export interface Project { feedback?: FeedbackEntry[]; rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[] }
+export interface Project { feedback?: FeedbackEntry[]; rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; holidays?: string[]; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[]; /** تأشيرات جاهزية التنفيذ لكل بند: readiness[itemId][checkKey] = 0 لسه / 1 جاهز / 2 مانع */ readiness?: Record<string, Record<string, number>> }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
 export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
