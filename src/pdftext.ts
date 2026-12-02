@@ -223,8 +223,10 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             pdf.setDrawColor(INK); pdf.setLineWidth(0.35);
             pdf.line(MX, TOP + 1, W - MX, TOP + 1);
             pdf.line(MX, TOP + 8, W - MX, TOP + 8);
+            // فواصل الأعمدة الرأسية واضحة وممتدة من فوق العناوين لآخر صف
+            pdf.setLineWidth(0.25); pdf.setDrawColor(MUTE);
+            [MX, MX + nameW, MX + nameW + durW, MX + nameW + durW + dtW, gx0].forEach((cx) => pdf.line(cx, TOP + 1, cx, yEnd + 1));
             pdf.setLineWidth(0.2); pdf.setDrawColor(LINE);
-            [MX + nameW, MX + nameW + durW, MX + nameW + durW + dtW, gx0].forEach((cx) => pdf.line(cx, TOP + 8, cx, yEnd + 1));
             part.forEach((row, r) => { const yb = yAt[r] - 4.2 + rowHOf(row); pdf.line(MX, yb, gx1, yb); });
             pdf.line(MX, yTop - 4.2, gx1, yTop - 4.2);
             font(false, 7, MUTE); pdf.setDrawColor(LINE);

@@ -75,10 +75,10 @@ body { background: var(--ds-page); }
 .boq-glabel.is-head { align-items: center; font-size: 10px; font-weight: 700; color: var(--ds-ink-3); }
 /* جدول الجانت كجدول حقيقي: صف العناوين مفصول بخط من فوق ومن تحت، وخطوط بين الأعمدة والصفوف */
 .boq-gantt .boq-glabel { gap: 0; border-bottom: 1px solid var(--ds-hairline); }
-.boq-glabel > span, .boq-glabel > button, .boq-glabel > input { align-self: stretch; border-inline-end: 1px solid var(--ds-hairline); }
+.boq-glabel > span, .boq-glabel > button, .boq-glabel > input { align-self: stretch; border-inline-end: 1px solid rgba(127, 127, 127, 0.45); }
 .boq-glabel > span { padding: 0 4px; }
 .boq-glabel > span:not(.boq-gname) { display: flex; align-items: center; }
-.boq-glabel > .boq-gname { align-content: center; }
+.boq-glabel > .boq-gname { align-content: center; flex: 1 1 auto; min-width: 0; }
 .boq-glabel > *:last-child { border-inline-end: 0; }
 .boq-gcode { min-width: 26px; justify-content: center; }
 .boq-gantt .boq-ghead .boq-glabel { border-top: 1.5px solid var(--ds-ink-4, #9a9497); border-bottom: 1.5px solid var(--ds-ink-4, #9a9497); height: 24px; }
