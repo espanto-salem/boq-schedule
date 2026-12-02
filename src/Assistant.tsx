@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
+import { exportTextPdf } from './pdftext';
 
 export const AI_TAB_LABEL = 'سلاحك السري';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
@@ -11,6 +12,26 @@ export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»' };
+
+/** أزرار ثابتة تحت أي نتيجة من «سلاحك السري»: «تمام» يخفي النتيجة، «انسخ» ينسخها، «طلّعها في تقرير» يصدّرها PDF مستقل */
+function ResultActions({ text, pdfTitle, project, filename, onDismiss }: { text: string; pdfTitle: string; project: string; filename: string; onDismiss: () => void }) {
+    const [copied, setCopied] = useState(false);
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const copy = () => {
+        const fin = () => { setCopied(true); setTimeout(() => setCopied(false), 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(fin, fin); else fin();
+    };
+    const makePdf = async () => {
+        if (pdfBusy) return;
+        setPdfBusy(true);
+        try { await exportTextPdf({ title: pdfTitle, body: text, project, filename }); } catch (e) { void e; } finally { setPdfBusy(false); }
+    };
+    return <div className="boq-result-acts">
+        <button type="button" className="boq-btn is-quiet" onClick={onDismiss}>تمام</button>
+        <button type="button" className="boq-btn is-quiet" onClick={copy}>{copied ? 'اتنسخ ✓' : 'انسخ'}</button>
+        <button type="button" className="boq-btn is-quiet" disabled={pdfBusy} onClick={() => void makePdf()}>{pdfBusy ? 'بيجهّز التقرير…' : 'طلّعها في تقرير'}</button>
+    </div>;
+}
 
 function UpgradeCard({ feature }: { feature: AiFeature }) {
     return <div className="boq-upgrade">
@@ -362,7 +383,7 @@ function scanRisks(project: Project, schedule: ReturnType<typeof compute>, an: A
 
 const RISK_LEVEL = { high: 'خطر عالي', mid: 'انتبه', note: 'ملحوظة' } as const;
 
-function RiskRadar({ project, schedule, an, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; locked: boolean; onConsume: () => void }) {
+function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string; locked: boolean; onConsume: () => void }) {
     const [risks, setRisks] = useState<Risk[] | null>(null);
     const [aiText, setAiText] = useState('');
     const [aiErr, setAiErr] = useState(false);
@@ -406,6 +427,13 @@ function RiskRadar({ project, schedule, an, locked, onConsume }: { project: Proj
             {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
             {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
+        {risks && !busy ? <ResultActions
+            text={(risks.length ? risks.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}\n${r.detail}`).join('\n\n') : 'الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها.') + (aiText ? `\n\nخلاصة الذكاء الاصطناعي:\n${aiText}` : '')}
+            pdfTitle="رادار المخاطر المصري"
+            project={name}
+            filename="رادار-المخاطر.pdf"
+            onDismiss={() => { setRisks(null); setAiText(''); setAiErr(false); }}
+        /> : null}
     </div>;
 }
 
@@ -533,7 +561,7 @@ async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
     }
 }
 
-function CmdEditor({ project, onApply, locked, onConsume }: { project: Project; onApply: (next: Project) => void; locked: boolean; onConsume: () => void }) {
+function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Project; onApply: (next: Project) => void; name: string; locked: boolean; onConsume: () => void }) {
     const [cmd, setCmd] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
@@ -579,6 +607,13 @@ function CmdEditor({ project, onApply, locked, onConsume }: { project: Project; 
                 </div>)}
             {ops.some((op) => !op.err && !done.has(op.key)) && ops.filter((op) => !op.err).length > 1 ? <div className="boq-modal-acts"><button type="button" className="boq-btn" onClick={() => ops.filter((op) => !op.err && !done.has(op.key)).forEach(applyOne)}>اعتمد الكل</button></div> : null}
         </div> : null}
+        {ops && ops.length ? <ResultActions
+            text={[`الأمر: ${cmd}`, '', 'العمليات المقترحة:', ...ops.map((op, i) => `${i + 1}) ${op.err ? `مشكلة: ${op.err}` : `${op.text}${done.has(op.key) ? ' (اتطبق)' : ''}`}`)].join('\n')}
+            pdfTitle="عدّل الجدول بأمر نصي"
+            project={name}
+            filename="امر-تعديل-الجدول.pdf"
+            onDismiss={() => { setOps(null); setErr(''); }}
+        /> : null}
     </div>;
 }
 
@@ -588,6 +623,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     const [draft, setDraft] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
+    const [pdfBusy, setPdfBusy] = useState(false);
 
     const write = async () => {
         if (busy) return;
@@ -637,6 +673,12 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
             <div className="boq-modal-acts">
                 <button type="button" className="boq-btn" onClick={() => { void navigator.clipboard.writeText(draft); }}>انسخ التقرير</button>
                 <a className="boq-btn" href={`https://wa.me/?text=${encodeURIComponent(draft)}`} target="_blank" rel="noreferrer">افتح في واتساب</a>
+                <button type="button" className="boq-btn" disabled={pdfBusy} onClick={() => void (async () => {
+                    if (pdfBusy) return;
+                    setPdfBusy(true);
+                    try { await exportTextPdf({ title: 'تقرير المتابعة الأسبوعية', body: draft, project: name, filename: 'تقرير-الاستشاري.pdf' }); } catch (e) { void e; } finally { setPdfBusy(false); }
+                })()}>{pdfBusy ? 'بيجهّز التقرير…' : 'طلّعها في تقرير'}</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => setDraft('')}>تمام</button>
             </div>
         </> : null}
     </div>;
@@ -694,7 +736,21 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy || chatLocked} onClick={() => void send(chip)}>{chip}</button>)}
         </div>
         <div className="boq-chat" ref={listRef}>
-            {msgs.map((m, i) => <div key={i} className={`boq-chat-msg${m.role === 'user' ? ' is-user' : ''}`}>{m.text.split('\n').map((line, j) => <p key={j}>{line}</p>)}</div>)}
+            {msgs.map((m, i) => {
+                let question = '';
+                if (m.role === 'bot') { for (let k = i - 1; k >= 0; k--) { if (msgs[k].role === 'user') { question = msgs[k].text; break; } } }
+                const pending = busy && i === msgs.length - 1;
+                return <div key={i} className={`boq-chat-msg${m.role === 'user' ? ' is-user' : ''}`}>
+                    {m.text.split('\n').map((line, j) => <p key={j}>{line}</p>)}
+                    {m.role === 'bot' && i > 0 && !pending ? <ResultActions
+                        text={question ? `السؤال: ${question}\n\nالإجابة:\n${m.text}` : m.text}
+                        pdfTitle="اسأل جدولك — سؤال وجواب"
+                        project={name}
+                        filename="اسأل-جدولك.pdf"
+                        onDismiss={() => setMsgs((prev) => prev.filter((_, at) => at !== i))}
+                    /> : null}
+                </div>;
+            })}
         </div>
         {chatLocked ? <UpgradeCard feature="ask" /> : <div className="boq-chat-in">
             <input
@@ -708,8 +764,8 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
-        <CmdEditor project={project} onApply={onApply} locked={locked('cmd')} onConsume={() => consume('cmd')} />
-        <RiskRadar project={project} schedule={schedule} an={an} locked={locked('radar')} onConsume={() => consume('radar')} />
+        <CmdEditor project={project} onApply={onApply} name={name} locked={locked('cmd')} onConsume={() => consume('cmd')} />
+        <RiskRadar project={project} schedule={schedule} an={an} name={name} locked={locked('radar')} onConsume={() => consume('radar')} />
         <ConsultantReport project={project} schedule={schedule} an={an} name={name} locked={locked('report')} onConsume={() => consume('report')} />
     </section>;
 }

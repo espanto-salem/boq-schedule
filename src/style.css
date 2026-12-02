@@ -1169,3 +1169,8 @@ body { max-width: 100%; }
 .boq-upgrade ul { text-align: right; margin: 12px auto; padding-inline-start: 22px; max-width: 440px; line-height: 2; }
 .boq-upgrade-cta { background: linear-gradient(90deg, #f5b942, #e8893b) !important; border: none !important; color: #201503 !important; font-weight: 700; padding: 10px 30px; border-radius: 10px; font-size: 15px; }
 .boq-upgrade small { display: block; margin-top: 10px; opacity: .7; }
+
+/* أزرار إجراءات نتيجة «سلاحك السري»: تمام / انسخ / طلّعها في تقرير */
+.boq-result-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.boq-result-acts .boq-btn { padding: 6px 14px; font-size: 12.5px; min-height: 32px; }
+.boq-chat-msg .boq-result-acts { margin-top: 8px; }

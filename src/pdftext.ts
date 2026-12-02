@@ -65,6 +65,50 @@ const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left'
     pdf.text(mirror(raw), x, y, { align, lang: 'ar' });
 };
 
+/** تقرير PDF مستقل لنتيجة واحدة (زي إجابة من «سلاحك السري») — A4 رأسي، نص حقيقي بالخط العربي، بيتنزّل مباشرة */
+export async function exportTextPdf(opts: { title: string; body: string; project: string; filename: string }): Promise<void> {
+    const { jsPDF } = await import('jspdf');
+    const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
+    const pdf: Pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    pdf.addFileToVFS('plex-r.ttf', rb); pdf.addFont('plex-r.ttf', 'PlexAr', 'normal');
+    pdf.addFileToVFS('plex-b.ttf', bb); pdf.addFont('plex-b.ttf', 'PlexAr', 'bold');
+    const PW = 210; const PH = 297; const M = 14; const BOTTOM = PH - 14;
+    const today = dmy(iso(new Date()));
+    const header = () => {
+        pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, PW, 16, 'F');
+        pdf.setTextColor(255, 255, 255); pdf.setFont('PlexAr', 'bold'); pdf.setFontSize(13);
+        T(pdf, fit(pdf, opts.title, 118), PW - M, 10.5);
+        pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9);
+        T(pdf, fit(pdf, opts.project, 52), M, 10.5, 'left');
+        pdf.text(today, M + 60, 10.5, { align: 'left' });
+        pdf.setTextColor(31, 42, 68);
+    };
+    const wrap = (text: string, w: number): string[] => {
+        const words = `${text}`.split(/\s+/).filter(Boolean);
+        const lines: string[] = []; let cur = '';
+        words.forEach((word) => {
+            const trial = cur ? `${cur} ${word}` : word;
+            if (pdf.getTextWidth(trial) <= w) cur = trial;
+            else { if (cur) lines.push(cur); cur = word; }
+        });
+        if (cur) lines.push(cur);
+        return lines.length ? lines : [''];
+    };
+    header();
+    let y = 26;
+    pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(11);
+    opts.body.split('\n').forEach((para) => {
+        if (!para.trim()) { y += 3; return; }
+        wrap(para, PW - 2 * M).forEach((line) => {
+            if (y > BOTTOM) { pdf.addPage('a4', 'portrait'); header(); y = 26; pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(11); }
+            T(pdf, line, PW - M, y);
+            y += 6.4;
+        });
+        y += 1.6;
+    });
+    pdf.save(opts.filename);
+}
+
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean): Promise<{ blob: Blob; pages: number }> {
     const { jsPDF } = await import('jspdf');
     const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
