@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { compute, dateFor, fmtFull, type Computed, type Project } from './boq';
+import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 
 export const AI_TAB_LABEL = 'سلاحك السري';
@@ -41,7 +41,7 @@ function simulateCrew(project: Project, factor: number, schedule: ReturnType<typ
     const delta = sim.total - schedule.total;
     const newEnd = fmtDay(project, sim.total - 1);
     const oldEnd = fmtDay(project, schedule.total - 1);
-    const label = factor < 1 ? `لو العمالة قلت لـ${factor === 0.5 ? 'النص' : 'الربع'}` : factor > 1 ? 'لو ضاعفنا الفرق' : 'لو عادت العمالة زي ما هي';
+    const label = factor < 1 ? `لو العمالة قلت ${factor === 0.5 ? 'للنص' : 'للربع'}` : factor > 1 ? 'لو ضاعفنا الفرق' : 'لو عادت العمالة زي ما هي';
     if (delta === 0) return `${label}: مدة المشروع هتفضل ${schedule.total} يوم عمل والتسليم ${newEnd} — التغيير مش مأثر على المسار الحرج في الحساب الحالي.`;
     return `${label}: مدة المشروع هتتحرك من ${schedule.total} لـ ${sim.total} يوم عمل (${delta > 0 ? '+' : ''}${delta} يوم)، وميعاد الانتهاء هيبقى ${newEnd} بدل ${oldEnd}. ده إعادة حساب حقيقية للجدول كله بفرق أصغر (بحد أدنى فريق واحد لكل بند)، مش مجرد نسبة على الإجمالي.`;
 }
@@ -168,7 +168,180 @@ async function askAI(question: string, facts: string, history: Msg[]): Promise<s
 
 const CHIPS = ['إيه اللي مأخر التسليم؟', 'المسار الحرج', 'حالة التكلفة', 'لو العمالة قلت النص؟', 'هنخلص امتى؟'];
 
-export function Assistant({ project, schedule, name }: { project: Project; schedule: ReturnType<typeof compute>; name: string }) {
+interface CmdOp {
+    key: string;
+    text: string;
+    err?: string;
+    apply: (project: Project) => Project;
+}
+
+const TYPES_OK: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
+
+function normAr(s: string): string { return s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u0640\s]+/g, ' ').trim(); }
+
+/** يحوّل اسم أو كود بند من نص الـ AI لمعرّف حقيقي — ويرجع null لو مش واضح أو متعدد */
+function resolveItem(token: string, items: Item[]): { item?: Item; err?: string } {
+    const t = normAr(String(token || ''));
+    if (!t) return { err: 'اسم بند فاضي' };
+    const byCode = items.find((it) => it.code && it.code.toLowerCase() === t.toLowerCase());
+    if (byCode) return { item: byCode };
+    const scored = items.map((it) => {
+        const n = normAr(it.name);
+        let score = 0;
+        if (n === t) score = 100;
+        else if (n.includes(t)) score = 50 + t.length / n.length;
+        else { const words = t.split(' ').filter((w) => w.length >= 3); const hits = words.filter((w) => n.includes(w)).length; if (words.length && hits === words.length) score = 30 + hits; }
+        return { it, score };
+    }).filter((row) => row.score > 0).sort((a, b) => b.score - a.score);
+    if (!scored.length) return { err: `مفيش بند اسمه «${token}»` };
+    if (scored.length > 1 && scored[0].score === scored[1].score && scored[0].score < 100) return { err: `في أكتر من بند شبه «${token}» (مثلاً: ${scored.slice(0, 2).map((r) => r.it.name).join('، ')}) — سمّي أناي فيهم بالظبط` };
+    return { item: scored[0].it };
+}
+
+/** يبني عمليات التعديل من رد الـ AI مع التحقق الهندسي الكامل قبل أي تطبيق */
+function buildOps(raw: unknown, items: Item[], command: string): CmdOp[] {
+    const ops: { op?: string; item?: string; from?: string; to?: string; type?: string; lag?: number; days?: number; crew?: number }[] = Array.isArray((raw as { ops?: unknown[] })?.ops) ? (raw as { ops: never[] }).ops : [];
+    const out: CmdOp[] = [];
+    ops.forEach((row, at) => {
+        const key = `op-${at}`;
+        const linkLabel = (t: string) => (TYPES_OK.includes(t as LinkType) ? LINK_LABEL[t as LinkType] : LINK_LABEL.FS);
+        if (row.op === 'link' || row.op === 'unlink') {
+            const from = resolveItem(String(row.from || ''), items);
+            const to = resolveItem(String(row.to || ''), items);
+            if (from.err || !from.item) { out.push({ key, text: '', err: from.err || 'البند السابق مش واضح', apply: (p) => p }); return; }
+            if (to.err || !to.item) { out.push({ key, text: '', err: to.err || 'البند اللاحق مش واضح', apply: (p) => p }); return; }
+            const fromId = from.item.id;
+            const toId = to.item.id;
+            const type: LinkType = TYPES_OK.includes(row.type as LinkType) ? (row.type as LinkType) : 'FS';
+            const lag = Math.max(0, Math.min(30, Math.round(Number(row.lag) || 0)));
+            const target = items.find((it) => it.id === toId) as Item;
+            if (row.op === 'link') {
+                if (target.preds.some((p) => p.id === fromId)) { out.push({ key, text: '', err: `«${to.item.name}» مربوط فعلاً بـ«${from.item.name}»`, apply: (p) => p }); return; }
+                if (wouldCycle(items.map((it) => ({ ...it, preds: it.id === toId ? it.preds.concat([{ id: fromId, type, lag }] as Pred[]) : it.preds })), fromId, toId)) { out.push({ key, text: '', err: 'الربط ده هيعمل دورة في العلاقات — مرفوض هندسيًا', apply: (p) => p }); return; }
+                out.push({
+                    key,
+                    text: `اربط «${from.item.name}» قبل «${to.item.name}» — ${linkLabel(type)}${lag ? ` بفاصل ${lag} يوم` : ''}`,
+                    apply: (p) => ({ ...p, items: p.items.map((it) => it.id === toId ? { ...it, preds: it.preds.concat([{ id: fromId, type, lag, src: 'ai' as const, reason: `أمر نصي من المهندس: «${command}»`, conf: 'high' as const, status: 'accepted' as const }]) } : it) }),
+                });
+            } else {
+                if (!target.preds.some((p) => p.id === fromId)) { out.push({ key, text: '', err: `مفيش ربط أصلًا بين «${from.item.name}» و«${to.item.name}»`, apply: (p) => p }); return; }
+                out.push({
+                    key,
+                    text: `افصل «${from.item.name}» عن «${to.item.name}»`,
+                    apply: (p) => ({ ...p, items: p.items.map((it) => it.id === toId ? { ...it, preds: it.preds.filter((pr) => pr.id !== fromId) } : it) }),
+                });
+            }
+            return;
+        }
+        if (row.op === 'duration' || row.op === 'crew') {
+            const found = resolveItem(String(row.item || ''), items);
+            if (found.err || !found.item) { out.push({ key, text: '', err: found.err || 'البند مش واضح', apply: (p) => p }); return; }
+            const item = found.item;
+            if (row.op === 'duration') {
+                const days = Math.round(Number(row.days));
+                if (!Number.isFinite(days) || days < 1 || days > 365) { out.push({ key, text: '', err: `مدة «${row.days}» مش منطقية (المسموح 1 لـ 365 يوم)`, apply: (p) => p }); return; }
+                out.push({
+                    key,
+                    text: `خلي مدة «${item.name}» ${days} يوم (تثبيت يدوي)`,
+                    apply: (p) => ({ ...p, items: p.items.map((it) => it.id === item.id ? { ...it, manual: days } : it) }),
+                });
+            } else {
+                const crew = Math.round(Number(row.crew));
+                if (!Number.isFinite(crew) || crew < 1 || crew > 6) { out.push({ key, text: '', err: `عدد فرق «${row.crew}» مش منطقي (1 لـ 6)`, apply: (p) => p }); return; }
+                out.push({
+                    key,
+                    text: `خلي فرق «${item.name}» ${crew} ${crew === 1 ? 'فريق' : crew === 2 ? 'فريقين' : 'فرق'}`,
+                    apply: (p) => ({ ...p, items: p.items.map((it) => it.id === item.id ? { ...it, crew } : it) }),
+                });
+            }
+            return;
+        }
+        out.push({ key, text: '', err: `نوع عملية مش مدعوم: ${row.op || 'فاضي'} — المدعوم: ربط، فصل، مدة، فرق`, apply: (p) => p });
+    });
+    return out;
+}
+
+async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
+    const list = items.map((it) => `${it.code || '-'}|${it.name}`).join('\n');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
+    try {
+        const response = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+                model: 'openai',
+                messages: [{
+                    role: 'user',
+                    content: `انت محلل أوامر هندسية. المهندس بيديك أمر تعديل على جدول تنفيذ، وانت بتحوّله لعمليات JSON فقط من غير أي شرح. الأنواع المدعومة بالظبط:\n{"op":"link","from":"اسم أو كود البند السابق","to":"اسم أو كود البند اللاحق","type":"FS","lag":0} — type واحد من FS SS FF SF وlag من 0 لـ 30.\n{"op":"unlink","from":"...","to":"..."}\n{"op":"duration","item":"اسم أو كود البند","days":عدد الأيام}\n{"op":"crew","item":"اسم أو كود البند","crew":عدد الفرق}\nقواعد: انسخ اسم البند زي ما هو من القائمة تحت (ممكن تستخدم الكود). أمر واحد ممكن ينتج عنه أكتر من عملية. لو الأمر مش تعديل واضح على الجدول رجّع قائمة فاضية. رجّع JSON فقط بالشكل: {"ops":[...]}\n\nالبنود (كود|اسم):\n${list}\n\nأمر المهندس: ${command}`,
+                }],
+                response_format: { type: 'json_object' },
+                max_tokens: 1200,
+            }),
+        });
+        if (!response.ok) throw new Error(`http ${response.status}`);
+        const data = await response.json();
+        const raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+        const start = raw.indexOf('{');
+        const end = raw.lastIndexOf('}');
+        if (start < 0) throw new Error('no json');
+        return buildOps(JSON.parse(raw.slice(start, end + 1)), items, command);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Project) => void }) {
+    const [cmd, setCmd] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+    const [ops, setOps] = useState<CmdOp[] | null>(null);
+    const [done, setDone] = useState<Set<string>>(new Set());
+
+    const parse = async () => {
+        const command = cmd.trim();
+        if (!command || busy) return;
+        setBusy(true); setErr(''); setOps(null); setDone(new Set());
+        try {
+            const built = await askOps(command, project.items);
+            if (!built.length) setErr('مفهمتش الأمر ده كتعديل على الجدول. جرّب صيغة زي: «اربط بند العزل بعد بند المحارة» أو «خلي مدة بند الدهانات 10 أيام».');
+            else setOps(built);
+        } catch (error) {
+            void error;
+            setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const applyOne = (op: CmdOp) => {
+        if (op.err || done.has(op.key)) return;
+        onApply(op.apply(project));
+        setDone((prev) => new Set(prev).add(op.key));
+    };
+
+    return <div className="boq-cmdbox">
+        <h2 className="boq-h2">عدّل الجدول بأمر نصي</h2>
+        <p className="boq-note">اكتب التعديل زي ما بتحكي: «اربط العزل بعد المحارة»، «افصل الدهانات عن الأرضيات»، «خلي مدة بند السقف 12 يوم»، «خلي فرق الحفر 3». الذكاء الاصطناعي يقترح، وأنت تعتمد كل تعديل قبل ما يتنفذ — مفيش تعديل بيتعمل من غير اعتمادك.</p>
+        <div className="boq-chat-in">
+            <input type="text" value={cmd} placeholder="اكتب أمر التعديل…" aria-label="أمر تعديل الجدول" disabled={busy} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void parse(); }} />
+            <button type="button" className="boq-btn is-primary" disabled={busy || !cmd.trim()} onClick={() => void parse()}>{busy ? 'بيترجم…' : 'ترجم الأمر'}</button>
+        </div>
+        {err ? <p className="boq-cmderr">{err}</p> : null}
+        {ops ? <div className="boq-cmdops">
+            {ops.map((op) => op.err
+                ? <div key={op.key} className="boq-cmdop is-err"><span>{op.err}</span></div>
+                : <div key={op.key} className={`boq-cmdop${done.has(op.key) ? ' is-done' : ''}`}>
+                    <span>{op.text}</span>
+                    {done.has(op.key) ? <b className="boq-cmdok">اتطبق</b> : <button type="button" className="boq-btn is-primary" onClick={() => applyOne(op)}>اعتمد</button>}
+                </div>)}
+            {ops.some((op) => !op.err && !done.has(op.key)) && ops.filter((op) => !op.err).length > 1 ? <div className="boq-modal-acts"><button type="button" className="boq-btn" onClick={() => ops.filter((op) => !op.err && !done.has(op.key)).forEach(applyOne)}>اعتمد الكل</button></div> : null}
+        </div> : null}
+    </div>;
+}
+
+export function Assistant({ project, schedule, name, onApply }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
@@ -223,5 +396,6 @@ export function Assistant({ project, schedule, name }: { project: Project; sched
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>
+        <CmdEditor project={project} onApply={onApply} />
     </section>;
 }

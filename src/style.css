@@ -1135,3 +1135,11 @@ body { max-width: 100%; }
 .boq-chat-in { display: flex; gap: 8px; margin-top: 8px; }
 .boq-chat-in input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); color: var(--ds-ink); font: inherit; font-size: 14px; }
 .boq-chat-in input:focus { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
+.boq-cmdbox { margin-top: 18px; border-top: 1px dashed var(--ds-line); padding-top: 14px; }
+.boq-cmdbox .boq-h2 { margin: 0 0 6px; font-size: 19px; }
+.boq-cmderr { color: var(--ds-red); font-size: 13.5px; margin: 10px 0 0; }
+.boq-cmdops { display: grid; gap: 8px; margin-top: 12px; }
+.boq-cmdop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); color: var(--ds-ink); font-size: 13.5px; }
+.boq-cmdop.is-err { border-color: var(--ds-red); color: var(--ds-red); }
+.boq-cmdop.is-done { opacity: .7; }
+.boq-cmdok { color: var(--ds-green); font-size: 13px; }

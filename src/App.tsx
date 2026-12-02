@@ -1804,7 +1804,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} />}
+        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} />}
         {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
