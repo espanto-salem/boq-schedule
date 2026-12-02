@@ -150,21 +150,91 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     }
     if (sections.includes('gantt')) {
         const byTrade = TRADE_ORDER.flatMap((t) => items.filter((it) => it.trade === t));
-        const parts = chunk(byTrade, 16);
-        parts.forEach((part, i) => {
-            progress('بيرسم جانت…'); newPage(`مخطط جانت (${i + 1}/${parts.length})`);
-            const lw = 80; const gx0 = MX; const gx1 = W - MX - lw; const gw = gx1 - gx0; const rh = 8.2; const total = Math.max(1, an.total);
-            font(false, 8, MUTE);
-            for (let k = 0; k <= 4; k += 1) { const x = gx1 - (gw * k) / 4; pdf.setDrawColor(LINE); pdf.line(x, TOP + 4, x, TOP + 4 + rh * part.length + 2); T(pdf, dOf(Math.round(((total - 1) * k) / 4)), x, TOP + 2, 'center'); }
-            part.forEach((it, r) => {
-                const y = TOP + 6 + r * rh;
-                font(false, 9, INK); T(pdf, fit(pdf, `${it.code} · ${it.name}`, lw - 3), W - MX, y + 5);
-                const bx = gx0 + (it.es / total) * gw; const bw = Math.max(0.8, (Math.max(1, it.ef - it.es) / total) * gw);
-                const left = gx1 - (bx - gx0) - bw; // RTL: الأقدم عند اليمين
-                pdf.setFillColor(it.critical ? RED : BLUE); pdf.roundedRect(gx0 + (gx1 - gx0) - (bx - gx0) - bw, y + 1, bw, rh - 3, 1, 1, 'F');
-                void left;
+        // تخطيط الصفحة: أعمدة البيانات على اليمين (البند/المدة/البداية/النهاية) والرسم على الشمال، والزمن من اليمين لليسار
+        const nameW = 74; const durW = 10; const dtW = 17;
+        const gx1 = W - MX - (nameW + durW + dtW * 2) - 2; const gx0 = MX; const gw = gx1 - gx0;
+        const total = Math.max(1, an.total);
+        const xOf = (day: number) => gx1 - (Math.max(0, Math.min(total, day)) / total) * gw;
+        // خطوة المحور الزمني: أصغر خطوة نظيفة تدينا 15 علامة أو أقل على نطاق المشروع كله
+        const step = [5, 7, 10, 14, 15, 30, 60, 90].find((s) => Math.ceil(total / s) <= 15) || 120;
+        const dm = (day: number) => { const d = dateFor(project.start, Math.max(0, Math.min(total - 1, day)), project.weekend); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
+        // لف اسم البند على سطرين بحد أقصى بدل قطعه بعلامة حذف
+        const wrapName = (text: string, w: number): string[] => {
+            const words = `${text}`.split(/\s+/).filter(Boolean);
+            const lines: string[] = []; let cur = '';
+            words.forEach((word) => {
+                const trial = cur ? `${cur} ${word}` : word;
+                if (pdf.getTextWidth(mirror(trial)) <= w || !cur) cur = trial;
+                else { lines.push(cur); cur = word; }
             });
-            note('الأحمر: مسار حرج · الأزرق: بند عادي · الزمن من اليمين لليسار', BOT + 6);
+            if (cur) lines.push(cur);
+            const clipped = lines.slice(0, 2);
+            if (lines.length > 2) clipped[1] = fit(pdf, lines.slice(1).join(' '), w);
+            return clipped.map((ln) => (pdf.getTextWidth(mirror(ln)) > w ? fit(pdf, ln, w) : ln));
+        };
+        const rowH = (lines: string[]) => (lines.length > 1 ? 11.5 : 7.6);
+        const yTop = TOP + 13; const yBot = BOT - 2;
+        const pages2: { it: Computed; lines: string[] }[][] = [];
+        let curRows: { it: Computed; lines: string[] }[] = []; let yy = yTop;
+        byTrade.forEach((it) => {
+            const lines = wrapName(`${it.code} · ${it.name}`, nameW - 2);
+            if (yy + rowH(lines) > yBot && curRows.length) { pages2.push(curRows); curRows = []; yy = yTop; }
+            curRows.push({ it, lines }); yy += rowH(lines);
+        });
+        if (curRows.length || !pages2.length) pages2.push(curRows);
+        pages2.forEach((part, i) => {
+            progress('بيرسم جانت…'); newPage(`مخطط جانت (${i + 1}/${pages2.length})`);
+            font(true, 8, MUTE);
+            T(pdf, 'البند', W - MX - 1, TOP + 5);
+            T(pdf, 'المدة', W - MX - nameW - durW / 2, TOP + 5, 'center');
+            T(pdf, 'البداية', W - MX - nameW - durW - dtW / 2, TOP + 5, 'center');
+            T(pdf, 'النهاية', W - MX - nameW - durW - dtW - dtW / 2, TOP + 5, 'center');
+            let y = yTop; const yAt: number[] = [];
+            part.forEach(({ lines }) => { yAt.push(y); y += rowH(lines); });
+            const yEnd = y;
+            part.forEach((_, r) => { if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, yAt[r] - 4.2, W - 2 * MX, rowH(part[r].lines), 'F'); } });
+            font(false, 7, MUTE); pdf.setDrawColor(LINE);
+            for (let d = 0; d <= total; d += step) { const x = xOf(d); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, d === 0 ? dOf(0) : dm(d), x, TOP + 7, 'center'); }
+            if (total % step !== 0) { const x = xOf(total); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, dOf(total - 1), x, TOP + 7, 'center'); }
+            pdf.line(gx0, TOP + 8, gx1, TOP + 8);
+            part.forEach(({ it, lines }, r) => {
+                const y0 = yAt[r]; const rh = rowH(lines);
+                font(false, 8.5, INK);
+                lines.forEach((ln, li) => T(pdf, ln, W - MX - 1, y0 + (lines.length > 1 ? li * 4.4 : 1.4)));
+                font(false, 8, MUTE);
+                T(pdf, `${it.dur}`, W - MX - nameW - durW / 2, y0 + 1.4, 'center');
+                T(pdf, sOf(it), W - MX - nameW - durW - dtW / 2, y0 + 1.4, 'center');
+                T(pdf, eOf(it), W - MX - nameW - durW - dtW - dtW / 2, y0 + 1.4, 'center');
+                const bxR = xOf(it.es); const bw = Math.max(0.9, (Math.max(1, it.ef - it.es) / total) * gw);
+                pdf.setFillColor(it.critical ? RED : BLUE); pdf.roundedRect(bxR - bw, y0 - 2.6, bw, Math.min(4.6, rh - 3), 1, 1, 'F');
+            });
+            // أسهم العلاقات بين البنود الظاهرة في نفس الصفحة (FS/SS تدخل يمين الشريط، FF/SF تدخل شماله)
+            const rowOf = new Map<string, number>(); part.forEach(({ it }, r) => rowOf.set(it.id, r));
+            part.forEach(({ it }) => {
+                const r2 = rowOf.get(it.id);
+                if (r2 === undefined) return;
+                (it.preds || []).forEach((pred) => {
+                    const pr = rowOf.get(pred.id);
+                    if (pr === undefined) return;
+                    const src = part[pr].it;
+                    const lt = pred.type || 'FS';
+                    const x1 = lt === 'SS' || lt === 'SF' ? xOf(src.es) : xOf(src.ef);
+                    const x2 = lt === 'FF' || lt === 'SF' ? xOf(it.ef) : xOf(it.es);
+                    const enterRight = lt === 'FS' || lt === 'SS';
+                    const mid = enterRight ? x2 + 2.2 : x2 - 2.2;
+                    const hot = src.critical && it.critical;
+                    const colr = hot ? RED : '#8b96ab';
+                    pdf.setDrawColor(colr); pdf.setLineWidth(0.35);
+                    pdf.line(x1, yAt[pr] - 0.4, mid, yAt[pr] - 0.4);
+                    pdf.line(mid, yAt[pr] - 0.4, mid, yAt[r2] - 0.4);
+                    pdf.line(mid, yAt[r2] - 0.4, x2, yAt[r2] - 0.4);
+                    pdf.setFillColor(colr);
+                    const d = enterRight ? 1 : -1;
+                    pdf.triangle(x2, yAt[r2] - 0.4, x2 + d * 1.8, yAt[r2] - 1.5, x2 + d * 1.8, yAt[r2] + 0.7, 'F');
+                });
+            });
+            pdf.setLineWidth(0.2);
+            note('الأحمر: مسار حرج · الأزرق: بند عادي · الأسهم: علاقات التبعية · الزمن من اليمين لليسار', yEnd + 6);
         });
     }
     if (sections.includes('critical')) {

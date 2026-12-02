@@ -54,6 +54,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showDates, setShowDates] = useState(true);
     const [showCode, setShowCode] = useState(true);
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
+    const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
     const rowAt = (x: number, y: number): string | null => {
         const el = document.elementFromPoint(x, y) as HTMLElement | null;
@@ -89,6 +90,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         const measure = () => {
             if (scrollRef.current) setBoxW(scrollRef.current.clientWidth);
             if (nameRef.current) setNamePx(Math.round(nameRef.current.getBoundingClientRect().width));
+            if (rootRef.current) {
+                const cssRow = parseFloat(getComputedStyle(rootRef.current).getPropertyValue('--boq-row'));
+                if (cssRow > 0) setRowPx(cssRow);
+            }
         };
         measure();
         const ro = new ResizeObserver(measure);
@@ -152,10 +157,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             const from = index.get(pred.id);
             const source = byId.get(pred.id);
             if (from === undefined || !source) return;
+            const lt = pred.type || 'FS';
             links.push({
-                x1: X(source.ef),
+                x1: lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
                 y1: from + TOP_ROWS + 0.5,
-                x2: X(row.item.es),
+                x2: lt === 'FF' || lt === 'SF' ? X(row.item.ef) : X(row.item.es),
                 y2: position + TOP_ROWS + 0.5,
                 hot: source.critical && row.item.critical,
                 fan: 0,
@@ -393,16 +399,23 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
-                    <svg className="boq-links" viewBox={`0 0 100 ${rows.length + MILE_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
+                    <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
-                            return <polyline
-                                key={position}
-                                points={`${link.x1},${link.y1} ${link.mid},${link.y1} ${link.mid},${link.y2} ${link.x2},${link.y2}`}
-                                fill="none"
-                                stroke={link.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.22)'}
-                                strokeWidth={1}
-                                vectorEffect="non-scaling-stroke"
-                            />;
+                            const w = Math.max(1, trackPx);
+                            const x1 = (link.x1 / 100) * w; const x2 = (link.x2 / 100) * w; const mid = (link.mid / 100) * w;
+                            const y1 = link.y1 * rowPx; const y2 = link.y2 * rowPx;
+                            const stroke = link.hot ? 'rgba(237,49,62,0.85)' : 'rgba(31,42,68,0.5)';
+                            let dvx = x2 - mid; if (Math.abs(dvx) < 0.5) dvx = x2 - x1;
+                            const d = dvx >= 0 ? 1 : -1;
+                            return <g key={position}>
+                                <polyline
+                                    points={`${x1},${y1} ${mid},${y1} ${mid},${y2} ${x2},${y2}`}
+                                    fill="none"
+                                    stroke={stroke}
+                                    strokeWidth={1.6}
+                                />
+                                <polygon points={`${x2},${y2} ${x2 - d * 7},${y2 - 3.4} ${x2 - d * 7},${y2 + 3.4}`} fill={link.hot ? '#ed313e' : 'rgba(31,42,68,0.65)'} />
+                            </g>;
                         })}
                     </svg>
                 </div>
@@ -413,6 +426,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-normal" />بند عادي Normal</span>
             <span><i className="boq-key is-float" />السماحية الحرة Free Float</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
+            <span>الخطوط برؤوس الأسهم: علاقات التبعية بين البنود</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تغيّر بداية البند، واسحب طرفه اليمين عشان تغيّر المدة. الحساب بيتحدّث وأنت بتسحب.'}</p>
