@@ -81,7 +81,7 @@ body { background: var(--ds-page); }
 .boq-glabel > .boq-gname { align-content: center; }
 .boq-glabel > *:last-child { border-inline-end: 0; }
 .boq-gcode { min-width: 26px; justify-content: center; }
-.boq-ghead .boq-glabel { border-top: 1.5px solid var(--ds-ink-4, #9a9497); border-bottom: 1.5px solid var(--ds-ink-4, #9a9497); height: 24px; }
+.boq-gantt .boq-ghead .boq-glabel { border-top: 1.5px solid var(--ds-ink-4, #9a9497); border-bottom: 1.5px solid var(--ds-ink-4, #9a9497); height: 24px; }
 .boq-gdur-h { flex: none; width: 42px; text-align: center; font-size: 10px; }
 .boq-gdur { flex: none; width: 42px; min-height: 24px; padding: 1px 2px; border: 1px solid var(--ds-hairline); border-radius: 6px; font: inherit; font-size: 11px; text-align: center; background: rgba(127, 127, 127, 0.08); color: inherit; }
 .boq-gdur:focus { outline: none; border-color: var(--ds-blue); box-shadow: 0 0 0 2px rgba(92, 118, 173, 0.25); background: rgba(127, 127, 127, 0.14); }
