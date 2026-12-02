@@ -36,6 +36,8 @@ export interface Item {
     extraCost?: number;
     pay?: 'advance' | 'delivery';
     inclRebar?: boolean;
+    /** المهندس حدد البند كمعلم (مايلستون) — بيترسم معيّن أخضر على الجانت بدل الشريط */
+    milestone?: boolean;
 }
 export interface WhatIf { id: string; days: number }
 export const RULES_VERSION = 4;
@@ -72,7 +74,9 @@ export function shortName(name: string, unit: string): string {
     const tailParts = t.split(/\s[-–—]\s/);
     if (tailParts.length > 1 && /^(ب|ل)?(المتر|العدد|الطن|الكيلو|القطعة|المترا|م3|م2)/.test(tailParts[tailParts.length - 1].trim())) tailParts.pop();
     t = tailParts.join(' - ');
-    t = t.replace(/^(توريد\s+(و|وعمل|وتركيب|وتنفيذ|وصب|وبناء|ودهان|وتجهيز|وفرش)\s+)+/, '');
+    // أغلب المقايسات بتكتب الوحدة في الأول: «بالمتر المكعب - حفر…» أو «بالمقطوعيه: فك…» — نشيلها
+    t = t.replace(/^(ب|ل)?(المترا?\s*(المكعب|المسطح|الطولي|الطولى)?|العدد|الطن|الكيلو\s*جرام|الكيلوجرام|القطعة|المقطوعية|المقطوعيه|م3|م2)(\s*[-–—:ـ]+\s*|\s+)(?=\S)/, '');
+    t = t.replace(/^((توريد|توربد|توربيد)\s+(و|وعمل|وتركيب|وتنفيذ|وصب|وبناء|ودهان|وتجهيز|وفرش)\s+)+/, '');
     t = t.replace(/^(عمل|تركيب|تنفيذ|صب)\s+/, '');
     t = t.replace(/في أي نوع من أنواع\s+(ال)?/g, 'بأي نوع ');
     t = t.replace(/\s{2,}/g, ' ').trim();
@@ -423,6 +427,41 @@ export interface Schedule {
     cycle: boolean;
     cycleIds: string[];
     criticalIds: string[];
+}
+
+/** تجميع بنود الجانت في مراحل (نفس تقسيم شيتات المقايسة item.sec) مرتبة بأقرب بداية */
+export interface GanttGroup { key: string; items: Computed[] }
+export function ganttGroups(schedule: Schedule): GanttGroup[] {
+    const groupMap = new Map<string, Computed[]>();
+    schedule.items.forEach((item) => {
+        const key = (item.sec && item.sec.trim()) || TRADE_LABEL[item.trade];
+        const list = groupMap.get(key) || [];
+        list.push(item);
+        groupMap.set(key, list);
+    });
+    return Array.from(groupMap.entries())
+        .map(([key, rows]) => ({ key, items: rows.sort((a, b) => a.es - b.es || a.stage - b.stage) }))
+        .sort((a, b) => Math.min(...a.items.map((item) => item.es)) - Math.min(...b.items.map((item) => item.es)));
+}
+/** ترقيم WBS زي برامج الجدولة: المرحلة «1.» والبنود جواها «1.1» «1.2» — مفاتيح المجموعات «g:الاسم» */
+export function wbsOf(schedule: Schedule): Map<string, string> {
+    const map = new Map<string, string>();
+    ganttGroups(schedule).forEach((group, gi) => {
+        map.set(`g:${group.key}`, `${gi + 1}.`);
+        group.items.forEach((item, ii) => map.set(item.id, `${gi + 1}.${ii + 1}`));
+    });
+    return map;
+}
+/** لون مختلف لكل مرحلة في الجانت (بنود المرحلة كلها بلونها، والحرج أحمر) */
+export const PHASE_COLORS = ['#4a90d9', '#9b7ede', '#f2a93b', '#3faf7a', '#e0709a', '#38b6c9', '#8d6e63', '#7c9a3f', '#d96459', '#5c6bc0'];
+export function phaseColorOf(schedule: Schedule): Map<string, string> {
+    const map = new Map<string, string>();
+    ganttGroups(schedule).forEach((group, gi) => {
+        const color = PHASE_COLORS[gi % PHASE_COLORS.length];
+        group.items.forEach((item) => map.set(item.id, color));
+        map.set(`g:${group.key}`, color);
+    });
+    return map;
 }
 
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {

@@ -64,6 +64,14 @@ body { background: var(--ds-page); }
 }
 .boq-glabel.is-item { cursor: pointer; }
 .boq-gnum { min-width: 20px; text-align: center; color: var(--ds-ink-4, #9a9497); font-size: 10px; flex: none; }
+.boq-gnum.is-wbs { min-width: 30px; text-align: start; font-weight: 600; color: var(--ds-ink-3); }
+.boq-gchip { width: 10px; height: 10px; border-radius: 3px; flex: none; margin-inline-end: 2px; }
+.boq-gms { flex: none; min-width: 22px; height: 100%; border: 0; background: transparent; color: var(--ds-ink-4, #9a9497); font-size: 11px; cursor: pointer; }
+.boq-gms.is-on { color: #2e9e5b; }
+.boq-gms:hover { color: #2e9e5b; }
+.boq-mile.is-user { background: #2e9e5b; transform: translateY(-50%) rotate(45deg); margin-left: -5px; box-shadow: 0 1px 4px rgba(46, 158, 91, 0.5); }
+.boq-key.is-ms { width: 9px; height: 9px; transform: rotate(45deg); background: #2e9e5b; border-radius: 1px; }
+.boq-today-tag { position: absolute; top: 2px; right: 3px; background: var(--ds-red); color: #fff; font-size: 9px; font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 4px; pointer-events: none; }
 .boq-gdur { flex: none; width: 42px; min-height: 24px; padding: 1px 2px; border: 1px solid var(--ds-hairline); border-radius: 6px; font: inherit; font-size: 11px; text-align: center; background: rgba(127, 127, 127, 0.08); color: inherit; }
 .boq-gdur:focus { outline: none; border-color: var(--ds-blue); box-shadow: 0 0 0 2px rgba(92, 118, 173, 0.25); background: rgba(127, 127, 127, 0.14); }
 .boq-export-msg.is-warn { background: #f7f3e6; color: #7a5b12; }

@@ -1628,6 +1628,7 @@ export function App() {
                     onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin } : item)) })}
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                     onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: es, manual: days } : item)) })}
+                    onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                 />
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag)} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}

@@ -1,5 +1,5 @@
 // تصدير PDF بنص حقيقي (قابل للتحديد والبحث) بخط IBM Plex Sans Arabic، من غير صور.
-import { dateFor, shortName, TRADE_LABEL, TRADE_ORDER, type Computed } from './boq';
+import { dateFor, ganttGroups, phaseColorOf, shortName, wbsOf, TRADE_LABEL, type Computed } from './boq';
 import { costOf, itemPlanned, money } from './analysis';
 import type { Ctx, SectionId } from './exporter';
 import regularUrl from './fonts/plex-arabic-regular.ttf';
@@ -149,7 +149,11 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         });
     }
     if (sections.includes('gantt')) {
-        const byTrade = TRADE_ORDER.flatMap((t) => items.filter((it) => it.trade === t));
+        // نفس تجميع وترقيم وألوان الجانت في التطبيق: مراحل مرقّمة WBS بلون لكل مرحلة
+        const groups2 = ganttGroups(schedule);
+        const wbs = wbsOf(schedule);
+        const pcol = phaseColorOf(schedule);
+        const MS_GREEN = '#2e9e5b';
         // تخطيط الصفحة: أعمدة البيانات على اليمين (البند/المدة/البداية/النهاية) والرسم على الشمال، والزمن من اليمين لليسار
         const nameW = 74; const durW = 10; const dtW = 17;
         const gx1 = W - MX - (nameW + durW + dtW * 2) - 2; const gx0 = MX; const gw = gx1 - gx0;
@@ -174,14 +178,34 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         };
         const rowH = (lines: string[]) => (lines.length > 1 ? 11.5 : 7.6);
         const yTop = TOP + 13; const yBot = BOT - 2;
-        const pages2: { it: Computed; lines: string[] }[][] = [];
-        let curRows: { it: Computed; lines: string[] }[] = []; let yy = yTop;
-        byTrade.forEach((it) => {
-            const lines = wrapName(`${it.code} · ${shortName(it.name, it.unit)}`, nameW - 2);
-            if (yy + rowH(lines) > yBot && curRows.length) { pages2.push(curRows); curRows = []; yy = yTop; }
-            curRows.push({ it, lines }); yy += rowH(lines);
+        type GRow = { kind: 'group'; label: string; w: string; color: string } | { kind: 'item'; it: Computed; lines: string[] };
+        const allRows: GRow[] = [];
+        groups2.forEach((group, gi) => {
+            allRows.push({ kind: 'group', label: group.key, w: `${gi + 1}.`, color: pcol.get(`g:${group.key}`) || BLUE });
+            group.items.forEach((it) => allRows.push({ kind: 'item', it, lines: wrapName(`${wbs.get(it.id)} · ${it.code} · ${shortName(it.name, it.unit)}`, nameW - 2) }));
+        });
+        const rowHOf = (row: GRow) => (row.kind === 'group' ? 7.2 : rowH(row.lines));
+        const pages2: GRow[][] = [];
+        let curRows: GRow[] = []; let yy = yTop;
+        allRows.forEach((row) => {
+            // صف المرحلة مايبقاش آخر صف في الصفحة (لازم بند واحد على الأقل تحته معاه)
+            const need = rowHOf(row) + (row.kind === 'group' ? 7.6 : 0);
+            if (yy + need > yBot && curRows.length) { pages2.push(curRows); curRows = []; yy = yTop; }
+            curRows.push(row); yy += rowHOf(row);
         });
         if (curRows.length || !pages2.length) pages2.push(curRows);
+        // مؤشر يوم «النهارده» جوه نطاق المشروع عشان الخط الأحمر المتقطع
+        const todayIdx = (() => {
+            const now = new Date(); const tUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+            const cursor = dateFor(project.start, 0, project.weekend); let idx = 0; let guard = 0;
+            while (guard < 5000) {
+                if (Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate()) >= tUtc) break;
+                cursor.setUTCDate(cursor.getUTCDate() + 1);
+                if (project.weekend.indexOf(cursor.getUTCDay()) === -1) idx += 1;
+                guard += 1;
+            }
+            return Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate()) === tUtc ? idx : -1;
+        })();
         pages2.forEach((part, i) => {
             progress('بيرسم جانت…'); newPage(`مخطط جانت (${i + 1}/${pages2.length})`);
             font(true, 8, MUTE);
@@ -190,33 +214,63 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             T(pdf, 'البداية', W - MX - nameW - durW - dtW / 2, TOP + 5, 'center');
             T(pdf, 'النهاية', W - MX - nameW - durW - dtW - dtW / 2, TOP + 5, 'center');
             let y = yTop; const yAt: number[] = [];
-            part.forEach(({ lines }) => { yAt.push(y); y += rowH(lines); });
+            part.forEach((row) => { yAt.push(y); y += rowHOf(row); });
             const yEnd = y;
-            part.forEach((_, r) => { if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, yAt[r] - 4.2, W - 2 * MX, rowH(part[r].lines), 'F'); } });
+            let zi = 0;
+            part.forEach((row, r) => { if (row.kind === 'item' && zi++ % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, yAt[r] - 4.2, W - 2 * MX, rowHOf(row), 'F'); } });
             font(false, 7, MUTE); pdf.setDrawColor(LINE);
             for (let d = 0; d <= total; d += step) { const x = xOf(d); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, d === 0 ? dOf(0) : dm(d), x, TOP + 7, 'center'); }
             if (total % step !== 0) { const x = xOf(total); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, dOf(total - 1), x, TOP + 7, 'center'); }
             pdf.line(gx0, TOP + 8, gx1, TOP + 8);
-            part.forEach(({ it, lines }, r) => {
-                const y0 = yAt[r]; const rh = rowH(lines);
+            part.forEach((row, r) => {
+                const y0 = yAt[r];
+                if (row.kind === 'group') {
+                    pdf.setFillColor(238, 240, 245); pdf.rect(MX, y0 - 4.2, W - 2 * MX, 7.2, 'F');
+                    pdf.setFillColor(row.color); pdf.rect(W - MX - 3.4, y0 - 3.2, 2.8, 2.8, 'F');
+                    font(true, 9, INK); T(pdf, `${row.w} ${row.label}`, W - MX - 4.8, y0 + 1);
+                    return;
+                }
+                const { it, lines } = row; const rh = rowH(lines);
                 font(false, 8.5, INK);
                 lines.forEach((ln, li) => T(pdf, ln, W - MX - 1, y0 + (lines.length > 1 ? li * 4.4 : 1.4)));
                 font(false, 8, MUTE);
                 T(pdf, `${it.dur}`, W - MX - nameW - durW / 2, y0 + 1.4, 'center');
                 T(pdf, sOf(it), W - MX - nameW - durW - dtW / 2, y0 + 1.4, 'center');
                 T(pdf, eOf(it), W - MX - nameW - durW - dtW - dtW / 2, y0 + 1.4, 'center');
+                if (it.milestone) {
+                    // المايلستون بيترسم معيّن أخضر على تاريخ بدايته زي المرجع
+                    const cx = xOf(it.es); const cy = y0 - 0.4; const rr = 2.1;
+                    pdf.setFillColor(MS_GREEN);
+                    pdf.triangle(cx, cy - rr, cx - rr, cy, cx + rr, cy, 'F');
+                    pdf.triangle(cx, cy + rr, cx - rr, cy, cx + rr, cy, 'F');
+                    return;
+                }
                 const bxR = xOf(it.es); const bw = Math.max(0.9, (Math.max(1, it.ef - it.es) / total) * gw);
-                pdf.setFillColor(it.critical ? RED : BLUE); pdf.roundedRect(bxR - bw, y0 - 2.6, bw, Math.min(4.6, rh - 3), 1, 1, 'F');
+                pdf.setFillColor(it.critical ? RED : (pcol.get(it.id) || BLUE)); pdf.roundedRect(bxR - bw, y0 - 2.6, bw, Math.min(4.6, rh - 3), 1, 1, 'F');
             });
+            // خط «اليوم» الأحمر المتقطع لو النهارده جوه مدة المشروع
+            if (todayIdx >= 0 && todayIdx <= total) {
+                const x = xOf(todayIdx);
+                pdf.setDrawColor(RED); pdf.setLineWidth(0.5);
+                const dash = (pdf as unknown as { setLineDashPattern?: (p: number[], o: number) => void }).setLineDashPattern;
+                if (dash) { dash.call(pdf, [1.4, 1.2], 0); }
+                pdf.line(x, TOP + 8, x, yEnd + 1);
+                if (dash) { dash.call(pdf, [], 0); }
+                pdf.setLineWidth(0.2);
+                font(true, 7, RED); T(pdf, 'اليوم', x, yEnd + 3, 'center');
+            }
             // أسهم العلاقات بين البنود الظاهرة في نفس الصفحة (FS/SS تدخل يمين الشريط، FF/SF تدخل شماله)
-            const rowOf = new Map<string, number>(); part.forEach(({ it }, r) => rowOf.set(it.id, r));
-            part.forEach(({ it }) => {
+            const rowOf = new Map<string, number>(); part.forEach((row, r) => { if (row.kind === 'item') rowOf.set(row.it.id, r); });
+            part.forEach((row) => {
+                if (row.kind !== 'item') return;
+                const it = row.it;
                 const r2 = rowOf.get(it.id);
                 if (r2 === undefined) return;
                 (it.preds || []).forEach((pred) => {
                     const pr = rowOf.get(pred.id);
                     if (pr === undefined) return;
-                    const src = part[pr].it;
+                    const srcRow = part[pr]; if (srcRow.kind !== 'item') return;
+                    const src = srcRow.it;
                     const lt = pred.type || 'FS';
                     const x1 = lt === 'SS' || lt === 'SF' ? xOf(src.es) : xOf(src.ef);
                     const x2 = lt === 'FF' || lt === 'SF' ? xOf(it.ef) : xOf(it.es);
@@ -234,7 +288,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 });
             });
             pdf.setLineWidth(0.2);
-            note('الأحمر: مسار حرج · الأزرق: بند عادي · الأسهم: علاقات التبعية · الزمن من اليمين لليسار · الأسماء مختصرة والكامل في جدول البنود', yEnd + 6);
+            note('الأحمر: مسار حرج · كل لون: مرحلة من مراحل المشروع · المعيّن الأخضر: مايلستون · المتقطع الأحمر: اليوم · الأسهم: علاقات التبعية · الأسماء مختصرة والكامل في جدول البنود', yEnd + 6);
         });
     }
     if (sections.includes('critical')) {
