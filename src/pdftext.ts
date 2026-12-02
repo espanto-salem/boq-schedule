@@ -219,10 +219,17 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             const yEnd = y;
             let zi = 0;
             part.forEach((row, r) => { if (row.kind === 'item' && zi++ % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, yAt[r] - 4.2, W - 2 * MX, rowHOf(row), 'F'); } });
+            // حدود الجدول: صف العناوين مفصول بخط من فوق ومن تحت، وخطوط رأسية بين الأعمدة، وأفقية بين الصفوف
+            pdf.setDrawColor(INK); pdf.setLineWidth(0.35);
+            pdf.line(MX, TOP + 1, W - MX, TOP + 1);
+            pdf.line(MX, TOP + 8, W - MX, TOP + 8);
+            pdf.setLineWidth(0.2); pdf.setDrawColor(LINE);
+            [MX + nameW, MX + nameW + durW, MX + nameW + durW + dtW, gx0].forEach((cx) => pdf.line(cx, TOP + 8, cx, yEnd + 1));
+            part.forEach((row, r) => { const yb = yAt[r] - 4.2 + rowHOf(row); pdf.line(MX, yb, gx1, yb); });
+            pdf.line(MX, yTop - 4.2, gx1, yTop - 4.2);
             font(false, 7, MUTE); pdf.setDrawColor(LINE);
             for (let d = 0; d <= total; d += step) { const x = xOf(d); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, d === 0 ? dOf(0) : dm(d), x, TOP + 7, 'center'); }
             if (total % step !== 0) { const x = xOf(total); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, dOf(total - 1), x, TOP + 7, 'center'); }
-            pdf.line(gx0, TOP + 8, gx1, TOP + 8);
             part.forEach((row, r) => {
                 const y0 = yAt[r];
                 if (row.kind === 'group') {
