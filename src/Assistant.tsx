@@ -5,6 +5,41 @@ import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 export const AI_TAB_LABEL = 'سلاحك السري';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
+/** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة على الجهاز، وبريميوم يفتح الكل */
+type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
+const AI_USAGE_KEY = 'boq.aiusage.v1';
+const AI_PREMIUM_KEY = 'boq.premium.v1';
+const AI_FREE_LIMIT = 1;
+const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»' };
+
+type AiUsage = Record<AiFeature, number>;
+function loadAiUsage(): AiUsage {
+    const empty: AiUsage = { ask: 0, cmd: 0, radar: 0, report: 0 };
+    try {
+        const raw = JSON.parse(localStorage.getItem(AI_USAGE_KEY) || '{}') as Partial<AiUsage>;
+        return { ask: Number(raw.ask) || 0, cmd: Number(raw.cmd) || 0, radar: Number(raw.radar) || 0, report: Number(raw.report) || 0 };
+    } catch { return empty; }
+}
+function loadAiPremium(): boolean { try { return localStorage.getItem(AI_PREMIUM_KEY) === '1'; } catch { return false; } }
+
+function UpgradeCard({ feature }: { feature: AiFeature }) {
+    const [noted, setNoted] = useState(false);
+    return <div className="boq-upgrade">
+        <span className="boq-upgrade-badge">بريميوم</span>
+        <h3>خلصت محاولتك المجانية في {AI_FEATURE_NAME[feature]}</h3>
+        <p>اشترك في بريميوم وافتح «سلاحك السري» كله من غير حدود:</p>
+        <ul>
+            <li>اسأل جدولك بلا حدود — إجابات من حسابات مشروعك الحقيقية</li>
+            <li>عدّل الجدول بأمر نصي في أي وقت</li>
+            <li>رادار المخاطر المصري قبل كل تعديل كبير</li>
+            <li>تقرير الاستشاري الأسبوعي بضغطة</li>
+        </ul>
+        <button type="button" className="boq-btn boq-upgrade-cta" onClick={() => setNoted(true)}>اشترك في بريميوم</button>
+        {noted ? <p className="boq-note">بوابة الدفع لسه بتتجهز — هنعلمك أول ما الاشتراك يتفعل.</p> : null}
+        <small>المحاولة المجانية مرة واحدة لكل ميزة على الجهاز ده.</small>
+    </div>;
+}
+
 interface Msg { role: 'user' | 'bot'; text: string }
 
 const fmtDay = (project: Project, workIndex: number): string => fmtFull(dateFor(project.start, Math.max(0, workIndex), project.weekend));
@@ -268,7 +303,7 @@ function scanRisks(project: Project, schedule: ReturnType<typeof compute>, an: A
 
 const RISK_LEVEL = { high: 'خطر عالي', mid: 'انتبه', note: 'ملحوظة' } as const;
 
-function RiskRadar({ project, schedule, an }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis }) {
+function RiskRadar({ project, schedule, an, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; locked: boolean; onConsume: () => void }) {
     const [risks, setRisks] = useState<Risk[] | null>(null);
     const [aiText, setAiText] = useState('');
     const [aiErr, setAiErr] = useState(false);
@@ -281,6 +316,7 @@ function RiskRadar({ project, schedule, an }: { project: Project; schedule: Retu
         setAiErr(false);
         const found = scanRisks(project, schedule, an);
         setRisks(found);
+        onConsume();
         try {
             const facts = found.length
                 ? found.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}: ${r.detail}`).join('\n')
@@ -301,7 +337,7 @@ function RiskRadar({ project, schedule, an }: { project: Project; schedule: Retu
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">رادار المخاطر المصري</h2>
         <p className="boq-note">فحص إنذار مبكر على جدولك: بنود مكشوفة في الشتا، رمضان والأعياد الرسمية جوه مدة التنفيذ، هشاشة المسار الحرج، ضغط ميعاد التسليم، وذروة العمالة. الحساب محلي وفوري، والتلخيص الذكي بيترتبلك الأولويات.</p>
-        <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>
+        {locked ? <UpgradeCard feature="radar" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>}
         {risks ? <div className="boq-cmdops">
             {!risks.length ? <div className="boq-cmdop"><span>الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها. أعد الفحص بعد أي تعديل كبير.</span></div> : null}
             {risks.map((r, i) => <div key={i} className={`boq-cmdop boq-risk-${r.level}`}>
@@ -438,7 +474,7 @@ async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
     }
 }
 
-function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Project) => void }) {
+function CmdEditor({ project, onApply, locked, onConsume }: { project: Project; onApply: (next: Project) => void; locked: boolean; onConsume: () => void }) {
     const [cmd, setCmd] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
@@ -452,7 +488,7 @@ function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Pro
         try {
             const built = await askOps(command, project.items);
             if (!built.length) setErr('مفهمتش الأمر ده كتعديل على الجدول. جرّب صيغة زي: «اربط بند العزل بعد بند المحارة» أو «خلي مدة بند الدهانات 10 أيام».');
-            else setOps(built);
+            else { setOps(built); onConsume(); }
         } catch (error) {
             void error;
             setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
@@ -470,10 +506,10 @@ function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Pro
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">عدّل الجدول بأمر نصي</h2>
         <p className="boq-note">اكتب التعديل زي ما بتحكي: «اربط العزل بعد المحارة»، «افصل الدهانات عن الأرضيات»، «خلي مدة بند السقف 12 يوم»، «خلي فرق الحفر 3». الذكاء الاصطناعي يقترح، وأنت تعتمد كل تعديل قبل ما يتنفذ — مفيش تعديل بيتعمل من غير اعتمادك.</p>
-        <div className="boq-chat-in">
+        {locked ? <UpgradeCard feature="cmd" /> : <div className="boq-chat-in">
             <input type="text" value={cmd} placeholder="اكتب أمر التعديل…" aria-label="أمر تعديل الجدول" disabled={busy} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void parse(); }} />
             <button type="button" className="boq-btn is-primary" disabled={busy || !cmd.trim()} onClick={() => void parse()}>{busy ? 'بيترجم…' : 'ترجم الأمر'}</button>
-        </div>
+        </div>}
         {err ? <p className="boq-cmderr">{err}</p> : null}
         {ops ? <div className="boq-cmdops">
             {ops.map((op) => op.err
@@ -489,7 +525,7 @@ function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Pro
 
 // ===== تقرير الاستشاري بضغطة =====
 
-function ConsultantReport({ project, schedule, an, name }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string }) {
+function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string; locked: boolean; onConsume: () => void }) {
     const [draft, setDraft] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState('');
@@ -523,6 +559,7 @@ function ConsultantReport({ project, schedule, an, name }: { project: Project; s
                 facts, [],
             );
             setDraft(reply.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '').replace(/`{1,3}/g, '').trim());
+            onConsume();
         } catch (error) {
             void error;
             setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
@@ -534,7 +571,7 @@ function ConsultantReport({ project, schedule, an, name }: { project: Project; s
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">تقرير الاستشاري بضغطة</h2>
         <p className="boq-note">من بيانات المتابعة الحقيقية (نسب الإنجاز، التأخيرات، أعمال الأسبوع الجاي) الذكاء الاصطناعي بيكتب التقرير الأسبوعي الرسمي — عدّله براحتك، وبعدين انسخه أو افتحه في واتساب جاهز للإرسال.</p>
-        <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>
+        {locked ? <UpgradeCard feature="report" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>}
         {err ? <p className="boq-cmderr">{err}</p> : null}
         {draft ? <>
             <textarea className="boq-reportbox" value={draft} aria-label="مسودة التقرير" onChange={(e) => setDraft(e.target.value)} />
@@ -552,10 +589,20 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
+    const [usage, setUsage] = useState<AiUsage>(loadAiUsage);
+    const [premium] = useState<boolean>(loadAiPremium);
+
+    const consume = (feature: AiFeature) => setUsage((prev) => {
+        const next = { ...prev, [feature]: (prev[feature] || 0) + 1 };
+        try { localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next)); } catch { /* تجاهل */ }
+        return next;
+    });
+    const locked = (feature: AiFeature) => !premium && (usage[feature] || 0) >= AI_FREE_LIMIT;
+    const chatLocked = locked('ask');
 
     const send = async (raw: string) => {
         const question = raw.trim();
-        if (!question || busy) return;
+        if (!question || busy || chatLocked) return;
         setBusy(true);
         setText('');
         setMsgs((prev) => prev.concat([{ role: 'user', text: question }]));
@@ -564,11 +611,13 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
             const local = deterministic(question, project, schedule, an, name);
             if (local !== null) {
                 setMsgs((prev) => prev.concat([{ role: 'bot', text: local }]));
+                consume('ask');
             } else {
                 setMsgs((prev) => prev.concat([{ role: 'bot', text: 'بشاور النموذج الذكي… (الخدمة المجانية ممكن تاخد ثواني)' }]));
                 try {
                     const reply = await askAI(question, digest(project, schedule, an, name), msgs);
                     setMsgs((prev) => prev.slice(0, -1).concat([{ role: 'bot', text: reply }]));
+                    consume('ask');
                 } catch (error) {
                     void error;
                     setMsgs((prev) => prev.slice(0, -1).concat([{ role: 'bot', text: 'الخدمة المجانية ضغطها عالي دلوقتي ومقدرتش أجيب رد. جرّب تاني بعد دقيقة، أو اسألني سؤال مباشر عن الجدول أو التكلفة أو بند معين — دول بجاوبهم فوراً من حسابات مشروعك من غير انتظار.' }]));
@@ -584,12 +633,12 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
         <h1 className="boq-h1">اسأل جدولك</h1>
         <p className="boq-note">مساعد ذكي فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيشاور النموذج الذكي على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">
-            {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy} onClick={() => void send(chip)}>{chip}</button>)}
+            {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy || chatLocked} onClick={() => void send(chip)}>{chip}</button>)}
         </div>
         <div className="boq-chat" ref={listRef}>
             {msgs.map((m, i) => <div key={i} className={`boq-chat-msg${m.role === 'user' ? ' is-user' : ''}`}>{m.text.split('\n').map((line, j) => <p key={j}>{line}</p>)}</div>)}
         </div>
-        <div className="boq-chat-in">
+        {chatLocked ? <UpgradeCard feature="ask" /> : <div className="boq-chat-in">
             <input
                 type="text"
                 value={text}
@@ -600,9 +649,9 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
                 onKeyDown={(e) => { if (e.key === 'Enter') void send(text); }}
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
-        </div>
-        <CmdEditor project={project} onApply={onApply} />
-        <RiskRadar project={project} schedule={schedule} an={an} />
-        <ConsultantReport project={project} schedule={schedule} an={an} name={name} />
+        </div>}
+        <CmdEditor project={project} onApply={onApply} locked={locked('cmd')} onConsume={() => consume('cmd')} />
+        <RiskRadar project={project} schedule={schedule} an={an} locked={locked('radar')} onConsume={() => consume('radar')} />
+        <ConsultantReport project={project} schedule={schedule} an={an} name={name} locked={locked('report')} onConsume={() => consume('report')} />
     </section>;
 }

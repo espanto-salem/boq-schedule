@@ -1151,3 +1151,10 @@ body { max-width: 100%; }
 .boq-cmdop small { color: var(--ds-ink-2); line-height: 1.7; }
 .boq-risk-ai { border-color: var(--ds-green); }
 .boq-reportbox { width: 100%; min-height: 300px; margin-top: 12px; padding: 14px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); color: var(--ds-ink); font: inherit; font-size: 14px; line-height: 1.9; box-sizing: border-box; resize: vertical; }
+.boq-upgrade { margin-top: 12px; padding: 24px 18px 18px; border-radius: 14px; text-align: center; background: linear-gradient(160deg, rgba(245,185,66,.14), rgba(232,137,59,.05)); border: 1px solid rgba(245,185,66,.5); }
+.boq-upgrade-badge { display: inline-block; padding: 3px 16px; border-radius: 999px; background: linear-gradient(90deg, #f5b942, #e8893b); color: #201503; font-weight: 700; font-size: 12px; letter-spacing: .5px; }
+.boq-upgrade h3 { margin: 12px 0 4px; font-size: 18px; color: var(--ds-ink); }
+.boq-upgrade p { margin: 6px 0; }
+.boq-upgrade ul { text-align: right; margin: 12px auto; padding-inline-start: 22px; max-width: 440px; line-height: 2; }
+.boq-upgrade-cta { background: linear-gradient(90deg, #f5b942, #e8893b) !important; border: none !important; color: #201503 !important; font-weight: 700; padding: 10px 30px; border-radius: 10px; font-size: 15px; }
+.boq-upgrade small { display: block; margin-top: 10px; opacity: .7; }
