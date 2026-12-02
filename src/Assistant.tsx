@@ -584,7 +584,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     </div>;
 }
 
-export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; onConsume: (feature: AiFeature) => void }) {
+export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, usageErrorCode, onRetryUsage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; usageErrorCode: string; onRetryUsage: () => void; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
@@ -626,7 +626,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
     if (!authReady) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل بيانات الحساب…</p></section>;
     if (!signedIn) return <SignInGate onSignIn={onSignIn} />;
     if (!usage && !premium) {
-        if (usageError) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><div className="boq-cmdbox"><p className="boq-note">مقدرناش نحمّل حالة حسابك للميزات دي — ممكن تكون مشكلة نت مؤقتة.</p><div className="boq-tools"><button type="button" className="boq-btn is-primary" onClick={() => window.location.reload()}>حدّث الصفحة</button></div></div></section>;
+        if (usageError) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><div className="boq-cmdbox"><p className="boq-note">مقدرناش نحمّل حالة حسابك للميزات دي — ممكن تكون مشكلة نت مؤقتة.</p>{usageErrorCode ? <p className="boq-note" dir="ltr" style={{ opacity: 0.55, fontSize: 12, marginTop: 6 }}>({usageErrorCode})</p> : null}<div className="boq-tools"><button type="button" className="boq-btn is-primary" onClick={onRetryUsage}>حاول تاني</button></div></div></section>;
         return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل حسابك…</p></section>;
     }
     return <section className="boq-sec">

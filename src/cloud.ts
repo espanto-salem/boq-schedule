@@ -161,14 +161,52 @@ export function watchPremium(u: User, cb: (on: boolean) => void) {
 // عداد المحاولات المجانية لميزات «سلاحك السري»: لكل حساب في السحابة (مش لكل جهاز) — القواعد بتمنع المستخدم يصغّر أو يمسح عداده
 export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report';
 export type AiUsage = Record<AiFeature, number>;
+// على بعض الشبكات/المتصفحات اتصال الـ SDK بقاعدة البيانات بيعلّق للأبد (ويب سوكت أو لونج-بولينج محجوب) —
+// فكل قراءة/كتابة ليها timeout، ولو الـ SDK فشل بنرجع لـ REST عادي على نفس الدومين المسموح في CSP
+async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+    return await Promise.race([p, new Promise<T>((_, rej) => { setTimeout(() => rej(new Error('timeout')), ms); })]);
+}
+async function restCall(u: User, path: string, method: 'GET' | 'PUT', val?: number): Promise<unknown> {
+    const tok = await withTimeout(u.getIdToken(), 10000);
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 10000);
+    try {
+        const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}`, { method, body: method === 'PUT' ? JSON.stringify(val) : undefined, signal: ctl.signal });
+        if (res.status === 401 || res.status === 403) throw new Error('PERMISSION_DENIED');
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        return await res.json();
+    } catch (e) {
+        if ((e as Error).name === 'AbortError') throw new Error('timeout');
+        throw e;
+    } finally { clearTimeout(t); }
+}
 export async function loadAiUsage(u: User): Promise<AiUsage> {
-    const s = await get(ref(db, `boq/aiusage/${u.uid}`));
-    const v = (s.exists() ? s.val() : {}) as Partial<AiUsage>;
+    let v: Partial<AiUsage> = {};
+    try {
+        const s = await withTimeout(get(ref(db, `boq/aiusage/${u.uid}`)), 8000);
+        v = (s.exists() ? s.val() : {}) as Partial<AiUsage>;
+    } catch (e) {
+        const j = await restCall(u, `boq/aiusage/${u.uid}`, 'GET').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+        v = (j || {}) as Partial<AiUsage>;
+    }
     return { ask: Number(v.ask) || 0, cmd: Number(v.cmd) || 0, radar: Number(v.radar) || 0, report: Number(v.report) || 0 };
 }
 export async function bumpAiUsage(u: User, feature: AiFeature): Promise<number> {
-    const r = await runTransaction(ref(db, `boq/aiusage/${u.uid}/${feature}`), (cur) => (typeof cur === 'number' ? cur : 0) + 1);
-    return typeof r.snapshot.val() === 'number' ? (r.snapshot.val() as number) : 1;
+    try {
+        const r = await withTimeout(runTransaction(ref(db, `boq/aiusage/${u.uid}/${feature}`), (cur) => (typeof cur === 'number' ? cur : 0) + 1), 8000);
+        return typeof r.snapshot.val() === 'number' ? (r.snapshot.val() as number) : 1;
+    } catch (e) {
+        // fallback REST: اقرأ وزوّد — القواعد بترفض أي قيمة أقل من الموجود، فلو حصل تزاحم نعيد القراءة مرة
+        for (let i = 0; i < 2; i++) {
+            const cur = await restCall(u, `boq/aiusage/${u.uid}/${feature}`, 'GET');
+            const n = (typeof cur === 'number' ? cur : 0) + 1;
+            try {
+                await restCall(u, `boq/aiusage/${u.uid}/${feature}`, 'PUT', n);
+                return n;
+            } catch (e2) { if (i === 1) throw e2; }
+        }
+        return 1;
+    }
 }
 
 // مسح بيانات مستخدم نهائياً: مشاريعه السحابية وفهرسه وسجل متابعته وعلامة حظره. حساب الدخول نفسه بيتعطّل/يتمسح من لوحة تحكم Firebase بس

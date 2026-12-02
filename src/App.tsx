@@ -412,6 +412,8 @@ export function App() {
     const [cPremium, setCPremium] = useState(false);
     const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
     const [aiUsageErr, setAiUsageErr] = useState(false);
+    const [aiUsageCode, setAiUsageCode] = useState('');
+    const [aiUsageTick, setAiUsageTick] = useState(0);
     const [cEmail, setCEmail] = useState('');
     const [cPw, setCPw] = useState('');
     const [shareMail, setShareMail] = useState('');
@@ -602,9 +604,9 @@ export function App() {
         if (!cm || !cUser) { setAiUsage(null); setAiUsageErr(false); return undefined; }
         let on = true;
         setAiUsageErr(false);
-        cm.loadAiUsage(cUser).then((u) => { if (on) setAiUsage(u); }).catch(() => { if (on) setAiUsageErr(true); });
+        cm.loadAiUsage(cUser).then((u) => { if (on) setAiUsage(u); }).catch((e) => { if (on) { setAiUsageErr(true); setAiUsageCode((e && (e as Error).message) || 'unknown'); } });
         return () => { on = false; };
-    }, [cm, cUser]);
+    }, [cm, cUser, aiUsageTick]);
     const consumeAi = (feature: AiFeature) => {
         setAiUsage((prev) => ({ ...(prev || { ask: 0, cmd: 0, radar: 0, report: 0 }), [feature]: ((prev && prev[feature]) || 0) + 1 }));
         if (cm && cUser) cm.bumpAiUsage(cUser, feature).then((n) => setAiUsage((prev) => (prev ? { ...prev, [feature]: n } : prev))).catch(() => undefined);
@@ -1824,7 +1826,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} onConsume={consumeAi} />}
+        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} />}
         {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
