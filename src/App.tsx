@@ -1410,8 +1410,8 @@ export function App() {
                 <h1 className="boq-ob-h">أهلاً بيك</h1>
                 <p className="boq-p">سجّل دخولك عشان مشاريعك تتحفظ وتفتحها من أي جهاز، أو ادخل كضيف وجرّب التطبيق من غير حساب.</p>
                 <div className="boq-ob-form">
-                    <label className="boq-field"><span>الإيميل</span><input className="boq-input" type="email" autoComplete="email" placeholder="مثال: name@mail.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} /></label>
-                    <label className="boq-field"><span>الباسورد</span><input className="boq-input" type="password" autoComplete="current-password" placeholder="6 حروف أو أكتر" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} /></label>
+                    <label className="boq-field"><span>الإيميل</span><input type="email" autoComplete="email" placeholder="مثال: name@mail.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} /></label>
+                    <label className="boq-field"><span>الباسورد</span><input type="password" autoComplete="current-password" placeholder="6 حروف أو أكتر" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} /></label>
                     <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>دخول</button>
                     <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
                     <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
