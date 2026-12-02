@@ -37,11 +37,10 @@ export function onUser(cb: (u: User | null) => void) {
 // سجل متابعة للوحة الإدارة: الإيميل وآخر نشاط وعدد المشاريع السحابية — من غير أي محتوى مقايسات
 const metaLast: Record<string, number> = {};
 export async function syncMeta(u: User) {
-    const idx = await get(ref(db, `boq/users/${u.uid}/index`));
-    const v = (idx.exists() ? idx.val() : {}) as Record<string, { name: string }>;
+    const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string }>;
     const all = Object.values(v).map((x) => x.name);
     const names = all.slice(0, 10).join('، ').slice(0, 450);
-    await set(ref(db, `boq/meta/users/${u.uid}`), { email: u.email || '', verified: !!u.emailVerified, lastSeen: Date.now(), projects: all.length, names });
+    await dbPut(u, `boq/meta/users/${u.uid}`, { email: u.email || '', verified: !!u.emailVerified, lastSeen: Date.now(), projects: all.length, names });
 }
 export function touchMeta(u: User) {
     const now = Date.now();
@@ -74,14 +73,14 @@ export function roleOf(r: Remote, u: User): Role | null {
 
 export async function createRemote(id: string, u: User, name: string, data: string) {
     const now = Date.now();
-    await set(ref(db, `boq/projects/${id}`), { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
-    await set(ref(db, `boq/users/${u.uid}/index/${id}`), { name, role: 'owner' });
+    await dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
+    await dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner' });
     await syncMeta(u);
     return now;
 }
 export async function pushRemote(id: string, name: string, data: string) {
     const now = Date.now();
-    await update(ref(db, `boq/projects/${id}`), { name, data, updatedAt: now, by: clientId });
+    await dbPatch(null, `boq/projects/${id}`, { name, data, updatedAt: now, by: clientId });
     return now;
 }
 export async function fetchRemote(id: string): Promise<Remote | null> {
@@ -94,8 +93,8 @@ export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e:
     return () => off(r);
 }
 export async function deleteRemote(id: string, u: User) {
-    await remove(ref(db, `boq/projects/${id}`));
-    await remove(ref(db, `boq/users/${u.uid}/index/${id}`));
+    await dbDel(u, `boq/projects/${id}`);
+    await dbDel(u, `boq/users/${u.uid}/index/${id}`);
     await syncMeta(u);
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
@@ -175,12 +174,12 @@ export type AiUsage = Record<AiFeature, number>;
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     return await Promise.race([p, new Promise<T>((_, rej) => { setTimeout(() => rej(new Error('timeout')), ms); })]);
 }
-async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'DELETE', val?: unknown, queryStr?: string): Promise<unknown> {
+async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', val?: unknown, queryStr?: string): Promise<unknown> {
     const tok = await withTimeout(u.getIdToken(), 10000);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 10000);
     try {
-        const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}${queryStr ? `&${queryStr}` : ''}`, { method, body: method === 'PUT' ? JSON.stringify(val) : undefined, signal: ctl.signal });
+        const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}${queryStr ? `&${queryStr}` : ''}`, { method, body: method === 'PUT' || method === 'PATCH' ? JSON.stringify(val) : undefined, signal: ctl.signal });
         if (res.status === 401 || res.status === 403) throw new Error('PERMISSION_DENIED');
         if (!res.ok) throw new Error(`HTTP_${res.status}`);
         return await res.json();
@@ -189,6 +188,26 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'DELETE',
         throw e;
     } finally { clearTimeout(t); }
 }
+// كتابات قاعدة البيانات العامة: SDK أولًا بـ timeout، ولو علّق (شبكة بتحجب الويب سوكت) بنكمل بـ REST على نفس الدومين —
+// من غير ده زر «احفظ في السحابة» كان بيفضل واقف للأبد من غير نجاح ولا خطأ
+function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجل دخول'); return user; }
+async function dbPut(u: User | null, path: string, val: unknown): Promise<void> {
+    try { await withTimeout(set(ref(db, path), val), 8000); return; } catch (e) { void e; }
+    await restCall(dbUser(u), path, 'PUT', val).then(() => undefined);
+}
+async function dbPatch(u: User | null, path: string, val: unknown): Promise<void> {
+    try { await withTimeout(update(ref(db, path), val), 8000); return; } catch (e) { void e; }
+    await restCall(dbUser(u), path, 'PATCH', val).then(() => undefined);
+}
+async function dbDel(u: User | null, path: string): Promise<void> {
+    try { await withTimeout(remove(ref(db, path)), 8000); return; } catch (e) { void e; }
+    await restCall(dbUser(u), path, 'DELETE').then(() => undefined);
+}
+async function dbGet(u: User | null, path: string): Promise<unknown> {
+    try { const snap = await withTimeout(get(ref(db, path)), 8000); return snap.exists() ? snap.val() : null; } catch (e) { void e; }
+    return await restCall(dbUser(u), path, 'GET');
+}
+
 // قراءات وكتابات لوحة الإدارة: نفس علاج العداد — الـ SDK بيعلّق على بعض الشبكات، فـ timeout وبعدين REST
 async function adminGet(u: User, path: string): Promise<unknown> {
     try {
