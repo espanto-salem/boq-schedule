@@ -32,6 +32,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
+import { Assistant, AI_TAB_LABEL } from './Assistant';
 import { ColDrag, ItemPick } from './ui';
 import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
@@ -1265,7 +1266,7 @@ export function App() {
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
-        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
+        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
         { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
@@ -1803,6 +1804,7 @@ export function App() {
         </Group>
         </section>}
 
+        {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} />}
         {page === 'admin' && cUser && <AdminPanel user={cUser} />}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">

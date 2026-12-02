@@ -1123,3 +1123,15 @@ body { max-width: 100%; }
 .boq-libnew:hover { background: var(--ds-accent-soft, rgba(227,109,66,.12)); }
 .boq-sidelib { width: 100%; }
 .boq-logo-mark svg { width: 62%; height: 62%; display: block; }
+.boq-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.boq-chip { padding: 7px 14px; border: 1px solid var(--ds-line); border-radius: 999px; background: var(--ds-bg1); color: var(--ds-ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.boq-chip:hover:not(:disabled) { border-color: var(--ds-accent); color: var(--ds-accent); }
+.boq-chip:disabled { opacity: .55; cursor: default; }
+.boq-chat { display: grid; gap: 10px; max-height: 52vh; overflow: auto; padding: 4px 2px 10px; }
+.boq-chat-msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; border-start-start-radius: 4px; background: var(--ds-bg1); border: 1px solid var(--ds-hairline); color: var(--ds-ink); font-size: 14px; line-height: 1.75; }
+.boq-chat-msg p { margin: 0 0 6px; }
+.boq-chat-msg p:last-child { margin-bottom: 0; }
+.boq-chat-msg.is-user { justify-self: end; border-start-start-radius: 14px; border-start-end-radius: 4px; background: var(--ds-accent); border-color: transparent; color: #fff; }
+.boq-chat-in { display: flex; gap: 8px; margin-top: 8px; }
+.boq-chat-in input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); color: var(--ds-ink); font: inherit; font-size: 14px; }
+.boq-chat-in input:focus { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
