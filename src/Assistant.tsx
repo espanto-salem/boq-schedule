@@ -168,6 +168,149 @@ async function askAI(question: string, facts: string, history: Msg[]): Promise<s
 
 const CHIPS = ['إيه اللي مأخر التسليم؟', 'المسار الحرج', 'حالة التكلفة', 'لو العمالة قلت النص؟', 'هنخلص امتى؟'];
 
+// ===== رادار المخاطر المصري =====
+
+interface Risk { level: 'high' | 'mid' | 'note'; title: string; detail: string }
+
+/** التقويم المصري 2026-2028 — التواريخ الهجرية تقريبية بطبيعتها */
+const EGYPT_WINDOWS: { name: string; from: string; to: string; kind: 'ramadan' | 'eid' | 'holiday'; approx?: boolean }[] = [
+    { name: 'رمضان 2027', from: '2027-02-08', to: '2027-03-09', kind: 'ramadan', approx: true },
+    { name: 'عيد الفطر 2027', from: '2027-03-10', to: '2027-03-12', kind: 'eid', approx: true },
+    { name: 'عيد الأضحى 2027', from: '2027-04-17', to: '2027-04-20', kind: 'eid', approx: true },
+    { name: 'رمضان 2028', from: '2028-01-28', to: '2028-02-26', kind: 'ramadan', approx: true },
+    { name: 'عيد الفطر 2028', from: '2028-02-27', to: '2028-03-01', kind: 'eid', approx: true },
+    { name: 'عيد الأضحى 2028', from: '2028-04-05', to: '2028-04-08', kind: 'eid', approx: true },
+    { name: 'عيد الميلاد المجيد', from: '2027-01-07', to: '2027-01-07', kind: 'holiday' },
+    { name: 'ثورة 25 يناير / عيد الشرطة', from: '2027-01-25', to: '2027-01-25', kind: 'holiday' },
+    { name: 'عيد تحرير سيناء', from: '2027-04-25', to: '2027-04-25', kind: 'holiday' },
+    { name: 'عيد العمال', from: '2027-05-01', to: '2027-05-01', kind: 'holiday' },
+    { name: 'ثورة 30 يونيو', from: '2027-06-30', to: '2027-06-30', kind: 'holiday' },
+    { name: 'ثورة 23 يوليو', from: '2027-07-23', to: '2027-07-23', kind: 'holiday' },
+    { name: 'عيد القوات المسلحة', from: '2027-10-06', to: '2027-10-06', kind: 'holiday' },
+];
+
+const OUTDOOR = /^(حفر|ردم|احلال|إحلال|خرسانه|سقف|اسقف|عزل|نزح|تسويه|تدبيش|دك|دمك|مباني|واجهات|طرق|ارصفه|رصف)/;
+
+function overlaps(aFrom: number, aTo: number, bFrom: number, bTo: number): boolean { return aFrom <= bTo && bFrom <= aTo; }
+
+const dayIdx = (iso: string): number => Math.round(Date.parse(iso) / 86400000);
+
+function scanRisks(project: Project, schedule: ReturnType<typeof compute>, an: Analysis): Risk[] {
+    const risks: Risk[] = [];
+    const items = schedule.items;
+    if (!items.length) return risks;
+    const startIdx = dayIdx(project.start);
+    const toISO = (wi: number) => new Date((startIdx + wi) * 86400000).toISOString().slice(0, 10);
+    const endIso = toISO(schedule.total - 1);
+
+    // 1) بنود مكشوفة في الشتا (ديسمبر-فبراير)
+    const winter = items.filter((it) => {
+        if (!OUTDOOR.test(normAr(it.name))) return false;
+        const s = new Date((startIdx + it.es) * 86400000);
+        const e = new Date((startIdx + it.ef - 1) * 86400000);
+        const months = new Set<number>();
+        for (let t = s.getTime(); t <= e.getTime(); t += 7 * 86400000) months.add(new Date(t).getUTCMonth());
+        months.add(s.getUTCMonth()); months.add(e.getUTCMonth());
+        return months.has(11) || months.has(0) || months.has(1);
+    }).slice(0, 6);
+    if (winter.length) risks.push({ level: 'mid', title: 'بنود مكشوفة هتتنفذ في الشتا', detail: `${winter.map((it) => it.name).join('، ')} — شغل مكشوف بين ديسمبر وفبراير معرّض لتوقفات الأمطار والطين. راجع تواريخها واستفد من سماحيتها، وحط في حسابك أيام تعطيل جو.` });
+
+    // 2) تقاطع مع رمضان والأعياد
+    EGYPT_WINDOWS.forEach((w) => {
+        const f = dayIdx(w.from);
+        const t = dayIdx(w.to);
+        if (!overlaps(startIdx, startIdx + schedule.total - 1, f, t)) return;
+        if (w.kind === 'ramadan') {
+            const affected = items.filter((it) => overlaps(startIdx + it.es, startIdx + it.ef - 1, f, t)).slice(0, 5);
+            if (affected.length) risks.push({ level: 'mid', title: `${w.name} جوه مدة المشروع`, detail: `${affected.length ? `بنود شغالة فيه: ${affected.map((it) => it.name).join('، ')}${items.filter((it) => overlaps(startIdx + it.es, startIdx + it.ef - 1, f, t)).length > 5 ? ' وغيرهم' : ''}. ` : ''}إنتاجية رمضان بتقل واقعيًا (ساعات شغل أقل) — الأرقام عندك محسوبة بإنتاجية كاملة، فراجع مدد البنود دي. (تاريخ الرؤية الشرعية تقريبي).` });
+        } else if (w.kind === 'eid') {
+            const critHit = items.some((it) => it.critical && overlaps(startIdx + it.es, startIdx + it.ef - 1, f, t));
+            if (critHit) risks.push({ level: 'note', title: `${w.name} على المسار الحرج`, detail: `في بنود حرجة ممتدة جوه ${w.name} — المواقع بتقفل أيام العيد غالبًا، واحسبها تعطيل صريح في إعدادات المشروع (الأجازات الرسمية) لو مقفلتش. (تاريخ تقريبي).` });
+        } else {
+            const critHit = items.some((it) => it.critical && overlaps(startIdx + it.es, startIdx + it.ef - 1, f, t));
+            if (critHit) risks.push({ level: 'note', title: `أجازة رسمية (${w.name}) على المسار الحرج`, detail: `لو الموقع بيقفل يوم ${w.name} ضيفه في الأجازات الرسمية من إعدادات المشروع عشان الجدول يتحسب صح.` });
+        }
+    });
+
+    // 3) نسبة البنود الحرجة
+    const share = items.length ? (schedule.criticalIds.length / items.length) * 100 : 0;
+    if (share > 45) risks.push({ level: 'high', title: `الجدول هش: ${Math.round(share)}% من البنود حرجة`, detail: 'تقريبًا نص البنود أو أكتر على المسار الحرج — أي تعطيل بيضرب التسليم مباشرة. راجع العلاقات: هل في بنود ممكن تتوازى وتاخد سماحية؟ جدول صحي عادة تحت الثلث حرج.' });
+    else if (share > 33) risks.push({ level: 'mid', title: `البنود الحرجة ${Math.round(share)}% من الجدول`, detail: 'النسبة مقبولة بس على الحد — راقب البنود الحرجة أسبوعيًا من صفحة الجدول (زر «المسار الحرج بس»).' });
+
+    // 4) أطول سلسلة حرجة متصلة
+    const critSorted = items.filter((it) => it.critical).sort((a, b) => a.es - b.es);
+    let longest = 0;
+    let run = 0;
+    let prevEf = -1e9;
+    critSorted.forEach((it) => { if (it.es <= prevEf + 1) run += 1; else run = 1; prevEf = Math.max(prevEf, it.ef); longest = Math.max(longest, run); });
+    if (longest >= 10) risks.push({ level: 'mid', title: `سلسلة حرجة متصلة من ${longest} بند ورا بعض`, detail: 'أطول سلسلة بنود حرجة متعاقبة من غير فاصل سماحية — عطل واحد في أولها بينتقل لآخرها. فكّر تعمل مخزون زمني (بافر) قبل نهايتها.' });
+
+    // 5) ضغط ميعاد التسليم
+    if (project.deadline) {
+        const slack = dayIdx(project.deadline) - dayIdx(endIso);
+        if (slack < 0) risks.push({ level: 'high', title: `الجدول متأخر عن ميعاد التسليم بـ${-slack} يوم`, detail: `الانتهاء المحسوب ${fmtDay(project, schedule.total - 1)} بعد الميعاد التعاقدي ${project.deadline}. افتح مستشار التعافي من صفحة التحليل — بيقترح حلول محسوبة الأثر.` });
+        else if (slack < 14) risks.push({ level: 'mid', title: `مفيش سماحية تقريبًا قبل التسليم (${slack} يوم بس)`, detail: 'أقل من أسبوعين بين الانتهاء المحسوب والميعاد التعاقدي — أي مفاجأة موقع هتاكلها. الأفضل مساحة أمان 5-10% من مدة المشروع.' });
+    }
+
+    // 6) ذروة عمالة حادة
+    const activeDays = an.workers.filter((w) => w > 0);
+    if (activeDays.length && an.peakWorkers > 0) {
+        const avg = activeDays.reduce((s, w) => s + w, 0) / activeDays.length;
+        if (an.peakWorkers > avg * 2.2) risks.push({ level: 'note', title: `ذروة عمالة حادة (${an.peakWorkers} عامل مقابل متوسط ${Math.round(avg)})`, detail: `الذروة حوالين ${fmtDay(project, an.peakDay)} — تأمين العدد ده لفترة قصيرة صعب ومكلف. لو أمكن ارفع سماحية بعض البنود غير الحرجة في الفترة دي بترحيلها بالعلاقات.` });
+    }
+
+    // 7) متابعة متأخرة
+    if (an.late > 0) risks.push({ level: 'high', title: `${an.late} بند متأخر عن مخططه عند تاريخ المتابعة`, detail: `المخطط كان ${an.plannedNow.toFixed(1)}% والفعلي ${an.actualNow.toFixed(1)}% (${an.statusDate}). التأخير المتراكم بيتحول لتأخير تسليم لو مس المسار الحرج — افتح مستشار التعافي.` });
+
+    const rank = { high: 0, mid: 1, note: 2 };
+    return risks.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+
+const RISK_LEVEL = { high: 'خطر عالي', mid: 'انتبه', note: 'ملحوظة' } as const;
+
+function RiskRadar({ project, schedule, an }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis }) {
+    const [risks, setRisks] = useState<Risk[] | null>(null);
+    const [aiText, setAiText] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const scan = async () => {
+        if (busy) return;
+        setBusy(true);
+        setAiText('');
+        const found = scanRisks(project, schedule, an);
+        setRisks(found);
+        try {
+            const facts = found.length
+                ? found.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}: ${r.detail}`).join('\n')
+                : 'الفحص الآلي مالقاش مخاطر جوهرية على الجدول الحالي.';
+            const reply = await askAI(
+                'دي نتايج فحص مخاطر آلي على جدول المشروع. لخصلي الصورة لمدير الموقع في 4-6 سطور: إيه أخطر نقطتين بالترتيب وإيه أول حركة عملية يعملها الأسبوع ده. التزم بالنتايج دي فقط.',
+                facts, [],
+            );
+            setAiText(reply);
+        } catch (error) {
+            void error;
+            setAiText('');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return <div className="boq-cmdbox">
+        <h2 className="boq-h2">رادار المخاطر المصري</h2>
+        <p className="boq-note">فحص إنذار مبكر على جدولك: بنود مكشوفة في الشتا، رمضان والأعياد الرسمية جوه مدة التنفيذ، هشاشة المسار الحرج، ضغط ميعاد التسليم، وذروة العمالة. الحساب محلي وفوري، والتلخيص الذكي بيترتبلك الأولويات.</p>
+        <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>
+        {risks ? <div className="boq-cmdops">
+            {!risks.length ? <div className="boq-cmdop"><span>الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها. أعد الفحص بعد أي تعديل كبير.</span></div> : null}
+            {risks.map((r, i) => <div key={i} className={`boq-cmdop boq-risk-${r.level}`}>
+                <span><b className={`boq-risk-tag is-${r.level}`}>{RISK_LEVEL[r.level]}</b>{r.title}<br /><small>{r.detail}</small></span>
+            </div>)}
+            {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
+            {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
+        </div> : null}
+    </div>;
+}
+
 interface CmdOp {
     key: string;
     text: string;
@@ -397,5 +540,6 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>
         <CmdEditor project={project} onApply={onApply} />
+        <RiskRadar project={project} schedule={schedule} an={an} />
     </section>;
 }
