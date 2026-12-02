@@ -11,6 +11,7 @@ interface Props {
     onPick: (id: string) => void;
     onPin: (id: string, pin: number) => void;
     onDuration: (id: string, days: number) => void;
+    onStretch?: (id: string, es: number, days: number) => void;
     linkMode?: boolean;
     selected?: string[];
     onToggle?: (id: string) => void;
@@ -24,7 +25,7 @@ function pct(value: number, total: number): number {
     return Math.max(0, Math.min(100, (value / total) * 100));
 }
 
-export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, linkMode, selected, onToggle, onLink }: Props) {
+export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, linkMode, selected, onToggle, onLink }: Props) {
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -219,7 +220,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         l.mid = !crosses(ideal) ? ideal : !crosses(before) ? before : right;
     });
 
-    const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize') => {
+    const beginDrag = (event: React.PointerEvent<HTMLSpanElement>, item: Computed, mode: 'move' | 'resize' | 'stretch') => {
         const track = event.currentTarget.parentElement as HTMLElement | null;
         if (!track) return;
         const rect = track.getBoundingClientRect();
@@ -241,7 +242,12 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             onPin(current.id, next);
             const label = `${item.code}: يبدأ ${fmtShort(dateFor(project.start, next, project.weekend))} · ${item.dur} يوم`;
             setDrag({ id: current.id, label });
-        } else {
+        } else if (current.mode === 'stretch' && onStretch) {
+            // سحب الطرف الشمال: بداية البند بتتحرك والنهاية ثابتة، فالمدة بتتعدل بالعكس
+            const delta = Math.min(current.dur0 - 1, Math.max(-current.es0, days));
+            onStretch(current.id, current.es0 + delta, current.dur0 - delta);
+            setDrag({ id: current.id, label: `${item.code}: يبدأ ${fmtShort(dateFor(project.start, Math.max(0, current.es0 + delta), project.weekend))} · ${current.dur0 - delta} يوم` });
+        } else if (current.mode === 'resize') {
             const next = Math.max(1, current.dur0 + days);
             onDuration(current.id, next);
             setDrag({ id: current.id, label: `${item.code}: ${next} يوم` });
@@ -378,6 +384,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     title={`${row.item.code} · ${row.item.dur} يوم · اسحب لتغيير البداية`}
                                 >
                                     {pct(row.item.dur, span) >= 6 ? <em>{row.item.dur}</em> : null}
+                                    {onStretch ? <span
+                                        className="boq-grip is-start"
+                                        onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'stretch'); }}
+                                        title="اسحب لتغيير بداية البند ومدته (النهاية ثابتة)"
+                                    /> : null}
                                     <span
                                         className="boq-grip"
                                         onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'resize'); }}
@@ -429,6 +440,6 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span>الخطوط برؤوس الأسهم: علاقات التبعية بين البنود</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
-        <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تغيّر بداية البند، واسحب طرفه اليمين عشان تغيّر المدة. الحساب بيتحدّث وأنت بتسحب.'}</p>
+        <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
     </div>;
 }
