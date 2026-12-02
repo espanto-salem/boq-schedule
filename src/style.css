@@ -1074,3 +1074,24 @@ body { max-width: 100%; }
 .boq-liblist { display: grid; gap: 8px; margin: 10px 0; max-height: 52vh; overflow: auto; }
 .boq-librow { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--ds-line); border-radius: 10px; }
 .boq-librow.is-current { border-color: rgba(232,98,61,.55); }
+/* قائمة المستخدم أعلى الصفحة */
+.boq-usermenu { position: relative; }
+.boq-userchip { font: inherit; display: inline-flex; align-items: center; gap: 8px; color: var(--ds-ink); background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 10px 4px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, box-shadow .15s; }
+.boq-userchip:hover { border-color: var(--ds-accent); }
+.boq-userchip[aria-expanded="true"] { border-color: var(--ds-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 18%, transparent); }
+.boq-useravatar { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ds-accent); color: var(--ds-accent-ink, #fff); font-size: 13px; font-weight: 700; flex: none; }
+.boq-useravatar.is-big { width: 38px; height: 38px; font-size: 17px; }
+.boq-username { font-weight: 600; font-size: 14px; }
+.boq-usercaret { font-size: 11px; color: var(--ds-ink-3); transition: transform .15s; }
+.boq-userchip[aria-expanded="true"] .boq-usercaret { transform: rotate(180deg); }
+.boq-usermenu-back { position: fixed; inset: 0; z-index: 900; }
+.boq-userdrop { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 901; min-width: 240px; background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 14px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 16px 40px rgba(15, 20, 32, .3); animation: boq-dropin .14s ease-out; }
+@keyframes boq-dropin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.boq-userdrop-who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--ds-hairline); margin-bottom: 4px; }
+.boq-userdrop-ids { display: grid; min-width: 0; }
+.boq-userdrop-ids b { font-size: 14px; font-weight: 700; }
+.boq-userdrop-ids small { font-size: 12px; color: var(--ds-ink-3); word-break: break-all; }
+.boq-userdrop button { font: inherit; font-size: 14px; text-align: start; color: var(--ds-ink); background: none; border: 0; border-radius: 9px; padding: 10px 12px; cursor: pointer; transition: background .12s; }
+.boq-userdrop button:hover { background: var(--ds-raised); }
+.boq-userdrop button.is-danger { color: #f87171; border-top: 1px solid var(--ds-hairline); border-radius: 0 0 9px 9px; margin-top: 4px; }
+.boq-userdrop button.is-danger:hover { background: rgba(248, 113, 113, .12); }

@@ -379,6 +379,7 @@ export function App() {
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
     const [libOpen, setLibOpen] = useState(false);
+    const [userMenu, setUserMenu] = useState(false);
     const [toast, setToast] = useState('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
@@ -1263,7 +1264,7 @@ export function App() {
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
-        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'الإعدادات', icon: '⚙' },
+        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
     if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
@@ -1393,7 +1394,7 @@ export function App() {
                 {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
                 <div className="boq-ob-or"><span>أو</span></div>
                 <button type="button" className="boq-btn boq-ob-guest" onClick={() => setGuestFlag(true)}>ادخل كضيف (تجربة بدون حساب)</button>
-                <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من الإعدادات.</p>
+                <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من قائمة المستخدم اللي فوق.</p>
             </>}
             {stage === 'choose' && <>
                 {steps(2)}
@@ -1524,7 +1525,28 @@ export function App() {
         </aside>
         <main className="boq-main">
         <header className="boq-top">
-            <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label}</span></div>
+            <div className="boq-usermenu">
+                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
+                <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
+                    <span className="boq-useravatar" aria-hidden>{uname.trim().slice(0, 1)}</span>
+                    <span className="boq-username">مرحبا، {uname}</span>
+                    <span className="boq-usercaret" aria-hidden>▾</span>
+                </button>
+                {userMenu && <>
+                    <div className="boq-usermenu-back" onClick={() => setUserMenu(false)} />
+                    <div className="boq-userdrop" role="menu">
+                        <div className="boq-userdrop-who">
+                            <span className="boq-useravatar is-big" aria-hidden>{uname.trim().slice(0, 1)}</span>
+                            <span className="boq-userdrop-ids"><b>{uname}</b>{cUser ? <small dir="ltr">{cUser.email}</small> : <small>داخل كضيف — الشغل على جهازك بس</small>}</span>
+                        </div>
+                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
+                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
+                        {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={() => { setUserMenu(false); void (cm && cm.logout()); }}>تسجيل خروج</button> : null}
+                    </div>
+                </>}
+                </>; })()}
+            </div>
+            <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
             <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
         </header>
 
@@ -2144,7 +2166,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'settings' && <section className="boq-sec" id="boq-s-cloud">
+        {page === 'account' && <section className="boq-sec" id="boq-s-cloud">
         <Group label="الملف الشخصي والحفظ" heading>
             <div className="boq-sub">بياناتك</div>
             <div className="boq-lib-add boq-auth">
@@ -2209,7 +2231,7 @@ export function App() {
         </section>}
 
         {page === 'settings' && <section className="boq-sec" id="boq-s9">
-        <Group label="الإعدادات" heading>
+        <Group label="إعدادات المشروع" heading>
             <div className="boq-settings">
                 <label className="boq-field">
                     <span>تاريخ البداية</span>
