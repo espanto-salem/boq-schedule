@@ -33,7 +33,7 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // خرسانة أرضيات الموقع والأرصفة والبردورات: أعمال خارجية بعد طبقة الأساس (مرحلة 6) — مش آخر المشروع
     if (/أرضيات الموقع|ارضيات الموقع/.test(head.slice(0, 80)) && /خرسانة/.test(head)) return { st: 7, rule: 'STX-13' };
     // تربة الإحلال أول المشروع حتى لو وصف البند فيه اختبارات أو كلمات تانية
-    if (/إحلال|احلال/.test(head.slice(0, 70)) && /ترب/.test(head.slice(0, 70))) return { st: 1, rule: 'STX-14' };
+    if (/إحلال|احلال/.test(head.slice(0, 70)) && /ترب|رمل|رمال|دك|دمك|بديل/.test(head.slice(0, 70))) return { st: 1, rule: 'STX-14' };
     // الكشافات والإضاءة تركيب نهائي حتى لو «بالمظلة»؛ الشفاطات والأطقم الصحية والسخانات تركيبات نهائية
     if (/كشاف|كشافات/.test(head.slice(0, 60))) return { st: 13, rule: 'STX-15' };
     if (/مرحاض|حوض (غسيل|مطبخ)|بيديه|بانيو|خلاط|سخان|شفاط/.test(head.slice(0, 70)) && !/خرسانة|قواعد/.test(head.slice(0, 70))) return { st: 13, rule: 'STX-16' };
@@ -46,7 +46,7 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // المظلات والهياكل المعدنية (حديد 37/هاوسينج/قطاعات): عنوان البند هو الحكم — الوصف بيذكر قواعد ودهانات واختبارات ضمن نفس البند
     if (/مظل(ة|ات)|هاوسينج|هيكل معدني|هيكل حديد|قطاعات حديد/.test(act)) return { st: 6, rule: 'STX-20' };
     // المباني مرحلة 7 حتى لو الوصف فيه كلمات تشطيب أو اختبارات
-    if (/مباني|مبانى|طوب|بلوك/.test(head) && !/تكسير/.test(act) && !/غرف(ة)?\s*(ال)?(غاز|محابس)|جزر التموين|جزيرة/.test(head)) return { st: 7, rule: 'STX-21' };
+    if (/مباني|مبانى|طوب|بلوك/.test(head) && !/تكسير|هدم|إزالة|ازالة|فك/.test(act) && !/غرف(ة)?\s*(ال)?(غاز|محابس)|جزر التموين|جزيرة/.test(head)) return { st: 7, rule: 'STX-21' };
     // بئر الأرضي والتأريض تأسيسات كهرباء مبكرة مش اختبار آخر المشروع
     if (/بئر أرض|بير أرض|قضبان (ال)?(أرض|ارض)|مانعة صواعق/.test(text)) return { st: 7, rule: 'STX-22' };
     // فك معدات/عناصر موجودة = إزالات في أول المشروع
@@ -58,12 +58,12 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // عزل (رأسي/أفقي/ممبرين/بيتومين) = مرحلة 8، حتى لو الاسم فيه «دهان»
     if (/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/حرارة|حراري/.test(head)) return { st: 8, rule: 'STX-25' };
     if (/ترب|إحلال|احلال/.test(head) && !/خرسانة|قواعد|أعمدة|سقف|مبان|بلاط|دهان|عزل|أترب|اترب/.test(head)) return { st: 1, rule: 'STX-26' };
-    if (/دقشوم|أسفلت|اسفلت|طبقة أساس/.test(head) && !/دهان|بلاط|سيراميك|رخام|دهانات/.test(head)) return { st: 6, rule: 'STX-27' };
+    if (/دقشوم|أسفلت|اسفلت|طبقة أساس/.test(head) && !/دهان|بلاط|سيراميك|رخام|دهانات/.test(head) && !/تكسير|هدم|إزالة|ازالة|فك/.test(act)) return { st: 6, rule: 'STX-27' };
     // محطات تموين الغاز (CNG): مظلات الحديد هيكل مش تسليح، والتشغيل والتجهيزات في الآخر
     // قواعد معدات الغاز (كمبروسور/ديسبنسر/خزانات/حاويات) خرسانة قواعد في أول المشروع
     if (/خرسانة|قواعد/.test(text) && /قواعد|أساس/.test(text) && /كمبروسور|كمبرسور|كمبروسر|كباس|ضاغط|ديسبنسر|دسبنسر|ديسبنسير|ماكين(ة|ات) (ال)?تموين|موزع(ات)? (ال)?(وقود|غاز)|معدات|ماكينات|خزانات|حاويات/.test(text) && !/تركيب (ال)?(كمبروسور|كمبرسور|كمبروسر|كباس|ضاغط|ديسبنسر|دسبنسر|ديسبنسير|ماكين(ة|ات) (ال)?تموين|موزع(ات)? (ال)?(وقود|غاز))/.test(text.slice(0, 40))) return { st: 4, rule: 'STX-28' };
-    // تشغيل واختبار ضغط الغاز والتسليم: آخر حاجة بعد الخزانات والكمبروسور والديسبنسر والمواسير
-    if (((/غاز/.test(text) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم|commission/i.test(text)) || (/(اختبار|فحص)\s*(ال)?ضغط|تشغيل تجريبي|تسليم (ال)?محطة/.test(text) && !/مياه|صرف|حريق|ردم|خرسانة|مواسير مياه|شبكة/.test(text))) && !/تركيب (ال)?(كمبروسور|كمبرسور|كمبروسر|كباس|ضاغط|ديسبنسر|دسبنسر|ديسبنسير|ماكين(ة|ات) (ال)?تموين|موزع(ات)? (ال)?(وقود|غاز))/.test(text.slice(0, 40))) return { st: 14, rule: 'STX-29' };
+    // تشغيل واختبار ضغط الغاز والتسليم: آخر حاجة بعد الخزانات والكمبروسور والديسبنسر والمواسير — لكن اختبار ضغط المواسير نفسها بدري (قبل ردم الخنادق) فيمسكه STX-43
+    if (((/غاز/.test(text) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم|commission/i.test(text)) || (/(اختبار|فحص)\s*(ال)?ضغط|تشغيل تجريبي|تسليم (ال)?محطة/.test(text) && !/مياه|صرف|حريق|ردم|خرسانة|مواسير مياه|شبكة/.test(text))) && !/تركيب (ال)?(كمبروسور|كمبرسور|كمبروسر|كباس|ضاغط|ديسبنسر|دسبنسر|ديسبنسير|ماكين(ة|ات) (ال)?تموين|موزع(ات)? (ال)?(وقود|غاز))/.test(text.slice(0, 40)) && !/مواسير|أنابيب|انابيب/.test(act)) return { st: 14, rule: 'STX-29' };
     if (/خزان(ات)?/.test(text) && /غاز|أسطوان|ضغط/.test(text) && !/خرسانة|قواعد/.test(text)) return { st: 8, rule: 'STX-30' };
     if (/علاوة/.test(text) && /دهان|إيبوكسي|ايبوكسي/.test(text)) return { st: 11, rule: 'STX-31' };
     // الكشافات ووحدات الإضاءة تركيبات نهائية حتى لو بتركب على المظلة
@@ -659,18 +659,34 @@ export function applyCrossRules(project: Project): Project {
     });
     const steel = canopies.find((c) => /قطاعات حديد|هيكل/.test(head(c)));
     canopies.forEach((c) => { if (steel && c.id !== steel.id && !c.preds.some((q) => q.id === steel.id) && !reach(c.id, steel.id)) c.preds.push({ id: steel.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الهيكل المعدني قبل تغطية السقف والحوائط', ruleRef: 'PREC-04', conf: 'high' as const, status: 'proposed' as const }); });
-    const roof = canopies.find((c) => /تغطية السقف/.test(head(c)));
+    const roof = canopies.find((c) => (!steel || c.id !== steel.id) && /تغطية|صاج|كلادينج|ساندوتش/.test(head(c)));
     if (roof) items.forEach((it) => { if (isLamp(it) && /بالمظل|المظل/.test((it.name || '').slice(0, 120)) && !it.preds.some((q) => q.id === roof.id) && !reach(roof.id, it.id) ) it.preds.push({ id: roof.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'كشافات المظلة بتركب بعد تغطية سقف المظلة', conf: 'high' as const, status: 'proposed' as const }); });
     // بلاطات الحوش (ترابيع) بعد طبقة الأساس
     const baseCourse = items.filter((it) => /طبقة أساس|دقشوم/.test(head(it).slice(0, 40)));
-    items.filter((it) => /ترابيع/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'بلاطات الترابيع بعد طبقة الأساس/الدقشوم', conf: 'high' as const, status: 'proposed' as const }); }));
+    items.filter((it) => /ترابيع|أسفلت|اسفلت|إنترلوك|انترلوك/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم|تكسير|هدم|إزالة|ازالة|فك|اختبار/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الرصف والترابيع بعد طبقة الأساس/الدقشوم', conf: 'high' as const, status: 'proposed' as const }); }));
     // الهدم قبل الحفر، والحفر قبل الإحلال
     const demo = items.filter((it) => /تكسير|هدم|فك\s*و?\s*(إزالة|ازالة)|إزالة|ازالة/.test(head(it).slice(0, 40)) && !/اختبار/.test(head(it).slice(0, 40)));
     const dig = items.filter((it) => /^.{0,25}حفر/.test(head(it)));
-    const repl = items.filter((it) => /إحلال|احلال/.test(head(it).slice(0, 70)) && /ترب/.test(head(it).slice(0, 70)));
+    const repl = items.filter((it) => /إحلال|احلال/.test(head(it).slice(0, 70)) && /ترب|رمل|رمال|دك|دمك|بديل/.test(head(it).slice(0, 70)));
     const link = (a: Item, b: Item) => { if (a.id !== b.id && !b.preds.some((q) => q.id === a.id) && !reach(a.id, b.id) && !reach(b.id, a.id)) b.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الهدم والإزالة قبل الحفر، والحفر قبل الإحلال', ruleRef: 'PREC-07', conf: 'high' as const, status: 'proposed' as const }); };
     demo.forEach((d) => dig.forEach((g) => link(d, g)));
     dig.forEach((g) => repl.forEach((r) => link(g, r)));
+    // الإحلال قبل الخرسانة العادية/النظافة تحت الأساسات
+    const lean = items.filter((it) => /عادية|نظافة/.test(head(it)) && /قواعد|أساس|اساس/.test(head(it)) && !/مسلحة/.test(head(it)));
+    repl.forEach((r) => lean.forEach((l) => { if (r.id !== l.id && !l.preds.some((q) => q.id === r.id) && !reach(r.id, l.id) && !reach(l.id, r.id)) l.preds.push({ id: r.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الإحلال قبل الخرسانة العادية/النظافة', conf: 'high' as const, status: 'proposed' as const }); }));
+    // المواسير المدفونة واختبار الضغط قبل ردم الخنادق (PREC-01/PREC-02) — مع شيل الاتجاه الغلط لو موجود
+    const fills = items.filter((it) => /^\s*(ردم|دفان)/.test(head(it)) && /خنادق|قناة|قنوات|مواسير|أنابيب|انابيب|رمل|شبكة|دك|دمك/.test(head(it)) && !/حول الأساسات|منتجات الحفر/.test(head(it)));
+    const ugPipes = items.filter((it) => /مواسير|أنابيب|انابيب/.test(head(it).slice(0, 70)) && (/تحت (ال)?(أرض|ارض)|خنادق|قناة|قنوات/.test(head(it)) || /(توريد و)?مد\s|تمديد/.test(head(it).slice(0, 40))) && !/اختبار|فحص|تجربة|خرسانة|داخل الحوائط|داخل الحوايط/.test(head(it).slice(0, 50)));
+    const pTests = items.filter((it) => /اختبار|فحص|تجربة/.test(head(it).slice(0, 40)) && /ضغط/.test(head(it)));
+    const beforeFill = (a: Item, f: Item, reason: string, ruleRef: string) => {
+        a.preds = a.preds.filter((q) => q.id !== f.id); // شيل «الردم قبل المواسير/الاختبار» الغلط
+        if (a.id !== f.id && !f.preds.some((q) => q.id === a.id) && !reach(a.id, f.id) && !reach(f.id, a.id)) f.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const, reason, ruleRef, conf: 'high' as const, status: 'proposed' as const });
+    };
+    ugPipes.forEach((a) => {
+        pTests.forEach((t) => { if (a.id !== t.id) { a.preds = a.preds.filter((q) => q.id !== t.id); if (!t.preds.some((q) => q.id === a.id) && !reach(a.id, t.id) && !reach(t.id, a.id)) t.preds.push({ id: a.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'اختبار الضغط بعد تمديد المواسير', ruleRef: 'PREC-02', conf: 'high' as const, status: 'proposed' as const }); } });
+        fills.forEach((f) => beforeFill(a, f, 'تمديد المواسير قبل الردم عليها', 'PREC-01'));
+    });
+    pTests.forEach((t) => fills.forEach((f) => beforeFill(t, f, 'اختبار الضغط قبل ردم الخنادق', 'PREC-02')));
     // المباني بعد الهيكل الخرساني (أساسات وأعمدة)، ومش بعد طبقة الأساس بتاعة الحوش
     const structure = items.filter((it) => /خرسانة مسلحة/.test(head(it).slice(0, 60)) && /أعمدة|اعمدة|أساسات|اساسات/.test(head(it).slice(0, 90)) && !/أسوار|مظل/.test(head(it).slice(0, 40)));
     items.forEach((it) => {
