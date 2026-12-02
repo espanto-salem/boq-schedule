@@ -6,10 +6,11 @@ import { STAGE_SPECIAL } from './stageSpecial';
 import { CROSS_RULES, type CrossRule } from './cross';
 import { CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, DEFAULT_CURING_DAYS } from './curing';
 import { PROD_RULES, type ProdRule } from './productivity';
+import { REF_DURATIONS, type RefDuration } from './refs';
 
 export { KB_VERSION, CHANGELOG };
-export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, DEFAULT_CURING_DAYS };
-export type { PrecedenceRule, StageRule, CrossRule, ProdRule, KBMeta };
+export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, DEFAULT_CURING_DAYS };
+export type { PrecedenceRule, StageRule, CrossRule, ProdRule, RefDuration, KBMeta };
 
 /** كل سجلات قاعدة المعرفة في قائمة واحدة */
 export function allRules(): KBMeta[] {
@@ -22,6 +23,7 @@ export function allRules(): KBMeta[] {
         CUR_INSULATION_LAG,
         CUR_BACKFILL_LAG,
         ...PROD_RULES,
+        ...REF_DURATIONS,
     ];
 }
 

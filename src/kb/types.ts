@@ -3,7 +3,7 @@
 // الكود التنفيذي (logic/sanity/boq) يقرأ من هذه السجلات بدل الثوابت المبعثرة.
 
 /** نسخة قاعدة المعرفة الكلية. تتغير مع أي إضافة/تعديل/إلغاء قاعدة، وتُسجل في CHANGELOG. */
-export const KB_VERSION = 'kb-2026-12-02.v1';
+export const KB_VERSION = 'kb-2026-12-02.v2';
 
 /** مصدر القاعدة الهندسية: مين قالها وهل اتأكدت ولا لسه. */
 export interface KBSource {
@@ -50,6 +50,12 @@ export const CHANGELOG: KBChange[] = [
         by: 'مطور التطبيق (تحويل م1)',
         summary: 'أول تحويل لقاعدة المعرفة لبيانات منظمة: قواعد الأسبقية والمراحل والقواعد العابرة والمعالجة ومعدلات الإنتاجية الموثقة، مع مصادر وحالات تحقق. قواعد خبرة السوق/Noor مسجلة «راجعها خبير» (expert-reviewed) بقرار المستخدم.',
     },
+    {
+        version: 'kb-2026-12-02.v2',
+        date: '2026-12-02',
+        by: 'مطور التطبيق (م5)',
+        summary: 'مدد مرجعية منشورة لمحطات CNG/وقود من بحث الإنترنت (قرار المستخدم رقم 2): مدة الإنشاء الكلية (4 شهور لحالتي Shell Carson وChevron Visalia، ومدى 2-6 شهور)، ومدد المظلة والخزانات والرصف والمعدات، وتسلسل موثق خزانة←مواسير←ردم←رصف يؤكد PREC-01/02. كل سجل بمصدره ورابطه وحالة تحققه.',
+    },
 ];
 
 // مصادر جاهزة مشتركة
@@ -59,3 +65,8 @@ export const SRC_MARKET: KBSource = { kind: 'market', ref: 'خبرة سوق مص
 export const SRC_INTERNAL: KBSource = { kind: 'internal', ref: 'قاعدة اشتقاق داخلية مبنية على مراجعة بنود مقاييس حقيقية', status: 'general' };
 export const SRC_ENGMAH: KBSource = { kind: 'literature', ref: 'الزمن المستغرق لفك الفرم والشدات (ملخص عربي)', url: 'https://engmah.com/', status: 'general' };
 export const SRC_PE: KBSource = { kind: 'literature', ref: 'Planning Engineer — معدلات إنتاجية الأعمال الإنشائية', url: 'https://planningengineer.net/construction-civil-works-productivity-rates/', status: 'general' };
+export const SRC_FASTECH: KBSource = { kind: 'literature', ref: 'FASTECH — حالة تنفيذ محطة CNG لـ Shell في Carson (مقاول EPC متخصص)', url: 'https://www.fastechus.com/case-studies/shell-renewables-first-cng-station/', status: 'general', date: '2026-12-02' };
+export const SRC_WPI: KBSource = { kind: 'literature', ref: 'Wayne Perry Inc — توسعة شبكة CNG لـ Chevron في كاليفورنيا (محطة Visalia)', url: 'https://wpinc.com/wpi-expands-chevrons-network-of-cng-fueling-stations-in-california/', status: 'general', date: '2026-12-02' };
+export const SRC_COMMTANK: KBSource = { kind: 'literature', ref: 'CommTank — How Long Does It Take to Build a Gas Station? (مقاول خزانات ومحطات وقود)', url: 'https://www.commtank.com/tank-articles/how-long-does-it-take-to-build-a-gas-station/', status: 'general', date: '2026-12-02' };
+export const SRC_STEALTH: KBSource = { kind: 'literature', ref: 'Stealth Tanks — Gas Station Build Timeline, أسبوع بأسبوع (تكساس)', url: 'https://stealthtanks.com/blog/gas-station-build-timeline', status: 'general', date: '2026-12-02' };
+export const SRC_MINNUO: KBSource = { kind: 'literature', ref: 'Minnuo Compressor — دليل تكلفة بناء محطة CNG 2026 (مورد معدات؛ مصدر تقديري أضعف)', url: 'https://mncompressor.com/how-much-does-it-cost-to-build-a-cng-filling-station-2026-investment-guide/', status: 'general', date: '2026-12-02' };

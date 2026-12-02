@@ -1,5 +1,5 @@
 import React from 'react';
-import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, type KBMeta } from './kb';
+import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, type KBMeta } from './kb';
 
 const STATUS_LABEL: Record<string, string> = { verified: 'موثقة', 'expert-reviewed': 'راجعها خبير', general: 'معرفة عامة', unverified: 'غير موثقة' };
 const TYPE_LABEL: Record<string, string> = { hard: 'صارمة', soft: 'مرنة' };
@@ -25,7 +25,7 @@ function RuleGroup(props: { title: string; rules: KBMeta[] }) {
 
 /** متصفح قاعدة المعرفة: كل قاعدة بمعرفها وسببها ومصدرها وحالة تحققها ونسختها */
 export function KbPanel() {
-    const all = [...PRECEDENCE_RULES, ...STAGE_RULES, ...STAGE_SPECIAL, ...CROSS_RULES, ...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, ...PROD_RULES];
+    const all = [...PRECEDENCE_RULES, ...STAGE_RULES, ...STAGE_SPECIAL, ...CROSS_RULES, ...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, ...PROD_RULES, ...REF_DURATIONS];
     const active = all.filter((r) => r.status === 'active').length;
     const reviewed = all.filter((r) => r.src.status === 'expert-reviewed').length;
     return <details className="boq-details">
@@ -37,5 +37,6 @@ export function KbPanel() {
         <RuleGroup title="قواعد عابرة للتخصصات" rules={CROSS_RULES} />
         <RuleGroup title="قواعد المعالجة والردم" rules={[...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG]} />
         <RuleGroup title="معدلات الإنتاجية الموثقة" rules={PROD_RULES} />
+        <RuleGroup title="مدد مرجعية منشورة (محطات CNG/وقود)" rules={REF_DURATIONS} />
     </details>;
 }

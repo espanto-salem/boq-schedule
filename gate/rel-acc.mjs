@@ -2,8 +2,9 @@
 // لكل نموذج علاقات لازمة (MUST، مباشرة أو عبر سلسلة) وعلاقات ممنوعة (FORBID). الهدف الرقمي: MUST ≥ 90% و FORBID = 0 ومعكوس = 0.
 // أي تحسين في محرك العلاقات (م4 وما بعدها) لازم يثبت تحسنه على البوابة دي قبل النشر.
 import fs from 'node:fs';
-import { parseBOQ, autoSequence, emptyProject } from '../src/boq.ts';
+import { parseBOQ, autoSequence, emptyProject, compute } from '../src/boq.ts';
 import { enforceLogic, auditLinks } from '../src/logic.ts';
+import { REF_DURATIONS } from '../src/kb/refs.ts';
 
 const SAMPLES = [
     {
@@ -45,6 +46,17 @@ for (const s of SAMPLES) {
     aud.forEach((x) => console.log(`[${s.file}] audit-${x.kind}`));
     console.log(`[${s.file}] بنود=${p.items.length} must=${sm}/${s.must.length} forbid-violations=${sf}/${s.forbid.length} reversed=${aud.length}`);
 }
+// معايرة م5: المدة الكلية لنموذج محطة CNG الكامل لازم تقع جوه المدى المنشور REF-03 (2-6 شهور إنشاء)
+let durDefects = 0;
+{
+    const text = fs.readFileSync(process.env.SAMPLES_DIR ? `${process.env.SAMPLES_DIR}/cng-full.txt` : 'gate/samples/cng-full.txt', 'utf8');
+    const proj = enforceLogic(autoSequence({ ...emptyProject('x'), whatIf: null, items: parseBOQ(text).items })).project;
+    const sched = compute(proj);
+    const band = REF_DURATIONS.find((r) => r.id === 'REF-03');
+    const ok = sched.total >= (band.minWorkDays || 0) && sched.total <= (band.maxWorkDays || 1e9);
+    if (!ok) durDefects += 1;
+    console.log(`[cng-full.txt] معايرة المدة: ${sched.total} يوم عمل — المدى المنشور REF-03: ${band.minWorkDays}-${band.maxWorkDays} (${band.band}) — ${ok ? 'داخل المدى' : 'خارج المدى!'}`);
+}
 const pct = mustTotal ? Math.round((mustHit / mustTotal) * 100) : 0;
-console.log(`REL-ACC: must=${mustHit}/${mustTotal} (${pct}%) — forbid-violations=${forbidHit} — reversed/cycle=${reversed} — GOAL: must>=90% & forbid=0 & reversed=0`);
-console.log(`REL-ACC defects: ${(mustTotal - mustHit) + forbidHit + reversed}`);
+console.log(`REL-ACC: must=${mustHit}/${mustTotal} (${pct}%) — forbid-violations=${forbidHit} — reversed/cycle=${reversed} — duration-band-defects=${durDefects} — GOAL: must>=90% & forbid=0 & reversed=0 & duration in band`);
+console.log(`REL-ACC defects: ${(mustTotal - mustHit) + forbidHit + reversed + durDefects}`);
