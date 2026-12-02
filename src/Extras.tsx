@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EvmCurve, BarChart, type Tick } from './Charts';
 import { compute, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
 import { costOf, money, workersOf, type Analysis } from './analysis';
@@ -121,6 +122,30 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
             <div className="boq-stat"><span>التكلفة المتوقعة EAC</span><b>{eac ? money(eac) : '-'}</b></div>
             <div className={`boq-stat ${eac && eac > bac ? 'is-bad' : ''}`}><span>الفرق المتوقع VAC</span><b>{eac ? money(bac - eac) : '-'}</b></div>
         </div>
+        {bac > 0 ? <>
+            <div className="boq-charttitle">منحنى القيمة تراكمياً (بالجنيه)</div>
+            <div className="boq-legend2">
+                <span><i style={{ background: '#5c76ad' }} />المخطط PV</span>
+                <span><i style={{ background: '#2f9e6b' }} />المكتسب EV</span>
+                <span><i style={{ background: '#d62839' }} />الفعلي AC</span>
+                {eac > 0 ? <span><i style={{ background: 'transparent', border: '2px dashed #d62839' }} />المتوقع EAC</span> : null}
+            </div>
+            <EvmCurve cumCost={an.months.map((row) => row.cum)} ticks={an.months.map((row, i) => ({ i, label: `${Number(row.key.slice(5))}/${row.key.slice(2, 4)}` })).filter((_, i, all) => all.length <= 8 || i % Math.ceil(all.length / 8) === 0) as Tick[]} statusIdx={an.months.findIndex((row) => row.key === an.statusDate.slice(0, 7))} ev={ev} ac={ac} eac={eac} bac={bac} />
+        </> : null}
+        {(cpi > 0 || spi > 0) ? <>
+            <div className="boq-charttitle">كفاءة التكلفة والجدول (1.00 = على المخطط بالظبط)</div>
+            <div className="boq-gauges">
+                {([{ label: 'CPI — كفاءة التكلفة', v: cpi }, { label: 'SPI — كفاءة الجدول', v: spi }]).filter((g) => g.v > 0).map((g) => <div className="boq-gauge" key={g.label}>
+                    <span className="boq-gauge-l">{g.label}</span>
+                    <div className="boq-gauge-track" dir="ltr"><i className={g.v < 1 ? 'is-bad' : 'is-good'} style={{ width: `${Math.min(100, (g.v / 2) * 100)}%` }} /><b className="boq-gauge-mark" /></div>
+                    <b className={`boq-gauge-v ${g.v < 1 ? 'is-bad' : 'is-good'}`}>{g.v.toFixed(2)}</b>
+                </div>)}
+            </div>
+        </> : null}
+        {eac > 0 && bac > 0 ? <>
+            <div className="boq-charttitle">الميزانية مقابل المصروف والمتوقع</div>
+            <BarChart values={[bac, ac, eac]} ticks={[{ i: 0, label: 'BAC الميزانية' }, { i: 1, label: 'AC المصروف' }, { i: 2, label: 'EAC المتوقع' }]} color="#73a89a" label="مقارنة الميزانية بالمصروف والمتوقع" />
+        </> : null}
         <p className="boq-note">SPI و CPI مع بعض: {cpi ? (!spi ? (cpi < 1 ? 'بتصرف أكتر من المخطط (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).' : 'التكلفة تمام (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).') : cpi < 1 && spi < 1 ? 'متأخر وبيصرف أكتر من المخطط.' : cpi < 1 ? 'ماشي في الجدول بس بتصرف أكتر من المخطط.' : spi < 1 ? 'التكلفة مظبوطة بس الجدول متأخر.' : 'الجدول والتكلفة تمام.') : 'اكتب نسبة إنجاز وتكلفة فعلية علشان تظهر القراءة.'} الإنجاز موزون بالتكلفة ({an.actualNow.toFixed(1)}%) وبالمدة ({an.actualDur.toFixed(1)}%).</p>
         <details className="boq-more"><summary>تكلفة فعلية لكل بند</summary>
             <div className="boq-rows boq-scroll">

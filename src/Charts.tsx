@@ -59,13 +59,13 @@ export function BarChart(props: {
             </linearGradient>
         </defs>
         {grid.map((g) => <g key={g}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih - g * ih} y2={PAD.t + ih - g * ih} stroke="rgba(31,42,68,.1)" />
-            <text x={PAD.l - 6} y={PAD.t + ih - g * ih + 4} textAnchor="end" fontSize="11" fill="#6b6672">{short(max * g)}</text>
+            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih - g * ih} y2={PAD.t + ih - g * ih} stroke="var(--ds-hairline)" />
+            <text x={PAD.l - 6} y={PAD.t + ih - g * ih + 4} textAnchor="end" fontSize="11" fill="var(--ds-ink-3)">{short(max * g)}</text>
         </g>)}
         {props.values.map((v, i) => <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, PAD.t + ih - y(v))} rx={Math.min(4, bw / 2)} fill={`url(#g-${props.color.replace(/[^a-z0-9]/gi, '')})`} />)}
         {props.line && <polyline fill="none" stroke={props.lineColor || '#d62839'} strokeWidth="2.2" strokeLinejoin="round" points={props.line.map((v, i) => `${x(i)},${yl(v)}`).join(' ')} />}
         {props.line && grid.map((g) => <text key={`r${g}`} x={W - PAD.r + 6} y={PAD.t + ih - g * ih + 4} textAnchor="start" fontSize="11" fill={props.lineColor || '#d62839'}>{short(lineMax * g)}</text>)}
-        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6b6672">{t.label}</text>)}
+        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
 
@@ -90,8 +90,8 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
             </linearGradient>
         </defs>
         {[0, 25, 50, 75, 100].map((g) => <g key={g}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(g)} y2={y(g)} stroke="rgba(31,42,68,.1)" />
-            <text x={PAD.l - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="#6b6672">{g}%</text>
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(g)} y2={y(g)} stroke="var(--ds-hairline)" />
+            <text x={PAD.l - 6} y={y(g) + 4} textAnchor="end" fontSize="11" fill="var(--ds-ink-3)">{g}%</text>
         </g>)}
         <polygon points={area} fill="url(#boq-s-fill)" />
         <polyline fill="none" stroke="#5c76ad" strokeWidth="2.6" strokeLinejoin="round" points={pts.join(' ')} />
@@ -101,6 +101,46 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
             <circle cx={x(si)} cy={y(props.planned)} r="5" fill="#5c76ad" stroke="#fff" strokeWidth="2" />
             <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />
         </g>}
-        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6b6672">{t.label}</text>)}
+        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+    </svg></div>;
+}
+
+// EVM money S-curve: cumulative planned value with EV/AC at the status month and an EAC projection.
+export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: number; ev: number; ac: number; eac: number; bac: number }) {
+    const [box, W] = useWidth();
+    const PAD = { l: 48, r: 14, t: 16, b: 30 };
+    const n = Math.max(2, props.cumCost.length);
+    const iw = W - PAD.l - PAD.r;
+    const ih = H - PAD.t - PAD.b;
+    const top = niceMax(Math.max(props.bac, props.eac, props.cumCost[n - 2] || 0, props.ac, props.ev, 1));
+    const x = (i: number) => PAD.l + (iw * i) / (n - 1);
+    const y = (v: number) => PAD.t + ih - (v / top) * ih;
+    const pts = [`${x(0)},${y(0)}`].concat(props.cumCost.map((v, i) => `${x(i)},${y(v)}`));
+    const area = `${pts.join(' ')} ${x(n - 1)},${y(0)}`;
+    const si = Math.max(0, Math.min(n - 1, props.statusIdx));
+    const showStatus = props.statusIdx >= 0 && props.statusIdx < n;
+    const grid = [0, 0.25, 0.5, 0.75, 1];
+    return <div ref={box} className="boq-chartbox"><svg className="boq-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="منحنى القيمة المكتسبة" direction="ltr">
+        <defs>
+            <linearGradient id="boq-evm-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#5c76ad" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#5c76ad" stopOpacity="0.02" />
+            </linearGradient>
+        </defs>
+        {grid.map((g) => <g key={g}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih - g * ih} y2={PAD.t + ih - g * ih} stroke="var(--ds-hairline)" />
+            <text x={PAD.l - 6} y={PAD.t + ih - g * ih + 4} textAnchor="end" fontSize="11" fill="var(--ds-ink-3)">{short(top * g)}</text>
+        </g>)}
+        <polygon points={area} fill="url(#boq-evm-fill)" />
+        <polyline fill="none" stroke="#5c76ad" strokeWidth="2.6" strokeLinejoin="round" points={pts.join(' ')} />
+        {showStatus && <g>
+            <line x1={x(si)} x2={x(si)} y1={PAD.t} y2={PAD.t + ih} stroke="#e36d42" strokeDasharray="4 4" />
+            {props.eac > 0 && props.ac > 0 && <line x1={x(si)} y1={y(props.ac)} x2={x(n - 1)} y2={y(props.eac)} stroke="#d62839" strokeWidth="2" strokeDasharray="5 3" />}
+            {props.ev > 0 && <circle cx={x(si)} cy={y(props.ev)} r="5.5" fill="#2f9e6b" stroke="var(--ds-bg1)" strokeWidth="2" />}
+            {props.ac > 0 && <circle cx={x(si)} cy={y(props.ac)} r="5.5" fill="#d62839" stroke="var(--ds-bg1)" strokeWidth="2" />}
+            {props.eac > 0 && <circle cx={x(n - 1)} cy={y(props.eac)} r="5" fill="none" stroke="#d62839" strokeWidth="2" strokeDasharray="3 2" />}
+            <circle cx={x(si)} cy={y(Math.min(props.bac, (props.cumCost[si - 1] || 0)))} r="4.5" fill="#5c76ad" stroke="var(--ds-bg1)" strokeWidth="2" />
+        </g>}
+        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
