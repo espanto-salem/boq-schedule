@@ -271,12 +271,14 @@ const RISK_LEVEL = { high: 'خطر عالي', mid: 'انتبه', note: 'ملحو
 function RiskRadar({ project, schedule, an }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis }) {
     const [risks, setRisks] = useState<Risk[] | null>(null);
     const [aiText, setAiText] = useState('');
+    const [aiErr, setAiErr] = useState(false);
     const [busy, setBusy] = useState(false);
 
     const scan = async () => {
         if (busy) return;
         setBusy(true);
         setAiText('');
+        setAiErr(false);
         const found = scanRisks(project, schedule, an);
         setRisks(found);
         try {
@@ -290,7 +292,7 @@ function RiskRadar({ project, schedule, an }: { project: Project; schedule: Retu
             setAiText(reply);
         } catch (error) {
             void error;
-            setAiText('');
+            setAiErr(true);
         } finally {
             setBusy(false);
         }
@@ -307,6 +309,7 @@ function RiskRadar({ project, schedule, an }: { project: Project; schedule: Retu
             </div>)}
             {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
             {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
+            {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
     </div>;
 }
