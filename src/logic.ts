@@ -11,6 +11,8 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     const both = `${text} ${raw}`;
     const head = both.slice(0, 130);
     const act = text.slice(0, 60);
+    // دكة الأرضيات/فرشة البلاط (خرسانة عادية أسفل تشطيب الأرضيات أو عزل دورات المياه) بعد الردم الداخلي والمباني — مش خرسانة نظافة مع الأساسات
+    if (/دك(ة|ه)\s+خرسان|فرشة\s+(من\s+)?خرسان/.test(head) && !/قواعد|أساس|اساس|لبشة|لبشه/.test(head)) return { st: 7, rule: 'STX-57' };
     // الخرسانة الإنشائية تتحدد من عنوان البند (أول 130 حرف) مش من كلمات الوصف الطويل زي «تكسير المكعبات» أو «الاختبارات»
     if (/خرساني?ة\s+(عادية|نظافة)|خرسانه عاديه/.test(head) && !/أرصفة|ارصفة|بردورات|بردورة|إنترلوك|انترلوك|ميول|مسلحة|مسلحه/.test(head)) return { st: 2, rule: 'STX-01' };
     if (/خرسانة مسلحة|خرسانة مسلحه/.test(head) && /غرف(ة)? تفتيش|مانهول|بيارة/.test(head)) return { st: 5, rule: 'STX-02' };
@@ -52,12 +54,14 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // فك معدات/عناصر موجودة = إزالات في أول المشروع
     if (/فك\s+(و?(إزالة|ازالة)\s+)?(طلمبة|مضخة|مضخات|عداد|لوحة|سخان|خزان|أنبوبة|انبوبة)/.test(act)) return { st: 1, rule: 'STX-23' };
     // عزل الأساسات (رأسي/أفقي/قصة الردم/بدروم) = مرحلة 5، بعد صب القواعد وقبل الردم
+    // الاستبعاد (حمامات/أسطح/خزان) بيشتغل بس لو عنوان البند نفسه مفيهوش سياق أساسات — وصف طويل زي «يغطى جميع الأسطح» ميلغيش عزل الأساسات
     if (/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/حرارة|حراري/.test(head)
         && /أساس|اساس|قواعد|لبشة|لبشه|بدروم|قصة (ال)?ردم|رأسية وأفقية/.test(both)
-        && !/حمام|مطبخ|دورات المياه|[أاإ]سطح|سقف|خزان|مبلول|سباحة/.test(both)) return { st: 5, rule: 'STX-24' };
+        && !(/حمام|مطبخ|دورات المياه|[أاإ]سطح|سقف|خزان|مبلول|سباحة/.test(head) && !/أساس|اساس|قواعد|لبشة|لبشه|بدروم|قصة (ال)?ردم|رأسية وأفقية/.test(head))) return { st: 5, rule: 'STX-24' };
     // عزل (رأسي/أفقي/ممبرين/بيتومين) = مرحلة 8، حتى لو الاسم فيه «دهان»
     if (/عازل|عزل|ميمبرين|بيتومين/.test(head) && !/حرارة|حراري/.test(head)) return { st: 8, rule: 'STX-25' };
-    if (/ترب|إحلال|احلال/.test(head) && !/خرسانة|قواعد|أعمدة|سقف|مبان|بلاط|دهان|عزل|أترب|اترب/.test(head)) return { st: 1, rule: 'STX-26' };
+    // بند نشاطه ردم/دفان صريح مش «تربة عامة» حتى لو عنوانه ذكر التربة — الردم بيتصنف في STX-51
+    if (/ترب|إحلال|احلال/.test(head) && !(/ردم|دفان/.test(act) && !/حفر/.test(act)) && !/خرسانة|قواعد|أعمدة|سقف|مبان|بلاط|دهان|عزل|أترب|اترب/.test(head)) return { st: 1, rule: 'STX-26' };
     if (/دقشوم|أسفلت|اسفلت|طبقة أساس/.test(head) && !/دهان|بلاط|سيراميك|رخام|دهانات/.test(head) && !/تكسير|هدم|إزالة|ازالة|فك/.test(act)) return { st: 6, rule: 'STX-27' };
     // محطات تموين الغاز (CNG): مظلات الحديد هيكل مش تسليح، والتشغيل والتجهيزات في الآخر
     // قواعد معدات الغاز (كمبروسور/ديسبنسر/خزانات/حاويات) خرسانة قواعد في أول المشروع
@@ -95,7 +99,8 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // الردم الهندسي: ردم حول الأساسات/داخل المبنى/خلف الحوائط بييجي بعد صب القواعد والمعالجة (مرحلة 5)،
     // مش مع الحفر في مرحلة 1. الاستثناء: تربة الإحلال/الطبقة تحت القواعد دي فعلاً قبل الصب (مرحلة 1).
     if (/^\s*(ردم|دفان)/.test(text) || /(ردم|دفان)/.test(text.slice(0, 50))) {
-        if (/تحت (ال)?(قواعد|لبشة|لبشه|أساس|اساس)|إحلال|احلال|ترب(ة|ه)|طبقة (ال)?أساس|دقشوم/.test(both)) return { st: 1, rule: 'STX-51' };
+        // استثناء الإحلال بيتقرر من عنوان البند فقط: أي ذكر لـ«التربة» جوه الوصف الطويل (زي «غمر التربة الأصلية») ميحولش الردم لمرحلة 1
+        if (/إحلال|احلال|تحت (ال)?(قواعد|لبشة|لبشه|أساس|اساس)|ترب[ةه]\s+(ال)?إحلال|طبقة (ال)?أساس|دقشوم/.test(head)) return { st: 1, rule: 'STX-51' };
         return { st: 5, rule: 'STX-51' };
     }
     if (/^\s*(حفر|تسوية|إزالة|ازالة)/.test(text)) return { st: 1, rule: 'STX-52' };
@@ -178,7 +183,8 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // الردم بعد عزل الأساسات (أو خرسانة القواعد لو مفيش عزل) — مش قبلهم أبداً
     for (const it of items.slice()) {
         if (!/(ردم|دفان)/.test(it.name)) continue;
-        if (/مواسير|أنابيب|خنادق|صرف|مياه|كابلات/.test(it.name)) continue;
+        // استبعاد ردم الشبكات فقط: قرينة مواسير/خنادق/كابلات، أو صرف/مياه في عنوان البند — مش «بالمياه» جوه وصف الغمر والدمك
+        if (/مواسير|أنابيب|انابيب|خنادق|كابلات/.test(it.name) || /صرف|مياه/.test(it.name.slice(0, 40))) continue;
         const idx = items.findIndex((x) => x.id === it.id);
         if (idx < 0) continue;
         const ins = items.find((x) => x.id !== it.id && /عازل|عزل|ميمبرين|بيتومين/.test(x.name) && strictStage(x.name) === 5);
@@ -186,7 +192,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const anchor = ins || found;
         if (!anchor) continue;
         if (items[idx].preds.some((q) => q.id === anchor.id)) continue;
-        items[idx] = { ...items[idx], preds: items[idx].preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'عزل الأساسات بعد خرسانة القواعد + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]) };
+        items[idx] = { ...items[idx], preds: items[idx].preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'الردم بعد عزل الأساسات (أو بعد خرسانة القواعد لو مفيش عزل) + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]) };
     }
     // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
     for (const it of items.slice()) {
@@ -196,7 +202,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         let touched = false;
         const preds = items[idx].preds.map((p) => {
             const s = items.find((x) => x.id === p.id);
-            if (s && /قواعد|لبشة|لبشه|ميد/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) { touched = true; return { ...p, lag: 3 }; }
+            if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) { touched = true; return { ...p, lag: 3 }; }
             return p;
         });
         if (touched) items[idx] = { ...items[idx], preds };
@@ -418,7 +424,7 @@ export function refineLinks(project: Project): Project {
         const found = items.find((x) => x.id !== it.id && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(x.name) && /خرسانة|صب/.test(x.name) && strictStage(x.name) === 4);
         const anchor = ins || found;
         if (!anchor || it.preds.some((q) => q.id === anchor.id)) continue;
-        it.preds = it.preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'عزل الأساسات بعد خرسانة القواعد + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]);
+        it.preds = it.preds.concat([{ id: anchor.id, type: 'FS' as LinkType, lag: 1, src: 'rules' as const, reason: 'الردم بعد عزل الأساسات (أو بعد خرسانة القواعد لو مفيش عزل) + يوم جفاف', conf: 'high' as const, status: 'proposed' as const }]);
     }
     // بند من غير لاحق (غير آخر مرحلة): اربطه بأقرب بند في مرحلة أحدث
     const hasSucc = new Set<string>();

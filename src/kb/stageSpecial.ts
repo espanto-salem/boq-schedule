@@ -61,4 +61,5 @@ export const STAGE_SPECIAL: StageSpecial[] = [
     { id: 'STX-54', v: 1, name: 'حديد عام', type: 'soft', src: SRC_INTERNAL, status: 'active', reason: 'حديد التسليح قبل الصب (مرحلة 3 افتراضيًا)' },
     { id: 'STX-55', v: 1, name: 'بلاطات وهوردي', type: 'soft', src: SRC_INTERNAL, status: 'active', reason: 'البلاطات والكمرات في مرحلة الأسقف (مرحلة 6)' },
     { id: 'STX-56', v: 1, name: 'خرسانة عامة', type: 'soft', src: SRC_INTERNAL, status: 'active', reason: 'الخرسانة غير المصنفة في مرحلة الأسقف (مرحلة 6 افتراضيًا)' },
+    { id: 'STX-57', v: 1, name: 'دكة أرضيات/فرشة بلاط', type: 'hard', src: SRC_NOOR, status: 'active', reason: 'دكة الأرضيات وفرشة البلاط بعد الردم الداخلي والمباني (مرحلة 7) — مش خرسانة نظافة مع الأساسات' },
 ];
