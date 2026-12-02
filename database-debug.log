@@ -3,10 +3,11 @@ WARNING: Illegal reflective access by io.netty.util.internal.ReflectionUtil (fil
 WARNING: Please consider reporting this to the maintainers of io.netty.util.internal.ReflectionUtil
 WARNING: Use --illegal-access=warn to enable warnings of further illegal reflective access operations
 WARNING: All illegal access operations will be denied in a future release
-17:17:59.746 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO akka.event.slf4j.Slf4jLogger - Slf4jLogger started
-17:17:59.978 [main] INFO com.firebase.server.forge.App$ - Listening at 127.0.0.1:9000
-17:18:00.727 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO com.firebase.core.namespace.NamespaceActor - demo-mira-default-rtdb successfully activated FBKV (SurveyIdle(0)) wait: 273ms, init: 0ms
-17:18:01.062 [NamespaceSystem-blocking-namespace-operation-dispatcher-7] INFO com.firebase.core.namespace.StateManager - Namespace demo-mira-default-rtdb status Active to Active
-17:18:01.740 [Thread-0] INFO com.firebase.server.forge.App$ - Attempting graceful shutdown.
-17:18:01.757 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO com.firebase.core.namespace.NamespaceActor - stopped namespace actor for demo-mira-default-rtdb
-17:18:01.766 [Thread-0] INFO com.firebase.server.forge.App$ - Graceful shutdown complete.
+21:34:24.418 [NamespaceSystem-akka.actor.default-dispatcher-5] INFO akka.event.slf4j.Slf4jLogger - Slf4jLogger started
+21:34:24.661 [main] INFO com.firebase.server.forge.App$ - Listening at 127.0.0.1:9000
+21:34:25.534 [NamespaceSystem-akka.actor.default-dispatcher-5] INFO com.firebase.core.namespace.NamespaceActor - demo-mira-default-rtdb successfully activated FBKV (SurveyIdle(0)) wait: 346ms, init: 0ms
+21:34:26.109 [NamespaceSystem-blocking-namespace-operation-dispatcher-6] INFO com.firebase.core.namespace.StateManager - Namespace demo-mira-default-rtdb status Active to Active
+21:34:26.911 [Thread-0] INFO com.firebase.server.forge.App$ - Attempting graceful shutdown.
+21:34:26.921 [NamespaceSystem-akka.actor.default-dispatcher-5] INFO com.firebase.core.namespace.Terminator$Terminator - 1 actors left to terminate: demo-mira-default-rtdb
+21:34:26.937 [NamespaceSystem-akka.actor.default-dispatcher-5] INFO com.firebase.core.namespace.NamespaceActor - stopped namespace actor for demo-mira-default-rtdb
+21:34:26.956 [Thread-0] INFO com.firebase.server.forge.App$ - Graceful shutdown complete.
