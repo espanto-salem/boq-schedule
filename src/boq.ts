@@ -440,7 +440,8 @@ export function ganttGroups(schedule: Schedule): GanttGroup[] {
         groupMap.set(key, list);
     });
     return Array.from(groupMap.entries())
-        .map(([key, rows]) => ({ key, items: rows.sort((a, b) => a.es - b.es || a.stage - b.stage) }))
+        // ترتيب البنود جوه المرحلة = ترتيبها الأصلي في المقايسة عشان التسلسل (WBS) يطابق أكواد الملف ومتبقاش فيه لخبطة
+        .map(([key, rows]) => ({ key, items: rows }))
         .sort((a, b) => Math.min(...a.items.map((item) => item.es)) - Math.min(...b.items.map((item) => item.es)));
 }
 /** ترقيم WBS زي برامج الجدولة: المرحلة «1.» والبنود جواها «1.1» «1.2» — مفاتيح المجموعات «g:الاسم» */
