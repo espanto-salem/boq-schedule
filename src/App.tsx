@@ -1288,8 +1288,8 @@ export function App() {
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string }[] = [
-        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'analysis', label: 'التحليل', icon: '◔' },
-        { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
+        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'schedule', label: 'الجدول', icon: '▤' }, { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'progress', label: 'المتابعة', icon: '✓' },
+        { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'analysis', label: 'التحليل', icon: '◔' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
     if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
@@ -1410,11 +1410,11 @@ export function App() {
                 <h1 className="boq-ob-h">أهلاً بيك</h1>
                 <p className="boq-p">سجّل دخولك عشان مشاريعك تتحفظ وتفتحها من أي جهاز، أو ادخل كضيف وجرّب التطبيق من غير حساب.</p>
                 <div className="boq-ob-form">
-                    <input className="boq-input" type="email" autoComplete="email" placeholder="الإيميل" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
-                    <input className="boq-input" type="password" autoComplete="current-password" placeholder="الباسورد (6 حروف أو أكتر)" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} />
+                    <label className="boq-field"><span>الإيميل</span><input className="boq-input" type="email" autoComplete="email" placeholder="مثال: name@mail.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} /></label>
+                    <label className="boq-field"><span>الباسورد</span><input className="boq-input" type="password" autoComplete="current-password" placeholder="6 حروف أو أكتر" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} /></label>
                     <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>دخول</button>
-                    <button type="button" className="boq-btn is-quiet boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
-                    <button type="button" className="boq-btn is-quiet boq-auth2" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
+                    <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
+                    <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
                 </div>
                 {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
                 <div className="boq-ob-or"><span>أو</span></div>
@@ -1646,7 +1646,7 @@ export function App() {
 
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning">
             المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
-            <button type="button" className="boq-linkbtn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتحدّث الجدول بقواعد الترتيب الجديدة.'); }}>حدّث الجدول بالقواعد الجديدة</button>{' '}
+            <button type="button" className="boq-linkbtn" onClick={() => { const manualCnt = project.items.filter((it) => it.manual > 0).length; if (window.confirm(`تحديث الجدول بالقواعد الجديدة هيعيد اشتقاق مدد البنود كلها.${manualCnt ? ` عندك ${manualCnt} مدة معدّلة بإيدك هتتصفّر وترجع للتقدير التلقائي.` : ''} لو محتاج نسخة من الجدول الحالي، صدّره الأول من زر التصدير. تكمّل؟`)) { update(rulesEstimate(project)); setImportNote('اتحدّث الجدول بقواعد الترتيب الجديدة.'); } }}>حدّث الجدول بالقواعد الجديدة</button>{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
         </Callout>}
 
@@ -1877,13 +1877,14 @@ export function App() {
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
             <Paragraph>الصق المقايسة سطر لكل بند (اسم البند والكمية والوحدة)، ومتكتبش أي مدة. نموذج ذكاء اصطناعي مجاني بيقدّر الإنتاجية والمدة ويحدد العلاقات المنطقية، ولو ما ردّش التطبيق يكمّل بمكتبة الإنتاجية الاحتياطية.</Paragraph>
-            <textarea
+            <label className="boq-field"><span>الصق بنود المقايسة هنا — سطر لكل بند (اسم البند والكمية والوحدة)</span><textarea
                 className="boq-paste"
                 value={importText}
                 onChange={(event) => setImportText(event.target.value)}
                 placeholder={'مثال:\nحفر وردم الأساسات\tم3\t850\nخرسانة عادية للقواعد\tم3\t45\nمباني الطوب\tم2\t1450\nدهانات\tم2\t2400'}
                 rows={5}
-            />
+            /></label>
+            {importText.trim() ? <p className="boq-caption" role="status">{importText.split('\n').filter((l) => l.trim()).length} سطر جاهز للاستيراد</p> : null}
             <div className="boq-tools">
                 <label className="boq-btn is-primary boq-upload">
                     ارفع ملف Excel (xlsx)

@@ -32,8 +32,8 @@ function SignInGate({ onSignIn }: { onSignIn: () => void }) {
     return <section className="boq-sec">
         <h1 className="boq-h1">سلاحك السري</h1>
         <div className="boq-upgrade">
-            <span className="boq-upgrade-badge">للمسجلين بس</span>
-            <h3>سجل دخول علشان تقدر تجرب المستشار</h3>
+            <span className="boq-upgrade-badge">للمسجلين بس — أنت داخل كضيف دلوقتي</span>
+            <h3>سجل دخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
             <p>ميزات «سلاحك السري» الأربعة — اسأل جدولك، عدّل الجدول بأمر نصي، رادار المخاطر المصري، تقرير الاستشاري بضغطة — للحسابات المسجلة: تجرب كل ميزة مرة مجانًا، وبريميوم يفتحها بلا حدود.</p>
             <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجل دخول / اعمل حساب مجاني</button>
             <small>التسجيل مجاني — إيميل وباسورد بس، وشغلك الحالي على الجهاز مش بيضيع.</small>

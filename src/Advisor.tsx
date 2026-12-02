@@ -85,7 +85,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                 <Caption>تكلفة اليوم الإضافي = المصاريف العامة + الغرامة = {money(overhead)} ج.م، وبتدخل في كل الحلول. المصاريف العامة مقدّرة تلقائياً بحوالي 0.05% من إجمالي التكلفة لو فيه أسعار. اضبطها بمصاريفك الفعلية لنتائج أدق.</Caption>
             </details>
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-primary" disabled={!items.length} onClick={run}>حلّل وقدّم الحلول</button>
+                <button type="button" className="boq-btn is-primary" disabled={!items.length} onClick={run}>احسب تأثير التأخير واقترح الحلول</button>
                 {problem ? <button type="button" className="boq-btn is-quiet" onClick={() => { setProblem(null); setOpen(''); }}>مسح النتيجة</button> : null}
             </div>
             {undo ? <Callout title="اتطبق الحل على الجدول" tone="note">التعديلات دخلت المشروع. لو مش عاجبك ارجع للحالة اللي قبلها.

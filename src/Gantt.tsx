@@ -55,6 +55,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
     const [showCode, setShowCode] = useState(true);
+    const [showDeps, setShowDeps] = useState(true);
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
@@ -361,6 +362,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
             <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
             <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
+            <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
             {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
         </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
@@ -484,12 +486,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     ><span className="boq-today-tag">اليوم</span></span>}
-                    <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
+                    {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const w = Math.max(1, trackPx);
                             const x1 = (link.x1 / 100) * w; const x2 = (link.x2 / 100) * w; const mid = (link.mid / 100) * w;
                             const y1 = link.y1 * rowPx; const y2 = link.y2 * rowPx;
-                            const stroke = link.hot ? 'rgba(237,49,62,0.85)' : 'rgba(31,42,68,0.5)';
+                            const darkTheme = typeof document !== 'undefined' && document.documentElement.getAttribute('data-boq-theme') === 'dark';
+                            const stroke = link.hot ? 'rgba(255,110,110,0.9)' : (darkTheme ? 'rgba(233,238,247,0.5)' : 'rgba(31,42,68,0.5)');
                             let dvx = x2 - mid; if (Math.abs(dvx) < 0.5) dvx = x2 - x1;
                             const d = dvx >= 0 ? 1 : -1;
                             return <g key={position}>
@@ -499,10 +502,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     stroke={stroke}
                                     strokeWidth={1.6}
                                 />
-                                <polygon points={`${x2},${y2} ${x2 - d * 7},${y2 - 3.4} ${x2 - d * 7},${y2 + 3.4}`} fill={link.hot ? '#ed313e' : 'rgba(31,42,68,0.65)'} />
+                                <polygon points={`${x2},${y2} ${x2 - d * 7},${y2 - 3.4} ${x2 - d * 7},${y2 + 3.4}`} fill={link.hot ? '#ff6e6e' : (darkTheme ? 'rgba(233,238,247,0.6)' : 'rgba(31,42,68,0.65)')} />
                             </g>;
                         })}
-                    </svg>
+                    </svg>}
                 </div>
             </div>
         </div>
