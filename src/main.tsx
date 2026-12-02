@@ -43,12 +43,18 @@ const checkVersion = () => {
         if (!j || !j.v) return;
         if (j.v === __BUILD__) { try { sessionStorage.removeItem('boq.autoupdate'); } catch (e) { void e; } return; }
         window.dispatchEvent(new CustomEvent('boq:newversion', { detail: j.v }));
-        // تحديث تلقائي بعد ثواني (شغل المستخدم محفوظ محليًا) — التنقل لرابط فيه ?v= بيكسر أي كاش عنيد (متصفح أو بروكسي شبكة) لأن الرابط نفسه اتغير، عكس الريلود العادي. مرة واحدة بس عشان مندخلش في لوب لو الكاش رجّع نسخة قديمة تاني
+        // تحديث تلقائي بعد ثواني (شغل المستخدم محفوظ محليًا) — التنقل لرابط فيه ?v= بيكسر أي كاش عنيد (متصفح أو بروكسي شبكة) لأن الرابط نفسه اتغير، عكس الريلود العادي. لو الكاش/البروكسي رجّع نسخة قديمة تاني بعد المحاولة، بنعيد المحاولة بباراميتر إضافي متغير (&r=) لحد 3 مرات، وبعدين بنسيب زر «حدّث دلوقتي» في الشريط بدل ما نسكت للأبد
         try {
-            if (sessionStorage.getItem('boq.autoupdate') !== j.v) {
-                sessionStorage.setItem('boq.autoupdate', j.v);
+            const seen = sessionStorage.getItem('boq.autoupdate') || '';
+            const attempt = seen.startsWith(j.v + ':') ? (parseInt(seen.slice(j.v.length + 1), 10) || 1) : (seen === j.v ? 1 : 0);
+            if (attempt < 3) {
+                sessionStorage.setItem('boq.autoupdate', j.v + ':' + String(attempt + 1));
                 const target = j.v;
-                setTimeout(() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(target) + window.location.hash); }, 5000);
+                const next = attempt + 1;
+                setTimeout(() => {
+                    const bust = next > 1 ? '&r=' + Date.now() : '';
+                    window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(target) + bust + window.location.hash);
+                }, next === 1 ? 5000 : 2000);
             }
         } catch (e) { void e; }
     }).catch(() => undefined);

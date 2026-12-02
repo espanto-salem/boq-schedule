@@ -2493,7 +2493,7 @@ export function App() {
         </div>}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
             <span>فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.</span>
-            <button type="button" onClick={() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + window.location.hash); }}>حدّث دلوقتي</button>
+            <button type="button" onClick={() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
         {printSel && createPortal(<div className="boq-printview" dir="rtl">
