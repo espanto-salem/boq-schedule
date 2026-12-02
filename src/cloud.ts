@@ -73,8 +73,11 @@ export function roleOf(r: Remote, u: User): Role | null {
 
 export async function createRemote(id: string, u: User, name: string, data: string) {
     const now = Date.now();
-    await dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
-    await dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner' });
+    // المشروع والفهرس مستقلين — بينكتبوا بالتوازي عشان الحفظ يخلص بسرعة حتى على شبكة بطيئة
+    await Promise.all([
+        dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' }),
+        dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner' }),
+    ]);
     await syncMeta(u);
     return now;
 }
@@ -188,24 +191,42 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' |
         throw e;
     } finally { clearTimeout(t); }
 }
-// كتابات قاعدة البيانات العامة: SDK أولًا بـ timeout، ولو علّق (شبكة بتحجب الويب سوكت) بنكمل بـ REST على نفس الدومين —
-// من غير ده زر «احفظ في السحابة» كان بيفضل واقف للأبد من غير نجاح ولا خطأ
+// كتابات وقراءات قاعدة البيانات العامة: على الشبكات اللي بتحجب ويب سوكت الـ SDK بيعلّق للأبد — فبعد ثانية ونص من غير رد بنبدأ REST موازي
+// (نفس الدومين المسموح في CSP) وأول واحد يخلص يكسب، ولو الاتنين فشلوا بنرمي خطأ واضح. في سقف نهائي 25 ثانية عشان مفيش تعليق صامت تاني.
 function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجل دخول'); return user; }
+async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<T> {
+    const inner = new Promise<T>((resolve, reject) => {
+        let done = false;
+        let sdkBad: Error | null = null;
+        let restBad: Error | null = null;
+        let restStarted = false;
+        const check = () => { if (!done && sdkBad && restBad) { done = true; reject(restBad); } };
+        const win = (v: T) => { if (!done) { done = true; resolve(v); } };
+        const beginRest = () => {
+            if (restStarted || done) return;
+            restStarted = true;
+            startRest().then(win, (e) => { restBad = e instanceof Error ? e : new Error(String(e)); check(); });
+        };
+        const t = setTimeout(beginRest, 1500);
+        sdk.then((v) => { clearTimeout(t); win(v); }, (e) => { sdkBad = e instanceof Error ? e : new Error(String(e)); beginRest(); check(); });
+    });
+    return await withTimeout(inner, 25000);
+}
 async function dbPut(u: User | null, path: string, val: unknown): Promise<void> {
-    try { await withTimeout(set(ref(db, path), val), 8000); return; } catch (e) { void e; }
-    await restCall(dbUser(u), path, 'PUT', val).then(() => undefined);
+    const user = dbUser(u);
+    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val).then(() => undefined as void));
 }
 async function dbPatch(u: User | null, path: string, val: unknown): Promise<void> {
-    try { await withTimeout(update(ref(db, path), val), 8000); return; } catch (e) { void e; }
-    await restCall(dbUser(u), path, 'PATCH', val).then(() => undefined);
+    const user = dbUser(u);
+    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val).then(() => undefined as void));
 }
 async function dbDel(u: User | null, path: string): Promise<void> {
-    try { await withTimeout(remove(ref(db, path)), 8000); return; } catch (e) { void e; }
-    await restCall(dbUser(u), path, 'DELETE').then(() => undefined);
+    const user = dbUser(u);
+    await hedged(remove(ref(db, path)), () => restCall(user, path, 'DELETE').then(() => undefined as void));
 }
 async function dbGet(u: User | null, path: string): Promise<unknown> {
-    try { const snap = await withTimeout(get(ref(db, path)), 8000); return snap.exists() ? snap.val() : null; } catch (e) { void e; }
-    return await restCall(dbUser(u), path, 'GET');
+    const user = dbUser(u);
+    return await hedged(get(ref(db, path)).then((snap) => (snap.exists() ? snap.val() : null)), () => restCall(user, path, 'GET'));
 }
 
 // قراءات وكتابات لوحة الإدارة: نفس علاج العداد — الـ SDK بيعلّق على بعض الشبكات، فـ timeout وبعدين REST

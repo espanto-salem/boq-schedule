@@ -36,6 +36,11 @@ import { Assistant, AI_TAB_LABEL, type AiFeature, type AiUsage } from './Assista
 import { ColDrag, ItemPick } from './ui';
 import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
+// أيقونات حالات الحفظ: جهاز = محلي بس، سحابة عليها صح = متزامن، وسبينر أثناء الحفظ
+const IcoDevice = () => (<svg className="boq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><line x1="11" y1="18" x2="13" y2="18" /></svg>);
+const IcoCloud = () => (<svg className="boq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /><polyline points="9 14.5 11.5 17 15.5 12.5" /></svg>);
+const Spin = () => <span className="boq-spin" aria-hidden="true" />;
+
 const THEMES: { id: string; label: string }[] = [
     { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }, { id: 'blue', label: 'أزرق احترافي' }, { id: 'earth', label: 'ترابي' },
 ];
@@ -408,6 +413,7 @@ export function App() {
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsg] = useState('');
     const [cBusy, setCBusy] = useState(false);
+    const [cSavingId, setCSavingId] = useState<string | null>(null);
     const [cBlocked, setCBlocked] = useState(false);
     const [cPremium, setCPremium] = useState(false);
     const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
@@ -560,15 +566,15 @@ export function App() {
         if (!cm || !cUser || cBlocked) return;
         const entry = libRef.current.list.find((x) => x.id === id);
         if (!entry || entry.cloudId) return;
-        setCBusy(true);
+        setCBusy(true); setCSavingId(id);
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(entry.project);
             const ts = await cm.createRemote(cid, cUser, entry.name, data);
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
-            setCMsg(`«${entry.name}» اتحفظ في السحابة، وأي تعديل هيتزامن لوحده.`);
-        } catch (e) { setCMsg(`مقدرتش أرفع المشروع: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); }
+            setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
+        } catch (e) { setCMsg(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
@@ -721,7 +727,7 @@ export function App() {
     };
     const enableCloud = async () => {
         if (!cm || !cUser || cBlocked) return;
-        setCBusy(true);
+        setCBusy(true); setCSavingId(libRef.current.current);
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(project);
@@ -729,8 +735,8 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
-            setCMsg('المشروع اتحفظ في السحابة، وأي تعديل هيتزامن لوحده.');
-        } catch (e) { setCMsg(`مقدرتش أرفع المشروع: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); }
+            setCMsg('المشروع اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.');
+        } catch (e) { setCMsg(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const unlinkCloud = async (removeRemote: boolean) => {
         if (!cm || !cUser || !current.cloudId) return;
@@ -1539,7 +1545,7 @@ export function App() {
                 <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
-                <div className={`boq-savebadge${current.cloudId ? ' is-cloud' : ''}`}>{current.cloudId ? 'محفوظ في حسابك (سحابة) ومتزامن' : 'محفوظ على جهازك بس (مش في سحابة) — لو مسحت بيانات المتصفح هيتمسح'}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : current.cloudId ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : current.cloudId ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
@@ -1563,11 +1569,11 @@ export function App() {
                             <div className="boq-liblist">
                                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? `سحابة — بيتحفظ لايف${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}` : 'على الجهاز بس'}</span>
+                                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>حفظ باسم</button>
-                                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>احفظ في السحابة</button> : null}
+                                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
                                     </div>
                                 </div>)}
@@ -2311,7 +2317,7 @@ export function App() {
                     {!cUser.emailVerified && <button type="button" className="boq-btn is-quiet" onClick={() => { void (cm && cm.resendVerify().then(() => setCMsg('بعتنا إيميل التفعيل تاني.'))); }}>ابعت إيميل التفعيل تاني</button>}
                 </div>
                 <div className="boq-sub">المشروع الحالي: {current.name}</div>
-                {!current.cloudId ? <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void enableCloud()}>احفظ المشروع ده في السحابة</button></div> : <>
+                {!current.cloudId ? <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void enableCloud()}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : <><IcoCloud />احفظ المشروع ده في السحابة</>}</button></div> : <>
                     <Caption>{current.role === 'viewer' ? 'قراءة فقط: تعديلاتك هنا محلية ومش بتتحفظ.' : current.role === 'editor' ? 'عندك صلاحية تعديل.' : 'إنت المالك.'} {syncNote}</Caption>
                     {current.role === 'owner' && cRemote && <div className="boq-share">
                         <label className="boq-field"><span>مشاركة باللينك (لأي حد مسجل دخول)</span>
@@ -2343,11 +2349,11 @@ export function App() {
             <div className="boq-liblist">
                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? `سحابة — بيتحفظ لايف${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}` : 'على الجهاز بس'}</span>
+                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.cloudId ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                     <div className="boq-tools">
                         {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); window.scrollTo({ top: 0 }); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>حفظ باسم</button>
-                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>احفظ في السحابة</button> : null}
+                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                         <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
                     </div>
                 </div>)}

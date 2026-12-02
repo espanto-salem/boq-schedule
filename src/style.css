@@ -664,7 +664,10 @@ input.boq-mini,select.boq-mini{width:84px}
 .boq-adv-msg { margin-top: 16px; }
 .boq-adv-ta { width: 100%; box-sizing: border-box; border: 1px solid var(--ds-hairline); border-radius: 10px; padding: 10px; font: inherit; font-size: 13px; line-height: 1.7; resize: vertical; direction: rtl; }
 
-.boq-savebadge { font-size: 11px; padding: 4px 8px; border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink-2); margin: 2px 0 6px; } .boq-savebadge.is-cloud { background: rgba(115,168,154,.25); color: #7fd4b4; }
+.boq-savebadge { font-size: 11px; padding: 4px 8px; border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink-2); margin: 2px 0 6px; display: flex; align-items: center; gap: 5px; width: fit-content; } .boq-savebadge.is-cloud { background: rgba(115,168,154,.25); color: #7fd4b4; } .boq-savebadge.is-saving { background: rgba(214,179,106,.18); color: #e8c87e; }
+.boq-ico { width: 13px; height: 13px; flex: none; display: inline-block; vertical-align: -2px; }
+.boq-spin { width: 12px; height: 12px; flex: none; display: inline-block; vertical-align: -2px; border: 2px solid currentColor; border-inline-start-color: transparent; border-radius: 50%; animation: boqspin 0.8s linear infinite; }
+@keyframes boqspin { to { transform: rotate(360deg); } }
 
 .boq-why { font-size: 12.5px; margin: 6px 0; line-height: 1.7; } .boq-note.is-warn { background: linear-gradient(90deg, rgba(224,161,0,.2), rgba(224,161,0,.06)); border-inline-start-color: #e0a100; }
 
