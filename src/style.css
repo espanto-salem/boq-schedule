@@ -1150,3 +1150,4 @@ body { max-width: 100%; }
 .boq-risk-tag.is-ai { background: rgba(29,122,77,.16); color: var(--ds-green); }
 .boq-cmdop small { color: var(--ds-ink-2); line-height: 1.7; }
 .boq-risk-ai { border-color: var(--ds-green); }
+.boq-reportbox { width: 100%; min-height: 300px; margin-top: 12px; padding: 14px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); color: var(--ds-ink); font: inherit; font-size: 14px; line-height: 1.9; box-sizing: border-box; resize: vertical; }

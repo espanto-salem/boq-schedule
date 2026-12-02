@@ -484,6 +484,65 @@ function CmdEditor({ project, onApply }: { project: Project; onApply: (next: Pro
     </div>;
 }
 
+// ===== تقرير الاستشاري بضغطة =====
+
+function ConsultantReport({ project, schedule, an, name }: { project: Project; schedule: ReturnType<typeof compute>; an: Analysis; name: string }) {
+    const [draft, setDraft] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState('');
+
+    const write = async () => {
+        if (busy) return;
+        setBusy(true); setErr('');
+        try {
+            const startIdx = dayIdx(project.start);
+            const toISO = (wi: number) => new Date((startIdx + wi) * 86400000).toISOString().slice(0, 10);
+            const inProgress = schedule.items.filter((it) => { const p = Number(it.progress) || 0; return p > 0 && p < 100; });
+            const done = schedule.items.filter((it) => (Number(it.progress) || 0) >= 100);
+            const behind = schedule.items
+                .map((it) => ({ it, planned: itemPlanned(it, an.statusIdx), actual: Math.min(100, Math.max(0, Number(it.progress) || 0)) }))
+                .filter((row) => row.planned - row.actual > 3);
+            const nextWeek = schedule.items.filter((it) => it.es > an.statusIdx && it.es <= an.statusIdx + 7).sort((a, b) => a.es - b.es).slice(0, 8);
+            const facts = [
+                `المشروع: ${name}${project.client ? ` | العميل: ${project.client}` : ''}${project.location ? ` | الموقع: ${project.location}` : ''}`,
+                `تاريخ التقرير (تاريخ المتابعة): ${an.statusDate} | الأسبوع المغطى: من ${toISO(Math.max(0, an.statusIdx - 7))} إلى ${toISO(an.statusIdx)}`,
+                `مدة المشروع: ${schedule.total} يوم عمل | الانتهاء المحسوب: ${fmtDay(project, schedule.total - 1)}${project.deadline ? ` | التسليم التعاقدي: ${project.deadline}` : ''}`,
+                `الإنجاز: مخطط ${an.plannedNow.toFixed(1)}% / فعلي ${an.actualNow.toFixed(1)}% / SPI ${an.spi ? an.spi.toFixed(2) : '—'} / بنود متأخرة: ${an.late}`,
+                an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : '',
+                `بنود منتهية (${done.length}): ${done.slice(0, 8).map((it) => it.name).join('، ') || 'لا يوجد'}`,
+                `بنود تحت التنفيذ (${inProgress.length}): ${inProgress.slice(0, 8).map((it) => `${it.name} (${(Number(it.progress) || 0).toFixed(0)}%)`).join('، ') || 'لا يوجد'}`,
+                `بنود متأخرة عن المخطط (${behind.length}): ${behind.slice(0, 6).map((row) => `${row.it.name} (مخطط ${row.planned.toFixed(0)}% / فعلي ${row.actual.toFixed(0)}%)`).join('، ') || 'لا يوجد'}`,
+                `مخطط الأسبوع الجاي: ${nextWeek.map((it) => `${it.name} (يبدأ ${toISO(it.es)})`).join('، ') || 'لا يوجد'}`,
+                `ذروة العمالة بالموقع: ${an.peakWorkers} عامل`,
+            ].filter(Boolean).join('\n');
+            const reply = await askAI(
+                'اكتب تقرير متابعة أسبوعي رسمي للاستشاري/المالك عن المشروع من الحقائق دي بالظبط. صياغة هندسية عربية فصحى مختصرة ومحترمة (مش عامية). الهيكل: عنوان «تقرير المتابعة الأسبوعية — اسم المشروع — التاريخ»، سطر نسبة الإنجاز المخطط والفعلي والحالة العامة، فقرة الأعمال المنجزة والجارية بالأسماء، فقرة التأخيرات والمعوقات (أو نفي وجودها)، فقرة أعمال الأسبوع القادم، وسطر ختامي. من غير رموز تعبيرية ومن غير اختراع أي رقم أو بند غير موجود في الحقائق.',
+                facts, [],
+            );
+            setDraft(reply);
+        } catch (error) {
+            void error;
+            setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return <div className="boq-cmdbox">
+        <h2 className="boq-h2">تقرير الاستشاري بضغطة</h2>
+        <p className="boq-note">من بيانات المتابعة الحقيقية (نسب الإنجاز، التأخيرات، أعمال الأسبوع الجاي) الذكاء الاصطناعي بيكتب التقرير الأسبوعي الرسمي — عدّله براحتك، وبعدين انسخه أو افتحه في واتساب جاهز للإرسال.</p>
+        <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>
+        {err ? <p className="boq-cmderr">{err}</p> : null}
+        {draft ? <>
+            <textarea className="boq-reportbox" value={draft} aria-label="مسودة التقرير" onChange={(e) => setDraft(e.target.value)} />
+            <div className="boq-modal-acts">
+                <button type="button" className="boq-btn" onClick={() => { void navigator.clipboard.writeText(draft); }}>انسخ التقرير</button>
+                <a className="boq-btn" href={`https://wa.me/?text=${encodeURIComponent(draft)}`} target="_blank" rel="noreferrer">افتح في واتساب</a>
+            </div>
+        </> : null}
+    </div>;
+}
+
 export function Assistant({ project, schedule, name, onApply }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
@@ -541,5 +600,6 @@ export function Assistant({ project, schedule, name, onApply }: { project: Proje
         </div>
         <CmdEditor project={project} onApply={onApply} />
         <RiskRadar project={project} schedule={schedule} an={an} />
+        <ConsultantReport project={project} schedule={schedule} an={an} name={name} />
     </section>;
 }
