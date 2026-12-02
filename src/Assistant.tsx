@@ -584,7 +584,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     </div>;
 }
 
-export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; onConsume: (feature: AiFeature) => void }) {
+export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
