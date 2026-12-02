@@ -1,0 +1,12 @@
+WARNING: An illegal reflective access operation has occurred
+WARNING: Illegal reflective access by io.netty.util.internal.ReflectionUtil (file:/home/sandbox/.cache/firebase/emulators/firebase-database-emulator-v4.11.2.jar) to field sun.nio.ch.SelectorImpl.selectedKeys
+WARNING: Please consider reporting this to the maintainers of io.netty.util.internal.ReflectionUtil
+WARNING: Use --illegal-access=warn to enable warnings of further illegal reflective access operations
+WARNING: All illegal access operations will be denied in a future release
+17:17:59.746 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO akka.event.slf4j.Slf4jLogger - Slf4jLogger started
+17:17:59.978 [main] INFO com.firebase.server.forge.App$ - Listening at 127.0.0.1:9000
+17:18:00.727 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO com.firebase.core.namespace.NamespaceActor - demo-mira-default-rtdb successfully activated FBKV (SurveyIdle(0)) wait: 273ms, init: 0ms
+17:18:01.062 [NamespaceSystem-blocking-namespace-operation-dispatcher-7] INFO com.firebase.core.namespace.StateManager - Namespace demo-mira-default-rtdb status Active to Active
+17:18:01.740 [Thread-0] INFO com.firebase.server.forge.App$ - Attempting graceful shutdown.
+17:18:01.757 [NamespaceSystem-akka.actor.default-dispatcher-6] INFO com.firebase.core.namespace.NamespaceActor - stopped namespace actor for demo-mira-default-rtdb
+17:18:01.766 [Thread-0] INFO com.firebase.server.forge.App$ - Graceful shutdown complete.
