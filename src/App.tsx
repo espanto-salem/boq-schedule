@@ -1756,6 +1756,10 @@ export function App() {
                     <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي (Demo)</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
                 </div>
+                {lib.list.length > 0 && <>
+                    <div className="boq-sub">مشاريعك على الجهاز</div>
+                    {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setChosenFlag(true); setPage('items'); window.scrollTo({ top: 0 }); }}>افتح</button></div>)}
+                </>}
                 {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
                     <div className="boq-sub">مشاريعك في السحابة</div>
                     {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><button type="button" className="boq-btn" onClick={() => { void openShared(r.id).then(() => setChosenFlag(true)); }}>افتح</button></div>)}
