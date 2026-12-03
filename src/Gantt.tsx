@@ -184,6 +184,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             l.fan = Math.max(-3, Math.min(3, idx - (n - 1) / 2)) * 1.2;
         });
     }
+    // لو المستخدم مخبّي الأسهم وعمل رابطة جديدة، نرجّع الأسهم تظهر بدل ما يقول «اتعمل رابط» ومفيش حاجة بتتغير
+    const linkCountRef = useRef<number | null>(null);
+    useEffect(() => {
+        const count = links.length;
+        if (linkCountRef.current === null) { linkCountRef.current = count; return; }
+        if (count > linkCountRef.current) setShowDeps(true);
+        linkCountRef.current = count;
+    }, [links.length]);
     // عمود التمرير الرأسي لكل سهم يتختار في ممر فاضي خالص:
     // - السهم الراجع (السابق بينتهي بعد بداية التالي) يلف من يمين كل الأشرطة اللي بين الصفين بدل ما يقطعها،
     //   وده اللي كان بيبوظ شكل آخر الجدول (بنود التشطيبات الصغيرة المكدسة في نفس العمود الزمني)
