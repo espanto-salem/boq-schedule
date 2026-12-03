@@ -1592,3 +1592,19 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
     .boq-libtable th:nth-child(n), .boq-libtable td:nth-child(n) { width: auto; }
     .boq-lib-add { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- موبايل: عمود اسم البند في الجدول لازم يبقى مقروء (مش حروف رأسية) ---- */
+@media (max-width: 699px) {
+    .boq-gantt { --boq-name: 196px; --boq-row: 34px; }
+    .boq-gantt .boq-glabel { font-size: 11px; padding-inline-end: 4px; }
+    .boq-gantt .boq-glabel > .boq-gcode { display: none; }
+    .boq-gantt .boq-gnum.is-wbs { min-width: 20px; font-size: 9.5px; }
+    .boq-gantt .boq-gdur-h { width: 30px; font-size: 9px; }
+    .boq-gantt .boq-glabel > .boq-gname {
+        flex: 1 1 auto; min-width: 64px;
+        white-space: normal; display: -webkit-box;
+        -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        overflow: hidden; text-overflow: clip;
+        overflow-wrap: break-word; line-height: 1.2;
+    }
+}
