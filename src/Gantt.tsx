@@ -171,7 +171,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (row.kind === 'item') rowSpanX.set(position, { a: X(row.item.es), b: X(row.item.ef) });
     });
     // أسهم العلاقات: كل علاقة بين بندين ظاهرين بتترسم، والباقي بيتحسب عشان نقول للمستخدم كام علاقة مش مرسومة وليه
-    type GArrow = { from: string; to: string; x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; pts: [number, number][] };
+    type GArrow = { from: string; to: string; x1: number; y1: number; x2: number; y2: number; hot: boolean; drive: boolean; ctrl: number; fan: number; pts: [number, number][] };
     const links: GArrow[] = [];
     let relTotal = 0;
     let relHidden = 0;
@@ -193,12 +193,24 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 x2: lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
                 y2: to + TOP_ROWS + 0.5,
                 hot: source.critical && item.critical,
+                drive: false,
+                ctrl: (lt === 'FS' || lt === 'FF' ? source.ef : source.es) + (pred.lag || 0),
                 fan: 0,
                 pts: [],
             });
         });
     });
 
+    // السهم «المحرّك»: العلاقة اللي فعلاً بتحدد بداية البند التالي (أبعد تاريخ تحكم) — بتترسم غامق،
+    // والباقي بيرسم خفيف للسياق. كده العين بتمشي على سلسلة واحدة واضحة بدل شبكة خطوط متلخبطة
+    {
+        const best = new Map<string, number>();
+        links.forEach((l) => {
+            const cur = best.get(l.to);
+            if (cur === undefined || l.ctrl > cur) best.set(l.to, l.ctrl);
+        });
+        links.forEach((l) => { l.drive = Math.abs((best.get(l.to) as number) - l.ctrl) < 0.001; });
+    }
     // تباعد الأسهم المتجمعة على نفس العمود الزمني عشان مترسمش فوق بعضها
     {
         const bucketOf = links.map((l) => Math.round(l.x2 * 2) / 2);
@@ -557,12 +569,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                             const y2 = link.y2 * rowPx;
                             const stroke = linkHot && link.hot ? 'var(--ds-link-hot)' : linkColor;
                             const pts = link.pts.map((p) => `${(p[0] / 100) * w},${p[1] * rowPx}`).join(' ');
-                            return <g key={position} opacity={focusId && !near ? 0.16 : 1}>
+                            const baseOpacity = focusId && !near ? 0.16 : link.drive ? 1 : 0.34;
+                            return <g key={position} opacity={baseOpacity}>
                                 <polyline
                                     points={pts}
                                     fill="none"
                                     stroke={stroke}
-                                    strokeWidth={linkW}
+                                    strokeWidth={link.drive ? linkW : Math.max(1, linkW - 0.5)}
                                     strokeLinejoin="round"
                                     strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
@@ -581,7 +594,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span><i className="boq-key is-ms" />مايلستون</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
-            <span>لون لكل مرحلة · الأسهم السودا: علاقات التبعية — دوس على أي بند عشان أسهمه تبان لوحدها، أو شغّل «أسهم البند المحدد بس»</span>
+            <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — دوس على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         {relTotal > 0 ? (relHidden + relMissing === 0
