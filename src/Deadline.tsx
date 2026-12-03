@@ -118,7 +118,7 @@ export default function Deadline({ project, onApply, compact }: { project: Proje
     return <section className={`boq-dl${compact ? ' is-compact' : ' boq-sec'}`} id="boq-s-dl">
         <div className={`boq-dl-hero${compact ? ' is-compact' : ''}`}>
             <div>
-                <h2 className="boq-dl-title">{compact ? 'اضغط لتحقيق الـDEADLINE' : 'اضغط لتحقيق الـDEADLINE'}</h2>
+                <h2 className="boq-dl-title">اضغط لتحقيق الموعد النهائي <span dir="ltr" className="boq-dl-en">(DEADLINE)</span></h2>
                 <p className="boq-dl-sub">{compact ? 'خطة الضغط على المسار الحرج: زيادة أطقم، تقصير مدد، تشغيل متوازي — الجدول بيتحسب من جديد بعد كل إجراء.' : 'حدّد تاريخ التسليم، والتطبيق يحسب إجراءات فعلية على المسار الحرج (طقم زيادة، تقصير مدة، تشغيل متوازي) ويعيد الجدول بعد كل إجراء.'}</p>
             </div>
             <div className="boq-dl-input">

@@ -2904,7 +2904,7 @@ export function App() {
         <Closing>الحساب كله على جهازك بطريقة CPM. الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
         </main>
         <nav className="boq-tabbar" aria-label="الأقسام">
-            {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.id === 'deadline' ? 'الـDEADLINE' : entry.label}</span></button>)}
+            {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}

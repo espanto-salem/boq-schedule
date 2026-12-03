@@ -1708,3 +1708,4 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-dl.is-compact .boq-dl-input .boq-field { min-width: 0; width: 100%; }
 .boq-dl.is-compact .boq-dl-input input[type="date"] { width: 100%; box-sizing: border-box; display: block; }
 .boq-dl.is-compact .boq-dl-input .boq-btn { width: 100%; }
+.boq-dl-en { unicode-bidi: isolate; font-weight: 700; letter-spacing: .3px; }
