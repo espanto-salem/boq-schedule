@@ -52,9 +52,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
 
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const acceptShown = () => {
-        const targets = shown.filter((r) => statusOf(r) === 'proposed');
+        const targets = rows.filter((r) => statusOf(r) === 'proposed');
         if (!targets.length) return;
-        if (!window.confirm(`اعتماد ${targets.length} علاقة معروضة دفعة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
+        if (!window.confirm(`اعتماد كل العلاقات المقترحة (${targets.length}) مرة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
         const keys = new Set(targets.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
         const items = project.items.map((it) => ({
             ...it,
@@ -75,6 +75,15 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         }
         setAuditBusy(false);
     };
+    // اعتماد علاقة مقترحة من المدقق على طول (إضافة + اعتماد في ضغطة واحدة) بدل ما تتضاف للمراجعة
+    const acceptMissing = (from: string, to: string, why: string) => {
+        const items = project.items.map((it) => it.id !== to ? it : {
+            ...it,
+            preds: it.preds.some((p) => p.id === from) ? it.preds.map((p) => (p.id === from ? { ...p, status: 'accepted' as const } : p)) : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${why}`, conf: 'med' as const, status: 'accepted' as const }]),
+        });
+        record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'accept', note: 'اعتماد علاقة من اقتراح المدقق' }, items);
+        setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
+    };
     const addMissing = (from: string, to: string, why: string) => {
         const items = project.items.map((it) => it.id !== to ? it : {
             ...it,
@@ -94,7 +103,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق الذكاء'}</button>
-                <button type="button" className="boq-btn is-quiet" disabled={!shown.some((r) => statusOf(r) === 'proposed')} onClick={acceptShown}>اعتماد كل المعروضة ({shown.filter((r) => statusOf(r) === 'proposed').length})</button>
+                <button type="button" className="boq-btn is-primary" disabled={!proposed.length} onClick={acceptShown}>اعتماد الكل ({proposed.length})</button>
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
             {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق الذكاء ({audit.model || 'AI'}): {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
@@ -105,6 +114,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '3px 0', fontSize: 13 }}>
                             <span title={`${byId.get(m.to)?.name || m.to} ← ${byId.get(m.from)?.name || m.from}`}>«{short(byId.get(m.to)?.name || m.to)}» بعد «{short(byId.get(m.from)?.name || m.from)}»</span>
                             <span className="boq-muted">— {m.why}</span>
+                            <button type="button" className="boq-linkbtn" onClick={() => acceptMissing(m.from, m.to, m.why)}>اعتماد</button>
                             <button type="button" className="boq-linkbtn" onClick={() => addMissing(m.from, m.to, m.why)}>أضفها للمراجعة</button>
                         </div>
                     ))}

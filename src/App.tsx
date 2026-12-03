@@ -552,6 +552,27 @@ export function App() {
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
     const [scen, setScen] = useState<{ key: string; base: Project } | null>(null);
+    // المدقق بيشتغل لوحده: أول ما مشروع يتفتح، بنراجع العلاقات بالقواعد ونصلّح أي مخالفة قبل ما المستخدم يشوفها
+    const autoAuditRef = useRef<string>('');
+    useEffect(() => {
+        const p = projectRef.current;
+        if (!p || !p.items.length) return;
+        if (autoAuditRef.current === current.id) return;
+        autoAuditRef.current = current.id;
+        try {
+            const fixed = enforceLogic(p);
+            let target = fixed.project;
+            if (fixed.added || fixed.removed) {
+                const next = { ...target, whatIf: null };
+                projectRef.current = next;
+                update(next);
+                setImportNote(`المدقق راجع العلاقات أوتوماتيك: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} رابط مخالف للقواعد — من غير ما تشغّل حاجة.`);
+                target = next;
+            }
+            setLinkAudit(auditLinks(target));
+        } catch (e) { void e; }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
     const update = (rawNext: Project, keepScen = false) => {
         if (!keepScen) setScen(null);
         setAiPend(null);
@@ -1937,7 +1958,7 @@ export function App() {
                 project={project}
                 base={scen ? scen.base : null}
                 appliedKey={scen ? scen.key : null}
-                onApply={(key, next) => { const baseProject = scen ? scen.base : project; setScen({ key, base: baseProject }); update(next, true); }}
+                onApply={(key, next) => { const baseProject = scen ? scen.base : project; setScen({ key, base: baseProject }); const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
                 onReset={() => { if (!scen) return; const baseProject = scen.base; setScen(null); update(baseProject, true); }}
             />
         </Group>
