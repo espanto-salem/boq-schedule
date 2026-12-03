@@ -34,7 +34,8 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
         await new Promise((resolve) => setTimeout(resolve, 220));
         let canvas: HTMLCanvasElement | null = null;
         try {
-            canvas = await html2canvas(document.body, { scale: 1.6, backgroundColor: '#ffffff', logging: false });
+            const target = (document.getElementById('root') || document.body) as HTMLElement;
+            canvas = await html2canvas(target, { scale: 1.6, backgroundColor: '#ffffff', logging: false, windowWidth: document.documentElement.clientWidth, windowHeight: document.documentElement.scrollHeight });
         } catch (e) {
             void e;
             // لو الصفحة كلها ما اتصورتش، بنجرّب قسم قسم
@@ -46,7 +47,10 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
             }
         }
         if (!canvas) throw new Error('capture failed');
-        const ratio = PAGE_W / canvas.width;
+        // مانكبّرش الصورة أكتر من حجمها الطبيعي: لو العرض أقل من صفحة، نكبّرها بالحد المعقول
+        const ratio = Math.min(1, PAGE_W / canvas.width);
+        const drawW = Math.min(PAGE_W, canvas.width * ratio);
+        const offX = (PAGE_W - drawW) / 2;
         const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
         let y = 0;
         while (y < canvas.height) {
@@ -61,7 +65,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
             ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
             const img = part.toDataURL('image/jpeg', 0.82);
             if (!first) doc.addPage([PAGE_W, PAGE_H], 'landscape');
-            doc.addImage(img, 'JPEG', 0, 0, PAGE_W, h * ratio);
+            doc.addImage(img, 'JPEG', offX, 0, drawW, h * ratio);
             first = false;
             pages += 1;
             y += h;
