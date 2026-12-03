@@ -303,8 +303,12 @@ body { background: var(--ds-page); }
 }
 
 @media (max-width: 600px) {
-    .boq-gantt { --boq-name: 104px; --boq-row: 28px; padding: 8px 6px 6px; }
-    .boq-glabel { font-size: 10.5px; padding-inline-end: 6px; }
+    .boq-gantt { --boq-name: 172px; --boq-row: 34px; padding: 8px 6px 6px; }
+    .boq-glabel { font-size: 11px; padding-inline-end: 4px; }
+    .boq-gantt .boq-gnum.is-wbs { min-width: 20px; font-size: 9.5px; }
+    .boq-gantt .boq-gdur-h { width: 30px; font-size: 9px; }
+    .boq-gantt .boq-gname { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip; word-break: normal; overflow-wrap: break-word; line-height: 1.2; font-size: 11px; }
+    .boq-gantt .boq-glabel.is-item .boq-gname { font-size: 11px; }
     .boq-glabel.is-group { font-size: 10.5px; }
     .boq-tick { font-size: 9px; }
     .boq-bar em { font-size: 8px; }
