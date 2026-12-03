@@ -114,18 +114,37 @@ export async function unshareEmail(id: string, key: string) {
     await remove(ref(db, `boq/shared/${key}/${id}`));
 }
 export function watchLists(u: User, cb: (rows: { id: string; name: string; role: Role; ownerEmail?: string }[]) => void) {
-    let mine: { id: string; name: string; role: Role }[] = [];
+    // الليستة بتتبني من الـ SDK، لكن على شبكات بتحجب الويب سوكت الـ watcher بيفضل ساكت للأبد فالمستخدم يشوف مكتبته فاضية
+    // مع إن مشاريعه موجودة فعلًا في السحابة — فبنعمل fallback REST بعد ثانيتين ونص ونكرره دوريًا لو الـ SDK ما وصّلش أي حاجة
+    let mine: { id: string; name: string; role: Role }[] | null = null;
     let shared: { id: string; name: string; role: Role; ownerEmail?: string }[] = [];
-    const push = () => cb(mine.concat(shared.filter((s) => !mine.some((m) => m.id === s.id))));
+    const push = () => { if (mine === null) return; cb(mine.concat(shared.filter((s) => !mine!.some((m) => m.id === s.id)))); };
+    const restMine = async () => {
+        try {
+            const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string; role: Role }>;
+            mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role }));
+            push();
+        } catch (e) { void e; }
+    };
+    const restShared = async () => {
+        if (!u.email || !u.emailVerified) return;
+        try {
+            const v = ((await dbGet(u, `boq/shared/${ekey(u.email)}`)) || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>;
+            shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail }));
+            push();
+        } catch (e) { void e; }
+    };
     const r1 = ref(db, `boq/users/${u.uid}/index`);
-    onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role })); push(); }, (e) => console.warn('boq-idx', e.message));
-    const offs = [() => off(r1)];
+    const off1 = onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role })); push(); }, (e) => { console.warn('boq-idx', e.message); void restMine(); void restShared(); });
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    timers.push(setTimeout(() => { if (mine === null) void restMine(); }, 2500));
+    timers.push(setTimeout(() => { if (mine === null) { void restMine(); void restShared(); } }, 9000));
+    const offs = [() => off1()];
     if (u.email && u.emailVerified) {
         const r2 = ref(db, `boq/shared/${ekey(u.email)}`);
-        onValue(r2, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>; shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail })); push(); }, (e) => console.warn('boq-shared', e.message));
-        offs.push(() => off(r2));
+        offs.push(() => off(onValue(r2, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>; shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail })); push(); }, (e) => { console.warn('boq-shared', e.message); void restShared(); })));
     }
-    return () => offs.forEach((f) => f());
+    return () => { timers.forEach((t) => clearTimeout(t)); offs.forEach((f) => f()); };
 }
 export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
