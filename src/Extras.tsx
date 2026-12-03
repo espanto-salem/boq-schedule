@@ -164,7 +164,8 @@ export function DelayLog({ project, update }: { project: Project; update: (p: Pr
             <input className="boq-input" placeholder="المسؤول (مقاول / عميل / مورد)" value={party} onChange={(e) => setParty(e.target.value)} />
             <select value={cls} onChange={(e) => setCls(e.target.value as DelayEntry['cls'])} aria-label="تصنيف التأخير">{(Object.keys(CLS) as DelayEntry['cls'][]).map((k) => <option key={k} value={k}>{CLS[k]}</option>)}</select>
             <input className="boq-input" type="number" min={0} value={days} onChange={(e) => setDays(Math.max(0, Math.round(nv(e.target.value))))} aria-label="أيام التأخير" />
-            <button type="button" className="boq-btn" disabled={!text.trim() || days <= 0} onClick={() => { update({ ...project, delays: list.concat([{ id: Math.random().toString(36).slice(2, 9), date, text: text.trim(), party: party.trim(), cls, days }]) }); setText(''); setParty(''); }}>+ سجّل التأخير</button>
+            <button type="button" className="boq-btn" title={!text.trim() ? 'اكتب وصف التأخير الأول' : days <= 0 ? 'اكتب عدد أيام التأخير (أكبر من صفر)' : ''} disabled={!text.trim() || days <= 0} onClick={() => { update({ ...project, delays: list.concat([{ id: Math.random().toString(36).slice(2, 9), date, text: text.trim(), party: party.trim(), cls, days }]) }); setText(''); setParty(''); }}>+ سجّل التأخير</button>
+            {!text.trim() || days <= 0 ? <span className="boq-note">{!text.trim() ? 'الزرار مقفول لحد ما تكتب وصف التأخير.' : 'الزرار مقفول لحد ما تكتب عدد أيام أكبر من صفر.'}</span> : null}
         </div>
         {list.length ? <div className="boq-scroll"><table className="boq-table2">
             <thead><tr><th>التاريخ</th><th>السبب</th><th>المسؤول</th><th>التصنيف</th><th>الأيام</th><th>التراكمي</th><th></th></tr></thead>
