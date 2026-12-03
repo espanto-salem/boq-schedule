@@ -1471,3 +1471,7 @@ body { background: var(--ds-page); }
 .boq-tgroup .boq-gtool { border: 0; background: transparent; border-radius: 7px; }
 .boq-tgroup .boq-gtool:hover { background: var(--ds-raised); }
 .boq-tgroup .boq-gtool.is-on { background: var(--ds-ink); color: #fff; }
+
+/* ---- إصلاح: خلفية المدخلات تتبع الثيم (كانت بيضا ثابتة والنص فاتح في الداكن) ---- */
+.boq-input, .boq-field input, .boq-field select, .boq-field textarea, .boq-paste, .boq-tools select, .boq-side-proj select, .boq-side-proj input { background: var(--ds-bg1); color: var(--ds-ink); }
+.boq-input::placeholder, .boq-field input::placeholder, .boq-paste::placeholder { color: var(--ds-ink-3); }
