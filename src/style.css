@@ -323,7 +323,7 @@ body { background: var(--ds-page); }
 .boq-upload { position: relative; cursor: pointer; display: inline-flex; align-items: center; }
 .boq-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 
-.boq-input { font: inherit; padding: 9px 12px; border: 1px solid var(--ds-line, #e4dcd6); border-radius: 12px; background: var(--ds-bg1); min-width: 0; flex: 1 1 160px; color: inherit; }
+.boq-input { font: inherit; padding: 9px 12px; border: 1px solid var(--ds-line, #e4dcd6); border-radius: var(--ds-r, 12px); background: var(--ds-bg1); min-width: 0; flex: 1 1 160px; color: inherit; }
 .boq-input.is-short { flex: 0 1 100px; width: 100px; }
 
 /* ================= redesign: premium engineering dashboard ================= */
@@ -355,10 +355,10 @@ body { background: var(--ds-page); }
 .boq-kpis { gap: 12px; margin: 0 0 18px; }
 .boq-kpi {
     position: relative; overflow: hidden;
-    padding: 16px 16px 14px; border-radius: 18px;
+    padding: 16px 16px 14px; border-radius: var(--ds-r-xl, 18px);
     border: 1px solid var(--ds-hairline);
     background: linear-gradient(180deg, var(--ds-bg1), var(--ds-raised));
-    box-shadow: 0 10px 26px -18px rgba(31,42,68,.45);
+    box-shadow: var(--ds-shadow-kpi, 0 10px 26px -18px rgba(31,42,68,.45));
 }
 .boq-kpi::before { content: ""; position: absolute; inset-inline: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--ds-blue), var(--ds-teal)); }
 .boq-kpi.is-critical::before { background: linear-gradient(90deg, #ed313e, var(--ds-accent)); }
@@ -430,7 +430,7 @@ body { background: var(--ds-page); }
 .boq-projects > strong { font-size: 13px; color: var(--ds-ink); }
 .boq-projects select, .boq-projects input { min-height: 40px; border: 1px solid var(--ds-hairline); border-radius: 12px; padding: 6px 12px; font: inherit; font-size: 14px; background: #fdfcfb; color: var(--ds-ink); flex: 1 1 160px; min-width: 0; }
 .boq-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 8px 0 6px; }
-.boq-stat { padding: 10px 12px; border-radius: 14px; background: var(--ds-raised); border: 1px solid var(--ds-hairline); display: flex; flex-direction: column; gap: 2px; }
+.boq-stat { padding: 10px 12px; border-radius: var(--ds-r-md, 14px); background: var(--ds-raised); border: 1px solid var(--ds-hairline); display: flex; flex-direction: column; gap: 2px; }
 .boq-stat span { font-size: 11.5px; color: var(--ds-ink-3); }
 .boq-stat b { font-size: 20px; font-weight: 600; color: var(--ds-ink); letter-spacing: -.01em; }
 .boq-stat.is-bad b { color: var(--ds-red); }
@@ -489,16 +489,16 @@ html[data-boq-theme="earth"] {
     --ds-accent: #b06a3b; --ds-green: #4f7a3a; --ds-green-soft: #e8eede;
     --ds-foreground-1: #33291f; --ds-foreground-2: #4d4033; --ds-foreground-3: #6f6152;
 }
-html { font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ds-ink); }
+html { font-family: var(--ds-font-body, 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif); color: var(--ds-ink); }
 body { direction: rtl; font-size: 15px; line-height: 1.65; }
 button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
 .boq-h2 { font-size: 19px; font-weight: 600; margin: 14px 0 8px; }
 .boq-p { margin: 0 0 12px; color: var(--ds-ink-2); }
 .boq-caption { font-size: 12.8px; color: var(--ds-ink-3); margin: 8px 0 0; }
 .boq-closing { text-align: center; font-size: 12px; color: var(--ds-ink-3); padding: 18px 0 90px; }
-.boq-callout { border: 1px solid var(--ds-hairline); border-inline-start: 4px solid var(--ds-blue); background: var(--ds-bg1); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }
+.boq-callout { border: 1px solid var(--ds-hairline); border-inline-start: 4px solid var(--ds-blue); background: var(--ds-bg1); border-radius: var(--ds-r, 12px); padding: 10px 14px; margin: 0 0 14px; }
 .boq-callout.is-warning { border-inline-start-color: var(--ds-accent); } .boq-callout.is-danger { border-inline-start-color: var(--ds-red); }
-.boq-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); cursor: pointer; font-size: 13px; }
+.boq-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-sm, 10px); background: var(--ds-bg1); cursor: pointer; font-size: 13px; }
 .boq-btn.is-primary { background: var(--ds-ink); border-color: var(--ds-ink); color: #ffffff; }
 .boq-btn.is-danger { background: var(--ds-red); border-color: var(--ds-red); color: #ffffff; }
 .boq-btn.is-quiet { border-color: transparent; color: var(--ds-ink-2); }
@@ -536,22 +536,22 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 /* ================= app shell: sidebar + tabs ================= */
 .boq-app { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 100vh; }
 .boq-sec.is-off { display: none; }
-.boq-side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 20px 16px; background: linear-gradient(180deg, #1f2a44, #2b3a5e 70%, #3a2f4a); color: #fff; display: flex; flex-direction: column; gap: 18px; }
+.boq-side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 20px 16px; background: var(--ds-side-bg, linear-gradient(180deg, #1f2a44, #2b3a5e 70%, #3a2f4a)); color: var(--ds-side-ink, #fff); display: flex; flex-direction: column; gap: 18px; }
 .boq-logo { display: flex; align-items: center; gap: 12px; }
 .boq-logo-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #e36d42, #c95f5b); font-weight: 700; font-size: 15px; letter-spacing: .02em; box-shadow: 0 10px 20px -10px rgba(227,109,66,.9); }
-.boq-logo b { display: block; font-size: 15px; } .boq-logo small { color: rgba(255,255,255,.65); font-size: 11.5px; }
-.boq-side-proj { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
-.boq-side-proj label { font-size: 11.5px; color: rgba(255,255,255,.65); }
-.boq-side-proj select, .boq-side-proj input { width: 100%; box-sizing: border-box; min-height: 38px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.1); color: #fff; padding: 6px 10px; }
+.boq-logo b { display: block; font-size: 15px; } .boq-logo small { color: var(--ds-side-muted, rgba(255,255,255,.65)); font-size: 11.5px; }
+.boq-side-proj { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--ds-r-lg, 16px); background: var(--ds-side-card, rgba(255,255,255,.07)); border: 1px solid var(--ds-side-card-line, rgba(255,255,255,.12)); }
+.boq-side-proj label { font-size: 11.5px; color: var(--ds-side-muted, rgba(255,255,255,.65)); }
+.boq-side-proj select, .boq-side-proj input { width: 100%; box-sizing: border-box; min-height: 38px; border-radius: var(--ds-r-sm, 10px); border: 1px solid var(--ds-side-input-line, rgba(255,255,255,.18)); background: var(--ds-side-input-bg, rgba(255,255,255,.1)); color: var(--ds-side-input-ink, #fff); padding: 6px 10px; }
 .boq-side-proj option { color: #1f2a44; }
 .boq-side-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.boq-side-acts .boq-btn { padding: 6px 10px; font-size: 12px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: #fff; }
+.boq-side-acts .boq-btn { padding: 6px 10px; font-size: 12px; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); }
 .boq-side-acts .boq-btn.is-danger { background: #d62839; }
 .boq-menu { display: flex; flex-direction: column; gap: 4px; }
-.boq-menu button { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 0; border-radius: 12px; background: transparent; color: rgba(255,255,255,.8); cursor: pointer; font-size: 14.5px; text-align: start; transition: background .12s; }
-.boq-menu button i { font-style: normal; width: 22px; text-align: center; font-size: 17px; opacity: .85; }
-.boq-menu button:hover { background: rgba(255,255,255,.08); }
-.boq-menu button.is-on { background: #fff; color: #1f2a44; font-weight: 600; box-shadow: 0 10px 22px -14px rgba(0,0,0,.6); }
+.boq-menu button { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 0; border-radius: var(--ds-r, 12px); background: transparent; color: var(--ds-side-item, rgba(255,255,255,.8)); cursor: pointer; font-size: 14.5px; text-align: start; transition: background .12s; }
+.boq-menu button i { font-style: normal; width: 22px; display: grid; place-items: center; font-size: 17px; opacity: .85; }
+.boq-menu button:hover { background: var(--ds-side-item-hover, rgba(255,255,255,.08)); }
+.boq-menu button.is-on { background: var(--ds-side-on-bg, #fff); color: var(--ds-side-on-ink, #1f2a44); font-weight: 600; box-shadow: 0 10px 22px -14px rgba(0,0,0,.6); }
 .boq-side-export { justify-content: center; padding: 12px; font-size: 14px; }
 .boq-main { padding: 22px 28px 40px; min-width: 0; max-width: 1180px; width: 100%; box-sizing: border-box; }
 .boq-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -567,7 +567,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-est { font-style: normal; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; background: #fff3c4; color: #8a6500; font-size: 10.5px; }
 .boq-est.is-file { background: #e3f1ec; color: #2f8a76; }
 .boq-modal-back { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: rgba(20,26,44,.55); backdrop-filter: blur(3px); }
-.boq-modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--ds-bg1); color: var(--ds-ink); border: 1px solid var(--ds-line); border-radius: 22px; padding: 20px 22px 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.6); }
+.boq-modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--ds-bg1); color: var(--ds-ink); border: 1px solid var(--ds-line); border-radius: var(--ds-r-xxl, 22px); padding: 20px 22px 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.6); }
 .boq-modal-head { display: flex; justify-content: space-between; align-items: center; }
 .boq-modal-head h2 { margin: 0; font-size: 21px; color: var(--ds-ink); }
 .boq-modal .boq-muted { color: var(--ds-ink-3); }
@@ -1194,3 +1194,111 @@ body { max-width: 100%; }
 .boq-ready-c.is-ready { color: var(--ds-green); }
 .boq-ready-c.is-partial { color: var(--ds-accent); }
 .boq-ready-c.is-blocked { color: var(--ds-red); }
+
+/* ================= خطوط الاتجاهات الجديدة (مستضافة ذاتيًا — CSP font-src self) ================= */
+@font-face { font-family: 'Cairo'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./fonts/ui/cairo-var-arabic.woff2') format('woff2'); }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/ui/tajawal-400-arabic.woff2') format('woff2'); }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 500; font-display: swap; src: url('./fonts/ui/tajawal-500-arabic.woff2') format('woff2'); }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 700; font-display: swap; src: url('./fonts/ui/tajawal-700-arabic.woff2') format('woff2'); }
+@font-face { font-family: 'Changa'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./fonts/ui/changa-var-arabic.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('./fonts/ui/plex-700-arabic.woff2') format('woff2'); }
+
+/* ================= الاتجاه ١: داكن احترافي (onyx) — كحلي فحمي محايد، برتقالي دافئ، Cairo ================= */
+html[data-boq-theme="onyx"] {
+    color-scheme: dark;
+    --ds-page: #0c0f14; --ds-bg1: #151a22; --ds-raised: #1b212c;
+    --ds-ink: #edf1f7; --ds-ink-2: #c3cad7; --ds-ink-3: #8b95a8; --ds-ink-4: #5d6779;
+    --ds-hairline: #232b38; --ds-line: #303a4b;
+    --ds-red: #ff7b72; --ds-blue: #7aa2f7; --ds-teal: #4fd6be;
+    --ds-accent: #ff8a4c; --ds-green: #4ade80; --ds-green-soft: #15301f;
+    --ds-foreground-1: #edf1f7; --ds-foreground-2: #c3cad7; --ds-foreground-3: #8b95a8;
+    --ds-font-body: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --ds-r-sm: 10px; --ds-r: 14px; --ds-r-md: 14px; --ds-r-lg: 18px; --ds-r-xl: 20px; --ds-r-xxl: 24px;
+    --ds-shadow-kpi: 0 12px 30px -14px rgba(0,0,0,.7);
+    --ds-side-bg: #0e1219; --ds-side-ink: #edf1f7; --ds-side-muted: #8b95a8;
+    --ds-side-item: #aab4c6; --ds-side-item-hover: rgba(255,255,255,.06);
+    --ds-side-card: rgba(255,255,255,.04); --ds-side-card-line: rgba(255,255,255,.09);
+    --ds-side-input-bg: rgba(255,255,255,.06); --ds-side-input-line: rgba(255,255,255,.14); --ds-side-input-ink: #edf1f7;
+    --ds-side-on-bg: linear-gradient(135deg, #ff8a4c, #f97316); --ds-side-on-ink: #241105;
+}
+html[data-boq-theme="onyx"] .boq-kpi.is-main { background: linear-gradient(135deg, #ff8a4c, #f97316); border-color: transparent; }
+html[data-boq-theme="onyx"] .boq-kpi.is-main .boq-kpi-label, html[data-boq-theme="onyx"] .boq-kpi.is-main .boq-kpi-note { color: rgba(36,17,5,.72); }
+html[data-boq-theme="onyx"] .boq-kpi.is-main b, html[data-boq-theme="onyx"] .boq-kpi.is-main .boq-kpi-value { color: #241105; }
+html[data-boq-theme="onyx"] .boq-pill.is-on { background: linear-gradient(135deg, #ff8a4c, #f97316); border-color: transparent; color: #241105; font-weight: 700; box-shadow: 0 8px 20px -10px rgba(249,115,22,.55); }
+html[data-boq-theme="onyx"] .boq-btn.is-primary { background: linear-gradient(135deg, #ff8a4c, #f97316); border-color: transparent; color: #241105; font-weight: 700; }
+html[data-boq-theme="onyx"] .boq-btn.is-primary:hover { filter: brightness(1.06); }
+html[data-boq-theme="onyx"] .boq-x { background: #232b38; color: #c3cad7; }
+html[data-boq-theme="onyx"] .boq-export-msg { background: #1b212c; }
+html[data-boq-theme="onyx"] .boq-ob { background: radial-gradient(900px 500px at 85% -10%, rgba(255,138,76,.16), transparent 60%), linear-gradient(160deg, #0c0f14 0%, #131a26 60%, #1a2233 100%); }
+html[data-boq-theme="onyx"] .boq-est { background: #3a2e12; color: #f5c95c; }
+html[data-boq-theme="onyx"] .boq-pricebox { background: #171d27; border-color: #303a4b; }
+html[data-boq-theme="onyx"] .boq-auth2 { color: #c3cad7 !important; border-color: #303a4b !important; background: #1b212c !important; }
+
+/* ================= الاتجاه ٢: فاتح عصري (nord) — أبيض نظيف، شريط جانبي فاتح، أزرق هادي، Tajawal ================= */
+html[data-boq-theme="nord"] {
+    --ds-page: #fafafa; --ds-bg1: #ffffff; --ds-raised: #f5f5f4;
+    --ds-ink: #1c1917; --ds-ink-2: #44403c; --ds-ink-3: #78716c; --ds-ink-4: #a8a29e;
+    --ds-hairline: #e7e5e4; --ds-line: #d6d3d1;
+    --ds-red: #dc2626; --ds-blue: #2563eb; --ds-teal: #0d9488;
+    --ds-accent: #e36d42; --ds-green: #15803d; --ds-green-soft: #dcfce7;
+    --ds-foreground-1: #1c1917; --ds-foreground-2: #44403c; --ds-foreground-3: #78716c;
+    --ds-font-body: 'Tajawal', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --ds-r-sm: 8px; --ds-r: 10px; --ds-r-md: 12px; --ds-r-lg: 14px; --ds-r-xl: 16px; --ds-r-xxl: 18px;
+    --ds-shadow-kpi: 0 1px 2px rgba(28,25,23,.05), 0 6px 20px -10px rgba(28,25,23,.1);
+    --ds-side-bg: #ffffff; --ds-side-ink: #1c1917; --ds-side-muted: #78716c;
+    --ds-side-item: #57534e; --ds-side-item-hover: #f5f5f4;
+    --ds-side-card: #fafaf9; --ds-side-card-line: #e7e5e4;
+    --ds-side-input-bg: #ffffff; --ds-side-input-line: #d6d3d1; --ds-side-input-ink: #1c1917;
+    --ds-side-on-bg: #1c1917; --ds-side-on-ink: #ffffff;
+}
+html[data-boq-theme="nord"] .boq-side { border-inline-end: 1px solid #e7e5e4; }
+html[data-boq-theme="nord"] body { letter-spacing: .001em; }
+html[data-boq-theme="nord"] .boq-kpi.is-main { background: #1c1917; border-color: transparent; }
+html[data-boq-theme="nord"] .boq-kpi.is-main .boq-kpi-label, html[data-boq-theme="nord"] .boq-kpi.is-main .boq-kpi-note { color: rgba(255,255,255,.72); }
+html[data-boq-theme="nord"] .boq-kpi.is-main b, html[data-boq-theme="nord"] .boq-kpi.is-main .boq-kpi-value { color: #ffffff; }
+html[data-boq-theme="nord"] .boq-pill.is-on { background: #1c1917; border-color: #1c1917; color: #ffffff; box-shadow: none; }
+html[data-boq-theme="nord"] .boq-btn.is-primary { background: #1c1917; border-color: #1c1917; color: #ffffff; }
+html[data-boq-theme="nord"] .boq-checks label.is-on { border-color: #2563eb; background: #eff6ff; }
+html[data-boq-theme="nord"] .boq-checks input { accent-color: #1c1917; }
+html[data-boq-theme="nord"] .boq-ob { background: linear-gradient(160deg, #fafafa 0%, #f3f1ef 60%, #ece9e6 100%); }
+html[data-boq-theme="nord"] .boq-side-acts .boq-btn.is-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+html[data-boq-theme="nord"] .boq-pricebox { background: #fafaf9; border-color: #d6d3d1; }
+html[data-boq-theme="nord"] .boq-logo small { color: #78716c; }
+
+/* ================= الاتجاه ٣: هندسي (eng) — ورق بلوبرنت فاتح، بترو غامق، زوايا حادة، Changa ================= */
+html[data-boq-theme="eng"] {
+    --ds-page: #edf2f6; --ds-bg1: #ffffff; --ds-raised: #f2f6fa;
+    --ds-ink: #0f2530; --ds-ink-2: #274b5c; --ds-ink-3: #5b7a8a; --ds-ink-4: #93aab6;
+    --ds-hairline: #d5e0e8; --ds-line: #b9ccd9;
+    --ds-red: #c2410c; --ds-blue: #0e7490; --ds-teal: #0f766e;
+    --ds-accent: #e05d10; --ds-green: #15803d; --ds-green-soft: #ddf0e3;
+    --ds-foreground-1: #0f2530; --ds-foreground-2: #274b5c; --ds-foreground-3: #5b7a8a;
+    --ds-font-body: 'Changa', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    --ds-r-sm: 6px; --ds-r: 7px; --ds-r-md: 8px; --ds-r-lg: 10px; --ds-r-xl: 12px; --ds-r-xxl: 14px;
+    --ds-shadow-kpi: 0 8px 20px -14px rgba(15,37,48,.35);
+    --ds-side-bg: #0e2a38; --ds-side-ink: #eaf3f8; --ds-side-muted: #8fb0c0;
+    --ds-side-item: #b8d2de; --ds-side-item-hover: rgba(255,255,255,.07);
+    --ds-side-card: rgba(255,255,255,.06); --ds-side-card-line: rgba(255,255,255,.14);
+    --ds-side-input-bg: rgba(255,255,255,.08); --ds-side-input-line: rgba(255,255,255,.2); --ds-side-input-ink: #eaf3f8;
+    --ds-side-on-bg: #ffffff; --ds-side-on-ink: #0e2a38;
+}
+html[data-boq-theme="eng"] body { font-size: 15.5px; }
+html[data-boq-theme="eng"] .boq-kpi.is-main { background: linear-gradient(135deg, #0e2a38, #16405a); border-color: transparent; }
+html[data-boq-theme="eng"] .boq-kpi.is-main .boq-kpi-label, html[data-boq-theme="eng"] .boq-kpi.is-main .boq-kpi-note { color: rgba(234,243,248,.72); }
+html[data-boq-theme="eng"] .boq-kpi.is-main b, html[data-boq-theme="eng"] .boq-kpi.is-main .boq-kpi-value { color: #ffffff; }
+html[data-boq-theme="eng"] .boq-pill.is-on { background: #0f766e; border-color: #0f766e; color: #ffffff; box-shadow: none; border-radius: 6px; }
+html[data-boq-theme="eng"] .boq-pill { border-radius: 6px; }
+html[data-boq-theme="eng"] .boq-btn.is-primary { background: #0e2a38; border-color: #0e2a38; color: #ffffff; }
+html[data-boq-theme="eng"] .boq-checks label.is-on { border-color: #0e7490; background: #eef7fa; }
+html[data-boq-theme="eng"] .boq-checks input { accent-color: #0e2a38; }
+html[data-boq-theme="eng"] .boq-ob { background: linear-gradient(160deg, #0e2a38 0%, #16405a 55%, #e05d10 170%); }
+html[data-boq-theme="eng"] .boq-pricebox { background: #f2f6fa; border-color: #b9ccd9; }
+html[data-boq-theme="eng"] .boq-auth2 { color: #0e2a38 !important; border-color: #b9ccd9 !important; }
+
+/* أيقونات الثيمات في منتقي المظهر */
+.boq-theme-sw.is-onyx { background: linear-gradient(135deg, #0c0f14 50%, #ff8a4c 50%); }
+.boq-theme-sw.is-nord { background: linear-gradient(135deg, #ffffff 50%, #1c1917 50%); }
+.boq-theme-sw.is-eng { background: linear-gradient(135deg, #edf2f6 50%, #0e2a38 50%); }
+
+/* أيقونة الـ SVG جوه زر التصدير الجانبي */
+.boq-side-export { display: inline-flex; align-items: center; gap: 8px; }
