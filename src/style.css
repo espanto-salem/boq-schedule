@@ -1509,3 +1509,7 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-logo-mark.is-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .boq-ob-side-top .boq-logo-mark.is-img { width: 40px; height: 40px; border-radius: 11px; }
 .boq-logo-full { height: 56px; width: auto; display: block; }
+
+/* ---- أزرار سريعة تحت اسم المشروع في الشريط الجانبي ---- */
+.boq-side-row { display: flex; gap: 6px; margin: 6px 0 2px; }
+.boq-side-row .boq-btn { flex: 1 1 0; min-height: 36px; font-size: 13px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }

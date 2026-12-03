@@ -657,6 +657,20 @@ export function App() {
             setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
         }).catch((e) => setCMsg(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${String((e as Error).message || e).slice(0, 80)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
+    // «حفظ» سريع: بيزامن آخر حالة للمشروع الحالي على السحابة فورًا (مش نسخة جديدة)
+    const saveNow = () => {
+        const cid = current.cloudId;
+        const m = cm;
+        if (!m || !cUser || cBlocked) { setToast('المشروع محفوظ على جهازك. سجّل دخول عشان يتحفظ في حسابك ويتفتح من أي جهاز.'); return; }
+        if (!cid) { void enableCloudFor(current.id); return; }
+        const data = JSON.stringify(project);
+        setCBusy(true); setCSavingId(current.id);
+        void m.pushRemote(cid, current.name, data).then((ts) => {
+            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            setSyncNote('اتحفظ في السحابة ✓');
+            setToast('اتحفظت آخر نسخة في حسابك ✓');
+        }).catch((e) => setToast(`مقدرتش أحفظ في السحابة: ${String((e as Error).message || e).slice(0, 60)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
+    };
     // «حفظ باسم» بمعنى ملف: بينزّل نسخة من المشروع على جهاز المستخدم وينفتح له مكان الحفظ في المتصفح
     const saveEntryFile = (id: string) => {
         const entry = libRef.current.list.find((x) => x.id === id);
@@ -1661,6 +1675,10 @@ export function App() {
                     {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
                 <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
+                <div className="boq-side-row">
+                    <button type="button" className="boq-btn is-primary boq-sidesave" disabled={cBusy} onClick={saveNow}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : 'حفظ'}</button>
+                    <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
+                </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
                 <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
