@@ -29,7 +29,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     host.style.cssText = `position:fixed; top:0; inset-inline-start:-12000px; width:${PAGE_W}px; background:#ffffff; z-index:-1;`;
     // كل حاجة تترسم كاملة: مفيش صناديق تمرير ولا ارتفاعات مقصوصة جوه نسخة التصدير
     const style = document.createElement('style');
-    style.textContent = `.boq-screenpdf-host *, .boq-screenpdf-host { overflow: visible !important; max-height: none !important; height: auto !important; }
+    style.textContent = `.boq-screenpdf-host *, .boq-screenpdf-host { overflow: visible !important; max-height: none !important; }
 .boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { min-height: 0 !important; }`;
     document.head.appendChild(style);
     document.body.appendChild(host);
