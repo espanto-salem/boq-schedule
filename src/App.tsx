@@ -459,6 +459,16 @@ export function App() {
         document.documentElement.setAttribute('data-boq-theme', theme);
     }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
+    // تسجيل الخروج لازم يرجّع لشاشة الدخول: بنشيل علم الضيف من السيشن (كان بيسيب المستخدم داخل كضيف بعد الخروج)
+    const doLogout = () => {
+        setGuestFlag(false);
+        setUserMenu(false);
+        setLibOpen(false);
+        setChosenFlag(false);
+        setNeedVerify(false);
+        setVerifyMsg('');
+        void (cm && cm.logout());
+    };
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
     const [su, setSu] = useState({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' });
@@ -1705,7 +1715,7 @@ export function App() {
                 <div className="boq-verify-actions">
                     <button type="button" className="boq-btn is-primary" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنراجع…'); void m.refreshVerified().then((ok) => { if (ok) { setNeedVerify(false); setVerifyMsg(''); setCMsg('تم تفعيل حسابك. أهلا بيك!'); } else setVerifyMsg('الحساب لسه متفعّلش — اتأكد إنك دست على اللينك في الإيميل الأول.'); }); }}>فعّلت حسابي — كمّل</button>
                     <button type="button" className="boq-btn" onClick={() => { const m = cm; if (!m) return; void m.resendVerify().then(() => setVerifyMsg('بعتنا لينك التفعيل تاني.')).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
-                    <button type="button" className="boq-btn is-quiet" onClick={() => { setNeedVerify(false); setVerifyMsg(''); void (cm && cm.logout()); }}>تسجيل خروج</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
                 </div>
             </div>
         </div>}
@@ -1793,7 +1803,7 @@ export function App() {
                         </div>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
-                        {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={() => { setUserMenu(false); void (cm && cm.logout()); }}>تسجيل خروج</button> : null}
+                        {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
                     </div>
                 </>}
                 </>; })()}
@@ -2621,7 +2631,7 @@ export function App() {
                 {cBlocked ? <p className="boq-note">الإدارة أوقفت الحفظ والمزامنة السحابية لحسابك. شغلك على جهازك شغال عادي ومحفوظ محلياً.</p> : null}
                 <Paragraph>داخل بحساب <b dir="ltr">{cUser.email}</b>{cUser.emailVerified ? '' : ' (الإيميل لسه متفعّلش: المشاريع اللي بتتشارك بالإيميل مش هتظهر لحد ما تفعّله من الإيميل اللي بعتناه)'}.</Paragraph>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-quiet" onClick={() => { void cm && cm.logout(); }}>تسجيل خروج</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
                     {!cUser.emailVerified && <button type="button" className="boq-btn is-quiet" onClick={() => { void (cm && cm.resendVerify().then(() => setCMsg('بعتنا إيميل التفعيل تاني.'))); }}>ابعت إيميل التفعيل تاني</button>}
                 </div>
                 <div className="boq-sub">المشروع الحالي: {current.name}</div>
