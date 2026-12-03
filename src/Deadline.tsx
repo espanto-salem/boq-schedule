@@ -1,3 +1,4 @@
+import { DateField } from './App';
 import React, { useMemo, useState } from 'react';
 import { Project, compute, dateFor, fmtShort } from './boq';
 import { fastestPlan, planVerdict } from './fastest';
@@ -79,7 +80,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
                 <p className="boq-dl-sub">{compact ? 'خطة الضغط على المسار الحرج: زيادة أطقم، تقصير مدد، تشغيل متوازي — الجدول بيتحسب من جديد بعد كل إجراء.' : 'حدّد تاريخ التسليم، والتطبيق يحسب إجراءات فعلية على المسار الحرج (طقم زيادة، تقصير مدة، تشغيل متوازي) ويعيد الجدول بعد كل إجراء.'}</p>
             </div>
             <div className="boq-dl-input">
-                <label className="boq-field"><span>تاريخ التسليم المطلوب</span><input type="date" value={target} onChange={(event) => { setTarget(event.target.value); setPlan(null); }} /></label>
+                <label className="boq-field"><span>تاريخ التسليم المطلوب</span><DateField label="تاريخ التسليم المطلوب" value={target} onChange={(v) => { setTarget(v); setPlan(null); }} /></label>
                 <button type="button" className="boq-btn is-primary" disabled={busy || base.cycle} onClick={buildPlan}>{busy ? 'بحسب…' : 'احسب الخطة'}</button>
             </div>
         </div>

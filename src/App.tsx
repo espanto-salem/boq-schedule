@@ -228,7 +228,7 @@ function CalPop(props: { value: string; min?: string; onPick: (iso: string) => v
         </span>
     </span>;
 }
-function DateField(props: { value: string; onChange: (iso: string) => void; min?: string; label: string }) {
+export function DateField(props: { value: string; onChange: (iso: string) => void; min?: string; label: string }) {
     const [text, setText] = useState(isoToDmy(props.value));
     const [bad, setBad] = useState(false);
     const [open, setOpen] = useState(false);

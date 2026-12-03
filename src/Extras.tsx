@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { EvmCurve, BarChart, type Tick } from './Charts';
 import { compute, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
+import { DateField } from './App';
 import { costOf, money, workersOf, evmOf, type Analysis } from './analysis';
 
 const nv = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -160,7 +161,7 @@ export function DelayLog({ project, update }: { project: Project; update: (p: Pr
     return <>
         <div className="boq-sub">سجل التأخيرات</div>
         <div className="boq-lib-add">
-            <input className="boq-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="تاريخ الحدث" />
+            <DateField label="تاريخ الحدث" value={date} onChange={(v) => v && setDate(v)} />
             <input className="boq-input" placeholder="السبب (مثال: تأخر توريد الحديد)" value={text} onChange={(e) => setText(e.target.value)} />
             <input className="boq-input" placeholder="المسؤول (مقاول / عميل / مورد)" value={party} onChange={(e) => setParty(e.target.value)} />
             <select value={cls} onChange={(e) => setCls(e.target.value as DelayEntry['cls'])} aria-label="تصنيف التأخير">{(Object.keys(CLS) as DelayEntry['cls'][]).map((k) => <option key={k} value={k}>{CLS[k]}</option>)}</select>
