@@ -1185,6 +1185,8 @@ export function App() {
                 if (!target || !source) return;
                 if (reachesPred(items, m.to, m.from)) return;
                 if ((target.preds || []).some((p) => p.id === m.from)) return;
+                // اعتماد سابق مسجّل في سجل الملاحظات: مفيش داعي نضيفه تاني ولا نظهر رسالة
+                if ((cur.feedback || []).some((f) => f.action === 'accept' && f.itemId === m.to && f.predId === m.from)) return;
                 items = items.map((it) => (it.id === m.to ? {
                     ...it,
                     preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
@@ -1215,24 +1217,28 @@ export function App() {
         // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
             const cur0 = projectRef.current;
             const hits: { itemId: string; predId: string }[] = [];
+            const known = new Set((cur0.feedback || []).filter((f) => f.action === 'accept').map((f) => `${f.itemId}|${f.predId}`));
             const items0 = cur0.items.map((it) => {
                 let changed = false;
                 const preds = (it.preds || []).map((p) => {
                     if (p.status !== 'proposed' || p.src !== 'rules' || p.conf !== 'high') return p;
                     if (reachesPred(cur0.items, p.id, it.id)) return p;
                     changed = true;
-                    hits.push({ itemId: it.id, predId: p.id });
+                    // الاعتماد اللي اتسجل قبل كده بيتثبت من غير رسالة — الرسالة مرة واحدة بس
+                    if (!known.has(`${it.id}|${p.id}`)) hits.push({ itemId: it.id, predId: p.id });
                     return { ...p, status: 'accepted' as const };
                 });
                 return changed ? { ...it, preds } : it;
             });
-            if (hits.length) {
+            if (items0.some((it, idx) => it !== cur0.items[idx])) {
                 const back0 = cur0;
                 const next0 = { ...cur0, items: items0, feedback: (cur0.feedback || []).concat(hits.map((h) => ({ ts: new Date().toISOString(), itemId: h.itemId, predId: h.predId, action: 'accept' as const, note: 'اعتماد تلقائي (قاعدة عالية الثقة)' }))) };
                 projectRef.current = next0;
                 update(next0);
-                setToast(`اتعتمد تلقائيًا ${hits.length} علاقة عالية الثقة — التفاصيل في سجل الملاحظات`);
-                setUndo(() => () => { projectRef.current = back0; update(back0); setToast('تم التراجع عن الاعتماد التلقائي'); });
+                if (hits.length) {
+                    setToast(`اتعتمد تلقائيًا ${hits.length} علاقة عالية الثقة — التفاصيل في سجل الملاحظات`);
+                    setUndo(() => () => { projectRef.current = back0; update(back0); setToast('تم التراجع عن الاعتماد التلقائي'); });
+                }
             }
     }, [project.items]);
     const [aiBusy, setAiBusy] = useState(false);
