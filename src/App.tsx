@@ -179,7 +179,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
 function NumberField(props: { label: string; value: number; onChange: (value: number) => void; step?: number; hint?: string; max?: number; suggest?: () => { value: number; basis: string; conf?: string; range?: string } | null }) {
     const [sg, setSg] = useState<{ value: number; basis: string } | null | 'none'>(null);
     return <label className="boq-field">
-        <span>{props.label}{props.suggest ? <button type="button" className="boq-ai" onClick={(e) => { e.preventDefault(); setSg(props.suggest!() || 'none'); }}>اقتراح AI</button> : null}</span>
+        <span>{props.label}{props.suggest ? <button type="button" className="boq-ai" onClick={(e) => { e.preventDefault(); setSg(props.suggest!() || 'none'); }}>اقتراح تلقائي</button> : null}</span>
         <DNum inputMode="decimal" step={props.step || 1} min={0} max={props.max} value={props.value} onCommit={props.onChange} />
         {props.hint ? <em>{props.hint}</em> : null}
         {sg === 'none' ? <em className="boq-sug">مفيش أساس كافي لاقتراح قيمة هنا.</em> : sg ? <em className="boq-sug">المقترح: <b>{sg.value}</b>. الأساس: {sg.basis}.{sg.range ? ` النطاق المقبول: ${sg.range}.` : ''}{sg.conf ? ` الثقة: ${sg.conf}.` : ''} <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); props.onChange(sg.value); setSg(null); }}>طبّق</button> <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); setSg(null); }}>تجاهل</button></em> : null}
