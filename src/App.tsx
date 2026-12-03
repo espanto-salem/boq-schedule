@@ -3109,10 +3109,10 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" onClick={() => setOrphanAsk(null)}>إلغاء</button>
                     </div>
                 </div> : null}
-                <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (أقسام الصفحة اللي انت واقف عليها)</span></label>
+                <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (بيفتح معاينة الطباعة للصفحة اللي انت واقف عليها — احفظها PDF من المتصفح)</span></label>
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
-                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('pdf')}>⬇ تنزيل PDF</button>
+                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح».'); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
                     <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
                     <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
