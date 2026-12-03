@@ -1877,7 +1877,7 @@ export function App() {
     const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
-        // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات الذكي الأول
+        // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات التلقائي الأول
         if (!force && (picked.includes('table') || picked.includes('gantt'))) {
             const hasSucc = new Set<string>();
             project.items.forEach((item) => item.preds.forEach((p) => hasSucc.add(p.id)));
@@ -2939,7 +2939,7 @@ export function App() {
             <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء.</Paragraph>
             <div className="boq-tools">
                 <label className="boq-field"><span>تاريخ المتابعة</span>
-                    <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
+                    <DateField label="تاريخ المتابعة" value={project.statusDate || project.start || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
                 </label>
                 <button type="button" className="boq-btn" onClick={() => update({ ...project, items: project.items.map((item) => {
                     const row = byId.get(item.id);
@@ -3177,7 +3177,7 @@ export function App() {
                 </div>
                 {orphanAsk ? <div className="boq-export-msg is-warn" role="alert">
                     <b>{orphanAsk.ids.length} بند مفيش بينهم أي علاقة تبعية (لا سابق ولا لاحق).</b>
-                    <br />البنود دي هتظهر في الجدول كأنها بتبدأ من أول يوم. تحب تربطهم بمحرك العلاقات الذكي الأول ولا تصدّر زي ما هو؟
+                    <br />البنود دي هتظهر في الجدول كأنها بتبدأ من أول يوم. تحب تربطهم بمحرك العلاقات التلقائي الأول ولا تصدّر زي ما هو؟
                     <div className="boq-modal-acts">
                         <button type="button" className="boq-btn is-primary" onClick={linkOrphansAndExport}>اربطهم وأكمل التصدير</button>
                         <button type="button" className="boq-btn" onClick={() => { const kind = orphanAsk.kind; setOrphanAsk(null); void runExport(kind, true); }}>صدّر زي ما هو</button>

@@ -417,7 +417,7 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
 
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">رادار المخاطر المصري</h2>
-        <p className="boq-note">فحص إنذار مبكر على جدولك: بنود مكشوفة في الشتا، رمضان والأعياد الرسمية جوه مدة التنفيذ، هشاشة المسار الحرج، ضغط ميعاد التسليم، وذروة العمالة. الحساب محلي وفوري، والتلخيص الذكي بيترتبلك الأولويات.</p>
+        <p className="boq-note">فحص إنذار مبكر على جدولك: بنود مكشوفة في الشتا، رمضان والأعياد الرسمية جوه مدة التنفيذ، هشاشة المسار الحرج، ضغط ميعاد التسليم، وذروة العمالة. الحساب محلي وفوري، والتلخيص التلقائي بيترتبلك الأولويات.</p>
         {locked ? <UpgradeCard feature="radar" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>}
         {risks ? <div className="boq-cmdops">
             {!risks.length ? <div className="boq-cmdop"><span>الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها. أعد الفحص بعد أي تعديل كبير.</span></div> : null}
@@ -426,7 +426,7 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
             </div>)}
             {busy ? <div className="boq-cmdop"><span>بسترتّب الأولويات…</span></div> : null}
             {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
-            {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
+            {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص التلقائي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
         {risks ? <ResultActions
             text={(risks.length ? risks.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}\n${r.detail}`).join('\n\n') : 'الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها.') + (aiText ? `\n\nخلاصة النظام:\n${aiText}` : '')}
@@ -729,7 +729,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
                 </span></div> : null}
                 {busy ? <div className="boq-cmdop"><span>بسترتّب الأولويات…</span></div> : null}
                 {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
-                {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص الجاهزية دلوقتي» تاني بعد دقيقة.</span></div> : null}
+                {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص التلقائي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص الجاهزية دلوقتي» تاني بعد دقيقة.</span></div> : null}
             </div>
             <ResultActions
                 text={resultText()}

@@ -105,7 +105,8 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     });
     equip.forEach((value) => { if (value > peakEquip) peakEquip = value; });
 
-    const statusDate = project.statusDate || todayISO();
+    // الافتراضي: بداية المشروع — مش تاريخ اليوم، عشان لو المشروع لسه ما بدأش ما يطلعش كله صفر
+    const statusDate = project.statusDate || project.start || todayISO();
     const statusIdx = workIndexFor(project.start, statusDate, project.weekend);
     const plannedNow = statusIdx < 0 ? 0 : statusIdx >= total ? 100 : cum[statusIdx];
     let actual = 0;
