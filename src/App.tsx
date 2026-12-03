@@ -558,6 +558,23 @@ export function App() {
     const [qQtyErr, setQQtyErr] = useState(false);
     const [exportStale, setExportStale] = useState(false);
     const [printSel, setPrintSel] = useState<SectionId[] | null>(null);
+    // طباعة الشاشة زي ما هي: بناخد نسخة من أقسام الصفحة الحالية بنفس تنسيقاتها
+    // (نفس الكلاسات والخطوط والألوان والرسوم) بدل مستند تقرير مختلف الشكل.
+    const screenPrintHtml = () => {
+        if (typeof document === 'undefined') return '';
+        const skip = new Set(['boq-s-theme', 'boq-s-cloud', 'boq-s9', 'boq-s10']);
+        const nodes = Array.from(document.querySelectorAll('section.boq-sec'))
+            .filter((el) => !skip.has(el.id))
+            .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0);
+        return nodes.map((el) => {
+            const clone = el.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar').forEach((node) => node.remove());
+            clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
+            return clone.outerHTML;
+        }).join('');
+    };
+
+    const [screenPrint, setScreenPrint] = useState(false);
     const [newVer, setNewVer] = useState('');
     useEffect(() => {
         const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
@@ -2078,6 +2095,7 @@ export function App() {
                 </React.Fragment>))}
             </nav>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير تقرير (Excel / PDF)</button>
+            <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
         <header className="boq-top">
@@ -3099,6 +3117,13 @@ export function App() {
             <span>فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.</span>
             <button type="button" onClick={() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
+        </div>, document.body)}
+        {screenPrint && createPortal(<div className="boq-printview is-screen" dir="rtl">
+            <div className="boq-printview-bar">
+                <button type="button" className="boq-btn is-primary" onClick={() => { try { window.print(); } catch (e) { void e; } }}>اطبع / احفظ PDF من المتصفح</button>
+                <button type="button" className="boq-btn" onClick={() => setScreenPrint(false)}>اقفل المعاينة</button>
+            </div>
+            <div className="boq-printview-in"><div className="boq-screenprint" dangerouslySetInnerHTML={{ __html: screenPrintHtml() }} /></div>
         </div>, document.body)}
         {printSel && createPortal(<div className="boq-printview" dir="rtl">
             <div className="boq-printview-bar">

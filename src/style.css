@@ -747,6 +747,13 @@ select { text-overflow: clip; }
 @media screen and (max-width: 900px) { .boq-printpage { zoom: .5; } }
 @media screen and (max-width: 640px) { .boq-printpage { zoom: .3; } }
 @media screen and (max-width: 640px) { .boq-printview-in { padding: 10px; } }
+.boq-screenprint { width: min(1180px, 96vw); background: var(--ds-bg1); border-radius: 14px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(15,23,42,.18); }
+.boq-screenprint .boq-sec { margin: 0 0 18px; max-width: none; }
+@media print {
+    .boq-screenprint { width: auto; padding: 0; border-radius: 0; box-shadow: none; background: var(--ds-bg1) !important; }
+    .boq-screenprint .boq-sec { break-inside: auto; }
+    .boq-screenprint .boq-table-wrap, .boq-screenprint .boq-gantt { overflow: visible !important; max-height: none !important; }
+}
 @media print {
     #root { display: none !important; }
     body { background: var(--ds-bg1) !important; }
