@@ -1164,31 +1164,6 @@ export function App() {
     const auditFp = auditFingerprint(project);
     useEffect(() => {
         if (!project.items.length) return undefined;
-        // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
-        // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
-        {
-            const cur0 = projectRef.current;
-            const hits: { itemId: string; predId: string }[] = [];
-            const items0 = cur0.items.map((it) => {
-                let changed = false;
-                const preds = (it.preds || []).map((p) => {
-                    if (p.status !== 'proposed' || p.src !== 'rules' || p.conf !== 'high') return p;
-                    if (reachesPred(cur0.items, it.id, p.id)) return p;
-                    changed = true;
-                    hits.push({ itemId: it.id, predId: p.id });
-                    return { ...p, status: 'accepted' as const };
-                });
-                return changed ? { ...it, preds } : it;
-            });
-            if (hits.length) {
-                const back0 = cur0;
-                const next0 = { ...cur0, items: items0, feedback: (cur0.feedback || []).concat(hits.map((h) => ({ ts: new Date().toISOString(), itemId: h.itemId, predId: h.predId, action: 'accept' as const, note: 'اعتماد تلقائي (قاعدة عالية الثقة)' }))) };
-                projectRef.current = next0;
-                update(next0);
-                setToast(`اتعتمد تلقائيًا ${hits.length} علاقة عالية الثقة — التفاصيل في سجل الملاحظات`);
-                setUndo(() => () => { projectRef.current = back0; update(back0); setToast('تم التراجع عن الاعتماد التلقائي'); });
-            }
-        }
         if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
         if (auditFpRef.current === auditFp) return undefined;
         auditFpRef.current = auditFp;
@@ -1230,6 +1205,34 @@ export function App() {
         }).catch(() => { if (alive) setAutoAuditState('err'); });
         return () => { alive = false; };
     }, [auditFp]);
+    // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
+    // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
+    useEffect(() => {
+        if (!project.items.length) return;
+        // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
+        // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
+            const cur0 = projectRef.current;
+            const hits: { itemId: string; predId: string }[] = [];
+            const items0 = cur0.items.map((it) => {
+                let changed = false;
+                const preds = (it.preds || []).map((p) => {
+                    if (p.status !== 'proposed' || p.src !== 'rules' || p.conf !== 'high') return p;
+                    if (reachesPred(cur0.items, it.id, p.id)) return p;
+                    changed = true;
+                    hits.push({ itemId: it.id, predId: p.id });
+                    return { ...p, status: 'accepted' as const };
+                });
+                return changed ? { ...it, preds } : it;
+            });
+            if (hits.length) {
+                const back0 = cur0;
+                const next0 = { ...cur0, items: items0, feedback: (cur0.feedback || []).concat(hits.map((h) => ({ ts: new Date().toISOString(), itemId: h.itemId, predId: h.predId, action: 'accept' as const, note: 'اعتماد تلقائي (قاعدة عالية الثقة)' }))) };
+                projectRef.current = next0;
+                update(next0);
+                setToast(`اتعتمد تلقائيًا ${hits.length} علاقة عالية الثقة — التفاصيل في سجل الملاحظات`);
+                setUndo(() => () => { projectRef.current = back0; update(back0); setToast('تم التراجع عن الاعتماد التلقائي'); });
+            }
+    }, [project.items]);
     const [aiBusy, setAiBusy] = useState(false);
     const [staleDismissed, setStaleDismissed] = useSessionState('boq:staleDismissed', false);
     const aiPendScrolled = useRef(false);
