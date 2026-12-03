@@ -276,7 +276,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             const hits = freeScore(x, g.lo, g.hi);
             const crowd = usedLanes.get(x) || 0;
             // تقاطع مع شريط = تكلفة كبيرة، بس مش منع تام: لو مفيش ممر نضيف نختار الأقل تقاطعاً بدل ما نرجّع لكل سهم ممر لوحده
-            const score = Math.abs(x - ideal) + hits * 6 + crowd * 2.5;
+            // الممر النضيف (صفر تقاطع مع أي شريط) بيكسب دايمًا لو موجود؛ التقاطع عقوبة كبيرة جدًا
+            const score = Math.abs(x - ideal) + hits * 200 + crowd * 2.5;
             if (score < bestScore) { bestScore = score; best = x; }
         }
         const lane = best >= 0 ? best : ideal;
