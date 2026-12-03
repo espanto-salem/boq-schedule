@@ -469,8 +469,8 @@ body { background: var(--ds-page); }
 :root {
     --ds-page: #f3f1ec; --ds-bg1: #ffffff; --ds-raised: #f7f5f0; --ds-ink: #1f2a44; --ds-ink-2: #46506a; --ds-ink-3: #5f6a80; --ds-ink-4: #a5acba;
     --ds-hairline: #e3e0d8; --ds-line: #d5d1c6; --ds-red: #d62839; --ds-blue: #5c76ad; --ds-teal: #73a89a;
-    --ds-accent: #e36d42; --ds-green: #1d7a4d; --ds-green-soft: #e3f0ea;
-    --ds-foreground-1: #1f2a44; --ds-foreground-2: #46506a; --ds-foreground-3: #7a8398;
+    --ds-accent: #c2501f; --ds-green: #1d7a4d; --ds-green-soft: #e3f0ea;
+    --ds-foreground-1: #1f2a44; --ds-foreground-2: #46506a; --ds-foreground-3: #5f6a80;
     --ds-font-display: 'IBM Plex Sans Arabic', system-ui, sans-serif;
 }
 /* ---- themes ---- */
@@ -1283,11 +1283,11 @@ html[data-boq-theme="onyx"] .boq-auth2 { color: #c3cad7 !important; border-color
 /* ================= الاتجاه ٢: فاتح عصري (nord) — أبيض نظيف، شريط جانبي فاتح، أزرق هادي، Tajawal ================= */
 html[data-boq-theme="nord"] {
     --ds-page: #fafafa; --ds-bg1: #ffffff; --ds-raised: #f5f5f4;
-    --ds-ink: #1c1917; --ds-ink-2: #44403c; --ds-ink-3: #78716c; --ds-ink-4: #a8a29e;
+    --ds-ink: #1c1917; --ds-ink-2: #44403c; --ds-ink-3: #615a55; --ds-ink-4: #a8a29e;
     --ds-hairline: #e7e5e4; --ds-line: #d6d3d1;
     --ds-red: #dc2626; --ds-blue: #2563eb; --ds-teal: #0d9488;
-    --ds-accent: #e36d42; --ds-green: #15803d; --ds-green-soft: #dcfce7;
-    --ds-foreground-1: #1c1917; --ds-foreground-2: #44403c; --ds-foreground-3: #78716c;
+    --ds-accent: #c2501f; --ds-green: #15803d; --ds-green-soft: #dcfce7;
+    --ds-foreground-1: #1c1917; --ds-foreground-2: #44403c; --ds-foreground-3: #615a55;
     --ds-font-body: 'Tajawal', 'IBM Plex Sans Arabic', system-ui, sans-serif;
     --ds-r-sm: 8px; --ds-r: 10px; --ds-r-md: 12px; --ds-r-lg: 14px; --ds-r-xl: 16px; --ds-r-xxl: 18px;
     --ds-shadow-kpi: 0 1px 2px rgba(28,25,23,.05), 0 6px 20px -10px rgba(28,25,23,.1);
@@ -1784,3 +1784,4 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-verrow small { color: var(--ds-ink-2); }
 
 .boq-basebar { position: absolute; bottom: 3px; height: 4px; border-radius: 2px; background: #64748b; opacity: .75; pointer-events: none; }
+.boq-note a, .boq-body a, .boq-card a { text-decoration: underline; text-underline-offset: 2px; }
