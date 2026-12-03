@@ -190,14 +190,48 @@ function dmyToIso(text: string): string | null {
     if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 2000 || y > 2100) return null;
     return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const AR_DOW = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+function CalPop(props: { value: string; min?: string; onPick: (iso: string) => void; onClose: () => void }) {
+    const base = props.value ? new Date(props.value + 'T00:00:00Z') : new Date();
+    const [ym, setYm] = useState({ y: base.getUTCFullYear(), m: base.getUTCMonth() });
+    const shift = (n: number) => { const d = new Date(Date.UTC(ym.y, ym.m + n, 1)); setYm({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); };
+    const firstDow = new Date(Date.UTC(ym.y, ym.m, 1)).getUTCDay();
+    const days = new Date(Date.UTC(ym.y, ym.m + 1, 0)).getUTCDate();
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDow; i++) cells.push(null);
+    for (let d = 1; d <= days; d++) cells.push(d);
+    const isoOf = (d: number) => `${ym.y}-${String(ym.m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return <span className="boq-cal-pop" role="dialog" aria-label="تقويم اختيار التاريخ">
+        <span className="boq-cal-head">
+            <button type="button" aria-label="الشهر السابق" onClick={() => shift(-1)}>‹</button>
+            <b>{AR_MONTHS[ym.m]} {ym.y}</b>
+            <button type="button" aria-label="الشهر التالي" onClick={() => shift(1)}>›</button>
+        </span>
+        <span className="boq-cal-grid">
+            {AR_DOW.map((d) => <i key={d}>{d}</i>)}
+            {cells.map((d, i) => d === null
+                ? <span key={`e${i}`} />
+                : <button key={d} type="button" className={`boq-cal-day${props.value === isoOf(d) ? ' is-on' : ''}${props.min && isoOf(d) < props.min ? ' is-off' : ''}`} disabled={!!props.min && isoOf(d) < props.min} onClick={() => { props.onPick(isoOf(d)); props.onClose(); }}>{d}</button>)}
+        </span>
+        <span className="boq-cal-foot">
+            <button type="button" className="boq-linkbtn" onClick={() => { const t = new Date(); const iso = `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`; props.onPick(iso); props.onClose(); }}>اليوم</button>
+            <button type="button" className="boq-linkbtn" onClick={props.onClose}>إلغاء</button>
+        </span>
+    </span>;
+}
 function DateField(props: { value: string; onChange: (iso: string) => void; min?: string; label: string }) {
     const [text, setText] = useState(isoToDmy(props.value));
     const [bad, setBad] = useState(false);
+    const [open, setOpen] = useState(false);
     useEffect(() => { setText(isoToDmy(props.value)); setBad(false); }, [props.value]);
     const commit = (t: string) => { if (!t.trim()) { setBad(false); props.onChange(''); return; } const iso = dmyToIso(t); if (iso) { setBad(false); props.onChange(iso); } else setBad(true); };
     return <span className="boq-datef">
         <input type="text" inputMode="numeric" dir="ltr" className={bad ? 'is-bad' : ''} placeholder="يوم/شهر/سنة  مثال 15/03/2027" value={text} aria-label={props.label} onChange={(e) => { setText(e.target.value); const iso = dmyToIso(e.target.value); if (iso) { setBad(false); props.onChange(iso); } }} onBlur={(e) => commit(e.target.value)} />
-        <input type="date" aria-label={props.label + ' (اختيار من التقويم)'} value={props.value} min={props.min} onChange={(e) => props.onChange(e.target.value)} />
+        <button type="button" className="boq-cal-btn" aria-label={props.label + ' — فتح التقويم'} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+        </button>
+        {open ? <><span className="boq-cal-back" onClick={() => setOpen(false)} /><CalPop value={props.value} min={props.min} onPick={(iso) => props.onChange(iso)} onClose={() => setOpen(false)} /></> : null}
         {bad ? <small className="boq-bad">التاريخ غلط. اكتبه بالشكل يوم/شهر/سنة، مثلاً 15/03/2027.</small> : null}
     </span>;
 }
@@ -2000,6 +2034,34 @@ export function App() {
                     </tr>;
                 })}</tbody></table></div>
         </Group>
+        <Group label="ملخص العمالة والتغطية" heading>
+            <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع.</Paragraph>
+            {(() => {
+                const byTrade = new Map<string, { items: number; days: number }>();
+                schedule.items.forEach((it) => {
+                    const t = it.trade || 'civil';
+                    const cur = byTrade.get(t) || { items: 0, days: 0 };
+                    cur.items += 1; cur.days += (it.crew || 0) * (it.dur || 0);
+                    byTrade.set(t, cur);
+                });
+                const rows = [...byTrade.entries()].sort((a, b) => b[1].days - a[1].days);
+                const totalDays = rows.reduce((sum, r) => sum + r[1].days, 0);
+                const cov = schedule.items.reduce((acc, it) => { const k = it.prodSrc || 'auto'; acc[k] = (acc[k] || 0) + 1; return acc; }, {} as Record<string, number>);
+                return <>
+                    <div className="boq-table-wrap"><table className="boq-table2">
+                        <thead><tr><th>نوع العمل</th><th>بنود</th><th>أيام عمل (طقم × يوم)</th><th>%</th></tr></thead>
+                        <tbody>{rows.map(([t, r]) => <tr key={t}><td>{TRADE_LABEL[t] || t}</td><td>{r.items}</td><td>{Math.round(r.days)}</td><td>{totalDays ? Math.round((r.days / totalDays) * 100) : 0}%</td></tr>)}</tbody>
+                    </table></div>
+                    <div className="boq-sub">تغطية بيانات الإنتاجية</div>
+                    <div className="boq-mini">
+                        <div className="boq-stat"><span>من مكتبتك أو تعديلك</span><b>{(cov.lib || 0) + (cov.user || 0)}</b></div>
+                        <div className="boq-stat"><span>تقدير مبدئي</span><b>{cov.est || 0}</b></div>
+                        <div className="boq-stat"><span>قواعد هندسية</span><b>{cov.auto || 0}</b></div>
+                    </div>
+                    <Caption>كل ما زادت البنود اللي إنتاجيتها من مكتبتك، كل ما بقى الجدول أدق. عدّل إنتاجية أي بند من الجدول فوق وهيتحفظ في مكتبتك تلقائيًا.</Caption>
+                </>;
+            })()}
+        </Group>
         </section>}
 
         {page === 'items' && <section className="boq-sec" id="boq-s3">
@@ -2242,7 +2304,28 @@ export function App() {
                 <div className="boq-stat"><span>إجمالي التكلفة (ج.م)</span><b>{money(an.totalCost)}</b></div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
                 <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length ? money(Math.max(...an.months.map((row) => row.cost))) : '0'}</b></div>
+                <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
             </div>
+            {(() => {
+                const ranked = schedule.items.map((it) => ({ it, cost: costOf(it) })).filter((r) => r.cost > 0).sort((a, b) => b.cost - a.cost);
+                const total = ranked.reduce((sum, r) => sum + r.cost, 0);
+                if (!total) return null;
+                let cum = 0;
+                return <>
+                    <div className="boq-sub">أعلى ١٠ بنود في التكلفة</div>
+                    <div className="boq-pareto">
+                        {ranked.slice(0, 10).map(({ it, cost }) => {
+                            const pct = (cost / total) * 100; cum += pct;
+                            return <div className="boq-pareto-row" key={it.id}>
+                                <span className="boq-pareto-name">{it.name}</span>
+                                <span className="boq-pareto-bar"><i style={{ width: `${Math.max(2, pct)}%` }} /></span>
+                                <span className="boq-pareto-val">{money(cost)}<small>{Math.round(pct)}% · تراكمي {Math.round(cum)}%</small></span>
+                            </div>;
+                        })}
+                    </div>
+                    <Caption>البنود اللي فوق هي اللي تستاهل تركيزك في التفاوض وجدولة الدفعات — أي تغيير في سعرها بيحرّك إجمالي المشروع أكتر من غيرها.</Caption>
+                </>;
+            })()}
             {an.totalCost > 0
                 ? <>
                     <div className="boq-legend2"><span><i style={{ background: '#73a89a' }} />صرف الشهر</span><span><i style={{ background: '#d62839' }} />التراكمي</span></div>
@@ -2429,7 +2512,7 @@ export function App() {
             <div className="boq-field">
                 <span>إجازات رسمية وأعياد (بتتخصم من أيام العمل)</span>
                 <div className="boq-tools">
-                    <input type="date" className="boq-input" value={holidayInput} onChange={(event) => setHolidayInput(event.target.value)} aria-label="تاريخ الإجازة" />
+                    <DateField label="تاريخ الإجازة" value={holidayInput} onChange={(iso) => setHolidayInput(iso)} />
                     <button type="button" className="boq-btn" onClick={addHoliday} disabled={!holidayInput}>+ أضف إجازة</button>
                 </div>
                 <div className="boq-chips2">

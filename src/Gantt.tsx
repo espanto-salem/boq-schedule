@@ -352,19 +352,27 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const allTrades = groups.map((group) => group.trade as string);
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
         <div className="boq-gtools">
-            <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
-            <button type="button" className="boq-gtool" aria-label="تصغير الجانت" title="تصغير الجانت" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
-            <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
-            <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
-            <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
-            <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
-            <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
-            <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
-            <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
-            <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
-            <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
-            <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
-            {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
+            <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
+                <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
+                <button type="button" className="boq-gtool" aria-label="تصغير الجانت" title="تصغير الجانت" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
+                <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
+                <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
+            </div>
+            <div className="boq-tgroup" role="group" aria-label="طي وفتح الأقسام">
+                <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
+                <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
+            </div>
+            <div className="boq-tgroup" role="group" aria-label="العرض والأعمدة">
+                <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
+                <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
+                <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
+                <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
+                <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
+            </div>
+            <div className="boq-tgroup" role="group" aria-label="الشاشة والمخفي">
+                <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
+                {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
+            </div>
         </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
