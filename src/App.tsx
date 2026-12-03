@@ -477,6 +477,21 @@ export function App() {
     const prodLibRef = useRef<ProdEntry[]>(prodLib);
     prodLibRef.current = prodLib;
     const saveLib = (next: ProdEntry[]) => { prodLibRef.current = next; setLibRaw(next); };
+    // تعديل معدل في جدول الإنتاجية لازم يتحول فورًا لمدد بنود المشروع المفتوح — من غير ما يدوس «طبّق المكتبة».
+    // بنسيب البنود اللي معدلها المستخدم عدّله بنفسه على البند (prodSrc = user) زي ما هي.
+    const applyLibToProject = (next: ProdEntry[]) => {
+        const eff = withGlobal(next);
+        let changed = false;
+        const items = project.items.map((it) => {
+            if (it.prodSrc === 'user') return it;
+            const e = findEntry(eff, it.name, it.unit);
+            if (!e || !(e.prod > 0)) return it;
+            if (e.prod === it.prod && e.crew === it.crew) return it;
+            changed = true;
+            return { ...it, prod: e.prod, crew: e.crew > 0 ? e.crew : it.crew, prodSrc: 'lib' as const };
+        });
+        if (changed) update({ ...project, items });
+    };
     const [newEntry, setNewEntry] = useState({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
     const [interopMsg, setInteropMsg] = useState('');
     const [cm, setCm] = useState<typeof import('./cloud') | null>(null);
@@ -2211,10 +2226,10 @@ export function App() {
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية/يوم/طقم</th><th>الأطقم</th><th>المصدر</th><th></th></tr></thead>
                 <tbody>{prodLib.map((e) => <tr key={e.id}>
                     <td data-l="البند">{e.name}</td><td data-l="الوحدة">{e.unit}</td>
-                    <td data-l="الإنتاجية"><input className="boq-input boq-mini" type="number" step={0.5} value={e.prod} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, prod: num(ev.target.value) } : x)))} /></td>
-                    <td data-l="الأطقم"><input className="boq-input boq-mini" type="number" value={e.crew} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, crew: num(ev.target.value) } : x)))} /></td>
+                    <td data-l="الإنتاجية"><input className="boq-input boq-mini" type="number" step={0.5} value={e.prod} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, prod: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
+                    <td data-l="الأطقم"><input className="boq-input boq-mini" type="number" value={e.crew} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, crew: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
                     <td data-l="المصدر"><input className="boq-input" value={e.note} placeholder={e.origin === 'learned' ? 'اتعلّمت من تعديلك' : 'ملاحظة'} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, note: ev.target.value } : x)))} /></td>
-                    <td><button type="button" className="boq-btn is-quiet" onClick={() => saveLib(prodLib.filter((x) => x.id !== e.id))}>حذف</button></td>
+                    <td><button type="button" className="boq-btn is-quiet" onClick={() => { const next = prodLib.filter((x) => x.id !== e.id); saveLib(next); applyLibToProject(next); }}>حذف</button></td>
                 </tr>)}</tbody></table></div>}
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => { const n = applyLib(project.items, withGlobal(prodLibRef.current)); update({ ...project, items: n }); }}>طبّق المكتبة على بنود المشروع</button>
