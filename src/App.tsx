@@ -664,6 +664,7 @@ export function App() {
     // المدقق بيشتغل لوحده: أول ما مشروع يتفتح، بنراجع العلاقات بالقواعد ونصلّح أي مخالفة قبل ما المستخدم يشوفها
     const autoAuditRef = useRef<string>('');
     useEffect(() => {
+        histRef.current = { past: [], future: [] }; // التراجع خاص بكل مشروع: مفيش لقطات من مشروع تاني
         const p = projectRef.current;
         if (!p || !p.items.length) return;
         if (autoAuditRef.current === current.id) return;
