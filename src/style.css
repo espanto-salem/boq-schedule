@@ -1562,3 +1562,7 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 }
 
 .boq-deptag-more { background: #dfe4ec; color: var(--ds-ink-2); font-weight: 600; }
+
+/* شبكة أمان لكل الجداول: نصوص البنود الطويلة تتكسر جوه الخلية بدل ما تمدد الجدول */
+.boq-table td, .boq-table th, .boq-table2 td, .boq-table2 th { overflow-wrap: anywhere; word-break: break-word; }
+.boq-table-wrap, .boq-scroll { max-width: 100%; }
