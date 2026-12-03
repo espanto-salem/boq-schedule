@@ -90,10 +90,13 @@ export async function fetchRemote(id: string): Promise<Remote | null> {
     const s = await get(ref(db, `boq/projects/${id}`));
     return s.exists() ? (s.val() as Remote) : null;
 }
+// إيقاف watcher بأمان: بعد تسجيل الخروج الـref بيفضى وoff() بيرمي خطأ داخلي في SDK بيكسر شاشة العرض
+function safeOff(r: unknown) { try { if (r) off(r as never); } catch (e) { void e; } }
+
 export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e: Error) => void) {
     const r = ref(db, `boq/projects/${id}`);
     onValue(r, (s) => cb(s.exists() ? (s.val() as Remote) : null), err);
-    return () => off(r);
+    return () => safeOff(r);
 }
 export async function deleteRemote(id: string, u: User) {
     await dbDel(u, `boq/projects/${id}`);
@@ -142,9 +145,10 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
     const offs = [() => off1()];
     if (u.email && u.emailVerified) {
         const r2 = ref(db, `boq/shared/${ekey(u.email)}`);
-        offs.push(() => off(onValue(r2, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>; shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail })); push(); }, (e) => { console.warn('boq-shared', e.message); void restShared(); })));
+        const unsub2 = onValue(r2, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; ownerEmail: string }>; shared = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, ownerEmail: v[id].ownerEmail })); push(); }, (e) => { console.warn('boq-shared', e.message); void restShared(); });
+        offs.push(() => { try { unsub2(); } catch (e) { void e; } });
     }
-    return () => { timers.forEach((t) => clearTimeout(t)); offs.forEach((f) => f()); };
+    return () => { timers.forEach((t) => clearTimeout(t)); offs.forEach((f) => { try { f(); } catch (e) { void e; } }); };
 }
 export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
@@ -166,7 +170,7 @@ export async function listBlocked(u: User): Promise<Record<string, boolean>> { r
 export function watchBlocked(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/blocked/${u.uid}`);
     onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
-    return () => off(r);
+    return () => safeOff(r);
 }
 
 // بريميوم مدى الحياة: علامة لكل حساب بتتفعل يدوياً من لوحة الإدارة، وبتفتح ميزات «سلاحك السري» من غير حدود
@@ -185,7 +189,7 @@ export async function loadPremiumFlag(u: User): Promise<boolean> {
 export function watchPremium(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/premium/${u.uid}`);
     onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
-    return () => off(r);
+    return () => safeOff(r);
 }
 
 // عداد المحاولات المجانية لميزات «سلاحك السري»: لكل حساب في السحابة (مش لكل جهاز) — القواعد بتمنع المستخدم يصغّر أو يمسح عداده
