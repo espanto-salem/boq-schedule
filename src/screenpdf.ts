@@ -25,7 +25,13 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     const doc = new jsPDF({ orientation: 'landscape', unit: 'px', format: [PAGE_W, PAGE_H], compress: true });
     const host = document.createElement('div');
     host.setAttribute('dir', 'rtl');
+    host.className = 'boq-screenpdf-host';
     host.style.cssText = `position:fixed; top:0; inset-inline-start:-12000px; width:${PAGE_W}px; background:#ffffff; z-index:-1;`;
+    // كل حاجة تترسم كاملة: مفيش صناديق تمرير ولا ارتفاعات مقصوصة جوه نسخة التصدير
+    const style = document.createElement('style');
+    style.textContent = `.boq-screenpdf-host *, .boq-screenpdf-host { overflow: visible !important; max-height: none !important; height: auto !important; }
+.boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { min-height: 0 !important; }`;
+    document.head.appendChild(style);
     document.body.appendChild(host);
     let first = true;
     let pages = 0;
@@ -63,6 +69,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
         }
     } finally {
         host.remove();
+        style.remove();
     }
     const filename = `${safeName(name)} - تقرير.pdf`;
     const blob: Blob = doc.output('blob');
