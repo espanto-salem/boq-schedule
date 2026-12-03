@@ -30,31 +30,41 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     let pages = 0;
     let first = true;
     try {
-        for (let i = 0; i < nodes.length; i += 1) {
-            progress(`بيجهّز صفحة ${i + 1} من ${nodes.length}…`);
-            const el = nodes[i];
-            await new Promise((resolve) => setTimeout(resolve, 200));
-            const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
-            const ratio = PAGE_W / canvas.width;
-            const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
-            let y = 0;
-            while (y < canvas.height) {
-                const h = Math.min(sliceH, canvas.height - y);
-                const part = document.createElement('canvas');
-                part.width = canvas.width;
-                part.height = h;
-                const ctx = part.getContext('2d');
-                if (!ctx) break;
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, part.width, part.height);
-                ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-                const img = part.toDataURL('image/jpeg', 0.82);
-                if (!first) doc.addPage([PAGE_W, PAGE_H], 'landscape');
-                doc.addImage(img, 'JPEG', 0, 0, PAGE_W, h * ratio);
-                first = false;
-                pages += 1;
-                y += h;
+        progress('بيجهّز صورة الصفحة…');
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        let canvas: HTMLCanvasElement | null = null;
+        try {
+            canvas = await html2canvas(document.body, { scale: 1.6, backgroundColor: '#ffffff', logging: false });
+        } catch (e) {
+            void e;
+            // لو الصفحة كلها ما اتصورتش، بنجرّب قسم قسم
+            canvas = null;
+        }
+        if (!canvas) {
+            for (let i = 0; i < nodes.length && !canvas; i += 1) {
+                try { canvas = await html2canvas(nodes[i], { scale: 1.6, backgroundColor: '#ffffff', logging: false }); } catch (e) { void e; }
             }
+        }
+        if (!canvas) throw new Error('capture failed');
+        const ratio = PAGE_W / canvas.width;
+        const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
+        let y = 0;
+        while (y < canvas.height) {
+            const h = Math.min(sliceH, canvas.height - y);
+            const part = document.createElement('canvas');
+            part.width = canvas.width;
+            part.height = h;
+            const ctx = part.getContext('2d');
+            if (!ctx) break;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, part.width, part.height);
+            ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+            const img = part.toDataURL('image/jpeg', 0.82);
+            if (!first) doc.addPage([PAGE_W, PAGE_H], 'landscape');
+            doc.addImage(img, 'JPEG', 0, 0, PAGE_W, h * ratio);
+            first = false;
+            pages += 1;
+            y += h;
         }
     } finally {
         root.classList.remove('boq-pdfmode');
