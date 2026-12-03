@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Project, compute, dateFor, fmtShort } from './boq';
-import { fastestPlan } from './fastest';
+import { fastestPlan, planVerdict } from './fastest';
 
 // تاب «اضغط لتحقيق الـDEADLINE»: بيحسب إجراءات حقيقية على البنود الحرجة (زيادة طقم / تقليل مدة يدوية /
 // تحويل علاقة FS لـSS) ويعيد تشغيل محرك الـCPM بعد كل إجراء، لحد ما المشروع يوصل للميعاد أو الإجراءات تخلص.
@@ -53,6 +53,8 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         }
     };
 
+    const verdict = planVerdict(base.total, targetIndex, plan ? plan.earliest : base.total);
+
     const apply = () => {
         if (!plan || !plan.rows.length) return;
         const fast = fastestPlan(project);
@@ -84,14 +86,16 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
 
         <div className="boq-dl-kpis">
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOfTotal(base.total)}</b><span className="boq-dash-kpi-note">{base.total} يوم عمل</span></div>
-            <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `الميعاد = يوم عمل ${targetIndex}`}</span></div>
+            <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب (أيام عمل)</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `الميعاد = يوم عمل ${targetIndex}`}</span></div>
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">الأنشطة الحرجة</span><b className="boq-dash-kpi-value">{base.criticalIds.length}</b><span className="boq-dash-kpi-note">من {base.items.length} بند</span></div>
         </div>
 
         {base.cycle ? <p className="boq-export-msg is-err">فيه حلقة دائرية في العلاقات — صلّحها الأول من تاب مراجعة العلاقات.</p> : null}
 
         {plan ? (plan.rows.length === 0
-            ? <p className="boq-dash-empty">المشروع أصلاً جوه الميعاد — مفيش ضغط مطلوب.</p>
+            ? (verdict === 'ontime'
+                ? <p className="boq-dash-empty">المشروع أصلاً جوه الميعاد — مفيش ضغط مطلوب.</p>
+                : <p className="boq-export-msg is-err">مستحيل نوصل للميعاد ده: مفيش أي إجراء متاح يقرّب الجدول (الأطقم وصلت الحد الأقصى أو البنود الحرجة مدتها أقل من 3 أيام). أقرب تاريخ ممكن <b>{endOfTotal(plan.earliest)}</b> ({plan.earliest} يوم عمل) — نفس نهاية المشروع الحالية. الفرق الباقي {plan.total - targetIndex} يوم محتاج قرار منك (موارد إضافية أو تعديل الميعاد).</p>)
             : <>
                 {plan.reached
                     ? <p className="boq-export-msg is-ok">الخطة توصّل للميعاد: {plan.total} يوم عمل ({endOfTotal(plan.total)}) — {plan.rows.length} إجراء.</p>

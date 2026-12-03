@@ -106,3 +106,13 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
         end: dateFor(project.start, Math.max(0, current.total - 1), project.weekend),
     };
 }
+
+/** قرار الخطة: نفس الحالة اللي البانر والكارت بيعرضوها — مصدر واحد للاتساق */
+export type PlanVerdict = 'ontime' | 'reachable' | 'impossible' | 'invalid';
+
+export function planVerdict(currentTotal: number, targetIndex: number, fastestTotal: number): PlanVerdict {
+    if (!Number.isFinite(targetIndex) || targetIndex < 0) return 'invalid';
+    if (currentTotal <= targetIndex) return 'ontime';
+    if (fastestTotal <= targetIndex) return 'reachable';
+    return 'impossible';
+}
