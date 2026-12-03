@@ -1927,6 +1927,27 @@ export function App() {
     return <div className="boq-app" dir="rtl" lang="ar">
         <aside className="boq-side">
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
+            <div className="boq-usermenu is-side">
+                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
+                <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
+                    <span className="boq-useravatar" aria-hidden>{uname.trim().slice(0, 1)}</span>
+                    <span className="boq-username">مرحبا، {uname}</span>
+                    <span className="boq-usercaret" aria-hidden>▾</span>
+                </button>
+                {userMenu && <>
+                    <div className="boq-usermenu-back" onClick={() => setUserMenu(false)} />
+                    <div className="boq-userdrop" role="menu">
+                        <div className="boq-userdrop-who">
+                            <span className="boq-useravatar is-big" aria-hidden>{uname.trim().slice(0, 1)}</span>
+                            <span className="boq-userdrop-ids"><b>{uname}</b>{cUser ? <small dir="ltr">{cUser.email}</small> : <small>داخل كضيف — الشغل على جهازك بس</small>}</span>
+                        </div>
+                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
+                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
+                        {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
+                    </div>
+                </>}
+                </>; })()}
+            </div>
             <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
                 <label>المشروع الحالي</label>
@@ -2052,27 +2073,6 @@ export function App() {
         </aside>
         <main className="boq-main">
         <header className="boq-top">
-            <div className="boq-usermenu">
-                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
-                <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
-                    <span className="boq-useravatar" aria-hidden>{uname.trim().slice(0, 1)}</span>
-                    <span className="boq-username">مرحبا، {uname}</span>
-                    <span className="boq-usercaret" aria-hidden>▾</span>
-                </button>
-                {userMenu && <>
-                    <div className="boq-usermenu-back" onClick={() => setUserMenu(false)} />
-                    <div className="boq-userdrop" role="menu">
-                        <div className="boq-userdrop-who">
-                            <span className="boq-useravatar is-big" aria-hidden>{uname.trim().slice(0, 1)}</span>
-                            <span className="boq-userdrop-ids"><b>{uname}</b>{cUser ? <small dir="ltr">{cUser.email}</small> : <small>داخل كضيف — الشغل على جهازك بس</small>}</span>
-                        </div>
-                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
-                        <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
-                        {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
-                    </div>
-                </>}
-                </>; })()}
-            </div>
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
             <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
         </header>

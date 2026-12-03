@@ -1110,6 +1110,11 @@ body { max-width: 100%; }
 .boq-librow.is-current { border-color: rgba(232,98,61,.55); }
 /* قائمة المستخدم أعلى الصفحة */
 .boq-usermenu { position: relative; }
+.boq-usermenu.is-side { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
+.boq-usermenu.is-side .boq-userchip { width: 100%; justify-content: space-between; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); border-radius: 12px; padding: 7px 10px; }
+.boq-usermenu.is-side .boq-useravatar { background: var(--ds-accent, #e2703a); color: #fff; }
+.boq-usermenu.is-side .boq-userdrop { inset-inline-start: auto; inset-inline-end: 0; }
+
 .boq-userchip { font: inherit; display: inline-flex; align-items: center; gap: 8px; color: var(--ds-ink); background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 10px 4px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, box-shadow .15s; }
 .boq-userchip:hover { border-color: var(--ds-accent); }
 .boq-userchip[aria-expanded="true"] { border-color: var(--ds-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 18%, transparent); }
