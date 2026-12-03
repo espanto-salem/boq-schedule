@@ -663,13 +663,64 @@ export function App() {
         } catch (e) { void e; }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
+    // تراجع/إعادة عام: كل تعديل على المشروع بيتحفظ كنسخة قبل التغيير (آخر 60 خطوة)
+    const histRef = useRef<{ past: Project[]; future: Project[] }>({ past: [], future: [] });
+    const histSkip = useRef(false);
+    const [, setHistTick] = useState(0);
+    const applyHist = (target: Project) => {
+        histSkip.current = true;
+        update(target);
+        histSkip.current = false;
+    };
+    const undoStep = () => {
+        const h = histRef.current;
+        const prev = h.past.pop();
+        if (!prev) { setToast('مفيش تعديل أقدم نرجع له'); return; }
+        const now = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
+        if (now) h.future.push(now);
+        applyHist(prev);
+        setHistTick((n) => n + 1);
+        setToast('تم التراجع عن آخر تعديل');
+    };
+    const redoStep = () => {
+        const h = histRef.current;
+        const next = h.future.pop();
+        if (!next) { setToast('مفيش تعديل ملغي نعيده'); return; }
+        const now = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
+        if (now) h.past.push(now);
+        applyHist(next);
+        setHistTick((n) => n + 1);
+        setToast('تمت إعادة التعديل');
+    };
     const update = (rawNext: Project, keepScen = false) => {
         if (!keepScen) setScen(null);
         setAiPend(null);
         const next = breakCycles(rawNext);
+        if (!histSkip.current) {
+            const before = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
+            if (before && JSON.stringify(before) !== JSON.stringify(next)) {
+                histRef.current.past.push(before);
+                if (histRef.current.past.length > 60) histRef.current.past.shift();
+                histRef.current.future = [];
+                setHistTick((n) => n + 1);
+            }
+        }
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (!(event.ctrlKey || event.metaKey)) return;
+            const el = event.target as HTMLElement | null;
+            const tag = (el?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || el?.isContentEditable) return;
+            const key = event.key.toLowerCase();
+            if (key === 'z' && !event.shiftKey) { event.preventDefault(); undoStep(); return; }
+            if ((key === 'z' && event.shiftKey) || key === 'y') { event.preventDefault(); redoStep(); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
     const switchTo = (id: string) => {
         setScen(null);
         setAiPend(null);
@@ -2131,7 +2182,11 @@ export function App() {
         <main className="boq-main">
         <header className="boq-top">
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
-            <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
+            <div className="boq-top-acts">
+                <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
+                <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
+                <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
+            </div>
         </header>
 
         <div className="boq-kpis">
