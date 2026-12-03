@@ -12,6 +12,7 @@ import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState,
 import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
+import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade, RULES_VERSION,
@@ -560,21 +561,23 @@ export function App() {
     const [printSel, setPrintSel] = useState<SectionId[] | null>(null);
     // طباعة الشاشة زي ما هي: بناخد نسخة من أقسام الصفحة الحالية بنفس تنسيقاتها
     // (نفس الكلاسات والخطوط والألوان والرسوم) بدل مستند تقرير مختلف الشكل.
-    const screenPrintHtml = () => {
-        if (typeof document === 'undefined') return '';
+    const buildScreenClones = (): HTMLElement[] => {
+        if (typeof document === 'undefined') return [];
         const skip = new Set(['boq-s-theme', 'boq-s-cloud', 'boq-s9', 'boq-s10']);
-        const nodes = Array.from(document.querySelectorAll('section.boq-sec'))
+        return Array.from(document.querySelectorAll('section.boq-sec'))
             .filter((el) => !skip.has(el.id))
-            .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0);
-        return nodes.map((el) => {
-            const clone = el.cloneNode(true) as HTMLElement;
-            clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
-            clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
-            return clone.outerHTML;
-        }).join('');
+            .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0)
+            .map((el) => {
+                const clone = el.cloneNode(true) as HTMLElement;
+                clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
+                clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
+                return clone;
+            });
     };
+    const screenPrintHtml = () => buildScreenClones().map((node) => node.outerHTML).join('');
 
     const [screenPrint, setScreenPrint] = useState(false);
+    const [screenPdf, setScreenPdf] = useState(true);
     const [newVer, setNewVer] = useState('');
     useEffect(() => {
         const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
@@ -1819,7 +1822,9 @@ export function App() {
         setExportMsg({ kind: 'busy', text: kind === 'xlsx' ? 'بيجهّز ملف Excel، ممكن ياخد لحد 15 ثانية…' : 'بيجهّز ملف PDF، ممكن ياخد دقيقة…' });
         try {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
-            const result = kind === 'xlsx' ? await exportXlsx(exportCtx, picked, progress) : await exportPdf(exportCtx, picked, progress);
+            const result = kind === 'xlsx'
+                ? await exportXlsx(exportCtx, picked, progress)
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, buildScreenClones(), progress) : await exportPdf(exportCtx, picked, progress));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);
@@ -3098,6 +3103,7 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" onClick={() => setOrphanAsk(null)}>إلغاء</button>
                     </div>
                 </div> : null}
+                <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (أقسام الصفحة اللي انت واقف عليها)</span></label>
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('pdf')}>⬇ تنزيل PDF</button>
