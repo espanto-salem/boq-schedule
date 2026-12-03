@@ -58,7 +58,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showCode, setShowCode] = useState(true);
     const [showDeps, setShowDeps] = useState(true);
     const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
-    const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 2.4);
+    const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 1.8);
+    const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', false);
     const [linkHotRaw, setLinkHotRaw] = useLocalState('boq.glink.hot.v1', false);
     const [themeTag, setThemeTag] = useState('');
     useEffect(() => {
@@ -72,11 +73,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // الافتراضي أسود واضح (وأبيض على الثيمات الغامقة عشان يبان) — والمستخدم يقدر يغيّر اللون والسماكة
     const darkTheme = ['dark', 'onyx', 'eng', 'blue', 'earth'].indexOf(themeTag) !== -1;
     const linkColor = typeof linkColorRaw === 'string' && linkColorRaw !== 'auto' ? linkColorRaw : darkTheme ? '#f2f4f7' : '#111827';
-    const linkW = typeof linkWidthRaw === 'number' ? Math.max(1, Math.min(6, linkWidthRaw)) : 2.4;
+    const linkW = typeof linkWidthRaw === 'number' ? Math.max(1, Math.min(6, linkWidthRaw)) : 1.8;
+    const linkFocus = linkFocusRaw === true;
     const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
+    const focusId = openId || (sel.size === 1 ? Array.from(sel)[0] : null);
     const rowAt = (x: number, y: number): string | null => {
         const el = document.elementFromPoint(x, y) as HTMLElement | null;
         const hit = el && el.closest ? (el.closest('[data-row-id]') as HTMLElement | null) : null;
@@ -168,7 +171,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (row.kind === 'item') rowSpanX.set(position, { a: X(row.item.es), b: X(row.item.ef) });
     });
     // أسهم العلاقات: كل علاقة بين بندين ظاهرين بتترسم، والباقي بيتحسب عشان نقول للمستخدم كام علاقة مش مرسومة وليه
-    type GArrow = { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; pts: [number, number][] };
+    type GArrow = { from: string; to: string; x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; pts: [number, number][] };
     const links: GArrow[] = [];
     let relTotal = 0;
     let relHidden = 0;
@@ -183,6 +186,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             if (from === undefined || to === undefined) { relHidden += 1; return; }
             const lt = pred.type || 'FS';
             links.push({
+                from: pred.id,
+                to: item.id,
                 x1: lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
                 y1: from + TOP_ROWS + 0.5,
                 x2: lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
@@ -217,41 +222,40 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (count > linkCountRef.current) setShowDeps(true);
         linkCountRef.current = count;
     }, [links.length]);
-    // مسار السهم: يطلع من حرف شريط السابق لفوق في الممر بين الصفوف، يمشي أفقي، ينزل عند ممر فاضي بين الأشرطة،
-    // وبعدين يدخل على أول/آخر شريط التالي من فوقه — عشان مفيش خط يعدي على جسم أي نشاط
+    // مسار السهم: يطلع من حرف شريط السابق لفوق (في الممر بين الصفوف)، يمشي أفقي، ينزل في أقرب ممر فاضي،
+    // وبعدين يدخل على أول/آخر شريط التالي من فوقه — عشان مفيش خط يعدي على جسم أي نشاط.
+    // الممرات بتتوزّع: كل سهم بياخد أقرب نقطة فاضية له مع جزاء على الازدحام، بدل ما كل الخطوط تتكدس على اليمين
     const corridor = Math.max(6, Math.min(13, rowPx * 0.36));
+    const usedLanes = new Map<number, number>();
+    const spanRows: { y: number; a: number; b: number }[] = [];
+    rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
+    const laneGrid: number[] = [];
+    for (let x = 0.5; x <= 99.5; x += 0.5) laneGrid.push(x);
     links.forEach((l) => {
         const stub = Math.min(2.5, Math.abs(l.x2 - l.x1) / 2 + 0.6);
         const lo = Math.min(l.y1, l.y2);
         const hi = Math.max(l.y1, l.y2);
         const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
-        const crosses = (x: number): boolean => {
-            let hit = false;
-            rowSpanX.forEach((spanX, position) => {
-                const y = position + TOP_ROWS + 0.5;
-                if (y <= lo || y >= hi || hit) return;
-                if (x > spanX.a - 0.15 && x < spanX.b + 0.15) hit = true;
-            });
-            return hit;
-        };
         const yOut = l.y1 - corridor;
         const yIn = l.y2 - corridor;
-        const candidates = [
-            clampX(l.x1 + stub + Math.abs(l.fan) * 0.4),
-            clampX(l.x2 - stub),
-            clampX(l.x2 + stub),
-            clampX(l.x1 - stub),
-        ];
-        let lane = candidates.filter((x) => !crosses(x))[0];
-        if (lane === undefined) {
-            let maxEf = -Infinity;
-            rowSpanX.forEach((spanX, position) => {
-                const y = position + TOP_ROWS + 0.5;
-                if (y <= lo || y >= hi) return;
-                if (spanX.b > maxEf) maxEf = spanX.b;
-            });
-            lane = clampX((maxEf === -Infinity ? Math.max(l.x1, l.x2) : maxEf) + stub);
+        const ideal = clampX(l.x1 + stub);
+        const between = spanRows.filter((sp) => sp.y >= lo - 0.01 && sp.y <= hi + 0.01);
+        let best = -1;
+        let bestScore = Infinity;
+        for (let i = 0; i < laneGrid.length; i += 1) {
+            const x = laneGrid[i];
+            let hit = false;
+            for (let k = 0; k < between.length; k += 1) {
+                const sp = between[k];
+                if (x > sp.a - 0.2 && x < sp.b + 0.2) { hit = true; break; }
+            }
+            if (hit) continue;
+            const crowd = usedLanes.get(x) || 0;
+            const score = Math.abs(x - ideal) + crowd * 7;
+            if (score < bestScore) { bestScore = score; best = x; }
         }
+        const lane = best >= 0 ? best : ideal;
+        usedLanes.set(lane, (usedLanes.get(lane) || 0) + 1);
         l.pts = [[l.x1, l.y1], [l.x1, yOut], [lane, yOut], [lane, yIn], [l.x2, yIn], [l.x2, l.y2]];
     });
 
@@ -415,6 +419,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${linkW > 1.6 && linkW < 3.4 ? ' is-on' : ''}`} aria-pressed={linkW > 1.6 && linkW < 3.4} onClick={() => setLinkWidthRaw(2.4)} title="سماكة الخط العادية">عادي</button>
                 <button type="button" className={`boq-gtool${linkW >= 3.4 ? ' is-on' : ''}`} aria-pressed={linkW >= 3.4} onClick={() => setLinkWidthRaw(3.6)} title="خط الأسهم أتقل">أتقل الخط</button>
                 <button type="button" className={`boq-gtool${linkHot ? ' is-on' : ''}`} aria-pressed={linkHot} onClick={() => setLinkHotRaw(!linkHot)} title="تلوين أسهم المسار الحرج بالأحمر">ميّز الحرج</button>
+                <button type="button" className={`boq-gtool${linkFocus ? ' is-on' : ''}`} aria-pressed={linkFocus} onClick={() => setLinkFocusRaw(!linkFocus)} title="يعرض أسهم البند المحدد بس — أنضف للمراجعة">أسهم البند المحدد بس</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="الشاشة والمخفي">
                 <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
@@ -545,12 +550,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     ><span className="boq-today-tag">اليوم</span></span>}
                     {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
+                            const near = focusId ? (link.from === focusId || link.to === focusId) : true;
+                            if (linkFocus && focusId && !near) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
                             const y2 = link.y2 * rowPx;
                             const stroke = linkHot && link.hot ? 'var(--ds-link-hot)' : linkColor;
                             const pts = link.pts.map((p) => `${(p[0] / 100) * w},${p[1] * rowPx}`).join(' ');
-                            return <g key={position}>
+                            return <g key={position} opacity={focusId && !near ? 0.16 : 1}>
                                 <polyline
                                     points={pts}
                                     fill="none"
