@@ -298,12 +298,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // السهم ينزل درجة درجة: أفقي في ممر الصف، رأسي في عمود فاضي، لحد ما يوصل — عشان صفر تعدّي على أي شريط
     const rowCount = spanRows.length;
     const rowIndexAt = (y: number) => Math.max(0, Math.min(rowCount - 1, Math.round(y - TOP_ROWS - 0.5)));
+    // مهم: spanRows مش مفهرسة بترتيب الصفوف (بتتخطى صفوف الأقسام والمعالم)، فالمقارنة بالـ y مش بالفهرس
     const colFree = (x: number, r0: number, r1: number): boolean => {
-        const lo = Math.min(r0, r1);
-        const hi = Math.max(r0, r1);
-        for (let r = lo; r <= hi; r += 1) {
-            const sp = spanRows[r];
-            if (!sp) continue;
+        const y0 = Math.min(r0, r1) + TOP_ROWS + 0.5;
+        const y1 = Math.max(r0, r1) + TOP_ROWS + 0.5;
+        for (let k = 0; k < spanRows.length; k += 1) {
+            const sp = spanRows[k];
+            if (sp.y < y0 - 0.01 || sp.y > y1 + 0.01) continue;
             if (x > sp.a - 0.2 && x < sp.b + 0.2) return false;
         }
         return true;
