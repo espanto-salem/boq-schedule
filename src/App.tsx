@@ -499,6 +499,7 @@ export function App() {
     const [lkMsg, setLkMsg] = useState('');
     const [lkFilter, setLkFilter] = useState('');
     const [lkOpen, setLkOpen] = useState(false);
+    const [lkSortRaw, setLkSort] = useLocalState('boq.lksort.v1', 'seq');
     const [relReview, setRelReview] = useState(false);
     const [exportOpen, setExportOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -2036,17 +2037,34 @@ export function App() {
             <details className="boq-details" id="boq-relmgr" open={!!sel.length || !!lkFilter || lkOpen} onToggle={(e) => setLkOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
             <Paragraph>كل العلاقات بين البنود في مكان واحد: غيّر النوع والفارق، اعكس الاتجاه، أو امسح. اكتب في البحث لو عايز بند معين، أو حدد بنود في وضع الربط وهتظهر علاقاتها بس.</Paragraph>
             <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
+            <div className="boq-tools" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+                <select className="boq-input" style={{ width: 'auto' }} value={typeof lkSortRaw === 'string' ? lkSortRaw : 'seq'} onChange={(e) => setLkSortRaw(e.target.value)} aria-label="ترتيب العلاقات في مدير العلاقات" title="ترتيب صفوف العلاقات">
+                    <option value="seq">ترتيب: تسلسل المقايسة</option>
+                    <option value="es">ترتيب: تاريخ بداية النشاط</option>
+                    <option value="ef">ترتيب: تاريخ نهاية النشاط</option>
+                </select>
+                <small className="boq-muted">الترتيب بتاريخ بداية أو نهاية النشاط اللاحق (اللي بيستنى اللي قبله) — اختار اللي يريحك وامشي على الصفوف بالترتيب.</small>
+            </div>
             {(() => {
                 const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
                 const rows: { from: string; to: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }[] = [];
                 project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src }); }));
                 const q = lkFilter.trim();
                 const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
+                // ترتيب صفوف العلاقات: تسلسل المقايسة (الافتراضي)، أو تاريخ بداية/نهاية النشاط اللاحق
+                const order = (() => {
+                    const lkSort = typeof lkSortRaw === 'string' ? lkSortRaw : 'seq';
+                    if (lkSort !== 'es' && lkSort !== 'ef') return shown;
+                    const at = new Map(schedule.items.map((x) => [x.id, x] as [string, Computed]));
+                    const seq = new Map(project.items.map((x, i) => [x.id, i] as [string, number]));
+                    const key = (id: string) => { const c = at.get(id); return c ? (lkSort === 'es' ? c.es : c.ef) : 0; };
+                    return shown.slice().sort((a, b) => (key(a.to) - key(b.to)) || (key(a.from) - key(b.from)) || ((seq.get(a.to) || 0) - (seq.get(b.to) || 0)));
+                })();
                 return <>
-                    <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}.</Caption>
+                    <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
                     <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
                         <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
-                        <tbody>{shown.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
+                        <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
                             <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
                             <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                             <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>

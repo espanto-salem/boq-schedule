@@ -57,6 +57,23 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showDates, setShowDates] = useState(true);
     const [showCode, setShowCode] = useState(true);
     const [showDeps, setShowDeps] = useState(true);
+    const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
+    const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 2.4);
+    const [linkHotRaw, setLinkHotRaw] = useLocalState('boq.glink.hot.v1', false);
+    const [themeTag, setThemeTag] = useState('');
+    useEffect(() => {
+        const read = () => setThemeTag(document.documentElement.getAttribute('data-boq-theme') || '');
+        read();
+        if (typeof MutationObserver === 'undefined') return;
+        const mo = new MutationObserver(read);
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-boq-theme'] });
+        return () => mo.disconnect();
+    }, []);
+    // الافتراضي أسود واضح (وأبيض على الثيمات الغامقة عشان يبان) — والمستخدم يقدر يغيّر اللون والسماكة
+    const darkTheme = ['dark', 'onyx', 'eng', 'blue', 'earth'].indexOf(themeTag) !== -1;
+    const linkColor = typeof linkColorRaw === 'string' && linkColorRaw !== 'auto' ? linkColorRaw : darkTheme ? '#f2f4f7' : '#111827';
+    const linkW = typeof linkWidthRaw === 'number' ? Math.max(1, Math.min(6, linkWidthRaw)) : 2.4;
+    const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
@@ -150,26 +167,34 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     rows.forEach((row, position) => {
         if (row.kind === 'item') rowSpanX.set(position, { a: X(row.item.es), b: X(row.item.ef) });
     });
-    const links: { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; mid: number }[] = [];
-    rows.forEach((row, position) => {
-        if (row.kind !== 'item') return;
-        (row.item.preds || []).forEach((pred) => {
-            const from = index.get(pred.id);
+    // أسهم العلاقات: كل علاقة بين بندين ظاهرين بتترسم، والباقي بيتحسب عشان نقول للمستخدم كام علاقة مش مرسومة وليه
+    type GArrow = { x1: number; y1: number; x2: number; y2: number; hot: boolean; fan: number; pts: [number, number][] };
+    const links: GArrow[] = [];
+    let relTotal = 0;
+    let relHidden = 0;
+    let relMissing = 0;
+    schedule.items.forEach((item) => {
+        (item.preds || []).forEach((pred) => {
+            relTotal += 1;
             const source = byId.get(pred.id);
-            if (from === undefined || !source) return;
+            if (!source) { relMissing += 1; return; }
+            const from = index.get(pred.id);
+            const to = index.get(item.id);
+            if (from === undefined || to === undefined) { relHidden += 1; return; }
             const lt = pred.type || 'FS';
             links.push({
                 x1: lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
                 y1: from + TOP_ROWS + 0.5,
-                x2: lt === 'FF' || lt === 'SF' ? X(row.item.ef) : X(row.item.es),
-                y2: position + TOP_ROWS + 0.5,
-                hot: source.critical && row.item.critical,
+                x2: lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
+                y2: to + TOP_ROWS + 0.5,
+                hot: source.critical && item.critical,
                 fan: 0,
-                mid: 0,
+                pts: [],
             });
         });
     });
-    // تباعد الأسهم المتجمعة على نفس العمود الزمني (زي بنود التركيبات المتوازية في آخر المشروع) عشان مترسمش فوق بعضها
+
+    // تباعد الأسهم المتجمعة على نفس العمود الزمني عشان مترسمش فوق بعضها
     {
         const bucketOf = links.map((l) => Math.round(l.x2 * 2) / 2);
         const counts = new Map<number, number>();
@@ -192,20 +217,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (count > linkCountRef.current) setShowDeps(true);
         linkCountRef.current = count;
     }, [links.length]);
-    // عمود التمرير الرأسي لكل سهم يتختار في ممر فاضي خالص:
-    // - السهم الراجع (السابق بينتهي بعد بداية التالي) يلف من يمين كل الأشرطة اللي بين الصفين بدل ما يقطعها،
-    //   وده اللي كان بيبوظ شكل آخر الجدول (بنود التشطيبات الصغيرة المكدسة في نفس العمود الزمني)
-    // - السهم الأمامي يفضل جنب نهاية السابق، ولو العمود ده مزدحم يجرب جنب بداية التالي، ولو برضه مزدحم يلف يمين
+    // مسار السهم: يطلع من حرف شريط السابق لفوق في الممر بين الصفوف، يمشي أفقي، ينزل عند ممر فاضي بين الأشرطة،
+    // وبعدين يدخل على أول/آخر شريط التالي من فوقه — عشان مفيش خط يعدي على جسم أي نشاط
+    const corridor = Math.max(6, Math.min(13, rowPx * 0.36));
     links.forEach((l) => {
         const stub = Math.min(2.5, Math.abs(l.x2 - l.x1) / 2 + 0.6);
         const lo = Math.min(l.y1, l.y2);
         const hi = Math.max(l.y1, l.y2);
-        let maxEf = -Infinity;
-        rowSpanX.forEach((spanX, position) => {
-            const y = position + TOP_ROWS + 0.5;
-            if (y <= lo || y >= hi) return;
-            if (spanX.b > maxEf) maxEf = spanX.b;
-        });
+        const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
         const crosses = (x: number): boolean => {
             let hit = false;
             rowSpanX.forEach((spanX, position) => {
@@ -215,16 +234,25 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             });
             return hit;
         };
-        const clampX = (x: number) => Math.max(0.4, Math.min(99.6, x));
-        // الممر اليمين: يمين أبعد نقطة بتوصلها أي شريحة بين الصفين + الـ stub. التباعد fan يتحرك يمين بس وبخطوة صغيرة،
-        // ولو الممر المتباعد عدى على شريط (أو اتحشر في حرف الرسم) بنرجع للممر الأساسي — الأهم ألا يقطع أي شريط
-        const base = Math.max(l.x1, l.x2, maxEf === -Infinity ? l.x1 : maxEf) + stub;
-        let right = clampX(base + Math.abs(l.fan) * 0.35);
-        if (crosses(right)) right = clampX(base);
-        if (l.x2 <= l.x1) { l.mid = right; return; }
-        const ideal = clampX(l.x1 + stub);
-        const before = clampX(l.x2 - stub);
-        l.mid = !crosses(ideal) ? ideal : !crosses(before) ? before : right;
+        const yOut = l.y1 - corridor;
+        const yIn = l.y2 - corridor;
+        const candidates = [
+            clampX(l.x1 + stub + Math.abs(l.fan) * 0.4),
+            clampX(l.x2 - stub),
+            clampX(l.x2 + stub),
+            clampX(l.x1 - stub),
+        ];
+        let lane = candidates.filter((x) => !crosses(x))[0];
+        if (lane === undefined) {
+            let maxEf = -Infinity;
+            rowSpanX.forEach((spanX, position) => {
+                const y = position + TOP_ROWS + 0.5;
+                if (y <= lo || y >= hi) return;
+                if (spanX.b > maxEf) maxEf = spanX.b;
+            });
+            lane = clampX((maxEf === -Infinity ? Math.max(l.x1, l.x2) : maxEf) + stub);
+        }
+        l.pts = [[l.x1, l.y1], [l.x1, yOut], [lane, yOut], [lane, yIn], [l.x2, yIn], [l.x2, l.y2]];
     });
 
     // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
@@ -377,6 +405,17 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
             </div>
+            <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
+                <span className="boq-gzoom">لون الأسهم</span>
+                {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
+                    <button key={pair[0]} type="button" className={`boq-gtool is-swatch${linkColor === pair[0] ? ' is-on' : ''}`} aria-label={`لون الأسهم ${pair[1]}`} title={`لون الأسهم: ${pair[1]}`} onClick={() => setLinkColorRaw(pair[0])} style={{ background: pair[0], width: 26, minWidth: 26 }} />
+                ))}
+                <input className="boq-gtool" type="color" value={linkColor} onChange={(event) => setLinkColorRaw(event.target.value)} aria-label="لون مخصص للأسهم" title="لون مخصص للأسهم" style={{ width: 36, padding: 2 }} />
+                <button type="button" className={`boq-gtool${linkW <= 1.6 ? ' is-on' : ''}`} aria-pressed={linkW <= 1.6} onClick={() => setLinkWidthRaw(1.6)} title="خط الأسهم أرفع">أخفف الخط</button>
+                <button type="button" className={`boq-gtool${linkW > 1.6 && linkW < 3.4 ? ' is-on' : ''}`} aria-pressed={linkW > 1.6 && linkW < 3.4} onClick={() => setLinkWidthRaw(2.4)} title="سماكة الخط العادية">عادي</button>
+                <button type="button" className={`boq-gtool${linkW >= 3.4 ? ' is-on' : ''}`} aria-pressed={linkW >= 3.4} onClick={() => setLinkWidthRaw(3.6)} title="خط الأسهم أتقل">أتقل الخط</button>
+                <button type="button" className={`boq-gtool${linkHot ? ' is-on' : ''}`} aria-pressed={linkHot} onClick={() => setLinkHotRaw(!linkHot)} title="تلوين أسهم المسار الحرج بالأحمر">ميّز الحرج</button>
+            </div>
             <div className="boq-tgroup" role="group" aria-label="الشاشة والمخفي">
                 <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
                 {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
@@ -507,21 +546,21 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const w = Math.max(1, trackPx);
-                            const x1 = (link.x1 / 100) * w; const x2 = (link.x2 / 100) * w; const mid = (link.mid / 100) * w;
-                            const y1 = link.y1 * rowPx; const y2 = link.y2 * rowPx;
-                            const stroke = link.hot ? 'var(--ds-link-hot)' : 'var(--ds-link)';
-                            let dvx = x2 - mid; if (Math.abs(dvx) < 0.5) dvx = x2 - x1;
-                            const d = dvx >= 0 ? 1 : -1;
+                            const x2 = (link.x2 / 100) * w;
+                            const y2 = link.y2 * rowPx;
+                            const stroke = linkHot && link.hot ? 'var(--ds-link-hot)' : linkColor;
+                            const pts = link.pts.map((p) => `${(p[0] / 100) * w},${p[1] * rowPx}`).join(' ');
                             return <g key={position}>
                                 <polyline
-                                    points={`${x1},${y1} ${mid},${y1} ${mid},${y2} ${x2},${y2}`}
+                                    points={pts}
                                     fill="none"
                                     stroke={stroke}
-                                    strokeWidth={2.4}
+                                    strokeWidth={linkW}
                                     strokeLinejoin="round"
+                                    strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
                                 />
-                                <polygon points={`${x2},${y2} ${x2 - d * 9},${y2 - 5} ${x2 - d * 9},${y2 + 5}`} fill={link.hot ? 'var(--ds-link-hot)' : 'var(--ds-link-head)'} />
+                                <polygon points={`${x2},${y2 + 1} ${x2 - 5},${y2 - 9} ${x2 + 5},${y2 - 9}`} fill={stroke} />
                             </g>;
                         })}
                     </svg>}
@@ -535,9 +574,16 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span><i className="boq-key is-ms" />مايلستون</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
-            <span>لون لكل مرحلة · الخطوط برؤوس الأسهم: علاقات التبعية بين البنود</span>
+            <span>لون لكل مرحلة · الأسهم السودا: علاقات التبعية بين البنود</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
+        {relTotal > 0 ? (relHidden + relMissing === 0
+            ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>كل العلاقات ({relTotal}) مرسومة بأسهم على الجدول.</p>
+            : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
+                علاقات مش مرسومة: {relHidden + relMissing} من {relTotal}
+                {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
+                {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
+            </p>) : null}
         <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
     </div>;
 }
