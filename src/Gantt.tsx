@@ -294,6 +294,87 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         });
     });
 
+    // ممرات متدرجة: لو لسه فيه سهم عموده الرأسي بيعدي على شريط (مفيش ممر نضيف على طول المسافة)،
+    // السهم ينزل درجة درجة: أفقي في ممر الصف، رأسي في عمود فاضي، لحد ما يوصل — عشان صفر تعدّي على أي شريط
+    const rowCount = spanRows.length;
+    const rowIndexAt = (y: number) => Math.max(0, Math.min(rowCount - 1, Math.round(y - TOP_ROWS - 0.5)));
+    const colFree = (x: number, r0: number, r1: number): boolean => {
+        const lo = Math.min(r0, r1);
+        const hi = Math.max(r0, r1);
+        for (let r = lo; r <= hi; r += 1) {
+            const sp = spanRows[r];
+            if (!sp) continue;
+            if (x > sp.a - 0.2 && x < sp.b + 0.2) return false;
+        }
+        return true;
+    };
+    const colStep = 0.25;
+    const cols = Math.round(100 / colStep) + 1;
+    const staircase = (l: GArrow): [number, number][] | null => {
+        const rs = rowIndexAt(l.y1);
+        const rt = rowIndexAt(l.y2);
+        const cs = Math.max(1, Math.min(cols - 2, Math.round(clampX(l.x1) / colStep)));
+        const ct = Math.max(1, Math.min(cols - 2, Math.round(clampX(l.x2) / colStep)));
+        const keyOf = (r: number, c: number) => r * cols + c;
+        const prev = new Map<number, number>();
+        const start = keyOf(rs, cs);
+        const goal = keyOf(rt, ct);
+        prev.set(start, -1);
+        let queue: number[] = [start];
+        let guard = 0;
+        while (queue.length && !prev.has(goal) && guard < 30000) {
+            const next: number[] = [];
+            for (const cur of queue) {
+                guard += 1;
+                const r = Math.floor(cur / cols);
+                const c = cur - r * cols;
+                const moves: number[] = [];
+                if (r > 0) moves.push(keyOf(r - 1, c));
+                if (r < rowCount - 1) moves.push(keyOf(r + 1, c));
+                if (c > 1) moves.push(keyOf(r, c - 1));
+                if (c < cols - 2) moves.push(keyOf(r, c + 1));
+                for (const nk of moves) {
+                    if (prev.has(nk)) continue;
+                    const nr = Math.floor(nk / cols);
+                    const nc = nk - nr * cols;
+                    if (nr !== r && !colFree(nc * colStep, r, nr)) continue;
+                    prev.set(nk, cur);
+                    next.push(nk);
+                }
+            }
+            queue = next;
+        }
+        if (!prev.has(goal)) return null;
+        const path: { r: number; c: number }[] = [];
+        let cur = goal;
+        let hops = 0;
+        while (cur !== -1 && hops < 5000) {
+            const r = Math.floor(cur / cols);
+            path.push({ r, c: cur - r * cols });
+            cur = prev.get(cur) as number;
+            hops += 1;
+        }
+        path.reverse();
+        const raw: [number, number][] = [[l.x1, l.y1], [l.x1, l.y1 - corridor]];
+        path.forEach((p) => raw.push([p.c * colStep, p.r + TOP_ROWS + 0.5 - corridor]));
+        raw.push([l.x2, l.y2 - corridor], [l.x2, l.y2]);
+        const out: [number, number][] = [];
+        raw.forEach((pt) => {
+            const last = out[out.length - 1];
+            const before = out[out.length - 2];
+            if (last && before && ((Math.abs(before[0] - last[0]) < 0.01 && Math.abs(last[0] - pt[0]) < 0.01) || (Math.abs(before[1] - last[1]) < 0.01 && Math.abs(last[1] - pt[1]) < 0.01))) out[out.length - 1] = pt;
+            else out.push(pt);
+        });
+        return out;
+    };
+    links.forEach((l) => {
+        if (!l.pts.length) return;
+        const lane = l.pts[2][0];
+        if (colFree(lane, rowIndexAt(l.y1), rowIndexAt(l.y2))) return;
+        const stair = staircase(l);
+        if (stair && stair.length > 2) l.pts = stair;
+    });
+
     // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
     const panRef = useRef<{ x: number; y: number; sl: number; st: number; on: boolean } | null>(null);
     const panDown = (event: React.PointerEvent<HTMLDivElement>) => {
