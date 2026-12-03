@@ -619,7 +619,19 @@ export function App() {
         const src = libRef.current.list.find((x) => x.id === id);
         if (!src) return;
         const nid = uid();
-        commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: `${src.name} (نسخة)`, project: JSON.parse(JSON.stringify(src.project)) }]) });
+        const copyName = `${src.name} (نسخة)`;
+        const copyProject = JSON.parse(JSON.stringify(src.project));
+        commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: copyName, project: copyProject }]) });
+        const m = cm;
+        if (!m || !cUser || cBlocked) { setCMsg('اتعملت نسخة على جهازك. سجّل دخول عشان النسخ تتحفظ في حسابك وتفتحها من أي جهاز.'); return; }
+        const cid = uid() + uid();
+        const data = JSON.stringify(copyProject);
+        setCBusy(true); setCSavingId(nid);
+        void m.createRemote(cid, cUser, copyName, data).then((ts) => {
+            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === nid ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
+        }).catch((e) => setCMsg(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${String((e as Error).message || e).slice(0, 80)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
     const enableCloudFor = async (id: string) => {
         if (!cm || !cUser || cBlocked) return;
@@ -1618,6 +1630,8 @@ export function App() {
                 <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : current.cloudId ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : current.cloudId ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
+                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}><IcoCloud />سجّل دخول عشان تفتح السحابة</button>
+                        : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                     {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
             <div className="boq-verify-card">
                 <div className="boq-verify-ic" aria-hidden>✉</div>
@@ -1635,6 +1649,7 @@ export function App() {
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</p>
+                            {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
                                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>

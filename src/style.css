@@ -1497,3 +1497,9 @@ html[data-boq-theme="dark"] .boq-step.is-on b,
 html[data-boq-theme="onyx"] .boq-step.is-on b {
   background: var(--ds-accent); border-color: var(--ds-accent); color: #ffffff;
 }
+
+/* ---- خانة السحابة: زر ظاهر دايمًا في الشريط الجانبي + تنبيه الضيف في المكتبة ---- */
+.boq-sidecloud { width: 100%; margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.boq-sidecloud svg { width: 15px; height: 15px; }
+.boq-cloudgate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; padding: 10px 12px; border-radius: var(--ds-r-sm); border: 1px dashed var(--ds-line); background: var(--ds-raised); color: var(--ds-ink-2); font-size: 12.5px; line-height: 1.7; }
+.boq-cloudgate b { color: var(--ds-ink); }
