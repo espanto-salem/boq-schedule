@@ -202,11 +202,21 @@ function DateField(props: { value: string; onChange: (iso: string) => void; min?
     </span>;
 }
 
-function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean }) {
+const KPI_ICO: Record<string, React.ReactNode> = {
+    dur: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+    end: <><path d="M4 21V4" /><path d="M4 4h13l-2 4 2 4H4" /></>,
+    crit: <><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
+    cost: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.7 0-3 .9-3 2.4 0 3.1 6 1.7 6 4.5 0 1.5-1.3 2.5-3 2.5-1.3 0-2.3-.5-2.8-1.4M12 6v1.8M12 16.2V18" /></>,
+};
+
+function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string }) {
     return <div className={`boq-kpi${props.tone === 'critical' ? ' is-critical' : ''}${props.main ? ' is-main' : ''}`}>
-        <span className="boq-kpi-label">{props.label}</span>
-        <strong className="boq-kpi-value">{props.value}</strong>
-        <span className="boq-kpi-note">{props.note}</span>
+        {props.icon ? <span className="boq-kpi-ico" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{KPI_ICO[props.icon]}</svg></span> : null}
+        <div className="boq-kpi-body">
+            <span className="boq-kpi-label">{props.label}</span>
+            <strong className="boq-kpi-value">{props.value}</strong>
+            <span className="boq-kpi-note">{props.note}</span>
+        </div>
     </div>;
 }
 
