@@ -23,29 +23,21 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     const jsPDF = jsPDFMod.jsPDF || jsPDFMod.default;
     const html2canvas = h2cMod.default || h2cMod;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'px', format: [PAGE_W, PAGE_H], compress: true });
-    const host = document.createElement('div');
-    host.setAttribute('dir', 'rtl');
-    host.className = 'boq-screenpdf-host';
-    host.style.cssText = `position:fixed; top:0; inset-inline-start:-12000px; width:${PAGE_W}px; background:#ffffff; z-index:-1;`;
-    // بس صناديق التمرير الطويلة هي اللي بنفكّها؛ باقي التنسيقات زي ما هي عشان القسم يترسم بشكله الحقيقي
-    const style = document.createElement('style');
-    style.textContent = `.boq-screenpdf-host .boq-table-wrap, .boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { overflow: visible !important; max-height: none !important; }`;
-    document.head.appendChild(style);
-    document.body.appendChild(host);
-    let first = true;
+    // بنصوّر الأقسام وهي معروضة فعليًا في الصفحة (مش نسخة بره الشاشة) عشان الرسوم
+    // والكروت اللي بتتقاس بعرض الشاشة تطلع كاملة زي ما المستخدم شايفها.
+    const root = document.documentElement;
+    root.classList.add('boq-pdfmode');
     let pages = 0;
+    let first = true;
     try {
         for (let i = 0; i < nodes.length; i += 1) {
             progress(`بيجهّز صفحة ${i + 1} من ${nodes.length}…`);
-            host.innerHTML = '';
-            const wrap = document.createElement('div');
-            wrap.style.cssText = `background:#ffffff; width:${PAGE_W}px; padding:0;`;
-            wrap.appendChild(nodes[i]);
-            host.appendChild(wrap);
-            // نستنى لحظة عشان الخطوط والرسوم تترسم قبل التصوير
-            await new Promise((resolve) => setTimeout(resolve, 60));
-            const fullH = Math.max(1200, Math.ceil(wrap.scrollHeight) + 120);
-            const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: PAGE_W, windowHeight: fullH, height: Math.ceil(wrap.scrollHeight), scrollX: 0, scrollY: 0 });
+            const el = nodes[i];
+            el.scrollIntoView({ block: 'start' });
+            await new Promise((resolve) => setTimeout(resolve, 180));
+            const rect = el.getBoundingClientRect();
+            const fullH = Math.max(200, Math.ceil(rect.height));
+            const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, width: Math.ceil(rect.width), height: fullH, windowWidth: document.documentElement.clientWidth, windowHeight: Math.max(fullH, window.innerHeight), scrollX: 0, scrollY: -window.scrollY });
             const ratio = PAGE_W / canvas.width;
             const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
             let y = 0;
@@ -68,8 +60,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
             }
         }
     } finally {
-        host.remove();
-        style.remove();
+        root.classList.remove('boq-pdfmode');
     }
     const filename = `${safeName(name)} - تقرير.pdf`;
     const blob: Blob = doc.output('blob');

@@ -575,6 +575,12 @@ export function App() {
             });
     };
     const screenPrintHtml = () => buildScreenClones().map((node) => node.outerHTML).join('');
+    // الأقسام الحقيقية المعروضة (للتصوير في PDF) — من غير نسخ
+    const liveSections = (): HTMLElement[] => {
+        if (typeof document === 'undefined') return [];
+        const skip = new Set(['boq-s-theme', 'boq-s-cloud', 'boq-s9', 'boq-s10']);
+        return (Array.from(document.querySelectorAll('section.boq-sec')) as HTMLElement[]).filter((el) => !skip.has(el.id));
+    };
 
     const [screenPrint, setScreenPrint] = useState(false);
     const [screenPdf, setScreenPdf] = useState(true);
@@ -1824,7 +1830,7 @@ export function App() {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
             const result = kind === 'xlsx'
                 ? await exportXlsx(exportCtx, picked, progress)
-                : (screenPdf ? await exportScreenPdf(exportCtx.name, buildScreenClones(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress));
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);

@@ -759,6 +759,11 @@ select { text-overflow: clip; }
     .boq-screenprint .boq-sec { break-inside: auto; }
     .boq-screenprint .boq-table-wrap, .boq-screenprint .boq-gantt { overflow: visible !important; max-height: none !important; }
 }
+/* وضع تصوير PDF: نخفي أدوات الشاشة مؤقتًا عشان الصورة تطلع زي الشاشة من غير أزرار */
+html.boq-pdfmode .boq-side, html.boq-pdfmode .boq-top, html.boq-pdfmode .boq-tools, html.boq-pdfmode .boq-itemtools,
+html.boq-pdfmode .boq-sorttog, html.boq-pdfmode .boq-divbar, html.boq-pdfmode .boq-dash-tools, html.boq-pdfmode .boq-dash-printpanel,
+html.boq-pdfmode button, html.boq-pdfmode select, html.boq-pdfmode input, html.boq-pdfmode .boq-muted { display: none !important; }
+html.boq-pdfmode .boq-table-wrap, html.boq-pdfmode .boq-itable, html.boq-pdfmode .boq-gantt { overflow: visible !important; max-height: none !important; }
 @media print {
     #root { display: none !important; }
     body { background: var(--ds-bg1) !important; }
