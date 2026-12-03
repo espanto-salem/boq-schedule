@@ -572,6 +572,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-est.is-file { background: #e3f1ec; color: #2f8a76; }
 .boq-modal-back { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: rgba(20,26,44,.55); backdrop-filter: blur(3px); }
 .boq-modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--ds-bg1); color: var(--ds-ink); border: 1px solid var(--ds-line); border-radius: var(--ds-r-xxl, 22px); padding: 20px 22px 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.6); }
+.boq-modal.is-wide { max-width: min(820px, 95vw); }
+.boq-modal.is-wide .boq-table-wrap { max-height: 260px; overflow: auto; }
+.boq-modal.is-wide .boq-table td, .boq-modal.is-wide .boq-table th { white-space: normal; }
 .boq-modal-head { display: flex; justify-content: space-between; align-items: center; }
 .boq-modal-head h2 { margin: 0; font-size: 21px; color: var(--ds-ink); }
 .boq-modal .boq-muted { color: var(--ds-ink-3); }

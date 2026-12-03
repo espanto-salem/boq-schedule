@@ -1606,7 +1606,7 @@ export function App() {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
         if (!file) return;
-        if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره أو الصق البنود في الخانة.'); return; }
+        if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره أو قسّمه على أكتر من ملف.'); return; }
         try {
             try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
             const sheets = await readXlsxSheets(await file.arrayBuffer());
@@ -1615,8 +1615,94 @@ export function App() {
             if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${x.count} بند)`).join('، ')}. `, file.name);
         } catch (error) {
-            setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو الصق البنود في الخانة.');
+            setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
         }
+    };
+
+    // تحديث المقايسة: نفس المشروع، مطابقة ذكية بالكود أو الاسم — البنود اللي ما اتغيرتش بتحافظ على
+    // علاقاتها ومددها وتقدمها وإعداداتها، والجديد بيتضاف، والمتغير بيتحدّث، والمشال بيتشال بعد تأكيد.
+    const normKey = (value: string) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const diffImport = (parsed: Item[]) => {
+        const byCode = new Map<string, Item>();
+        const byName = new Map<string, Item>();
+        project.items.forEach((item) => {
+            if (item.code) byCode.set(normKey(item.code), item);
+            byName.set(normKey(item.name), item);
+        });
+        const used = new Set<string>();
+        const added: Item[] = [];
+        const modified: { id: string; before: Item; after: Item }[] = [];
+        parsed.forEach((row) => {
+            const hit = (row.code ? byCode.get(normKey(row.code)) : undefined) || byName.get(normKey(row.name));
+            if (hit && !used.has(hit.id)) {
+                used.add(hit.id);
+                const qtyChanged = Math.abs((hit.qty || 0) - (row.qty || 0)) > 0.0001;
+                const unitChanged = (hit.unit || '') !== (row.unit || '');
+                const nameChanged = normKey(hit.name) !== normKey(row.name);
+                const rateChanged = row.rate != null && Math.abs((hit.rate || 0) - row.rate) > 0.0001;
+                if (qtyChanged || unitChanged || nameChanged || rateChanged) {
+                    modified.push({
+                        id: hit.id,
+                        before: hit,
+                        after: { ...hit, name: row.name || hit.name, unit: row.unit || hit.unit, qty: row.qty || hit.qty, rate: rateChanged ? row.rate : hit.rate, sec: row.sec || hit.sec, sub: row.sub || hit.sub },
+                    });
+                }
+                return;
+            }
+            added.push({ ...row, id: uid(), preds: [], stage: row.stage || 7, manual: 0, pin: 0, crew: row.crew || 1 });
+        });
+        const parsedNames = new Set(parsed.map((row) => normKey(row.name)));
+        const removed = project.items.filter((item) => !used.has(item.id) && !parsedNames.has(normKey(item.name)));
+        return { added, modified, removed };
+    };
+
+    const onUpdateFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره وجرّب تاني.'); return; }
+        try {
+            const sheets = await readXlsxSheets(await file.arrayBuffer());
+            const auto = autoImport(sheets);
+            if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
+            const parsed = parseBOQ(auto.lines.join('\n'));
+            if (!parsed.items.length) { setImportNote('الملف اتقرا بس مفيش سطر بند واضح (اسم + كمية + وحدة).'); return; }
+            const prepared = uniqueCodes(project.items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
+            const diff = diffImport(prepared);
+            if (!diff.added.length && !diff.modified.length && !diff.removed.length) {
+                setImportNote('مفيش أي فرق بين الملف ده والمقايسة الحالية — مفيش حاجة تتحدّث.');
+                return;
+            }
+            setMergePreview({ ...diff, fileName: file.name });
+            setImportNote('');
+        } catch (error) {
+            setImportNote('ما قدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.');
+        }
+    };
+
+    const applyMerge = () => {
+        if (!mergePreview) return;
+        const removedIds = new Set(mergePreview.removed.map((item) => item.id));
+        const changed = new Map(mergePreview.modified.map((row) => [row.id, row.after] as [string, Item]));
+        const nextItems = project.items
+            .filter((item) => !removedIds.has(item.id))
+            .map((item) => changed.get(item.id) || item)
+            .concat(mergePreview.added);
+        const next: Project = { ...project, whatIf: null, items: nextItems };
+        setMergeUndo(project);
+        projectRef.current = next;
+        update(next);
+        setLinkAudit(auditLinks(next));
+        setImportNote(`اتحدّثت المقايسة: اتضاف ${mergePreview.added.length} بند، واتغيّر ${mergePreview.modified.length}، واتشال ${mergePreview.removed.length}. البنود اللي ما اتغيرتش فضلت بعلاقاتها ومددها وتقدمها زي ما هي.`);
+        setMergePreview(null);
+    };
+
+    const undoMerge = () => {
+        if (!mergeUndo) return;
+        projectRef.current = mergeUndo;
+        update(mergeUndo);
+        setMergeUndo(null);
+        setImportNote('اتلغى تحديث المقايسة ورجعنا للنسخة اللي قبله.');
     };
 
     const sec = (name: string) => `boq-sec${page === name ? '' : ' is-off'}`;
@@ -1624,6 +1710,8 @@ export function App() {
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
+    const [mergePreview, setMergePreview] = useState<{ added: Item[]; modified: { id: string; before: Item; after: Item }[]; removed: Item[]; fileName: string } | null>(null);
+    const [mergeUndo, setMergeUndo] = useState<Project | null>(null);
     const [linkAudit, setLinkAudit] = useState<LinkIssue[] | null>(null);
     const [aiLinkBusy, setAiLinkBusy] = useState(false);
     const [aiLinkErr, setAiLinkErr] = useState('');
@@ -1754,7 +1842,7 @@ export function App() {
             <div className="boq-ob-side-mid">
                 <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
                 <ul>
-                    <li>استورد Excel أو الصق المقايسة مباشرة</li>
+                    <li>استورد Excel أو MS Project / Primavera</li>
                     <li>علاقات تلقائية ومسار حرج (CPM)</li>
                     <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
                 </ul>
@@ -1909,6 +1997,32 @@ export function App() {
                                 <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>استورد البنود دي</button>
                                 <button type="button" className="boq-btn" onClick={() => setImportReview(null)}>تراجع</button>
                             </div>
+                        </div>
+                    </div>, document.body)}
+                    {mergePreview && createPortal(<div className="boq-modal-back" onClick={() => setMergePreview(null)}>
+                        <div className="boq-modal is-wide" role="dialog" aria-label="معاينة تحديث المقايسة" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>تحديث المقايسة — معاينة قبل التطبيق</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMergePreview(null)}>×</button></div>
+                            <p className="boq-note">الملف: <b>{mergePreview.fileName}</b> — اتطابق مع {project.items.length} بند في المشروع الحالي.</p>
+                            <ul className="boq-issues">
+                                <li>بنود جديدة هتتضاف: <b>{mergePreview.added.length}</b></li>
+                                <li>بنود اتغيّرت (كمية / وحدة / سعر / اسم): <b>{mergePreview.modified.length}</b> — هيتحدّثوا وعلاقاتهم ومددهم وتقدمهم زي ما هي</li>
+                                <li>بنود اتشالت من الملف: <b>{mergePreview.removed.length}</b> — هيتشالوا من المشروع بعد التأكيد</li>
+                                <li>بنود زي ما هي: <b>{Math.max(0, project.items.length - mergePreview.modified.length - mergePreview.removed.length)}</b> — مش هيتلمسوا</li>
+                            </ul>
+                            {mergePreview.added.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>بنود جديدة</th><th>الوحدة</th><th>الكمية</th><th>السعر</th></tr></thead>
+                                <tbody>{mergePreview.added.slice(0, 12).map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.unit}</td><td>{row.qty}</td><td>{row.rate > 0 ? row.rate.toLocaleString('en-US') : '—'}</td></tr>)}</tbody></table>
+                                {mergePreview.added.length > 12 ? <Caption>معروض أول 12 من {mergePreview.added.length}.</Caption> : null}</div> : null}
+                            {mergePreview.modified.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>بند اتغيّر</th><th>قبل</th><th>بعد</th></tr></thead>
+                                <tbody>{mergePreview.modified.slice(0, 12).map((row) => <tr key={row.id}><td>{row.after.name}</td><td>{`${row.before.qty} ${row.before.unit}${row.before.rate ? ` · ${row.before.rate.toLocaleString('en-US')}` : ''}`}</td><td>{`${row.after.qty} ${row.after.unit}${row.after.rate ? ` · ${row.after.rate.toLocaleString('en-US')}` : ''}`}</td></tr>)}</tbody></table>
+                                {mergePreview.modified.length > 12 ? <Caption>معروض أول 12 من {mergePreview.modified.length}.</Caption> : null}</div> : null}
+                            {mergePreview.removed.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>بنود هتتشال</th><th>الوحدة</th><th>الكمية</th></tr></thead>
+                                <tbody>{mergePreview.removed.slice(0, 12).map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.unit}</td><td>{row.qty}</td></tr>)}</tbody></table>
+                                {mergePreview.removed.length > 12 ? <Caption>معروض أول 12 من {mergePreview.removed.length}.</Caption> : null}</div> : null}
+                            <div className="boq-modal-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={applyMerge}>طبّق التحديث</button>
+                                <button type="button" className="boq-btn" onClick={() => setMergePreview(null)}>إلغاء</button>
+                            </div>
+                            <Caption>بعد التطبيق هتلاقي زر «تراجع عن تحديث المقايسة» لو عايز ترجع زي الأول.</Caption>
                         </div>
                     </div>, document.body)}
                 </div>
@@ -2406,15 +2520,7 @@ export function App() {
 
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
-            <Paragraph>الصق المقايسة سطر لكل بند (اسم البند والكمية والوحدة)، ومتكتبش أي مدة. نموذج تلقائي مجاني بيقدّر الإنتاجية والمدة ويحدد العلاقات المنطقية، ولو ما ردّش التطبيق يكمّل بمكتبة الإنتاجية الاحتياطية.</Paragraph>
-            <label className="boq-field"><span>الصق بنود المقايسة هنا — سطر لكل بند (اسم البند والكمية والوحدة)</span><textarea
-                className="boq-paste"
-                value={importText}
-                onChange={(event) => setImportText(event.target.value)}
-                placeholder={'مثال:\nحفر وردم الأساسات\tم3\t850\nخرسانة عادية للقواعد\tم3\t45\nمباني الطوب\tم2\t1450\nدهانات\tم2\t2400'}
-                rows={5}
-            /></label>
-            {importText.trim() ? <p className="boq-caption" role="status">{importText.split('\n').filter((l) => l.trim()).length} سطر جاهز للاستيراد</p> : null}
+            <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / Primavera. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
             <div className="boq-tools">
                 <label className="boq-btn is-primary boq-upload">
                     ارفع ملف Excel (xlsx)
@@ -2424,7 +2530,10 @@ export function App() {
                     استورد من MS Project / Primavera
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
-                <button type="button" className="boq-btn" onClick={() => runImport()} disabled={!importText.trim()}>استورد المقايسة</button>
+                <label className="boq-btn is-primary boq-upload">
+                    تحديث المقايسة (ارفع الملف المعدّل)
+                    <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />
+                </label>
                 <select value="" onChange={(event) => addFromLibrary(event.target.value)} aria-label="أضف بند من المكتبة">
                     <option value="">أضف بند من مكتبة البنود…</option>
                     {TRADE_ORDER.map((trade) => <optgroup key={trade} label={TRADE_LABEL[trade]}>
@@ -2456,6 +2565,7 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
             {importNote ? <p className="boq-note">{importNote}</p> : null}
+            {mergeUndo ? <p className="boq-note"><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></p> : null}
             {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
@@ -2534,7 +2644,7 @@ export function App() {
                 />
                     </div> : null}
                 </React.Fragment>)}
-                {schedule.items.length === 0 && <p className="boq-muted">مفيش بنود. الصق مقايسة فوق أو ابدأ من مكتبة البنود.</p>}
+                {schedule.items.length === 0 && <p className="boq-muted">مفيش بنود. ارفع مقايسة من فوق أو ابدأ من مكتبة البنود.</p>}
             </div>
         </Group>
         </section>}
