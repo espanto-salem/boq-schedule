@@ -571,6 +571,16 @@ export function App() {
                 const clone = el.cloneNode(true) as HTMLElement;
                 clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
                 clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
+                // الجانت أعرض من صفحة A4: بنحسب تصغير يناسب عرض الورقة عشان ما يتقصّش أفقياً في الطباعة
+                const srcG = el.querySelector('.boq-gantt') as HTMLElement | null;
+                const clG = clone.querySelector('.boq-gantt') as HTMLElement | null;
+                if (srcG && clG) {
+                    const inner = srcG.querySelector('.boq-ginner') as HTMLElement | null;
+                    const nat = (inner && inner.scrollWidth) || srcG.scrollWidth || 0;
+                    const avail = 1060;
+                    const z = nat > avail ? Math.max(0.4, Math.floor((avail / nat) * 100) / 100) : 1;
+                    clG.style.setProperty('--boq-pz', String(z));
+                }
                 return clone;
             });
     };

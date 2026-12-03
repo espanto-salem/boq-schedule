@@ -755,7 +755,8 @@ select { text-overflow: clip; }
 .boq-screenprint .boq-gantt { max-height: none !important; }
 @media print {
     .boq-screenprint { width: auto; padding: 0; border-radius: 0; box-shadow: none; background: var(--ds-bg1) !important; }
-    .boq-screenprint .boq-gantt { zoom: .82; }
+    .boq-screenprint .boq-gantt { zoom: var(--boq-pz, .82); }
+    .boq-screenprint .boq-gscroll { max-height: none !important; height: auto !important; }
     .boq-screenprint .boq-sec { break-inside: auto; }
     .boq-screenprint .boq-table-wrap, .boq-screenprint .boq-gantt { overflow: visible !important; max-height: none !important; }
 }
