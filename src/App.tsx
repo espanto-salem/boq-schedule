@@ -339,6 +339,18 @@ function Editor(props: {
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة"  suggest={() => (() => { const r = props.planned; return r == null ? null : { value: Math.round(r), basis: `المخطط لحد تاريخ المتابعة حسب الجدول (${Math.round(r)}%). عدّلها بالفعلي من الموقع` }; })()}  max={100} />
         </div>
 
+        <div className="boq-field">
+            <span>اللاحقين (البنود اللي بتستنى البند ده) والتكلفة والموارد</span>
+            {(() => {
+                const succ = project.items.filter((other) => (other.preds || []).some((p) => p.id === item.id));
+                const cost = costOf(item);
+                return <>
+                    <p className="boq-note">{succ.length ? `اللاحقين (${succ.length}): ${succ.slice(0, 5).map((o) => o.name).join('، ')}${succ.length > 5 ? ' وغيرهم' : ''}.` : 'مفيش بنود بعد البند ده.'}</p>
+                    <p className="boq-note">التكلفة: {money(cost)} ج.م · العمالة: {workersOf(item)} عامل يوميًا · المعدات: {item.equip || 0} · السماحية الكلية: {item.tf} يوم · الحرة: {item.ff} يوم · الإنجاز: {item.progress || 0}%</p>
+                </>;
+            })()}
+        </div>
+
         {(() => {
             const pb = prodBounds(item.name, item.unit);
             if (!pb || item.prodOk || (item.prod >= pb[0] && item.prod <= pb[1])) return null;
