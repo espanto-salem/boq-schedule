@@ -2269,6 +2269,7 @@ export function App() {
         </Group>
         <Group label="مراجعة الافتراضات" heading>
             <Paragraph>كل بند وإنتاجيته جاية منين. غيّر الرقم هنا مباشرة وهيتحفظ في مكتبتك.</Paragraph>
+            <div className="boq-tools" style={{ marginBottom: 6 }}><button type="button" className="boq-btn is-quiet" aria-pressed={libExpand} onClick={() => setLibExpand(!libExpand)}>{libExpand ? 'اختصر الأسماء' : 'عرض الكل'}</button></div>
             <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
                 <tbody>{schedule.items.map((it) => {
