@@ -7,8 +7,15 @@ import { CROSS_RULES, type CrossRule } from './cross';
 import { CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, DEFAULT_CURING_DAYS } from './curing';
 import { PROD_RULES, type ProdRule } from './productivity';
 import { REF_DURATIONS, type RefDuration } from './refs';
+import { REL_RULES, REL_HEURISTICS, REL_TYPE_GUIDE, candidatesFor, defaultRelType, matchRelRules, type RelRule, type RelCandidate } from './relations';
+import { ACTIVITY_TEMPLATES, SEQ_RC_CAST_IN_PLACE, METHOD_NOTES, templateFor, seqStepFor, type ActivityTemplate, type SequenceTemplate } from './activityDict';
+import { VALIDATION_RULES, validateNetwork, validateSummary, type ValidationRule, type VIssue } from './validators';
 
 export { KB_VERSION, CHANGELOG };
+export { REL_RULES, REL_HEURISTICS, REL_TYPE_GUIDE, candidatesFor, defaultRelType, matchRelRules };
+export { ACTIVITY_TEMPLATES, SEQ_RC_CAST_IN_PLACE, METHOD_NOTES, templateFor, seqStepFor };
+export { VALIDATION_RULES, validateNetwork, validateSummary };
+export type { RelRule, RelCandidate, ActivityTemplate, SequenceTemplate, ValidationRule, VIssue };
 export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, DEFAULT_CURING_DAYS };
 export type { PrecedenceRule, StageRule, CrossRule, ProdRule, RefDuration, KBMeta };
 
@@ -24,6 +31,11 @@ export function allRules(): KBMeta[] {
         CUR_BACKFILL_LAG,
         ...PROD_RULES,
         ...REF_DURATIONS,
+        ...REL_RULES,
+        ...REL_HEURISTICS,
+        SEQ_RC_CAST_IN_PLACE,
+        ...METHOD_NOTES,
+        ...VALIDATION_RULES,
     ];
 }
 
