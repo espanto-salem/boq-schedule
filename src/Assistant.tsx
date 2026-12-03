@@ -245,7 +245,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
         }
     }
 
-    if (has(/اهلا|السلام|هاي|صباح|مساء|ازيك|عامل ايه/)) return `أهلاً بيك! أنا فاهم مشروع «${name}» كله: الجدول، المسار الحرج، التكلفة، الأسعار، الكميات، ونسب الإنجاز. اسأل زي ما بتحكي في الموقع: «أغلى بند؟»، «البنود اللي تشتغل في يناير؟»، «إيه اللي بيأخرنا؟»، «بند المحارة يبدأ امتى؟»، «لو العمالة قلت النص؟». ولو السؤال محتاج رأي أوسع، بشاور النموذج الذكي — بس الأرقام دايماً من حسابات مشروعك الحقيقية.`;
+    if (has(/اهلا|السلام|هاي|صباح|مساء|ازيك|عامل ايه/)) return `أهلاً بيك! أنا فاهم مشروع «${name}» كله: الجدول، المسار الحرج، التكلفة، الأسعار، الكميات، ونسب الإنجاز. اسأل زي ما بتحكي في الموقع: «أغلى بند؟»، «البنود اللي تشتغل في يناير؟»، «إيه اللي بيأخرنا؟»، «بند المحارة يبدأ امتى؟»، «لو العمالة قلت النص؟». ولو السؤال محتاج رأي أوسع، بستخدم خدمة تحليل إضافية — بس الأرقام دايماً من حسابات مشروعك الحقيقية.`;
 
     return null;
 }
@@ -424,7 +424,7 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
             {risks.map((r, i) => <div key={i} className={`boq-cmdop boq-risk-${r.level}`}>
                 <span><b className={`boq-risk-tag is-${r.level}`}>{RISK_LEVEL[r.level]}</b>{r.title}<br /><small>{r.detail}</small></span>
             </div>)}
-            {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
+            {busy ? <div className="boq-cmdop"><span>بسترتّب الأولويات…</span></div> : null}
             {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
             {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
@@ -727,7 +727,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
                 {issues.length ? <div className="boq-cmdop boq-ready-issues"><span><b className="boq-risk-tag is-mid">إنتاجيات غير واقعية ({issues.length})</b>
                     {issues.slice(0, 6).map((is) => <small key={is.item.id} style={{ display: 'block', marginTop: 4 }}>«{is.item.name}»: المدة {is.item.dur} يوم بفريق {is.item.crew || 1} = مفترض {is.implied.toFixed(1)} {is.item.unit}/يوم للفريق، والمعدل القياسي {is.bench} {is.item.unit}/يوم (النطاق المقبول حتى {(is.bench * 1.25).toFixed(1)}) — {is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}. الفرق الإضافية مش دايمًا الحل والمدة مش بتتغير لوحدها.</small>)}
                 </span></div> : null}
-                {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
+                {busy ? <div className="boq-cmdop"><span>بسترتّب الأولويات…</span></div> : null}
                 {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
                 {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص الجاهزية دلوقتي» تاني بعد دقيقة.</span></div> : null}
             </div>
@@ -832,7 +832,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
                 setMsgs((prev) => prev.concat([{ role: 'bot', text: local }]));
                 consume('ask');
             } else {
-                setMsgs((prev) => prev.concat([{ role: 'bot', text: 'بشاور النموذج الذكي… (الخدمة المجانية ممكن تاخد ثواني)' }]));
+                setMsgs((prev) => prev.concat([{ role: 'bot', text: 'بستخدم خدمة التحليل… (ممكن تاخد ثواني)' }]));
                 try {
                     const reply = await askAI(question, digest(project, schedule, an, name), msgs);
                     setMsgs((prev) => prev.slice(0, -1).concat([{ role: 'bot', text: reply }]));
@@ -856,7 +856,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
     }
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
-        <p className="boq-note">مساعد ذكي فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيشاور النموذج الذكي على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
+        <p className="boq-note">مساعد فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيستخدم خدمة تحليل على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">
             {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy || chatLocked} onClick={() => void send(chip)}>{chip}</button>)}
         </div>

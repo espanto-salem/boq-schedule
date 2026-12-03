@@ -1140,7 +1140,7 @@ export function App() {
             setAiLinkDone({ links: made, rejected, left });
         } catch (e) {
             void e;
-            setAiLinkErr('النموذج المجاني مشغول أو ما ردّش دلوقتي — حاول تاني بعد دقيقة، أو اربطهم يدوي من «وضع الربط».');
+            setAiLinkErr('خدمة التقدير مشغولة أو ما ردّشت دلوقتي — حاول تاني بعد دقيقة، أو اربطهم يدوي من «وضع الربط».');
         } finally {
             setAiLinkBusy(false);
         }
@@ -1420,7 +1420,7 @@ export function App() {
                 });
                 rows.sort((x, y) => Math.abs(y.d1 - y.d0) - Math.abs(x.d1 - x.d0));
                 const failed = result.failedItems
-                    ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
+                    ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) خدمة التقدير ما ردّشت عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
                     : '';
                 const summary = `النظام راجع ${result.okItems} بند من ${latest.items.length} بند (${targets.length} منهم كانوا محتاجين علاقات)، واقترح ${result.relations} علاقة، ودخل الجدول ${linksAdded} رابط جديد${linksRemoved ? ` بعد ما اتشال ${linksRemoved} رابط قديم` : ''}${linksRejected ? `، واتجاهل ${linksRejected} رابط مخالف لترتيب التنفيذ (بند لاحق قبل سابق أو ربط صحي بكهرباء)` : ''}.${failed}`;
                 const netLinks = linksAdded - linksRemoved;
@@ -1884,7 +1884,7 @@ export function App() {
             const result = await aiEstimatePrices(targets, (done, total, wait) => { setPriceProg({ done, total }); setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`); });
             const latest = projectRef.current;
             update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); return price ? { ...item, rate: saneRate(item.name, item.unit, price).value, rateSrc: 'ai' as const } : item; }) });
-            setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${result.ok} بند${result.failed ? ` (و${result.failed} بند ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من معرفة النموذج مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
+            setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${result.ok} بند${result.failed ? ` (و${result.failed} بند ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من تقدير السوق مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
         } catch (error) {
             setPriceNote('خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
         } finally {
@@ -2204,7 +2204,7 @@ export function App() {
             {aiLinkDone.links.length ? <>
                 <b>الروابط اللي اتعملت ({aiLinkDone.links.length}):</b>
                 <ul className="boq-issues">{aiLinkDone.links.map((l, i) => <li key={i}>{l}</li>)}</ul>
-            </> : <Paragraph>النموذج ما اقترحش روابط مقبولة للبنود المعلّقة — تقدر تربطها يدوي من «وضع الربط» في صفحة الجدول.</Paragraph>}
+            </> : <Paragraph>مفيش روابط مقبولة اتقترحت للبنود المعلّقة — تقدر تربطها يدوي من «وضع الربط» في صفحة الجدول.</Paragraph>}
             {aiLinkDone.rejected ? <Paragraph>اتجاهل {aiLinkDone.rejected} اقتراح مخالف لترتيب التنفيذ أو كان هيعمل حلقة مقفولة.</Paragraph> : null}
             <Paragraph>{aiLinkDone.left ? `فاضل ${aiLinkDone.left} نقطة في كارت المراجعة محتاجة عينك.` : 'كارت المراجعة بقى سليم، مفيش نقط فاضلة.'}</Paragraph>
             <button type="button" className="boq-btn is-quiet" onClick={() => setAiLinkDone(null)}>تمام</button>
@@ -2506,7 +2506,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
                 {rulesOpen && <Callout title="إزاي بيبني التطبيق الترتيب والعلاقات؟" tone="note">
                 الخطة الأولى بيبنيها النظام من نص كل بند ومعناه التنفيذي، وبتوصلك في معاينة تعتمدها أو تستغني عنها — مفيش خطة بتتطبّق من غير ضغطة منك.{' '}
-                تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو النموذج اقترحه.{' '}
+                تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو اتقترح تلقائيًا.{' '}
                 وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من وضع الربط.{' '}
                 لو خدمة التقدير التلقائي مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
                 <KbPanel />
@@ -2655,7 +2655,7 @@ export function App() {
                 <div className="boq-adv-h">قبل وبعد التقدير التلقائي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
                 {aiCmp.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
-                <Caption>{aiCmp.rows.length ? 'الأسباب: النموذج غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.' : 'مفيش بند اتغيرت مدته أو إنتاجيته — الفرق في المدة الكلية جاي من ترتيب العلاقات الجديدة بس. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.'}</Caption>
+                <Caption>{aiCmp.rows.length ? 'الأسباب: التقدير التلقائي غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.' : 'مفيش بند اتغيرت مدته أو إنتاجيته — الفرق في المدة الكلية جاي من ترتيب العلاقات الجديدة بس. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.'}</Caption>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn" onClick={() => { update(aiCmp.before); setAiCmp(null); setImportNote('رجعنا لتقدير القواعد الهندسية.'); }}>ارجع لتقدير القواعد</button>
                     <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل تلقائيًا</button>
@@ -2797,7 +2797,7 @@ export function App() {
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>تقدر تخلي النظام المجاني يقدّر أسعار سوق مصر بالجنيه. الأسعار بتتعلّم «تقديري» وتقدر تعدّلها.</small></div>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند تلقائيًا. الأسعار دي تقديرية من معرفة النموذج بالسوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
                 {priceProg ? <AiBar label="النظام بيقدّر الأسعار…" prog={priceProg} /> : null}
@@ -2818,7 +2818,7 @@ export function App() {
                     }}
                 />
                 <PriceDbPanel />
-                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: التقدير التلقائي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
+                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: التقدير التلقائي (تقدير السوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
                 {(() => {
                     const dbl = schedule.items.filter((c) => c.inclRebar && c.rate && kindOf(c.name) === 'concrete' && schedule.items.some((r) => kindOf(r.name) === 'rebar' && elementOf(r.name) === elementOf(c.name) && r.rate));
                     return dbl.length ? <p className="boq-note is-warn">احتمال حساب الحديد مرتين: سعر خرسانة ({dbl.map((c) => c.name).join('، ')}) متعلّم «شامل الحديد» وفي نفس الوقت بند حديد نفس العنصر ليه سعر. صفّر سعر الحديد أو شيل علامة «شامل».</p> : null;
@@ -3046,9 +3046,9 @@ export function App() {
                 </div>
             </div>
             <details className="boq-field">
-                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح Gemini المجاني (مش مطلوب — التطبيق شغال من غيره)</summary>
+                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح خدمة التقدير (اختياري — التطبيق شغال من غيره)</summary>
                 <div className="boq-tools" style={{ marginTop: 6 }}>
-                    <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح Gemini" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
+                    <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح خدمة التقدير" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
                     {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
                 </div>
                 <em className="boq-muted">المدقق والتوليد شغالين تلقائياً بخدمة مجانية من غير أي مفتاح. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
+import { scheduleQuality } from './quality';
 
 // داشبورد: كل الأرقام محسوبة من محرك الجدول والتكلفة الموجود — من غير أي نداء تلقائي.
 // قاعدة مهمة: أي حاجة «فعلية» مش مسجلة بتتعرض «غير مسجل» — مش صفر، ومش مستنتجة من تاريخ اليوم.
@@ -57,6 +58,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem }: 
     const actualNow = hasProgress ? Math.round(an.actualNow) : null;
     const lateDays = hasProgress && an.late > 0 ? Math.round(an.late) : hasProgress ? 0 : null;
     const end = schedule.cycle ? null : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
+    const quality = useMemo(() => scheduleQuality(schedule, project), [schedule, project]);
 
     const curve = useMemo(() => {
         const total = Math.max(1, schedule.total);
@@ -210,6 +212,14 @@ body { margin: 0; padding: 0; }
             {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? 'سجّل نسب الإنجاز من تاب المتابعة' : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain')}
             {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? 'بيحتاج تقدم مسجل' : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
         </div> : null}
+
+        <div className="boq-dash-card boq-quality">
+            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>الدرجة {quality.score}/100</span></div>
+            <p className="boq-dash-empty">{quality.summary}</p>
+            {quality.issues.length ? <ul className="boq-issues">
+                {quality.issues.map((entry) => <li key={entry.kind}><b>{entry.count}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
+            </ul> : null}
+        </div>
 
         <div className="boq-dash-row">
             {inc.curve ? <div className="boq-dash-card">
