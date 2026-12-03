@@ -1560,3 +1560,5 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
   .boq-lktable td { display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 4px 6px; }
   .boq-lktable td[data-l]::before { content: attr(data-l); color: var(--ds-ink-3); font-size: 12px; flex: 0 0 auto; }
 }
+
+.boq-deptag-more { background: #dfe4ec; color: var(--ds-ink-2); font-weight: 600; }
