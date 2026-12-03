@@ -4,7 +4,7 @@ import { aiAuditRelations, type AuditResult } from './ai';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
-const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', ai: 'ذكاء اصطناعي', user: 'المهندس' };
+const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', ai: 'تلقائي', user: 'المهندس' };
 const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
 const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
 
@@ -53,7 +53,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const acceptShown = () => {
         const targets = rows.filter((r) => statusOf(r) === 'proposed');
-        // اقتراحات مدقق الذكاء جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
+        // اقتراحات مدقق النظام جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
         const aiList = audit?.missing || [];
         const total = targets.length + aiList.length;
         if (!total) return;
@@ -69,7 +69,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 ...it,
                 preds: it.preds.some((p) => p.id === m.from)
                     ? it.preds.map((p) => (p.id === m.from ? { ...p, status: 'accepted' as const } : p))
-                    : it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'med' as const, status: 'accepted' as const }]),
+                    : it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'med' as const, status: 'accepted' as const }]),
             });
             entries.push({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد علاقة من اقتراح المدقق (جماعي)' });
         });
@@ -85,7 +85,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             const code = e instanceof Error ? e.message : '';
             setAuditErr(code === 'busy' ? 'الخدمة المجانية مضغوطة دلوقتي — استنى دقيقة وجرب تاني.'
                 : code === 'slow' ? 'الخدمة بطيئة مع حجم المشروع — جرب تاني، ولو تكرر قسّم المراجعة على مراحل.'
-                : 'مدقق الذكاء الاصطناعي مش متاح دلوقتي — جرب تاني بعد شوية.');
+                : 'مدقق النظام مش متاح دلوقتي — جرب تاني بعد شوية.');
         }
         setAuditBusy(false);
     };
@@ -93,7 +93,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const acceptMissing = (from: string, to: string, why: string) => {
         const items = project.items.map((it) => it.id !== to ? it : {
             ...it,
-            preds: it.preds.some((p) => p.id === from) ? it.preds.map((p) => (p.id === from ? { ...p, status: 'accepted' as const } : p)) : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${why}`, conf: 'med' as const, status: 'accepted' as const }]),
+            preds: it.preds.some((p) => p.id === from) ? it.preds.map((p) => (p.id === from ? { ...p, status: 'accepted' as const } : p)) : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'accepted' as const }]),
         });
         record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'accept', note: 'اعتماد علاقة من اقتراح المدقق' }, items);
         setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
@@ -101,7 +101,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const addMissing = (from: string, to: string, why: string) => {
         const items = project.items.map((it) => it.id !== to ? it : {
             ...it,
-            preds: it.preds.some((p) => p.id === from) ? it.preds : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${why}`, conf: 'med' as const, status: 'proposed' as const }]),
+            preds: it.preds.some((p) => p.id === from) ? it.preds : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'proposed' as const }]),
         });
         record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'modify', note: 'إضافة علاقة من اقتراح المدقق' }, items);
         setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
@@ -116,11 +116,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
-                <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق الذكاء'}</button>
+                <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
                 <button type="button" className="boq-btn is-primary" disabled={!proposedTotal} onClick={acceptShown}>اعتماد الكل ({proposedTotal})</button>
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
-            {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق الذكاء ({audit.model || 'AI'}): {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
+            {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق النظام: {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
             {audit && audit.missing.length > 0 && (
                 <div className="boq-depcard" style={{ display: 'block', marginBottom: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>علاقات المدقق بيقترح إضافتها</div>

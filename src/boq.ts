@@ -352,7 +352,7 @@ export function smartTargets(items: Item[], item: Item, cap = 3): Item[] {
     return pick(pool);
 }
 
-// يكمّل أي بند من غير سوابق (مثلاً بين دفعات الذكاء الاصطناعي) بربطه بالمرحلة السابقة
+// يكمّل أي بند من غير سوابق (مثلاً بين دفعات النظام) بربطه بالمرحلة السابقة
 export function linkOrphans(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
     return {

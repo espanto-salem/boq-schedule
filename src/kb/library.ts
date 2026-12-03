@@ -15,7 +15,7 @@ export const KB_CATEGORIES: KBCategory[] = [
     {
         id: 'activity-classification',
         name: 'تصنيف الأنشطة',
-        purpose: 'توحيد أسماء وتصنيف البنود عشان الذكاء الاصطناعي يفهم النشاط من غير ما يتلخبط في الأسماء.',
+        purpose: 'توحيد أسماء وتصنيف البنود عشان النظام يفهم النشاط من غير ما يتلخبط في الأسماء.',
         holds: 'UniFormat، MasterFormat، OmniClass، تصنيف WBS، مرادفات الأسماء العربية/الإنجليزية.',
     },
     {

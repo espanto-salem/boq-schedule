@@ -107,10 +107,10 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
                 const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
                 const idOf = (n: unknown) => { const at = Number(n) - 1; return Number.isInteger(at) && at >= 0 && at < near.length ? near[at].id : ''; };
                 sugg = { p: (Array.isArray(j.p) ? j.p : []).map(idOf).filter(Boolean), s: (Array.isArray(j.s) ? j.s : []).map(idOf).filter(Boolean) };
-                by = 'الذكاء الاصطناعي';
+                by = 'النظام';
             }
         } catch (e) { void e; }
-        if (!sugg || (!sugg.p.length && !sugg.s.length)) { sugg = ruleSuggest(); by = 'القواعد (الذكاء الاصطناعي مردّش)'; }
+        if (!sugg || (!sugg.p.length && !sugg.s.length)) { sugg = ruleSuggest(); by = 'القواعد (النظام مردّش)'; }
         // فلترة: من غير دورة ومن غير تعارض منطقي ومن غير تعارض مراحل
         const ctx = items.map((x) => x.name).join(' ');
         const okP = sugg.p.filter((id) => { const o = byId.get(id); return o && allowed(items, id, item.id) && !illogicalLink(o, me, ctx) && (stages.get(id) ?? 0) <= (stages.get(item.id) ?? 99); });
@@ -119,7 +119,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
         okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
         if (!n) {
-            // لو الذكاء الاصطناعي ما اقترحش حاجة صالحة: القواعد، وبعدها أقرب جار قبل وبعد في ترتيب المقايسة
+            // لو النظام ما اقترحش حاجة صالحة: القواعد، وبعدها أقرب جار قبل وبعد في ترتيب المقايسة
             const rs = ruleSuggest();
             let pp = rs.p; let ss = rs.s;
             if (!pp.length && !ss.length) {
@@ -170,7 +170,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
                 <button type="button" className="boq-btn" onClick={() => open('succ')}>ضيف لواحق</button>
             </div>
         </div>
-        <button type="button" className="boq-btn is-primary boq-lpai" disabled={aiBusy} onClick={aiLink}>{aiBusy ? 'بيفكر…' : 'اربطهم بالذكاء الاصطناعي'}</button>
+        <button type="button" className="boq-btn is-primary boq-lpai" disabled={aiBusy} onClick={aiLink}>{aiBusy ? 'بيفكر…' : 'اربطهم تلقائيًا'}</button>
         {aiNote && <p className="boq-export-msg is-ok" role="status">{aiNote}</p>}
         {msg && <p className="boq-export-msg is-ok" role="status">{msg}</p>}
         {picker && <div className="boq-modal-back" role="dialog" aria-modal="true" onClick={() => setPicker(null)}>

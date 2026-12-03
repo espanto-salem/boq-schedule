@@ -332,7 +332,7 @@ function Editor(props: {
             <PriceSuggest item={item} onApply={(rate, src) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
-            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : item.prodSrc === 'rules' ? 'قواعد هندسية (معدلات قياسية)' : 'تقدير (ذكاء اصطناعي أو قواعد هندسية)'}.</div>
+            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'مدخلة منك' : item.prodSrc === 'est' ? 'تقدير مبدئي (محتاج مراجعة)' : item.prodSrc === 'rules' ? 'قواعد هندسية (معدلات قياسية)' : 'تقدير (تلقائي أو قواعد هندسية)'}.</div>
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة"  suggest={() => (() => { const r = props.planned; return r == null ? null : { value: Math.round(r), basis: `المخطط لحد تاريخ المتابعة حسب الجدول (${Math.round(r)}%). عدّلها بالفعلي من الموقع` }; })()}  max={100} />
         </div>
 
@@ -378,7 +378,7 @@ function Editor(props: {
 
 interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role }
 
-// سجل تغييرات الذكاء الاصطناعي لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
+// سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
 const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
 const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
@@ -443,7 +443,7 @@ export function App() {
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
     const cancelAi = useRef(false);
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
-    // تقدير الذكاء الاصطناعي بيتعرض كمعاينة الأول، ومش بيتطبق غير لما المستخدم يوافق
+    // التقدير التلقائي بيتعرض كمعاينة الأول، ومش بيتطبق غير لما المستخدم يوافق
     const [aiPend, setAiPend] = useState<{ proj: Project; before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; changed: number; t0: number; t1: number; summary: string; links: number; durChanged: number; prodChanged: number; issues: LinkIssue[] } | null>(null);
     const [aiLogTick, setAiLogTick] = useState(0);
     const [holidayInput, setHolidayInput] = useState('');
@@ -1072,7 +1072,7 @@ export function App() {
         setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
-    // ربط تلقائي بالذكاء الاصطناعي للبنود المعلّقة في كارت المراجعة — بنفس تحقق الربط اليدوي (حلقات/ترتيب تنفيذ/صحي وكهرباء)
+    // ربط تلقائي تلقائيًا للبنود المعلّقة في كارت المراجعة — بنفس تحقق الربط اليدوي (حلقات/ترتيب تنفيذ/صحي وكهرباء)
     const runAutoLink = async () => {
         const cur = projectRef.current;
         const flagged = new Set((linkAudit || []).flatMap((issue) => issue.ids || []));
@@ -1095,7 +1095,7 @@ export function App() {
                     || guessStage(predIt.name, predIt.trade) > guessStage(curIt.name, curIt.trade)
                     || ((x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing'))(predIt.trade, curIt.trade);
                 if (bad) { rejected += 1; return; }
-                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: 'اقترحها الذكاء الاصطناعي واعتمدها المهندس من المعاينة', conf: 'med' as const, status: 'accepted' as const }]) } : x));
+                items = items.map((x) => (x.id === b ? { ...x, preds: x.preds.concat([{ id: a, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: 'اقترحها النظام واعتمدها المهندس من المعاينة', conf: 'med' as const, status: 'accepted' as const }]) } : x));
                 made.push(`${nameOf(a)} ← ${nameOf(b)}`);
             });
             let left = 0;
@@ -1187,13 +1187,13 @@ export function App() {
                 if ((target.preds || []).some((p) => p.id === m.from)) return;
                 items = items.map((it) => (it.id === m.to ? {
                     ...it,
-                    preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
+                    preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
                 } : it));
                 added.push(m);
             });
             if (added.length) {
                 const back = cur;
-                const entries = added.map((m) => ({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد تلقائي (مدقق الذكاء + مفيش تعارض مع القواعد)' }));
+                const entries = added.map((m) => ({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد تلقائي (مدقق النظام + مفيش تعارض مع القواعد)' }));
                 const next = { ...cur, items, feedback: (cur.feedback || []).concat(entries), auditStamp: auditFp };
                 projectRef.current = next;
                 update(next);
@@ -1288,14 +1288,14 @@ export function App() {
         const current = projectRef.current;
         const allT = current.items.filter((item) => !ids || ids.includes(item.id));
         const targets = allT.filter((item) => !item.prodSrc);
-        if (!targets.length) { setImportNote(`${prefix}كل البنود إنتاجيتها من مكتبتك فمحتاجناش الذكاء الاصطناعي. راجعها في صفحة «الإنتاجية».`); return; }
+        if (!targets.length) { setImportNote(`${prefix}كل البنود إنتاجيتها من مكتبتك فمحتاجناش النظام. راجعها في صفحة «الإنتاجية».`); return; }
         setAiBusy(true); cancelAi.current = false; setAiProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
         const beforeAi = JSON.parse(JSON.stringify(current)) as Project;
-        setImportNote(`${prefix}بيسأل نموذج الذكاء الاصطناعي المجاني عن العلاقات، والمدد من القواعد الهندسية… (ممكن ياخد لحد دقيقة)`);
+        setImportNote(`${prefix}بيسأل النظام عن العلاقات، والمدد من القواعد الهندسية… (ممكن ياخد لحد دقيقة)`);
         try {
             const sigOf = (list: Item[]) => JSON.stringify(list.map((t) => [t.id, t.qty, t.unit, t.prod, t.crew, t.manual, (t.preds || []).map((p) => p.id + p.type + p.lag).sort().join(',')]));
             const sigAtAsk = sigOf(targets);
-            // نفس المقايسة = نفس نتيجة الذكاء الاصطناعي: بنحفظ علاقاته على بصمة البنود ونعيد استخدامها
+            // نفس المقايسة = نفس نتيجة النظام: بنحفظ علاقاته على بصمة البنود ونعيد استخدامها
             const fpText = JSON.stringify(current.items.map((t) => [t.name, t.qty, t.unit, targets.some((x) => x.id === t.id)]));
             let fpHash = 5381; for (let i = 0; i < fpText.length; i += 1) fpHash = ((fpHash * 33) ^ fpText.charCodeAt(i)) >>> 0;
             const fpKey = `boq-ai-links:v2:${fpHash}:${targets.length}`;
@@ -1307,13 +1307,13 @@ export function App() {
                 relations: cachedLinks.length, model: 'cache', okItems: targets.length, failedItems: 0, chunks: 0, failedChunks: 0,
             } as Awaited<ReturnType<typeof aiEstimateAll>>) : await aiEstimateAll(targets, (done, total, waitSeconds) => {
                 setAiProg({ done, total });
-                setImportNote(`${prefix}الذكاء الاصطناعي بيقدّر على دفعات: ${done} من ${total}${waitSeconds ? ` (الخدمة المجانية بتسمح برد كل 45 ثانية، الدفعة الجاية بعد ${waitSeconds} ث)` : '…'}`);
+                setImportNote(`${prefix}النظام بيقدّر على دفعات: ${done} من ${total}${waitSeconds ? ` (الخدمة المجانية بتسمح برد كل 45 ثانية، الدفعة الجاية بعد ${waitSeconds} ث)` : '…'}`);
             }, () => cancelAi.current);
             const latest = projectRef.current;
-            // لو المستخدم عدّل البنود (أو اختار «قدّر بالقواعد») والذكاء الاصطناعي شغال، متطبّقش النتيجة على تعديلاته
+            // لو المستخدم عدّل البنود (أو اختار «قدّر بالقواعد») والنظام شغال، متطبّقش النتيجة على تعديلاته
             const currentTargets = latest.items.filter((item) => targets.some((t) => t.id === item.id));
             if (currentTargets.length !== targets.length || sigOf(currentTargets) !== sigAtAsk) {
-                setImportNote(`${prefix}الذكاء الاصطناعي خلّص، بس البنود اتعدلت وهو بيشتغل فما طبّقناش نتيجته عشان متبوظش شغلك. لو عايز تقديره اضغط «قدّر بالذكاء الاصطناعي» تاني.`);
+                setImportNote(`${prefix}النظام خلّص، بس البنود اتعدلت وهو بيشتغل فما طبّقناش نتيجته عشان متبوظش شغلك. لو عايز تقديره اضغط «قدّر تلقائيًا» تاني.`);
                 return;
             }
             const byId = new Map(result.items.map((item) => [item.id, item]));
@@ -1372,19 +1372,19 @@ export function App() {
                 const failed = result.failedItems
                     ? ` ${result.failedItems} بند (${result.failedChunks} دفعة) النموذج ما ردّش عليهم فاتحسبوا بمكتبة الإنتاجية الاحتياطية.`
                     : '';
-                const summary = `الذكاء الاصطناعي راجع ${result.okItems} بند من ${latest.items.length} بند (${targets.length} منهم كانوا محتاجين علاقات)، واقترح ${result.relations} علاقة، ودخل الجدول ${linksAdded} رابط جديد${linksRemoved ? ` بعد ما اتشال ${linksRemoved} رابط قديم` : ''}${linksRejected ? `، واتجاهل ${linksRejected} رابط مخالف لترتيب التنفيذ (بند لاحق قبل سابق أو ربط صحي بكهرباء)` : ''}.${failed}`;
+                const summary = `النظام راجع ${result.okItems} بند من ${latest.items.length} بند (${targets.length} منهم كانوا محتاجين علاقات)، واقترح ${result.relations} علاقة، ودخل الجدول ${linksAdded} رابط جديد${linksRemoved ? ` بعد ما اتشال ${linksRemoved} رابط قديم` : ''}${linksRejected ? `، واتجاهل ${linksRejected} رابط مخالف لترتيب التنفيذ (بند لاحق قبل سابق أو ربط صحي بكهرباء)` : ''}.${failed}`;
                 const netLinks = linksAdded - linksRemoved;
                 const netTxt = netLinks < 0 ? `-${Math.abs(netLinks)}` : `+${netLinks}`;
                 const changeTxt = [durChanged ? `${durChanged} بند اتغيرت مدته` : '', prodChanged ? `${prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' و') || 'من غير أي تغيير في مدة أو إنتاجية أي بند';
                 setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged, issues: auditLinks(finalProj) });
                 setAiDoneNote('تقدير الخطة جاهز للمعاينة.');
                 window.clearTimeout(aiDoneTimer.current); aiDoneTimer.current = window.setTimeout(() => setAiDoneNote(''), 9000);
-                setImportNote(`${prefix}تقدير الذكاء الاصطناعي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
+                setImportNote(`${prefix}التقدير التلقائي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
         } catch (error) {
-            if (cancelAi.current) { setImportNote(`${prefix}اتلغى تقدير الذكاء الاصطناعي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
-            setImportNote(`${prefix}النموذج المجاني ما ردّش دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر بالذكاء الاصطناعي» تاني.`);
+            if (cancelAi.current) { setImportNote(`${prefix}اتلغى التقدير التلقائي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
+            setImportNote(`${prefix}خدمة التقدير التلقائي ما ردّشت دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر تلقائيًا» تاني.`);
         } finally {
             setAiProg(null);
             setAiBusy(false);
@@ -1401,7 +1401,7 @@ export function App() {
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
         setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste });
     };
-    // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← الذكاء يقدّر المعدل ويدققه،
+    // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
     interface ProdProposal { name: string; unit: string; prod: number; crew: number; why: string }
     const [prodProps, setProdProps] = useState<ProdProposal[]>([]);
@@ -1422,13 +1422,13 @@ export function App() {
                 if (!(it.prod > 0) || it.prod < base * 0.05 || it.prod > base * 20) return;
                 if (!(it.crew >= 1 && it.crew <= 6)) return;
                 seen.add(key);
-                out.push({ name: it.name, unit: it.unit, prod: it.prod, crew: it.crew, why: 'تقدير الذكاء لمعدل السوق المصري — البند ده مالوش معدل مسجل في المكتبة' });
+                out.push({ name: it.name, unit: it.unit, prod: it.prod, crew: it.crew, why: 'تقدير النظام لمعدل السوق المصري — البند ده مالوش معدل مسجل في المكتبة' });
             });
             if (out.length) setProdProps(out);
         } catch (e) { void e; }
     };
     const adoptProdProp = (pr: ProdProposal) => {
-        const entry: ProdEntry = { id: `u${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, name: pr.name, unit: pr.unit, prod: pr.prod, crew: pr.crew, note: 'اقتراح الذكاء — اعتماد الأدمن', origin: 'user' };
+        const entry: ProdEntry = { id: `u${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, name: pr.name, unit: pr.unit, prod: pr.prod, crew: pr.crew, note: 'اقتراح النظام — اعتماد الأدمن', origin: 'user' };
         saveLib(prodLibRef.current.filter((e) => !(libKey(e.name) === libKey(pr.name) && e.unit === pr.unit)).concat([entry]));
         setProdProps((cur) => cur.filter((x) => x !== pr));
     };
@@ -1484,7 +1484,7 @@ export function App() {
         setLinkAudit(auditLinks(next)); setRelReview(true);
         void autoAuditImported(next);
         void proposeProdRates(parsedItems);
-        // الخطة الأولى بالذكاء الاصطناعي: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
+        // الخطة الأولى تلقائيًا: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
         if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsedItems.filter((item) => item.rate && item.rate > 0).length;
@@ -1502,7 +1502,7 @@ export function App() {
             const parts = Array.from(m.entries()).map(([key, v]) => `${key} ${v.n}${v.sum > 0 ? ` بـ ${money(v.sum)}` : ''}`);
             return ` الملف اتقسم على ${m.size} أقسام زي ما هو: ${parts.join(' · ')}.`;
         })();
-        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر بالذكاء الاصطناعي».${rated < parsedItems.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة بالذكاء الاصطناعي» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
+        setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${addedCount} بند` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${rated} بند واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر تلقائيًا».${rated < parsedItems.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة تلقائيًا» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${dbSeed.total} بند) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
     };
 
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1730,14 +1730,14 @@ export function App() {
         if (!targets.length) return;
         setPriceBusy(true);
         setPriceProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
-        setPriceNote('بيسأل الذكاء الاصطناعي المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
+        setPriceNote('بيسأل النظام المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
         try {
             const result = await aiEstimatePrices(targets, (done, total, wait) => { setPriceProg({ done, total }); setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`); });
             const latest = projectRef.current;
             update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); return price ? { ...item, rate: saneRate(item.name, item.unit, price).value, rateSrc: 'ai' as const } : item; }) });
             setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${result.ok} بند${result.failed ? ` (و${result.failed} بند ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من معرفة النموذج مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
         } catch (error) {
-            setPriceNote('النموذج المجاني ما ردّش دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
+            setPriceNote('خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
         } finally {
             setPriceBusy(false);
             setPriceProg(null);
@@ -1969,7 +1969,7 @@ export function App() {
             الأسعار اتنقلت من الملف زي ما هي من غير أي تقدير.{' '}
             {importGaps.noRate.length ? <>من غير سعر ({importGaps.noRate.length}): {importGaps.noRate.slice(0, 5).map(clipName).join('، ')}{importGaps.noRate.length > 5 ? ' وغيرهم' : ''}.{' '}</> : null}
             {importGaps.noQty.length ? <>من غير كمية ({importGaps.noQty.length}): {importGaps.noQty.slice(0, 5).map(clipName).join('، ')}{importGaps.noQty.length > 5 ? ' وغيرهم' : ''}.{' '}</> : null}
-            تقدر تكمّل البيانات دي بنفسك من صفحة البنود أو التكلفة، ولو حابب تقدير بالذكاء الاصطناعي هتلاقي زر «قدّر الأسعار الناقصة» في صفحة التكلفة — مفيش تقدير بيحصل من نفسه.{' '}
+            تقدر تكمّل البيانات دي بنفسك من صفحة البنود أو التكلفة، ولو حابب تقدير تلقائيًا هتلاقي زر «قدّر الأسعار الناقصة» في صفحة التكلفة — مفيش تقدير بيحصل من نفسه.{' '}
             <button type="button" className="boq-btn is-quiet" onClick={() => setImportGaps(null)}>فهمت</button>
         </Callout>}
 
@@ -1979,7 +1979,7 @@ export function App() {
             const orph = orphanReport(project);
             const warn = linkAudit ? linkAudit.filter((i) => i.kind === 'cycle' || i.kind === 'reversed').length : 0;
             return <Callout title="فحص العلاقات بعد الاستيراد" tone={warn ? 'warning' : 'note'}>
-                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} بذكاء اصطناعي، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. بنود معزولة من غير سابق ولا لاحق: {orph.noSucc.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
+                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. بنود معزولة من غير سابق ولا لاحق: {orph.noSucc.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
                 <div className="boq-audit-act">
                     <button type="button" className="boq-btn is-primary" onClick={() => { setLkOpen(true); setPage('schedule'); window.setTimeout(() => document.getElementById('boq-relmgr')?.scrollIntoView({ block: 'start' }), 150); }}>راجع كل العلاقات</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setRelReview(false)}>تمام</button>
@@ -1988,7 +1988,7 @@ export function App() {
         })()}
 
         {prodProps.length > 0 && cUser && cUser.uid === ADMIN_UID && <Callout title={`معدلات إنتاجية جديدة مقترحة (${prodProps.length})`} tone="info">
-            البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. الذكاء قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
+            البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. النظام قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
             <ul className="boq-issues">{prodProps.map((pr, i) => (
                 <li key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ flex: 1, minWidth: 200 }}>«{pr.name.length > 70 ? pr.name.slice(0, 70) + '…' : pr.name}» — {pr.prod} {pr.unit}/يوم × {pr.crew} {pr.crew === 1 ? 'فريق' : 'فرق'}</span>
@@ -2006,10 +2006,10 @@ export function App() {
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. التطبيق مش بيغيّر حاجة من نفسه غير القواعد المؤكدة — راجع وعدّل من «وضع الربط» في صفحة الجدول:
             <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
             <div className="boq-audit-act">
-                <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'الذكاء الاصطناعي بيربط…' : 'اربطهم تلقائي بالذكاء الاصطناعي'}</button>
+                <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائي تلقائيًا'}</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
             </div>
-            {aiLinkBusy ? <AiBar label="الذكاء الاصطناعي بيربط البنود المعلّقة…" prog={null} /> : null}
+            {aiLinkBusy ? <AiBar label="النظام بيربط البنود المعلّقة…" prog={null} /> : null}
             {aiLinkErr ? <p className="boq-note">{aiLinkErr}</p> : null}
         </Callout>}
 
@@ -2199,25 +2199,25 @@ export function App() {
                 const ids = Array.from(hit).filter((id) => editedIds.indexOf(id) === -1);
                 if (ids.length) setAffected(ids); else setRelNote('تم التعديل — مفيش بند تاني اتأثر، والجدول اتحدث.');
             };
-            // مسار الذكاء الاصطناعي: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
+            // مسار النظام: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
             const relAi = async (ids: string[]) => {
                 setRelAiBusy(true); setRelNote('');
                 try {
                     const audit = await aiAuditRelations({ items: project.items });
                     const targets = audit.missing.filter((m) => ids.indexOf(m.to) !== -1);
-                    if (!targets.length) setRelNote('الذكاء الاصطناعي مش لاقي روابط ناقصة للبنود دي — الأفضل تربطهم يدوي.');
+                    if (!targets.length) setRelNote('النظام مش لاقي روابط ناقصة للبنود دي — الأفضل تربطهم يدوي.');
                     else {
                         const next = project.items.map((it) => {
                             const mine = targets.filter((m) => m.to === it.id && !it.preds.some((p) => p.id === m.from));
                             if (!mine.length) return it;
-                            return { ...it, preds: it.preds.concat(mine.map((m) => ({ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'med' as const, status: 'proposed' as const }))) };
+                            return { ...it, preds: it.preds.concat(mine.map((m) => ({ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'med' as const, status: 'proposed' as const }))) };
                         });
                         applyItems(next);
                         setRelNote(`${targets.length} اقتراح علاقة جاهز في «مراجعة العلاقات» تحت — راجعهم واعتمد أو ارفض.`);
                     }
                 } catch (e) {
                     const code = e instanceof Error ? e.message : '';
-                    setRelNote(code === 'busy' ? 'خدمة الذكاء مضغوطة دلوقتي — استنى دقيقة وجرب تاني، أو اربط يدوي.' : 'الذكاء الاصطناعي مش متاح دلوقتي — اربط يدوي أضمن.');
+                    setRelNote(code === 'busy' ? 'خدمة التقدير مضغوطة دلوقتي — استنى دقيقة وجرب تاني، أو اربط يدوي.' : 'النظام مش متاح دلوقتي — اربط يدوي أضمن.');
                 }
                 setRelAiBusy(false);
                 setAffected(null);
@@ -2238,7 +2238,7 @@ export function App() {
             return <>
         <Group label="مدير العلاقات" heading>
             <details className="boq-details" id="boq-relmgr" open={!!sel.length || !!lkFilter || lkOpen} onToggle={(e) => setLkOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
-            <Paragraph>كل العلاقات في مكان واحد. اعرض بالبنود (البند + سوابقه + لواحقه + زرار تعديل بوب-أب للبند ده بس)، أو اعرض بالعلاقات (سطر لكل علاقة). أي تعديل بيقولك على طول مين البنود التانية اللي اتأثرت ويسألك تربطهم بالذكاء الاصطناعي ولا يدوي.</Paragraph>
+            <Paragraph>كل العلاقات في مكان واحد. اعرض بالبنود (البند + سوابقه + لواحقه + زرار تعديل بوب-أب للبند ده بس)، أو اعرض بالعلاقات (سطر لكل علاقة). أي تعديل بيقولك على طول مين البنود التانية اللي اتأثرت ويسألك تربطهم تلقائيًا ولا يدوي.</Paragraph>
             <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
             <div className="boq-tools" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
                 <select className="boq-input" style={{ width: 'auto' }} value={typeof lkSortRaw === 'string' ? lkSortRaw : 'seq'} onChange={(e) => setLkSort(e.target.value)} aria-label="ترتيب العلاقات في مدير العلاقات" title="ترتيب صفوف العلاقات">
@@ -2278,7 +2278,7 @@ export function App() {
                         <td data-l="السابق"><span className="boq-lkname" title={nm(r.from)}>{nm(r.from)}</span></td><td data-l="اللاحق"><span className="boq-lkname" title={nm(r.to)}>{nm(r.to)}</span></td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'ذكاء اصطناعي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'تلقائي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}
@@ -2301,10 +2301,10 @@ export function App() {
         {affected ? <div className="boq-modal-back" onClick={() => setAffected(null)}>
             <div className="boq-modal" role="dialog" aria-label="بنود اتأثرت" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تعديلك أثّر على {affected.length} بند</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAffected(null)}>×</button></div>
-                <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم بالذكاء الاصطناعي ولا يدوي؟</p>
+                <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم تلقائيًا ولا يدوي؟</p>
                 <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => void relAi(affected)}>{relAiBusy ? 'بيسأل الذكاء…' : 'اربطهم بالذكاء الاصطناعي'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => void relAi(affected)}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
                     <button type="button" className="boq-btn" onClick={() => { const ids = affected; setAffected(null); setRelEdit({ ids, at: 0, detect: false }); }}>أربطهم يدوي</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setAffected(null)}>سيبهم زي ما هما</button>
                 </div>
@@ -2319,10 +2319,10 @@ export function App() {
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
                 {rulesOpen && <Callout title="إزاي بيبني التطبيق الترتيب والعلاقات؟" tone="note">
-                الخطة الأولى بيبنيها الذكاء الاصطناعي من نص كل بند ومعناه التنفيذي، وبتوصلك في معاينة تعتمدها أو تستغني عنها — مفيش خطة بتتطبّق من غير ضغطة منك.{' '}
+                الخطة الأولى بيبنيها النظام من نص كل بند ومعناه التنفيذي، وبتوصلك في معاينة تعتمدها أو تستغني عنها — مفيش خطة بتتطبّق من غير ضغطة منك.{' '}
                 تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو النموذج اقترحه.{' '}
                 وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من وضع الربط.{' '}
-                لو خدمة الذكاء الاصطناعي المجانية مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
+                لو خدمة التقدير التلقائي مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
                 <KbPanel />
             </Callout>}
             </section>
@@ -2332,7 +2332,7 @@ export function App() {
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
         <Group label="مكتبة الإنتاجية بتاعتك" heading>
             <Caption>تحت مكتبتك الشخصية فيه قاعدة عامة ثابتة لكل مستخدمي التطبيق (105 بند من ملف محطة الفردوس بإنتاجيتها وأسعارها) — أي بند عندك في مكتبتك بيكسب عليها، وأي بند مش عندك بيتقدّر منها تلقائي.</Caption>
-            <Paragraph>المكتبة دي بتاعتك. أي بند اسمه بيطابق اسم في المكتبة (ونفس الوحدة) بياخد إنتاجيتها وطقمها الأول، قبل الذكاء الاصطناعي وقبل القواعد الجاهزة. وأي تعديل بتعمله على الإنتاجية أو الأطقم في أي بند بيتحفظ هنا لوحده.</Paragraph>
+            <Paragraph>المكتبة دي بتاعتك. أي بند اسمه بيطابق اسم في المكتبة (ونفس الوحدة) بياخد إنتاجيتها وطقمها الأول، قبل النظام وقبل القواعد الجاهزة. وأي تعديل بتعمله على الإنتاجية أو الأطقم في أي بند بيتحفظ هنا لوحده.</Paragraph>
             <div className="boq-lib-add">
                 <input className="boq-input" placeholder="اسم البند (مثال: مباني طوب)" value={newEntry.name} onChange={(e) => setNewEntry({ ...newEntry, name: e.target.value })} />
                 <select value={newEntry.unit} onChange={(e) => setNewEntry({ ...newEntry, unit: e.target.value })}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
@@ -2406,7 +2406,7 @@ export function App() {
 
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
-            <Paragraph>الصق المقايسة سطر لكل بند (اسم البند والكمية والوحدة)، ومتكتبش أي مدة. نموذج ذكاء اصطناعي مجاني بيقدّر الإنتاجية والمدة ويحدد العلاقات المنطقية، ولو ما ردّش التطبيق يكمّل بمكتبة الإنتاجية الاحتياطية.</Paragraph>
+            <Paragraph>الصق المقايسة سطر لكل بند (اسم البند والكمية والوحدة)، ومتكتبش أي مدة. نموذج تلقائي مجاني بيقدّر الإنتاجية والمدة ويحدد العلاقات المنطقية، ولو ما ردّش التطبيق يكمّل بمكتبة الإنتاجية الاحتياطية.</Paragraph>
             <label className="boq-field"><span>الصق بنود المقايسة هنا — سطر لكل بند (اسم البند والكمية والوحدة)</span><textarea
                 className="boq-paste"
                 value={importText}
@@ -2443,7 +2443,7 @@ export function App() {
                         setOpenId(item.id);
                     }}
                 >بند فاضي</button>
-                <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر بالذكاء الاصطناعي'}</button>
+                <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); if (!aiBusy && sug.items.some((it) => !it.prodSrc)) void runAi(null, 'بعد اقتراح العلاقات: '); }}>اقترح العلاقات بس</button>
             </div>
@@ -2456,31 +2456,31 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
             {importNote ? <p className="boq-note">{importNote}</p> : null}
-            {aiBusy && aiProg ? <AiBar label="الذكاء الاصطناعي بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
+            {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
-                <div className="boq-adv-h">تقدير الذكاء الاصطناعي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${aiPend.durChanged} بند اتغيرت مدته` : '', aiPend.prodChanged ? `${aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'من غير تغيير في مدة أو إنتاجية أي بند'}</div>
+                <div className="boq-adv-h">التقدير التلقائي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${aiPend.durChanged} بند اتغيرت مدته` : '', aiPend.prodChanged ? `${aiPend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'من غير تغيير في مدة أو إنتاجية أي بند'}</div>
                 {aiPend.issues.length ? <div className="boq-adv-audit"><b>المراجعة التلقائية على الخطة دي رصدت {aiPend.issues.length} نقطة تستاهل عينك:</b><ul className="boq-issues">{aiPend.issues.slice(0, 10).map((issue, i) => <li key={i}>{issue.text}</li>)}</ul></div> : <Caption>المراجعة التلقائية على الخطة دي: سليمة، مفيش نقاط محتاجة مراجعة.</Caption>}
                 {aiPend.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); appendAiLog(libRef.current.current, `طبّق تقدير الذكاء الاصطناعي: المدة ${pend.t0} ← ${pend.t1} يوم عمل · ${pend.links} علاقة جديدة${pend.durChanged ? ` · ${pend.durChanged} بند اتغيرت مدته` : ''}${pend.prodChanged ? ` · ${pend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''}`); setAiLogTick((t) => t + 1); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق تقدير الذكاء الاصطناعي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق تقدير الذكاء الاصطناعي</button>
-                    <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن تقدير الذكاء الاصطناعي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); appendAiLog(libRef.current.current, `طبّق التقدير التلقائي: المدة ${pend.t0} ← ${pend.t1} يوم عمل · ${pend.links} علاقة جديدة${pend.durChanged ? ` · ${pend.durChanged} بند اتغيرت مدته` : ''}${pend.prodChanged ? ` · ${pend.prodChanged} بند اتغيرت إنتاجيته أو أطقمه` : ''}`); setAiLogTick((t) => t + 1); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق التقدير التلقائي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق التقدير التلقائي</button>
+                    <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن التقدير التلقائي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
                 </div>
             </div> : null}
             {aiCmp ? <div className="boq-adv-impact is-bad">
-                <div className="boq-adv-h">قبل وبعد تقدير الذكاء الاصطناعي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
+                <div className="boq-adv-h">قبل وبعد التقدير التلقائي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
                 {aiCmp.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiCmp.rows.length ? 'الأسباب: النموذج غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.' : 'مفيش بند اتغيرت مدته أو إنتاجيته — الفرق في المدة الكلية جاي من ترتيب العلاقات الجديدة بس. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.'}</Caption>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn" onClick={() => { update(aiCmp.before); setAiCmp(null); setImportNote('رجعنا لتقدير القواعد الهندسية.'); }}>ارجع لتقدير القواعد</button>
-                    <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل بالذكاء الاصطناعي</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل تلقائيًا</button>
                 </div>
             </div> : null}
-            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود فوراً، وبيستبدل أي روابط عملتها بإيدك، وبعدها الذكاء الاصطناعي بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
-            {(() => { void aiLogTick; const log = readAiLog(current.id); return log.length ? <details className="boq-details"><summary>سجل تغييرات الذكاء الاصطناعي على المشروع ده ({log.length})</summary><ul className="boq-issues">{log.map((e, i) => <li key={i}><b>{fmtLogAt(e.at)}</b> — {e.text}</li>)}</ul></details> : null; })()}
+            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود فوراً، وبيستبدل أي روابط عملتها بإيدك، وبعدها النظام بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
+            {(() => { void aiLogTick; const log = readAiLog(current.id); return log.length ? <details className="boq-details"><summary>سجل تغييرات النظام على المشروع ده ({log.length})</summary><ul className="boq-issues">{log.map((e, i) => <li key={i}><b>{fmtLogAt(e.at)}</b> — {e.text}</li>)}</ul></details> : null; })()}
 
             <div className="boq-itemtools">
                 <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />
@@ -2613,12 +2613,12 @@ export function App() {
         <Group label="التكلفة والتدفق النقدي" heading>
             <Paragraph>اكتب سعر الوحدة لكل بند (بالجنيه) والتكلفة بتتحسب = الكمية × السعر، وتتوزع على أيام تنفيذ البند لحد ما يطلع صرف كل شهر. الأسعار التجريبية في المشروع النموذجي للتجربة بس. لو المقايسة المرفوعة فيها عمود سعر الوحدة بيتاخد تلقائياً.</Paragraph>
             <div className="boq-pricebox">
-                <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>تقدر تخلي الذكاء الاصطناعي المجاني يقدّر أسعار سوق مصر بالجنيه. الأسعار بتتعلّم «تقديري» وتقدر تعدّلها.</small></div>
+                <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>تقدر تخلي النظام المجاني يقدّر أسعار سوق مصر بالجنيه. الأسعار بتتعلّم «تقديري» وتقدر تعدّلها.</small></div>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند بالذكاء الاصطناعي. الأسعار دي تقديرية من معرفة النموذج بالسوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة بالذكاء الاصطناعي'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند تلقائيًا. الأسعار دي تقديرية من معرفة النموذج بالسوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
-                {priceProg ? <AiBar label="الذكاء الاصطناعي بيقدّر الأسعار…" prog={priceProg} /> : null}
+                {priceProg ? <AiBar label="النظام بيقدّر الأسعار…" prog={priceProg} /> : null}
                 {priceNote ? <p className="boq-note">{priceNote}</p> : null}
                 <BulkPricing
                     items={project.items}
@@ -2636,7 +2636,7 @@ export function App() {
                     }}
                 />
                 <PriceDbPanel />
-                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: تقدير الذكاء الاصطناعي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
+                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: التقدير التلقائي (معرفة النموذج بالسوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
                 {(() => {
                     const dbl = schedule.items.filter((c) => c.inclRebar && c.rate && kindOf(c.name) === 'concrete' && schedule.items.some((r) => kindOf(r.name) === 'rebar' && elementOf(r.name) === elementOf(c.name) && r.rate));
                     return dbl.length ? <p className="boq-note is-warn">احتمال حساب الحديد مرتين: سعر خرسانة ({dbl.map((c) => c.name).join('، ')}) متعلّم «شامل الحديد» وفي نفس الوقت بند حديد نفس العنصر ليه سعر. صفّر سعر الحديد أو شيل علامة «شامل».</p> : null;

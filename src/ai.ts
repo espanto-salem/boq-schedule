@@ -165,7 +165,7 @@ async function estimateChunk(items: Item[]): Promise<AiResult> {
         const list2 = preds.get(rel.to) || [];
         if (list2.some((pred) => pred.id === rel.from)) return;
         const trial = new Map(preds);
-        trial.set(rel.to, list2.concat([{ id: rel.from, type, lag, src: 'ai' as const, reason: 'اقترحها الذكاء الاصطناعي من وصف البنود', conf: 'med' as const, status: 'proposed' as const }]));
+        trial.set(rel.to, list2.concat([{ id: rel.from, type, lag, src: 'ai' as const, reason: 'اقترحها النظام من وصف البنود', conf: 'med' as const, status: 'proposed' as const }]));
         if (hasCycle(Array.from(ids), trial)) return;
         preds.set(rel.to, trial.get(rel.to) as Pred[]);
         relations += 1;
@@ -333,7 +333,7 @@ export async function aiEstimatePrices(items: Item[], onProgress: (done: number,
 }
 
 
-// ---- بدائل الجدول بالذكاء الاصطناعي (نفس النموذج ونفس المسار) ----
+// ---- بدائل الجدول تلقائيًا (نفس النموذج ونفس المسار) ----
 export interface AiAlts {
     fast: [number, number][];      // [رقم البند في القائمة, الأطقم الجديدة]
     balanced: [number, number][];
@@ -376,7 +376,7 @@ async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; 
 export interface AuditFlag { from: string; to: string; why: string }
 export interface AuditResult { flags: AuditFlag[]; missing: AuditFlag[]; model: string }
 
-// مدقق منطق الجدول بالذكاء الاصطناعي (م3): يراجع العلاقات المولدة ويبلّغ عن المشكوك فيه والناقص — اقتراحاته للمراجعة فقط ومبتتطبقش لوحدها
+// مدقق منطق الجدول تلقائيًا (م3): يراجع العلاقات المولدة ويبلّغ عن المشكوك فيه والناقص — اقتراحاته للمراجعة فقط ومبتتطبقش لوحدها
 export async function aiAuditRelations(project: { items: Item[] }): Promise<AuditResult> {
     const items = project.items;
     const num = new Map(items.map((it, i) => [it.id, i + 1]));

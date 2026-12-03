@@ -24,7 +24,7 @@ const statusOf = (item: Computed, c: Ctx) => {
     if (planned - actual > 5) return `متأخر ${Math.round(planned - actual)}%`;
     return actual - planned > 5 ? 'قدّام' : 'ماشي';
 };
-const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (ذكاء اصطناعي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 
 function fit(pdf: Pdf, text: string, w: number): string {
     let t = `${text}`;
@@ -180,7 +180,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             ['مدة المشروع', `${schedule.total} يوم عمل`, true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
             ['ذروة العمالة', `${an.peakWorkers} عامل`], ['إجمالي التكلفة', an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'], [`المخطط لحد ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
         ], TOP);
-        if (hasEst) { note('بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
+        if (hasEst) { note('بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
         font(true, 11); T(pdf, 'أهم بنود المسار الحرج', W - MX, y + 6);
         table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 44 }, { h: 'المدة', w: 8, al: 'center' }, { h: 'البداية', w: 14, al: 'center' }, { h: 'النهاية', w: 14, al: 'center' }], crit.slice(0, 8).map((it) => [it.code, it.name, it.dur, sOf(it), eOf(it)]), y + 9);
     }
@@ -378,7 +378,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             progress('بيكتب الأسعار…'); newPage(`الأسعار وتكلفة البنود (${i + 1}/${parts.length})`);
             const yEnd = table([{ h: 'الرمز', w: 7 }, { h: 'البند', w: 34 }, { h: 'الوحدة', w: 7 }, { h: 'الكمية', w: 9, al: 'center' }, { h: 'سعر الوحدة (ج.م)', w: 13, al: 'center' }, { h: 'الإجمالي (ج.م)', w: 13, al: 'center' }, { h: 'مصدر السعر', w: 16 }],
                 part.map((it) => [it.code, it.name, it.unit, it.qty, it.rate ? money(it.rate) : '-', it.rate ? money(costOf(it)) : '-', srcLabel(it)]), TOP, undefined, (k) => part[k].rateSrc === 'ai');
-            if (i === parts.length - 1) { font(true, 11); T(pdf, `إجمالي التكلفة: ${money(an.totalCost)} ج.م`, W - MX, yEnd + 8); if (hasEst) note('الصفوف الصفراء أسعار تقديرية بالذكاء الاصطناعي لسوق مصر وتحتاج مراجعة.', yEnd + 14, RED); }
+            if (i === parts.length - 1) { font(true, 11); T(pdf, `إجمالي التكلفة: ${money(an.totalCost)} ج.م`, W - MX, yEnd + 8); if (hasEst) note('الصفوف الصفراء أسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعة.', yEnd + 14, RED); }
         });
     }
     if (sections.includes('cashflow')) {

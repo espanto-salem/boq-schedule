@@ -25,7 +25,7 @@ function boost(project: Project, factor: number, minDur: number, passes: number)
     return { project: cur, changed };
 }
 
-// أطقم الذكاء الاصطناعي: زيادة فقط، على بنود المسار الحرج غير اليدوية، بحد أدنى للمدة وأقصى 6 أطقم
+// أطقم النظام: زيادة فقط، على بنود المسار الحرج غير اليدوية، بحد أدنى للمدة وأقصى 6 أطقم
 function crewMoves(project: Project, moves: [number, number][], critList: Item[], minDur: number): { project: Project; changed: Set<string> } {
     const byId = new Map(moves.map(([idx, crew]) => [critList[idx - 1] ? critList[idx - 1].id : '', crew] as [string, number]));
     const changed = new Set<string>();
@@ -40,7 +40,7 @@ function crewMoves(project: Project, moves: [number, number][], critList: Item[]
     return { project: { ...project, items }, changed };
 }
 
-// فواصل الذكاء الاصطناعي: أيام فاصلة على روابط FS بين فئات مختلفة، بحد أقصى 5 أيام للرابط
+// فواصل النظام: أيام فاصلة على روابط FS بين فئات مختلفة، بحد أقصى 5 أيام للرابط
 function lagMoves(project: Project, moves: [number, number][], critList: Item[]): { project: Project; changed: Set<string> } {
     const byIdAll = new Map(project.items.map((x) => [x.id, x] as [string, Item]));
     const lagById = new Map(moves.map(([idx, days]) => [critList[idx - 1] ? critList[idx - 1].id : '', Math.min(3, Math.max(1, days))] as [string, number]));
@@ -96,10 +96,10 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const baseSch = useMemo(() => compute(ref), [ref]);
     const baseCost = useMemo(() => ref.items.reduce((s, it) => s + costOf(it), 0), [ref]);
 
-    // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام الذكاء الاصطناعي
+    // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام النظام
     const critList = useMemo(() => (baseSch.cycle ? [] : baseSch.items.filter((x) => x.critical && !(x.manual > 0)).map((x) => ref.items.find((t) => t.id === x.id)).filter(Boolean) as Item[]), [baseSch, ref]);
 
-    // بدائل الذكاء الاصطناعي: بتتسأل مرة واحدة لكل حالة جدول (بصمة)، ومتخزنة محليًا لنفس البصمة
+    // بدائل النظام: بتتسأل مرة واحدة لكل حالة جدول (بصمة)، ومتخزنة محليًا لنفس البصمة
     const [ai, setAi] = useState<{ state: 'idle' | 'loading' | 'done' | 'failed'; model: string; alts: AiAlts | null }>({ state: 'idle', model: '', alts: null });
     const [retry, setRetry] = useState(0);
     const fpRef = useRef('');
@@ -138,7 +138,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
             mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
         ];
-        // بدائل الذكاء الاصطناعي: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
+        // بدائل النظام: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
         if (ai.state === 'done' && ai.alts) {
             const aiOptions = [
                 mk('fast', 'الأسرع', fastestPlan(ref), 'بينهي المشروع أبكر ما يمكن: النظام زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),

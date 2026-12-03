@@ -28,7 +28,7 @@ const statusOf = (item: Computed, an: Analysis) => {
     if (planned - actual > 5) return `متأخر ${Math.round(planned - actual)}%`;
     return actual - planned > 5 ? 'قدّام' : 'ماشي';
 };
-const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (ذكاء اصطناعي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 // تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
 const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;
 const dmyISO = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : s; };
@@ -158,7 +158,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         ];
         rows.forEach((row, i) => { ws.getRow(3 + i).values = row; ws.getCell(3 + i, 1).font = { bold: true, name: 'Arial' }; ws.getCell(3 + i, 2).alignment = { horizontal: 'right' }; });
         body(ws, 3, 2 + rows.length);
-        if (hasEstimates(c)) { ws.getCell(4 + rows.length, 1).value = 'تنبيه: بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر وتحتاج مراجعتك.'; ws.getCell(4 + rows.length, 1).font = { color: { argb: 'FFD62839' }, name: 'Arial', bold: true }; }
+        if (hasEstimates(c)) { ws.getCell(4 + rows.length, 1).value = 'تنبيه: بعض الأسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعتك.'; ws.getCell(4 + rows.length, 1).font = { color: { argb: 'FFD62839' }, name: 'Arial', bold: true }; }
     }
 
     if (has('table')) {
@@ -260,7 +260,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         for (let r = 2; r <= last + 1; r += 1) { ws.getCell(r, 4).numFmt = '#,##0.##'; ws.getCell(r, 5).numFmt = '#,##0.00'; ws.getCell(r, 6).numFmt = '#,##0'; }
         ws.getRow(last + 1).font = { bold: true, name: 'Arial' };
         items.forEach((item, i) => { if (item.rateSrc === 'ai') ws.getCell(i + 2, 5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3C4' } }; });
-        if (hasEstimates(c)) ws.getCell(last + 3, 2).value = 'الخانات الصفراء أسعار تقديرية بالذكاء الاصطناعي لسوق مصر، راجعها قبل الاعتماد.';
+        if (hasEstimates(c)) ws.getCell(last + 3, 2).value = 'الخانات الصفراء أسعار تقديرية تلقائيًا لسوق مصر، راجعها قبل الاعتماد.';
     }
 
     if (has('cashflow')) {
@@ -351,7 +351,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
                     <Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} />
                 </div>
-                {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية بالذكاء الاصطناعي لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
+                {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
                 <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
             </>,
@@ -404,7 +404,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
             body: <>
                 <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة (ج.م)', 'الإجمالي (ج.م)', 'مصدر السعر']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.rate ? money(item.rate) : '—', item.rate ? money(costOf(item)) : '—', srcLabel(item)])} cls={(k) => (part[k].rateSrc === 'ai' ? 'is-est' : '')} />
                 {i === all.length - 1 && <div className="boq-ptotal">إجمالي التكلفة: {money(an.totalCost)} ج.م</div>}
-                {i === all.length - 1 && hasEstimates(c) && <div className="boq-pwarn">الصفوف الصفراء أسعار تقديرية بالذكاء الاصطناعي لسوق مصر وتحتاج مراجعة.</div>}
+                {i === all.length - 1 && hasEstimates(c) && <div className="boq-pwarn">الصفوف الصفراء أسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعة.</div>}
             </>,
         }));
     }

@@ -159,7 +159,7 @@ export function ItemPick({ items, value, onChange, label, placeholder }: {
     </div>;
 }
 
-/** شريط تقدم أنيق لأي شغل ذكاء اصطناعي: الكلمة جنبها بار لطيف، ولو مفيش دفعات بيتحرك جيئة وذهاب. */
+/** شريط تقدم أنيق لأي شغل تلقائي: الكلمة جنبها بار لطيف، ولو مفيش دفعات بيتحرك جيئة وذهاب. */
 export function AiBar({ label, prog, onCancel }: { label: string; prog: { done: number; total: number } | null; onCancel?: () => void }) {
     const pct = prog && prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
     return <div className="boq-aibar" role="status">

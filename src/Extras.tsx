@@ -187,7 +187,7 @@ export interface SugV { value: number; basis: string; conf?: string; range?: str
 export function SugBtn({ get, apply, pop }: { get: () => SugV | null; apply: (v: number) => void; pop?: boolean }) {
     const [sg, setSg] = useState<SugV | null | 'none'>(null);
     return <span className={pop ? 'boq-sugwrap is-pop' : 'boq-sugwrap'}>
-        <button type="button" className="boq-ai" aria-label="اقتراح AI" onClick={(e) => { e.preventDefault(); setSg(sg ? null : (get() || 'none')); }}>AI</button>
+        <button type="button" className="boq-ai" aria-label="اقتراح تلقائي" onClick={(e) => { e.preventDefault(); setSg(sg ? null : (get() || 'none')); }}>AI</button>
         {sg ? <span className="boq-sug" role="status">{sg === 'none' ? 'مفيش أساس كافي لاقتراح قيمة هنا.' : <>المقترح: <b>{sg.value}</b>. الأساس: {sg.basis}.{sg.range ? ` النطاق المقبول: ${sg.range}.` : ''}{sg.conf ? ` الثقة: ${sg.conf}.` : ''} <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); apply(sg.value); setSg(null); }}>طبّق</button> <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); setSg(null); }}>تجاهل</button></>}</span> : null}
     </span>;
 }

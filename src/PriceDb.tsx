@@ -69,7 +69,7 @@ export function mergeIntoDb(db: DbEntry[], items: { name: string; unit: string; 
     return { list, added, updated };
 }
 
-/** ٣ مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / الذكاء الاصطناعي (تقدير). */
+/** ٣ مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / النظام (تقدير). */
 export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: number, src: 'file' | 'db' | 'ai') => void }) {
     const [ai, setAi] = useState<number | null | 'busy' | 'fail'>(null);
     const db = allDb(loadDb());
@@ -100,7 +100,7 @@ export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: nu
         {row('قاعدة بيانات الأسعار', hit ? `أقرب بند: ${hit.entry.name.slice(0, 50)} (تطابق ${Math.round(hit.score * 100)}%)` : db.length ? 'مفيش بند قريب كفاية في القاعدة' : 'القاعدة فاضية لسه', hit ? hit.entry.rate : null, 'db')}
         <div className="boq-pscard is-ai">
             <div className="boq-psinfo">
-                <b className="boq-psname">الذكاء الاصطناعي</b>
+                <b className="boq-psname">النظام</b>
                 <small className="boq-psnote">تقدير تقريبي، مش سعر مؤكد</small>
             </div>
             <div className="boq-psact">
@@ -203,15 +203,15 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
     };
     const fromAi = async () => {
         setPlan(null);
-        setBusy('بيسأل الذكاء الاصطناعي المجاني عن أسعار السوق المصري… الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة.');
+        setBusy('بيسأل النظام المجاني عن أسعار السوق المصري… الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة.');
         setProg({ done: 0, total: Math.max(1, Math.ceil(items.length / 25)) });
         try {
             const run = await aiEstimatePrices(items, (d, t, w) => { setProg({ done: d, total: t }); setBusy(`بيقدّر الأسعار: ${d} من ${t}${w ? ` (الدفعة الجاية بعد ${w} ث)` : '…'}`); });
             const rates = new Map<string, number>();
             items.forEach((it) => { const v = run.prices.get(it.id); if (v && v > 0) rates.set(it.id, saneRate(it.name, it.unit, v).value); });
             setBusy(rates.size ? '' : 'الخدمة المجانية ما ردّتش. جرب تاني بعد شوية أو استخدم مصدر تاني.');
-            if (rates.size) setDone('خلصت بنجاح ✓ تقدير الذكاء الاصطناعي جاهز للمعاينة.');
-            setPlan(rates.size ? { rates, label: 'تقدير الذكاء الاصطناعي' } : null);
+            if (rates.size) setDone('خلصت بنجاح ✓ التقدير التلقائي جاهز للمعاينة.');
+            setPlan(rates.size ? { rates, label: 'التقدير التلقائي' } : null);
         } catch (e) { void e; setBusy('حصلت مشكلة في الاتصال بالخدمة المجانية. جرب تاني.'); }
         finally { setProg(null); }
     };
@@ -220,11 +220,11 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
         <div className="boq-tools">
             <button type="button" className="boq-btn" onClick={fromDb}>من قاعدة بيانات الأسعار</button>
             <button type="button" className="boq-btn" onClick={fromFile}>من الملف المرفوع</button>
-            <button type="button" className="boq-btn" onClick={() => void fromAi()}>تقدير الذكاء الاصطناعي</button>
+            <button type="button" className="boq-btn" onClick={() => void fromAi()}>التقدير التلقائي</button>
             <button type="button" className="boq-btn is-quiet" onClick={seedFromProject}>املأ القاعدة من أسعار المشروع ده</button>
             {canUndo ? <button type="button" className="boq-btn is-quiet" onClick={() => { onUndo(); setPlan(null); setDone('تم التراجع: الأسعار رجعت زي ما كانت.'); }}>تراجع عن آخر تسعير جماعي</button> : null}
         </div>
-        {prog ? <AiBar label="الذكاء الاصطناعي بيقدّر الأسعار…" prog={prog} /> : null}
+        {prog ? <AiBar label="النظام بيقدّر الأسعار…" prog={prog} /> : null}
         {busy ? <p className="boq-note">{busy}</p> : null}
         {plan ? <div className="boq-bulkprev">
             <div className="boq-bulkrow"><span>المصدر</span><b>{plan.label}</b></div>
@@ -233,7 +233,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
             <div className="boq-bulkrow"><span>الإجمالي بعد التسعير</span><b>{money(totalNow + delta)} ج.م</b></div>
             <div className="boq-bulkrow"><span>الفرق</span><b className={delta < 0 ? 'is-down' : 'is-up'}>{delta > 0 ? '+' : ''}{money(delta)} ج.م</b></div>
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-primary" disabled={!changed} onClick={() => { const m = new Map<string, { rate: number; src: 'db' | 'file' | 'ai' }>(); const src: 'db' | 'file' | 'ai' = plan!.label === 'تقدير الذكاء الاصطناعي' ? 'ai' : plan!.label === 'أسعار الملف المرفوع' ? 'file' : 'db'; items.forEach((it) => { const r = plan!.rates.get(it.id); if (r && r > 0) m.set(it.id, { rate: r, src }); }); onApply(m); setDone(`اتسعرت ${changed} بند من ${plan!.label}. الإجمالي بقى ${money(totalNow + delta)} ج.م.`); setPlan(null); }}>طبّق على {changed} بند</button>
+                <button type="button" className="boq-btn is-primary" disabled={!changed} onClick={() => { const m = new Map<string, { rate: number; src: 'db' | 'file' | 'ai' }>(); const src: 'db' | 'file' | 'ai' = plan!.label === 'التقدير التلقائي' ? 'ai' : plan!.label === 'أسعار الملف المرفوع' ? 'file' : 'db'; items.forEach((it) => { const r = plan!.rates.get(it.id); if (r && r > 0) m.set(it.id, { rate: r, src }); }); onApply(m); setDone(`اتسعرت ${changed} بند من ${plan!.label}. الإجمالي بقى ${money(totalNow + delta)} ج.م.`); setPlan(null); }}>طبّق على {changed} بند</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => setPlan(null)}>إلغاء</button>
             </div>
         </div> : null}

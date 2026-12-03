@@ -425,11 +425,11 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
                 <span><b className={`boq-risk-tag is-${r.level}`}>{RISK_LEVEL[r.level]}</b>{r.title}<br /><small>{r.detail}</small></span>
             </div>)}
             {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
-            {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
+            {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
             {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص المخاطر دلوقتي» تاني بعد دقيقة.</span></div> : null}
         </div> : null}
         {risks ? <ResultActions
-            text={(risks.length ? risks.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}\n${r.detail}`).join('\n\n') : 'الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها.') + (aiText ? `\n\nخلاصة الذكاء الاصطناعي:\n${aiText}` : '')}
+            text={(risks.length ? risks.map((r, i) => `${i + 1}) [${RISK_LEVEL[r.level]}] ${r.title}\n${r.detail}`).join('\n\n') : 'الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها.') + (aiText ? `\n\nخلاصة النظام:\n${aiText}` : '')}
             pdfTitle="رادار المخاطر المصري"
             project={name}
             filename="رادار-المخاطر.pdf"
@@ -593,7 +593,7 @@ function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Pro
 
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">عدّل الجدول بأمر نصي</h2>
-        <p className="boq-note">اكتب التعديل زي ما بتحكي: «اربط العزل بعد المحارة»، «افصل الدهانات عن الأرضيات»، «خلي مدة بند السقف 12 يوم»، «خلي فرق الحفر 3». الذكاء الاصطناعي يقترح، وأنت تعتمد كل تعديل قبل ما يتنفذ — مفيش تعديل بيتعمل من غير اعتمادك.</p>
+        <p className="boq-note">اكتب التعديل زي ما بتحكي: «اربط العزل بعد المحارة»، «افصل الدهانات عن الأرضيات»، «خلي مدة بند السقف 12 يوم»، «خلي فرق الحفر 3». النظام يقترح، وأنت تعتمد كل تعديل قبل ما يتنفذ — مفيش تعديل بيتعمل من غير اعتمادك.</p>
         {locked ? <UpgradeCard feature="cmd" /> : <div className="boq-chat-in">
             <input type="text" value={cmd} placeholder="اكتب أمر التعديل…" aria-label="أمر تعديل الجدول" disabled={busy} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void parse(); }} />
             <button type="button" className="boq-btn is-primary" disabled={busy || !cmd.trim()} onClick={() => void parse()}>{busy ? 'بيترجم…' : 'ترجم الأمر'}</button>
@@ -687,7 +687,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
             lines.push('', `إنتاجيات غير واقعية (${issues.length}):`);
             issues.forEach((is) => lines.push(`- «${is.item.name}»: المدة ${is.item.dur} يوم بفريق ${is.item.crew || 1} = مفترض ${is.implied.toFixed(1)} ${is.item.unit}/يوم للفريق، والمعدل القياسي ${is.bench} (النطاق المقبول حتى ${(is.bench * 1.25).toFixed(1)}) — ${is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}`));
         }
-        if (aiText) lines.push('', `خلاصة الذكاء الاصطناعي:\n${aiText}`);
+        if (aiText) lines.push('', `خلاصة النظام:\n${aiText}`);
         return lines.join('\n');
     };
 
@@ -728,7 +728,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
                     {issues.slice(0, 6).map((is) => <small key={is.item.id} style={{ display: 'block', marginTop: 4 }}>«{is.item.name}»: المدة {is.item.dur} يوم بفريق {is.item.crew || 1} = مفترض {is.implied.toFixed(1)} {is.item.unit}/يوم للفريق، والمعدل القياسي {is.bench} {is.item.unit}/يوم (النطاق المقبول حتى {(is.bench * 1.25).toFixed(1)}) — {is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}. الفرق الإضافية مش دايمًا الحل والمدة مش بتتغير لوحدها.</small>)}
                 </span></div> : null}
                 {busy ? <div className="boq-cmdop"><span>النموذج الذكي بيرتب الأولويات…</span></div> : null}
-                {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة الذكاء الاصطناعي</b>{aiText}</span></div> : null}
+                {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}
                 {aiErr ? <div className="boq-cmdop"><span><b className="boq-risk-tag is-note">ملحوظة</b>التلخيص الذكي مش متاح دلوقتي لضغط على الخدمة المجانية — النتايج فوق محسوبة محليًا وكاملة. جرّب «افحص الجاهزية دلوقتي» تاني بعد دقيقة.</span></div> : null}
             </div>
             <ResultActions
@@ -790,7 +790,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
 
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">تقرير الاستشاري بضغطة</h2>
-        <p className="boq-note">من بيانات المتابعة الحقيقية (نسب الإنجاز، التأخيرات، أعمال الأسبوع الجاي) الذكاء الاصطناعي بيكتب التقرير الأسبوعي الرسمي — عدّله براحتك، وبعدين انسخه أو افتحه في واتساب جاهز للإرسال.</p>
+        <p className="boq-note">من بيانات المتابعة الحقيقية (نسب الإنجاز، التأخيرات، أعمال الأسبوع الجاي) النظام بيكتب التقرير الأسبوعي الرسمي — عدّله براحتك، وبعدين انسخه أو افتحه في واتساب جاهز للإرسال.</p>
         {locked ? <UpgradeCard feature="report" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>}
         {err ? <p className="boq-cmderr">{err}</p> : null}
         {draft ? <>

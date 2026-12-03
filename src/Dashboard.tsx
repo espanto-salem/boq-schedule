@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 
-// داشبورد: كل الأرقام محسوبة من محرك الجدول والتكلفة الموجود — من غير أي نداء ذكاء اصطناعي.
+// داشبورد: كل الأرقام محسوبة من محرك الجدول والتكلفة الموجود — من غير أي نداء تلقائي.
 // قاعدة مهمة: أي حاجة «فعلية» مش مسجلة بتتعرض «غير مسجل» — مش صفر، ومش مستنتجة من تاريخ اليوم.
 // التقسيمة بتاعة الأعمال جاية من أقسام المقايسة نفسها (sec/sub) — مفيش أي تجميع من عندنا.
 
