@@ -327,7 +327,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         prev.set(start, -1);
         let queue: number[] = [start];
         let guard = 0;
-        while (queue.length && !prev.has(goal) && guard < 30000) {
+        while (queue.length && !prev.has(goal) && guard < 300000) {
             const next: number[] = [];
             for (const cur of queue) {
                 guard += 1;
@@ -414,6 +414,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 const sc = crossCount(pts2) * 100 + d;
                 if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
             }
+        }
+        // لو مفيش عمود واحد نضيف على طول المسافة، السهم ينزل درجة درجة (مسار متعدد الطوابق) بدل ما يعدي على شريط
+        if (bestScore > 0) {
+            const stair = staircase(l);
+            if (stair && stair.length > 2 && crossCount(stair) * 100 < bestScore) bestPts = stair;
         }
         l.pts = bestPts;
     });
