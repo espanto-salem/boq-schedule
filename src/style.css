@@ -1477,9 +1477,9 @@ body { background: var(--ds-page); }
 .boq-input::placeholder, .boq-field input::placeholder, .boq-paste::placeholder { color: var(--ds-ink-3); }
 
 /* ---- أسهم علاقات التبعية: لون من الثيم وسمك ثابت مهما اتغير مقياس الجانت ---- */
-:root { --ds-link: rgba(31,42,68,.5); --ds-link-head: rgba(31,42,68,.68); }
-html[data-boq-theme="dark"], html[data-boq-theme="onyx"], html[data-boq-theme="eng"] { --ds-link: rgba(233,238,247,.42); --ds-link-head: rgba(233,238,247,.62); }
-html[data-boq-theme="blue"], html[data-boq-theme="earth"] { --ds-link: rgba(255,255,255,.4); --ds-link-head: rgba(255,255,255,.62); }
+:root { --ds-link: #344054; --ds-link-head: #344054; --ds-link-hot: #c0281c; }
+html[data-boq-theme="dark"], html[data-boq-theme="onyx"], html[data-boq-theme="eng"] { --ds-link: #c7d0dd; --ds-link-head: #dbe3ee; --ds-link-hot: #ff8a80; }
+html[data-boq-theme="blue"], html[data-boq-theme="earth"] { --ds-link: rgba(255,255,255,.82); --ds-link-head: rgba(255,255,255,.92); --ds-link-hot: #ffb4a8; }
 .boq-links { pointer-events: none; }
 
 /* ---- حالات التفعيل على الثيمات الداكنة: كانت أبيض على أبيض (الليبل يختفي) ---- */

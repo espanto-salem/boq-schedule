@@ -509,7 +509,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                             const w = Math.max(1, trackPx);
                             const x1 = (link.x1 / 100) * w; const x2 = (link.x2 / 100) * w; const mid = (link.mid / 100) * w;
                             const y1 = link.y1 * rowPx; const y2 = link.y2 * rowPx;
-                            const stroke = link.hot ? 'rgba(255,110,110,0.95)' : 'var(--ds-link)';
+                            const stroke = link.hot ? 'var(--ds-link-hot)' : 'var(--ds-link)';
                             let dvx = x2 - mid; if (Math.abs(dvx) < 0.5) dvx = x2 - x1;
                             const d = dvx >= 0 ? 1 : -1;
                             return <g key={position}>
@@ -517,10 +517,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     points={`${x1},${y1} ${mid},${y1} ${mid},${y2} ${x2},${y2}`}
                                     fill="none"
                                     stroke={stroke}
-                                    strokeWidth={2}
+                                    strokeWidth={2.4}
+                                    strokeLinejoin="round"
                                     vectorEffect="non-scaling-stroke"
                                 />
-                                <polygon points={`${x2},${y2} ${x2 - d * 8},${y2 - 4} ${x2 - d * 8},${y2 + 4}`} fill={link.hot ? '#ff6e6e' : 'var(--ds-link-head)'} />
+                                <polygon points={`${x2},${y2} ${x2 - d * 9},${y2 - 5} ${x2 - d * 9},${y2 + 5}`} fill={link.hot ? 'var(--ds-link-hot)' : 'var(--ds-link-head)'} />
                             </g>;
                         })}
                     </svg>}
