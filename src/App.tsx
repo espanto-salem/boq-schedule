@@ -7,6 +7,7 @@ import { readXlsxSheets, autoImport } from './xlsx';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
 import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar } from './ui';
+import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
 import { isChunkError, newerVersionLive } from './dynload';
@@ -500,6 +501,11 @@ export function App() {
     const [lkFilter, setLkFilter] = useState('');
     const [lkOpen, setLkOpen] = useState(false);
     const [lkSortRaw, setLkSort] = useLocalState('boq.lksort.v1', 'seq');
+    const [relViewRaw, setRelViewRaw] = useLocalState('boq.relview.v1', 'items');
+    const [relEdit, setRelEdit] = useState<{ ids: string[]; at: number; detect: boolean } | null>(null);
+    const [affected, setAffected] = useState<string[] | null>(null);
+    const [relNote, setRelNote] = useState('');
+    const [relAiBusy, setRelAiBusy] = useState(false);
     const [relReview, setRelReview] = useState(false);
     const [exportOpen, setExportOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -2033,48 +2039,133 @@ export function App() {
         })()}
 
         {page === 'schedule' && <section className="boq-sec">
+        {(() => {
+            const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
+            const relView = typeof relViewRaw === 'string' ? relViewRaw : 'items';
+            const applyItems = (next: Item[]) => update({ ...project, whatIf: null, items: next });
+            // بعد أي تعديل: مين البنود اللي اتأثرت؟ (اتغير مسارها، أو بقى من غير سابق، أو اتكسر تسلسلها)
+            const relSave = (next: Item[], editedIds: string[], detect: boolean) => {
+                applyItems(next);
+                setRelEdit(null);
+                if (!detect) return;
+                const before = compute(project);
+                const after = compute({ ...project, whatIf: null, items: next });
+                const hit = new Set<string>();
+                after.items.forEach((a) => { const b = before.items.find((x) => x.id === a.id); if (b && (b.es !== a.es || b.ef !== a.ef)) hit.add(a.id); });
+                next.forEach((x, i) => { if (i > 0 && !x.preds.some((p) => next.some((y) => y.id === p.id))) hit.add(x.id); });
+                const ids = Array.from(hit).filter((id) => editedIds.indexOf(id) === -1);
+                if (ids.length) setAffected(ids); else setRelNote('تم التعديل — مفيش بند تاني اتأثر، والجدول اتحدث.');
+            };
+            // مسار الذكاء الاصطناعي: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
+            const relAi = async (ids: string[]) => {
+                setRelAiBusy(true); setRelNote('');
+                try {
+                    const audit = await aiAuditRelations({ items: project.items });
+                    const targets = audit.missing.filter((m) => ids.indexOf(m.to) !== -1);
+                    if (!targets.length) setRelNote('الذكاء الاصطناعي مش لاقي روابط ناقصة للبنود دي — الأفضل تربطهم يدوي.');
+                    else {
+                        const next = project.items.map((it) => {
+                            const mine = targets.filter((m) => m.to === it.id && !it.preds.some((p) => p.id === m.from));
+                            if (!mine.length) return it;
+                            return { ...it, preds: it.preds.concat(mine.map((m) => ({ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'med' as const, status: 'proposed' as const }))) };
+                        });
+                        applyItems(next);
+                        setRelNote(`${targets.length} اقتراح علاقة جاهز في «مراجعة العلاقات» تحت — راجعهم واعتمد أو ارفض.`);
+                    }
+                } catch (e) {
+                    const code = e instanceof Error ? e.message : '';
+                    setRelNote(code === 'busy' ? 'خدمة الذكاء مضغوطة دلوقتي — استنى دقيقة وجرب تاني، أو اربط يدوي.' : 'الذكاء الاصطناعي مش متاح دلوقتي — اربط يدوي أضمن.');
+                }
+                setRelAiBusy(false);
+                setAffected(null);
+            };
+            const rows: { from: string; to: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }[] = [];
+            project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src }); }));
+            const q = lkFilter.trim();
+            const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
+            const order = (() => {
+                const lkSort = typeof lkSortRaw === 'string' ? lkSortRaw : 'seq';
+                if (lkSort !== 'es' && lkSort !== 'ef') return shown;
+                const at = new Map(schedule.items.map((x) => [x.id, x] as [string, Computed]));
+                const seq = new Map(project.items.map((x, i) => [x.id, i] as [string, number]));
+                const key = (id: string) => { const c = at.get(id); return c ? (lkSort === 'es' ? c.es : c.ef) : 0; };
+                return shown.slice().sort((a, b) => (key(a.to) - key(b.to)) || (key(a.from) - key(b.from)) || ((seq.get(a.to) || 0) - (seq.get(b.to) || 0)));
+            })();
+            const itemsList = project.items.filter((it) => !q || nm(it.id).includes(q));
+            return <>
         <Group label="مدير العلاقات" heading>
             <details className="boq-details" id="boq-relmgr" open={!!sel.length || !!lkFilter || lkOpen} onToggle={(e) => setLkOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>اعرض كل العلاقات وعدّلها (النوع والفارق والعكس والمسح)</summary>
-            <Paragraph>كل العلاقات بين البنود في مكان واحد: غيّر النوع والفارق، اعكس الاتجاه، أو امسح. اكتب في البحث لو عايز بند معين، أو حدد بنود في وضع الربط وهتظهر علاقاتها بس.</Paragraph>
+            <Paragraph>كل العلاقات في مكان واحد. اعرض بالبنود (البند + سوابقه + لواحقه + زرار تعديل بوب-أب للبند ده بس)، أو اعرض بالعلاقات (سطر لكل علاقة). أي تعديل بيقولك على طول مين البنود التانية اللي اتأثرت ويسألك تربطهم بالذكاء الاصطناعي ولا يدوي.</Paragraph>
             <input className="boq-input" placeholder="ابحث باسم بند…" value={lkFilter} onChange={(e) => setLkFilter(e.target.value)} />
             <div className="boq-tools" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                <select className="boq-input" style={{ width: 'auto' }} value={typeof lkSortRaw === 'string' ? lkSortRaw : 'seq'} onChange={(e) => setLkSortRaw(e.target.value)} aria-label="ترتيب العلاقات في مدير العلاقات" title="ترتيب صفوف العلاقات">
+                <select className="boq-input" style={{ width: 'auto' }} value={typeof lkSortRaw === 'string' ? lkSortRaw : 'seq'} onChange={(e) => setLkSort(e.target.value)} aria-label="ترتيب العلاقات في مدير العلاقات" title="ترتيب صفوف العلاقات">
                     <option value="seq">ترتيب: تسلسل المقايسة</option>
                     <option value="es">ترتيب: تاريخ بداية النشاط</option>
                     <option value="ef">ترتيب: تاريخ نهاية النشاط</option>
                 </select>
-                <small className="boq-muted">الترتيب بتاريخ بداية أو نهاية النشاط اللاحق (اللي بيستنى اللي قبله) — اختار اللي يريحك وامشي على الصفوف بالترتيب.</small>
+                <small className="boq-muted">الترتيب بتاريخ بداية أو نهاية النشاط اللاحق (اللي بيستنى اللي قبله).</small>
             </div>
-            {(() => {
-                const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
-                const rows: { from: string; to: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }[] = [];
-                project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src }); }));
-                const q = lkFilter.trim();
-                const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
-                // ترتيب صفوف العلاقات: تسلسل المقايسة (الافتراضي)، أو تاريخ بداية/نهاية النشاط اللاحق
-                const order = (() => {
-                    const lkSort = typeof lkSortRaw === 'string' ? lkSortRaw : 'seq';
-                    if (lkSort !== 'es' && lkSort !== 'ef') return shown;
-                    const at = new Map(schedule.items.map((x) => [x.id, x] as [string, Computed]));
-                    const seq = new Map(project.items.map((x, i) => [x.id, i] as [string, number]));
-                    const key = (id: string) => { const c = at.get(id); return c ? (lkSort === 'es' ? c.es : c.ef) : 0; };
-                    return shown.slice().sort((a, b) => (key(a.to) - key(b.to)) || (key(a.from) - key(b.from)) || ((seq.get(a.to) || 0) - (seq.get(b.to) || 0)));
-                })();
-                return <>
-                    <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
-                    <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
-                        <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
-                        <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
-                            <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
-                            <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
-                            <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                            <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'ذكاء اصطناعي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
-                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
-                        </tr>)}</tbody></table></div>
-                </>;
-            })()}
+            <div className="boq-tools" style={{ gap: 8, marginTop: 8 }}>
+                <button type="button" className={`boq-btn${relView === 'items' ? ' is-primary' : ''}`} aria-pressed={relView === 'items'} onClick={() => setRelViewRaw('items')}>عرض بالبنود (pred / succ)</button>
+                <button type="button" className={`boq-btn${relView === 'links' ? ' is-primary' : ''}`} aria-pressed={relView === 'links'} onClick={() => setRelViewRaw('links')}>عرض بالعلاقات</button>
+            </div>
+            {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
+            {relView === 'items' ? <>
+                <Caption>{project.items.length} بند — دوس «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
+                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
+                    <thead><tr><th>البند</th><th>السوابق (pred)</th><th>اللواحق (succ)</th><th></th></tr></thead>
+                    <tbody>{itemsList.slice(0, 200).map((it) => {
+                        const myPreds = it.preds.filter((p) => project.items.some((x) => x.id === p.id));
+                        const mySuccs = project.items.filter((x) => x.preds.some((p) => p.id === it.id));
+                        return <tr key={it.id}>
+                            <td data-l="البند">{nm(it.id)}</td>
+                            <td data-l="السوابق">{myPreds.length ? myPreds.map((p) => <span key={p.id} className="boq-deptag" title={nm(p.id)}>{nm(p.id)} · {p.type}{p.lag ? `+${p.lag}` : ''}</span>) : <small className="boq-muted">مفيش</small>}</td>
+                            <td data-l="اللواحق">{mySuccs.length ? mySuccs.map((s) => <span key={s.id} className="boq-deptag" title={nm(s.id)}>{nm(s.id)}</span>) : <small className="boq-muted">مفيش</small>}</td>
+                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>تعديل العلاقات</button></td>
+                        </tr>;
+                    })}</tbody></table></div>
+            </> : <>
+                <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
+                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
+                    <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
+                    <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
+                        <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
+                        <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
+                        <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
+                        <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'ذكاء اصطناعي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
+                        <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
+                    </tr>)}</tbody></table></div>
+            </>}
             </details>
         </Group>
+        {relEdit ? <RelEditor
+            project={project}
+            itemId={relEdit.ids[relEdit.at]}
+            queue={{ index: relEdit.at, total: relEdit.ids.length }}
+            onSave={(nextItems) => {
+                if (relEdit.detect) relSave(nextItems, [relEdit.ids[relEdit.at]], true);
+                else {
+                    applyItems(nextItems);
+                    if (relEdit.at + 1 < relEdit.ids.length) setRelEdit({ ids: relEdit.ids, at: relEdit.at + 1, detect: false });
+                    else { setRelEdit(null); setRelNote('خلصت البنود المتأثرة — كلها بقت مربوطة، راجعها في الجدول.'); }
+                }
+            }}
+            onClose={() => setRelEdit(null)}
+        /> : null}
+        {affected ? <div className="boq-modal-back" onClick={() => setAffected(null)}>
+            <div className="boq-modal" role="dialog" aria-label="بنود اتأثرت" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>تعديلك أثّر على {affected.length} بند</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAffected(null)}>×</button></div>
+                <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتغير مسارها أو بقى ليها سابق ناقص بعد التعديل. تحب أربطهم بالذكاء الاصطناعي ولا يدوي؟</p>
+                <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => void relAi(affected)}>{relAiBusy ? 'بيسأل الذكاء…' : 'اربطهم بالذكاء الاصطناعي'}</button>
+                    <button type="button" className="boq-btn" onClick={() => { const ids = affected; setAffected(null); setRelEdit({ ids, at: 0, detect: false }); }}>أربطهم يدوي</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setAffected(null)}>سيبهم زي ما هما</button>
+                </div>
+            </div>
+        </div> : null}
+            </>;
+        })()}
         </section>}
 
         {page === 'ai' && <Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} />}

@@ -1,0 +1,113 @@
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { LINK_LABEL, type Item, type LinkType, type Project } from './boq';
+
+interface Props {
+    project: Project;
+    itemId: string;
+    queue?: { index: number; total: number };
+    onSave: (items: Item[]) => void;
+    onClose: () => void;
+}
+
+const label = (x?: Item) => (x ? `${x.code ? x.code + ' · ' : ''}${x.name}` : '؟');
+
+// هل إضافة الرابط from → to هتعمل حلقة؟ (يعني from أصلاً بيعتمد على to)
+function wouldCycle(items: Item[], from: string, to: string): boolean {
+    const predsOf = new Map(items.map((x) => [x.id, x.preds.map((p) => p.id)] as [string, string[]]));
+    const seen = new Set<string>();
+    const stack: string[] = [from];
+    while (stack.length) {
+        const cur = stack.pop() as string;
+        if (cur === to) return true;
+        if (seen.has(cur)) continue;
+        seen.add(cur);
+        (predsOf.get(cur) || []).forEach((p) => stack.push(p));
+    }
+    return false;
+}
+
+// بوب-أب تعديل علاقات بند واحد بس: سوابقه ولواحقه، النوع والفارق، إضافة ومسح — بمعاينة قبل الحفظ
+export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
+    const [draft, setDraft] = useState<Item[]>(() => project.items.map((x) => ({ ...x, preds: x.preds.map((p) => ({ ...p })) })));
+    const [addPred, setAddPred] = useState('');
+    const [addSucc, setAddSucc] = useState('');
+    const [note, setNote] = useState('');
+    const byId = new Map(draft.map((x) => [x.id, x] as [string, Item]));
+    const me = byId.get(itemId);
+    const preds = me ? me.preds.filter((p) => byId.has(p.id)) : [];
+    const succs = draft.filter((x) => x.preds.some((p) => p.id === itemId));
+    const dirty = JSON.stringify(draft.map((x) => [x.id, x.preds])) !== JSON.stringify(project.items.map((x) => [x.id, x.preds]));
+
+    const patchPred = (from: string, patch: { type?: LinkType; lag?: number }) => setDraft((list) => list.map((x) => x.id !== itemId ? x : { ...x, preds: x.preds.map((p) => (p.id === from ? { ...p, ...patch } : p)) }));
+    const dropPred = (from: string) => setDraft((list) => list.map((x) => x.id !== itemId ? x : { ...x, preds: x.preds.filter((p) => p.id !== from) }));
+    const addPredLink = (from: string) => {
+        if (!from || !me) return;
+        if (wouldCycle(draft, from, itemId)) { setNote('مينفعش: الربط ده بيعمل حلقة — البند ده أصلاً سابق للبند اللي بتحاول تحطه قبله.'); return; }
+        setDraft((list) => list.map((x) => x.id !== itemId ? x : { ...x, preds: x.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'user' as const, status: 'accepted' as const }]) }));
+        setNote(''); setAddPred('');
+    };
+    const patchSucc = (to: string, patch: { type?: LinkType; lag?: number }) => setDraft((list) => list.map((x) => x.id !== to ? x : { ...x, preds: x.preds.map((p) => (p.id === itemId ? { ...p, ...patch } : p)) }));
+    const dropSucc = (to: string) => setDraft((list) => list.map((x) => x.id !== to ? x : { ...x, preds: x.preds.filter((p) => p.id !== itemId) }));
+    const addSuccLink = (to: string) => {
+        if (!to || !me) return;
+        if (wouldCycle(draft, itemId, to)) { setNote('مينفعش: الربط ده بيعمل حلقة.'); return; }
+        setDraft((list) => list.map((x) => x.id !== to ? x : { ...x, preds: x.preds.concat([{ id: itemId, type: 'FS' as LinkType, lag: 0, src: 'user' as const, status: 'accepted' as const }]) }));
+        setNote(''); setAddSucc('');
+    };
+
+    const predOpts = draft.filter((x) => x.id !== itemId && !preds.some((p) => p.id === x.id) && !wouldCycle(draft, x.id, itemId));
+    const succOpts = draft.filter((x) => x.id !== itemId && !x.preds.some((p) => p.id === itemId) && !wouldCycle(draft, itemId, x.id));
+
+    return createPortal(<div className="boq-modal-back" onClick={onClose}>
+        <div className="boq-modal" role="dialog" aria-label="تعديل علاقات البند" onClick={(e) => e.stopPropagation()}>
+            <div className="boq-modal-head">
+                <h2>تعديل علاقات: {label(me)}</h2>
+                <button type="button" className="boq-x" aria-label="اقفل" onClick={onClose}>×</button>
+            </div>
+            {queue && queue.total > 1 ? <p className="boq-muted" style={{ margin: '2px 0 8px' }}>بند {queue.index + 1} من {queue.total} — اللي محتاج ربط بعد التعديل اللي عملته.</p> : null}
+            <p className="boq-muted" style={{ margin: '2px 0 10px' }}>عدّل سوابق البند ولواحقه هنا بس. اللي مش هتحفظه مش هيتغير، وأي علاقة تخص بند تاني مش بتتلمس من هنا.</p>
+
+            <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>السوابق (pred) — {preds.length}</h3>
+            {preds.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p> : null}
+            {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+                <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>
+                <select className="boq-input" style={{ width: 'auto' }} value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                <input className="boq-input boq-mini" type="number" min={-30} max={30} value={p.lag} onChange={(e) => patchPred(p.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                <button type="button" className="boq-btn is-quiet" onClick={() => dropPred(p.id)}>امسح</button>
+            </div>)}
+            <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
+                <select className="boq-input" style={{ width: 'auto' }} value={addPred} onChange={(e) => setAddPred(e.target.value)} aria-label="أضف سابق">
+                    <option value="">أضف سابق…</option>
+                    {predOpts.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+                </select>
+                <button type="button" className="boq-btn" disabled={!addPred} onClick={() => addPredLink(addPred)}>أضف كسابق</button>
+            </div>
+
+            <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>اللواحق (succ) — {succs.length}</h3>
+            {succs.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش لواحق — مفيش بند مستني البند ده.</p> : null}
+            {succs.map((s) => {
+                const link = s.preds.filter((p) => p.id === itemId)[0];
+                return <div key={s.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+                    <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(s)}</span>
+                    <select className="boq-input" style={{ width: 'auto' }} value={link ? link.type : 'FS'} onChange={(e) => patchSucc(s.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                    <input className="boq-input boq-mini" type="number" min={-30} max={30} value={link ? link.lag : 0} onChange={(e) => patchSucc(s.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                    <button type="button" className="boq-btn is-quiet" onClick={() => dropSucc(s.id)}>امسح</button>
+                </div>;
+            })}
+            <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
+                <select className="boq-input" style={{ width: 'auto' }} value={addSucc} onChange={(e) => setAddSucc(e.target.value)} aria-label="أضف لاحق">
+                    <option value="">أضف لاحق…</option>
+                    {succOpts.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+                </select>
+                <button type="button" className="boq-btn" disabled={!addSucc} onClick={() => addSuccLink(addSucc)}>أضف كلاحق</button>
+            </div>
+
+            {note ? <p className="boq-note" style={{ color: '#b42318' }}>{note}</p> : null}
+            <div className="boq-modal-acts">
+                <button type="button" className="boq-btn is-primary" onClick={() => onSave(draft)} disabled={!dirty}>حفظ التعديلات</button>
+                <button type="button" className="boq-btn is-quiet" onClick={onClose}>إلغاء</button>
+            </div>
+        </div>
+    </div>, document.body);
+}
