@@ -581,7 +581,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span><i className="boq-key is-ms" />مايلستون</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
-            <span>لون لكل مرحلة · الأسهم السودا: علاقات التبعية بين البنود</span>
+            <span>لون لكل مرحلة · الأسهم السودا: علاقات التبعية — دوس على أي بند عشان أسهمه تبان لوحدها، أو شغّل «أسهم البند المحدد بس»</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         {relTotal > 0 ? (relHidden + relMissing === 0
