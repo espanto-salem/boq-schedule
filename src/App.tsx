@@ -1171,9 +1171,37 @@ export function App() {
         let alive = true;
         aiAuditRelations({ items: project.items }).then((res) => {
             if (!alive) return;
-            setAutoAudit(res);
             setAutoAuditState('done');
-            update({ ...projectRef.current, auditStamp: auditFp });
+            // الاعتماد التلقائي: اقتراحات المدقق اللي مفيش عليها تعارض مع القواعد (مبتعملش حلقة مقفولة
+            // ومش موجودة أصلاً) بتتعتمد لوحدها وتتسجل في سجل الملاحظات، مع إمكانية التراجع.
+            const cur = projectRef.current;
+            let items = cur.items;
+            const added: { from: string; to: string; why: string }[] = [];
+            (res.missing || []).forEach((m) => {
+                const target = items.find((i) => i.id === m.to);
+                const source = items.find((i) => i.id === m.from);
+                if (!target || !source) return;
+                if (reachesPred(items, m.to, m.from)) return;
+                if ((target.preds || []).some((p) => p.id === m.from)) return;
+                items = items.map((it) => (it.id === m.to ? {
+                    ...it,
+                    preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
+                } : it));
+                added.push(m);
+            });
+            if (added.length) {
+                const back = cur;
+                const entries = added.map((m) => ({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد تلقائي (مدقق الذكاء + مفيش تعارض مع القواعد)' }));
+                const next = { ...cur, items, feedback: (cur.feedback || []).concat(entries), auditStamp: auditFp };
+                projectRef.current = next;
+                update(next);
+                setAutoAudit({ ...res, missing: [] });
+                setToast(`اتعتمد تلقائيًا ${added.length} علاقة من اقتراحات المدقق — التفاصيل في سجل الملاحظات`);
+                setUndo(() => () => { projectRef.current = back; update(back); setToast('تم التراجع عن الاعتماد التلقائي'); });
+            } else {
+                setAutoAudit(res);
+                update({ ...cur, auditStamp: auditFp });
+            }
         }).catch(() => { if (alive) setAutoAuditState('err'); });
         return () => { alive = false; };
     }, [auditFp]);
