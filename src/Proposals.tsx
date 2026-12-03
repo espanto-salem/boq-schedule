@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compute, dateFor, durationOf, fmtShort, type Item, type Project } from './boq';
 import { costOf, money } from './analysis';
 import { aiProposeAlternatives, type AiAlts } from './ai';
+import { fastestPlan } from './fastest';
 
 // افتراضات التقدير (بتتعرض للمستخدم): تكلفة تسريع الأطقم والمصاريف غير المباشرة لليوم
 const PREMIUM = 0.04;
@@ -133,16 +134,16 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
         const heuristic = (): Option[] => [
-            mk('fast', 'الأسرع', boost(ref, 2, 4, 3), 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
+            mk('fast', 'الأسرع', fastestPlan(ref), 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
             mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
             mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
         ];
         // بدائل الذكاء الاصطناعي: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
         if (ai.state === 'done' && ai.alts) {
             const aiOptions = [
-                mk('fast', 'الأسرع', crewMoves(ref, ai.alts.fast, critList, 3), 'بينهي المشروع أبكر ما يمكن: الذكاء الاصطناعي زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
-                mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: الذكاء الاصطناعي زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
-                mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'الذكاء الاصطناعي حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
+                mk('fast', 'الأسرع', fastestPlan(ref), 'بينهي المشروع أبكر ما يمكن: النظام زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
+                mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: النظام زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
+                mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'النظام حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
             ];
             if (aiOptions.some((o) => o.changed > 0)) return aiOptions;
         }
@@ -168,7 +169,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
 
     const modelName = ai.model && ai.model !== 'cache' ? ai.model : '';
     return <div className="boq-prop">
-        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها نموذج الذكاء الاصطناعي المجاني{modelName ? ` (${modelName})` : ''} على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' الذكاء الاصطناعي بيظبّط البدائل على مشروعك دلوقتي وهيتحدّثوا لوحدهم أول ما يرد…' : ''}{ai.state === 'failed' ? ' نموذج الذكاء الاصطناعي ما ردّش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={() => { fpRef.current = ''; setRetry((r) => r + 1); }}>جرّب بالذكاء الاصطناعي تاني</button> : null}</p>}
+        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام{modelName ? ` (${modelName})` : ''} على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' النظام بيظبّط البدائل على مشروعك دلوقتي وهيتحدّثوا لوحدهم أول ما يرد…' : ''}{ai.state === 'failed' ? ' تظبيط البدائل التلقائي ما خلصش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={() => { fpRef.current = ''; setRetry((r) => r + 1); }}>جرّب تظبيط البدائل تاني</button> : null}</p>}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
         <div className="boq-proplive" role="status">

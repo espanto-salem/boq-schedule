@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Project, compute, dateFor, durationOf, fmtShort } from './boq';
+import { Project, compute, dateFor, fmtShort } from './boq';
+import { fastestPlan } from './fastest';
 
 // تاب «اضغط لتحقيق الـDEADLINE»: بيحسب إجراءات حقيقية على البنود الحرجة (زيادة طقم / تقليل مدة يدوية /
 // تحويل علاقة FS لـSS) ويعيد تشغيل محرك الـCPM بعد كل إجراء، لحد ما المشروع يوصل للميعاد أو الإجراءات تخلص.
@@ -43,44 +44,9 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         if (base.cycle || targetIndex < 0) return;
         setBusy(true);
         try {
-            let working: Project = { ...project, items: project.items.map((item) => ({ ...item, preds: (item.preds || []).map((pred) => ({ ...pred })) })) };
-            let current = compute(working);
-            const rows: PlanRow[] = [];
-            for (let step = 0; step < MAX_STEPS && current.total > targetIndex; step += 1) {
-                const critical = current.items.filter((item) => item.critical).sort((a, b) => b.dur - a.dur);
-                let best: { next: Project; total: number; row: PlanRow } | null = null;
-                for (const item of critical.slice(0, 12)) {
-                    const source = working.items.find((x) => x.id === item.id);
-                    if (!source) continue;
-                    // (1) زيادة طقم — أسرع إجراء وأكثره واقعية
-                    if ((source.crew || 1) < 12) {
-                        const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, crew: (x.crew || 1) + 1, manual: 0 } : x)) };
-                        const sched = compute(next);
-                        const saved = current.total - sched.total;
-                        if (saved > 0 && (!best || saved > best.row.days)) best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'زيادة طقم', detail: `الطقم ${source.crew || 1} ← ${(source.crew || 1) + 1}`, days: saved, risk: false } };
-                    }
-                    // (2) تقليل المدة اليدوية — لو البند مدة يدوية
-                    if ((source.manual || 0) > 1) {
-                        const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, manual: Math.max(1, (x.manual || 1) - 1) } : x)) };
-                        const sched = compute(next);
-                        const saved = current.total - sched.total;
-                        if (saved > 0 && (!best || saved > best.row.days)) best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'تقصير مدة', detail: `المدة ${source.manual} ← ${Math.max(1, (source.manual || 1) - 1)} يوم`, days: saved, risk: (source.manual || 1) - 1 < Math.ceil(durationOf(source) * 0.5) } };
-                    }
-                    // (3) تحويل علاقة FS لـSS بدون فارق — fast-tracking
-                    const fsPred = (source.preds || []).find((pred) => pred.type === 'FS' && !pred.lag);
-                    if (fsPred) {
-                        const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, preds: x.preds.map((pred) => (pred.id === fsPred.id ? { ...pred, type: 'SS' as const } : pred)) } : x)) };
-                        const sched = compute(next);
-                        const saved = current.total - sched.total;
-                        if (saved > 0 && (!best || saved > best.row.days)) best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'تشغيل متوازي', detail: 'العلاقة FS ← SS (بداية مع بداية)', days: saved, risk: true } };
-                    }
-                }
-                if (!best) break;
-                working = best.next;
-                current = compute(working);
-                rows.push(best.row);
-            }
-            setPlan({ rows, total: current.total, reached: current.total <= targetIndex, earliest: current.total });
+            // محرك واحد لأقصى ضغط ممكن — نفس المحرك اللي بيحسب بديل «الأسرع» في شاشة البدائل
+            const fast = fastestPlan(project);
+            setPlan({ rows: fast.rows, total: fast.total, reached: fast.total <= targetIndex, earliest: fast.total });
             setApplied(null);
         } finally {
             setBusy(false);
@@ -89,23 +55,9 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
 
     const apply = () => {
         if (!plan || !plan.rows.length) return;
-        // نطبّق نفس الخطوات على المشروع الحقيقي
-        let working: Project = { ...project, items: project.items.map((item) => ({ ...item, preds: (item.preds || []).map((pred) => ({ ...pred })) })) };
-        plan.rows.forEach((row) => {
-            if (row.action === 'زيادة طقم') {
-                const match = row.detail.match(/←\s*(\d+)/);
-                const crew = match ? Number(match[1]) : null;
-                if (crew) working = { ...working, items: working.items.map((x) => (x.id === row.id ? { ...x, crew, manual: 0 } : x)) };
-            } else if (row.action === 'تقصير مدة') {
-                const match = row.detail.match(/←\s*(\d+)/);
-                const manual = match ? Number(match[1]) : null;
-                if (manual) working = { ...working, items: working.items.map((x) => (x.id === row.id ? { ...x, manual } : x)) };
-            } else if (row.action === 'تشغيل متوازي') {
-                working = { ...working, items: working.items.map((x) => (x.id === row.id ? { ...x, preds: x.preds.map((pred) => (pred.type === 'FS' && !pred.lag ? { ...pred, type: 'SS' as const } : pred)) } : x)) };
-            }
-        });
-        setApplied({ next: working, back: project });
-        onApply(working);
+        const fast = fastestPlan(project);
+        setApplied({ next: fast.project, back: project });
+        onApply(fast.project);
     };
 
     const undo = () => {
