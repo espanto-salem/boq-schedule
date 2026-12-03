@@ -98,6 +98,7 @@ export function CashTerms({ project, update, an }: { project: Project; update: (
 }
 
 export function EvmPanel({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
+    const items = project.items;
     const { bac, pv, ev, ac, cpi, spi, eac } = evmOf(project, an);
     const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
     return <>
