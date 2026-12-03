@@ -1703,3 +1703,8 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-dl.is-compact .boq-dl-input .boq-field > span { position: static; inset: auto; transform: none; font-size: 11.5px; color: var(--ds-ink-3); }
 .boq-dl.is-compact .boq-dl-input input { margin: 0; width: 100%; }
 .boq-dl.is-compact .boq-dl-input .boq-btn { flex: 0 0 auto; }
+.boq-dl.is-compact .boq-dl-hero { flex-direction: column; align-items: stretch; }
+.boq-dl.is-compact .boq-dl-input { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; max-width: 320px; align-items: stretch; }
+.boq-dl.is-compact .boq-dl-input .boq-field { min-width: 0; width: 100%; }
+.boq-dl.is-compact .boq-dl-input input[type="date"] { width: 100%; box-sizing: border-box; display: block; }
+.boq-dl.is-compact .boq-dl-input .boq-btn { width: 100%; }
