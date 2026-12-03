@@ -66,7 +66,9 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         setApplied(null);
     };
 
-    const endOf = (index: number) => (base.cycle ? '—' : fmtShort(dateFor(project.start, index, project.weekend)));
+    const endOf = (index: number) => (base.cycle ? '—' : fmtShort(dateFor(project.start, Math.max(0, index), project.weekend)));
+    // آخر يوم عمل شامل: نفس تعريف الهيدر والتصدير (total - 1)
+    const endOfTotal = (total: number) => endOf(Math.max(0, total - 1));
 
     return <section className={`boq-dl${compact ? ' is-compact' : ' boq-sec'}`} id="boq-s-dl">
         <div className={`boq-dl-hero${compact ? ' is-compact' : ''}`}>
@@ -81,7 +83,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         </div>
 
         <div className="boq-dl-kpis">
-            <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOf(base.total)}</b><span className="boq-dash-kpi-note">{base.total} يوم عمل</span></div>
+            <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOfTotal(base.total)}</b><span className="boq-dash-kpi-note">{base.total} يوم عمل</span></div>
             <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `الميعاد = يوم عمل ${targetIndex}`}</span></div>
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">الأنشطة الحرجة</span><b className="boq-dash-kpi-value">{base.criticalIds.length}</b><span className="boq-dash-kpi-note">من {base.items.length} بند</span></div>
         </div>
@@ -92,8 +94,8 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
             ? <p className="boq-dash-empty">المشروع أصلاً جوه الميعاد — مفيش ضغط مطلوب.</p>
             : <>
                 {plan.reached
-                    ? <p className="boq-export-msg is-ok">الخطة توصّل للميعاد: {plan.total} يوم عمل ({endOf(plan.total)}) — {plan.rows.length} إجراء.</p>
-                    : <p className="boq-export-msg is-err">مستحيل نوصل للميعاد ده: أقرب تاريخ ممكن <b>{endOf(plan.earliest)}</b> ({plan.earliest} يوم عمل) بعد استنفاد كل الإجراءات المتاحة. الفرق الباقي {plan.total - targetIndex} يوم محتاج قرار منك (موارد إضافية أو تعديل الميعاد).</p>}
+                    ? <p className="boq-export-msg is-ok">الخطة توصّل للميعاد: {plan.total} يوم عمل ({endOfTotal(plan.total)}) — {plan.rows.length} إجراء.</p>
+                    : <p className="boq-export-msg is-err">مستحيل نوصل للميعاد ده: أقرب تاريخ ممكن <b>{endOfTotal(plan.earliest)}</b> ({plan.earliest} يوم عمل) بعد استنفاد كل الإجراءات المتاحة. الفرق الباقي {plan.total - targetIndex} يوم محتاج قرار منك (موارد إضافية أو تعديل الميعاد).</p>}
                 <div className="boq-dash-card">
                     <div className="boq-dash-card-head"><b>خطة الضغط</b><span>{plan.rows.length} إجراء</span></div>
                     <div className="boq-dl-rows">
