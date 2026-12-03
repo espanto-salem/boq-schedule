@@ -1302,3 +1302,132 @@ html[data-boq-theme="eng"] .boq-auth2 { color: #0e2a38 !important; border-color:
 
 /* أيقونة الـ SVG جوه زر التصدير الجانبي */
 .boq-side-export { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ================= DS v2: إعادة تصميم شاملة — كانفس محايد، سطح واحد، هيراركية واضحة ================= */
+:root {
+    --ds-page: #f6f7f9; --ds-bg1: #ffffff; --ds-raised: #f3f5f8;
+    --ds-ink: #14181f; --ds-ink-2: #3f4753; --ds-ink-3: #6b7480; --ds-ink-4: #a6adb8;
+    --ds-hairline: #e7eaef; --ds-line: #d8dde5;
+    --ds-accent: #e36d42; --ds-blue: #2f5fa8; --ds-teal: #2f8f7e; --ds-green: #1d7a4d; --ds-red: #d62839;
+    --ds-green-soft: #e6f2ec;
+    --ds-r-sm: 9px; --ds-r: 11px; --ds-r-md: 12px; --ds-r-lg: 14px; --ds-r-xl: 16px; --ds-r-xxl: 18px;
+    --ds-shadow-kpi: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.05);
+    --ds-side-bg: #ffffff; --ds-side-ink: #14181f; --ds-side-muted: #6b7480;
+    --ds-side-item: #3f4753; --ds-side-item-hover: #f3f5f8;
+    --ds-side-card: #f6f7f9; --ds-side-card-line: #e7eaef;
+    --ds-side-input-bg: #ffffff; --ds-side-input-line: #d8dde5; --ds-side-input-ink: #14181f;
+    --ds-side-on-bg: #14181f; --ds-side-on-ink: #ffffff;
+}
+html[data-boq-theme="dark"] { --ds-side-bg: #171d2b; --ds-side-ink: #e9eef7; --ds-side-muted: #97a2b6; --ds-side-item: #c2cad9; --ds-side-item-hover: rgba(255,255,255,.06); --ds-side-card: rgba(255,255,255,.05); --ds-side-card-line: rgba(255,255,255,.1); --ds-side-input-bg: rgba(255,255,255,.07); --ds-side-input-line: rgba(255,255,255,.14); --ds-side-input-ink: #e9eef7; --ds-side-on-bg: #e9eef7; --ds-side-on-ink: #0f1420; }
+html[data-boq-theme="blue"] { --ds-side-bg: #12233f; --ds-side-ink: #eef3fb; --ds-side-muted: #9fb0cc; --ds-side-item: #c7d4e8; --ds-side-item-hover: rgba(255,255,255,.07); --ds-side-card: rgba(255,255,255,.05); --ds-side-card-line: rgba(255,255,255,.1); --ds-side-input-bg: rgba(255,255,255,.07); --ds-side-input-line: rgba(255,255,255,.15); --ds-side-input-ink: #eef3fb; --ds-side-on-bg: #ffffff; --ds-side-on-ink: #12233f; }
+html[data-boq-theme="earth"] { --ds-side-bg: #33291f; --ds-side-ink: #f4ede2; --ds-side-muted: #b3a28d; --ds-side-item: #d8cbb8; --ds-side-item-hover: rgba(255,255,255,.07); --ds-side-card: rgba(255,255,255,.05); --ds-side-card-line: rgba(255,255,255,.11); --ds-side-input-bg: rgba(255,255,255,.07); --ds-side-input-line: rgba(255,255,255,.15); --ds-side-input-ink: #f4ede2; --ds-side-on-bg: #ffffff; --ds-side-on-ink: #33291f; }
+
+/* ---- الشل العام ---- */
+body { background: var(--ds-page); }
+.boq-app { grid-template-columns: 256px minmax(0, 1fr); }
+.boq-side { padding: 18px 12px; gap: 10px; border-inline-end: 1px solid var(--ds-side-card-line); }
+.boq-logo { padding: 4px 8px 10px; }
+.boq-logo-mark { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 6px 14px -8px rgba(227,109,66,.7); }
+.boq-logo b { font-size: 16.5px; font-weight: 700; }
+.boq-logo small { font-size: 11px; }
+.boq-side-proj { border-radius: var(--ds-r-lg); padding: 10px 12px; }
+.boq-side-proj select, .boq-side-proj input { min-height: 36px; font-size: 13px; }
+.boq-menu { gap: 1px; }
+.boq-menu-cap { display: block; font-size: 10.5px; font-weight: 700; color: var(--ds-side-muted); padding: 12px 12px 4px; }
+.boq-menu button { padding: 9px 12px; border-radius: var(--ds-r-sm); font-size: 14px; font-weight: 500; gap: 10px; }
+.boq-menu button.is-on { font-weight: 700; box-shadow: 0 2px 6px -2px rgba(0,0,0,.18); }
+.boq-menu button i { opacity: .7; } .boq-menu button.is-on i { opacity: 1; }
+.boq-side-acts .boq-btn { font-size: 11.5px; }
+.boq-side-export { margin-top: auto; justify-content: center; min-height: 42px; border-radius: var(--ds-r); font-size: 13.5px; }
+.boq-ver { color: var(--ds-side-muted); opacity: 1; font-size: 10.5px; text-align: center; }
+
+/* ---- الرأس والبطاقات ---- */
+.boq-main { padding: 24px 30px 44px; max-width: 1240px; }
+.boq-top h1 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.boq-top-title span { font-size: 12.5px; color: var(--ds-ink-3); }
+.boq-userchip { border: 1px solid var(--ds-hairline); border-radius: 999px; padding: 4px 10px 4px 4px; background: var(--ds-bg1); }
+
+/* ---- كروت المؤشرات: هوية أيقونية، أرقام واضحة، من غير أشرطة ملوّنة عشوائية ---- */
+.boq-kpi, html[data-boq-theme] .boq-kpi, html[data-boq-theme] .boq-kpi.is-main {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start;
+    padding: 16px; border-radius: var(--ds-r-lg);
+    border: 1px solid var(--ds-hairline);
+    background: var(--ds-bg1);
+    box-shadow: var(--ds-shadow-kpi);
+}
+.boq-kpi::before, html[data-boq-theme] .boq-kpi::before { display: none; }
+.boq-kpi-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: color-mix(in srgb, var(--ds-accent) 12%, transparent); color: var(--ds-accent); }
+.boq-kpi-ico svg { width: 19px; height: 19px; }
+.boq-kpi:nth-child(2) .boq-kpi-ico { background: color-mix(in srgb, var(--ds-blue) 12%, transparent); color: var(--ds-blue); }
+.boq-kpi:nth-child(3) .boq-kpi-ico { background: color-mix(in srgb, var(--ds-red) 10%, transparent); color: var(--ds-red); }
+.boq-kpi:nth-child(4) .boq-kpi-ico { background: color-mix(in srgb, var(--ds-teal) 12%, transparent); color: var(--ds-teal); }
+.boq-kpi-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.boq-kpi-label, html[data-boq-theme] .boq-kpi.is-main .boq-kpi-label { font-size: 12px; font-weight: 600; color: var(--ds-ink-3); }
+.boq-kpi-value, html[data-boq-theme] .boq-kpi.is-main .boq-kpi-value { font-size: 27px; font-weight: 700; color: var(--ds-ink); letter-spacing: -.015em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.boq-kpi-note, html[data-boq-theme] .boq-kpi.is-main .boq-kpi-note { font-size: 11.5px; color: var(--ds-ink-3); }
+.boq-kpis { gap: 12px; margin: 4px 0 2px; }
+
+/* ---- مسار الخطوات ---- */
+.boq-steps { background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: var(--ds-r); padding: 4px; gap: 2px; box-shadow: var(--ds-shadow-kpi); }
+.boq-step { padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; gap: 8px; }
+.boq-step b { width: 21px; height: 21px; font-size: 11px; background: transparent; border: 1px solid var(--ds-hairline); }
+.boq-step.is-on { background: var(--ds-ink); color: #fff; font-weight: 700; }
+.boq-step.is-on b { background: rgba(255,255,255,.16); border-color: transparent; color: #fff; }
+.boq-step.is-done b { background: var(--ds-green-soft); border-color: transparent; color: var(--ds-green); }
+.boq-stepnext { min-height: 40px; }
+.boq-stepmini { color: var(--ds-ink-3); font-size: 12.5px; }
+
+/* ---- الأزرار والمدخلات: تسلسل واحد واضح ---- */
+.boq-btn { min-height: 38px; padding: 0 14px; border-radius: var(--ds-r-sm); font-weight: 600; font-size: 13.5px; background: var(--ds-bg1); border: 1px solid var(--ds-line); box-shadow: 0 1px 1px rgba(16,24,40,.03); transition: background .12s, border-color .12s; }
+.boq-btn:hover { background: var(--ds-raised); }
+.boq-btn.is-primary { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; }
+.boq-btn.is-primary:hover { filter: brightness(1.15); }
+.boq-btn.is-quiet { border-color: transparent; box-shadow: none; background: transparent; color: var(--ds-ink-2); }
+.boq-btn.is-danger { background: var(--ds-red); border-color: var(--ds-red); color: #fff; }
+.boq-input, .boq-field input, .boq-field select, .boq-field textarea { min-height: 38px; border-radius: var(--ds-r-sm); font-size: 13.5px; }
+.boq-field span { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
+.boq-input:focus, .boq-field input:focus, .boq-field select:focus { outline: 2px solid color-mix(in srgb, var(--ds-blue) 35%, transparent); outline-offset: 1px; border-color: var(--ds-blue); }
+.boq-pill { font-size: 12.5px; font-weight: 500; padding: 6px 12px; }
+.boq-pill.is-on, html[data-boq-theme] .boq-pill.is-on { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; box-shadow: none; }
+
+/* ---- العناوين والأقسام ---- */
+.boq-h2 { font-size: 19px; font-weight: 700; letter-spacing: -.005em; }
+.boq-p { font-size: 13.5px; color: var(--ds-ink-3); line-height: 1.75; }
+.boq-caption { font-size: 12px; color: var(--ds-ink-3); }
+.boq-callout { border-radius: var(--ds-r); font-size: 13px; }
+
+/* ---- الجداول ---- */
+.boq-main table thead th { background: var(--ds-raised); color: var(--ds-ink-3); font-size: 12px; font-weight: 600; }
+.boq-main table tbody tr:hover { background: color-mix(in srgb, var(--ds-raised) 70%, transparent); }
+.boq-main table td { font-variant-numeric: tabular-nums; }
+
+/* ---- الحالات الفارغة ---- */
+.boq-pricebox { border: 1px dashed var(--ds-line); border-radius: var(--ds-r-lg); background: var(--ds-raised); }
+
+/* ---- شاشة الدخول: لوحة علامة + فورم ---- */
+.boq-ob { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); place-items: stretch; padding: 0; background: var(--ds-page); min-height: 100vh; }
+.boq-ob-side { display: flex; flex-direction: column; justify-content: space-between; padding: 42px 40px; color: #eef1f6; background: radial-gradient(900px 460px at 90% -10%, rgba(227,109,66,.22), transparent 60%), linear-gradient(165deg, #10151f 0%, #1a2331 60%, #232f42 100%); }
+.boq-ob-side-top { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; }
+.boq-ob-side-mid h2 { font-size: 30px; line-height: 1.45; margin: 0 0 18px; font-weight: 700; letter-spacing: -.01em; }
+.boq-ob-side-mid ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.boq-ob-side-mid li { position: relative; padding-inline-start: 26px; font-size: 14.5px; color: #c9d2e0; }
+.boq-ob-side-mid li::before { content: ""; position: absolute; inset-inline-start: 0; top: 7px; width: 14px; height: 14px; border-radius: 50%; background: rgba(227,109,66,.2); box-shadow: inset 0 0 0 4px rgba(227,109,66,.55); }
+.boq-ob-side-foot { font-size: 12px; color: #8fa0b8; margin: 0; }
+.boq-ob-card { display: flex; flex-direction: column; justify-content: center; margin: auto; width: 100%; max-width: 460px; background: transparent; border: 0; box-shadow: none; padding: 40px 28px; }
+.boq-ob-h { font-size: 24px; font-weight: 700; }
+.boq-ob .boq-btn { min-height: 42px; border-radius: var(--ds-r-sm); }
+.boq-ob-guest { border: 1px solid var(--ds-line); box-shadow: none; }
+@media (max-width: 900px) {
+    .boq-ob { display: block; background: var(--ds-page); }
+    .boq-ob-side { display: none; }
+    .boq-ob-card { padding: 26px 18px; }
+}
+
+/* ---- الموبايل ---- */
+@media (max-width: 860px) {
+    .boq-side { border-inline-end: 0; border-bottom: 1px solid var(--ds-hairline); }
+    .boq-main { padding: 16px 12px 96px; }
+    .boq-kpi { padding: 13px; gap: 10px; }
+    .boq-kpi-value { font-size: 23px; }
+    .boq-kpi-ico { width: 34px; height: 34px; }
+}

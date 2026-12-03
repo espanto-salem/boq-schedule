@@ -1376,9 +1376,9 @@ export function App() {
     const [rulesOpen, setRulesOpen] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
-    const nav: { id: string; label: string; icon: string }[] = [
-        { id: 'items', label: 'البنود', icon: '☰' }, { id: 'cost', label: 'التكلفة', icon: '₤' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒' }, { id: 'schedule', label: 'الجدول', icon: '▤' },
-        { id: 'progress', label: 'المتابعة', icon: '✓' }, { id: 'analysis', label: 'التحليل', icon: '◔' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙' },
+    const nav: { id: string; label: string; icon: string; grp?: string }[] = [
+        { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
+        { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'البرنامج' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
     if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
@@ -1491,7 +1491,18 @@ export function App() {
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><span className="boq-logo-mark" aria-hidden><svg viewBox="0 0 64 64"><rect x="13" y="15" width="36" height="9" rx="4.5" fill="#fff"/><rect x="19" y="28" width="32" height="9" rx="4.5" fill="#fff" opacity=".78"/><rect x="13" y="41" width="24" height="9" rx="4.5" fill="#fff" opacity=".58"/></svg></span><div><b>جدول</b><small>من المقايسة للجدول الزمني</small></div></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
-        return <div className="boq-ob" dir="rtl" lang="ar"><div className="boq-ob-card">
+        return <div className="boq-ob" dir="rtl" lang="ar"><aside className="boq-ob-side" aria-hidden="true">
+            <div className="boq-ob-side-top"><span className="boq-logo-mark"><svg viewBox="0 0 64 64"><rect x="13" y="15" width="36" height="9" rx="4.5" fill="#fff" /><rect x="19" y="28" width="32" height="9" rx="4.5" fill="#fff" opacity=".78" /><rect x="13" y="41" width="24" height="9" rx="4.5" fill="#fff" opacity=".58" /></svg></span><b>جدول</b></div>
+            <div className="boq-ob-side-mid">
+                <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
+                <ul>
+                    <li>استورد Excel أو الصق المقايسة مباشرة</li>
+                    <li>علاقات تلقائية ومسار حرج (CPM)</li>
+                    <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
+                </ul>
+            </div>
+            <p className="boq-ob-side-foot">مجاني بالكامل — بدون بطاقة</p>
+        </aside><div className="boq-ob-card">
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
             {stage === 'auth' && <>
@@ -1633,7 +1644,10 @@ export function App() {
                 </div>
             </div>
             <nav className="boq-menu" aria-label="الأقسام">
-                {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
+                {nav.map((entry, i) => (<React.Fragment key={entry.id}>
+                    {(i === 0 || nav[i - 1].grp !== entry.grp) ? <span className="boq-menu-cap">{entry.grp}</span> : null}
+                    <button type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
+                </React.Fragment>))}
             </nav>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير تقرير (Excel / PDF)</button>
         </aside>
@@ -1665,10 +1679,10 @@ export function App() {
         </header>
 
         <div className="boq-kpis">
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle ? '—' : fmtShort(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${end.getUTCFullYear()}`} />
-            <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${schedule.items.length} بند · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${schedule.items.length} بند`} tone="critical" />
-            <Kpi label={hasPrices ? 'إجمالي التكلفة' : 'نسبة المسار الحرج'} value={hasPrices ? money(an.totalCost) : `${criticalShare}%`} note={hasPrices ? 'ج.م' : `${weekendLabel(project.weekend)} راحة`} />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle ? '—' : fmtShort(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${end.getUTCFullYear()}`} icon="end" />
+            <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${schedule.items.length} بند · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${schedule.items.length} بند`} tone="critical" icon="crit" />
+            <Kpi label={hasPrices ? 'إجمالي التكلفة' : 'نسبة المسار الحرج'} value={hasPrices ? money(an.totalCost) : `${criticalShare}%`} note={hasPrices ? 'ج.م' : `${weekendLabel(project.weekend)} راحة`} icon="cost" />
         </div>
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
