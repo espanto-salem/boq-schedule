@@ -104,54 +104,35 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem }: 
     const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
 
     // مستند طباعة مستقل: HTML كامل جوه iframe — مفيش أي اعتماد على تنسيقات الشاشة
+    // الطباعة بنفس شكل الشاشة: بناخد نسخة من كارت الداشبورد الحقيقي ونحطها في إطار الطباعة
+    // مع نفس تنسيقات التطبيق (بما فيها المتغيّرات والألوان والخطوط)، فالمطبوع = المعروض.
     const buildPrintHtml = (): string => {
-        const rowsCost = costBySection.map(([name, value]) => `<tr><td>${name}</td><td>${hasPrices ? money(value) : 'غير مسجل'}</td></tr>`).join('');
-        const rowsLabor = laborByTrade.map((row) => `<tr><td>${row.label}</td><td>${Math.round(row.manDays)}</td></tr>`).join('');
-        const rowsCrit = critBySection.map(([name, days]) => `<tr><td>${name}</td><td>${Math.round(days)}</td></tr>`).join('');
-        const rowsAttn = attention.map((row) => `<tr><td>${row.item.code ? row.item.code + ' · ' : ''}${row.item.name}</td><td>${row.item.critical ? 'حرج' : '—'}</td><td>${row.actual == null ? 'غير مسجل' : row.actual + '%'}</td><td>${row.planned == null ? 'غير مسجل' : Math.round(row.planned) + '%'}</td></tr>`).join('');
-        const curvePts = curve.map((point) => `${34 + point.x * 278},${128 - (point.y / 100) * 112}`).join(' ');
-        const kpiCards = [
-            ['مدة المشروع', schedule.cycle ? '—' : `${schedule.total} يوم عمل`],
-            ['تاريخ الانتهاء', end ? `${fmtShort(end)} / ${end.getUTCFullYear()}` : '—'],
-            ['التكلفة الإجمالية', hasPrices ? `${money(an.totalCost)} ج.م (تقديرية)` : 'غير مسجل'],
-            ['الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`],
-            ['الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`],
-            ['تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`],
-        ].map(([label, value]) => `<div class="kpi"><span>${label}</span><b>${value}</b></div>`).join('');
-        const svg = inc.curve ? `<div class="card"><h3>منحنى S — المخطط مقابل الفعلي</h3><svg viewBox="0 0 320 150" width="100%" height="150">
-            <line x1="34" y1="10" x2="34" y2="128" stroke="#bbb"/><line x1="34" y1="128" x2="312" y2="128" stroke="#bbb"/>
-            ${[0, 25, 50, 75, 100].map((v) => `<line x1="30" y1="${128 - (v / 100) * 112}" x2="312" y2="${128 - (v / 100) * 112}" stroke="#eee"/><text x="28" y="${132 - (v / 100) * 112}" font-size="8" text-anchor="end" fill="#666">${v}</text>`).join('')}
-            <polyline points="${curvePts}" fill="none" stroke="#2a6f62" stroke-width="2"/>
-            ${actualNow != null && an.statusIdx >= 0 ? `<circle cx="${34 + (an.statusIdx / Math.max(1, schedule.total)) * 278}" cy="${128 - (actualNow / 100) * 112}" r="4" fill="#c2412d"/>` : ''}
-        </svg><p class="note">${actualNow == null ? 'الفعلي: غير مسجل' : `الفعلي عند ${an.statusDate}: ${actualNow}%`}</p></div>` : '';
-        return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${title || 'داشبورد'}</title>
-<style>
-@page { size: ${paper} ${orient}; margin: 10mm; }
-* { box-sizing: border-box; }
-body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #111; margin: 0; padding: 0; background: #fff; }
-.head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #1f2a44; padding-bottom: 6px; margin-bottom: 12px; }
-.head b { font-size: 16px; } .head span { font-size: 11px; color: #555; }
-.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-.kpi { border: 1px solid #ddd; border-radius: 8px; padding: 8px 10px; }
-.kpi span { display: block; font-size: 10.5px; color: #666; } .kpi b { font-size: 15px; }
-.card { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid; }
-.card h3 { margin: 0 0 8px; font-size: 12.5px; }
-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-th, td { border-bottom: 1px solid #eee; padding: 5px 6px; text-align: right; }
-th { background: #f4f4f4; font-weight: 600; }
-.note { font-size: 10px; color: #666; margin: 6px 0 0; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-</style></head><body>
-<div class="head"><b>${title || 'داشبورد المشروع'}</b><span>${sec === 'all' ? 'كل الأقسام' : sec} · ${new Date().toLocaleDateString('ar-EG')}</span></div>
-${inc.kpi ? `<div class="kpis">${kpiCards}</div>` : ''}
-${svg}
-<div class="cols">
-${inc.cost ? `<div class="card"><h3>توزيع التكلفة على أقسام المقايسة</h3>${hasPrices ? `<table><thead><tr><th>القسم</th><th>التكلفة</th></tr></thead><tbody>${rowsCost}</tbody></table>` : '<p class="note">مفيش أسعار مسجلة — غير مسجل.</p>'}</div>` : ''}
-${inc.labor ? `<div class="card"><h3>العمالة حسب التخصص (يوم عمل · تقديرية)</h3>${rowsLabor ? `<table><thead><tr><th>التخصص</th><th>أيام عمل</th></tr></thead><tbody>${rowsLabor}</tbody></table>` : '<p class="note">مفيش بنود في الفلتر الحالي.</p>'}</div>` : ''}
-${inc.crit ? `<div class="card"><h3>المسار الحرج حسب أقسام المقايسة</h3>${rowsCrit ? `<table><thead><tr><th>القسم</th><th>أيام حرجة</th></tr></thead><tbody>${rowsCrit}</tbody></table>` : '<p class="note">مفيش أنشطة حرجة.</p>'}</div>` : ''}
-${inc.attn ? `<div class="card"><h3>أهم 5 بنود محتاجة عينك</h3>${rowsAttn ? `<table><thead><tr><th>البند</th><th>حرج</th><th>الفعلي</th><th>المخطط</th></tr></thead><tbody>${rowsAttn}</tbody></table>` : '<p class="note">مفيش بنود حرجة أو متأخرة.</p>'}</div>` : ''}
-</div>
-</body></html>`;
+        const live = typeof document !== 'undefined' ? document.querySelector('.boq-dash') : null;
+        const clone = live ? (live.cloneNode(true) as HTMLElement) : null;
+        if (clone) {
+            clone.querySelectorAll('.boq-dash-tools, .boq-dash-printpanel, .boq-printpreview, .boq-btn, .boq-pill, .boq-filterchips').forEach((node) => node.remove());
+            clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
+        }
+        let css = '';
+        try {
+            Array.from(document.styleSheets).forEach((sheet) => {
+                try { Array.from(sheet.cssRules).forEach((rule) => { css += rule.cssText + '\n'; }); } catch (e) { void e; }
+            });
+        } catch (e) { void e; }
+        const theme = document.documentElement.getAttribute('data-boq-theme') || 'light';
+        const body = clone ? clone.outerHTML : '<p>مفيش محتوى للطباعة.</p>';
+        const extra = `
+@page { size: ${paper} ${orient}; margin: 8mm; }
+html, body { background: #fff !important; }
+body { margin: 0; padding: 0; }
+.boq-dash { max-width: none !important; width: 100% !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.boq-dash * { break-inside: avoid; page-break-inside: avoid; }
+.boq-dash-head { margin: 0 0 8px !important; }
+.boq-dash-grid, .boq-dash-row, .boq-dash-cards { break-inside: auto; }
+.boq-gantt, .boq-table-wrap { overflow: visible !important; max-height: none !important; }
+.boq-btn, .boq-pill, button { display: none !important; }
+`;
+        return `<!doctype html><html dir="rtl" lang="ar" data-boq-theme="${theme}"><head><meta charset="utf-8"><base href="${location.origin}/"><title>${title || 'داشبورد'}</title><style>${css}</style><style>${extra}</style></head><body>${body}</body></html>`;
     };
 
     // الطباعة من مستند مستقل: بنفتح معاينة (iframe) وبنطبع منها — مفيش أي اعتماد على تنسيقات الشاشة
