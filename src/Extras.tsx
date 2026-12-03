@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { EvmCurve, BarChart, type Tick } from './Charts';
 import { compute, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
-import { costOf, money, workersOf, type Analysis } from './analysis';
+import { costOf, money, workersOf, evmOf, type Analysis } from './analysis';
 
 const nv = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const Field = ({ label, value, onChange, hint, step, max, sug }: { label: string; value: number; onChange: (v: number) => void; hint?: string; step?: number; max?: number; sug?: { value: number; basis: string } }) => <label className="boq-field">
@@ -98,16 +98,7 @@ export function CashTerms({ project, update, an }: { project: Project; update: (
 }
 
 export function EvmPanel({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
-    const bac = an.totalCost;
-    const items = project.items;
-    const ev = items.reduce((s, it) => s + costOf(it) * Math.min(100, Math.max(0, it.progress || 0)) / 100, 0);
-    const withAc = items.filter((it) => (it.ac || 0) > 0);
-    const ac = withAc.reduce((s, it) => s + (it.ac || 0), 0);
-    const evAc = withAc.reduce((s, it) => s + costOf(it) * Math.min(100, Math.max(0, it.progress || 0)) / 100, 0);
-    const pv = bac * an.plannedNow / 100;
-    const cpi = ac > 0 && evAc > 0 ? evAc / ac : 0;
-    const spi = pv > 0 ? ev / pv : 0;
-    const eac = cpi > 0 ? bac / cpi : 0;
+    const { bac, pv, ev, ac, cpi, spi, eac } = evmOf(project, an);
     const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
     return <>
         <div className="boq-sub">التكلفة الفعلية وقيمة الإنجاز (EVM)</div>

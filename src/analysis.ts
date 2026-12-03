@@ -47,6 +47,23 @@ export function todayISO(): string {
     return new Date().toISOString().slice(0, 10);
 }
 
+export interface Evm { bac: number; pv: number; ev: number; ac: number; evAc: number; cpi: number; spi: number; eac: number; vac: number }
+
+// مؤشرات القيمة المكتسبة: BAC/PV/EV/AC وCPI/SPI/EAC/VAC — دالة نقية عشان تتختبر بقيم معروفة
+export function evmOf(project: Project, an: Analysis): Evm {
+    const bac = an.totalCost;
+    const items = project.items;
+    const ev = items.reduce((sum, item) => sum + costOf(item) * Math.min(100, Math.max(0, item.progress || 0)) / 100, 0);
+    const withAc = items.filter((item) => (item.ac || 0) > 0);
+    const ac = withAc.reduce((sum, item) => sum + (item.ac || 0), 0);
+    const evAc = withAc.reduce((sum, item) => sum + costOf(item) * Math.min(100, Math.max(0, item.progress || 0)) / 100, 0);
+    const pv = bac * an.plannedNow / 100;
+    const cpi = ac > 0 && evAc > 0 ? evAc / ac : 0;
+    const spi = pv > 0 ? ev / pv : 0;
+    const eac = cpi > 0 ? bac / cpi : 0;
+    return { bac, pv, ev, ac, evAc, cpi, spi, eac, vac: eac ? bac - eac : 0 };
+}
+
 export function analyse(schedule: Schedule, project: Project): Analysis {
     const total = Math.max(1, schedule.total);
     const workers = new Array<number>(total).fill(0);
