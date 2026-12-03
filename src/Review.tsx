@@ -53,16 +53,30 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const acceptShown = () => {
         const targets = rows.filter((r) => statusOf(r) === 'proposed');
-        if (!targets.length) return;
-        if (!window.confirm(`اعتماد كل العلاقات المقترحة (${targets.length}) مرة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
+        // اقتراحات مدقق الذكاء جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
+        const aiList = audit?.missing || [];
+        const total = targets.length + aiList.length;
+        if (!total) return;
+        if (!window.confirm(`اعتماد كل العلاقات المقترحة (${total}) مرة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
         const keys = new Set(targets.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
-        const items = project.items.map((it) => ({
+        let items = project.items.map((it) => ({
             ...it,
             preds: it.preds.map((p) => (keys.has(`${it.id}|${p.id}|${p.type}`) ? { ...p, status: 'accepted' as const } : p)),
         }));
         const entries: FeedbackEntry[] = targets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
+        aiList.forEach((m) => {
+            items = items.map((it) => it.id !== m.to ? it : {
+                ...it,
+                preds: it.preds.some((p) => p.id === m.from)
+                    ? it.preds.map((p) => (p.id === m.from ? { ...p, status: 'accepted' as const } : p))
+                    : it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق الذكاء: ${m.why}`, conf: 'med' as const, status: 'accepted' as const }]),
+            });
+            entries.push({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد علاقة من اقتراح المدقق (جماعي)' });
+        });
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat(entries) });
+        if (audit) setAudit({ ...audit, missing: [] });
     };
+    const proposedTotal = proposed.length + (audit?.missing?.length || 0);
 
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
@@ -99,11 +113,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
             </p>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposed.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق الذكاء'}</button>
-                <button type="button" className="boq-btn is-primary" disabled={!proposed.length} onClick={acceptShown}>اعتماد الكل ({proposed.length})</button>
+                <button type="button" className="boq-btn is-primary" disabled={!proposedTotal} onClick={acceptShown}>اعتماد الكل ({proposedTotal})</button>
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
             {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق الذكاء ({audit.model || 'AI'}): {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}

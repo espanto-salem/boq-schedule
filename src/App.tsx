@@ -1959,7 +1959,7 @@ export function App() {
             </div>
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ وضع الربط شغّال (اضغط للإيقاف)' : 'وضع الربط'}</button>
-                <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
+                {cUser && cUser.uid === ADMIN_UID && <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>}
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
                     <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>

@@ -57,6 +57,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showDates, setShowDates] = useState(true);
     const [showCode, setShowCode] = useState(true);
     const [showDeps, setShowDeps] = useState(true);
+    // معالم البنود (نقطة التوريد الحرجة، المايلستون، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
+    const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
+    const showMarks = showMarksRaw === true;
     const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
     const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 1.8);
     const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', false);
@@ -540,6 +543,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
+                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون، وخط الـFree Float">معالم الجدول</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
                 <span className="boq-gzoom">لون الأسهم</span>
@@ -560,7 +564,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
-                <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)` }}>
+                <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head">
                         <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
                         {showCode ? <span className="boq-gcode">الكود</span> : null}
@@ -570,7 +574,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     </div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
                     <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
                     <div className="boq-gtrack is-mile">
                         <span className="boq-mile is-start" style={{ left: `${X(0)}%` }} title={`بداية المشروع — ${dstr(0)}`} />
@@ -618,9 +622,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
                                 {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
-                                {row.item.milestone ? <span className="boq-mile is-user" style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · مايلستون — ${dstr(row.item.es)}`} /> : null}
-                                {!row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
-                                {!row.item.milestone && row.item.ff > 0 && <span
+                                {showMarks && row.item.milestone ? <span className="boq-mile is-user" style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · مايلستون — ${dstr(row.item.es)}`} /> : null}
+                                {showMarks && !row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
+                                {showMarks && !row.item.milestone && row.item.ff > 0 && <span
                                     className="boq-float"
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
                                 />}
