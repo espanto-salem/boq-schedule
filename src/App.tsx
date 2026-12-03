@@ -2048,11 +2048,12 @@ export function App() {
                 applyItems(next);
                 setRelEdit(null);
                 if (!detect) return;
-                const before = compute(project);
-                const after = compute({ ...project, whatIf: null, items: next });
+                // المتأثرون: اللي اتشال منه سابق في التعديل ده، أو بقى من غير سابق، أو اتكسر تسلسله (حلقة/معكوس/بداية من يوم صفر)
+                const beforeSet = new Set(project.items.reduce((all: string[], x) => all.concat(x.preds.map((p) => `${p.id}>${x.id}`)), []));
                 const hit = new Set<string>();
-                after.items.forEach((a) => { const b = before.items.find((x) => x.id === a.id); if (b && (b.es !== a.es || b.ef !== a.ef)) hit.add(a.id); });
+                next.forEach((x) => { if (x.preds.some((p) => !beforeSet.has(`${p.id}>${x.id}`))) hit.add(x.id); });
                 next.forEach((x, i) => { if (i > 0 && !x.preds.some((p) => next.some((y) => y.id === p.id))) hit.add(x.id); });
+                auditLinks({ ...project, whatIf: null, items: next }).forEach((v) => { if (v.kind !== 'unclassified') (v.ids || []).forEach((id) => hit.add(id)); });
                 const ids = Array.from(hit).filter((id) => editedIds.indexOf(id) === -1);
                 if (ids.length) setAffected(ids); else setRelNote('تم التعديل — مفيش بند تاني اتأثر، والجدول اتحدث.');
             };
@@ -2155,7 +2156,7 @@ export function App() {
         {affected ? <div className="boq-modal-back" onClick={() => setAffected(null)}>
             <div className="boq-modal" role="dialog" aria-label="بنود اتأثرت" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تعديلك أثّر على {affected.length} بند</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAffected(null)}>×</button></div>
-                <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتغير مسارها أو بقى ليها سابق ناقص بعد التعديل. تحب أربطهم بالذكاء الاصطناعي ولا يدوي؟</p>
+                <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم بالذكاء الاصطناعي ولا يدوي؟</p>
                 <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => void relAi(affected)}>{relAiBusy ? 'بيسأل الذكاء…' : 'اربطهم بالذكاء الاصطناعي'}</button>
