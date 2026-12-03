@@ -1673,3 +1673,7 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 @media (min-width: 1000px) {
     .boq-dash-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+.boq-dash, .boq-dash-row, .boq-dash-card, .boq-dash-attn, .boq-dash-attn-row { min-width: 0; max-width: 100%; }
+.boq-dash-attn-name { flex: 1 1 auto; min-width: 0; }
+.boq-dash-attn-tags { flex-wrap: wrap; justify-content: flex-end; }
