@@ -1163,6 +1163,11 @@ export function App() {
         for (let k = 0; k < text.length; k += 1) h = ((h * 33) ^ text.charCodeAt(k)) >>> 0;
         return `${p.items.length}-${h.toString(36)}`;
     };
+    // العلاقات اللي المدقق/القواعد اعتمدها بتتسجل على الجهاز لوحدها (مش جوه المشروع) عشان
+    // مزامنة السحابة ما ترجّعهاش «مقترحة» وتعيد الرسالة مع كل ريفريش.
+    const acceptedStoreKey = () => `boq.auditAccepted.v1:${current.cloudId || current.id}`;
+    const readAccepted = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(acceptedStoreKey()) || '[]')); } catch (e) { return new Set(); } };
+    const markAccepted = (keys: string[]) => { if (!keys.length) return; try { const set = readAccepted(); keys.forEach((k) => set.add(k)); localStorage.setItem(acceptedStoreKey(), JSON.stringify(Array.from(set))); } catch (e) { void e; } };
     const auditFp = auditFingerprint(project);
     useEffect(() => {
         if (!project.items.length) return undefined;
@@ -1187,6 +1192,7 @@ export function App() {
                 if ((target.preds || []).some((p) => p.id === m.from)) return;
                 // اعتماد سابق مسجّل في سجل الملاحظات: مفيش داعي نضيفه تاني ولا نظهر رسالة
                 if ((cur.feedback || []).some((f) => f.action === 'accept' && f.itemId === m.to && f.predId === m.from)) return;
+                if (readAccepted().has(`${m.to}|${m.from}`)) return;
                 items = items.map((it) => (it.id === m.to ? {
                     ...it,
                     preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
@@ -1194,6 +1200,7 @@ export function App() {
                 added.push(m);
             });
             if (added.length) {
+                markAccepted(added.map((m) => `${m.to}|${m.from}`));
                 const back = cur;
                 const entries = added.map((m) => ({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد تلقائي (مدقق النظام + مفيش تعارض مع القواعد)' }));
                 const next = { ...cur, items, feedback: (cur.feedback || []).concat(entries), auditStamp: auditFp };
@@ -1217,7 +1224,7 @@ export function App() {
         // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
             const cur0 = projectRef.current;
             const hits: { itemId: string; predId: string }[] = [];
-            const known = new Set((cur0.feedback || []).filter((f) => f.action === 'accept').map((f) => `${f.itemId}|${f.predId}`));
+            const known = new Set(Array.from(readAccepted()).concat((cur0.feedback || []).filter((f) => f.action === 'accept').map((f) => `${f.itemId}|${f.predId}`)));
             const items0 = cur0.items.map((it) => {
                 let changed = false;
                 const preds = (it.preds || []).map((p) => {
@@ -1233,6 +1240,7 @@ export function App() {
             if (items0.some((it, idx) => it !== cur0.items[idx])) {
                 const back0 = cur0;
                 const next0 = { ...cur0, items: items0, feedback: (cur0.feedback || []).concat(hits.map((h) => ({ ts: new Date().toISOString(), itemId: h.itemId, predId: h.predId, action: 'accept' as const, note: 'اعتماد تلقائي (قاعدة عالية الثقة)' }))) };
+                markAccepted(items0.flatMap((it) => (it.preds || []).filter((p) => p.status === 'accepted' && p.src === 'rules').map((p) => `${it.id}|${p.id}`)));
                 projectRef.current = next0;
                 update(next0);
                 if (hits.length) {
