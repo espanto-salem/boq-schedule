@@ -33,11 +33,8 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
         for (let i = 0; i < nodes.length; i += 1) {
             progress(`بيجهّز صفحة ${i + 1} من ${nodes.length}…`);
             const el = nodes[i];
-            el.scrollIntoView({ block: 'start' });
-            await new Promise((resolve) => setTimeout(resolve, 180));
-            const rect = el.getBoundingClientRect();
-            const fullH = Math.max(200, Math.ceil(rect.height));
-            const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, width: Math.ceil(rect.width), height: fullH, windowWidth: document.documentElement.clientWidth, windowHeight: Math.max(fullH, window.innerHeight), scrollX: 0, scrollY: -window.scrollY });
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false });
             const ratio = PAGE_W / canvas.width;
             const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
             let y = 0;
