@@ -497,8 +497,11 @@ export function criticalPath(schedule: Schedule): { ids: string[]; days: number 
         cur = driver;
     }
     chain.reverse();
-    const durSum = chain.reduce((sum, item) => sum + Math.max(0, item.dur), 0);
-    return { ids: chain.map((item) => item.id), days: Math.max(0, Math.round(durSum + lagSum)) };
+    // طول المسار = من بداية أول بند لنهاية آخر بند في السلسلة (بيتطابق مع مدة المشروع، حتى مع علاقات SS/FF والفواصل)
+    const first = chain[0];
+    const last = chain[chain.length - 1];
+    void lagSum;
+    return { ids: chain.map((item) => item.id), days: first && last ? Math.max(0, Math.round(last.ef - first.es)) : 0 };
 }
 
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {

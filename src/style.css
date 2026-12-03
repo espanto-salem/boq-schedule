@@ -701,6 +701,7 @@ td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 
 .boq-evm{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .boq-evm .boq-stat{width:auto!important;min-width:0}
+@media (min-width:900px){.boq-evm{grid-template-columns:repeat(4,1fr)}}
 
 .boq-ai{margin-inline-start:8px;padding:1px 8px;font:inherit;font-size:.72rem;border:1px solid #8aa;border-radius:999px;background:#eef6f4;color:#2a6f62;cursor:pointer}
 .boq-ai:hover{background:#d9ece7}

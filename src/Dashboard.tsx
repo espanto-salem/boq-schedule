@@ -104,7 +104,9 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem }: 
 
     const maxCost = Math.max(1, ...costBySection.map((row) => row[1]));
     const maxLabor = Math.max(1, ...laborByTrade.map((row) => row.manDays));
-    const critTotal = path.days > 0 ? path.days : critBySection.reduce((sum, row) => sum + row[1], 0);
+    const critRaw = critBySection.reduce((sum, row) => sum + row[1], 0);
+    const critTotal = path.days > 0 ? path.days : critRaw;
+    const critScale = critRaw > 0 ? critTotal / critRaw : 1; // نسب الأقسام بتتوزع على طول المسار الفعلي فمجموعها 100%
     const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
 
     // مستند طباعة مستقل: HTML كامل جوه iframe — مفيش أي اعتماد على تنسيقات الشاشة
@@ -286,7 +288,7 @@ body { margin: 0; padding: 0; }
                             {(() => {
                                 let offset = 0;
                                 return critBySection.map(([name, days], index) => {
-                                    const dash = (days / critTotal) * 100;
+                                    const dash = (days * critScale / critTotal) * 100;
                                     const circle = <circle key={name} cx="60" cy="60" r="46" fill="none" stroke={palette[index % palette.length]} strokeWidth="16"
                                         strokeDasharray={`${dash} ${100 - dash}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)" />;
                                     offset += dash;
@@ -297,7 +299,7 @@ body { margin: 0; padding: 0; }
                             <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">طول المسار (يوم)</text>
                         </svg>
                         <ul className="boq-dash-legend-list">
-                            {critBySection.map(([name, days], index) => <li key={name}><i style={{ background: palette[index % palette.length] }} />{name}<span>{Math.round((days / critTotal) * 100)}%</span></li>)}
+                            {critBySection.map(([name, days], index) => <li key={name}><i style={{ background: palette[index % palette.length] }} />{name}<span>{Math.round((days * critScale / critTotal) * 100)}%</span></li>)}
                         </ul>
                     </div>}
             </div> : null}
