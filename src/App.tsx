@@ -453,6 +453,7 @@ export function App() {
     const [toast, setToast] = useState('');
     // إجراء تراجع اختياري مع التوست — كل تطبيق بيقول «تم التطبيق» ويسمح بالرجوع بضغطة
     const [undo, setUndo] = useState<(() => void) | null>(null);
+    const [libExpand, setLibExpand] = useState(false);
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
     const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('boq.theme.v1') || 'light'; } catch (e) { void e; return 'light'; } });
@@ -2252,27 +2253,28 @@ export function App() {
                     setNewEntry({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
                 }}>أضف للمكتبة</button>
             </div>
-            {prodLib.length === 0 ? <Caption>المكتبة فاضية لسه. أضف بند فوق، أو عدّل إنتاجية أي بند وهيتسجل هنا.</Caption> : <div className="boq-table-wrap"><table className="boq-table boq-libtable">
+            {prodLib.length === 0 ? <Caption>المكتبة فاضية لسه. أضف بند فوق، أو عدّل إنتاجية أي بند وهيتسجل هنا.</Caption> : <><div className="boq-tools" style={{ marginBottom: 6 }}><button type="button" className="boq-btn is-quiet" aria-pressed={libExpand} onClick={() => setLibExpand(!libExpand)}>{libExpand ? 'اختصر الأسماء' : 'عرض الكل'}</button></div>
+            <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية/يوم/طقم</th><th>الأطقم</th><th>المصدر</th><th></th></tr></thead>
                 <tbody>{prodLib.map((e) => <tr key={e.id}>
-                    <td data-l="البند">{e.name}</td><td data-l="الوحدة">{e.unit}</td>
+                    <td data-l="البند"><span className="boq-libname" title={e.name}>{e.name}</span></td><td data-l="الوحدة">{e.unit}</td>
                     <td data-l="الإنتاجية"><input className="boq-input boq-mini" type="number" step={0.5} value={e.prod} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, prod: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
                     <td data-l="الأطقم"><input className="boq-input boq-mini" type="number" value={e.crew} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, crew: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
                     <td data-l="المصدر"><input className="boq-input" value={e.note} placeholder={e.origin === 'learned' ? 'اتعلّمت من تعديلك' : 'ملاحظة'} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, note: ev.target.value } : x)))} /></td>
                     <td><button type="button" className="boq-btn is-quiet" onClick={() => { const next = prodLib.filter((x) => x.id !== e.id); saveLib(next); applyLibToProject(next); }}>حذف</button></td>
-                </tr>)}</tbody></table></div>}
+                </tr>)}</tbody></table></div></>}
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => { const n = applyLib(project.items, withGlobal(prodLibRef.current)); update({ ...project, items: n }); }}>طبّق المكتبة على بنود المشروع</button>
             </div>
         </Group>
         <Group label="مراجعة الافتراضات" heading>
             <Paragraph>كل بند وإنتاجيته جاية منين. غيّر الرقم هنا مباشرة وهيتحفظ في مكتبتك.</Paragraph>
-            <div className="boq-table-wrap"><table className="boq-table boq-libtable">
+            <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
                 <tbody>{schedule.items.map((it) => {
                     const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
-                        <td data-l="البند">{it.name}</td><td data-l="الوحدة">{it.unit}</td>
+                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
                         <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
                         <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
                         <td data-l="المدة">{it.dur} يوم</td>

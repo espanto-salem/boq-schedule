@@ -1566,3 +1566,25 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 /* شبكة أمان لكل الجداول: نصوص البنود الطويلة تتكسر جوه الخلية بدل ما تمدد الجدول */
 .boq-table td, .boq-table th, .boq-table2 td, .boq-table2 th { overflow-wrap: anywhere; word-break: break-word; }
 .boq-table-wrap, .boq-scroll { max-width: 100%; }
+
+/* ---- مكتبة الإنتاجية ومراجعة الافتراضات: أعمدة ثابتة، وحدة بسطر واحد، اسم البند سطرين مع «عرض الكل» ---- */
+.boq-libtable { table-layout: fixed; width: 100%; }
+.boq-libtable th, .boq-libtable td { vertical-align: middle; }
+.boq-libtable th:nth-child(1), .boq-libtable td:nth-child(1) { width: 42%; }
+.boq-libtable th:nth-child(2), .boq-libtable td:nth-child(2) { width: 7%; white-space: nowrap; text-align: center; }
+.boq-libtable th:nth-child(3), .boq-libtable td:nth-child(3) { width: 13%; }
+.boq-libtable th:nth-child(4), .boq-libtable td:nth-child(4) { width: 8%; }
+.boq-libtable th:nth-child(5), .boq-libtable td:nth-child(5) { width: 12%; }
+.boq-libtable th:nth-child(6), .boq-libtable td:nth-child(6) { width: 18%; }
+.boq-libname { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; }
+.boq-libtable.is-expanded .boq-libname { -webkit-line-clamp: 60; }
+.boq-libtable td[data-l="المصدر"], .boq-libtable td[data-l="المدة"] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boq-libtable .boq-input, .boq-libtable .boq-mini { width: 100%; box-sizing: border-box; min-width: 0; }
+.boq-libtable .boq-cellsug { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.boq-libtable .boq-cellsug > .boq-input { flex: 1 1 auto; }
+.boq-lib-add { display: grid; grid-template-columns: 34fr 7fr 13fr 8fr 20fr auto; gap: 8px; align-items: center; }
+@media (max-width: 760px) {
+    .boq-libtable { table-layout: auto; }
+    .boq-libtable th:nth-child(n), .boq-libtable td:nth-child(n) { width: auto; }
+    .boq-lib-add { grid-template-columns: 1fr 1fr; }
+}
