@@ -2857,7 +2857,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} />}
+        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />

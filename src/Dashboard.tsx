@@ -13,6 +13,7 @@ type Props = {
     an: Analysis;
     title?: string;
     onOpenItem?: (id: string) => void;
+    onGoPage?: (page: string) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -31,7 +32,7 @@ const sectionOf = (item: { sec?: string }): string => {
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
 
-export default function Dashboard({ project, schedule, an, title, onOpenItem }: Props) {
+export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage }: Props) {
     const [sec, setSec] = useState<string>('all');
     const [asTable, setAsTable] = useState(false);
     const [printOpen, setPrintOpen] = useState(false);
@@ -197,11 +198,11 @@ body { margin: 0; padding: 0; }
             </div>
         </div> : null}
 
-        <div className="boq-dash-filters" role="group" aria-label="فلاتر الداشبورد">
+        {sections.length > 1 ? <div className="boq-dash-filters" role="group" aria-label="فلاتر الداشبورد">
             <span className="boq-dash-filter-label">القسم (زي المقايسة)</span>
             <button type="button" className={`boq-pill${sec === 'all' ? ' is-on' : ''}`} onClick={() => setSec('all')}>كل الأقسام</button>
             {sections.map((name) => <button key={name} type="button" className={`boq-pill${sec === name ? ' is-on' : ''}`} onClick={() => setSec(name)}>{name}</button>)}
-        </div>
+        </div> : null}
 
         <div className="boq-dash-printhead">
             <b>{title || 'داشبورد المشروع'}</b>
@@ -250,7 +251,7 @@ body { margin: 0; padding: 0; }
 
             {inc.cost ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>توزيع التكلفة على أقسام المقايسة</b><span>{hasPrices ? 'تقديرية' : 'غير مسجل'}</span></div>
-                {!hasPrices ? <p className="boq-dash-empty">مفيش أسعار مسجلة على البنود — التكلفة هتفضل «غير مسجل» لحد ما تحط الأسعار.</p>
+                {!hasPrices ? <p className="boq-dash-empty">مفيش أسعار مسجلة على البنود — التكلفة هتفضل «غير مسجل» لحد ما تحط الأسعار.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('cost')}>افتح تاب التكلفة</button></> : null}</p>
                     : asTable ? <table className="boq-dash-table"><thead><tr><th>القسم</th><th>التكلفة</th></tr></thead><tbody>
                         {costBySection.map(([name, value]) => <tr key={name}><td>{name}</td><td>{money(value)}</td></tr>)}
                     </tbody></table>
