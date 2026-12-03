@@ -1,4 +1,5 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
+import { kbPass } from './kb/wire';
 import { enTerms, findCyclePath } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
@@ -341,7 +342,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const soil = items.filter((x) => /حفر|ردم|تسوية|دك/.test(x.name));
         if (soil[0]) addPred(cur3, soil[0]);
     }
-    return { project: refineLinks({ ...project, items }), removed, added, links: linked };
+    return { project: kbPass(refineLinks({ ...project, items })), removed, added, links: linked };
 }
 
 function reaches(items: Item[], from: string, target: string): boolean {
