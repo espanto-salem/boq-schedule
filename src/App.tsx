@@ -6,6 +6,7 @@ import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring,
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
+import { loadVersions, pushVersion, restoreVersion } from './versions';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
 import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar } from './ui';
@@ -635,6 +636,11 @@ export function App() {
         libRef.current = next;
         setLibState(next);
         if (ready) setLibStored(next);
+        // سجل نسخ: لقطة للمشروع الحالي (بتمنع التكرار وبتعمل فاصل دقيقة بين اللقطات)
+        try {
+            const entry = next.list.find((row) => row.id === next.current);
+            if (entry) pushVersion(entry.id, entry.project);
+        } catch (e) { void e; }
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
     const project = current.project;
@@ -653,10 +659,13 @@ export function App() {
             const fixed = enforceLogic(p);
             let target = fixed.project;
             if (fixed.added || fixed.removed) {
+                const beforeFix = p;
                 const next = { ...target, whatIf: null };
                 projectRef.current = next;
                 update(next);
                 setImportNote(`المدقق راجع العلاقات أوتوماتيك: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} رابط مخالف للقواعد — من غير ما تشغّل حاجة.`);
+                setUndo(() => () => { projectRef.current = beforeFix; update(beforeFix); setToast('تم التراجع عن مراجعة العلاقات التلقائية'); });
+                setToast(`المدقق صلّح ${fixed.added + fixed.removed} علاقة تلقائيًا — اضغط «تراجع» لو مش موافق`);
                 target = next;
             }
             setLinkAudit(auditLinks(target));
@@ -3130,6 +3139,31 @@ export function App() {
                     : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}
             </div>
             <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
+        </Group>
+        <Group title="سجل نسخ المشروع" note="لقطات تلقائية بتتحفظ مع كل تعديل (آخر 20 نسخة) — تقدر ترجع لأي واحدة">
+            {(() => {
+                const versions = loadVersions(current.id).slice(-8).reverse();
+                if (!versions.length) return <p className="boq-note">لسه مفيش نسخ محفوظة للمشروع ده — أول تعديل هيعمل نسخة.</p>;
+                return <div className="boq-verlist">
+                    {versions.map((row) => {
+                        const at = new Date(row.at);
+                        const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+                        const snapshot = row.project as Project | null;
+                        const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items.length : 0;
+                        return <div className="boq-verrow" key={row.at}>
+                            <span>{stamp}</span>
+                            <small>{items} بند</small>
+                            <button type="button" className="boq-btn is-quiet" onClick={() => {
+                                const found = restoreVersion(current.id, row.at);
+                                if (!found) { setToast('النسخة دي مش موجودة'); return; }
+                                if (!window.confirm(`هترجع المشروع لنسخة ${stamp} (${items} بند). التعديلات اللي بعدها هتتشال — بس تقدر ترجعها بـ«تراجع». تكمّل؟`)) return;
+                                update(found.project as Project);
+                                setToast(`رجعت المشروع لنسخة ${stamp}`);
+                            }}>استرجع</button>
+                        </div>;
+                    })}
+                </div>;
+            })()}
         </Group>
         </section>}
 

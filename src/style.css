@@ -1777,3 +1777,7 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-printpreview-acts { display: flex; gap: 8px; }
 .boq-printpreview-frame { flex: 1; width: 100%; border: 0; background: #fff; }
 @media print { .boq-printpreview { display: none !important; } }
+
+.boq-verlist { display: grid; gap: 6px; }
+.boq-verrow { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: var(--ds-bg1); font-size: 13px; }
+.boq-verrow small { color: var(--ds-ink-2); }
