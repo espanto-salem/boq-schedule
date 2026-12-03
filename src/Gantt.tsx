@@ -296,7 +296,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     // ممرات متدرجة: لو لسه فيه سهم عموده الرأسي بيعدي على شريط (مفيش ممر نضيف على طول المسافة)،
     // السهم ينزل درجة درجة: أفقي في ممر الصف، رأسي في عمود فاضي، لحد ما يوصل — عشان صفر تعدّي على أي شريط
-    const rowCount = spanRows.length;
+    const rowCount = Math.max(1, rows.length);
     const rowIndexAt = (y: number) => Math.max(0, Math.min(rowCount - 1, Math.round(y - TOP_ROWS - 0.5)));
     // مهم: spanRows مش مفهرسة بترتيب الصفوف (بتتخطى صفوف الأقسام والمعالم)، فالمقارنة بالـ y مش بالفهرس
     const colFree = (x: number, r0: number, r1: number): boolean => {
