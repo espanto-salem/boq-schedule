@@ -1520,3 +1520,8 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-field > .boq-datef .boq-cal-btn { flex: 0 0 auto; }
 /* شيب اللوجو على اللوحة الداكنة: padding أوسع عشان الأيقونة تبان كاملة */
 .boq-ob-side-top .boq-logo-mark.is-img { width: 46px; height: 46px; padding: 6px; border-radius: 13px; }
+
+/* ---- فورم بيانات المشروع: عمود واحد واضح بدل عمودين مضغوطين ---- */
+.boq-ob-form .boq-pair { grid-template-columns: 1fr; gap: 10px; }
+.boq-ob-form .boq-field > .boq-datef input[type="text"] { min-width: 140px; }
+.boq-ob-form .boq-field > span:not(.boq-datef) { white-space: normal; }
