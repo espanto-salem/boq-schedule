@@ -1695,7 +1695,9 @@ export function App() {
             .filter((item) => !removedIds.has(item.id))
             .map((item) => changed.get(item.id) || item)
             .concat(mergePreview.added);
-        const next: Project = { ...project, whatIf: null, items: nextItems };
+        let next: Project = { ...project, whatIf: null, items: nextItems };
+        // البنود الجديدة بتتربط تلقائيًا بمرحلة التنفيذ اللي قبلها زي أي بند بيتضاف من الشاشة
+        mergePreview.added.forEach((row) => { next = withLinks(next, row.id); });
         setMergeUndo(project);
         projectRef.current = next;
         update(next);
