@@ -701,10 +701,29 @@ export function App() {
         setHistTick((n) => n + 1);
         setToast('تمت إعادة التعديل');
     };
+    // سجل تعديلات مختصر: بيقول إيه اللي اتغير (بنود/علاقات) عشان يبقى فيه أثر للمراجعة
+    const logEntry = (before: Project, after: Project): { at: string; text: string } | null => {
+        const nb = before.items.length; const na = after.items.length;
+        const links = (p: Project) => p.items.reduce((sum, item) => sum + ((item.preds || []).length), 0);
+        const lb = links(before); const la = links(after);
+        const at = new Date().toISOString();
+        if (na !== nb) return { at, text: na > nb ? `اتضافت ${na - nb} بند (${nb} ← ${na})` : `اتشال ${nb - na} بند (${nb} ← ${na})` };
+        if (la !== lb) return { at, text: `العلاقات اتعدلت (${lb} ← ${la} رابط)` };
+        const rateSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.rate || 0), 0);
+        if (Math.round(rateSum(before)) !== Math.round(rateSum(after))) return { at, text: 'أسعار البنود اتعدلت' };
+        const progSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.progress || 0), 0);
+        if (Math.round(progSum(before)) !== Math.round(progSum(after))) return { at, text: 'نسب الإنجاز اتحدثت' };
+        return null;
+    };
     const update = (rawNext: Project, keepScen = false) => {
         if (!keepScen) setScen(null);
         setAiPend(null);
-        const next = breakCycles(rawNext);
+        let next = breakCycles(rawNext);
+        const prevProject = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
+        if (prevProject) {
+            const entry = logEntry(prevProject, next);
+            if (entry) next = { ...next, log: (next.log || []).concat([entry]).slice(-200) };
+        }
         if (!histSkip.current) {
             const before = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
             if (before && JSON.stringify(before) !== JSON.stringify(next)) {
@@ -3140,6 +3159,19 @@ export function App() {
                     : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}
             </div>
             <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
+        </Group>
+        <Group title="سجل التعديلات" note="آخر التغييرات المهمة على المشروع (بنود، علاقات، أسعار، إنجاز)">
+            {(() => {
+                const entries = (project.log || []).slice(-15).reverse();
+                if (!entries.length) return <p className="boq-note">لسه مفيش تعديلات مسجلة على المشروع ده.</p>;
+                return <div className="boq-verlist">
+                    {entries.map((row, index) => {
+                        const at = new Date(row.at);
+                        const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+                        return <div className="boq-verrow" key={`${row.at}-${index}`}><span>{row.text}</span><small>{stamp}</small></div>;
+                    })}
+                </div>;
+            })()}
         </Group>
         <Group title="سجل نسخ المشروع" note="لقطات تلقائية بتتحفظ مع كل تعديل (آخر 20 نسخة) — تقدر ترجع لأي واحدة">
             {(() => {
