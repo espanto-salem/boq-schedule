@@ -135,7 +135,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
         <input className="boq-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في القاعدة…" aria-label="ابحث في قاعدة الأسعار" />
         <div className="boq-pdb">
             {shown.map(({ e, i }) => <div className="boq-pdbrow" key={i}>
-                <span className="boq-pdbname">{e.name}<small>{e.unit}{e.date ? ` · ${e.date}` : ''} · {e.src === 'file' ? 'من ملف' : e.src === 'ai' ? 'تقدير AI' : 'يدوي'}</small></span>
+                <span className="boq-pdbname">{e.name}<small>{e.unit}{e.date ? ` · ${e.date}` : ''} · {e.src === 'file' ? 'من ملف' : e.src === 'ai' ? 'تقدير تلقائي' : 'يدوي'}</small></span>
                 <input className="boq-pdbrate" type="number" min={0} value={e.rate} aria-label={`سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, rate: Math.max(0, Number(ev.target.value) || 0) } : x)))} />
                 <button type="button" className="boq-lpdel" aria-label="امسح من القاعدة" onClick={() => commit(db.filter((_, j) => j !== i))}>×</button>
             </div>)}

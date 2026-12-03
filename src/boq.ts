@@ -308,7 +308,7 @@ export function autoSequenceBase(project: Project): Project {
                         if (targets.length) { preds = targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط تلقائي بأقرب مرحلة سابقة (نفس التخصص والقسم أولاً)', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const })); break; }
                     }
                     const smart = smartTargets(project.items, item);
-                    if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'سوابق ذكية: أقرب مرحلة سابقة في نفس التخصص', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const }));
+                    if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'سوابق تلقائية: أقرب مرحلة سابقة في نفس التخصص', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const }));
                 }
             }
             return { ...item, preds };
