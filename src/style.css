@@ -1694,3 +1694,12 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-dl-days { grid-area: days; color: #c2412d; font-weight: 700; font-variant-numeric: tabular-nums; }
 .boq-dl-row .boq-badge { grid-area: risk; justify-self: end; }
 @media (max-width: 700px) { .boq-dl-kpis { grid-template-columns: 1fr; } }
+
+/* خطة الضغط تحت رسالة التأخير: تنسيق مدمج من غير تداخل بين التاريخ والزر */
+.boq-dl.is-compact { padding: 0; }
+.boq-dl.is-compact .boq-dl-hero { padding: 14px 16px; border-radius: 14px; }
+.boq-dl.is-compact .boq-dl-input { gap: 16px; align-items: flex-end; }
+.boq-dl.is-compact .boq-dl-input .boq-field { display: flex; flex-direction: column; gap: 5px; min-width: 200px; }
+.boq-dl.is-compact .boq-dl-input .boq-field > span { position: static; inset: auto; transform: none; font-size: 11.5px; color: var(--ds-ink-3); }
+.boq-dl.is-compact .boq-dl-input input { margin: 0; width: 100%; }
+.boq-dl.is-compact .boq-dl-input .boq-btn { flex: 0 0 auto; }
