@@ -2869,12 +2869,13 @@ export function App() {
         <Group label="التكلفة والتدفق النقدي" heading>
             <Paragraph>اكتب سعر الوحدة لكل بند (بالجنيه) والتكلفة بتتحسب = الكمية × السعر، وتتوزع على أيام تنفيذ البند لحد ما يطلع صرف كل شهر. الأسعار التجريبية في المشروع النموذجي للتجربة بس. لو المقايسة المرفوعة فيها عمود سعر الوحدة بيتاخد تلقائياً.</Paragraph>
             <div className="boq-pricebox">
-                <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>تقدر تخلي النظام المجاني يقدّر أسعار سوق مصر بالجنيه. الأسعار بتتعلّم «تقديري» وتقدر تعدّلها.</small></div>
+                <div><b>{missingRates ? `${missingRates} بند من ${project.items.length} من غير سعر` : 'كل البنود ليها سعر'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتعلّم «تقديري» وتقدر تعدّلها.' : 'مفيش بنود ناقصة السعر — مفيش حاجة محتاجة تقدير.'}</small></div>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy || !missingRates} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
+                    {missingRates ? <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy} title={priceBusy || aiBusy ? 'التقدير شغال دلوقتي — استنى لما يخلص' : `بيقدّر سعر ${missingRates} بند ناقص`} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${missingRates} بند تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
+                        : <span className="boq-note">كل البنود مسعّرة — عدّل أي سعر من الجدول تحت على طول.</span>}
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
-                {priceProg ? <AiBar label="النظام بيقدّر الأسعار…" prog={priceProg} /> : null}
+                {priceProg ? <AiBar label="بيقدّر الأسعار…" prog={priceProg} /> : null}
                 {priceNote ? <p className="boq-note">{priceNote}</p> : null}
                 <BulkPricing
                     items={project.items}
