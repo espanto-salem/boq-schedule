@@ -371,7 +371,22 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     links.forEach((l) => {
         if (!l.pts.length) return;
         const lane = l.pts[2][0];
-        if (colFree(lane, rowIndexAt(l.y1), rowIndexAt(l.y2))) return;
+        const rs = rowIndexAt(l.y1);
+        const rt = rowIndexAt(l.y2);
+        if (colFree(lane, rs, rt)) return;
+        // أقرب عمود فاضي فعلاً (بحث للخارج من الممر الحالي) — السهم ياخده لوحده بدل ما يعدي على شريط
+        let pick = -1;
+        for (let d = 1; d < laneGrid.length && pick < 0; d += 1) {
+            const right = lane + d * 0.25;
+            const left = lane - d * 0.25;
+            if (right <= 99.5 && colFree(right, rs, rt)) pick = right;
+            else if (left >= 0.5 && colFree(left, rs, rt)) pick = left;
+        }
+        if (pick >= 0) {
+            usedLanes.set(pick, (usedLanes.get(pick) || 0) + 1);
+            l.pts = [[l.x1, l.y1], [l.x1, l.y1 - corridor], [pick, l.y1 - corridor], [pick, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
+            return;
+        }
         const stair = staircase(l);
         if (stair && stair.length > 2) l.pts = stair;
     });
