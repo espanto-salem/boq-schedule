@@ -621,7 +621,8 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 .boq-lib-add{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 2fr auto;gap:8px;margin:10px 0;align-items:center}
 input.boq-mini,select.boq-mini{width:84px}
-.boq-src{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#e8eef6;color:#234}
+.boq-src{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#e8eef6;color:#234;white-space:nowrap;min-width:max-content}
+td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 .boq-src.is-lib{background:#d9f2e3;color:#14532d}.boq-src.is-user{background:#fde9c8;color:#7a4a00}
 @media(max-width:700px){.boq-lib-add{grid-template-columns:1fr 1fr}.boq-lib-add>:first-child,.boq-lib-add>:nth-child(5),.boq-lib-add>button{grid-column:1/-1}
 .boq-libtable thead{display:none}.boq-libtable tr{display:block;border:1px solid var(--ds-line);color:var(--ds-ink);border-radius:10px;margin:8px 0;padding:6px}.boq-libtable td{display:flex;justify-content:space-between;gap:8px;padding:4px 6px;border:0}.boq-libtable td[data-l]::before{content:attr(data-l);color:var(--ds-ink-3);font-size:12px}}
