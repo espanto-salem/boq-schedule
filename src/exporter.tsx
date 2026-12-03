@@ -451,10 +451,10 @@ export function PrintPages({ c, sections }: { c: Ctx; sections: SectionId[] }) {
     </div>;
 }
 
-export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: string) => void): Promise<{ filename: string; bytes: number; pages: number }> {
+export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: string) => void, withCover = false): Promise<{ filename: string; bytes: number; pages: number }> {
     if (!sections.length) throw new Error('no sections');
     const { exportPdfText } = await dynImport(() => import('./pdftext'));
-    const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c));
+    const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c), withCover);
     const filename = `${safeName(c.name)} - جدول CPM.pdf`;
     save(blob, filename);
     return { filename, bytes: blob.size, pages };

@@ -109,7 +109,9 @@ export async function exportTextPdf(opts: { title: string; body: string; project
     pdf.save(opts.filename);
 }
 
-export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean): Promise<{ blob: Blob; pages: number }> {
+const SEC_TITLE: Record<SectionId, string> = { summary: 'ملخص المشروع', table: 'جدول البنود', gantt: 'جانت', critical: 'المسار الحرج', resources: 'العمالة', scurve: 'منحنى S', prices: 'الأسعار', cashflow: 'التدفق النقدي', progress: 'المتابعة' };
+
+export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean, withCover = false): Promise<{ blob: Blob; pages: number }> {
     const { jsPDF } = await import('jspdf');
     const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
     const pdf: Pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
@@ -398,9 +400,33 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 40 }, { h: 'المخطط %', w: 10, al: 'center' }, { h: 'الفعلي %', w: 10, al: 'center' }, { h: 'الحالة', w: 12 }], part.map((it) => [it.code, it.name, Math.round(itemPlanned(it, an.statusIdx)), it.progress || 0, statusOf(it, c)]), y, (k) => statusOf(part[k], c).startsWith('متأخر'));
         });
     }
+    // غلاف اختياري: افتراضيًا مقفول، فالمخرج الافتراضي ما بيتغيرش حرف
+    if (withCover) {
+        progress('بيجهّز الغلاف…');
+        pdf.insertPage(1); pdf.setPage(1);
+        pdf.setFillColor(243, 241, 236); pdf.rect(0, 0, W, H, 'F');
+        pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 30, 'F');
+        // مساحة الشعار: اسم التطبيق في مربع أبيض على اليمين
+        pdf.setFillColor(255, 255, 255); pdf.roundedRect(W - MX - 48, 6, 48, 18, 3, 3, 'F');
+        font(true, 13, INK); T(pdf, 'جدول', W - MX - 24, 14.5, 'center');
+        font(false, 6, MUTE); T(pdf, 'الكميات والبرنامج الزمني', W - MX - 24, 20, 'center');
+        font(false, 9, '#ffffff'); T(pdf, `تاريخ التقرير: ${today}`, MX + 55, 17, 'left');
+        font(true, 22, INK); T(pdf, 'تقرير المشروع', W / 2, 68, 'center');
+        font(true, 15, INK); T(pdf, fit(pdf, c.name, W - 2 * MX), W / 2, 80, 'center');
+        const meta = [project.client, project.location].filter(Boolean).join(' · ');
+        if (meta) { font(false, 10, MUTE); T(pdf, fit(pdf, meta, W - 2 * MX), W / 2, 89, 'center'); }
+        const yc = stats([['مدة المشروع', `${schedule.total} يوم عمل`], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['إجمالي التكلفة', an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'غير مسجل']], 108);
+        font(true, 11, INK); T(pdf, 'أقسام التقرير', W - MX, yc + 8);
+        font(false, 10, MUTE);
+        { let x = W - MX; sections.forEach((s, i) => { const label = SEC_TITLE[s] || s; T(pdf, label, x, yc + 16); x -= pdf.getTextWidth(mirror(label)) + 2.5; if (i < sections.length - 1) { T(pdf, '·', x, yc + 16); x -= pdf.getTextWidth('·') + 2.5; } }); }
+        font(false, 8, MUTE); T(pdf, 'اتولّد من تطبيق جدول — كل الحسابات اتعملت على جهازك', W / 2, H - 12, 'center');
+        pdf.setTextColor(31, 42, 68);
+    }
     // ترقيم الصفحات
     const total = pdf.getNumberOfPages();
-    for (let p = 1; p <= total; p += 1) { pdf.setPage(p); font(false, 8, MUTE); T(pdf, 'جدول CPM من المقايسة', W - MX, H - 6); T(pdf, `${p} / ${total}`, MX, H - 6, 'left'); }
+    const skip = withCover ? 1 : 0;
+    const bodyTotal = total - skip;
+    for (let p = skip + 1; p <= total; p += 1) { pdf.setPage(p); font(false, 8, MUTE); T(pdf, 'جدول CPM من المقايسة', W - MX, H - 6); T(pdf, `${p - skip} / ${bodyTotal}`, MX, H - 6, 'left'); }
     pdf.setProperties({ title: `${c.name} - جدول CPM`, subject: 'جدول CPM', creator: 'من المقايسة لجدول زمني CPM' });
     void BOT; void TRADE_LABEL;
     return { blob: pdf.output('blob'), pages: total };

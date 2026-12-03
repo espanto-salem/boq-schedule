@@ -608,6 +608,8 @@ export function App() {
 
     const [screenPrint, setScreenPrint] = useState(false);
     const [screenPdf, setScreenPdf] = useState(true);
+    const [pdfCover, setPdfCover] = useState(false);
+    const [rulesAsk, setRulesAsk] = useState(false);
     const [newVer, setNewVer] = useState('');
     useEffect(() => {
         const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
@@ -755,7 +757,8 @@ export function App() {
         const onEsc = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
             if (exportOpen && !exporting) { event.preventDefault(); setExportOpen(false); return; }
-            if (importReview) { event.preventDefault(); setImportReview(null); }
+            if (importReview) { event.preventDefault(); setImportReview(null); return; }
+            if (rulesAsk) { event.preventDefault(); setRulesAsk(false); }
         };
         window.addEventListener('keydown', onEsc);
         return () => window.removeEventListener('keydown', onEsc);
@@ -1903,10 +1906,11 @@ export function App() {
         <button type="button" className={sortMode === 'finish' ? 'is-on' : ''} aria-pressed={sortMode === 'finish'} onClick={() => setSortRaw('finish')}>تاريخ النهاية</button>
     </div>;
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
-    const steps: { id: string; label: string; n: number }[] = [
-        { id: 'items', label: 'البنود', n: 1 }, { id: 'cost', label: 'التكلفة', n: 2 }, { id: 'prod', label: 'الإنتاجية', n: 3 },
-        { id: 'schedule', label: 'الجدول', n: 4 }, { id: 'progress', label: 'المتابعة', n: 5 },
-    ];
+    // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
+    const steps: { id: string; label: string; n: number }[] = nav
+        .filter((entry) => ['items', 'cost', 'prod', 'schedule', 'progress'].includes(entry.id))
+        .map((entry, i) => ({ id: entry.id, label: entry.label, n: i + 1 }));
+    const manualDurs = project.items.filter((it) => it.manual > 0).length;
     const stepIdx = steps.findIndex((s) => s.id === page);
     const nextStep = stepIdx >= 0 ? steps[stepIdx + 1] : undefined;
     const goStep = (id: string) => { setPage(id); window.scrollTo({ top: 0 }); };
@@ -1926,6 +1930,17 @@ export function App() {
         setExportMsg(null);
         setTimeout(() => { try { window.print(); } catch (e) { void e; } }, 700);
     };
+    // تحديث الجدول بالقواعد الجديدة: نسخة احتياطية + نسخة في سجل النسخ، وبعدين إعادة اشتقاق المدد
+    const applyRulesUpdate = () => {
+        try {
+            localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current }));
+            pushVersion(current.id, project, { force: true });
+        } catch (e) { void e; }
+        update(rulesEstimate(project));
+        setImportNote('اتحدّث الجدول بقواعد الترتيب الجديدة. النسخة القديمة محفوظة في سجل النسخ لو حبيت ترجع.');
+        setRulesAsk(false);
+    };
+
     const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
@@ -1943,7 +1958,7 @@ export function App() {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
             const result = kind === 'xlsx'
                 ? await exportXlsx(exportCtx, picked, progress)
-                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress));
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress, pdfCover));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);
@@ -2327,9 +2342,24 @@ export function App() {
 
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning">
             المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
-            <button type="button" className="boq-linkbtn" onClick={() => { const manualCnt = project.items.filter((it) => it.manual > 0).length; try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); pushVersion(current.id, project, { force: true }); } catch (e) { void e; } if (window.confirm(`تحديث الجدول بالقواعد الجديدة هيعيد اشتقاق مدد البنود كلها.${manualCnt ? ` عندك ${manualCnt} مدة معدّلة بإيدك هتتصفّر وترجع للتقدير التلقائي.` : ''} عملتلك نسخة احتياطية ونسخة في «سجل نسخ المشروع» قبل التحديث، فتقدر ترجع في أي وقت. تكمّل؟`)) { update(rulesEstimate(project)); setImportNote('اتحدّث الجدول بقواعد الترتيب الجديدة. النسخة القديمة محفوظة في سجل النسخ لو حبيت ترجع.'); } }}>حدّث الجدول بالقواعد الجديدة</button>{' '}
+            <button type="button" className="boq-linkbtn" onClick={() => setRulesAsk(true)}>حدّث الجدول بالقواعد الجديدة</button>{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
         </Callout>}
+
+        {rulesAsk && createPortal(<div className="boq-modal-back" onClick={() => setRulesAsk(false)}>
+            <div className="boq-modal" role="dialog" aria-label="تحديث الجدول بالقواعد الجديدة" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>تحديث الجدول بالقواعد الجديدة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setRulesAsk(false)}>×</button></div>
+                <p className="boq-p">هيتعاد اشتقاق مدد كل البنود بقواعد الترتيب الهندسي الجديدة (زي: الردم بعد عزل الأساسات مش قبلها).</p>
+                {manualDurs > 0
+                    ? <p className="boq-note">عندك <b>{manualDurs}</b> مدة معدّلة بإيدك هتتصفّر وترجع للتقدير التلقائي.</p>
+                    : <p className="boq-note">مفيش مدد معدّلة بإيدك، فمش هيضيع أي شغل.</p>}
+                <p className="boq-note">قبل التحديث بيتعمل نسخة احتياطية على الجهاز ونسخة في «سجل نسخ المشروع»، وتقدر ترجع للنسخة القديمة في أي وقت.</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-primary" onClick={applyRulesUpdate}>حدّث واعمل نسخة احتياطية</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setRulesAsk(false)}>بعدين</button>
+                </div>
+            </div>
+        </div>, document.body)}
 
         {schedule.cycle && (() => {
             const loop = findCyclePath(project.items, schedule.cycleIds);
@@ -2685,6 +2715,7 @@ export function App() {
                         <thead><tr><th>نوع العمل</th><th>بنود</th><th>أيام عمل (طقم × يوم)</th><th>%</th></tr></thead>
                         <tbody>{rows.map(([t, r]) => <tr key={t}><td>{TRADE_LABEL[t] || t}</td><td>{r.items}</td><td>{Math.round(r.days)}</td><td>{totalDays ? Math.round((r.days / totalDays) * 100) : 0}%</td></tr>)}</tbody>
                     </table></div>
+                    <p className="boq-note">{schedule.items.length} بند · إجمالي أيام العمل {Math.round(totalDays)} يوم-طقم (أطقم × مدة) مقابل {schedule.total} يوم عمل لمدة المشروع — الرقم بيبقى أكبر لأن أكتر من طقم شغال في نفس الوقت، وده حجم عمالة مش تأخير.</p>
                     <div className="boq-sub">تغطية بيانات الإنتاجية</div>
                     <div className="boq-mini">
                         <div className="boq-stat"><span>من مكتبتك أو تعديلك</span><b>{(cov.lib || 0) + (cov.user || 0)}</b></div>
@@ -3001,7 +3032,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: 0 })) })}>صفّر الإنجاز</button>
             </div>
             {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
-            <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.scrollTo({ top: 0 }); }}>فيه تأخير؟ افتح مستشار التعافي</button></div>
+            <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.setTimeout(() => document.getElementById('boq-s-adv')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }}>مستشار التعافي: احسب أثر التأخير وشوف الحلول المقترحة</button></div>
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{an.actualNow.toFixed(1)}%</b></div>
@@ -3285,13 +3316,16 @@ export function App() {
         {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير تقرير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير تقرير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
-                <p className="boq-p">حابب تظهر إيه في التقرير؟ علّم على الأقسام وبعدين اختار الصيغة.</p>
-                <div className="boq-modal-quick"><button type="button" className="boq-btn is-quiet" onClick={() => setPicked(SECTIONS.map((entry) => entry.id))}>تحديد الكل</button><button type="button" className="boq-btn is-quiet" onClick={() => setPicked([])}>إلغاء الكل</button></div>
-                <div className="boq-checks">
-                    {SECTIONS.map((entry) => <label key={entry.id} className={picked.includes(entry.id) ? 'is-on' : ''}>
-                        <input type="checkbox" checked={picked.includes(entry.id)} onChange={() => toggleSec(entry.id)} />
-                        <span><b>{entry.label}</b><small>{entry.hint}{(entry.id === 'prices' || entry.id === 'cashflow') && !hasPrices ? ' · (مفيش أسعار لسه)' : ''}</small></span>
-                    </label>)}
+                <div className="boq-export-sec">
+                    <span className="boq-export-cap">1 · الأقسام اللي هتظهر في التقرير</span>
+                    <p className="boq-p">علّم على الأقسام اللي عايزها في التقرير.</p>
+                    <div className="boq-modal-quick"><button type="button" className="boq-btn is-quiet" onClick={() => setPicked(SECTIONS.map((entry) => entry.id))}>تحديد الكل</button><button type="button" className="boq-btn is-quiet" onClick={() => setPicked([])}>إلغاء الكل</button></div>
+                    <div className="boq-checks">
+                        {SECTIONS.map((entry) => <label key={entry.id} className={picked.includes(entry.id) ? 'is-on' : ''}>
+                            <input type="checkbox" checked={picked.includes(entry.id)} onChange={() => toggleSec(entry.id)} />
+                            <span><b>{entry.label}</b><small>{entry.hint}{(entry.id === 'prices' || entry.id === 'cashflow') && !hasPrices ? ' · (مفيش أسعار لسه)' : ''}</small></span>
+                        </label>)}
+                    </div>
                 </div>
                 {orphanAsk ? <div className="boq-export-msg is-warn" role="alert">
                     <b>{orphanAsk.ids.length} بند مفيش بينهم أي علاقة تبعية (لا سابق ولا لاحق).</b>
@@ -3302,16 +3336,20 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" onClick={() => setOrphanAsk(null)}>إلغاء</button>
                     </div>
                 </div> : null}
-                <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (بيفتح معاينة الطباعة للصفحة اللي انت واقف عليها — احفظها PDF من المتصفح)</span></label>
-                <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
-                    <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح».'); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
-                    <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
-                    <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
-                    <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
-                    <button type="button" className="boq-btn" disabled={exporting} onClick={openPrintView}>معاينة للطباعة (بديل PDF)</button>
+                <div className="boq-export-sec">
+                    <span className="boq-export-cap">2 · الصيغة والتنزيل</span>
+                    <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح». '); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
+                        <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
+                        <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
+                        <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
+                        <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
+                        <button type="button" className="boq-btn" disabled={exporting} onClick={openPrintView}>معاينة للطباعة (بديل PDF)</button>
+                    </div>
                     {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
                     {exportNote ? <p className="boq-note">{exportNote}</p> : null}
+                    <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (بيفتح معاينة الطباعة للصفحة اللي انت واقف عليها — احفظها PDF من المتصفح)</span></label>
+                    <label className={`boq-check boq-export-pdfmode${screenPdf ? ' is-off' : ''}`}><input type="checkbox" disabled={screenPdf} checked={pdfCover} onChange={(event) => setPdfCover(event.target.checked)} /><span>أضف صفحة غلاف للـ PDF (مساحة شعار واسم المشروع وملخص) — اختياري، والشكل الافتراضي ما بيتغيرش</span></label>
                 </div>
                 {interopMsg && <p className="boq-export-msg is-ok" role="status">{interopMsg}</p>}
                 {exportMsg && <p className={`boq-export-msg is-${exportMsg.kind}`} role="status">{exportMsg.text}</p>}

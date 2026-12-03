@@ -1789,3 +1789,31 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 
 .boq-gtrack.is-group { position: relative; }
 .boq-grollup { position: absolute; top: 50%; height: 8px; transform: translateY(-50%); border-radius: 2px; background: var(--ds-ink-3); opacity: .55; pointer-events: none; clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 5px) 60%, 5px 60%, 0 100%); }
+
+/* ---- نافذة التصدير: فصل الأقسام عن الصيغة ---- */
+.boq-export-sec { border-top: 1px solid var(--ds-hairline); padding-top: 10px; margin-top: 12px; }
+.boq-export-sec:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.boq-export-cap { display: block; font-size: 12px; font-weight: 600; color: var(--ds-ink-2); letter-spacing: .01em; margin-bottom: 8px; }
+.boq-export-sec .boq-modal-acts { margin-top: 4px; }
+.boq-export-sec .boq-modal-acts .boq-btn { flex: 1 1 190px; }
+.boq-export-pdfmode.is-off { opacity: .55; }
+.boq-export-pdfmode.is-off input { cursor: not-allowed; }
+
+/* ---- شاشة المتابعة على الموبايل: كروت بدل صفوف مضغوطة ---- */
+@media (max-width: 640px) {
+    #boq-s8 .boq-tools { gap: 8px; }
+    #boq-s8 .boq-tools .boq-field { flex: 1 1 100%; }
+    #boq-s8 .boq-tools .boq-btn { flex: 1 1 auto; min-height: 44px; }
+    #boq-s8 .boq-mini { grid-template-columns: 1fr 1fr; gap: 8px; }
+    #boq-s8 .boq-stat b { font-size: 18px; }
+    #boq-s8 .boq-scroll { max-height: none; }
+    #boq-s8 .boq-row.is-head { display: none; }
+    #boq-s8 .boq-row.is-track { grid-template-columns: 1fr auto; grid-template-areas: 'name name' 'plan state' 'input input'; gap: 6px 10px; padding: 12px 0 14px; align-items: center; }
+    #boq-s8 .boq-row.is-track > *:nth-child(1) { grid-area: name; font-size: 13.5px; white-space: normal; overflow: visible; text-overflow: clip; }
+    #boq-s8 .boq-row.is-track > *:nth-child(2) { grid-area: plan; justify-self: start; font-size: 12.5px; color: var(--ds-ink-3); }
+    #boq-s8 .boq-row.is-track > *:nth-child(2)::before { content: 'مخطط '; color: var(--ds-ink-3); }
+    #boq-s8 .boq-row.is-track > *:nth-child(3) { grid-area: input; }
+    #boq-s8 .boq-row.is-track > *:nth-child(4) { grid-area: state; justify-self: end; }
+    #boq-s8 .boq-row.is-track input { min-height: 44px; font-size: 16px; }
+    #boq-s8 .boq-tag { padding: 5px 12px; font-size: 12px; }
+}
