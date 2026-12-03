@@ -2574,7 +2574,7 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
             {importNote ? <p className="boq-note">{importNote}</p> : null}
-            {mergeUndo ? <p className="boq-note"><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></p> : null}
+            {mergeUndo ? <div className="boq-note is-merge-undo"><span>عايز ترجع زي الأول؟ نسخة ما قبل التحديث محفوظة.</span><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></div> : null}
             {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>

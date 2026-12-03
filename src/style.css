@@ -574,6 +574,8 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--ds-bg1); color: var(--ds-ink); border: 1px solid var(--ds-line); border-radius: var(--ds-r-xxl, 22px); padding: 20px 22px 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.6); }
 .boq-modal.is-wide { max-width: min(880px, 96vw); }
 .boq-modal.is-wide .boq-table-wrap { max-height: 260px; overflow: auto; }
+.boq-note.is-merge-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.boq-note.is-merge-undo .boq-btn { flex: 0 0 auto; border: 1px solid var(--ds-line); background: var(--ds-bg1); }
 .boq-table.is-merge { table-layout: fixed; width: 100%; font-size: 13px; }
 .boq-table.is-merge th, .boq-table.is-merge td { white-space: nowrap; vertical-align: top; padding: 7px 9px; }
 .boq-table.is-merge th { font-size: 12.5px; }
