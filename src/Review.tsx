@@ -13,10 +13,10 @@ interface RelRow { item: Item; pred: Pred; predItem?: Item }
 // اسم البند في كروت المراجعة مختصر عشان الكارت يفضل مقروء، والاسم الكامل في التلميح
 const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…');
 
-export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void }) {
+export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null }) {
     const { project } = props;
     const [filter, setFilter] = useState<'proposed' | 'accepted' | 'all'>('proposed');
-    const [audit, setAudit] = useState<AuditResult | null>(null);
+    const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
     const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);

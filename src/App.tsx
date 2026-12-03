@@ -454,6 +454,11 @@ export function App() {
     // إجراء تراجع اختياري مع التوست — كل تطبيق بيقول «تم التطبيق» ويسمح بالرجوع بضغطة
     const [undo, setUndo] = useState<(() => void) | null>(null);
     const [libExpand, setLibExpand] = useState(false);
+    // المدقق بيشتغل لوحده عند فتح المشروع/بعد أي تعديل مؤثر — مرة واحدة لكل بصمة.
+    // البصمة محفوظة في المشروع نفسه، فتغيير التاب أو إعادة التحميل مش بيعيد التشغيل ولا بيجيب اقتراحات مكررة.
+    const [autoAudit, setAutoAudit] = useState<Awaited<ReturnType<typeof aiAuditRelations>> | null>(null);
+    const [autoAuditState, setAutoAuditState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
+    const auditFpRef = useRef('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
     const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('boq.theme.v1') || 'light'; } catch (e) { void e; return 'light'; } });
@@ -1149,6 +1154,29 @@ export function App() {
 
     const projectRef = useRef<Project>(project);
     projectRef.current = project;
+    // بصمة المشروع (بنود + معدلات + علاقات) — أي تغيير فيها معناه إن المدقق يشتغل من جديد مرة واحدة
+    const auditFingerprint = (p: Project) => {
+        let h = 5381;
+        const text = p.items.map((i) => `${i.id}|${i.qty}|${i.prod}|${i.crew}|${i.manual}|${(i.preds || []).map((x) => x.id + x.type + (x.lag || 0)).join(',')}`).join(';');
+        for (let k = 0; k < text.length; k += 1) h = ((h * 33) ^ text.charCodeAt(k)) >>> 0;
+        return `${p.items.length}-${h.toString(36)}`;
+    };
+    const auditFp = auditFingerprint(project);
+    useEffect(() => {
+        if (!project.items.length) return undefined;
+        if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
+        if (auditFpRef.current === auditFp) return undefined;
+        auditFpRef.current = auditFp;
+        setAutoAuditState('busy');
+        let alive = true;
+        aiAuditRelations({ items: project.items }).then((res) => {
+            if (!alive) return;
+            setAutoAudit(res);
+            setAutoAuditState('done');
+            update({ ...projectRef.current, auditStamp: auditFp });
+        }).catch(() => { if (alive) setAutoAuditState('err'); });
+        return () => { alive = false; };
+    }, [auditFp]);
     const [aiBusy, setAiBusy] = useState(false);
     const [staleDismissed, setStaleDismissed] = useSessionState('boq:staleDismissed', false);
     const aiPendScrolled = useRef(false);
@@ -2020,7 +2048,7 @@ export function App() {
             </div>
 
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
-                <ReviewPanel project={project} onChange={update} />
+                <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {view === 'gantt'
                 ? <Gantt
