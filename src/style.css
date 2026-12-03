@@ -1388,7 +1388,7 @@ body { background: var(--ds-page); }
 .boq-field > span { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
 .boq-input:focus, .boq-field input:focus, .boq-field select:focus { outline: 2px solid color-mix(in srgb, var(--ds-blue) 35%, transparent); outline-offset: 1px; border-color: var(--ds-blue); }
 .boq-pill { font-size: 12.5px; font-weight: 500; padding: 6px 12px; }
-.boq-pill.is-on, html[data-boq-theme] .boq-pill.is-on { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; box-shadow: none; }
+.boq-pill.is-on { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; box-shadow: none; }
 
 /* ---- العناوين والأقسام ---- */
 .boq-h2 { font-size: 19px; font-weight: 700; letter-spacing: -.005em; }
@@ -1481,3 +1481,19 @@ body { background: var(--ds-page); }
 html[data-boq-theme="dark"], html[data-boq-theme="onyx"], html[data-boq-theme="eng"] { --ds-link: rgba(233,238,247,.42); --ds-link-head: rgba(233,238,247,.62); }
 html[data-boq-theme="blue"], html[data-boq-theme="earth"] { --ds-link: rgba(255,255,255,.4); --ds-link-head: rgba(255,255,255,.62); }
 .boq-links { pointer-events: none; }
+
+/* ---- حالات التفعيل على الثيمات الداكنة: كانت أبيض على أبيض (الليبل يختفي) ---- */
+html[data-boq-theme="dark"] .boq-gtool.is-on,
+html[data-boq-theme="onyx"] .boq-gtool.is-on,
+html[data-boq-theme="dark"] .boq-sorttog button.is-on,
+html[data-boq-theme="onyx"] .boq-sorttog button.is-on {
+  background: rgba(255,255,255,.16); color: var(--ds-ink); border-color: rgba(255,255,255,.22);
+}
+html[data-boq-theme="dark"] .boq-step.is-on,
+html[data-boq-theme="onyx"] .boq-step.is-on {
+  background: var(--ds-raised); color: var(--ds-ink); border-color: var(--ds-line);
+}
+html[data-boq-theme="dark"] .boq-step.is-on b,
+html[data-boq-theme="onyx"] .boq-step.is-on b {
+  background: var(--ds-accent); border-color: var(--ds-accent); color: #ffffff;
+}
