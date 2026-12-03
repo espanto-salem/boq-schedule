@@ -1385,7 +1385,7 @@ body { background: var(--ds-page); }
 .boq-btn.is-quiet { border-color: transparent; box-shadow: none; background: transparent; color: var(--ds-ink-2); }
 .boq-btn.is-danger { background: var(--ds-red); border-color: var(--ds-red); color: #fff; }
 .boq-input, .boq-field input, .boq-field select, .boq-field textarea { min-height: 38px; border-radius: var(--ds-r-sm); font-size: 13.5px; }
-.boq-field span { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
+.boq-field > span { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
 .boq-input:focus, .boq-field input:focus, .boq-field select:focus { outline: 2px solid color-mix(in srgb, var(--ds-blue) 35%, transparent); outline-offset: 1px; border-color: var(--ds-blue); }
 .boq-pill { font-size: 12.5px; font-weight: 500; padding: 6px 12px; }
 .boq-pill.is-on, html[data-boq-theme] .boq-pill.is-on { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; box-shadow: none; }
