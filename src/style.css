@@ -1503,3 +1503,9 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-sidecloud svg { width: 15px; height: 15px; }
 .boq-cloudgate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; padding: 10px 12px; border-radius: var(--ds-r-sm); border: 1px dashed var(--ds-line); background: var(--ds-raised); color: var(--ds-ink-2); font-size: 12.5px; line-height: 1.7; }
 .boq-cloudgate b { color: var(--ds-ink); }
+
+/* ---- اللوجو الجديد (جدوال — تقويم بخوذة) ---- */
+.boq-logo-mark.is-img { background: #ffffff; box-shadow: 0 8px 18px -10px rgba(16,24,40,.45); padding: 4px; border: 1px solid rgba(16,24,40,.06); }
+.boq-logo-mark.is-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.boq-ob-side-top .boq-logo-mark.is-img { width: 40px; height: 40px; border-radius: 11px; }
+.boq-logo-full { height: 46px; width: auto; display: block; }
