@@ -75,8 +75,9 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     const blob: Blob = doc.output('blob');
     if (openInTab) {
         const url = URL.createObjectURL(blob);
+        try { (window as any).__lastPdfUrl = url; } catch (e) { void e; }
         window.open(url, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 120000);
+        setTimeout(() => URL.revokeObjectURL(url), 600000);
     } else {
         save(blob, filename);
     }
