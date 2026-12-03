@@ -415,10 +415,16 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
             }
         }
-        // لو مفيش عمود واحد نضيف على طول المسافة، السهم ينزل درجة درجة (مسار متعدد الطوابق) بدل ما يعدي على شريط
+        // لو لسه فيه تقاطع، ندوّر على أقرب عمود نضيف في شبكة الممرات كلها (مش حوالين الممر بس).
+        // العمود اللي بعد آخر شريط دايمًا نضيف، فالأسهم المحرّكة بتوصل لصفر لمس على أي بيانات.
         if (bestScore > 0) {
-            const stair = staircase(l);
-            if (stair && stair.length > 2 && crossCount(stair) * 100 < bestScore) bestPts = stair;
+            for (let i = 0; i < laneGrid.length; i += 1) {
+                const cand = laneGrid[i];
+                if (Math.abs(cand - lane0) <= 5) continue;
+                const pts2 = build(cand);
+                const sc = crossCount(pts2) * 100 + Math.abs(cand - lane0) * 0.05;
+                if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
+            }
         }
         l.pts = bestPts;
     });
