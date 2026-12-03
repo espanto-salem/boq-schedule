@@ -16,7 +16,7 @@ const save = (blob: Blob, filename: string) => {
 
 const safeName = (name: string) => (name || 'مشروع').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
 
-export async function exportScreenPdf(name: string, nodes: HTMLElement[], progress: (text: string) => void): Promise<{ filename: string; bytes: number; pages: number }> {
+export async function exportScreenPdf(name: string, nodes: HTMLElement[], progress: (text: string) => void, openInTab = false): Promise<{ filename: string; bytes: number; pages: number }> {
     if (!nodes.length) throw new Error('no sections');
     const jsPDFMod: any = await import('jspdf');
     const h2cMod: any = await import('html2canvas');
@@ -66,6 +66,12 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     }
     const filename = `${safeName(name)} - تقرير.pdf`;
     const blob: Blob = doc.output('blob');
-    save(blob, filename);
+    if (openInTab) {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } else {
+        save(blob, filename);
+    }
     return { filename, bytes: blob.size, pages };
 }

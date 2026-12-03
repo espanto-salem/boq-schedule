@@ -1807,7 +1807,7 @@ export function App() {
         setExportMsg(null);
         setTimeout(() => { try { window.print(); } catch (e) { void e; } }, 700);
     };
-    const runExport = async (kind: 'xlsx' | 'pdf', force = false) => {
+    const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
         // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات الذكي الأول
@@ -1824,7 +1824,7 @@ export function App() {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
             const result = kind === 'xlsx'
                 ? await exportXlsx(exportCtx, picked, progress)
-                : (screenPdf ? await exportScreenPdf(exportCtx.name, buildScreenClones(), progress) : await exportPdf(exportCtx, picked, progress));
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, buildScreenClones(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);
@@ -3107,6 +3107,7 @@ export function App() {
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
                     <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => void runExport('pdf')}>⬇ تنزيل PDF</button>
+                    <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
                     <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
                     <button type="button" className="boq-btn" disabled={exporting} onClick={openPrintView}>معاينة للطباعة (بديل PDF)</button>
