@@ -1431,3 +1431,9 @@ body { background: var(--ds-page); }
     .boq-kpi-value { font-size: 23px; }
     .boq-kpi-ico { width: 34px; height: 34px; }
 }
+
+/* ---- إصلاحات موبايل بعد المراجعة ---- */
+@media (max-width: 860px) {
+    .boq-side-export { display: none !important; }
+    .boq-kpi-value { font-size: clamp(17px, 5vw, 23px); white-space: nowrap; }
+}
