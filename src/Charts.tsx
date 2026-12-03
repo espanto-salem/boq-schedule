@@ -26,6 +26,15 @@ function niceMax(value: number): number {
     return step * mag;
 }
 
+function tightMax(value: number): number {
+    // سقف المحور تلقائي وقريب من أعلى قيمة فعلية (مش أقرب 1/2/5/10 اللي بتسيب فراغ كبير)
+    if (value <= 0) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(value)));
+    const norm = value / mag;
+    const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m >= norm * 1.02) || 10;
+    return step * mag;
+}
+
 function short(value: number): string {
     if (value >= 1e6) return `${+(value / 1e6).toFixed(1)}M`;
     if (value >= 1e3) return `${+(value / 1e3).toFixed(1)}K`;
@@ -73,12 +82,12 @@ export function BarChart(props: {
 export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number }) {
     const [box, W] = useWidth();
     const PAD = { l: 44, r: 12, t: 16, b: 30 };
-    const n = Math.max(2, props.cum.length);
+    const n = Math.max(2, props.cum.length + 1); // الصفر + نقطة نهاية كل فترة: مفيش قفزة رأسية في أول المنحنى
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;
     const x = (i: number) => PAD.l + (iw * i) / (n - 1);
     const y = (v: number) => PAD.t + ih - (v / 100) * ih;
-    const pts = [`${x(0)},${y(0)}`].concat(props.cum.map((v, i) => `${x(i)},${y(v)}`));
+    const pts = [`${x(0)},${y(0)}`].concat(props.cum.map((v, i) => `${x(i + 1)},${y(v)}`));
     const area = `${pts.join(' ')} ${x(n - 1)},${y(0)}`;
     const si = Math.max(0, Math.min(n - 1, props.statusIdx));
     const showStatus = props.statusIdx >= 0 && props.statusIdx <= n;
@@ -109,13 +118,13 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
 export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: number; ev: number; ac: number; eac: number; bac: number }) {
     const [box, W] = useWidth();
     const PAD = { l: 48, r: 14, t: 16, b: 30 };
-    const n = Math.max(2, props.cumCost.length);
+    const n = Math.max(2, props.cumCost.length + 1); // نقطة الصفر + نقطة لكل شهر: المنحنى بيبدأ من الصفر من غير قفزة رأسية
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;
-    const top = niceMax(Math.max(props.bac, props.eac, props.cumCost[n - 2] || 0, props.ac, props.ev, 1));
+    const top = tightMax(Math.max(props.bac, props.eac, props.cumCost[n - 2] || 0, props.ac, props.ev, 1));
     const x = (i: number) => PAD.l + (iw * i) / (n - 1);
     const y = (v: number) => PAD.t + ih - (v / top) * ih;
-    const pts = [`${x(0)},${y(0)}`].concat(props.cumCost.map((v, i) => `${x(i)},${y(v)}`));
+    const pts = [`${x(0)},${y(0)}`].concat(props.cumCost.map((v, i) => `${x(i + 1)},${y(v)}`));
     const area = `${pts.join(' ')} ${x(n - 1)},${y(0)}`;
     const si = Math.max(0, Math.min(n - 1, props.statusIdx));
     const showStatus = props.statusIdx >= 0 && props.statusIdx < n;
