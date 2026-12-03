@@ -240,55 +240,50 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // الممر بوحدات الصفوف (مش بكسل): الشريط ارتفاعه 15px في صف 30px، فالممر فوق الشريط بحوالي 0.33 صف
     const corridor = 0.33;
     const usedLanes = new Map<number, number>();
-    // «حارة مشتركة» لكل بند مصدر: كل الأسهم الخارجة من نفس البند بتمشي في عمود رأسي واحد،
-    // فبدل 15 خط رأسي جنب بعض في نفس المنطقة بيبقى خط واحد بيتفرّع على الصفوف
-    const groupLane = new Map<string, number>();
     const spanRows: { y: number; a: number; b: number }[] = [];
     rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
     const laneGrid: number[] = [];
     for (let x = 0.25; x <= 99.75; x += 0.25) laneGrid.push(x);
+    const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
+    const freeScore = (x: number, lo: number, hi: number): number => {
+        // كام صف بيمر عليه العمود الرأسي عند x بين الصفين lo و hi (0 = ممر نضيف)
+        let hits = 0;
+        for (let k = 0; k < spanRows.length; k += 1) {
+            const sp = spanRows[k];
+            if (sp.y < lo - 0.01 || sp.y > hi + 0.01) continue;
+            if (x > sp.a - 0.2 && x < sp.b + 0.2) hits += 1;
+        }
+        return hits;
+    };
+    // تجميع الأسهم حسب مصدرها: كل الأسهم الخارجة من نفس البند بتاخد عمود رأسي واحد (ترنك) بيتفرّع على الصفوف.
+    // من غير التجميع ده، كل سهم بيدور على ممر لوحده فتطلع «غابة» أعمدة جنب بعض في أول المشروع.
+    const laneGroups = new Map<string, { x1: number; y1: number; lo: number; hi: number; members: GArrow[] }>();
     links.forEach((l) => {
-        const stub = Math.min(2.5, Math.abs(l.x2 - l.x1) / 2 + 0.6);
+        const key = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}`;
         const lo = Math.min(l.y1, l.y2);
         const hi = Math.max(l.y1, l.y2);
-        const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
-        const yOut = l.y1 - corridor;
-        const yIn = l.y2 - corridor;
-        const ideal = clampX(l.x1 + stub);
-        const between = spanRows.filter((sp) => sp.y >= lo - 0.01 && sp.y <= hi + 0.01);
-        const groupKey = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}`;
-        const shared = groupLane.get(groupKey);
-        if (shared !== undefined) {
-            // نفس المصدر: نستخدم نفس الحارة المشتركة لو لسه فاضية على الصفوف اللي بيمر عليها السهم ده
-            let blocked = false;
-            for (let k = 0; k < between.length; k += 1) {
-                const sp = between[k];
-                if (shared > sp.a - 0.2 && shared < sp.b + 0.2) { blocked = true; break; }
-            }
-            if (!blocked) {
-                usedLanes.set(shared, (usedLanes.get(shared) || 0) + 1);
-                l.pts = [[l.x1, l.y1], [l.x1, yOut], [shared, yOut], [shared, yIn], [l.x2, yIn], [l.x2, l.y2]];
-                return;
-            }
-        }
+        const g = laneGroups.get(key);
+        if (g) { g.lo = Math.min(g.lo, lo); g.hi = Math.max(g.hi, hi); g.members.push(l); }
+        else laneGroups.set(key, { x1: l.x1, y1: l.y1, lo, hi, members: [l] });
+    });
+    laneGroups.forEach((g) => {
+        const stub = Math.min(2.5, Math.abs(g.members[0].x2 - g.x1) / 2 + 0.6);
+        const ideal = clampX(g.x1 + stub);
         let best = -1;
         let bestScore = Infinity;
         for (let i = 0; i < laneGrid.length; i += 1) {
             const x = laneGrid[i];
-            let hit = false;
-            for (let k = 0; k < between.length; k += 1) {
-                const sp = between[k];
-                if (x > sp.a - 0.2 && x < sp.b + 0.2) { hit = true; break; }
-            }
-            if (hit) continue;
+            const hits = freeScore(x, g.lo, g.hi);
             const crowd = usedLanes.get(x) || 0;
-            const score = Math.abs(x - ideal) + crowd * 3.5;
+            // تقاطع مع شريط = تكلفة كبيرة، بس مش منع تام: لو مفيش ممر نضيف نختار الأقل تقاطعاً بدل ما نرجّع لكل سهم ممر لوحده
+            const score = Math.abs(x - ideal) + hits * 6 + crowd * 2.5;
             if (score < bestScore) { bestScore = score; best = x; }
         }
         const lane = best >= 0 ? best : ideal;
         usedLanes.set(lane, (usedLanes.get(lane) || 0) + 1);
-        if (!groupLane.has(groupKey)) groupLane.set(groupKey, lane);
-        l.pts = [[l.x1, l.y1], [l.x1, yOut], [lane, yOut], [lane, yIn], [l.x2, yIn], [l.x2, l.y2]];
+        g.members.forEach((l) => {
+            l.pts = [[l.x1, l.y1], [l.x1, l.y1 - corridor], [lane, l.y1 - corridor], [lane, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
+        });
     });
 
     // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
