@@ -29,7 +29,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     host.style.cssText = `position:fixed; top:0; inset-inline-start:-12000px; width:${PAGE_W}px; background:#ffffff; z-index:-1;`;
     // بس صناديق التمرير الطويلة هي اللي بنفكّها؛ باقي التنسيقات زي ما هي عشان القسم يترسم بشكله الحقيقي
     const style = document.createElement('style');
-    style.textContent = `.boq-screenpdf-host * { overflow: visible !important; } .boq-screenpdf-host .boq-table-wrap, .boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { max-height: none !important; }`;
+    style.textContent = `.boq-screenpdf-host .boq-table-wrap, .boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { overflow: visible !important; max-height: none !important; }`;
     document.head.appendChild(style);
     document.body.appendChild(host);
     let first = true;
