@@ -60,6 +60,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // معالم البنود (نقطة التوريد الحرجة، المايلستون، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
     const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
     const showMarks = showMarksRaw === true;
+    const [showBaseRaw, setShowBaseRaw] = useLocalState('boq.gbase.v1', false);
+    const baselinePlan = project.baselinePlan;
+    const showBase = showBaseRaw === true && !!baselinePlan;
     const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
     const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 1.8);
     const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', false);
@@ -578,6 +581,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
+                {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون، وخط الـFree Float">معالم الجدول</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
@@ -663,6 +667,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     className="boq-float"
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
                                 />}
+                                {showBase && !row.item.milestone && baselinePlan && baselinePlan.items[row.item.id] ? <span className="boq-basebar" title={`الخطة الأصلية: ${dstr(baselinePlan.items[row.item.id].es)} ← ${dstr(baselinePlan.items[row.item.id].ef - 1)}`} style={{ left: `${X(baselinePlan.items[row.item.id].es)}%`, width: `${Math.max(pct(baselinePlan.items[row.item.id].dur, span), 0.9)}%` }} /> : null}
                                 {!row.item.milestone && <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
                                     style={{ left: `${X(row.item.es)}%`, width: `${Math.max(pct(row.item.dur, span), 0.9)}%`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
