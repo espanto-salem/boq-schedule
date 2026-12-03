@@ -708,6 +708,16 @@ export function App() {
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
+    // Esc بيقفل النوافذ المفتوحة (تصدير/مراجعة استيراد)
+    useEffect(() => {
+        const onEsc = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            if (exportOpen && !exporting) { event.preventDefault(); setExportOpen(false); return; }
+            if (importReview) { event.preventDefault(); setImportReview(null); }
+        };
+        window.addEventListener('keydown', onEsc);
+        return () => window.removeEventListener('keydown', onEsc);
+    });
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey)) return;
