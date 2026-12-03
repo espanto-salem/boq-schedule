@@ -622,7 +622,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
                             <div className="boq-glabel is-group is-click" role="button" tabIndex={0} aria-expanded={!collapsed.includes(row.trade)} onClick={() => setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade])))} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade]))); } }}><span className="boq-gchev">{collapsed.includes(row.trade) ? '▸' : '▾'}</span><span className="boq-gchip" style={{ background: phaseColor.get(`g:${row.trade}`) }} /><span className="boq-gnum is-wbs">{wbs.get(`g:${row.trade}`)}</span><span className="boq-gname">{row.label} ({row.shown === row.count ? row.count : `${row.shown}/${row.count}`})</span></div>
-                            <div className="boq-gtrack is-group" />
+                            <div className="boq-gtrack is-group">{(() => {
+                                const own = (groups.find((g) => g.trade === row.trade)?.rows || []).filter((it) => !it.milestone && !hidden.includes(it.id));
+                                if (!own.length) return null;
+                                const from = Math.min(...own.map((it) => it.es));
+                                const to = Math.max(...own.map((it) => it.ef));
+                                return <span className="boq-grollup" title={`ملخص المجموعة: ${dstr(from)} ← ${dstr(to - 1)} (${Math.round(to - from)} يوم)`} style={{ left: `${X(from)}%`, width: `${Math.max(pct(to - from, span), 0.9)}%` }} />;
+                            })()}</div>
                         </React.Fragment>
                         : <React.Fragment key={row.item.id}>
                             <div

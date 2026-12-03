@@ -1786,3 +1786,6 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 
 .boq-basebar { position: absolute; bottom: 3px; height: 4px; border-radius: 2px; background: #64748b; opacity: .75; pointer-events: none; }
 .boq-note a, .boq-body a, .boq-card a { text-decoration: underline; text-underline-offset: 2px; }
+
+.boq-gtrack.is-group { position: relative; }
+.boq-grollup { position: absolute; top: 50%; height: 8px; transform: translateY(-50%); border-radius: 2px; background: var(--ds-ink-3); opacity: .55; pointer-events: none; clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 5px) 60%, 5px 60%, 0 100%); }
