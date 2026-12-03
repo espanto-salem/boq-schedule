@@ -451,7 +451,9 @@ export function App() {
     const [needVerify, setNeedVerify] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
-    useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
+    // إجراء تراجع اختياري مع التوست — كل تطبيق بيقول «تم التطبيق» ويسمح بالرجوع بضغطة
+    const [undo, setUndo] = useState<(() => void) | null>(null);
+    useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
     const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('boq.theme.v1') || 'light'; } catch (e) { void e; return 'light'; } });
     useEffect(() => {
@@ -490,7 +492,15 @@ export function App() {
             changed = true;
             return { ...it, prod: e.prod, crew: e.crew > 0 ? e.crew : it.crew, prodSrc: 'lib' as const };
         });
-        if (changed) update({ ...project, items });
+        if (changed) {
+            const latest = projectRef.current;
+            const back = latest;
+            const touched = items.filter((it, i) => it !== latest.items[i]).length;
+            projectRef.current = { ...latest, items };
+            update({ ...latest, items });
+            setToast(`تم التطبيق: جدول الإنتاجية على ${touched} بند في المشروع — المدد اتحسبت من جديد`);
+            setUndo(() => () => { projectRef.current = back; update(back); setToast('تم التراجع عن تطبيق جدول الإنتاجية'); });
+        }
     };
     const [newEntry, setNewEntry] = useState({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
     const [interopMsg, setInteropMsg] = useState('');
@@ -1006,12 +1016,32 @@ export function App() {
     const pick = (id: string) => setOpenId((current) => (current === id ? null : id));
 
     const changeItem = (next: Item) => {
-        const old = project.items.find((item) => item.id === next.id);
-        if (old && (old.prod !== next.prod || old.crew !== next.crew)) {
+        // مصدر الحالة الحقيقي هو projectRef مش نسخة الرندر — من غير كده تعديل سريع أو تغيير تاب بيرجّع القيمة القديمة
+        const latest = projectRef.current;
+        const old = latest.items.find((item) => item.id === next.id);
+        if (!old) return;
+        const rateChanged = old.prod !== next.prod || old.crew !== next.crew;
+        if (rateChanged) {
             next = { ...next, prodSrc: 'user' };
             if (next.prod > 0 && next.crew > 0) saveLib(upsertEntry(prodLibRef.current, next, 'من تعديلك على بند في مشروع'));
         }
-        update({ ...project, items: project.items.map((item) => (item.id === next.id ? next : item)) });
+        const items = latest.items.map((item) => (item.id === next.id ? next : item));
+        const patch = { ...latest, items };
+        projectRef.current = patch;
+        update(patch);
+        if (rateChanged) {
+            const beforeDur = durationOf(old);
+            const afterDur = durationOf(next);
+            const label = String(next.name || next.code || '').slice(0, 34);
+            setToast(`تم التطبيق: «${label}» — الإنتاجية ${next.prod} ${next.unit}/يوم للطقم × ${next.crew} طقم، والمدة ${beforeDur} ← ${afterDur} يوم عمل`);
+            setUndo(() => () => {
+                const cur = projectRef.current;
+                const back = { ...cur, items: cur.items.map((item) => (item.id === old.id ? old : item)) };
+                projectRef.current = back;
+                update(back);
+                setToast('تم التراجع عن تعديل الإنتاجية — رجعنا للقيمة السابقة');
+            });
+        }
     };
 
     // هل target سابق (مباشر أو غير مباشر) لـ from؟ — منطق مشترك في boq.ts
@@ -2781,7 +2811,7 @@ export function App() {
         <nav className="boq-tabbar" aria-label="الأقسام">
             {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
         </nav>
-        {toast ? <div className="boq-toast" role="status">{toast}</div> : null}
+        {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
