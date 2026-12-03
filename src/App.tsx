@@ -568,7 +568,7 @@ export function App() {
             .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0);
         return nodes.map((el) => {
             const clone = el.cloneNode(true) as HTMLElement;
-            clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar').forEach((node) => node.remove());
+            clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
             clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
             return clone.outerHTML;
         }).join('');
