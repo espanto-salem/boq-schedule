@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
 import { loadVersions, pushVersion, restoreVersion } from './versions';
+import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
 import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar } from './ui';
@@ -3159,6 +3160,30 @@ export function App() {
                     : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}
             </div>
             <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
+        </Group>
+        <Group title="خط الأساس (الخطة الأصلية)" note="لقطة مجمّدة للخطة — ما بتتغيرش مع المتابعة أو تعديل المدد، إلا لما تثبّت خطة جديدة بنفسك">
+            {(() => {
+                const diff = compareBaseline(project.baselinePlan, schedule);
+                if (!diff) return <div className="boq-tools">
+                    <span className="boq-note">لسه مفيش خط أساس. ثبّت الخطة الحالية عشان تقارن بيها التأخير بعد كده.</span>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}>ثبّت الخطة الحالية كخط أساس</button>
+                </div>;
+                const at = new Date(diff.baseTotal >= 0 ? project.baselinePlan!.at : '');
+                const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')}/${at.getFullYear()}`;
+                return <>
+                    <div className="boq-mini">
+                        <div className="boq-stat"><span>خط الأساس (يوم)</span><b>{diff.baseTotal}</b></div>
+                        <div className="boq-stat"><span>الخطة الحالية (يوم)</span><b>{diff.nowTotal}</b></div>
+                        <div className={`boq-stat ${diff.totalDelta > 0 ? 'is-bad' : diff.totalDelta < 0 ? 'is-good' : ''}`}><span>الفرق</span><b>{diff.totalDelta > 0 ? `+${diff.totalDelta}` : diff.totalDelta}</b></div>
+                        <div className={`boq-stat ${diff.slipped.length ? 'is-bad' : ''}`}><span>بنود اتأخرت</span><b>{diff.slipped.length}</b></div>
+                    </div>
+                    <Caption>{diff.onPlan ? `الخطة مطابقة لخط الأساس المثبت في ${stamp}.` : `خط الأساس مثبت في ${stamp}. ${diff.slipped.length ? `أكتر بند اتأخر: ${diff.slipped[0].name} (+${diff.slipped[0].days} يوم). ` : ''}${diff.added ? `${diff.added} بند جديد. ` : ''}${diff.removed ? `${diff.removed} بند اتشال. ` : ''}`}</Caption>
+                    <div className="boq-tools">
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm('هتثبت الخطة الحالية كخط أساس جديد، والخط القديم هيتشال. تكمّل؟')) { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط أساس جديد'); } }}>ثبّت الخطة الحالية كخط أساس جديد</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm('هتشيل خط الأساس؟ المقارنة هتختفي.')) { const next = { ...project }; delete next.baselinePlan; update(next); setToast('اتشال خط الأساس'); } }}>امسح خط الأساس</button>
+                    </div>
+                </>;
+            })()}
         </Group>
         <Group title="سجل التعديلات" note="آخر التغييرات المهمة على المشروع (بنود، علاقات، أسعار، إنجاز)">
             {(() => {
