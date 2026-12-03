@@ -1722,7 +1722,9 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 
 @media print {
     .boq-side, .boq-nav, .boq-tabbar, .boq-topbar, .boq-steps, .boq-exportbar, .boq-dash-tools, .boq-dash-filters, .boq-dash-printpanel, .boq-mobilebar { display: none !important; }
-    body, .boq-page, .boq-main { background: #fff !important; color: #111 !important; }
+    .boq-app { display: block !important; grid-template-columns: none !important; min-height: 0 !important; }
+    .boq-page, .boq-main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    body, .boq-page, .boq-main, .boq-app { background: #fff !important; color: #111 !important; }
     .boq-dash { padding: 0 !important; }
     .boq-dash-printhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #1f2a44; font-size: 13px; }
     .boq-dash-card, .boq-dash-kpi { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border: 1px solid #d8d8d8 !important; background: #fff !important; }
