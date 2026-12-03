@@ -87,8 +87,22 @@ export async function pushRemote(id: string, name: string, data: string) {
     return now;
 }
 export async function fetchRemote(id: string): Promise<Remote | null> {
-    const s = await get(ref(db, `boq/projects/${id}`));
-    return s.exists() ? (s.val() as Remote) : null;
+    // على شبكات بتحجب ويب سوكت الـ SDK القراءة بتعلّق للأبد — فالقراءة هنا بـ timeout + REST موازي (نفس hedged بتاع الكتابات)
+    const path = `boq/projects/${id}`;
+    const u = auth.currentUser;
+    try {
+        if (!u) {
+            const s = await withTimeout(get(ref(db, path)), 8000);
+            return s.exists() ? (s.val() as Remote) : null;
+        }
+        return await hedged(
+            withTimeout(get(ref(db, path)), 10000).then((s) => (s.exists() ? (s.val() as Remote) : null)),
+            () => restCall(u, path, 'GET').then((v) => (v ? (v as Remote) : null)),
+        );
+    } catch (e) {
+        void e;
+        return null;
+    }
 }
 // إيقاف watcher بأمان: بعد تسجيل الخروج الـref بيفضى وoff() بيرمي خطأ داخلي في SDK بيكسر شاشة العرض
 function safeOff(r: unknown) { try { if (r) off(r as never); } catch (e) { void e; } }

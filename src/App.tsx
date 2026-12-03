@@ -816,8 +816,9 @@ export function App() {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
         if (existing) { switchTo(existing.id); return; }
+        setCMsg('بجيب المشروع من السحابة…');
         const r = await cm.fetchRemote(cid);
-        if (!r) { setCMsg('المشروع ده مش موجود أو مفيش عندك صلاحية عليه.'); return; }
+        if (!r) { setCMsg('ما قدرتش أجيب المشروع من السحابة (مش موجود، مفيش صلاحية، أو الشبكة بتحجب الاتصال). جرّب تاني أو افتحه من مكتبة المشاريع.'); return; }
         const role = cm.roleOf(r, cUser);
         if (!role) { setCMsg('مفيش عندك صلاحية على المشروع ده.'); return; }
         const np = normalize(JSON.parse(r.data) as Project);
