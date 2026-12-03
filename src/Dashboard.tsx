@@ -264,7 +264,7 @@ body { margin: 0; padding: 0; }
 
         <div className="boq-dash-row">
             {inc.labor ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>العمالة حسب التخصص</b><span>يوم عمل · تقديرية</span></div>
+                <div className="boq-dash-card-head"><b>العمالة حسب التخصص</b><span>يوم عمل = عمال البند × مدته</span></div>
                 {laborByTrade.length === 0 ? <p className="boq-dash-empty">مفيش بنود في الفلتر الحالي.</p>
                     : asTable ? <table className="boq-dash-table"><thead><tr><th>التخصص</th><th>أيام عمل</th></tr></thead><tbody>
                         {laborByTrade.map((row) => <tr key={row.trade}><td>{row.label}</td><td>{Math.round(row.manDays)}</td></tr>)}
