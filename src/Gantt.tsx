@@ -240,10 +240,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // الممر بوحدات الصفوف (مش بكسل): الشريط ارتفاعه 15px في صف 30px، فالممر فوق الشريط بحوالي 0.33 صف
     const corridor = 0.33;
     const usedLanes = new Map<number, number>();
+    // «حارة مشتركة» لكل بند مصدر: كل الأسهم الخارجة من نفس البند بتمشي في عمود رأسي واحد،
+    // فبدل 15 خط رأسي جنب بعض في نفس المنطقة بيبقى خط واحد بيتفرّع على الصفوف
+    const groupLane = new Map<string, number>();
     const spanRows: { y: number; a: number; b: number }[] = [];
     rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
     const laneGrid: number[] = [];
-    for (let x = 0.5; x <= 99.5; x += 0.5) laneGrid.push(x);
+    for (let x = 0.25; x <= 99.75; x += 0.25) laneGrid.push(x);
     links.forEach((l) => {
         const stub = Math.min(2.5, Math.abs(l.x2 - l.x1) / 2 + 0.6);
         const lo = Math.min(l.y1, l.y2);
@@ -253,6 +256,21 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         const yIn = l.y2 - corridor;
         const ideal = clampX(l.x1 + stub);
         const between = spanRows.filter((sp) => sp.y >= lo - 0.01 && sp.y <= hi + 0.01);
+        const groupKey = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}`;
+        const shared = groupLane.get(groupKey);
+        if (shared !== undefined) {
+            // نفس المصدر: نستخدم نفس الحارة المشتركة لو لسه فاضية على الصفوف اللي بيمر عليها السهم ده
+            let blocked = false;
+            for (let k = 0; k < between.length; k += 1) {
+                const sp = between[k];
+                if (shared > sp.a - 0.2 && shared < sp.b + 0.2) { blocked = true; break; }
+            }
+            if (!blocked) {
+                usedLanes.set(shared, (usedLanes.get(shared) || 0) + 1);
+                l.pts = [[l.x1, l.y1], [l.x1, yOut], [shared, yOut], [shared, yIn], [l.x2, yIn], [l.x2, l.y2]];
+                return;
+            }
+        }
         let best = -1;
         let bestScore = Infinity;
         for (let i = 0; i < laneGrid.length; i += 1) {
@@ -264,11 +282,12 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             }
             if (hit) continue;
             const crowd = usedLanes.get(x) || 0;
-            const score = Math.abs(x - ideal) + crowd * 7;
+            const score = Math.abs(x - ideal) + crowd * 3.5;
             if (score < bestScore) { bestScore = score; best = x; }
         }
         const lane = best >= 0 ? best : ideal;
         usedLanes.set(lane, (usedLanes.get(lane) || 0) + 1);
+        if (!groupLane.has(groupKey)) groupLane.set(groupKey, lane);
         l.pts = [[l.x1, l.y1], [l.x1, yOut], [lane, yOut], [lane, yIn], [l.x2, yIn], [l.x2, l.y2]];
     });
 

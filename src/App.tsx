@@ -502,6 +502,8 @@ export function App() {
     const [lkOpen, setLkOpen] = useState(false);
     const [lkSortRaw, setLkSort] = useLocalState('boq.lksort.v1', 'seq');
     const [relViewRaw, setRelViewRaw] = useLocalState('boq.relview.v1', 'items');
+    // صفوف مدير العلاقات اللي المستخدم فتح نصها الكامل (البنود نصوصها طويلة في المقايسات الحقيقية)
+    const [lkExpand, setLkExpand] = useState<string[]>([]);
     const [relEdit, setRelEdit] = useState<{ ids: string[]; at: number; detect: boolean } | null>(null);
     const [affected, setAffected] = useState<string[] | null>(null);
     const [relNote, setRelNote] = useState('');
@@ -2113,13 +2115,16 @@ export function App() {
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
             {relView === 'items' ? <>
                 <Caption>{project.items.length} بند — دوس «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
-                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
+                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-items">
                     <thead><tr><th>البند</th><th>السوابق (pred)</th><th>اللواحق (succ)</th><th></th></tr></thead>
                     <tbody>{itemsList.slice(0, 200).map((it) => {
                         const myPreds = it.preds.filter((p) => project.items.some((x) => x.id === p.id));
                         const mySuccs = project.items.filter((x) => x.preds.some((p) => p.id === it.id));
                         return <tr key={it.id}>
-                            <td data-l="البند">{nm(it.id)}</td>
+                            <td data-l="البند">
+                                <span className={`boq-lkname${lkExpand.includes(it.id) ? ' is-open' : ''}`} title={nm(it.id)}>{nm(it.id)}</span>
+                                {nm(it.id).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes(it.id) ? prev.filter((x) => x !== it.id) : prev.concat([it.id]))}>{lkExpand.includes(it.id) ? 'أقل' : 'عرض الكل'}</button> : null}
+                            </td>
                             <td data-l="السوابق">{myPreds.length ? myPreds.map((p) => <span key={p.id} className="boq-deptag" title={nm(p.id)}>{nm(p.id)} · {p.type}{p.lag ? `+${p.lag}` : ''}</span>) : <small className="boq-muted">مفيش</small>}</td>
                             <td data-l="اللواحق">{mySuccs.length ? mySuccs.map((s) => <span key={s.id} className="boq-deptag" title={nm(s.id)}>{nm(s.id)}</span>) : <small className="boq-muted">مفيش</small>}</td>
                             <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>تعديل العلاقات</button></td>
@@ -2127,10 +2132,10 @@ export function App() {
                     })}</tbody></table></div>
             </> : <>
                 <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
-                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable">
+                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links">
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
-                        <td data-l="السابق">{nm(r.from)}</td><td data-l="اللاحق">{nm(r.to)}</td>
+                        <td data-l="السابق"><span className="boq-lkname" title={nm(r.from)}>{nm(r.from)}</span></td><td data-l="اللاحق"><span className="boq-lkname" title={nm(r.to)}>{nm(r.to)}</span></td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
                         <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'ذكاء اصطناعي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
