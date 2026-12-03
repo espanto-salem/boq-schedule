@@ -27,10 +27,9 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
     host.setAttribute('dir', 'rtl');
     host.className = 'boq-screenpdf-host';
     host.style.cssText = `position:fixed; top:0; inset-inline-start:-12000px; width:${PAGE_W}px; background:#ffffff; z-index:-1;`;
-    // كل حاجة تترسم كاملة: مفيش صناديق تمرير ولا ارتفاعات مقصوصة جوه نسخة التصدير
+    // بس صناديق التمرير الطويلة هي اللي بنفكّها؛ باقي التنسيقات زي ما هي عشان القسم يترسم بشكله الحقيقي
     const style = document.createElement('style');
-    style.textContent = `.boq-screenpdf-host *, .boq-screenpdf-host { overflow: visible !important; max-height: none !important; }
-.boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { min-height: 0 !important; }`;
+    style.textContent = `.boq-screenpdf-host .boq-table-wrap, .boq-screenpdf-host .boq-itable, .boq-screenpdf-host .boq-gantt { overflow: visible !important; max-height: none !important; }`;
     document.head.appendChild(style);
     document.body.appendChild(host);
     let first = true;
@@ -45,7 +44,8 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
             host.appendChild(wrap);
             // نستنى لحظة عشان الخطوط والرسوم تترسم قبل التصوير
             await new Promise((resolve) => setTimeout(resolve, 60));
-            const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: PAGE_W, scrollX: 0, scrollY: 0 });
+            const fullH = Math.max(1200, Math.ceil(wrap.scrollHeight) + 120);
+            const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: PAGE_W, windowHeight: fullH, height: Math.ceil(wrap.scrollHeight), scrollX: 0, scrollY: 0 });
             const ratio = PAGE_W / canvas.width;
             const sliceH = Math.max(1, Math.floor(PAGE_H / ratio));
             let y = 0;
