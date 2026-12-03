@@ -1,5 +1,5 @@
 // بوابة CPM المرجعية: جداول مرجعية محسوبة يدويًا (مدة بالنهج اليومي) — FS/SS/FF/SF، تأخير موجب وسالب، عوم، المسار الحرج، والدورات.
-import { emptyProject, compute } from '../src/boq.ts';
+import { emptyProject, compute, criticalPath } from '../src/boq.ts';
 
 let bad = 0;
 const chk = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { console.log(`خلل: ${name} — الناتج ${JSON.stringify(got)} والمتوقع ${JSON.stringify(want)}`); bad += 1; } };
@@ -70,5 +70,17 @@ chk('حتمية', [once.total, twice.total, once.m.get('B').es, twice.m.get('B')
 const p1 = { ...proj([mk('A', 5), mk('B', 3, [{ id: 'A', type: 'FS', lag: 0 }])]), weekend: [5, 6] };
 const p2 = { ...p1, weekend: [0, 6] };
 chk('التقويم ما بيغيّرش مدة CPM', [compute(p1).total, compute(p2).total], [8, 8]);
+
+
+// 11) المسار الحرج الحقيقي = مدة المشروع (مش مجموع كل البنود الحرجة لما المسار يتفرّع)
+let sch = compute(proj([mk('A', 5), mk('B', 3, [{ id: 'A', type: 'FS', lag: 0 }]), mk('C', 4, [{ id: 'B', type: 'FS', lag: 0 }])]));
+let path = criticalPath(sch);
+chk('مسار حرج — سلسلة', [path.ids, path.days], [['A', 'B', 'C'], 12]);
+sch = compute(proj([mk('A', 2), mk('C', 10, [{ id: 'A', type: 'FS', lag: 0 }]), mk('D', 2, [{ id: 'C', type: 'FS', lag: 0 }]), mk('B', 2, [{ id: 'A', type: 'FS', lag: 0 }])]));
+path = criticalPath(sch);
+chk('مسار حرج — ما بيجمعش الفروع الحرجة', path.days, sch.total);
+sch = compute(proj([mk('A', 5), mk('B', 3, [{ id: 'A', type: 'FS', lag: 2 }])]));
+path = criticalPath(sch);
+chk('مسار حرج — بيحسب التأخير', path.days, sch.total);
 
 console.log(`CPM-GATE defects: ${bad}`);

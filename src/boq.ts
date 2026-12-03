@@ -465,6 +465,42 @@ export function phaseColorOf(schedule: Schedule): Map<string, string> {
     return map;
 }
 
+// المسار الحرج الحقيقي: أطول سلسلة فعلية من البداية للنهاية (مش مجموع كل البنود الحرجة،
+// لأن المسار ممكن يتفرّع لفرعين حرجين في نفس الوقت فالمجموع يطلع أكبر من مدة المشروع).
+export function criticalPath(schedule: Schedule): { ids: string[]; days: number } {
+    const items = schedule.items || [];
+    if (!items.length) return { ids: [], days: 0 };
+    const byId = new Map(items.map((item) => [item.id, item] as [string, Computed]));
+    const total = schedule.total;
+    const ends = items.filter((item) => item.critical && Math.round(item.ef) === Math.round(total));
+    let cur: Computed | undefined = (ends.length ? ends : items.slice()).sort((a, b) => b.ef - a.ef || b.es - a.es)[0];
+    const chain: Computed[] = [];
+    let lagSum = 0;
+    const seen = new Set<string>();
+    while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        chain.push(cur);
+        let driver: Computed | undefined;
+        let driverStart = -1;
+        let driverLag = 0;
+        (cur.preds || []).forEach((pred) => {
+            const before = byId.get(pred.id);
+            if (!before) return;
+            const lag = pred.lag || 0;
+            const start = pred.type === 'SS' ? before.es + lag
+                : pred.type === 'FF' ? before.ef + lag - cur.dur
+                    : pred.type === 'SF' ? before.es + lag - cur.dur
+                        : before.ef + lag;
+            if (start >= driverStart) { driverStart = start; driver = before; driverLag = lag; }
+        });
+        if (driver) lagSum += driverLag;
+        cur = driver;
+    }
+    chain.reverse();
+    const durSum = chain.reduce((sum, item) => sum + Math.max(0, item.dur), 0);
+    return { ids: chain.map((item) => item.id), days: Math.max(0, Math.round(durSum + lagSum)) };
+}
+
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {
     const items = project.items;
     const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));

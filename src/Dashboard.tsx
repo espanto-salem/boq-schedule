@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort } from './boq';
+import { Project, Schedule, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort, criticalPath } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
 
@@ -82,12 +82,14 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem }: 
         manDays: filtered.filter((item) => item.trade === key).reduce((sum, item) => sum + workersOf(item) * Math.max(1, item.dur), 0),
     })).filter((row) => row.manDays > 0), [filtered]);
 
-    // المسار الحرج على أقسام المقايسة
+    // المسار الحرج الحقيقي (أطول سلسلة واحدة) — عشان الرقم في النص يطابق مدة المشروع بالظبط
+    const path = useMemo(() => criticalPath(schedule), [schedule]);
+    const pathIds = useMemo(() => new Set(path.ids), [path]);
     const critBySection = useMemo(() => {
         const map = new Map<string, number>();
-        filtered.filter((item) => item.critical).forEach((item) => map.set(sectionOf(item), (map.get(sectionOf(item)) || 0) + Math.max(1, item.dur)));
+        filtered.filter((item) => item.critical && pathIds.has(item.id)).forEach((item) => map.set(sectionOf(item), (map.get(sectionOf(item)) || 0) + Math.max(1, item.dur)));
         return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-    }, [filtered]);
+    }, [filtered, pathIds]);
 
     const attention = useMemo(() => filtered
         .map((item) => {
@@ -102,7 +104,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem }: 
 
     const maxCost = Math.max(1, ...costBySection.map((row) => row[1]));
     const maxLabor = Math.max(1, ...laborByTrade.map((row) => row.manDays));
-    const critTotal = critBySection.reduce((sum, row) => sum + row[1], 0);
+    const critTotal = path.days > 0 ? path.days : critBySection.reduce((sum, row) => sum + row[1], 0);
     const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
 
     // مستند طباعة مستقل: HTML كامل جوه iframe — مفيش أي اعتماد على تنسيقات الشاشة
@@ -292,7 +294,7 @@ body { margin: 0; padding: 0; }
                                 });
                             })()}
                             <text x="60" y="58" textAnchor="middle" className="boq-dash-donut-value">{Math.round(critTotal)}</text>
-                            <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">يوم حرج</text>
+                            <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">طول المسار (يوم)</text>
                         </svg>
                         <ul className="boq-dash-legend-list">
                             {critBySection.map(([name, days], index) => <li key={name}><i style={{ background: palette[index % palette.length] }} />{name}<span>{Math.round((days / critTotal) * 100)}%</span></li>)}
