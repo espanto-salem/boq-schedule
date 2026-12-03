@@ -27,7 +27,7 @@ function workIndexFor(start: string, date: string, weekend: number[]): number {
     return index;
 }
 
-export default function Deadline({ project, onApply }: { project: Project; onApply: (next: Project) => void }) {
+export default function Deadline({ project, onApply, compact }: { project: Project; onApply: (next: Project) => void; compact?: boolean }) {
     const base = useMemo(() => compute(project), [project]);
     const endDate = base.cycle ? '' : dateFor(project.start, base.total, project.weekend).toISOString().slice(0, 10);
     const [target, setTarget] = useState<string>(project.deadline || endDate);
@@ -115,11 +115,11 @@ export default function Deadline({ project, onApply }: { project: Project; onApp
 
     const endOf = (index: number) => (base.cycle ? '—' : fmtShort(dateFor(project.start, index, project.weekend)));
 
-    return <section className="boq-sec boq-dl" id="boq-s-dl">
-        <div className="boq-dl-hero">
+    return <section className={`boq-dl${compact ? ' is-compact' : ' boq-sec'}`} id="boq-s-dl">
+        <div className={`boq-dl-hero${compact ? ' is-compact' : ''}`}>
             <div>
-                <h2 className="boq-dl-title">اضغط لتحقيق الـDEADLINE</h2>
-                <p className="boq-dl-sub">حدّد تاريخ التسليم، والتطبيق يحسب إجراءات فعلية على المسار الحرج (طقم زيادة، تقصير مدة، تشغيل متوازي) ويعيد الجدول بعد كل إجراء.</p>
+                <h2 className="boq-dl-title">{compact ? 'اضغط لتحقيق الـDEADLINE' : 'اضغط لتحقيق الـDEADLINE'}</h2>
+                <p className="boq-dl-sub">{compact ? 'خطة الضغط على المسار الحرج: زيادة أطقم، تقصير مدد، تشغيل متوازي — الجدول بيتحسب من جديد بعد كل إجراء.' : 'حدّد تاريخ التسليم، والتطبيق يحسب إجراءات فعلية على المسار الحرج (طقم زيادة، تقصير مدة، تشغيل متوازي) ويعيد الجدول بعد كل إجراء.'}</p>
             </div>
             <div className="boq-dl-input">
                 <label className="boq-field"><span>تاريخ التسليم المطلوب</span><input type="date" value={target} onChange={(event) => { setTarget(event.target.value); setPlan(null); }} /></label>

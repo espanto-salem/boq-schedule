@@ -1635,7 +1635,7 @@ export function App() {
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
-        { id: 'dash', label: 'لوحة معلومات', icon: '◫', grp: 'العمل' }, { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'deadline', label: 'اضغط لتحقيق الـDEADLINE', icon: '◈', grp: 'البرنامج' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
+        { id: 'dash', label: 'لوحة معلومات', icon: '◫', grp: 'العمل' }, { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
         { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'البرنامج' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
@@ -2054,7 +2054,6 @@ export function App() {
             </Callout>;
         })()}
 
-        {page === 'deadline' && <Deadline project={project} onApply={(next) => update(next)} />}
         {page === 'dash' && <Dashboard project={project} schedule={schedule} an={an} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} />}
         {page === 'items' && !aiBusy && !schedule.cycle && (() => {
             const orph = orphanReport(project);
@@ -2080,6 +2079,7 @@ export function App() {
                     نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
                 </Callout>;
             })()}
+            {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact />}
         </section>}
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
