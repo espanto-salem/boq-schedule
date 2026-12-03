@@ -1,3 +1,4 @@
+import { UNITS } from './boq';
 // قارئ xlsx بسيط يشتغل في المتصفح بدون مكتبات: zip + XML
 function u16(b: Uint8Array, o: number) { return b[o] | (b[o + 1] << 8); }
 function u32(b: Uint8Array, o: number) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
@@ -424,4 +425,63 @@ export async function readXlsxRows(file: ArrayBuffer): Promise<string[][]> {
 export function rowsToBOQText(rows: string[][]): string {
     const plan = detectPlan(rows);
     return plan ? extractItems({ name: '', rows }, plan).lines.map((l) => l.replace(/\t#(sec|sub)=[^\t]*/g, '')).join('\n') : '';
+}
+
+// ---------- تقرير تحقق قبل الاستيراد: بيقول للمستخدم اللي ناقص أو غريب قبل ما يتحمّل ----------
+export interface ImportIssue {
+    index: number;
+    code: string;
+    name: string;
+    kind: 'missing-name' | 'missing-qty' | 'missing-unit' | 'duplicate' | 'odd-value';
+    text: string;
+}
+export interface ImportValidation {
+    issues: ImportIssue[];
+    blocking: number;
+    warnings: number;
+    summary: string;
+}
+
+export function validateImport(items: { code?: string; name?: string; unit?: string; qty?: number; rate?: number; crew?: number; prod?: number }[]): ImportValidation {
+    const issues: ImportIssue[] = [];
+    const seen = new Map<string, number>();
+    const list = Array.isArray(items) ? items : [];
+    list.forEach((item, index) => {
+        const code = String(item.code || '').trim();
+        const name = String(item.name || '').trim();
+        const unit = String(item.unit || '').trim();
+        const qty = Number(item.qty || 0);
+        const label = name || code || `بند رقم ${index + 1}`;
+        if (!name) {
+            issues.push({ index, code, name, kind: 'missing-name', text: `البند رقم ${index + 1} من غير وصف — لازم يتحط اسم البند` });
+        }
+        if (!(qty > 0)) {
+            issues.push({ index, code, name, kind: 'missing-qty', text: `«${label}» من غير كمية — الكمية لازم تكون أكبر من صفر` });
+        }
+        if (!unit || !UNITS.includes(unit)) {
+            issues.push({ index, code, name, kind: 'missing-unit', text: `«${label}» وحدته «${unit || 'فاضية'}» ومش من الوحدات المعروفة (${UNITS.join('، ')}) — هيتحسب بالوحدة اللي في الملف` });
+        }
+        if (code) {
+            const first = seen.get(code);
+            if (first != null) {
+                issues.push({ index, code, name, kind: 'duplicate', text: `الكود «${code}» متكرر — أول مرة في بند رقم ${first + 1} وتاني مرة في بند رقم ${index + 1}` });
+            } else {
+                seen.set(code, index);
+            }
+        }
+        const odd: string[] = [];
+        if (qty > 100000) odd.push(`الكمية كبيرة جدًا (${qty})`);
+        if (Number(item.rate || 0) > 1000000) odd.push(`السعر عالي جدًا (${item.rate})`);
+        if (item.crew != null && Number(item.crew) <= 0) odd.push('عدد الأطقم صفر أو أقل');
+        if (item.prod != null && Number(item.prod) <= 0) odd.push('معدل الإنتاجية صفر أو أقل');
+        if (odd.length) {
+            issues.push({ index, code, name, kind: 'odd-value', text: `«${label}»: ${odd.join('، ')} — راجع القيمة دي` });
+        }
+    });
+    const blocking = issues.filter((issue) => issue.kind === 'missing-name' || issue.kind === 'missing-qty').length;
+    const warnings = issues.length - blocking;
+    const summary = issues.length === 0
+        ? `الملف سليم: ${list.length} بند من غير أي ملاحظات.`
+        : `لقيت ${issues.length} ملاحظة على ${list.length} بند: ${blocking} لازم تتصلح قبل الاستيراد و${warnings} تحذير مش مانع.`;
+    return { issues, blocking, warnings, summary };
 }

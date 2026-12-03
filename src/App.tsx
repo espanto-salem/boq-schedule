@@ -5,7 +5,7 @@ import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
-import { readXlsxSheets, autoImport } from './xlsx';
+import { readXlsxSheets, autoImport, validateImport } from './xlsx';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
 import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar } from './ui';
@@ -2075,6 +2075,16 @@ export function App() {
                                 <li>بتقدير عام من غير مصدر: <b>{importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length}</b> بند — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
                             </ul>
+                            {(() => {
+                                const check = validateImport(importReview.items);
+                                return <>
+                                    <p className="boq-note"><b>تقرير التحقق:</b> {check.summary}</p>
+                                    {check.issues.length ? <ul className="boq-issues">
+                                        {check.issues.slice(0, 6).map((issue) => <li key={`${issue.index}-${issue.kind}`} className={issue.kind === 'missing-name' || issue.kind === 'missing-qty' ? 'is-bad' : ''}>{issue.text}</li>)}
+                                        {check.issues.length > 6 ? <li>و{check.issues.length - 6} ملاحظة تانية — هتظهر في ملاحظات الاستيراد بعد التنفيذ.</li> : null}
+                                    </ul> : null}
+                                </>;
+                            })()}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>استورد البنود دي</button>
                                 <button type="button" className="boq-btn" onClick={() => setImportReview(null)}>تراجع</button>
