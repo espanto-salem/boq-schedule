@@ -392,11 +392,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 for (let k = 0; k < spanRows.length; k += 1) {
                     const sp = spanRows[k];
                     if (sp.y < lo - 0.01 || sp.y > hi + 0.01) continue;
-                    if (ax > sp.a - 0.2 && ax < sp.b + 0.2) n += 1;
+                    if (ax > sp.a - 0.8 && ax < sp.b + 0.8) n += 1;
                 }
             } else {
                 const sp = spanAtY(Math.min(ay, by) + corridor);
-                if (sp && Math.max(Math.min(ax, bx), sp.a) < Math.min(Math.max(ax, bx), sp.b)) n += 1;
+                if (sp && Math.max(Math.min(ax, bx), sp.a - 0.8) < Math.min(Math.max(ax, bx), sp.b + 0.8)) n += 1;
             }
         }
         return n;
