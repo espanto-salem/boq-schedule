@@ -237,7 +237,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // مسار السهم: يطلع من حرف شريط السابق لفوق (في الممر بين الصفوف)، يمشي أفقي، ينزل في أقرب ممر فاضي،
     // وبعدين يدخل على أول/آخر شريط التالي من فوقه — عشان مفيش خط يعدي على جسم أي نشاط.
     // الممرات بتتوزّع: كل سهم بياخد أقرب نقطة فاضية له مع جزاء على الازدحام، بدل ما كل الخطوط تتكدس على اليمين
-    const corridor = Math.max(6, Math.min(13, rowPx * 0.36));
+    // الممر بوحدات الصفوف (مش بكسل): الشريط ارتفاعه 15px في صف 30px، فالممر فوق الشريط بحوالي 0.33 صف
+    const corridor = 0.33;
     const usedLanes = new Map<number, number>();
     const spanRows: { y: number; a: number; b: number }[] = [];
     rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
