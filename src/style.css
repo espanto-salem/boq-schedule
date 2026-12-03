@@ -1385,7 +1385,7 @@ body { background: var(--ds-page); }
 .boq-btn.is-quiet { border-color: transparent; box-shadow: none; background: transparent; color: var(--ds-ink-2); }
 .boq-btn.is-danger { background: var(--ds-red); border-color: var(--ds-red); color: #fff; }
 .boq-input, .boq-field input, .boq-field select, .boq-field textarea { min-height: 38px; border-radius: var(--ds-r-sm); font-size: 13.5px; }
-.boq-field > span { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
+.boq-field > span:not(.boq-datef) { font-size: 12px; font-weight: 600; color: var(--ds-ink-2); margin-bottom: 4px; display: block; }
 .boq-input:focus, .boq-field input:focus, .boq-field select:focus { outline: 2px solid color-mix(in srgb, var(--ds-blue) 35%, transparent); outline-offset: 1px; border-color: var(--ds-blue); }
 .boq-pill { font-size: 12.5px; font-weight: 500; padding: 6px 12px; }
 .boq-pill.is-on { background: var(--ds-ink); border-color: var(--ds-ink); color: #fff; box-shadow: none; }
@@ -1513,3 +1513,10 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 /* ---- أزرار سريعة تحت اسم المشروع في الشريط الجانبي ---- */
 .boq-side-row { display: flex; gap: 6px; margin: 6px 0 2px; }
 .boq-side-row .boq-btn { flex: 1 1 0; min-height: 36px; font-size: 13px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+
+/* ---- حقل التاريخ: ما ياخدش تنسيق الليبل، وياخد عرض الخانة كامل ---- */
+.boq-field > .boq-datef { display: flex; width: 100%; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 0; font-size: inherit; font-weight: inherit; color: inherit; }
+.boq-field > .boq-datef input[type="text"] { flex: 1 1 auto; min-width: 0; }
+.boq-field > .boq-datef .boq-cal-btn { flex: 0 0 auto; }
+/* شيب اللوجو على اللوحة الداكنة: padding أوسع عشان الأيقونة تبان كاملة */
+.boq-ob-side-top .boq-logo-mark.is-img { width: 46px; height: 46px; padding: 6px; border-radius: 13px; }
