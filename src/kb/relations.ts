@@ -4,6 +4,7 @@
 import type { LinkType } from '../boq';
 import { type KBMeta } from './types';
 import { SRC_USER, SRC_AACE, SRC_PMI, SRC_P6, SRC_CMU9, SRC_CMU10, SRC_ECP_LINK } from './sources';
+import { USER_REL_RULES } from './userFile';
 
 /** شرح متى تُستخدم كل علاقة — يُعرض للمستخدم في شاشة مراجعة العلاقة */
 export const REL_TYPE_GUIDE: { type: LinkType; name: string; when: string; src: string }[] = [
@@ -84,7 +85,7 @@ export const REL_RULES: RelRule[] = [
     {
         id: 'CIV-001', v: 1, name: 'تجهيز الموقع قبل الرفع المساحي', type: 'soft', src: SRC_USER, status: 'active',
         pred: /تجهيز (ال)?موقع|تسليم (ال)?موقع|مobiliz|mobiliz|تمهيد/i, succ: /رفع مساحي|مساح|محاور|روبير|survey/i,
-        rel: 'FS', lagMin: 0, lagMax: 5, scope: 'any', confidence: 0.9, overrideAllowed: true,
+        rel: 'FS', lagMin: 0, lagMax: 0, scope: 'any', confidence: 0.9, overrideAllowed: true,
         reason: 'لا يبدأ الرفع المساحي وتحديد المحاور قبل تجهيز الموقع واستلامه',
     },
     {
@@ -96,40 +97,41 @@ export const REL_RULES: RelRule[] = [
     {
         id: 'CIV-003', v: 1, name: 'الحفر قبل تحسين التربة', type: 'hard', src: SRC_USER, status: 'active',
         pred: /حفر|excavat/i, predNot: /ردم/, succ: /إحلال|احلال|تحسين (ال)?تربة|تربة إحلال|soil improv/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.93, overrideAllowed: false,
+        rel: 'FS', lagMax: 2, lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.93, overrideAllowed: false,
         reason: 'تحسين التربة/الإحلال بعد الوصول لمنسوب التأسيس المعتمد من تقرير الجسات',
     },
     {
         id: 'CIV-004', v: 1, name: 'الحفر قبل الخرسانة العادية', type: 'hard', src: SRC_USER, status: 'active',
         pred: /حفر|excavat/i, predNot: /ردم/, succ: /خرسانة عادية|نظافة|blinding|pcc/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true, conditions: ['اعتماد قاع الحفر من الاستشاري'],
+        rel: 'FS', lagMax: 2, lagMin: 0, scope: 'same_zone', evidence: true, conditions: ['اعتماد قاع الحفر من الاستشاري'],
         confidence: 0.95, overrideAllowed: false,
         reason: 'الخرسانة العادية (النظافة) بعد استلام واعتماد قاع الحفر',
     },
     {
         id: 'CIV-005', v: 1, name: 'النظافة قبل تسليح الأساسات', type: 'hard', src: SRC_USER, status: 'active',
         pred: /خرسانة عادية|نظافة|blinding|pcc/i, succ: /حديد|تسليح|rebar|reinforc/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', confidence: 0.94, overrideAllowed: false,
+        rel: 'FS', lagMax: 1, lagMin: 0, scope: 'same_zone', confidence: 0.94, overrideAllowed: false,
         reason: 'التسليح يُركّب فوق طبقة النظافة بعد جفافها',
     },
     {
         id: 'CIV-006', v: 1, name: 'التسليح والشدات قبل الصب', type: 'hard', src: SRC_USER, status: 'active',
         pred: /حديد|تسليح|rebar|reinforc|شدة|شدات|formwork/i, succ: /صب|خرسانة مسلحة|concrete pour|casting/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true,
+        rel: 'FS', lagMax: 1, lagMin: 0, scope: 'same_zone', evidence: true,
         conditions: ['استلام التسليح', 'استلام الشدات والمناسيب', 'تصريح صب'],
         confidence: 0.96, overrideAllowed: false,
         reason: 'الصب يحتاج اكتمال التسليح والشدات واعتماد الفحص لنفس منطقة الصب',
     },
     {
-        id: 'CIV-007', v: 1, name: 'الشدات قبل التسليح (أو العكس حسب الطريقة)', type: 'soft', src: SRC_CMU9, status: 'active',
+        id: 'CIV-007', v: 2, name: 'الشدات قبل التسليح (أو العكس حسب الطريقة)', type: 'soft', src: SRC_CMU9, status: 'deprecated',
         pred: /شدة|شدات|formwork/i, succ: /حديد|تسليح|rebar/i,
         rel: 'SS', alt: 'FS', lagMin: 0, lagMax: 3, scope: 'same_zone', confidence: 0.75, overrideAllowed: true,
         reason: 'ترتيب الشدات والتسليح يختلف حسب طريقة التنفيذ: في الأعمدة الشدة الأول، وفي البلاطات ممكن العكس',
+        note: 'متوقفة: ملف المستخدم R-009 بيقول تسليح ← شدات (SS+0..1)، فاتجاه القاعدة دي عكس ملفه — UR-009 هي الحاكمة',
     },
     {
         id: 'CIV-008', v: 1, name: 'الصب قبل فك الشدات مع معالجة', type: 'hard', src: SRC_ECP_LINK, status: 'active',
         pred: /صب|خرسانة مسلحة|concrete pour/i, succ: /فك (ال)?شدات|فك (ال)?شدة|formwork remov|stripping/i,
-        rel: 'FS', lagMin: 3, lagMax: 21, scope: 'same_zone',
+        rel: 'FS', lagMin: 3, lagMax: 14, scope: 'same_zone',
         conditions: ['تحقيق مقاومة الخرسانة المطلوبة لفك الشدات', 'انتهاء فترة المعالجة'],
         confidence: 0.9, overrideAllowed: true,
         reason: 'فك الشدات بعد الصب وفترة معالجة حسب نوع العنصر (أعمدة ~3 أيام، بلاطات ~7، كوابيل ~21)',
@@ -137,39 +139,39 @@ export const REL_RULES: RelRule[] = [
     {
         id: 'CIV-009', v: 1, name: 'العزل قبل الردم', type: 'hard', src: SRC_USER, status: 'active',
         pred: /عزل|waterproof|membrane|بيتومين/i, succ: /ردم|دفان|backfill/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true, conditions: ['اعتماد العزل واختبار النفاذية'],
+        rel: 'FS', lagMax: 3, lagMin: 0, scope: 'same_zone', evidence: true, conditions: ['اعتماد العزل واختبار النفاذية'],
         confidence: 0.93, overrideAllowed: false,
         reason: 'الردم حول الأساسات بعد اعتماد العزل، وإلا العزل يتلف',
     },
     {
         id: 'CIV-010', v: 1, name: 'الهيكل قبل المباني بتداخل مكاني', type: 'soft', src: SRC_USER, status: 'active',
         pred: /هيكل|أعمدة|اعمدة|أسقف|اسقف|كمرات|بلاطات|سقف/i, succ: /مباني|مبانى|طوب|بلوك|blockwork|masonry/i,
-        rel: 'SS', alt: 'FS', lagMin: 0, lagMax: 30, scope: 'same_floor', confidence: 0.85, overrideAllowed: true,
+        rel: 'SS', alt: 'FS', lagMin: 3, lagMax: 14, scope: 'same_floor', confidence: 0.85, overrideAllowed: true,
         reason: 'المباني تبدأ بعد تقدم الهيكل (سقفين أو ثلاثة فوق الدور) — SS مع Lag مكاني حسب عدد الأدوار',
     },
     {
         id: 'CIV-011', v: 1, name: 'المباني قبل المحارة', type: 'hard', src: SRC_USER, status: 'active',
         pred: /مباني|مبانى|طوب|بلوك|blockwork|masonry/i, succ: /محارة|بياض|plaster/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.94, overrideAllowed: false,
+        rel: 'FS', lagMax: 3, lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.94, overrideAllowed: false,
         reason: 'المحارة بعد انتهاء المباني واعتمادها',
     },
     {
         id: 'CIV-012', v: 1, name: 'المحارة قبل الدهان', type: 'hard', src: SRC_USER, status: 'active',
         pred: /محارة|بياض|plaster/i, succ: /دهان|معجون|بويه|paint/i,
-        rel: 'FS', lagMin: 0, lagMax: 14, scope: 'same_zone', conditions: ['جفاف المحارة وتجهيز الأسطح'],
+        rel: 'FS', lagMin: 3, lagMax: 14, scope: 'same_zone', conditions: ['جفاف المحارة وتجهيز الأسطح'],
         confidence: 0.92, overrideAllowed: true,
         reason: 'الدهان بعد جفاف المحارة وتجهيز السطح',
     },
     {
         id: 'CIV-013', v: 1, name: 'التأسيسات قبل إغلاق السقف', type: 'hard', src: SRC_USER, status: 'active',
         pred: /تأسيس|تمديد|مواسير|كابلات|duct|rough.?in|conduit/i, succ: /سقف معلق|جبس|إغلاق|اغلاق|ceiling|closure/i,
-        rel: 'FS', lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.93, overrideAllowed: false,
+        rel: 'FS', lagMax: 2, lagMin: 0, scope: 'same_zone', evidence: true, confidence: 0.93, overrideAllowed: false,
         reason: 'إغلاق السقف المعلن بعد إنهاء الأعمال المخفية واعتمادها',
     },
     {
         id: 'CIV-014', v: 1, name: 'الاختبارات قبل التسليم', type: 'hard', src: SRC_USER, status: 'active',
         pred: /اختبار|تجربة|commission|testing/i, succ: /تسليم|استلام|handover/i,
-        rel: 'FS', lagMin: 0, scope: 'any', evidence: true, confidence: 0.95, overrideAllowed: false,
+        rel: 'FS', lagMax: 7, lagMin: 0, scope: 'any', evidence: true, confidence: 0.95, overrideAllowed: false,
         reason: 'التسليم بعد اختبارات التشغيل والتشغيل التجريبي',
     },
     {
@@ -181,15 +183,16 @@ export const REL_RULES: RelRule[] = [
     {
         id: 'CIV-016', v: 1, name: 'نزح المياه مع الحفر', type: 'soft', src: SRC_CMU9, status: 'active',
         pred: /حفر|excavat/i, succ: /نزح|dewater/i,
-        rel: 'SS', lagMin: 0, scope: 'same_zone', confidence: 0.8, overrideAllowed: true,
+        rel: 'SS', lagMax: 1, lagMin: 0, scope: 'same_zone', confidence: 0.8, overrideAllowed: true,
         reason: 'نزح المياه الجوفية يمشي بالتوازي مع الحفر (مش بعده)',
     },
     {
         id: 'CIV-017', v: 1, name: 'الهيكل قبل التأسيسات الأفقية', type: 'soft', src: SRC_USER, status: 'active',
         pred: /أسقف|اسقف|بلاطات|كمرات/i, succ: /تأسيس (ال)?كهرباء|تأسيس (ال)?صحي|مواسير|كابلات/i,
-        rel: 'SS', lagMin: 0, lagMax: 10, scope: 'same_floor', confidence: 0.78, overrideAllowed: true,
+        rel: 'SS', lagMin: 7, lagMax: 21, scope: 'same_floor', confidence: 0.78, overrideAllowed: true,
         reason: 'تأسيسات الكهرباء والصحي بتتم داخل السقف/الحوائط بعد تقدم الهيكل في نفس الدور',
     },
+    ...USER_REL_RULES,
 ];
 
 /** نتيجة ترشيح علاقة: القاعدة + العلاقة المقترحة + السبب والمصدر والثقة */

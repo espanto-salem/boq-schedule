@@ -3,7 +3,7 @@
 // الكود التنفيذي (logic/sanity/boq) يقرأ من هذه السجلات بدل الثوابت المبعثرة.
 
 /** نسخة قاعدة المعرفة الكلية. تتغير مع أي إضافة/تعديل/إلغاء قاعدة، وتُسجل في CHANGELOG. */
-export const KB_VERSION = 'kb-2026-12-03.v3';
+export const KB_VERSION = 'kb-2026-12-03.v4';
 
 /** مصدر القاعدة الهندسية: مين قالها وهل اتأكدت ولا لسه. */
 export interface KBSource {
@@ -61,6 +61,12 @@ export const CHANGELOG: KBChange[] = [
         date: '2026-12-03',
         by: 'مطور التطبيق (قواعد الربط والبلاننج — وثيقة المستخدم)',
         summary: 'الطبقات الأربع لقواعد الربط: قاموس أنشطة (Activity Dictionary) + قواعد علاقات مدنية (CIV-001..017) بأنواع FS/SS/FF/SF والـ Lag وشرط المنطقة + قالب تسلسل مبنى خرساني (SEQ-01) + قواعد منع الأخطاء (VAL-01..12) وفحص شبكة فعلي. المصادر المعيارية: AACE 24R-03، PMI Practice Standard for Scheduling، Oracle P6، CMU ch.9/10، IFC IfcRelSequence، RICS. كل علاقة مرشحة بقت معاها سبب ومصدر ودرجة ثقة.',
+    },
+    {
+        version: 'kb-2026-12-03.v4',
+        date: '2026-12-03',
+        by: 'ملف المستخدم (civil_planning_knowledge_base_v0_1 + civil_relationship_rules_v0_1)',
+        summary: 'دمج ملف قاعدة البيانات اللي بعته Eng. Mostafa Salem كمرجع حاكم: قاموس 22 نوع نشاط (SITE/EARTH/FOUND/WATER/STRUCT/ARCH/MEP/TEST/HAND) بأنماط مطابقة عربي+إنجليزي، و25 قاعدة علاقة (UR-001..UR-025) بأنواعها ومدى الـ Lag وشرط كل علاقة وسببها، و10 قواعد تحقق (UV-001..UV-010). القواعد المدنية CIV اتظبطت على مدى الـ Lag في ملفه (CIV-001 صفر، CIV-008 حد أقصى 14 بدل 21، CIV-010 3..14، CIV-012 حد أدنى 3، CIV-017 7..21)، وCIV-007 اتوقفت لأن ملفه R-009 بيقول تسليح←شدات بالعكس.',
     },
 ];
 
