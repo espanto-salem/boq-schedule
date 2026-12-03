@@ -1636,10 +1636,10 @@ export function App() {
             const hit = (row.code ? byCode.get(normKey(row.code)) : undefined) || byName.get(normKey(row.name));
             if (hit && !used.has(hit.id)) {
                 used.add(hit.id);
-                const qtyChanged = Math.abs((hit.qty || 0) - (row.qty || 0)) > 0.0001;
-                const unitChanged = (hit.unit || '') !== (row.unit || '');
-                const nameChanged = normKey(hit.name) !== normKey(row.name);
-                const rateChanged = row.rate != null && Math.abs((hit.rate || 0) - row.rate) > 0.0001;
+                const qtyChanged = row.qty > 0 && Math.abs((hit.qty || 0) - row.qty) > 0.0001;
+                const unitChanged = !!row.unit && (hit.unit || '') !== row.unit;
+                const nameChanged = !!row.name && normKey(hit.name) !== normKey(row.name);
+                const rateChanged = row.rate > 0 && Math.abs((hit.rate || 0) - row.rate) > 0.0001;
                 if (qtyChanged || unitChanged || nameChanged || rateChanged) {
                     modified.push({
                         id: hit.id,
@@ -1667,7 +1667,14 @@ export function App() {
             if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
             const parsed = parseBOQ(auto.lines.join('\n'));
             if (!parsed.items.length) { setImportNote('الملف اتقرا بس مفيش سطر بند واضح (اسم + كمية + وحدة).'); return; }
-            const prepared = uniqueCodes(project.items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
+            const seen = new Set<string>();
+            const deduped = parsed.items.filter((row) => {
+                const key = normKey(row.code || row.name);
+                if (!key || seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+            const prepared = uniqueCodes(project.items, applyLib(deduped, withGlobal(prodLibRef.current)));
             const diff = diffImport(prepared);
             if (!diff.added.length && !diff.modified.length && !diff.removed.length) {
                 setImportNote('مفيش أي فرق بين الملف ده والمقايسة الحالية — مفيش حاجة تتحدّث.');
