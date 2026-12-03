@@ -3173,7 +3173,8 @@ export function App() {
             </div>
             <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
         </Group>
-        <Group title="خط الأساس (الخطة الأصلية)" note="لقطة مجمّدة للخطة — ما بتتغيرش مع المتابعة أو تعديل المدد، إلا لما تثبّت خطة جديدة بنفسك">
+        <Group label="خط الأساس (الخطة الأصلية)" heading>
+            <p className="boq-note">لقطة مجمّدة للخطة — ما بتتغيرش مع المتابعة أو تعديل المدد، إلا لما تثبّت خطة جديدة بنفسك</p>
             {(() => {
                 const diff = compareBaseline(project.baselinePlan, schedule);
                 if (!diff) return <div className="boq-tools">
@@ -3197,7 +3198,8 @@ export function App() {
                 </>;
             })()}
         </Group>
-        <Group title="سجل التعديلات" note="آخر التغييرات المهمة على المشروع (بنود، علاقات، أسعار، إنجاز)">
+        <Group label="سجل التعديلات" heading>
+            <p className="boq-note">آخر التغييرات المهمة على المشروع (بنود، علاقات، أسعار، إنجاز)</p>
             {(() => {
                 const entries = (project.log || []).slice(-15).reverse();
                 if (!entries.length) return <p className="boq-note">لسه مفيش تعديلات مسجلة على المشروع ده.</p>;
@@ -3210,7 +3212,8 @@ export function App() {
                 </div>;
             })()}
         </Group>
-        <Group title="سجل نسخ المشروع" note="لقطات تلقائية بتتحفظ مع كل تعديل (آخر 20 نسخة) — تقدر ترجع لأي واحدة">
+        <Group label="سجل نسخ المشروع" heading>
+            <p className="boq-note">لقطات تلقائية بتتحفظ مع كل تعديل (آخر 20 نسخة) — تقدر ترجع لأي واحدة</p>
             {(() => {
                 const versions = loadVersions(current.id).slice(-8).reverse();
                 if (!versions.length) return <p className="boq-note">لسه مفيش نسخ محفوظة للمشروع ده — أول تعديل هيعمل نسخة.</p>;
