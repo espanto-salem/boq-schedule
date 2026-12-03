@@ -1508,4 +1508,4 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-logo-mark.is-img { background: #ffffff; box-shadow: 0 8px 18px -10px rgba(16,24,40,.45); padding: 4px; border: 1px solid rgba(16,24,40,.06); }
 .boq-logo-mark.is-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .boq-ob-side-top .boq-logo-mark.is-img { width: 40px; height: 40px; border-radius: 11px; }
-.boq-logo-full { height: 46px; width: auto; display: block; }
+.boq-logo-full { height: 56px; width: auto; display: block; }
