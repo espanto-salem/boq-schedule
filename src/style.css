@@ -1709,3 +1709,24 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-dl.is-compact .boq-dl-input input[type="date"] { width: 100%; box-sizing: border-box; display: block; }
 .boq-dl.is-compact .boq-dl-input .boq-btn { width: 100%; }
 .boq-dl-en { unicode-bidi: isolate; font-weight: 700; letter-spacing: .3px; }
+
+/* ---------- داشبورد: تنسيق أنضف + طباعة ---------- */
+.boq-dash-head { align-items: flex-start; }
+.boq-dash-title { letter-spacing: -.2px; }
+.boq-dash-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.boq-dash-printpanel { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--ds-hairline); border-radius: 14px; background: var(--ds-bg1); margin-bottom: 10px; }
+.boq-dash-printrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.boq-dash-printhead { display: none; }
+.boq-dash-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boq-dash-filters .boq-pill { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media print {
+    .boq-side, .boq-nav, .boq-tabbar, .boq-topbar, .boq-steps, .boq-exportbar, .boq-dash-tools, .boq-dash-filters, .boq-dash-printpanel, .boq-mobilebar { display: none !important; }
+    body, .boq-page, .boq-main { background: #fff !important; color: #111 !important; }
+    .boq-dash { padding: 0 !important; }
+    .boq-dash-printhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #1f2a44; font-size: 13px; }
+    .boq-dash-card, .boq-dash-kpi { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border: 1px solid #d8d8d8 !important; background: #fff !important; }
+    .boq-dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    .boq-dash-row { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+    .boq-dash-attn-row { border: 1px solid #e2e2e2 !important; }
+}

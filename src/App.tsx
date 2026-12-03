@@ -1635,7 +1635,7 @@ export function App() {
     const [reviewOpen, setReviewOpen] = useState(false);
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
-        { id: 'dash', label: 'لوحة معلومات', icon: '◫', grp: 'العمل' }, { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
+        { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
         { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'البرنامج' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
@@ -2054,7 +2054,6 @@ export function App() {
             </Callout>;
         })()}
 
-        {page === 'dash' && <Dashboard project={project} schedule={schedule} an={an} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} />}
         {page === 'items' && !aiBusy && !schedule.cycle && (() => {
             const orph = orphanReport(project);
             const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
@@ -2569,6 +2568,8 @@ export function App() {
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
         </section>}
+
+        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />
