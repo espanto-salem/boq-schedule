@@ -2079,7 +2079,7 @@ export function App() {
                     نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
                 </Callout>;
             })()}
-            {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact />}
+            {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />}
         </section>}
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">

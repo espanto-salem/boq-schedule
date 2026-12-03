@@ -27,9 +27,10 @@ function workIndexFor(start: string, date: string, weekend: number[]): number {
     return index;
 }
 
-export default function Deadline({ project, onApply, compact }: { project: Project; onApply: (next: Project) => void; compact?: boolean }) {
+export default function Deadline({ project, onApply, compact, end }: { project: Project; onApply: (next: Project) => void; compact?: boolean; end?: string }) {
     const base = useMemo(() => compute(project), [project]);
-    const endDate = base.cycle ? '' : dateFor(project.start, base.total, project.weekend).toISOString().slice(0, 10);
+    // نهاية المشروع من نفس مصدر الجدول (آخر يوم عمل شامل) — مش total كامل، عشان مفيش يوم زيادة
+    const endDate = end || (base.cycle ? '' : dateFor(project.start, Math.max(0, base.total - 1), project.weekend).toISOString().slice(0, 10));
     const [target, setTarget] = useState<string>(project.deadline || endDate);
     const [plan, setPlan] = useState<{ rows: PlanRow[]; total: number; reached: boolean; earliest: number } | null>(null);
     const [busy, setBusy] = useState(false);
