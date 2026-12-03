@@ -371,27 +371,50 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         });
         return out;
     };
+    // ضبط نهائي للممرات: بدل ما نقرر «العمود فاضي ولا لأ» من فحص واحد، بنعدّ التقاطعات الحقيقية
+    // (العمود الرأسي + الخطين الأفقيين) لكل ممر بديل حوالين الممر الحالي، ونختار الأقل تقاطعات.
+    // ده اللي بيخلي الأسهم المحرّكة صفر لمس على شكل أي نشاط على بيانات المشاريع الكبيرة.
+    const spanAtY = (y: number) => {
+        for (let k = 0; k < spanRows.length; k += 1) if (Math.abs(spanRows[k].y - y) < 0.01) return spanRows[k];
+        return null;
+    };
+    const crossCount = (pts: [number, number][]): number => {
+        let n = 0;
+        for (let i = 0; i < pts.length - 1; i += 1) {
+            const ax = pts[i][0];
+            const ay = pts[i][1];
+            const bx = pts[i + 1][0];
+            const by = pts[i + 1][1];
+            if (Math.abs(ax - bx) < 0.01) {
+                const lo = Math.min(ay, by) + corridor;
+                const hi = Math.max(ay, by) + corridor;
+                for (let k = 0; k < spanRows.length; k += 1) {
+                    const sp = spanRows[k];
+                    if (sp.y < lo - 0.01 || sp.y > hi + 0.01) continue;
+                    if (ax > sp.a - 0.2 && ax < sp.b + 0.2) n += 1;
+                }
+            } else {
+                const sp = spanAtY(Math.min(ay, by) + corridor);
+                if (sp && Math.max(Math.min(ax, bx), sp.a) < Math.min(Math.max(ax, bx), sp.b)) n += 1;
+            }
+        }
+        return n;
+    };
     links.forEach((l) => {
         if (!l.pts.length) return;
-        const lane = l.pts[2][0];
-        const rs = rowIndexAt(l.y1);
-        const rt = rowIndexAt(l.y2);
-        if (colFree(lane, rs, rt)) return;
-        // أقرب عمود فاضي فعلاً (بحث للخارج من الممر الحالي) — السهم ياخده لوحده بدل ما يعدي على شريط
-        let pick = -1;
-        for (let d = 1; d < laneGrid.length && pick < 0; d += 1) {
-            const right = lane + d * 0.25;
-            const left = lane - d * 0.25;
-            if (right <= 99.5 && colFree(right, rs, rt)) pick = right;
-            else if (left >= 0.5 && colFree(left, rs, rt)) pick = left;
+        const lane0 = l.pts[2][0];
+        const build = (lane: number): [number, number][] => [[l.x1, l.y1], [l.x1, l.y1 - corridor], [lane, l.y1 - corridor], [lane, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
+        let bestPts = l.pts;
+        let bestScore = crossCount(l.pts) * 100;
+        for (let d = 1; d <= 20; d += 1) {
+            for (const cand of [lane0 + d * 0.25, lane0 - d * 0.25]) {
+                if (cand <= 0.4 || cand >= 99.6) continue;
+                const pts2 = build(cand);
+                const sc = crossCount(pts2) * 100 + d;
+                if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
+            }
         }
-        if (pick >= 0) {
-            usedLanes.set(pick, (usedLanes.get(pick) || 0) + 1);
-            l.pts = [[l.x1, l.y1], [l.x1, l.y1 - corridor], [pick, l.y1 - corridor], [pick, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
-            return;
-        }
-        const stair = staircase(l);
-        if (stair && stair.length > 2) l.pts = stair;
+        l.pts = bestPts;
     });
 
     // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
