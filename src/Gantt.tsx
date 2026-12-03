@@ -93,7 +93,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const monthMode = zoom === 'month';
     // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
     const padB = Math.max(5, Math.min(21, Math.round(total * 0.07)));
-    const padA = padB;
+    // هامش النهاية أوسع من البداية عشان آخر بند يبان كامل ومفيش «قطع» عند حرف التشارت
+    const padA = padB + Math.max(6, Math.round(total * 0.04));
     const span = total + padB + padA;
     // موضع يوم الشغل i على المسار بعد إزاحة هامش البداية
     const X = (i: number) => pct(i + padB, span);
@@ -586,7 +587,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             </div>
         </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
-            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
+            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head">
                         <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
@@ -597,7 +598,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     </div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
                     <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
                     <div className="boq-gtrack is-mile">
                         <span className="boq-mile is-start" style={{ left: `${X(0)}%` }} title={`بداية المشروع — ${dstr(0)}`} />
