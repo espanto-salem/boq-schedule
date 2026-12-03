@@ -17,6 +17,8 @@ export { REL_RULES, REL_HEURISTICS, REL_TYPE_GUIDE, candidatesFor, defaultRelTyp
 export { ACTIVITY_TEMPLATES, SEQ_RC_CAST_IN_PLACE, METHOD_NOTES, templateFor, seqStepFor };
 export { VALIDATION_RULES, validateNetwork, validateSummary };
 export type { RelRule, RelCandidate, ActivityTemplate, SequenceTemplate, ValidationRule, VIssue };
+export { KB_CATEGORIES, KB_REFERENCES, RESOURCE_DEP_RULES, LIB_VERSION, refsByCategory } from './library';
+export type { KBCategory, KBReference, ResourceDepRule } from './library';
 export { USER_ACTIVITY_TYPES, USER_REL_RULES, USER_VALIDATION, USER_ACTIVITY_BY_NAME, SRC_USER_FILE };
 export type { UserActivityType };
 export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, DEFAULT_CURING_DAYS };

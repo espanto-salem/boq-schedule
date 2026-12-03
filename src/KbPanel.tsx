@@ -1,4 +1,5 @@
 import React from 'react';
+import { KB_CATEGORIES, KB_REFERENCES, RESOURCE_DEP_RULES, refsByCategory } from './kb/library';
 import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, type KBMeta } from './kb';
 
 const STATUS_LABEL: Record<string, string> = { verified: 'موثقة', 'expert-reviewed': 'راجعها خبير', general: 'معرفة عامة', unverified: 'غير موثقة' };
@@ -38,5 +39,37 @@ export function KbPanel() {
         <RuleGroup title="قواعد المعالجة والردم" rules={[...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG]} />
         <RuleGroup title="معدلات الإنتاجية الموثقة" rules={PROD_RULES} />
         <RuleGroup title="مدد مرجعية منشورة (محطات CNG/وقود)" rules={REF_DURATIONS} />
+
+        <div className="boq-sub">أقسام قاعدة المعرفة ({KB_CATEGORIES.length})</div>
+        {KB_CATEGORIES.map((c) => <div className="boq-depcard" key={c.id}>
+            <span className="boq-depsentence"><b>{c.name}</b> — {c.purpose}</span>
+            {c.variable ? <span className="boq-deptag">متغيرة</span> : <span className="boq-deptag">ثابتة</span>}
+            <small className="boq-muted">بيحتوي: {c.holds}</small>
+        </div>)}
+
+        <div className="boq-sub">المراجع المعتمدة ({KB_REFERENCES.length})</div>
+        {KB_CATEGORIES.map((c) => {
+            const list = refsByCategory(c.id);
+            if (!list.length) return null;
+            return <div key={c.id}>
+                <div className="boq-muted">{c.name}</div>
+                {list.map((r) => <div className="boq-depcard" key={r.id}>
+                    <span className="boq-depsentence"><b dir="ltr">{r.id}</b> · {r.title}</span>
+                    <span className="boq-deptag">{r.priority === 'high' ? 'أولوية عالية' : 'أولوية متوسطة'}</span>
+                    <span className="boq-deptag">{r.publisher}</span>
+                    <small className="boq-muted">{r.use}</small>
+                    {r.caveat ? <small className="boq-muted">تحذير: {r.caveat}</small> : null}
+                    {r.url ? <small className="boq-muted" dir="ltr">{r.url}</small> : null}
+                </div>)}
+            </div>;
+        })}
+
+        <div className="boq-sub">علاقات الموارد ({RESOURCE_DEP_RULES.length}) — منفصلة عن العلاقات الفنية</div>
+        <p className="boq-muted">دي مش قواعد تسلسل فني ثابتة: سببها محدودية مورد، وبتتغير أول ما تتضاف معدة أو طقم جديد.</p>
+        {RESOURCE_DEP_RULES.map((r) => <div className="boq-depcard" key={r.id}>
+            <span className="boq-depsentence"><b dir="ltr">{r.id}</b> · {r.name} — {r.reason}</span>
+            <span className="boq-deptag" dir="ltr">{r.relation}</span>
+            <span className="boq-deptag">{r.constraint}</span>
+        </div>)}
     </details>;
 }
