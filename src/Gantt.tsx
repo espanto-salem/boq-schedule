@@ -266,7 +266,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (g) { g.lo = Math.min(g.lo, lo); g.hi = Math.max(g.hi, hi); g.members.push(l); }
         else laneGroups.set(key, { x1: l.x1, y1: l.y1, lo, hi, members: [l] });
     });
-    laneGroups.forEach((g) => {
+    // الأولوية للأسهم المحرّكة: بتحجز ممراتها النضيفة الأول، والباقي (الفواتح) ياخد اللي يفضل.
+    // في المشاريع الكبيرة (مئات العلاقات) ده اللي بيخلي السلسلة الحاكمة واضحة والنظر ما يتوهش
+    const laneOrder = [...laneGroups.values()].sort((a, b) => {
+        const ad = a.members.some((m) => m.drive) ? 0 : 1;
+        const bd = b.members.some((m) => m.drive) ? 0 : 1;
+        return ad - bd;
+    });
+    laneOrder.forEach((g) => {
         const stub = Math.min(2.5, Math.abs(g.members[0].x2 - g.x1) / 2 + 0.6);
         const ideal = clampX(g.x1 + stub);
         let best = -1;
