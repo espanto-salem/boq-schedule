@@ -1217,7 +1217,7 @@ export function App() {
                 let changed = false;
                 const preds = (it.preds || []).map((p) => {
                     if (p.status !== 'proposed' || p.src !== 'rules' || p.conf !== 'high') return p;
-                    if (reachesPred(cur0.items, it.id, p.id)) return p;
+                    if (reachesPred(cur0.items, p.id, it.id)) return p;
                     changed = true;
                     hits.push({ itemId: it.id, predId: p.id });
                     return { ...p, status: 'accepted' as const };
