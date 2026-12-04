@@ -942,7 +942,7 @@ export function uniqueCodes(existing: Item[], incoming: Item[]): Item[] {
 
 function makeSample(): Project {
     const raw: Omit<Item, 'preds' | 'manual' | 'pin'>[] = [
-        { id: 'c1', code: 'C01', trade: 'civil', name: 'حفر وردم الأساسات', unit: 'م3', qty: 850, crew: 2, prod: 80, stage: 1 },
+        { id: 'c1', code: 'C01', trade: 'civil', name: 'حفر الأساسات', unit: 'م3', qty: 850, crew: 2, prod: 80, stage: 1 },
         { id: 'c2', code: 'C02', trade: 'civil', name: 'خرسانة عادية (نظافة) للقواعد', unit: 'م3', qty: 45, crew: 1, prod: 30, stage: 2 },
         { id: 'c3', code: 'C03', trade: 'civil', name: 'حديد تسليح القواعد واللبشة', unit: 'طن', qty: 18, crew: 1, prod: 2.5, stage: 3 },
         { id: 'c4', code: 'C04', trade: 'civil', name: 'خرسانة مسلحة للقواعد', unit: 'م3', qty: 120, crew: 1, prod: 20, stage: 4 },

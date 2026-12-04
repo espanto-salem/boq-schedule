@@ -1817,3 +1817,6 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
     #boq-s8 .boq-row.is-track input { min-height: 44px; font-size: 16px; }
     #boq-s8 .boq-tag { padding: 5px 12px; font-size: 12px; }
 }
+
+/* شارة «اقتراح تلقائي»: سطر واحد دايمًا ومتتكسرش حرف حرف في الأعمدة الضيقة */
+.boq-ai { white-space: nowrap; flex: none; width: auto; max-width: none; writing-mode: horizontal-tb; display: inline-flex; align-items: center; justify-content: center; line-height: 1.25; padding-inline: 10px; }
