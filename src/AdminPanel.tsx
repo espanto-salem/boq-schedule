@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, type User } from './cloud';
+import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, fetchRemote, deleteRemote, type User } from './cloud';
 
 declare const __BUILD__: string;
 import { Caption, Group } from './ui';
@@ -21,6 +21,7 @@ export function AdminPanel({ user }: { user: User }) {
     const [err, setErr] = useState('');
     const [actMsg, setActMsg] = useState('');
     const [busy, setBusy] = useState('');
+    const [pid, setPid] = useState('');
     const [ver, setVer] = useState('');
     const bundleVer = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
     useEffect(() => {
@@ -67,6 +68,22 @@ export function AdminPanel({ user }: { user: User }) {
     };
     if (user.uid !== ADMIN_UID) return null;
     const list = rows ? Object.entries(rows).sort((a, b) => (b[1].lastSeen || 0) - (a[1].lastSeen || 0)) : [];
+    // مسح مشروع سحابي بالمعرّف: حساب المالك مسموح له بالقواعد يمسح أي مستند مشروع، ودي الطريق لتنضيف الصفوف القديمة
+    const delProject = async () => {
+        const id = pid.trim();
+        if (!id) { setActMsg('اكتب معرّف المشروع الأول.'); return; }
+        setBusy('del'); setActMsg('');
+        try {
+            const before = await fetchRemote(id).catch(() => null);
+            await deleteRemote(id, user);
+            const after = await fetchRemote(id).catch(() => null);
+            if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف.`);
+            else setActMsg(`اتمسح «${(before && before.name) || id}» (المعرّف: ${id}) من السحابة نهائي.`);
+            if (before === null) setActMsg(`اتنفّذ الحذف للمعرّف «${id}» — المستند مش مقروء قبل المسح، فمش متأكد إنه كان موجود. اتأكد من المكتبة.`);
+        } catch (e) {
+            setActMsg(`الحذف فشل للمعرّف «${id}»: ${String((e as Error).message || e).slice(0, 120)}`);
+        } finally { setBusy(''); }
+    };
     const totalProjects = list.reduce((s, [, r]) => s + (r.projects || 0), 0);
     return <>
         <section className="boq-sec">
@@ -86,6 +103,14 @@ export function AdminPanel({ user }: { user: User }) {
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>
                     </div></td></tr>)}</tbody></table></div> : null}
+                <div className="boq-field">
+                    <span>مسح مشروع سحابي بالمعرّف (لحساب المالك بس)</span>
+                    <div className="boq-tools">
+                        <input className="boq-input" dir="ltr" placeholder="مثال: ilc0tbi6fduv" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="معرّف المشروع السحابي" />
+                        <button type="button" className="boq-btn is-danger" disabled={busy === 'del' || !pid.trim()} onClick={() => void delProject()}>{busy === 'del' ? 'بيمسح…' : 'امسح المشروع'}</button>
+                    </div>
+                    <em>بيمسح مستند المشروع وفهرسه نهائيًا، وبيتأكد بعد المسح إنه راح فعلًا. النسخ المحلية على الأجهزة مش بتتأثر.</em>
+                </div>
                 <Caption>«فعّل بريميوم» بيفتح كل ميزات «سلاحك السري» للحساب ده مدى الحياة من غير حدود — التفعيل اليدوي ده هو بوابة الاشتراك الحالية لحد ما يتربط الدفع.</Caption>
                 <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. الباسوردات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>

@@ -1185,7 +1185,7 @@ export function App() {
         <div key={r.id} className="boq-sharerow boq-crow">
             <span className="boq-crow-main">
                 <b>{r.name || 'مشروع بدون اسم'}</b>
-                {r.ownerEmail ? <em>من {r.ownerEmail}</em> : null}
+                {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في فهرسك</em>}
                 <em className="boq-crow-id" dir="ltr">{r.id}</em>
             </span>
             <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
