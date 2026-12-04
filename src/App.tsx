@@ -578,6 +578,12 @@ export function App() {
     const [syncNote, setSyncNote] = useState('');
     const revRef = useRef<Record<string, number>>({});
     const lastSent = useRef<Record<string, string>>({});
+    // قفل ضد الضغط المزدوج على عمليات السحابة: الضغطة التانية في نفس اللحظة كانت بتعمل نسخة سحابية تانية بنفس الاسم
+    const cloudLockAt = useRef(0);
+    const cloudLock = () => { const now = Date.now(); if (now - cloudLockAt.current < 1800) return false; cloudLockAt.current = now; return true; };
+    const openingRef = useRef<Set<string>>(new Set());
+    // صف واحد لكل مشروع سحابي في المكتبة: لو نفس المشروع اتحفظ مرتين بنفس المعرّف السحابي مايتعرضش مرتين
+    const uniqueLib = (list: LibEntry[]) => { const seen = new Set<string>(); return list.filter((e) => { const key = e.cloudId || e.id; if (seen.has(key)) return false; seen.add(key); return true; }); };
     const [profRaw, setProfRaw] = useLocalState('boq.profile.v1', { name: '', company: '', title: '' });
     const prof = (profRaw && typeof profRaw === 'object' ? profRaw : { name: '', company: '', title: '' }) as { name: string; company: string; title: string };
     const [fileMsg, setFileMsg] = useState('');
@@ -910,6 +916,8 @@ export function App() {
     const duplicateEntry = (id: string) => {
         const src = libRef.current.list.find((x) => x.id === id);
         if (!src) return;
+        // ضغطة واحدة = نسخة واحدة: الضغط المزدوج كان بيعمل نسختين بنفس الاسم ونسختين في السحابة
+        if (!cloudLock()) return;
         const nid = uid();
         const copyName = `${src.name} (نسخة)`;
         const copyProject = JSON.parse(JSON.stringify(src.project));
@@ -955,6 +963,7 @@ export function App() {
         if (!cm || !cUser || cBlocked) return;
         const entry = libRef.current.list.find((x) => x.id === id);
         if (!entry || entry.cloudId) return;
+        if (!cloudLock()) return;
         setCBusy(true); setCSavingId(id);
         try {
             const cid = uid() + uid();
@@ -1088,6 +1097,10 @@ export function App() {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
         if (existing) { switchTo(existing.id); return; }
+        // منع فتح نفس المشروع مرتين في نفس اللحظة (كان بيعمل صفّين لنفس المشروع)
+        if (openingRef.current.has(cid)) return;
+        openingRef.current.add(cid);
+        setTimeout(() => { openingRef.current.delete(cid); }, 8000);
         setCMsg('بجيب المشروع من السحابة…');
         const r = await cm.fetchRemote(cid);
         if (!r) { cErr('ما قدرتش أجيب المشروع من السحابة (مش موجود، مفيش صلاحية، أو الشبكة بتحجب الاتصال). جرّب تاني أو افتحه من مكتبة المشاريع.'); return; }
@@ -1121,6 +1134,7 @@ export function App() {
     };
     const enableCloud = async () => {
         if (!cm || !cUser || cBlocked) return;
+        if (!cloudLock()) return;
         setCBusy(true); setCSavingId(libRef.current.current);
         try {
             const cid = uid() + uid();
@@ -2299,7 +2313,7 @@ export function App() {
                             {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
-                                {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                                {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                                     <div className="boq-tools">
