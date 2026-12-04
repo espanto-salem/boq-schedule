@@ -457,7 +457,8 @@ export function applyCuring(project: Project, force: boolean): Project {
     const lagFor = (name: string, element: string | null): number => /كابولي|بلكونة|برندة/.test(name) ? cur('cantilever') : element === 'slab' ? Math.max(base, cur('slab')) : element === 'cols' ? Math.min(base, cur('cols')) : base;
     const order = ['found', 'cols', 'slab'];
     const pours = project.items.map((it) => ({ it, el: kindOf(it.name) === 'concrete' ? elementOf(it.name) : null }));
-    const items = project.items.map((it) => ({ ...it, preds: it.preds.slice() }));
+    // نسخة عميقة للعلاقات: تعديل لاج المعالجة لازم ما يلمسش العلاقات الأصلية بتاعة المشروع
+    const items = project.items.map((it) => ({ ...it, preds: it.preds.map((p) => ({ ...p })) }));
     const get = (id: string) => items.find((x) => x.id === id) as Item;
     pours.forEach((b) => {
         const bi = b.el ? order.indexOf(b.el) : -1;
