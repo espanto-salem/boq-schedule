@@ -2354,7 +2354,7 @@ export function App() {
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtShort(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود الأول' : `${end.getUTCFullYear()}`} icon="end" />
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${schedule.items.length} بند · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${schedule.items.length} بند`} tone="critical" icon="crit" />
-            <Kpi label={hasPrices ? 'إجمالي التكلفة' : 'نسبة المسار الحرج'} value={hasPrices ? money(an.totalCost) : `${criticalShare}%`} note={hasPrices ? 'ج.م' : `${weekendLabel(project.weekend)} راحة`} icon="cost" />
+            <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />
         </div>
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
