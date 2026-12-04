@@ -2691,13 +2691,16 @@ export function App() {
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
         <Group label="مكتبة الإنتاجية بتاعتك" heading>
+            <Paragraph>مكتبتك الشخصية بتكسب على القاعدة العامة. أي بند اسمه بيطابق اسم عندك بياخد إنتاجيتك وطقمك الأول.</Paragraph>
+            <details className="boq-details"><summary>إزاي المكتبة بتشتغل؟</summary>
             <Caption>تحت مكتبتك الشخصية فيه قاعدة عامة ثابتة لكل مستخدمي التطبيق (105 بند من ملف محطة الفردوس بإنتاجيتها وأسعارها) — أي بند عندك في مكتبتك بيكسب عليها، وأي بند مش عندك بيتقدّر منها تلقائي.</Caption>
             <Paragraph>المكتبة دي بتاعتك. أي بند اسمه بيطابق اسم في المكتبة (ونفس الوحدة) بياخد إنتاجيتها وطقمها الأول، قبل النظام وقبل القواعد الجاهزة. وأي تعديل بتعمله على الإنتاجية أو الأطقم في أي بند بيتحفظ هنا لوحده.</Paragraph>
+            </details>
             <div className="boq-lib-add">
                 <input className="boq-input" placeholder="اسم البند (مثال: مباني طوب)" value={newEntry.name} onChange={(e) => setNewEntry({ ...newEntry, name: e.target.value })} />
                 <select value={newEntry.unit} onChange={(e) => setNewEntry({ ...newEntry, unit: e.target.value })}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-                <input className="boq-input" type="number" min={0.1} step={0.5} value={newEntry.prod} onChange={(e) => setNewEntry({ ...newEntry, prod: num(e.target.value) })} aria-label="الإنتاجية" />
-                <input className="boq-input" type="number" min={1} step={1} value={newEntry.crew} onChange={(e) => setNewEntry({ ...newEntry, crew: num(e.target.value) })} aria-label="الأطقم" />
+                <label className="boq-field boq-lib-lbl"><span>الإنتاجية / يوم / طقم</span><input className="boq-input" type="number" min={0.1} step={0.5} value={newEntry.prod} onChange={(e) => setNewEntry({ ...newEntry, prod: num(e.target.value) })} aria-label="الإنتاجية" /></label>
+                <label className="boq-field boq-lib-lbl"><span>عدد الأطقم</span><input className="boq-input" type="number" min={1} step={1} value={newEntry.crew} onChange={(e) => setNewEntry({ ...newEntry, crew: num(e.target.value) })} aria-label="الأطقم" /></label>
                 <input className="boq-input" placeholder="المصدر / ملاحظة" value={newEntry.note} onChange={(e) => setNewEntry({ ...newEntry, note: e.target.value })} />
                 <button type="button" className="boq-btn is-primary" disabled={!newEntry.name.trim() || !(newEntry.prod > 0) || !(newEntry.crew > 0)} onClick={() => {
                     saveLib(prodLib.concat([{ id: uid(), name: newEntry.name.trim(), unit: newEntry.unit, prod: newEntry.prod, crew: newEntry.crew, note: newEntry.note, origin: 'user' }]));
@@ -3017,7 +3020,7 @@ export function App() {
             <div className="boq-mini">
                 <div className="boq-stat"><span>إجمالي التكلفة (ج.م)</span><b>{money(an.totalCost)}</b></div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
-                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length ? money(Math.max(...an.months.map((row) => row.cost))) : '0'}</b></div>
+                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length ? money(Math.max(...an.months.map((row) => row.cost))) : '0'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
             </div>
             {(() => {

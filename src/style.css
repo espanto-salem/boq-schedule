@@ -1884,3 +1884,16 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 .boq-checklist li { display: flex; gap: 6px; align-items: center; color: var(--ds-ink-3); font-size: 14px; }
 .boq-checklist li.is-ok { color: #1f8a5b; }
 .boq-checklist li span { font-weight: 700; }
+.boq-lib-add { align-items: end; }
+.boq-lib-add .boq-lib-lbl { display: grid; gap: 4px; margin: 0; align-content: end; }
+.boq-lib-add .boq-lib-lbl span { font-size: 12px; color: var(--ds-ink-3); }
+.boq-lib-add .boq-lib-lbl input { height: 44px; min-height: 44px; width: 100%; max-width: 160px; }
+html body .boq-lib-add > * { min-width: 0; }
+html body .boq-lib-add .boq-lib-lbl input { box-sizing: border-box; width: 100%; max-width: none; }
+html body .boq-lib-add select { height: 44px; box-sizing: border-box; width: 100%; }
+html body .boq-lib-add { grid-template-columns: 30fr 10fr 14fr 12fr 20fr auto; }
+@media (max-width: 700px) { html body .boq-lib-add { grid-template-columns: 1fr 1fr; } }
+
+.boq-dash-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--ds-surface-2, #f4f5f7); font-size: 14px; }
+.boq-qhelp { margin: 6px 0; font-size: 13px; }
+.boq-qhelp summary { cursor: pointer; font-weight: 600; }

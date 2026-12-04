@@ -218,9 +218,13 @@ body { margin: 0; padding: 0; }
             {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? 'بيحتاج تقدم مسجل' : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
         </div> : null}
 
+        {inc.kpi ? <p className="boq-muted boq-unitnote">المدد كلها بأيام عمل (من غير الإجازة الأسبوعية المحددة في إعدادات المشروع)، وتواريخ البداية والنهاية تقويمية.</p> : null}
+        {inc.kpi && onGoPage && (plannedNow == null || actualNow == null) ? <div className="boq-dash-cta"><span>الكروت الرمادية فاضية لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
+
         <div className="boq-dash-card boq-quality">
             <div className="boq-dash-card-head"><b>جودة الجدول</b><span>الدرجة {quality.score}/100</span></div>
             <p className="boq-dash-empty">{quality.summary}</p>
+            <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {quality.issues.length ? <ul className="boq-issues">
                 {quality.issues.map((entry) => <li key={entry.kind}><b>{entry.count}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
             </ul> : null}
