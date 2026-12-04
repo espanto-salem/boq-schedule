@@ -4,7 +4,7 @@ import Dashboard from './Dashboard';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
-import { EG_HOLIDAYS, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
+import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
@@ -586,6 +586,7 @@ export function App() {
     const [lkType, setLkType] = useState<LinkType>('FS');
     const [lkLag, setLkLag] = useState(0);
     const [lkMsg, setLkMsg] = useState('');
+    const [lkErr, setLkErr] = useState(false);
     const [lkFilter, setLkFilter] = useState('');
     const [lkOpen, setLkOpen] = useState(false);
     const [lkSortRaw, setLkSort] = useLocalState('boq.lksort.v1', 'seq');
@@ -1288,28 +1289,42 @@ export function App() {
     // هل target سابق (مباشر أو غير مباشر) لـ from؟ — منطق مشترك في boq.ts
     const reaches = (items: Item[], from: string, target: string): boolean => reachesPred(items, from, target);
     // يضيف رابط pred -> succ ويرجع المشروع الجديد أو سبب الرفض
-    const addLinks = (pairs: [string, string][], type: LinkType, lag: number) => {
+    const addLinks = (pairs: [string, string][], type: LinkType, lag: number, options: { allowFlip?: boolean } = {}) => {
+        const allowFlip = options.allowFlip !== false;
         let items = projectRef.current.items;
-        let added = 0; let skipped = 0; let flipped = 0;
+        let added = 0; let skipped = 0; let flipped = 0; let loops = 0; let exists = 0;
         pairs.forEach(([from, to]) => {
             if (from === to) { skipped += 1; return; }
             let a = from; let b = to;
             if (reaches(items, a, b)) {
-                if (reaches(items, b, a)) { skipped += 1; return; }
+                // الاتجاه المطلوب بيقفل حلقة: في الربط اليدوي بنرفض ونقول السبب، مش بنعكس من غير ما نقول
+                if (!allowFlip || reaches(items, b, a)) { loops += 1; skipped += 1; return; }
                 a = to; b = from; flipped += 1;
             }
+            const target = items.find((it) => it.id === b);
+            if (target && (target.preds || []).some((pred) => pred.id === a)) { exists += 1; skipped += 1; return; }
             items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag, src: 'user' as const }]) } : it));
             added += 1;
         });
         if (added) {
             const next = { ...projectRef.current, whatIf: null, items };
             if (auditLinks(next).some((issue) => issue.kind === 'cycle')) {
-                // الرابط ده بيعمل حلقة مقفولة: مفيش حاجة هتتطبق، والرسالة لازم تقول صفر
+                // شبكة أمان أخيرة: لو أي حلقة ظهرت، مفيش تطبيق والرسالة تقول صفر
+                setLkErr(true);
                 setLkMsg('الرابط ده بيعمل حلقة مقفولة في الجدول — ماتعملش. امسح الرابط اللي بيقفل الحلقة الأول وبعدين اربط.');
                 return;
             }
             projectRef.current = next; update(next); setLinkAudit(auditLinks(next));
+        } else if (loops) {
+            setLkErr(true);
+            setLkMsg('الرابط ده بيعمل حلقة مقفولة في الجدول — ماتعملش. لو البندين مرتبطين بالفعل، امسح الرابط القديم الأول وبعدين اربط بالاتجاه الصح.');
+            return;
+        } else if (exists) {
+            setLkErr(true);
+            setLkMsg('الرابط ده موجود بالفعل — مفيش حاجة اتضافت.');
+            return;
         }
+        setLkErr(false);
         setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
@@ -2567,7 +2582,7 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>فك روابط المحدد</button>
                     <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                 </>}
-                {lkMsg && <p className="boq-export-msg is-ok" role="status">{lkMsg}</p>}
+                {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
             </div>
 
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
@@ -2578,7 +2593,7 @@ export function App() {
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
-                    onLink={(from, to) => addLinks([[from, to]], lkType, lkLag)}
+                    onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
                     schedule={schedule}
                     project={project}
                     openId={openId}
@@ -2590,7 +2605,7 @@ export function App() {
                     onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: es, manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                 />
-                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag)} />}
+                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
         </section>}
@@ -3336,7 +3351,7 @@ export function App() {
                     ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')
                     : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${dd2} يوم تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : 'مفيش إجازة مصرية واقعة جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.')}</p>; })() : null}
                 {project.holidayPack && project.holidayPack.on ? <>
-                    <Caption>الأعياد الإسلامية وشم النسيم تواريخها تقريبية (ممكن تتحرك يوم حسب رؤية الهلال وقرار الحكومة). اقفل أي إجازة متعتبرهاش، ورمضان مش إجازة رسمية فهو متعطّل لحد ما تفعّله (ساعات العمل بتقل).</Caption>
+                    <Caption>التقويم مغطّي لحد سنة {HOLIDAY_COVERAGE.to} — الإجازات الثابتة رسمية، والأعياد الإسلامية وشم النسيم تواريخها تقديرية (ممكن تتحرك يوم حسب رؤية الهلال وقرار الحكومة). اقفل أي إجازة متعتبرهاش، ورمضان مش إجازة رسمية فهو متعطّل لحد ما تفعّله (ساعات العمل بتقل).</Caption>
                     <div className="boq-egchips">
                         {EG_HOLIDAYS.filter((h) => h.dates[h.dates.length - 1] >= project.start && h.dates[0] <= (holImpact ? holImpact.to.end : fmtISO(end))).map((h) => {
                             const pk = project.holidayPack || defaultPack();

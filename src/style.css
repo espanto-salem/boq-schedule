@@ -1989,3 +1989,13 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
   .boq-side-proj { padding: 4px 6px; gap: 4px; }
   .boq-projtoggle { padding: 6px 9px; font-size: 12.5px; }
 }
+
+/* كارت الجودة: تقفيل الفراغ تحت «إزاي الدرجة دي بتتحسب؟» */
+.boq-quality { gap: 6px; }
+.boq-quality .boq-issues { margin-top: 2px; line-height: 1.65; }
+.boq-quality .boq-qhelp { margin: 0; line-height: 1.4; }
+.boq-quality .boq-qhelp summary { padding: 0; }
+@media (max-width: 700px) {
+  /* الموبايل: شريط «خيارات المشروع» بيتشال — التزامن سحابي أوتوماتيك والمكتبة في قائمة المستخدم */
+  .boq-side-proj { display: none; }
+}
