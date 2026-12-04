@@ -578,13 +578,37 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
+    const [mview, setMview] = useState<'list' | 'chart'>('list');
+    const [listCrit, setListCrit] = useState(true);
+    const [listShown, setListShown] = useState(30);
     // المشاريع الكبيرة: الأسهم المؤثرة على المسار الحرج بس بشكل افتراضي (باقي الأسهم بتظهر لما تختار بند أو تضغط «كل الأسهم»)
     const allArrows = allArrowsRaw === null ? relTotal <= 25 : allArrowsRaw;
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620;
     // على الموبايل: كل الأسهم مسموحة لو عددها قليل، وإلا بند واحد بالاختيار
     const showAll = allArrows && (!narrow || relTotal <= 25);
+    const listMode = narrow && mview === 'list';
+    const listItems = listMode ? [...schedule.items].filter((it) => !listCrit || it.critical).sort((a, b) => a.es - b.es) : [];
+    const listView = listMode ? <div className="boq-glist">
+        <div className="boq-tgroup" role="group" aria-label="فلتر القائمة">
+            <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
+            <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
+        </div>
+        <p className="boq-ghint">مرتبة بتاريخ البداية. دوس على بند يفتح تفاصيله. الرسم الزمني الكامل في زر «الرسم الزمني» فوق.</p>
+        {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
+            <b className="boq-glname">{it.code ? `${it.code} · ` : ''}{it.name}</b>
+            <span className="boq-gldates">{dstr(it.es)} ← {dstr(it.ef - 1)} · {it.dur} يوم</span>
+            <span className="boq-glbar" dir="ltr"><i style={{ left: `${pct(it.es, Math.max(1, total))}%`, width: `${Math.max(2, pct(it.dur, Math.max(1, total)))}%` }} /></span>
+        </button>)}
+        {listItems.length === 0 ? <p className="boq-ghint">مفيش بنود تتعرض هنا.</p> : null}
+        {listItems.length > listShown ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setListShown((n) => n + 30)}>عرض المزيد ({listItems.length - listShown} فاضل)</button></div> : null}
+    </div> : null;
+    const viewToggle = narrow ? <div className="boq-tgroup boq-gviewtog" role="group" aria-label="شكل الجدول الزمني">
+        <button type="button" className={`boq-gtool${mview === 'list' ? ' is-on' : ''}`} aria-pressed={mview === 'list'} onClick={() => setMview('list')}>قائمة المهام</button>
+        <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
+    </div> : null;
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
+        {viewToggle}{listMode ? listView : <>
         <div className="boq-gtools">
             <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
                 <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
@@ -816,5 +840,6 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
             </p>) : null}
         <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
+        </>}
     </div>;
 }

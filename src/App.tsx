@@ -2144,10 +2144,11 @@ export function App() {
     </div>;
     // دفعات العرض: صفحة البنود وصفحة الإنتاجية كانت بتفرش كل البنود مرة واحدة (30 ألف بكسل على الموبايل)
     const pageChunk = winW < 700 ? 40 : 200;
+    const prodChunk = winW < 700 ? 15 : 200;
     const itemsFiltered = sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); });
     const itemsPageList = itemsFiltered.slice(0, itemsShown);
     const prodPageList = schedule.items.slice(0, prodShown);
-    useEffect(() => { setItemsShown(pageChunk); setProdShown(pageChunk); }, [current.id, itemQ, pageChunk]);
+    useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); }, [current.id, itemQ, pageChunk, prodChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
     const steps: { id: string; label: string; n: number }[] = nav
@@ -2536,6 +2537,8 @@ export function App() {
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />
         </div>
+
+        <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p>
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
             <nav className="boq-steps" aria-label="خطوات المشروع">
@@ -2997,7 +3000,7 @@ export function App() {
                         <td data-l="المدة">{it.dur} يوم</td>
                         <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
                     </tr>;
-                })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + pageChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
+                })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + prodChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
         </Group>
         <Group label="ملخص العمالة والتغطية" heading>
             <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع.</Paragraph>
@@ -3143,7 +3146,7 @@ export function App() {
                         onClick={() => pick(item.id)}
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
-                        <span className="boq-icell is-name"><b>{item.code ? `${item.code} · ` : ''}{item.name}</b>
+                        <span className="boq-icell is-name"><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge">حرج</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
