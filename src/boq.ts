@@ -695,6 +695,18 @@ export function fmtShort(date: Date): string {
     return `${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
 }
 
+export function fmtDate(date: Date): string {
+    const day = `${date.getUTCDate()}`.padStart(2, '0');
+    const month = `${date.getUTCMonth() + 1}`.padStart(2, '0');
+    return `${day}/${month}/${date.getUTCFullYear()}`;
+}
+
+export const MONTH_SHORT = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+export function fmtMonth(date: Date): string {
+    return `${MONTH_SHORT[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
 export function fmtFull(date: Date): string {
     return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`;
 }

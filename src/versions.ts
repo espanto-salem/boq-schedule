@@ -3,7 +3,7 @@
 
 export interface Snapshot { at: string; project: unknown }
 
-type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void };
+type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): void };
 
 const KEY = (projectId: string) => `boq.versions.v1:${projectId}`;
 const MAX = 20;
@@ -23,6 +23,11 @@ export function loadVersions(projectId: string, store: Store | null = defaultSto
         const list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list.filter((row) => row && typeof row.at === 'string') : [];
     } catch (e) { void e; return []; }
+}
+
+export function clearVersions(projectId: string, store: Store | null = defaultStore()): void {
+    if (!store || !projectId) return;
+    try { store.removeItem?.(KEY(projectId)); } catch (e) { void e; }
 }
 
 export function pushVersion(projectId: string, project: unknown, options: { store?: Store | null; now?: number; force?: boolean; max?: number } = {}): Snapshot[] {

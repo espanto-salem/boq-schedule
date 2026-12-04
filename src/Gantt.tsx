@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtShort, ganttGroups, phaseColorOf, shortName, wbsOf, type Computed, type Project, type Schedule } from './boq'
+import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
@@ -492,13 +492,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (current.mode === 'move') {
             const next = Math.max(0, current.es0 + days);
             onPin(current.id, next);
-            const label = `${item.code}: يبدأ ${fmtShort(dateFor(project.start, next, project.weekend))} · ${item.dur} يوم`;
+            const label = `${item.code}: يبدأ ${fmtDate(dateFor(project.start, next, project.weekend))} · ${item.dur} يوم`;
             setDrag({ id: current.id, label });
         } else if (current.mode === 'stretch' && onStretch) {
             // سحب الطرف الشمال: بداية البند بتتحرك والنهاية ثابتة، فالمدة بتتعدل بالعكس
             const delta = Math.min(current.dur0 - 1, Math.max(-current.es0, days));
             onStretch(current.id, current.es0 + delta, current.dur0 - delta);
-            setDrag({ id: current.id, label: `${item.code}: يبدأ ${fmtShort(dateFor(project.start, Math.max(0, current.es0 + delta), project.weekend))} · ${current.dur0 - delta} يوم` });
+            setDrag({ id: current.id, label: `${item.code}: يبدأ ${fmtDate(dateFor(project.start, Math.max(0, current.es0 + delta), project.weekend))} · ${current.dur0 - delta} يوم` });
         } else if (current.mode === 'resize') {
             const next = Math.max(1, current.dur0 + days);
             onDuration(current.id, next);
@@ -542,7 +542,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             continue;
         }
         const last = rulerSegs[rulerSegs.length - 1];
-        if (day === -padB || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: fmtShort(d), from: day, to: total + padA }); }
+        if (day === -padB || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: showMonths ? String(d.getUTCDate()) : MONTH_SHORT[d.getUTCMonth()], from: day, to: total + padA }); }
     }
     if (rulerSegs.length > 0) rulerSegs[rulerSegs.length - 1].to = total + padA;
     const yearSegs: { label: string; from: number; to: number }[] = [];
@@ -564,12 +564,16 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             </div>
         </div>
     );
-    const dstr = (workIndex: number) => fmtShort(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
+    const dstr = (workIndex: number) => fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
     // المشاريع الكبيرة: الأسهم المؤثرة على المسار الحرج بس بشكل افتراضي (باقي الأسهم بتظهر لما تختار بند أو تضغط «كل الأسهم»)
     const allArrows = allArrowsRaw === null ? relTotal <= 25 : allArrowsRaw;
+    // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
+    const narrow = boxW > 0 && boxW < 620;
+    // على الموبايل: كل الأسهم مسموحة لو عددها قليل، وإلا بند واحد بالاختيار
+    const showAll = allArrows && (!narrow || relTotal <= 25);
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
         <div className="boq-gtools">
             <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
@@ -588,7 +592,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
-                {showDeps && relTotal > 25 ? <button type="button" className={`boq-gtool${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} onClick={() => setAllArrowsRaw(!allArrows)} title="بدل ما كل الأسهم تتزاحم، الافتراضي إنها تعرض الأسهم المؤثرة على المدة بس. اضغط البند علشان تشوف أسهمه كلها.">{allArrows ? 'الأسهم المؤثرة بس' : 'كل الأسهم'}</button> : null}
+                {showDeps && relTotal > 25 && !narrow ? <button type="button" className={`boq-gtool${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} onClick={() => setAllArrowsRaw(!allArrows)} title="بدل ما كل الأسهم تتزاحم، الافتراضي إنها تعرض الأسهم المؤثرة على المدة بس. اضغط البند علشان تشوف أسهمه.">كل الأسهم</button> : null}
+
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون (Milestone)، وخط السماحية الحرة (Free Float)">معالم الجدول</button>
             </div>
@@ -612,6 +617,19 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
             </div>
         </div>
+        {narrow && showDeps && relTotal > 0 ? <div className="boq-gpick-row"><span>أسهم بند:</span><select className="boq-gtool is-pick" aria-label="أسهم بند معيّن" title="على الموبايل: اختار بند تشوف أسهمه هو بس" value={focusId || ''} onChange={(event) => {
+                    const id = event.target.value;
+                    if (!id) { setLinkFocusRaw(false); return; }
+                    onPick(id); setLinkFocusRaw(true);
+                    const row = rows.find((entry) => entry.kind === 'item' && entry.item.id === id);
+                    if (row && row.kind === 'item' && scrollRef.current) {
+                        const left = Math.round((trackPx * X(row.item.es || 0)) / 100);
+                        scrollRef.current.scrollLeft = Math.max(0, left - 40);
+                    }
+                }}>
+                    <option value="">أسهم بند…</option>
+                    {rows.filter((entry) => entry.kind === 'item').map((entry) => entry.kind === 'item' ? <option key={entry.item.id} value={entry.item.id}>{entry.item.code ? `${entry.item.code} ` : ''}{entry.item.name.slice(0, 38)}</option> : null)}
+                </select></div> : null}
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
@@ -744,8 +762,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
-                            if (linkFocus && focusId && !near) return null;
-                            if (!allArrows && !(link.drive && link.hot) && !(focusId && near)) return null;
+                            if ((linkFocus || narrow) && focusId && !near) return null;
+                            if (!showAll && !(link.drive && link.hot) && !(focusId && near)) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
                             const y2 = link.y2 * rowPx;

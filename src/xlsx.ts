@@ -471,7 +471,8 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
         }
         const odd: string[] = [];
         if (qty > 100000) odd.push(`الكمية كبيرة جدًا (${qty})`);
-        if (Number(item.rate || 0) > 1000000) odd.push(`السعر عالي جدًا (${item.rate})`);
+        const lump = /مقطوع/.test(name) || /مقطوع/.test(unit);
+        if (!lump && Number(item.rate || 0) > 1000000) odd.push(`السعر عالي جدًا (${item.rate})`);
         if (item.crew != null && Number(item.crew) <= 0) odd.push('عدد الأطقم صفر أو أقل');
         if (item.prod != null && Number(item.prod) <= 0) odd.push('معدل الإنتاجية صفر أو أقل');
         if (odd.length) {

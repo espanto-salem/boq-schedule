@@ -8,7 +8,7 @@ import { EG_HOLIDAYS, activeHolidayEntries, defaultPack, effectiveHolidays } fro
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
-import { loadVersions, pushVersion, restoreVersion } from './versions';
+import { clearVersions, loadVersions, pushVersion, restoreVersion } from './versions';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
@@ -19,7 +19,7 @@ import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type 
 import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive } from './dynload';
 import {
-    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, guessStage, guessTrade, RULES_VERSION,
+    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
@@ -432,7 +432,7 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
 }
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
-const dd = (project: Project, i: number) => fmtShort(dateFor(project.start, Math.max(0, i), project.weekend));
+const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.max(0, i), project.weekend));
 const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
@@ -556,7 +556,11 @@ export function App() {
     const [cUser, setCUser] = useState<User | null | undefined>(undefined);
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
     const [cRemote, setCRemote] = useState<Remote | null>(null);
-    const [cMsg, setCMsg] = useState('');
+    const [cMsg, setCMsgRaw] = useState('');
+    const [cMsgErr, setCMsgErr] = useState(false);
+    // نوع الرسالة بيتحدد صريح: أي خطأ بيتحط بـ cErr عشان يطلع أحمر، ومفيش تخمين من نص الرسالة
+    const setCMsg = (text: string, err = false) => { setCMsgRaw(text); setCMsgErr(err); };
+    const cErr = (text: string) => setCMsg(text, true);
     const [cBusy, setCBusy] = useState(false);
     const [cSavingId, setCSavingId] = useState<string | null>(null);
     const [cBlocked, setCBlocked] = useState(false);
@@ -917,7 +921,7 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === nid ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
-        }).catch((e) => setCMsg(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${String((e as Error).message || e).slice(0, 80)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
+        }).catch((e) => cErr(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${String((e as Error).message || e).slice(0, 80)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
     // «حفظ» سريع: بيزامن آخر حالة للمشروع الحالي على السحابة فورًا (مش نسخة جديدة)
     const saveNow = () => {
@@ -957,18 +961,20 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
-        } catch (e) { setCMsg(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
         const entry = latest.list.find((x) => x.id === id);
         if (!entry) return;
-        if (entry.cloudId && entry.role === 'owner' && cm && cUser) { void cm.deleteRemote(entry.cloudId, cUser).catch(() => setCMsg('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.')); }
+        if (entry.cloudId && entry.role === 'owner' && cm && cUser) { void cm.deleteRemote(entry.cloudId, cUser).catch(() => cErr('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.')); }
         if (latest.list.length <= 1) {
+            clearVersions(id);
             commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) });
             return;
         }
         const rest = latest.list.filter((x) => x.id !== id);
+        clearVersions(id);
         commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest });
     };
     const deleteProject = () => {
@@ -1080,11 +1086,11 @@ export function App() {
         if (existing) { switchTo(existing.id); return; }
         setCMsg('بجيب المشروع من السحابة…');
         const r = await cm.fetchRemote(cid);
-        if (!r) { setCMsg('ما قدرتش أجيب المشروع من السحابة (مش موجود، مفيش صلاحية، أو الشبكة بتحجب الاتصال). جرّب تاني أو افتحه من مكتبة المشاريع.'); return; }
+        if (!r) { cErr('ما قدرتش أجيب المشروع من السحابة (مش موجود، مفيش صلاحية، أو الشبكة بتحجب الاتصال). جرّب تاني أو افتحه من مكتبة المشاريع.'); return; }
         const role = cm.roleOf(r, cUser);
-        if (!role) { setCMsg('مفيش عندك صلاحية على المشروع ده.'); return; }
+        if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return; }
         const np = normalize(JSON.parse(r.data) as Project);
-        if (!np) { setCMsg('بيانات المشروع تالفة.'); return; }
+        if (!np) { cErr('بيانات المشروع تالفة.'); return; }
         revRef.current[cid] = r.updatedAt; lastSent.current[cid] = r.data;
         const id = uid();
         setOpenId(null);
@@ -1093,12 +1099,12 @@ export function App() {
     };
     useEffect(() => {
         const m = /^#\/p\/([\w-]+)/.exec(window.location.hash);
-        if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => setCMsg(`ما قدرتش أفتح المشروع المشارك: ${String((e as Error).message || e).slice(0, 80)}`));
+        if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${String((e as Error).message || e).slice(0, 80)}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, loaded]);
     const authDo = async (kind: 'in' | 'up' | 'reset') => {
-        if (!cEmail.trim()) { setCMsg('اكتب الإيميل الأول.'); return; }
-        if (kind !== 'reset' && cPw.length < 6) { setCMsg('الباسورد لازم يكون 6 حروف أو أكتر.'); return; }
+        if (!cEmail.trim()) { cErr('اكتب الإيميل الأول.'); return; }
+        if (kind !== 'reset' && cPw.length < 6) { cErr('الباسورد لازم يكون 6 حروف أو أكتر.'); return; }
         const m = cm || await import('./cloud');
         setCBusy(true); setCMsg('');
         try {
@@ -1106,7 +1112,7 @@ export function App() {
             else { if (kind === 'up') { await m.signUp(cEmail, cPw); setNeedVerify(true); setVerifyMsg(''); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
         } catch (e) {
             const code = String((e as { code?: string }).code || e);
-            setCMsg(/email-already/.test(code) ? 'الإيميل ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'الباسورد ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'الإيميل مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'الإيميل أو الباسورد غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
+            cErr(/email-already/.test(code) ? 'الإيميل ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'الباسورد ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'الإيميل مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'الإيميل أو الباسورد غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
         } finally { setCBusy(false); }
     };
     const enableCloud = async () => {
@@ -1120,12 +1126,12 @@ export function App() {
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg('المشروع اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.');
-        } catch (e) { setCMsg(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const unlinkCloud = async (removeRemote: boolean) => {
         if (!cm || !cUser || !current.cloudId) return;
         const cid = current.cloudId;
-        try { if (removeRemote && current.role === 'owner') await cm.deleteRemote(cid, cUser); } catch (e) { setCMsg('مقدرتش أمسح من السحابة.'); return; }
+        try { if (removeRemote && current.role === 'owner') await cm.deleteRemote(cid, cUser); } catch (e) { cErr('مقدرتش أمسح من السحابة.'); return; }
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: undefined, role: undefined } : x)) });
         setCRemote(null);
@@ -1209,7 +1215,7 @@ export function App() {
         const out: Tick[] = [];
         for (let k = 0; k < wanted; k += 1) {
             const i = wanted === 1 ? 0 : Math.round((k * (slots - 1)) / (wanted - 1));
-            out.push({ i, label: fmtShort(dateFor(project.start, Math.min(an.total - 1, i * bucket), project.weekend)) });
+            out.push({ i, label: fmtMonth(dateFor(project.start, Math.min(an.total - 1, i * bucket), project.weekend)) });
         }
         return count > 0 ? out : [];
     };
@@ -2144,7 +2150,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
                     <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
                 </div>
-                {cMsg && <p className={`boq-export-msg ${/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'is-err' : 'is-ok'}`} role={/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'alert' : 'status'}>{cMsg}</p>}
+                {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
                 <div className="boq-ob-or"><span>أو</span></div>
                 <button type="button" className="boq-btn boq-ob-guest" onClick={() => setGuestFlag(true)}>ادخل كضيف (تجربة بدون حساب)</button>
                 <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من قائمة المستخدم اللي فوق.</p>
@@ -2375,7 +2381,7 @@ export function App() {
 
         <div className="boq-kpis">
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtShort(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود الأول' : `${end.getUTCFullYear()}`} icon="end" />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود الأول' : 'ميلادي'} icon="end" />
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />
         </div>
@@ -2427,7 +2433,7 @@ export function App() {
             </div>
         </Callout>}
 
-        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && page === 'schedule' && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
+        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && page === 'schedule' && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning" more>
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. المشاريع الجديدة والمستوردة بتتصلح فيها المخالفات المؤكدة تلقائيًا مع إمكانية التراجع، والمشروع المحفوظ اللي بيتفتح مش بنغيّره من نفسنا — راجع وعدّل من «وضع الربط» في صفحة الجدول:
             <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
             <div className="boq-audit-act">
@@ -2457,7 +2463,10 @@ export function App() {
             <button type="button" className="boq-linkbtn" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button>
         </Callout>}
 
-        {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning">
+        {!schedule.cycle && project.items.length >= 3 && schedule.total / project.items.length > 120 && <Callout title="المدة الكلية مش منطقية" tone="danger">
+            الجدول طالع <b>{schedule.total} يوم عمل</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
+        </Callout>}
+        {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning" more>
             المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setRulesAsk(true)}>حدّث الجدول بالقواعد الجديدة</button>{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
@@ -3008,10 +3017,10 @@ export function App() {
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
-                    <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
-                    <span data-label="أبكر نهاية EF">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
-                    <span data-label="أخر بداية LS">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
-                    <span data-label="أخر نهاية LF">{fmtShort(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
+                    <span data-label="أبكر بداية ES">{fmtDate(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
+                    <span data-label="أبكر نهاية EF">{fmtDate(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
+                    <span data-label="أخر بداية LS">{fmtDate(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
+                    <span data-label="أخر نهاية LF">{fmtDate(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
@@ -3034,7 +3043,7 @@ export function App() {
             <Paragraph>العمالة اليومية لكل بند = عدد الأطقم × {CREW_SIZE} عمال، وتقدر تغيّرها (وتحط معدات) من محرر البند. الرسم بيوضّح الذروة علشان تظبط التوريد.</Paragraph>
             <div className="boq-mini">
                 <div className="boq-stat"><span>ذروة العمالة</span><b>{an.peakWorkers} عامل</b></div>
-                <div className="boq-stat"><span>يوم الذروة</span><b>{fmtShort(dateFor(project.start, an.peakDay, project.weekend))}</b></div>
+                <div className="boq-stat"><span>يوم الذروة</span><b>{fmtDate(dateFor(project.start, an.peakDay, project.weekend))}</b></div>
                 <div className="boq-stat"><span>إجمالي أيام العمل (عامل/يوم)</span><b>{money(an.manDays)}</b></div>
                 <div className="boq-stat"><span>ذروة المعدات</span><b>{an.peakEquip || 'لسه مفيش بيانات معدات (ضيفها من محرر البند)'}</b></div>
             </div>
@@ -3052,7 +3061,7 @@ export function App() {
         <Group label="منحنى S والتقدم المخطط" heading>
             <Paragraph>المنحنى بيبيّن نسبة الإنجاز المخططة تراكمياً على مدار المشروع. الوزن بالتكلفة لو دخلت أسعار، وإلا بالمدة.</Paragraph>
             <div className="boq-mini">
-                <div className="boq-stat"><span>المخطط لحد {fmtShort(parseISO(an.statusDate))}</span><b>{an.plannedNow.toFixed(1)}%</b></div>
+                <div className="boq-stat"><span>المخطط لحد {fmtDate(parseISO(an.statusDate))}</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{an.actualNow.toFixed(1)}%</b></div>
                 <div title={TERM_TIP.SPI} className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
                 <div className={`boq-stat ${an.late > 0 ? 'is-bad' : ''}`}><span>بنود متأخرة</span><b>{an.late}</b></div>
@@ -3261,7 +3270,7 @@ export function App() {
                     {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
                 </>}
             </>}
-            {cMsg && <p className={`boq-export-msg ${/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'is-err' : 'is-ok'}`} role={/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'alert' : 'status'}>{cMsg}</p>}
+            {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
         </Group>
         <Group label="إدارة المشاريع" heading>
             <Paragraph>كل مشاريعك: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</Paragraph>
@@ -3322,7 +3331,7 @@ export function App() {
                             const pk = project.holidayPack || defaultPack();
                             const on = h.optional ? pk.opt.includes(h.id) : !pk.off.includes(h.id);
                             const toggle = () => update({ ...project, holidayPack: h.optional ? { ...pk, opt: on ? pk.opt.filter((x) => x !== h.id) : pk.opt.concat([h.id]) } : { ...pk, off: on ? pk.off.concat([h.id]) : pk.off.filter((x) => x !== h.id) } });
-                            const first = fmtShort(parseISO(h.dates[0])); const last = fmtShort(parseISO(h.dates[h.dates.length - 1]));
+                            const first = fmtDate(parseISO(h.dates[0])); const last = fmtDate(parseISO(h.dates[h.dates.length - 1]));
                             return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}</button>;
                         })}
                     </div>

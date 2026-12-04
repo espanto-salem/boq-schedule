@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { compute, dateFor, fmtShort, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
+import { compute, dateFor, fmtDate, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { enforceLogic } from './logic';
 import { enforceLogic } from './logic';
 
@@ -151,7 +151,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
                 {preview ? <div className={`boq-deppreview${preview.cycle ? ' is-bad' : ''}`} role="status">
                     {preview.cycle
                         ? 'الربط ده هيعمل حلقة مقفولة والحساب هيتكسر، جرّب بند تاني.'
-                        : <>لو اتحط الرابط: البند هيبدأ يوم {preview.es + 1} ({fmtShort(dateFor(project.start, preview.es, project.weekend))}){preview.es !== item.es ? ` بدل يوم ${item.es + 1}` : '، زي ما هو'}، وهيخلص {fmtShort(dateFor(project.start, Math.max(0, preview.ef - 1), project.weekend))}، ونهاية المشروع يوم {preview.total}.</>}
+                        : <>لو اتحط الرابط: البند هيبدأ يوم {preview.es + 1} ({fmtDate(dateFor(project.start, preview.es, project.weekend))}){preview.es !== item.es ? ` بدل يوم ${item.es + 1}` : '، زي ما هو'}، وهيخلص {fmtShort(dateFor(project.start, Math.max(0, preview.ef - 1), project.weekend))}، ونهاية المشروع يوم {preview.total}.</>}
                 </div> : null}
                 {linkErr ? <div className="boq-warn" role="alert">{linkErr}</div> : null}
                 <button type="button" className="boq-btn is-primary" onClick={addLink}>اربط البندين</button>

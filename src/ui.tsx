@@ -34,8 +34,13 @@ export function Group({ label, children }: { label: string; heading?: boolean; c
 }
 export function Paragraph({ children }: { children?: React.ReactNode }) { return <p className="boq-p">{children}</p>; }
 export function Caption({ children }: { children?: React.ReactNode }) { return <p className="boq-caption">{children}</p>; }
-export function Callout({ title, tone, children }: { title: string; tone?: string; children?: React.ReactNode }) {
-    return <div className={`boq-callout is-${tone || 'note'}`}><strong>{title}</strong><div>{children}</div></div>;
+export function Callout({ title, tone, children, more }: { title: string; tone?: string; children?: React.ReactNode; more?: boolean }) {
+    const [open, setOpen] = useState(false);
+    return <div className={`boq-callout is-${tone || 'note'}${more && !open ? ' is-clamped' : ''}`}>
+        <strong>{title}</strong>
+        <div>{children}</div>
+        {more ? <button type="button" className="boq-callout-more" onClick={() => setOpen(!open)}>{open ? 'أقل' : 'التفاصيل'}</button> : null}
+    </div>;
 }
 export function Closing({ children }: { children?: React.ReactNode }) { return <p className="boq-closing">{children}</p>; }
 export function CopyButton({ text, label, variant }: { text: string; label: string; variant?: string }) {

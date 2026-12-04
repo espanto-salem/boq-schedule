@@ -1,7 +1,8 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
+import { auditLinks } from './logic';
 
-export type QualityKind = 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
+export type QualityKind = 'cycle' | 'reversed' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -46,7 +47,19 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         count: list.length,
         items: list.slice(0, MAX_LIST).map(nameOf),
     };
+    // فحص العلاقات نفسه (حلقات مقفولة وروابط معكوسة) لازم يدخل في الدرجة، وإلا الجدول بيطلع «سليم» وفيه عيب قاتل
+    const logic = auditLinks(project);
+    const cycles = logic.filter((entry) => entry.kind === 'cycle');
+    const reversed = logic.filter((entry) => entry.kind === 'reversed');
+    const raw = (kind: QualityKind, list: { text: string }[], text: string): QualityIssue | null => list.length === 0 ? null : {
+        kind,
+        text,
+        count: list.length,
+        items: list.slice(0, MAX_LIST).map((entry) => entry.text),
+    };
     const issues = [
+        raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
+        raw('reversed', reversed, 'روابط معكوسة: السابق واللاحق مقلوبين حسب قواعد التسلسل'),
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
         issue('open-finish', openFinish, 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
@@ -56,15 +69,19 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
 
-    const weight = (kind: QualityKind) => kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => kind === 'cycle' ? 8 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = issues.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
-    const score = Math.max(0, Math.round(100 - (penalty / denom) * 26));
+    const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
+    // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
+    const score = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
     // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
     const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
     const phrase = (entry: QualityIssue): string => {
         const n = entry.count;
         switch (entry.kind) {
+            case 'cycle': return one(n, 'حلقة دائرية واحدة', '# حلقات دائرية', 'حلقتين دائريتين', '# حلقة دائرية');
+            case 'reversed': return one(n, 'رابط معكوس واحد', '# روابط معكوسة', 'رابطين معكوسين', '# رابط معكوس');
             case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
             case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');

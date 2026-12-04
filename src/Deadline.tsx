@@ -1,6 +1,6 @@
 import { DateField } from './App';
 import React, { useMemo, useState } from 'react';
-import { Project, compute, dateFor, fmtShort, workIndexFor } from './boq';
+import { Project, compute, dateFor, fmtDate, workIndexFor } from './boq';
 import { fastestPlan, planVerdict } from './fastest';
 
 // تاب «اضغط لتحقيق الـDEADLINE»: بيحسب إجراءات حقيقية على البنود الحرجة (زيادة طقم / تقليل مدة يدوية /
@@ -54,7 +54,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         setApplied(null);
     };
 
-    const endOf = (index: number) => (base.cycle ? '—' : fmtShort(dateFor(project.start, Math.max(0, index), project.weekend)));
+    const endOf = (index: number) => (base.cycle ? '—' : fmtDate(dateFor(project.start, Math.max(0, index), project.weekend)));
     // آخر يوم عمل شامل: نفس تعريف الهيدر والتصدير (total - 1)
     const endOfTotal = (total: number) => endOf(Math.max(0, total - 1));
 

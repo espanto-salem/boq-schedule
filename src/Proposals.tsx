@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { compute, dateFor, durationOf, fmtShort, type Item, type Project } from './boq';
+import { compute, dateFor, durationOf, fmtDate, type Item, type Project } from './boq';
 import { costOf, money } from './analysis';
 import { aiProposeAlternatives, type AiAlts } from './ai';
 import { fastestPlan } from './fastest';
@@ -174,13 +174,13 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         <div className="boq-proplive" role="status">
             <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : 'الجدول الرئيسي (الأصلي)'}</b></span>
             <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${liveSch.total} يوم عمل`}</b></span>
-            <span>النهاية: <b>{fmtShort(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
+            <span>النهاية: <b>{fmtDate(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
         </div>
         <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>
 
         <div className="boq-propgrid">
             <div className={`boq-propcard is-base${appliedKey ? '' : ' is-on'}`}><b>الجدول الرئيسي (الأصلي){appliedKey ? null : <span className="boq-proprec">مطبَّق</span>}</b>
-                <span className="boq-propnum">{baseSch.total} يوم عمل</span><span>النهاية: {fmtShort(baseEnd)}</span>
+                <span className="boq-propnum">{baseSch.total} يوم عمل</span><span>النهاية: {fmtDate(baseEnd)}</span>
                 <span>إجمالي التكلفة: {money(baseCost)} ج.م</span>
                 {appliedKey ? <button type="button" className="boq-btn" onClick={onReset}>ارجع للجدول الرئيسي</button> : <span className="boq-muted">ده الجدول اللي شغال عليه.</span>}
             </div>
@@ -189,7 +189,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
                     <b>{o.title}{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
                     <span className="boq-propnum">{o.days} يوم عمل</span><span>{fmtDelta(o.delta)}</span>
-                    <span>النهاية: {fmtShort(o.end)}</span>
+                    <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الزيادة: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>
                     <span><span>الأثر الصافي: {fmtCost(o.costDelta)}</span></span>

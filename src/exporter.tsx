@@ -2,7 +2,7 @@ import React from 'react';
 import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { dateFor, fmtISO, fmtShort, fmtFull, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { dateFor, fmtISO, fmtDate, fmtFull, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
 import { costOf, itemPlanned, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
@@ -49,12 +49,12 @@ function chartData(an: Analysis, project: Project) {
     const dayTicks: Tick[] = [];
     for (let k = 0; k < wanted; k += 1) {
         const i = wanted === 1 ? 0 : Math.round((k * (slots - 1)) / (wanted - 1));
-        dayTicks.push({ i, label: fmtShort(dateFor(project.start, Math.min(an.total - 1, i * bucket), project.weekend)) });
+        dayTicks.push({ i, label: MONTH_SHORT[dateFor(project.start, Math.min(an.total - 1, i * bucket), project.weekend).getUTCMonth()] });
     }
     const sTicks: Tick[] = [];
     for (let k = 0; k < wanted; k += 1) {
         const i = wanted === 1 ? 0 : Math.round((k * (an.total - 1)) / (wanted - 1));
-        sTicks.push({ i, label: fmtShort(dateFor(project.start, Math.min(an.total - 1, i), project.weekend)) });
+        sTicks.push({ i, label: String(dateFor(project.start, Math.min(an.total - 1, i), project.weekend).getUTCDate()) });
     }
     const monthTicks: Tick[] = an.months.map((row, i) => ({ i, label: `${Number(row.key.slice(5))}/${row.key.slice(2, 4)}` }))
         .filter((_, i, all) => all.length <= 8 || i % Math.ceil(all.length / 8) === 0);
@@ -183,7 +183,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         ws.getCell(1, 1).value = 'الرمز'; ws.getCell(1, 2).value = 'البند';
         for (let k = 0; k < cols; k += 1) {
             ws.getColumn(3 + k).width = 3.2;
-            ws.getCell(1, 3 + k).value = k % Math.max(1, Math.round(10 / step)) === 0 ? fmtShort(dateFor(project.start, Math.min(schedule.total - 1, k * step), project.weekend)) : '';
+            ws.getCell(1, 3 + k).value = k % Math.max(1, Math.round(10 / step)) === 0 ? fmtDate(dateFor(project.start, Math.min(schedule.total - 1, k * step), project.weekend)) : '';
             ws.getCell(1, 3 + k).alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
         }
         ws.getRow(1).height = 52;

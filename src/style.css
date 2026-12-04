@@ -1928,3 +1928,28 @@ html body .boq-kpi-value { overflow: visible; word-break: keep-all; overflow-wra
 html body .boq-kpi-body { min-width: 0; }
 html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-start: 3px solid #d64545; font-weight: 600; scroll-margin-top: 90px; }
 @media (max-width: 699px) { html body .boq-pareto-row { grid-template-columns: minmax(0, 1fr) auto; } html body .boq-pareto-bar { grid-column: 1 / -1; order: 3; } html body .boq-pareto-name { min-width: 0; } }
+
+/* موبايل: كروت التنبيه واللافتات أصغر، وجداول المعاينة بتسكرول بدل ما تتشرشح */
+@media (max-width: 700px) {
+  .boq-callout { padding: 8px 10px; font-size: 12.5px; line-height: 1.5; }
+  .boq-callout > b { font-size: 13px; }
+  .boq-callout p { margin: 2px 0; font-size: 12.5px; }
+  .boq-dash-cta { margin: 6px 0; padding: 7px 10px; font-size: 12.5px; gap: 6px; }
+  .boq-dash-cta .boq-btn { padding: 6px 10px; font-size: 12.5px; }
+  .boq-top { margin-bottom: 8px; gap: 8px; }
+  .boq-top-title h1 { font-size: 18px; line-height: 1.25; }
+  .boq-modal.is-wide .boq-table-wrap { max-height: 44vh; overflow: auto; }
+  .boq-table.is-merge { table-layout: auto; min-width: 460px; }
+  .boq-table.is-merge th:not(:first-child) { width: auto; }
+  .boq-table.is-merge td.is-name, .boq-table.is-merge th:first-child { min-width: 168px; }
+  .boq-gtool.is-pick { max-width: 46vw; }
+}
+
+@media (max-width: 700px) {
+  .boq-callout.is-clamped > div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .boq-callout-more { display: inline-block; margin-top: 4px; border: 0; background: none; color: var(--ds-blue); font-size: 12.5px; font-weight: 700; padding: 0; cursor: pointer; }
+}
+@media (min-width: 701px) { .boq-callout-more { display: none; } }
+
+.boq-gpick-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px 8px; font-size: 12.5px; color: var(--ds-ink-3); }
+.boq-gpick-row select { flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 7px 8px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); font-size: 12.5px; }

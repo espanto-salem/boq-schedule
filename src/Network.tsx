@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { dateFor, fmtShort, type Computed, type Project, type Schedule } from './boq';
+import { dateFor, fmtDate, type Computed, type Project, type Schedule } from './boq';
 
 interface Props {
     schedule: Schedule;
@@ -241,7 +241,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                         >
                             <span className="boq-node-top"><b>{item.code}</b><em>{item.dur} يوم</em></span>
                             <span className="boq-node-name">{item.name}</span>
-                            <span className="boq-node-foot">{fmtShort(start)} → {fmtShort(end)} · TF {item.tf}</span>
+                            <span className="boq-node-foot">{fmtDate(start)} → {fmtDate(end)} · TF {item.tf}</span>
                         </button>;
                     })}
                 </div>
