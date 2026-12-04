@@ -39,6 +39,9 @@ import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import logoFull from './assets/logo-full.png';
+import lpGantt from './assets/lp-gantt.webp';
+import lpTrack from './assets/lp-track.webp';
+import lpCost from './assets/lp-cost.webp';
 import logoIcon from './assets/logo-icon.png';
 import { Assistant, AI_TAB_LABEL, type AiFeature, type AiUsage } from './Assistant';
 import { ColDrag, ItemPick } from './ui';
@@ -2024,7 +2027,16 @@ export function App() {
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
-        return <div className="boq-ob" dir="rtl" lang="ar"><aside className="boq-ob-side" aria-hidden="true">
+        const landing = stage === 'auth';
+        const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); } };
+        return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
+            <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>دخول</button></header>
+            <section className="lp-hero">
+                <h1>من المقايسة للجدول الزمني</h1>
+                <p className="lp-sub">ارفع المقايسة، وجدول بيطلعلك الجدول الزمني بالمسار الحرج والتكلفة ومتابعة التنفيذ. بالعربي، وعلى الموبايل زي الكمبيوتر.</p>
+                <div className="lp-cta"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button><button type="button" className="lp-ghost" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button></div>
+            </section></>}
+            {!landing && <aside className="boq-ob-side" aria-hidden="true">
             <div className="boq-ob-side-top"><span className="boq-logo-mark is-img"><img src={logoIcon} alt="" /></span><b>جدول</b></div>
             <div className="boq-ob-side-mid">
                 <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
@@ -2035,7 +2047,7 @@ export function App() {
                 </ul>
             </div>
             <p className="boq-ob-side-foot">مجاني بالكامل — بدون بطاقة</p>
-        </aside><div className="boq-ob-card">
+        </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
             {stage === 'auth' && <>
@@ -2093,7 +2105,19 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" onClick={() => { setSetupOpen(false); }}>رجوع</button>
                 </div>
             </>}
-        </div></div>;
+        </div>{landing && <>
+            <section className="lp-proof" aria-label="من التطبيق">
+                {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className="lp-shot"><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
+            </section>
+            <section className="lp-feats">
+                <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو Primavera. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
+                <article><h3>علاقات ومسار حرج</h3><p>ربط بين البنود بقواعد التنفيذ، وحساب CPM بأيام العمل والإجازات الأسبوعية.</p></article>
+                <article><h3>إنتاجية وتكلفة</h3><p>الكمية ÷ معدل الإنتاجية × الطاقم تدّي المدة، والتكلفة بتتوزع على الجدول.</p></article>
+                <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
+            </section>
+            <p className="lp-who">لمهندسي التخطيط ومهندسي المواقع والمقاولين اللي بيشتغلوا من مقايسة.</p>
+            <section className="lp-end"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button></section>
+        </>}</div>;
     }
 
     return <div className="boq-app" dir="rtl" lang="ar">
