@@ -2003,3 +2003,8 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
   .boq-side-proj .boq-projtoggle { width: auto; min-height: 34px; padding: 4px 12px; font-size: 12.5px; align-self: flex-start; }
   .boq-side-proj.is-open { padding: 10px 12px; gap: 8px; background: var(--ds-side-card, rgba(255,255,255,.07)); border: 1px solid var(--ds-side-card-line, rgba(255,255,255,.12)); border-radius: var(--ds-r-lg, 16px); }
 }
+
+/* صف مشروع سحابي: الاسم + المعرّف ظاهرين عشان مسح النسخ المكررة بأمان */
+.boq-crow .boq-crow-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.boq-crow .boq-crow-main em { font-style: normal; font-size: 11px; opacity: .72; }
+.boq-crow .boq-crow-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .6; word-break: break-all; unicode-bidi: plaintext; }

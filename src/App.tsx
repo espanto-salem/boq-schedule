@@ -1117,23 +1117,53 @@ export function App() {
         openingRef.current.add(cid);
         setTimeout(() => { openingRef.current.delete(cid); }, 8000);
         setCMsg('بجيب المشروع من السحابة…');
-        const r = await cm.fetchRemote(cid);
+        let r: Awaited<ReturnType<typeof cm.fetchRemote>> = null;
+        try { r = await cm.fetchRemote(cid); } catch (e) {
+            cErr(`مقدرتش أجيب المشروع من السحابة: ${String((e as Error).message || e).slice(0, 80)}`);
+            return false;
+        }
         if (!r) {
-            // مش موجود في السحابة (اتمسح من جهاز تاني مثلًا): بنشيله من القايمة بدل ما يفضل زر «افتح» ميّت
-            setCRows((rows) => rows.filter((row) => row.id !== cid));
-            cErr('المشروع ده مش موجود في السحابة دلوقتي (ممكن يكون اتمسح من جهاز تاني) — شيلناه من قايمة السحابة.');
-            return;
+            // مفيش سبب آمن لمسح الصف: لو الصف مش موجود أو الصلاحية اتغيرت، بنقول للمستخدم ونسيبه هو اللي يقرر
+            cErr('مقدرتش أجيب المشروع ده من السحابة دلوقتي (ممكن يكون اتمسح من جهاز تاني أو الصلاحية اتغيرت). الصف سايبه في المكتبة — جرّب «افتح» تاني، أو امسحه بنفسك من زر «امسح».');
+            return false;
         }
         const role = cm.roleOf(r, cUser);
-        if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return; }
+        if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return false; }
         const np = normalize(JSON.parse(r.data) as Project);
-        if (!np) { cErr('بيانات المشروع تالفة.'); return; }
+        if (!np) { cErr('بيانات المشروع تالفة.'); return false; }
         revRef.current[cid] = r.updatedAt; lastSent.current[cid] = r.data;
         const id = uid();
         setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
         setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
+        return true;
     };
+    // مسح صف سحابي من غير ما يتفتح على الجهاز: بالمعرّف الظاهر في الصف، وبعد تأكيد مكتوب فيه الاسم والمعرّف
+    const deleteCloudRow = async (row: { id: string; name: string; role: Role; ownerEmail?: string }) => {
+        if (!cm || !cUser) return;
+        if (row.role !== 'owner') { cErr('الصف ده مش ملكك، فمينفعش يمسحه غير صاحبه.'); return; }
+        const ok = window.confirm(`مسح «${row.name || 'مشروع بدون اسم'}» من السحابة نهائي؟\n\nالمعرّف: ${row.id}\n\nمفيش تراجع. النسخة اللي على جهازك (لو مفتوحة) مش هتتأثر.`);
+        if (!ok) return;
+        setCBusy(true);
+        try {
+            await cm.deleteRemote(row.id, cUser);
+            setCRows((rows) => rows.filter((x) => x.id !== row.id));
+            setCMsg(`اتمسح «${row.name || 'مشروع بدون اسم'}» من السحابة (المعرّف: ${row.id}).`);
+        } catch (e) { cErr(`مقدرتش أمسح الصف ده: ${String((e as Error).message || e).slice(0, 80)}`); }
+        finally { setCBusy(false); }
+    };
+    const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => (
+        <div key={r.id} className="boq-sharerow boq-crow">
+            <span className="boq-crow-main">
+                <b>{r.name || 'مشروع بدون اسم'}</b>
+                {r.ownerEmail ? <em>من {r.ownerEmail}</em> : null}
+                <em className="boq-crow-id" dir="ltr">{r.id}</em>
+            </span>
+            <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
+            <button type="button" className="boq-btn" onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>افتح</button>
+            {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
+        </div>
+    );
     useEffect(() => {
         const m = /^#\/p\/([\w-]+)/.exec(window.location.hash);
         if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${String((e as Error).message || e).slice(0, 80)}`));
@@ -2228,7 +2258,7 @@ export function App() {
                 </>}
                 {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
                     <div className="boq-sub">مشاريعك في السحابة</div>
-                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><button type="button" className="boq-btn" onClick={() => { void openShared(r.id).then(() => setChosenFlag(true)); }}>افتح</button></div>)}
+                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
                 </>}
                 {cUser && <p className="boq-caption">داخل بحساب <span dir="ltr">{cUser.email}</span></p>}
             </>}
@@ -2347,7 +2377,7 @@ export function App() {
                             </div>
                             {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
                                 <div className="boq-sub">مشاريع في السحابة لسه متفتحتش على الجهاز ده</div>
-                                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
+                                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
                             </>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
@@ -3338,7 +3368,7 @@ export function App() {
                 </>}
                 {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
                     <div className="boq-sub">مشاريعك ومشاريع اتشاركت معاك</div>
-                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
+                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
                 </>}
             </>}
             {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
