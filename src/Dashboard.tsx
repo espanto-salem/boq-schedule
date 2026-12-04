@@ -55,9 +55,10 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
 
     const hasProgress = project.items.some((item) => (item.progress || 0) > 0);
     const hasPrices = project.items.some((item) => (item.rate || 0) > 0 || (item.extraCost || 0) > 0);
-    const plannedNow = hasProgress ? Math.round(an.plannedNow) : null;
-    const actualNow = hasProgress ? Math.round(an.actualNow) : null;
-    const lateDays = hasProgress && an.late > 0 ? Math.round(an.late) : hasProgress ? 0 : null;
+    const cyc = schedule.cycle;
+    const plannedNow = hasProgress && !cyc ? Math.round(an.plannedNow) : null;
+    const actualNow = hasProgress && !cyc ? Math.round(an.actualNow) : null;
+    const lateDays = hasProgress && !cyc && an.late > 0 ? Math.round(an.late) : hasProgress && !cyc ? 0 : null;
     const end = schedule.cycle ? null : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const quality = useMemo(() => scheduleQuality(schedule, project), [schedule, project]);
 
@@ -213,9 +214,9 @@ body { margin: 0; padding: 0; }
             {kpi('مدة المشروع', schedule.cycle ? '—' : `${schedule.total}`, schedule.cycle ? 'فيه حلقة دائرية' : 'يوم عمل')}
             {kpi('تاريخ الانتهاء', end ? fmtDate(end) : '—', end ? 'ميلادي' : 'مش محسوب')}
             {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted')}
-            {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? 'مفيش تقدم مسجل' : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain')}
-            {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? 'سجّل نسب الإنجاز من تاب المتابعة' : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain', TERM_TIP.SPI)}
-            {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? 'بيحتاج تقدم مسجل' : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
+            {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'مفيش تقدم مسجل') : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain')}
+            {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'سجّل نسب الإنجاز من تاب المتابعة') : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain', TERM_TIP.SPI)}
+            {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'بيحتاج تقدم مسجل') : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
         </div> : null}
 
         {inc.kpi ? <p className="boq-muted boq-unitnote">المدد كلها بأيام عمل (من غير الإجازة الأسبوعية المحددة في إعدادات المشروع)، وتواريخ البداية والنهاية تقويمية.</p> : null}
@@ -231,7 +232,10 @@ body { margin: 0; padding: 0; }
         </div>
 
         <div className="boq-dash-row">
-            {inc.curve ? <div className="boq-dash-card">
+            {inc.curve ? (cyc ? <div className="boq-dash-card">
+                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>متوقف</span></div>
+                <p className="boq-dash-empty">مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</p>
+            </div> : <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>% من الشغل التراكمي</span></div>
                 <svg className="boq-dash-svg" viewBox="0 0 320 150" role="img" aria-label="منحنى S">
                     <line x1="34" y1="10" x2="34" y2="128" className="boq-dash-axis" />
@@ -251,7 +255,7 @@ body { margin: 0; padding: 0; }
                     <span><i className="boq-dash-key is-planned" />المخطط</span>
                     <span>{actualNow == null ? <em className="boq-dash-muted">الفعلي: غير مسجل</em> : <><i className="boq-dash-key is-actual" />الفعلي</>}</span>
                 </div>
-            </div> : null}
+            </div>) : null}
 
             {inc.cost ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>توزيع التكلفة على أقسام المقايسة</b><span>{hasPrices ? 'تقديرية' : 'غير مسجل'}</span></div>

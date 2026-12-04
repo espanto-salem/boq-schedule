@@ -3086,6 +3086,9 @@ export function App() {
         {page === 'analysis' && <section className="boq-sec" id="boq-s6">
         <Group label="منحنى S والتقدم المخطط" heading>
             <Paragraph>المنحنى بيبيّن نسبة الإنجاز المخططة تراكمياً على مدار المشروع. الوزن بالتكلفة لو دخلت أسعار، وإلا بالمدة.</Paragraph>
+            {schedule.cycle ? <Callout title="منحنى S متوقف — الجدول فيه حلقة مقفولة" tone="warning">
+                <Paragraph>طول ما في حلقة مقفولة في العلاقات، الجدول نفسه مش محسوب، فأي منحنى أو نسبة إنجاز هنا هتبقى رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» في صفحة الجدول، والمنحنى والمؤشرات هيرجعوا لوحدهم.</Paragraph>
+            </Callout> : <>
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط لحد {fmtDate(parseISO(an.statusDate))}</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{an.actualNow.toFixed(1)}%</b></div>
@@ -3095,6 +3098,7 @@ export function App() {
             <Caption>الوزن بالتكلفة معناه إن البند الغالي بياخد وزن أكبر في النسبة (الأدق ماليّاً). الوزن بالمدة بيعدّ كل يوم شغل بنفس الوزن (الأقرب للجدول). الفرق بينهم طبيعي لو البنود الغالية غير الطويلة.</Caption>
             <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />المخطط</span><span><i style={{ background: '#d62839' }} />الفعلي (من قسم المتابعة)</span></div>
             <SCurve cum={an.cum} ticks={scurveTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
+            </>}
         </Group>
         </section>}
 
@@ -3350,6 +3354,7 @@ export function App() {
                 {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
                     ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')
                     : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${dd2} يوم تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : 'مفيش إجازة مصرية واقعة جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.')}</p>; })() : null}
+                {(() => { const endISO = holImpact ? holImpact.to.end : fmtISO(end); const endY = Number(endISO.slice(0, 4)); return endY > HOLIDAY_COVERAGE.to ? <p className="boq-note">التقويم الرسمي مغطّي لحد سنة {HOLIDAY_COVERAGE.to}، والمشروع ده بينتهي في {endY} — الإجازات الرسمية بعد {HOLIDAY_COVERAGE.to} مش محسوبة، فالنهاية ممكن تكون قبل معادها. ضيف الإجازات المهمة بإيدك من «إجازات إضافية بتضيفها بنفسك» تحت.</p> : null; })()}
                 {project.holidayPack && project.holidayPack.on ? <>
                     <Caption>التقويم مغطّي لحد سنة {HOLIDAY_COVERAGE.to} — الإجازات الثابتة رسمية، والأعياد الإسلامية وشم النسيم تواريخها تقديرية (ممكن تتحرك يوم حسب رؤية الهلال وقرار الحكومة). اقفل أي إجازة متعتبرهاش، ورمضان مش إجازة رسمية فهو متعطّل لحد ما تفعّله (ساعات العمل بتقل).</Caption>
                     <div className="boq-egchips">

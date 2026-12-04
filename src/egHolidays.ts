@@ -3,9 +3,9 @@
 export interface EgHoliday { id: string; name: string; dates: string[]; approx: boolean; optional?: boolean; note?: string }
 export interface HolidayPack { on: boolean; off: string[]; opt: string[] }
 
-// المشاريع بتعدّي 2033 و2034، فالتقويم لازم يغطي لحد 2040 على الأقل
+// المشاريع بتعدّي 2033 و2034، والتقويم بيغطي لحد 2060 (الثابت رسمي والمتحرك محسوب فلكيًا)
 const FIRST_YEAR = 2026;
-const LAST_YEAR = 2040;
+const LAST_YEAR = 2060;
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const range = (iso: string, n: number) => Array.from({ length: n }, (_, i) => addDays(iso, i));
@@ -51,7 +51,7 @@ const bucket = (y: number): Moving => {
     if (!MOVING[y]) MOVING[y] = { ramadan: [], fitr: [], adha: [], hijri: [], mawlid: [] };
     return MOVING[y];
 };
-for (let hy = 1445; hy <= 1465; hy += 1) {
+for (let hy = 1445; hy <= 1488; hy += 1) {
     const push = (date: string, key: keyof Moving) => {
         const y = Number(date.slice(0, 4));
         if (y >= FIRST_YEAR && y <= LAST_YEAR) bucket(y)[key].push(date);

@@ -241,12 +241,17 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         progress('بيجهّز منحنى S…');
         const ws = wb.addWorksheet('منحنى S', { views: view({ state: 'frozen', ySplit: 1 }) });
         ws.columns = [{ header: 'يوم العمل', width: 11 }, { header: 'التاريخ', width: 13 }, { header: 'الإنجاز المخطط التراكمي %', width: 26 }];
-        const stepS = Math.max(1, Math.ceil(an.total / 150));
-        for (let d = 0; d < an.total; d += stepS) ws.addRow([d + 1, fmtISO(dateFor(project.start, d, project.weekend)), +an.cum[d].toFixed(2)]);
-        head(ws, 1);
-        body(ws, 2, ws.rowCount, { zebra: true });
-        progress('بيرسم منحنى S…');
-        await addImage(ws, <div className="boq-xl-chart"><SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} /></div>, 4, 1, 640);
+        if (schedule.cycle) {
+            ws.addRow(['—', '—', 'منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات والمنحنى هيرجع']);
+            head(ws, 1);
+        } else {
+            const stepS = Math.max(1, Math.ceil(an.total / 150));
+            for (let d = 0; d < an.total; d += stepS) ws.addRow([d + 1, fmtISO(dateFor(project.start, d, project.weekend)), +an.cum[d].toFixed(2)]);
+            head(ws, 1);
+            body(ws, 2, ws.rowCount, { zebra: true });
+            progress('بيرسم منحنى S…');
+            await addImage(ws, <div className="boq-xl-chart"><SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} /></div>, 4, 1, 640);
+        }
     }
 
     if (has('prices')) {
@@ -392,9 +397,13 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         pages.push({
             title: 'منحنى S',
             body: <>
-                <div className="boq-pgrid is-4"><Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
-                <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
-                <div className="boq-pcap">الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.</div>
+                {schedule.cycle ? <>
+                    <div className="boq-pcap">منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات من «مراجعة العلاقات» والمنحنى هيرجع.</div>
+                </> : <>
+                    <div className="boq-pgrid is-4"><Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
+                    <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
+                    <div className="boq-pcap">الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.</div>
+                </>}
             </>,
         });
     }
