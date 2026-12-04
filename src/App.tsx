@@ -647,7 +647,9 @@ export function App() {
         setLoaded(true);
     }, [ready, libStored, stored, loaded]);
 
+    const freshIds = useRef<Set<string>>(new Set());
     const commit = (next: Lib) => {
+        try { const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         libRef.current = next;
         setLibState(next);
         if (ready) setLibStored(next);
@@ -1311,11 +1313,16 @@ export function App() {
     const readAccepted = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(acceptedStoreKey()) || '[]')); } catch (e) { return new Set(); } };
     const markAccepted = (keys: string[]) => { if (!keys.length) return; try { const set = readAccepted(); keys.forEach((k) => set.add(k)); localStorage.setItem(acceptedStoreKey(), JSON.stringify(Array.from(set))); } catch (e) { void e; } };
     const auditFp = auditFingerprint(project);
+    // المشروع المحفوظ اللي بيتفتح: المدقق يعرض اقتراحات بس ومبيغيّرش جدوله. الاعتماد التلقائي للمشاريع الجديدة/المستوردة/بعد تعديل المستخدم.
+    const openedRef = useRef<{ id: string; fp: string } | null>(null);
     useEffect(() => {
         if (!project.items.length) return undefined;
+        const pid = current.cloudId || current.id;
+        if (!openedRef.current || openedRef.current.id !== pid) openedRef.current = { id: pid, fp: freshIds.current.has(current.id) || freshIds.current.has(pid) ? '' : auditFp };
         if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
         if (auditFpRef.current === auditFp) return undefined;
         auditFpRef.current = auditFp;
+        const proposeOnly = openedRef.current.fp === auditFp;
         setAutoAuditState('busy');
         let alive = true;
         aiAuditRelations({ items: project.items }).then((res) => {
@@ -1326,7 +1333,7 @@ export function App() {
             const cur = projectRef.current;
             let items = cur.items;
             const added: { from: string; to: string; why: string }[] = [];
-            (res.missing || []).forEach((m) => {
+            (proposeOnly ? [] : (res.missing || [])).forEach((m) => {
                 const target = items.find((i) => i.id === m.to);
                 const source = items.find((i) => i.id === m.from);
                 if (!target || !source) return;
@@ -1353,7 +1360,7 @@ export function App() {
                 setUndo(() => () => { projectRef.current = back; update(back); setToast('تم التراجع عن الاعتماد التلقائي'); });
             } else {
                 setAutoAudit(res);
-                update({ ...cur, auditStamp: auditFp });
+                if (!proposeOnly) update({ ...cur, auditStamp: auditFp });
             }
         }).catch(() => { if (alive) setAutoAuditState('err'); });
         return () => { alive = false; };
@@ -1362,6 +1369,7 @@ export function App() {
     // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
     useEffect(() => {
         if (!project.items.length) return;
+        if (openedRef.current && openedRef.current.fp === auditFingerprint(project)) return;
         // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
         // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
             const cur0 = projectRef.current;
