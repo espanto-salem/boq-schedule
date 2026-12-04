@@ -652,7 +652,9 @@ export function dateFor(start: string, workIndex: number, weekend: number[]): Da
         guard += 1;
     }
     let counted = 0;
-    while (counted < workIndex && guard < 10000) {
+    // السقف بيتحسب من عدد أيام العمل المطلوب (أسبوع كامل لكل يوم شغل في أسوأ حالة) — مفيش سقف ثابت بيقص التاريخ
+    const cap = Math.max(400, Math.floor(Math.max(0, workIndex)) * 7 + 400);
+    while (counted < workIndex && guard < cap) {
         cursor.setUTCDate(cursor.getUTCDate() + 1);
         if (isWorkday(cursor, weekend)) counted += 1;
         guard += 1;
@@ -683,7 +685,7 @@ export function workIndexFor(start: string, dateISO: string, weekend: number[]):
     if (target.getTime() < cursor.getTime()) return -1;
     let index = -1;
     let guard = 0;
-    while (cursor.getTime() <= target.getTime() && guard < 20000) {
+    while (cursor.getTime() <= target.getTime() && guard < 200000) {
         if (isWorkday(cursor, weekend)) index += 1;
         cursor.setUTCDate(cursor.getUTCDate() + 1);
         guard += 1;
