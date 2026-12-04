@@ -743,6 +743,7 @@ export function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
     // تراجع/إعادة عام: كل تعديل على المشروع بيتحفظ كنسخة قبل التغيير (آخر 60 خطوة)
+    const userEditedRef = useRef('');
     const histRef = useRef<{ past: Project[]; future: Project[] }>({ past: [], future: [] });
     const histSkip = useRef(false);
     const [, setHistTick] = useState(0);
@@ -786,6 +787,7 @@ export function App() {
         return null;
     };
     const update = (rawNext: Project, keepScen = false) => {
+        userEditedRef.current = libRef.current.current;
         if (!keepScen) setScen(null);
         setAiPend(null);
         let next = breakCycles(rawNext);
@@ -1392,6 +1394,8 @@ export function App() {
     const auditFp = auditFingerprint(project);
     // المشروع المحفوظ اللي بيتفتح: المدقق يعرض اقتراحات بس ومبيغيّرش جدوله. الاعتماد التلقائي للمشاريع الجديدة/المستوردة/بعد تعديل المستخدم.
     const openedRef = useRef<{ id: string; fp: string } | null>(null);
+    // مشروع محفوظ اتفتح ولسه المستخدم ما عدّلش فيه: المدقق يقترح بس ومايعدّلش لوحده
+    const savedUntouched = () => !!openedRef.current && openedRef.current.fp !== '' && userEditedRef.current !== libRef.current.current;
     useEffect(() => {
         if (!project.items.length) return undefined;
         const pid = current.cloudId || current.id;
@@ -1399,7 +1403,7 @@ export function App() {
         if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
         if (auditFpRef.current === auditFp) return undefined;
         auditFpRef.current = auditFp;
-        const proposeOnly = openedRef.current.fp === auditFp;
+        const proposeOnly = openedRef.current.fp === auditFp || savedUntouched();
         setAutoAuditState('busy');
         let alive = true;
         aiAuditRelations({ items: project.items }).then((res) => {
@@ -1446,7 +1450,7 @@ export function App() {
     // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
     useEffect(() => {
         if (!project.items.length) return;
-        if (openedRef.current && openedRef.current.fp === auditFingerprint(project)) return;
+        if (openedRef.current && (openedRef.current.fp === auditFingerprint(project) || savedUntouched())) return;
         // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
         // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
             const cur0 = projectRef.current;

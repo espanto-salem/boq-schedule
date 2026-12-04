@@ -258,7 +258,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         let hits = 0;
         for (let k = 0; k < spanRows.length; k += 1) {
             const sp = spanRows[k];
-            if (sp.y < lo - 0.01 || sp.y > hi + 0.01) continue;
+            // العمود الرأسي بيمشي في الممر فوق الصفوف: صف المصدر وأبعد صف هدف مش بيتقاطعوا معاه، فمنحسبهمش
+            if (sp.y <= lo + 0.01 || sp.y >= hi - 0.01) continue;
             if (x > sp.a - 0.2 && x < sp.b + 0.2) hits += 1;
         }
         return hits;
@@ -267,7 +268,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // من غير التجميع ده، كل سهم بيدور على ممر لوحده فتطلع «غابة» أعمدة جنب بعض في أول المشروع.
     const laneGroups = new Map<string, { x1: number; y1: number; lo: number; hi: number; members: GArrow[] }>();
     links.forEach((l) => {
-        const key = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}`;
+        // الأسهم القصيرة (الهدف قريب من المصدر) بتاخد ممر لوحدها قريب؛ التجميع في ممر واحد للبعيدة بس
+        const key = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}${Math.abs(l.y2 - l.y1) <= 4 ? `|${l.to}` : ''}`;
         const lo = Math.min(l.y1, l.y2);
         const hi = Math.max(l.y1, l.y2);
         const g = laneGroups.get(key);
@@ -395,7 +397,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 const hi = Math.max(ay, by) + corridor;
                 for (let k = 0; k < spanRows.length; k += 1) {
                     const sp = spanRows[k];
-                    if (sp.y < lo - 0.01 || sp.y > hi + 0.01) continue;
+                    // العمود الرأسي بيمشي فوق الصفوف: صف أول القطعة وآخرها مش بيتقاطعوا معاه
+                    if (sp.y <= lo + 0.01 || sp.y >= hi - 0.01) continue;
                     if (ax > sp.a - 0.8 && ax < sp.b + 0.8) n += 1;
                 }
             } else {
