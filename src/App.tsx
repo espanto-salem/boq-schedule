@@ -663,6 +663,26 @@ export function App() {
         } catch (e) { void e; }
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
+
+    // خصوصية: لما مفيش حساب مسجّل (بعد تسجيل الخروج أو ضيف)، أي مشروع سحابي كان متخزن على الجهاز لازم يتشال من الجهاز كله
+    // (القايمة + سجل النسخ + سجل الملاحظات + النسخة الاحتياطية) — مشاريع الحساب تفضل في السحابة وترجع لما يسجّل دخول تاني.
+    useEffect(() => {
+        if (cUser !== null || !ready) return;
+        const cloudEntries = libRef.current.list.filter((e) => e.cloudId);
+        if (!cloudEntries.length) return;
+        try {
+            const ids = new Set<string>();
+            cloudEntries.forEach((e) => { ids.add(e.id); if (e.cloudId) ids.add(e.cloudId); });
+            const doomed: string[] = [];
+            for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i); if (k && k.includes(':') && ids.has(k.slice(k.lastIndexOf(':') + 1))) doomed.push(k); }
+            doomed.forEach((k) => localStorage.removeItem(k));
+            localStorage.removeItem('boq.backup.v1');
+        } catch (e) { void e; }
+        const rest = libRef.current.list.filter((e) => !e.cloudId);
+        if (rest.length) commit({ current: rest.some((e) => e.id === libRef.current.current) ? libRef.current.current : rest[0].id, list: rest });
+        else { const id = `p${Date.now()}`; commit({ current: id, list: [{ id, name: 'مشروعي', project: emptyProject() }] }); }
+        setCRemote(null);
+    }, [cUser, ready, lib]);
     const project = current.project;
     setHolidays(project.holidays);
 
