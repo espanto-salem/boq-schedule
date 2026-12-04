@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort, criticalPath } from './boq';
+import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtShort, criticalPath } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
 
@@ -156,8 +156,8 @@ body { margin: 0; padding: 0; }
         }, 400);
     };
 
-    const kpi = (label: string, value: string, note: string, tone?: 'plain' | 'critical' | 'muted') => (
-        <div className={`boq-dash-kpi${tone === 'critical' ? ' is-critical' : ''}${tone === 'muted' ? ' is-muted' : ''}`} key={label}>
+    const kpi = (label: string, value: string, note: string, tone?: 'plain' | 'critical' | 'muted', tip?: string) => (
+        <div title={tip} className={`boq-dash-kpi${tone === 'critical' ? ' is-critical' : ''}${tone === 'muted' ? ' is-muted' : ''}`} key={label}>
             <span className="boq-dash-kpi-label">{label}</span>
             <b className="boq-dash-kpi-value">{value}</b>
             <span className="boq-dash-kpi-note">{note}</span>
@@ -214,7 +214,7 @@ body { margin: 0; padding: 0; }
             {kpi('تاريخ الانتهاء', end ? fmtShort(end) : '—', end ? `${end.getUTCFullYear()}` : 'مش محسوب')}
             {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted')}
             {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? 'مفيش تقدم مسجل' : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain')}
-            {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? 'سجّل نسب الإنجاز من تاب المتابعة' : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain')}
+            {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? 'سجّل نسب الإنجاز من تاب المتابعة' : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain', TERM_TIP.SPI)}
             {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? 'بيحتاج تقدم مسجل' : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
         </div> : null}
 

@@ -88,6 +88,13 @@ export function shortName(name: string, unit: string): string {
 }
 export const TERM_TIP: Record<string, string> = {
     ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: أخر بداية', LF: 'Late Finish: أخر نهاية',
+    CP: 'Critical Path: المسار الحرج — البنود اللي أي تأخير فيها بيأخر نهاية المشروع',
+    Normal: 'Normal: بند عادي — عنده سماحية، تأخيره في حدودها مش بيأثر على نهاية المشروع',
+    Milestone: 'Milestone: مايلستون — نقطة محورية في الجدول',
+    CPM: 'CPM: طريقة المسار الحرج — حساب تواريخ البنود من العلاقات والمدد',
+    SPI: 'SPI: كفاءة الجدول — الفعلي ÷ المخطط، وأقل من 1 معناها متأخر عن الخطة',
+    CPI: 'CPI: كفاءة التكلفة — قيمة الشغل ÷ التكلفة الفعلية، وأقل من 1 معناها بتصرف أكتر من الشغل',
+    EVM: 'EVM: إدارة القيمة المكتسبة — بتقارن قيمة الشغل اللي اتعمل بالتكلفة الفعلية',
     TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',
 };
 export const LINK_LABEL: Record<LinkType, string> = {

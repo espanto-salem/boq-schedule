@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EvmCurve, BarChart, type Tick } from './Charts';
-import { compute, type Project, type DelayEntry } from './boq';
+import { compute, TERM_TIP, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
 import { DateField } from './App';
 import { costOf, money, workersOf, evmOf, type Analysis } from './analysis';
@@ -103,7 +103,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
     const { bac, pv, ev, ac, cpi, spi, eac } = evmOf(project, an);
     const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
     return <>
-        <div className="boq-sub">التكلفة الفعلية وقيمة الإنجاز (EVM)</div>
+        <div className="boq-sub" title={TERM_TIP.EVM}>التكلفة الفعلية وقيمة الإنجاز (EVM)</div>
         <p className="boq-muted">اكتب التكلفة الفعلية المصروفة لكل بند (ج.م). المؤشرات بتتحسب على البنود اللي ليها تكلفة فعلية بس.</p>
         <div className="boq-mini boq-evm">
             <div className="boq-stat"><span>الميزانية BAC</span><b>{money(bac)}</b></div>
@@ -128,7 +128,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
         {(cpi > 0 || spi > 0) ? <>
             <div className="boq-charttitle">كفاءة التكلفة والجدول (1.00 = على المخطط بالظبط)</div>
             <div className="boq-gauges">
-                {([{ label: 'CPI — كفاءة التكلفة', v: cpi }, { label: 'SPI — كفاءة الجدول', v: spi }]).filter((g) => g.v > 0).map((g) => <div className="boq-gauge" key={g.label}>
+                {([{ label: 'CPI — كفاءة التكلفة', v: cpi, tip: TERM_TIP.CPI }, { label: 'SPI — كفاءة الجدول', v: spi, tip: TERM_TIP.SPI }]).filter((g) => g.v > 0).map((g) => <div className="boq-gauge" key={g.label} title={g.tip}>
                     <span className="boq-gauge-l">{g.label}</span>
                     <div className="boq-gauge-track" dir="ltr"><i className={g.v < 1 ? 'is-bad' : 'is-good'} style={{ width: `${Math.min(100, (g.v / 2) * 100)}%` }} /><b className="boq-gauge-mark" /></div>
                     <b className={`boq-gauge-v ${g.v < 1 ? 'is-bad' : 'is-good'}`}>{g.v.toFixed(2)}</b>

@@ -2058,7 +2058,7 @@ export function App() {
                 <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
                 <ul>
                     <li>استورد Excel أو MS Project / Primavera</li>
-                    <li>علاقات تلقائية ومسار حرج (CPM)</li>
+                    <li title={TERM_TIP.CPM}>علاقات تلقائية ومسار حرج (CPM)</li>
                     <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
                 </ul>
             </div>
@@ -2127,7 +2127,7 @@ export function App() {
             </section>
             <section className="lp-feats">
                 <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو Primavera. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
-                <article><h3>علاقات ومسار حرج</h3><p>ربط بين البنود بقواعد التنفيذ، وحساب CPM بأيام العمل والإجازات الأسبوعية.</p></article>
+                <article><h3>علاقات ومسار حرج</h3><p>ربط بين البنود بقواعد التنفيذ، وحساب المسار الحرج (CPM) بأيام العمل والإجازات الأسبوعية.</p></article>
                 <article><h3>إنتاجية وتكلفة</h3><p>الكمية ÷ معدل الإنتاجية × الطاقم تدّي المدة، والتكلفة بتتوزع على الجدول.</p></article>
                 <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
             </section>
@@ -2984,7 +2984,7 @@ export function App() {
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط لحد {fmtShort(parseISO(an.statusDate))}</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{an.actualNow.toFixed(1)}%</b></div>
-                <div className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
+                <div title={TERM_TIP.SPI} className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
                 <div className={`boq-stat ${an.late > 0 ? 'is-bad' : ''}`}><span>بنود متأخرة</span><b>{an.late}</b></div>
             </div>
             <Caption>الوزن بالتكلفة معناه إن البند الغالي بياخد وزن أكبر في النسبة (الأدق ماليّاً). الوزن بالمدة بيعدّ كل يوم شغل بنفس الوزن (الأقرب للجدول). الفرق بينهم طبيعي لو البنود الغالية غير الطويلة.</Caption>
@@ -3354,7 +3354,7 @@ export function App() {
         </Group>
         </section>}
 
-        <Closing>الحساب كله على جهازك بطريقة CPM. الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
+        <Closing>الحساب كله على جهازك بطريقة المسار الحرج (CPM). الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
         </main>
         <nav className="boq-tabbar" aria-label="الأقسام">
             {nav.filter((entry) => TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}

@@ -577,13 +577,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="العرض والأعمدة">
-                <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس (CP)</button>
+                <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس</button>
                 <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
-                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون، وخط الـFree Float">معالم الجدول</button>
+                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون (Milestone)، وخط السماحية الحرة (Free Float)">معالم الجدول</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
                 <button type="button" className={`boq-gtool${arrowsOpen ? ' is-on' : ''}`} aria-expanded={arrowsOpen} onClick={() => setArrowsOpen(!arrowsOpen)}>شكل الأسهم {arrowsOpen ? '▴' : '▾'}</button>
@@ -762,11 +762,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             </div>
         </div>
         <div className="boq-legend">
-            <span><i className="boq-key is-critical" />مسار حرج Critical</span>
-            <span><i className="boq-key is-normal" />بند عادي Normal</span>
-            <span><i className="boq-key is-float" />السماحية الحرة Free Float</span>
+            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج</span>
+            <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
+            <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
-            <span><i className="boq-key is-ms" />مايلستون</span>
+            <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />مايلستون</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — دوس على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
