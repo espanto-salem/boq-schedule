@@ -742,7 +742,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if (linkFocus && focusId && !near) return null;
-                            if (!allArrows && !link.drive && !(focusId && near)) return null;
+                            if (!allArrows && !(link.drive && link.hot) && !(focusId && near)) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
                             const y2 = link.y2 * rowPx;
@@ -777,7 +777,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         {relTotal > 0 ? (relHidden + relMissing === 0
-            ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول.` : `الأسهم المعروضة هي المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
+            ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
                 علاقات مش مرسومة: {relHidden + relMissing} من {relTotal}
                 {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}

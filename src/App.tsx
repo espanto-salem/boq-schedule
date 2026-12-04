@@ -4,7 +4,7 @@ import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import { EG_HOLIDAYS, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
 import { loadVersions, pushVersion, restoreVersion } from './versions';
@@ -257,11 +257,26 @@ const KPI_ICO: Record<string, React.ReactNode> = {
 };
 
 function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string }) {
+    const vref = useRef<HTMLElement | null>(null);
+    // الرقم لازم يظهر كامل: لو أعرض من الكارت، نصغّر الخط لحد ما يتساع (مش بنقص أرقام أبدًا)
+    useLayoutEffect(() => {
+        const el = vref.current; if (!el) return;
+        const fit = () => {
+            el.style.fontSize = ''; el.style.whiteSpace = 'nowrap';
+            const box = el.parentElement ? el.parentElement.clientWidth : el.clientWidth;
+            let size = parseFloat(getComputedStyle(el).fontSize) || 22; let guard = 0;
+            while (el.scrollWidth > box + 0.5 && size > 11 && guard++ < 30) { size -= 1; el.style.fontSize = `${size}px`; }
+        };
+        fit();
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+        if (ro && el.parentElement) ro.observe(el.parentElement);
+        return () => { if (ro) ro.disconnect(); };
+    }, [props.value]);
     return <div className={`boq-kpi${props.tone === 'critical' ? ' is-critical' : ''}${props.main ? ' is-main' : ''}`}>
         {props.icon ? <span className="boq-kpi-ico" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{KPI_ICO[props.icon]}</svg></span> : null}
         <div className="boq-kpi-body">
             <span className="boq-kpi-label">{props.label}</span>
-            <strong className="boq-kpi-value">{props.value}</strong>
+            <strong className="boq-kpi-value" ref={vref}>{props.value}</strong>
             <span className="boq-kpi-note">{props.note}</span>
         </div>
     </div>;
@@ -456,6 +471,9 @@ export function App() {
     const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
+    const noteRef = useRef<HTMLParagraphElement | null>(null);
+    // رسالة الاستيراد (نجاح أو فشل) لازم تظهر قدام المستخدم مش في آخر الصفحة
+    useEffect(() => { if (importNote && noteRef.current && typeof noteRef.current.scrollIntoView === 'function') noteRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [importNote]);
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
     const [mapFileName, setMapFileName] = useState('');
     const [mapGuessed, setMapGuessed] = useState(false);
@@ -654,8 +672,8 @@ export function App() {
     }, [ready, libStored, stored, loaded]);
 
     const freshIds = useRef<Set<string>>(new Set());
-    const commit = (next: Lib) => {
-        try { const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
+    const commit = (next: Lib, savedOpen = false) => {
+        try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         libRef.current = next;
         setLibState(next);
         if (ready) setLibStored(next);
@@ -707,7 +725,7 @@ export function App() {
             if (!isFresh && (fixed.added || fixed.removed)) {
                 // مشروع محفوظ بيتفتح: ما نغيّرش علاقاته من نفسنا، نعرض الاقتراح بس
                 const base = auditLinks(p);
-                setLinkAudit(base.concat([{ kind: 'unclassified', text: `فيه ${fixed.added + fixed.removed} علاقة مخالفة للقواعد الهندسية لسه ما اتعدّلتش. اضغط «اربطهم تلقائيًا» أو عدّلها من «وضع الربط».` }]));
+                setLinkAudit(base.length ? base : [{ kind: 'unclassified', text: `فيه ${fixed.added + fixed.removed} علاقة مخالفة للقواعد الهندسية لسه ما اتعدّلتش. اضغط «اربطهم تلقائيًا» أو عدّلها من «وضع الربط».` }]);
                 return;
             }
             if (fixed.added || fixed.removed) {
@@ -847,7 +865,7 @@ export function App() {
             const bk = raw ? JSON.parse(raw) as { at: string; lib: Lib } : null;
             if (!bk || !bk.lib || !Array.isArray(bk.lib.list) || !bk.lib.list.length) { window.alert('مفيش نسخة احتياطية محفوظة لسه. بتتحفظ تلقائياً قبل كل استيراد أو استرجاع.'); return; }
             if (!window.confirm(`هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${bk.lib.list.length} مشروع). المشاريع الحالية هتتبدل. تكمّل؟`)) return;
-            commit(bk.lib);
+            commit(bk.lib, true);
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
     const addDemoCopy = () => {
@@ -871,7 +889,7 @@ export function App() {
     const duplicateProject = () => {
         const id = uid();
         setOpenId(null);
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: `${current.name} (نسخة)`, project: JSON.parse(JSON.stringify(current.project)) }]) });
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: `${current.name} (نسخة)`, project: JSON.parse(JSON.stringify(current.project)) }]) }, true);
     };
     const renameProject = (name: string) => {
         const latest = libRef.current;
@@ -886,7 +904,7 @@ export function App() {
         const nid = uid();
         const copyName = `${src.name} (نسخة)`;
         const copyProject = JSON.parse(JSON.stringify(src.project));
-        commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: copyName, project: copyProject }]) });
+        commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: copyName, project: copyProject }]) }, true);
         const m = cm;
         if (!m || !cUser || cBlocked) { setCMsg('اتعملت نسخة على جهازك. سجّل دخول عشان النسخ تتحفظ في حسابك وتفتحها من أي جهاز.'); return; }
         const cid = uid() + uid();
@@ -1067,7 +1085,7 @@ export function App() {
         revRef.current[cid] = r.updatedAt; lastSent.current[cid] = r.data;
         const id = uid();
         setOpenId(null);
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) });
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
         setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
     };
     useEffect(() => {
@@ -2404,7 +2422,7 @@ export function App() {
             </div>
         </Callout>}
 
-        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && (page === 'items' || page === 'schedule') && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
+        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && page === 'schedule' && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. المشاريع الجديدة والمستوردة بتتصلح فيها المخالفات المؤكدة تلقائيًا مع إمكانية التراجع، والمشروع المحفوظ اللي بيتفتح مش بنغيّره من نفسنا — راجع وعدّل من «وضع الربط» في صفحة الجدول:
             <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
             <div className="boq-audit-act">
@@ -2786,7 +2804,7 @@ export function App() {
                 <tbody>{schedule.items.map((it) => {
                     const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
-                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
+                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name.length > 70 ? `${it.name.slice(0, 68).trim()}…` : it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
                         <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
                         <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
                         <td data-l="المدة">{it.dur} يوم</td>
@@ -2885,7 +2903,7 @@ export function App() {
                 </select>
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
             </div>
-            {importNote ? <p className="boq-note">{importNote}</p> : null}
+            {importNote ? <p ref={noteRef} role="alert" className={`boq-note${/(ما قدرتش|مقدرتش|مفيش بنود|أكبر من|ما لقيتش|الكمية)/.test(importNote) ? ' is-err' : ''}`}>{importNote}</p> : null}
             {mergeUndo ? <div className="boq-note is-merge-undo"><span>عايز ترجع زي الأول؟ نسخة ما قبل التحديث محفوظة.</span><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></div> : null}
             {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
