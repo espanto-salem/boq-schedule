@@ -257,16 +257,20 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const usedLanes = new Map<number, number>();
     const spanRows: { y: number; a: number; b: number }[] = [];
     rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
+    spanRows.sort((p, q) => p.y - q.y);
+    // أول فهرس y بتاعه أكبر من أو يساوي القيمة (spanRows مرتبة بالـ y) علشان نتفادى المرور على كل الصفوف
+    const lowerIdx = (y: number): number => { let lo = 0; let hi = spanRows.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (spanRows[mid].y < y) lo = mid + 1; else hi = mid; } return lo; };
     const laneGrid: number[] = [];
     for (let x = 0.25; x <= 99.75; x += 0.25) laneGrid.push(x);
     const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
     const freeScore = (x: number, lo: number, hi: number): number => {
         // كام صف بيمر عليه العمود الرأسي عند x بين الصفين lo و hi (0 = ممر نضيف)
         let hits = 0;
-        for (let k = 0; k < spanRows.length; k += 1) {
+        for (let k = lowerIdx(lo + 0.01); k < spanRows.length; k += 1) {
             const sp = spanRows[k];
+            if (sp.y >= hi - 0.01) break;
             // العمود الرأسي بيمشي في الممر فوق الصفوف: صف المصدر وأبعد صف هدف مش بيتقاطعوا معاه، فمنحسبهمش
-            if (sp.y <= lo + 0.01 || sp.y >= hi - 0.01) continue;
+            if (sp.y <= lo + 0.01) continue;
             if (x > sp.a - 0.2 && x < sp.b + 0.2) hits += 1;
         }
         return hits;
@@ -319,9 +323,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const colFree = (x: number, r0: number, r1: number): boolean => {
         const y0 = Math.min(r0, r1) + TOP_ROWS + 0.5;
         const y1 = Math.max(r0, r1) + TOP_ROWS + 0.5;
-        for (let k = 0; k < spanRows.length; k += 1) {
+        for (let k = lowerIdx(y0 - 0.01); k < spanRows.length; k += 1) {
             const sp = spanRows[k];
-            if (sp.y < y0 - 0.01 || sp.y > y1 + 0.01) continue;
+            if (sp.y > y1 + 0.01) break;
+            if (sp.y < y0 - 0.01) continue;
             if (x > sp.a - 0.2 && x < sp.b + 0.2) return false;
         }
         return true;
@@ -389,7 +394,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // (العمود الرأسي + الخطين الأفقيين) لكل ممر بديل حوالين الممر الحالي، ونختار الأقل تقاطعات.
     // ده اللي بيخلي الأسهم المحرّكة صفر لمس على شكل أي نشاط على بيانات المشاريع الكبيرة.
     const spanAtY = (y: number) => {
-        for (let k = 0; k < spanRows.length; k += 1) if (Math.abs(spanRows[k].y - y) < 0.01) return spanRows[k];
+        for (let k = lowerIdx(y - 0.0100001); k < spanRows.length; k += 1) { if (spanRows[k].y - y >= 0.01) break; if (Math.abs(spanRows[k].y - y) < 0.01) return spanRows[k]; }
         return null;
     };
     const crossCount = (pts: [number, number][]): number => {
@@ -402,10 +407,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             if (Math.abs(ax - bx) < 0.01) {
                 const lo = Math.min(ay, by) + corridor;
                 const hi = Math.max(ay, by) + corridor;
-                for (let k = 0; k < spanRows.length; k += 1) {
+                for (let k = lowerIdx(lo + 0.01); k < spanRows.length; k += 1) {
                     const sp = spanRows[k];
+                    if (sp.y >= hi - 0.01) break;
                     // العمود الرأسي بيمشي فوق الصفوف: صف أول القطعة وآخرها مش بيتقاطعوا معاه
-                    if (sp.y <= lo + 0.01 || sp.y >= hi - 0.01) continue;
+                    if (sp.y <= lo + 0.01) continue;
                     if (ax > sp.a - 0.8 && ax < sp.b + 0.8) n += 1;
                 }
             } else {
