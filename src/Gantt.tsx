@@ -563,6 +563,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const dstr = (workIndex: number) => fmtShort(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
 
     const allTrades = groups.map((group) => group.trade as string);
+    const [arrowsOpen, setArrowsOpen] = useState(false);
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
         <div className="boq-gtools">
             <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
@@ -585,6 +586,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون، وخط الـFree Float">معالم الجدول</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
+                <button type="button" className={`boq-gtool${arrowsOpen ? ' is-on' : ''}`} aria-expanded={arrowsOpen} onClick={() => setArrowsOpen(!arrowsOpen)}>شكل الأسهم {arrowsOpen ? '▴' : '▾'}</button>
+                {arrowsOpen && <>
                 <span className="boq-gzoom">لون الأسهم</span>
                 {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
                     <button key={pair[0]} type="button" className={`boq-gtool is-swatch${linkColor === pair[0] ? ' is-on' : ''}`} aria-label={`لون الأسهم ${pair[1]}`} title={`لون الأسهم: ${pair[1]}`} onClick={() => setLinkColorRaw(pair[0])} style={{ background: pair[0], width: 26, minWidth: 26 }} />
@@ -595,6 +598,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${linkW >= 3.4 ? ' is-on' : ''}`} aria-pressed={linkW >= 3.4} onClick={() => setLinkWidthRaw(3.6)} title="خط الأسهم أتقل">أتقل الخط</button>
                 <button type="button" className={`boq-gtool${linkHot ? ' is-on' : ''}`} aria-pressed={linkHot} onClick={() => setLinkHotRaw(!linkHot)} title="تلوين أسهم المسار الحرج بالأحمر">ميّز الحرج</button>
                 <button type="button" className={`boq-gtool${linkFocus ? ' is-on' : ''}`} aria-pressed={linkFocus} onClick={() => setLinkFocusRaw(!linkFocus)} title="يعرض أسهم البند المحدد بس — أنضف للمراجعة">أسهم البند المحدد بس</button>
+                </>}
             </div>
             <div className="boq-tgroup" role="group" aria-label="الشاشة والمخفي">
                 <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
