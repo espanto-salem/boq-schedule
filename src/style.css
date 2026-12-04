@@ -1901,3 +1901,16 @@ html body .boq-lib-add { grid-template-columns: 30fr 10fr 14fr 12fr 20fr auto; }
 .boq-export-more { margin: 8px 0; font-size: 13px; }
 .boq-export-more summary { cursor: pointer; font-weight: 600; }
 .boq-ver-set { font-size: 12px; color: var(--ds-ink-3); align-self: center; }
+
+/* الجانت على الموبايل: عمود الأسماء أضيق، أدوات الصف الواحد بتتحرك أفقيًا، والأسماء ثابتة وانت بتحرّك الرسم */
+@media (max-width: 699px) {
+  html body .boq-gantt { --boq-name: 146px; --boq-row: 36px; }
+  html body .boq-gantt .boq-glabel.is-group { font-size: 10px; }
+  html body .boq-gantt .boq-glabel.is-group .boq-gnum { min-width: 0; }
+  html body .boq-gantt .boq-gms, html body .boq-gantt .boq-ghide { display: none; }
+  html body .boq-gantt .boq-gdur { width: 30px; min-width: 30px; padding: 0 2px; }
+  html body .boq-gantt .boq-gbody > .boq-glabel { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--ds-bg1); }
+  html body .boq-gantt .boq-gtools { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  html body .boq-gantt .boq-gtools > * { flex: 0 0 auto; }
+  html body .boq-gantt .boq-gtools button { white-space: nowrap; }
+}
