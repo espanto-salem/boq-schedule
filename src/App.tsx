@@ -3,6 +3,7 @@ import Dashboard from './Dashboard';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
+import { EG_HOLIDAYS, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
@@ -17,7 +18,7 @@ import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type 
 import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive } from './dynload';
 import {
-    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, guessStage, guessTrade, RULES_VERSION,
+    autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, guessStage, guessTrade, RULES_VERSION,
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
@@ -120,6 +121,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         whatIf: project.whatIf || null,
         rulesV: clampN(project.rulesV, 0, 999, 0),
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
+        holidayPack: project.holidayPack && typeof project.holidayPack === 'object' ? { on: !!project.holidayPack.on, off: Array.isArray(project.holidayPack.off) ? project.holidayPack.off : [], opt: Array.isArray(project.holidayPack.opt) ? project.holidayPack.opt : [] } : undefined,
         statusDate: project.statusDate || '',
         deadline: project.deadline || '',
         client: project.client || '',
@@ -685,7 +687,7 @@ export function App() {
         setCRemote(null);
     }, [cUser, ready, lib]);
     const project = current.project;
-    setHolidays(project.holidays);
+    setHolidays(effectiveHolidays(project));
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
     const [scen, setScen] = useState<{ key: string; base: Project } | null>(null);
@@ -822,7 +824,7 @@ export function App() {
     const createFromSetup = () => {
         const id = uid();
         const name = su.name.trim() || `مشروع ${libRef.current.list.length + 1}`;
-        const proj: Project = { ...emptyProject(), start: su.start || emptyProject().start, weekend: su.weekend.split(',').map(Number), deadline: su.deadline, client: su.client.trim(), location: su.location.trim() };
+        const proj: Project = { ...emptyProject(), start: su.start || emptyProject().start, weekend: su.weekend.split(',').map(Number), holidayPack: defaultPack(), deadline: su.deadline, client: su.client.trim(), location: su.location.trim() };
         setOpenId(null);
         const base = chosenFlag ? libRef.current.list : [];
         commit({ current: id, list: base.concat([{ id, name, project: proj }]) });
@@ -1117,6 +1119,19 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, current.name, current.cloudId, current.role, cBlocked]);
     const baseline = useMemo(() => compute(project), [project]);
+    // أثر تقويم الإجازات المصري على المدة والنهاية (قبل/بعد) — بيتحسب بمقارنة نفس المشروع بقايمتين من الإجازات
+    const holImpact = useMemo(() => {
+        if (!project.items.length) return null;
+        const packOn = !!(project.holidayPack && project.holidayPack.on);
+        const cur = effectiveHolidays(project);
+        const other = packOn ? (project.holidays || []).slice().sort() : effectiveHolidays({ ...project, holidayPack: defaultPack() });
+        let from: { total: number; end: string }; let to: { total: number; end: string };
+        const run = (list: string[]) => { setHolidays(list); const s = compute(project); return { total: s.total, end: fmtISO(dateFor(project.start, Math.max(0, s.total - 1), project.weekend)) }; };
+        const a = run(packOn ? other : cur); const b = run(packOn ? cur : other);
+        setHolidays(cur);
+        from = a; to = b;
+        return { packOn, from, to };
+    }, [project]);
     const simulated = useMemo(() => {
         if (!project.whatIf) return null;
         const target = baseline.items.find((item) => item.id === project.whatIf?.id);
@@ -1801,7 +1816,7 @@ export function App() {
         if (mode === 'add') { runImport(text, pend.lead, undefined, false); return; }
         if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }, false); return; }
         const id = uid();
-        const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays };
+        const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays, holidayPack: project.holidayPack };
         const rawName = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 56);
         const taken = new Set(libRef.current.list.map((entry) => entry.name));
         let name = rawName; let n = 2;
@@ -3269,8 +3284,29 @@ export function App() {
                     </div>
                 </div>
             </div>
+            <div className="boq-field boq-egcal">
+                <span>تقويم الإجازات المصري (رسمي)</span>
+                <div className="boq-tools">
+                    <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !(project.holidayPack && project.holidayPack.on) } })}>{project.holidayPack && project.holidayPack.on ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
+                </div>
+                {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
+                    ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')
+                    : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${dd2} يوم تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : 'مفيش إجازة مصرية واقعة جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.')}</p>; })() : null}
+                {project.holidayPack && project.holidayPack.on ? <>
+                    <Caption>الأعياد الإسلامية وشم النسيم تواريخها تقريبية (ممكن تتحرك يوم حسب رؤية الهلال وقرار الحكومة). اقفل أي إجازة متعتبرهاش، ورمضان مش إجازة رسمية فهو متعطّل لحد ما تفعّله (ساعات العمل بتقل).</Caption>
+                    <div className="boq-egchips">
+                        {EG_HOLIDAYS.filter((h) => h.dates[h.dates.length - 1] >= project.start && h.dates[0] <= (holImpact ? holImpact.to.end : fmtISO(end))).map((h) => {
+                            const pk = project.holidayPack || defaultPack();
+                            const on = h.optional ? pk.opt.includes(h.id) : !pk.off.includes(h.id);
+                            const toggle = () => update({ ...project, holidayPack: h.optional ? { ...pk, opt: on ? pk.opt.filter((x) => x !== h.id) : pk.opt.concat([h.id]) } : { ...pk, off: on ? pk.off.concat([h.id]) : pk.off.filter((x) => x !== h.id) } });
+                            const first = fmtShort(parseISO(h.dates[0])); const last = fmtShort(parseISO(h.dates[h.dates.length - 1]));
+                            return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}</button>;
+                        })}
+                    </div>
+                </> : null}
+            </div>
             <div className="boq-field">
-                <span>إجازات رسمية وأعياد (بتتخصم من أيام العمل)</span>
+                <span>إجازات إضافية بتضيفها بنفسك (بتتخصم من أيام العمل)</span>
                 <div className="boq-tools">
                     <DateField label="تاريخ الإجازة" value={holidayInput} onChange={(iso) => setHolidayInput(iso)} />
                     <button type="button" className="boq-btn" onClick={addHoliday} disabled={!holidayInput}>+ أضف إجازة</button>

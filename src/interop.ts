@@ -1,4 +1,5 @@
 // MS Project (MSPDI XML) and Primavera P6 (XER) import and export.
+import { effectiveHolidays } from './egHolidays';
 import { costOf } from './analysis';
 import { TRADE_LABEL } from './boq';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type Item, type LinkType, type Project } from './boq';
@@ -11,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export interface Imported { project: Project; name: string; notes: string[] }
 
 function ordered(project: Project) {
-    setHolidays(project.holidays);
+    setHolidays(effectiveHolidays(project));
     const schedule = compute(project);
     const items = schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
     return { schedule, items };
@@ -33,7 +34,7 @@ export function exportMspdi(project: Project, name: string): string {
         const working = project.weekend.indexOf(type - 1) === -1;
         return `<WeekDay><DayType>${type}</DayType><DayWorking>${working ? 1 : 0}</DayWorking>${working ? '<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>' : ''}</WeekDay>`;
     }).join('');
-    const exceptions = (project.holidays || []).map((day) => `<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>${day}T00:00:00</FromDate><ToDate>${day}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>Holiday</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
+    const exceptions = effectiveHolidays(project).map((day) => `<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>${day}T00:00:00</FromDate><ToDate>${day}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>Holiday</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
     const pct = (item: typeof items[0]) => Math.max(0, Math.min(100, Math.round(Number(item.progress) || 0)));
     const xmlExtra = (item: typeof items[0], i: number, st: Date, fin: Date) => {
         const c = Math.round(costOf(item));
@@ -149,7 +150,7 @@ export function exportXer(project: Project, name: string): string {
     const projStart = items.length ? startOf(items[0]) : new Date(project.start + 'T00:00:00Z');
     const projFinish = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const dow = [1, 2, 3, 4, 5, 6, 7].map((d) => (project.weekend.indexOf(d - 1) !== -1 ? `(0||${d}()())` : `(0||${d}()((0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)())))`)).join('');
-    const exc = (project.holidays || []).map((h, i) => `(0||${i}(d|${serial(h)})())`).join('');
+    const exc = effectiveHolidays(project).map((h, i) => `(0||${i}(d|${serial(h)})())`).join('');
     const clndr = `(0||CalendarData()((0||DaysOfWeek()(${dow}))(0||VIEW(ShowTotal|Y)())(0||Exceptions()(${exc}))))`;
     const line = (cells: (string | number)[]) => cells.map((c) => String(c).replace(/[\t\r\n]+/g, ' ')).join('\t');
     const T = (table: string, fields: string[], rows: (string | number)[][]) => [`%T\t${table}`, `%F\t${fields.join('\t')}`].concat(rows.map((r) => `%R\t${line(r)}`)).join('\n');

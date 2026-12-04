@@ -1,4 +1,5 @@
 import React from 'react';
+import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { dateFor, fmtISO, fmtShort, fmtFull, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
@@ -154,7 +155,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             ['الفعلي (%)', +an.actualNow.toFixed(1)],
             ['مؤشر الأداء SPI', an.plannedNow > 0 ? +an.spi.toFixed(2) : '—'],
             ['الإجازات الأسبوعية', project.weekend.map((d) => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d]).join(' و ')],
-            ['إجازات رسمية مضافة', (project.holidays || []).length],
+            ['إجازات رسمية مضافة (شاملة التقويم المصري المفعّل)', effectiveHolidays(project).length],
         ];
         rows.forEach((row, i) => { ws.getRow(3 + i).values = row; ws.getCell(3 + i, 1).font = { bold: true, name: 'Arial' }; ws.getCell(3 + i, 2).alignment = { horizontal: 'right' }; });
         body(ws, 3, 2 + rows.length);
