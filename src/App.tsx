@@ -2804,7 +2804,7 @@ export function App() {
                 <tbody>{schedule.items.map((it) => {
                     const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
-                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name.length > 70 ? `${it.name.slice(0, 68).trim()}…` : it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
+                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
                         <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
                         <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
                         <td data-l="المدة">{it.dur} يوم</td>
@@ -3109,7 +3109,7 @@ export function App() {
                         {ranked.slice(0, 10).map(({ it, cost }) => {
                             const pct = (cost / total) * 100; cum += pct;
                             return <div className="boq-pareto-row" key={it.id}>
-                                <span className="boq-pareto-name" title={it.name}>{it.name}</span>
+                                <span className="boq-pareto-name" title={it.name}>{it.name.length > 70 ? `${it.name.slice(0, 68).trim()}…` : it.name}</span>
                                 <span className="boq-pareto-bar"><i style={{ width: `${Math.max(2, pct)}%` }} /></span>
                                 <span className="boq-pareto-val">{money(cost)}<small>{Math.round(pct)}% · تراكمي {Math.round(cum)}%</small></span>
                             </div>;
