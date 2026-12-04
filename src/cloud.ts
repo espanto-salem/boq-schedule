@@ -112,23 +112,28 @@ export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e:
     onValue(r, (s) => cb(s.exists() ? (s.val() as Remote) : null), err);
     return () => safeOff(r);
 }
-export async function deleteRemote(id: string, u: User) {
-    // REST الأول: بيرجّع كود واضح بسرعة (PERMISSION_DENIED / HTTP_404) بدل ما الـSDK يعلّق 25 ثانية
-    const viaRest = async () => {
-        await restCall(u, `boq/projects/${id}`, 'DELETE');
-        await restCall(u, `boq/users/${u.uid}/index/${id}`, 'DELETE');
+export interface DelResult { project: 'ok' | 'denied' | 'error'; index: 'ok' | 'denied' | 'error'; detail?: string }
+// الحذف في RTDB هو كتابة null. بنمسح المستند والفهرست كل واحد لوحده عشان فشل واحد ميمنعش التاني:
+// الصف في المكتبة أصله الفهرست، فلو المستند القديم مش موجود أصلًا (أو القواعد رافضاه) لازم الصف يختفي برضه.
+export async function deleteRemote(id: string, u: User): Promise<DelResult> {
+    const one = async (path: string): Promise<'ok' | 'denied' | 'error'> => {
+        try { await restCall(u, path, 'DELETE'); return 'ok'; }
+        catch (e) {
+            const msg = String((e as Error).message || e);
+            if (msg === 'PERMISSION_DENIED') return 'denied';
+            if (msg === 'HTTP_404') return 'ok';
+            return 'error';
+        }
     };
-    try {
-        await viaRest();
-    } catch (e) {
-        const msg = String((e as Error).message || e);
-        // رفض صلاحية أو رد HTTP واضح: بنطلّعه للمستخدم زي ما هو
-        if (msg === 'PERMISSION_DENIED' || /^HTTP_\d+$/.test(msg)) throw e;
+    let project = await one(`boq/projects/${id}`);
+    let index = await one(`boq/users/${u.uid}/index/${id}`);
+    if (project === 'error' && index === 'error') {
         // مشكلة شبكة/CSP: نرجع لمسار الـSDK
-        await dbDel(u, `boq/projects/${id}`);
-        await dbDel(u, `boq/users/${u.uid}/index/${id}`);
+        try { await dbDel(u, `boq/projects/${id}`); project = 'ok'; } catch (e) { void e; }
+        try { await dbDel(u, `boq/users/${u.uid}/index/${id}`); index = 'ok'; } catch (e) { void e; }
     }
     try { await syncMeta(u); } catch (e) { void e; }
+    return { project, index };
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
 export async function shareEmail(id: string, name: string, owner: User, email: string, role: 'editor' | 'viewer') {

@@ -75,11 +75,12 @@ export function AdminPanel({ user }: { user: User }) {
         setBusy('del'); setActMsg('');
         try {
             const before = await fetchRemote(id).catch(() => null);
-            await deleteRemote(id, user);
+            const res = await deleteRemote(id, user);
             const after = await fetchRemote(id).catch(() => null);
-            if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف.`);
-            else setActMsg(`اتمسح «${(before && before.name) || id}» (المعرّف: ${id}) من السحابة نهائي.`);
-            if (before === null) setActMsg(`اتنفّذ الحذف للمعرّف «${id}» — المستند مش مقروء قبل المسح، فمش متأكد إنه كان موجود. اتأكد من المكتبة.`);
+            const label = (before && before.name) || id;
+            if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف (${res.project}).`);
+            else if (res.project === 'ok') setActMsg(`اتمسح «${label}» (المعرّف: ${id}) من السحابة نهائي.`);
+            else setActMsg(`اتشال فهرست «${id}»، ومستند المشروع السحابة رفضت مسحه (${res.project}) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك.`);
         } catch (e) {
             setActMsg(`الحذف فشل للمعرّف «${id}»: ${String((e as Error).message || e).slice(0, 120)}`);
         } finally { setBusy(''); }

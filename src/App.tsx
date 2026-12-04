@@ -1160,20 +1160,23 @@ export function App() {
             return (err?.code || err?.message || String(e)).toString().slice(0, 120);
         };
         try {
-            await Promise.race([
+            const res = await Promise.race([
                 cm.deleteRemote(row.id, cUser),
-                new Promise((_, rej) => { setTimeout(() => rej(new Error('timeout بعد 20 ثانية')), 20000); }),
+                new Promise<never>((_, rej) => { setTimeout(() => rej(new Error('timeout بعد 20 ثانية')), 20000); }),
             ]);
-            // تأكيد حقيقي بعد الحذف: لو المشروع لسه موجود في السحابة يبقى الحذف ما تمّش
-            const still = await cm.fetchRemote(row.id).catch(() => null);
-            if (still) throw new Error('PERMISSION_DENIED؟ المشروع لسه موجود في السحابة بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف');
+            const projectOk = res.project === 'ok';
+            const indexOk = res.index === 'ok';
+            if (!indexOk && !projectOk) throw new Error(res.project === 'denied' ? 'PERMISSION_DENIED' : 'فشل الحذف');
             const latest = libRef.current;
             if (latest.list.some((x) => x.cloudId === row.id)) {
                 commit({ ...latest, list: latest.list.map((x) => (x.cloudId === row.id ? { ...x, cloudId: undefined, role: undefined } : x)) });
             }
-            setCRows((rows) => rows.filter((x) => x.id !== row.id));
-            setCMsg(`اتمسح «${label}» من السحابة (المعرّف: ${row.id}). النسخة اللي على جهازك مش اتأثرت.`);
-            setCDelMsg({ tone: 'ok', text: `اتمسح «${label}» من السحابة (المعرّف: ${row.id}).` });
+            if (indexOk) setCRows((rows) => rows.filter((x) => x.id !== row.id));
+            const tail = projectOk
+                ? 'واتمسح مستند المشروع من السحابة كمان.'
+                : `بس مستند المشروع نفسه السحابة ما سابتناش نمسحه (${res.project === 'denied' ? 'PERMISSION_DENIED' : 'خطأ في الشبكة'}) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك، فمش هيظهر في المكتبة تاني.`;
+            setCMsg(`اتشال «${label}» من مكتبتك (المعرّف: ${row.id}) ${tail}`);
+            setCDelMsg({ tone: 'ok', text: `اتشال «${label}» من مكتبتك (المعرّف: ${row.id}). ${tail}` });
         } catch (e) {
             const code = codeOf(e);
             cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${code}`);
