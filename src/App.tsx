@@ -558,6 +558,8 @@ export function App() {
     const [cm, setCm] = useState<typeof import('./cloud') | null>(null);
     const [cUser, setCUser] = useState<User | null | undefined>(undefined);
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
+    // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
+    const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsgRaw] = useState('');
     const [cMsgErr, setCMsgErr] = useState(false);
@@ -1138,19 +1140,39 @@ export function App() {
         setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
         return true;
     };
-    // مسح صف سحابي من غير ما يتفتح على الجهاز: بالمعرّف الظاهر في الصف، وبعد تأكيد مكتوب فيه الاسم والمعرّف
-    const deleteCloudRow = async (row: { id: string; name: string; role: Role; ownerEmail?: string }) => {
-        if (!cm || !cUser) return;
+    // مسح صف سحابي: بنفتح ديالوج جوه الصفحة (مش confirm المتصفح) وبعد التأكيد بنمسح بالمعرّف الظاهر بس
+    const deleteCloudRow = (row: { id: string; name: string; role: Role; ownerEmail?: string }) => {
+        if (!cm || !cUser) { cErr('محتاج تسجّل دخول الأول عشان تمسح من السحابة.'); return; }
         if (row.role !== 'owner') { cErr('الصف ده مش ملكك، فمينفعش يمسحه غير صاحبه.'); return; }
-        const ok = window.confirm(`مسح «${row.name || 'مشروع بدون اسم'}» من السحابة نهائي؟\n\nالمعرّف: ${row.id}\n\nمفيش تراجع. النسخة اللي على جهازك (لو مفتوحة) مش هتتأثر.`);
-        if (!ok) return;
+        setCDel({ id: row.id, name: row.name });
+    };
+    const doDeleteCloudRow = async () => {
+        if (!cDel || !cm || !cUser) return;
+        const row = cDel;
+        const label = row.name || 'مشروع بدون اسم';
         setCBusy(true);
+        setCMsg(`بيمسح «${label}» من السحابة…`);
+        let ok = false;
         try {
             await cm.deleteRemote(row.id, cUser);
+            // تأكيد حقيقي بعد الحذف: لو المشروع لسه موجود في السحابة يبقى الحذف ما تمّش (قواعد أو صلاحية)
+            const still = await cm.fetchRemote(row.id).catch(() => null);
+            if (still) throw new Error('السحابة لسه فيها المشروع بعد المحاولة — غالبًا قواعد Firestore بتمنع الحذف من المتصفح');
+            ok = true;
+        } catch (e) {
+            cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${String((e as Error).message || e).slice(0, 120)}`);
+        }
+        if (ok) {
+            // لو فيه نسخة محلية متزامنة مع نفس المشروع، بنفصلها عن السحابة (النسخة المحلية تفضل زي ما هي)
+            const latest = libRef.current;
+            if (latest.list.some((x) => x.cloudId === row.id)) {
+                commit({ ...latest, list: latest.list.map((x) => (x.cloudId === row.id ? { ...x, cloudId: undefined, role: undefined } : x)) });
+            }
             setCRows((rows) => rows.filter((x) => x.id !== row.id));
-            setCMsg(`اتمسح «${row.name || 'مشروع بدون اسم'}» من السحابة (المعرّف: ${row.id}).`);
-        } catch (e) { cErr(`مقدرتش أمسح الصف ده: ${String((e as Error).message || e).slice(0, 80)}`); }
-        finally { setCBusy(false); }
+            setCMsg(`اتمسح «${label}» من السحابة (المعرّف: ${row.id}). النسخة اللي على جهازك مش اتأثرت.`);
+        }
+        setCDel(null);
+        setCBusy(false);
     };
     const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => (
         <div key={r.id} className="boq-sharerow boq-crow">
@@ -2580,6 +2602,19 @@ export function App() {
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-primary" onClick={applyRulesUpdate}>حدّث واعمل نسخة احتياطية</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setRulesAsk(false)}>بعدين</button>
+                </div>
+            </div>
+        </div>, document.body)}
+
+        {cDel && createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
+            <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
+                <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة نهائي.</p>
+                <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
+                <p className="boq-note">النسخة اللي على جهازك (لو فاتحة عندك) مش هتتأثر. مفيش تراجع بعد المسح.</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : 'امسح من السحابة'}</button>
+                    <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
                 </div>
             </div>
         </div>, document.body)}
