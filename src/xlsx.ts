@@ -471,7 +471,8 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
         }
         const odd: string[] = [];
         if (qty > 100000) odd.push(`الكمية كبيرة جدًا (${qty})`);
-        const lump = /مقطوع/.test(name) || /مقطوع/.test(unit);
+        // المقطوعية: الوحدة بتتحول لـ«عدد» في التحليل، فبنعتمد كمان على كمية 1 — سعر الباكدج كله مش سعر وحدة
+        const lump = /مقطوع/.test(name) || /مقطوع/.test(unit) || (unit === 'عدد' && qty === 1);
         if (!lump && Number(item.rate || 0) > 1000000) odd.push(`السعر عالي جدًا (${item.rate})`);
         if (item.crew != null && Number(item.crew) <= 0) odd.push('عدد الأطقم صفر أو أقل');
         if (item.prod != null && Number(item.prod) <= 0) odd.push('معدل الإنتاجية صفر أو أقل');

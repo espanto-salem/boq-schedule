@@ -1953,3 +1953,39 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
 
 .boq-gpick-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px 8px; font-size: 12.5px; color: var(--ds-ink-3); }
 .boq-gpick-row select { flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 7px 8px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg1); font-size: 12.5px; }
+
+@media (max-width: 700px) {
+  /* معاينة الاستيراد: الاسم والكمية والسعر كلهم في أول شاشة */
+  .boq-table.is-merge { table-layout: fixed; min-width: 0; width: 100%; }
+  .boq-table.is-merge th:not(:first-child) { width: auto; }
+  .boq-table.is-merge th:nth-child(2) { width: 44px; }
+  .boq-table.is-merge th:nth-child(3) { width: 52px; }
+  .boq-table.is-merge th:nth-child(4) { width: 76px; }
+  .boq-table.is-merge td.is-name, .boq-table.is-merge th:first-child { min-width: 0; }
+  .boq-table.is-merge td, .boq-table.is-merge th { padding: 6px 5px; font-size: 12px; }
+  /* كارت الجودة: مفيش فراغ تحت «إزاي الدرجة دي بتتحسب؟» */
+  .boq-quality { gap: 7px; }
+  .boq-quality .boq-qhelp { margin: 0; }
+  .boq-quality .boq-qhelp[open] summary { margin-bottom: 4px; }
+}
+@media (max-width: 600px) {
+  /* أول شاشة على الموبايل: كروت أصغر عشان المحتوى يبدأ أعلى */
+  .boq-kpi { padding: 7px 9px; border-radius: 12px; }
+  .boq-kpi-value { font-size: 19px; }
+  .boq-kpi-label, .boq-kpi-note { font-size: 10px; }
+  .boq-kpis { gap: 7px; margin: 2px 0; }
+  .boq-top { margin-bottom: 6px; }
+}
+
+/* محتوى الـ details المقفول ميتحجزش مساحة (كان بيسيب فراغ تحت «إزاي الدرجة دي بتتحسب؟») */
+.boq-qhelp:not([open]) > *:not(summary) { display: none !important; }
+@media (max-width: 700px) {
+  /* أول شاشة على الموبايل: هيدر وشريط مشروع أصغر عشان المحتوى يبدأ أعلى */
+  .boq-side { padding: 6px 8px 4px; }
+  .boq-logo { padding: 0 0 2px; }
+  .boq-logo b { font-size: 17px; }
+  .boq-logo small { font-size: 10.5px; }
+  .boq-userchip { padding: 6px 9px; }
+  .boq-side-proj { padding: 4px 6px; gap: 4px; }
+  .boq-projtoggle { padding: 6px 9px; font-size: 12.5px; }
+}

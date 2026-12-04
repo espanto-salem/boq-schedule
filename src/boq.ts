@@ -708,7 +708,7 @@ export function fmtMonth(date: Date): string {
 }
 
 export function fmtFull(date: Date): string {
-    return `${DAY_NAMES[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`;
+    return `${DAY_NAMES[date.getUTCDay()]} ${`${date.getUTCDate()}`.padStart(2, '0')}/${`${date.getUTCMonth() + 1}`.padStart(2, '0')}/${date.getUTCFullYear()}`;
 }
 
 export function fmtISO(date: Date): string {

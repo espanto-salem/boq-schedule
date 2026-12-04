@@ -5,7 +5,8 @@ export interface Snapshot { at: string; project: unknown }
 
 type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): void };
 
-const KEY = (projectId: string) => `boq.versions.v1:${projectId}`;
+export const VERSIONS_PREFIX = 'boq.versions.v1:';
+const KEY = (projectId: string) => `${VERSIONS_PREFIX}${projectId}`;
 const MAX = 20;
 const MIN_GAP_MS = 60 * 1000;
 
@@ -23,6 +24,23 @@ export function loadVersions(projectId: string, store: Store | null = defaultSto
         const list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list.filter((row) => row && typeof row.at === 'string') : [];
     } catch (e) { void e; return []; }
+}
+
+// كنس لمرة واحدة: أي سجل نسخ لمشروع مش موجود في المكتبة بيتشال (نسخ قديمة قبل ما الحذف ينضّف)
+export function sweepVersions(keepIds: string[], store: Store | null = defaultStore()): number {
+    if (!store) return 0;
+    const keep = new Set(keepIds);
+    const anyStore = store as unknown as { length?: number; key?: (index: number) => string | null };
+    if (typeof anyStore.length !== 'number' || typeof anyStore.key !== 'function') return 0;
+    const doomed: string[] = [];
+    try {
+        for (let i = 0; i < anyStore.length; i += 1) {
+            const key = anyStore.key(i);
+            if (key && key.startsWith(VERSIONS_PREFIX) && !keep.has(key.slice(VERSIONS_PREFIX.length))) doomed.push(key);
+        }
+        doomed.forEach((key) => store.removeItem?.(key));
+    } catch (e) { void e; }
+    return doomed.length;
 }
 
 export function clearVersions(projectId: string, store: Store | null = defaultStore()): void {

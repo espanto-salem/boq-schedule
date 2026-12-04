@@ -2,13 +2,14 @@
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks } from './logic';
 
-export type QualityKind = 'cycle' | 'reversed' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
 
 export interface QualityIssue {
     kind: QualityKind;
     text: string;
     count: number;
     items: string[];
+    short?: string;
 }
 
 export interface QualityReport {
@@ -19,6 +20,8 @@ export interface QualityReport {
 }
 
 const MAX_LIST = 6;
+// متوسط المدة للبند اللي بعده الجدول بيبقى مستحيل عمليًا — نفس الحد اللي بيطلّع الكارت الأحمر في تاب الجدول
+export const ABSURD_DAYS_PER_ITEM = 120;
 const nameOf = (item: Computed) => (item.code ? `${item.code} ${item.name}` : item.name);
 
 export function scheduleQuality(schedule: Schedule, project: Project): QualityReport {
@@ -51,15 +54,22 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const logic = auditLinks(project);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');
-    const raw = (kind: QualityKind, list: { text: string }[], text: string): QualityIssue | null => list.length === 0 ? null : {
+    const raw = (kind: QualityKind, list: { text: string }[], text: string, short?: string): QualityIssue | null => list.length === 0 ? null : {
         kind,
         text,
         count: list.length,
         items: list.slice(0, MAX_LIST).map((entry) => entry.text),
+        short,
     };
+    // مدة مستحيلة = نفس سبب الكارت الأحمر، فلازم تنزل الدرجة كمان عشان الاتنين ميتناقضوش
+    const perItem = items.length ? total / items.length : 0;
+    const absurd = items.length >= 3 && perItem > ABSURD_DAYS_PER_ITEM;
+    const absurdText = `المدة الكلية ${total} يوم عمل على ${items.length} بند — حوالي ${Math.round(perItem)} يوم للبند، وده مستحيل عمليًا (إنتاجية أو أطقم ناقصة)`;
+    const absurdShort = `المدة الكلية مش منطقية (${Math.round(perItem)} يوم للبند)`;
     const issues = [
         raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
         raw('reversed', reversed, 'روابط معكوسة: السابق واللاحق مقلوبين حسب قواعد التسلسل'),
+        absurd ? raw('absurd-duration', [{ text: absurdText }], 'المدة الكلية مش منطقية: الجدول طالع أيام أكتر بكتير من طاقة البنود', absurdShort) : null,
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
         issue('open-finish', openFinish, 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
@@ -69,7 +79,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
 
-    const weight = (kind: QualityKind) => kind === 'cycle' ? 8 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = issues.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
@@ -82,6 +92,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         switch (entry.kind) {
             case 'cycle': return one(n, 'حلقة دائرية واحدة', '# حلقات دائرية', 'حلقتين دائريتين', '# حلقة دائرية');
             case 'reversed': return one(n, 'رابط معكوس واحد', '# روابط معكوسة', 'رابطين معكوسين', '# رابط معكوس');
+            case 'absurd-duration': return entry.short || 'المدة الكلية مش منطقية';
             case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
             case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');
@@ -92,7 +103,9 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         }
     };
     const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
-    const top = issues.slice().sort((x, y) => y.count * weight(y.kind) - x.count * weight(x.kind))[0];
+    // الأهم مش الأكتر عددًا: الحلقة المقفولة هي السبب الجذري، فتتسمّى الأول
+    const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
+    const top = issues.slice().sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
     const why = top && issues.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = issues.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`

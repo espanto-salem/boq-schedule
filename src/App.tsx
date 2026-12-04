@@ -8,7 +8,8 @@ import { EG_HOLIDAYS, activeHolidayEntries, defaultPack, effectiveHolidays } fro
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport } from './xlsx';
-import { clearVersions, loadVersions, pushVersion, restoreVersion } from './versions';
+import { ABSURD_DAYS_PER_ITEM } from './quality';
+import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
@@ -977,6 +978,8 @@ export function App() {
         clearVersions(id);
         commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest });
     };
+    // كنس لمرة واحدة عند التحميل: سجلات نسخ لمشاريع مش موجودة في المكتبة خلاص
+    useEffect(() => { try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } }, []);
     const deleteProject = () => {
         setConfirmDelete(false);
         setOpenId(null);
@@ -1298,7 +1301,15 @@ export function App() {
             items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag, src: 'user' as const }]) } : it));
             added += 1;
         });
-        if (added) { const next = { ...projectRef.current, whatIf: null, items }; projectRef.current = next; update(next); setLinkAudit(auditLinks(next)); }
+        if (added) {
+            const next = { ...projectRef.current, whatIf: null, items };
+            if (auditLinks(next).some((issue) => issue.kind === 'cycle')) {
+                // الرابط ده بيعمل حلقة مقفولة: مفيش حاجة هتتطبق، والرسالة لازم تقول صفر
+                setLkMsg('الرابط ده بيعمل حلقة مقفولة في الجدول — ماتعملش. امسح الرابط اللي بيقفل الحلقة الأول وبعدين اربط.');
+                return;
+            }
+            projectRef.current = next; update(next); setLinkAudit(auditLinks(next));
+        }
         setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
@@ -2463,7 +2474,7 @@ export function App() {
             <button type="button" className="boq-linkbtn" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button>
         </Callout>}
 
-        {!schedule.cycle && project.items.length >= 3 && schedule.total / project.items.length > 120 && <Callout title="المدة الكلية مش منطقية" tone="danger">
+        {!schedule.cycle && project.items.length >= 3 && schedule.total / project.items.length > ABSURD_DAYS_PER_ITEM && <Callout title="المدة الكلية مش منطقية" tone="danger">
             الجدول طالع <b>{schedule.total} يوم عمل</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
         </Callout>}
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning" more>
