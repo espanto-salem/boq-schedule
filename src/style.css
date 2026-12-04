@@ -1914,3 +1914,9 @@ html body .boq-lib-add { grid-template-columns: 30fr 10fr 14fr 12fr 20fr auto; }
   html body .boq-gantt .boq-gtools > * { flex: 0 0 auto; }
   html body .boq-gantt .boq-gtools button { white-space: nowrap; }
 }
+
+@media (max-width: 699px) {
+  html body .boq-usermenu .boq-userdrop { position: fixed; top: 84px; left: 12px; right: 12px; inset-inline-start: 12px; inset-inline-end: 12px; width: auto; min-width: 0; max-height: calc(100vh - 170px); overflow-y: auto; z-index: 1300; }
+  html body .boq-usermenu-back { z-index: 1290; }
+}
+@media (max-width: 699px) { html body .boq-kpi-value { font-size: clamp(17px, 5.4vw, 22px); overflow-wrap: anywhere; } html body .boq-kpi { min-width: 0; } }

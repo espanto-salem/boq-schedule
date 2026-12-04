@@ -2106,7 +2106,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>حساب جديد</button>
                     <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت الباسورد</button>
                 </div>
-                {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
+                {cMsg && <p className={`boq-export-msg ${/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'is-err' : 'is-ok'}`} role={/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'alert' : 'status'}>{cMsg}</p>}
                 <div className="boq-ob-or"><span>أو</span></div>
                 <button type="button" className="boq-btn boq-ob-guest" onClick={() => setGuestFlag(true)}>ادخل كضيف (تجربة بدون حساب)</button>
                 <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من قائمة المستخدم اللي فوق.</p>
@@ -2146,7 +2146,9 @@ export function App() {
                         <div className="boq-pills">{[['5,6', 'الجمعة والسبت'], ['5', 'الجمعة بس'], ['6,0', 'السبت والأحد']].map(([v, l]) => <button key={v} type="button" className={`boq-pill${su.weekend === v ? ' is-on' : ''}`} onClick={() => setSu({ ...su, weekend: v })}>{l}</button>)}</div>
                     </div>
                     {su.deadline && su.start && su.deadline < su.start && <p className="boq-export-msg is-err">تاريخ التسليم قبل تاريخ البداية.</p>}
-                    <button type="button" className="boq-btn is-primary" disabled={!su.start || (!!su.deadline && su.deadline < su.start)} onClick={createFromSetup}>ابدأ المشروع</button>
+                    {!su.name.trim() && <p className="boq-muted">اكتب اسم المشروع الأول علشان تقدر تبدأ.</p>}
+                    {su.start && su.weekend.split(',').map(Number).includes(new Date(`${su.start}T00:00:00Z`).getUTCDay()) && <p className="boq-muted">تاريخ البداية ده يوم راحة، فالمشروع هيبدأ فعليًا أول يوم عمل بعده.</p>}
+                    <button type="button" className="boq-btn is-primary" disabled={!su.name.trim() || !su.start || (!!su.deadline && su.deadline < su.start)} onClick={createFromSetup}>ابدأ المشروع</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => { setSetupOpen(false); }}>رجوع</button>
                 </div>
             </>}
@@ -2185,6 +2187,7 @@ export function App() {
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
                         {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
+                        {cUser === null ? <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setGuestFlag(false); setChosenFlag(false); }}>رجوع لشاشة الدخول</button> : null}
                     </div>
                 </>}
                 </>; })()}
@@ -3130,7 +3133,7 @@ export function App() {
                 <div className="boq-stat"><span>المخطط</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{an.actualNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{an.actualDur.toFixed(1)}%</b></div>
-                <div className={`boq-stat ${an.plannedNow > 0 ? (an.actualNow >= an.plannedNow - 1 ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b>{(an.actualNow - an.plannedNow).toFixed(1)}%</b></div>
+                <div className={`boq-stat ${an.plannedNow > 0 && an.actualNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{an.actualNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
             </div>
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-track is-head"><span>البند</span><span>مخطط</span><span>فعلي %</span><span>الحالة</span></div>
@@ -3220,7 +3223,7 @@ export function App() {
                     {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map((r) => <div key={r.id} className="boq-sharerow"><span>{r.name}{r.ownerEmail ? ` · من ${r.ownerEmail}` : ''}</span><span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span><button type="button" className="boq-btn" onClick={() => void openShared(r.id)}>افتح</button></div>)}
                 </>}
             </>}
-            {cMsg && <p className="boq-export-msg is-ok" role="status">{cMsg}</p>}
+            {cMsg && <p className={`boq-export-msg ${/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'is-err' : 'is-ok'}`} role={/(غلط|ضعيف|مقدرتش|ما قدرتش|اكتب|مسجل قبل|فشل|مش موجود|حاول)/.test(cMsg) ? 'alert' : 'status'}>{cMsg}</p>}
         </Group>
         <Group label="إدارة المشاريع" heading>
             <Paragraph>كل مشاريعك: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</Paragraph>
@@ -3278,7 +3281,7 @@ export function App() {
                 </div>
             </div>
             <details className="boq-field">
-                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح خدمة التقدير (اختياري — التطبيق شغال من غيره)</summary>
+                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح خدمة خارجية (اختياري — التطبيق شغال من غيره)</summary>
                 <div className="boq-tools" style={{ marginTop: 6 }}>
                     <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح خدمة التقدير" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
                     {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
@@ -3298,7 +3301,7 @@ export function App() {
                     </>
                     : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}
             </div>
-            <Caption>{saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.'}</Caption>
+            <Caption>{cUser && current.cloudId ? 'المشروع ده محفوظ في حسابك ومتزامن، وتقدر تفتحه من أي جهاز. المشاريع اللي مش في السحابة بتتحفظ على جهازك بس.' : (saved && saved.message ? saved.message : 'الشغل بيتحفظ على جهازك، ومحدش تاني بيشوفه.')}</Caption>
         </Group>
         <Group label="خط الأساس (الخطة الأصلية)" heading>
             <p className="boq-note">لقطة مجمّدة للخطة — ما بتتغيرش مع المتابعة أو تعديل المدد، إلا لما تثبّت خطة جديدة بنفسك</p>

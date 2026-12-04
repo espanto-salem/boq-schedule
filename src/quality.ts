@@ -62,6 +62,6 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const score = Math.max(0, Math.round(100 - (penalty / denom) * 12));
     const summary = issues.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `درجة الجودة ${score}/100 — ${issues.length} نوع ملاحظة على ${items.length} بند: ${issues.map((entry) => `${entry.text.split(':')[0]} (${entry.count})`).join('، ')}.`;
+        : `درجة الجودة ${score}/100 — ${issues.length === 1 ? 'نوع ملاحظة واحد' : issues.length === 2 ? 'نوعين ملاحظات' : `${issues.length} أنواع ملاحظات`} على ${items.length} بند: ${issues.map((entry) => `${entry.text.split(':')[0]} (${entry.count})`).join('، ')}.`;
     return { score, issues, total: items.length, summary };
 }
