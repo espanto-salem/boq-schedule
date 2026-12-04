@@ -453,6 +453,8 @@ export function App() {
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
+    // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
+    const [libBroken, setLibBroken] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
     const [itemQ, setItemQ] = useState('');
     const [divF, setDivF] = useState('');
@@ -665,7 +667,16 @@ export function App() {
         if (!ready || loaded) return;
         let wasClamped = false;
         const markClamped = () => { wasClamped = true; };
-        const fromLib = normalizeLib(libStored as Lib | null, markClamped);
+        let fromLib: Lib | null = null;
+        try { fromLib = normalizeLib(libStored as Lib | null, markClamped); } catch (e) { void e; fromLib = null; }
+        const hadStored = !!(libStored && Array.isArray((libStored as Lib).list) && (libStored as Lib).list.length > 0);
+        if (!fromLib && hadStored) {
+            // البيانات موجودة في المتصفح — ممنوع نمسحها أو نعرض مشروع تاني مكانها
+            setLibBroken(true);
+            setChosenFlag(true);
+            setLoaded(true);
+            return;
+        }
         if (fromLib) {
             libRef.current = fromLib;
             setLibState(fromLib);
@@ -689,7 +700,7 @@ export function App() {
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         libRef.current = next;
         setLibState(next);
-        if (ready) setLibStored(next);
+        if (ready && !libBroken) setLibStored(next);
         // سجل نسخ: لقطة للمشروع الحالي (بتمنع التكرار وبتعمل فاصل دقيقة بين اللقطات)
         try {
             const entry = next.list.find((row) => row.id === next.current);
@@ -978,7 +989,11 @@ export function App() {
         const latest = libRef.current;
         const entry = latest.list.find((x) => x.id === id);
         if (!entry) return;
-        if (entry.cloudId && entry.role === 'owner' && cm && cUser) { void cm.deleteRemote(entry.cloudId, cUser).catch(() => cErr('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.')); }
+        if (entry.cloudId && entry.role === 'owner' && cm && cUser) {
+            // الصف بيتشال من «مشاريع في السحابة» فورًا، وإلا المكتبة كانت بترجّعه وتوهم إن المسح فشل
+            setCRows((rows) => rows.filter((row) => row.id !== entry.cloudId));
+            void cm.deleteRemote(entry.cloudId, cUser).catch(() => cErr('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.'));
+        }
         if (latest.list.length <= 1) {
             clearVersions(id);
             commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) });
@@ -1103,7 +1118,12 @@ export function App() {
         setTimeout(() => { openingRef.current.delete(cid); }, 8000);
         setCMsg('بجيب المشروع من السحابة…');
         const r = await cm.fetchRemote(cid);
-        if (!r) { cErr('ما قدرتش أجيب المشروع من السحابة (مش موجود، مفيش صلاحية، أو الشبكة بتحجب الاتصال). جرّب تاني أو افتحه من مكتبة المشاريع.'); return; }
+        if (!r) {
+            // مش موجود في السحابة (اتمسح من جهاز تاني مثلًا): بنشيله من القايمة بدل ما يفضل زر «افتح» ميّت
+            setCRows((rows) => rows.filter((row) => row.id !== cid));
+            cErr('المشروع ده مش موجود في السحابة دلوقتي (ممكن يكون اتمسح من جهاز تاني) — شيلناه من قايمة السحابة.');
+            return;
+        }
         const role = cm.roleOf(r, cUser);
         if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return; }
         const np = normalize(JSON.parse(r.data) as Project);
@@ -2410,6 +2430,13 @@ export function App() {
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
+        {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
+            <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-primary" onClick={() => window.location.reload()}>حدّث الصفحة</button>
+                <button type="button" className="boq-btn" onClick={() => { try { const blob = new Blob([JSON.stringify(libStored)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'boq-projects-raw.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { void e; } }}>نزّل بياناتك الخام</button>
+            </div>
+        </Callout>}
         <header className="boq-top">
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
             <div className="boq-top-acts">
@@ -3366,7 +3393,7 @@ export function App() {
                     <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !(project.holidayPack && project.holidayPack.on) } })}>{project.holidayPack && project.holidayPack.on ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
                 </div>
                 {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
-                    ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')
+                    ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. ${holImpact.to.total === holImpact.from.total ? `أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : `أيام العمل كمان اتغيرت: بقت ${holImpact.to.total} يوم بدل ${holImpact.from.total} (${holImpact.to.total > holImpact.from.total ? '+' : ''}${holImpact.to.total - holImpact.from.total})، لأن فيه مدد مربوطة بتواريخ (تأخيرات أو بدايات مثبتة) فالإجازات بتزحزحها.`}` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')
                     : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${dd2} يوم تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : 'مفيش إجازة مصرية واقعة جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.')}</p>; })() : null}
                 {(() => { const endISO = holImpact ? holImpact.to.end : fmtISO(end); const endY = Number(endISO.slice(0, 4)); return endY > HOLIDAY_COVERAGE.to ? <p className="boq-note">التقويم الرسمي مغطّي لحد سنة {HOLIDAY_COVERAGE.to}، والمشروع ده بينتهي في {endY} — الإجازات الرسمية بعد {HOLIDAY_COVERAGE.to} مش محسوبة، فالنهاية ممكن تكون قبل معادها. ضيف الإجازات المهمة بإيدك من «إجازات إضافية بتضيفها بنفسك» تحت.</p> : null; })()}
                 {project.holidayPack && project.holidayPack.on ? <>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, type Computed, type Project, type Schedule } from './boq'
+import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
@@ -21,6 +21,8 @@ interface Props {
 }
 
 const DAY_PX = 26;
+const MONTH_YEAR_FMT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const MONTH_ONLY_FMT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', timeZone: 'UTC' });
 
 function pct(value: number, total: number): number {
     if (total <= 0) return 0;
@@ -103,9 +105,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // موضع يوم الشغل i على المسار بعد إزاحة هامش البداية
     const X = (i: number) => pct(i + padB, span);
     // تاريخ أي مؤشر على المسار — يدعم المؤشرات السالبة (أيام هامش البداية) بالمشي لورا من أول يوم شغل
+    const holKey = (project.holidays || []).join(',') + '|' + JSON.stringify(project.holidayPack || null);
+    const cal = React.useMemo(() => workdayCalendar(project.start, project.weekend, Math.max(1, total + 1)), [project.start, project.weekend, total, holKey]);
     const dateAt = (i: number): Date => {
-        if (i >= 0) return dateFor(project.start, i, project.weekend);
-        const cursor = dateFor(project.start, 0, project.weekend);
+        if (i >= 0) {
+            const iso = cal[Math.min(i, cal.length - 1)] || cal[cal.length - 1];
+            return new Date(iso + 'T00:00:00Z');
+        }
+        const cursor = new Date(cal[0] + 'T00:00:00Z');
         let counted = 0;
         let guard = 0;
         while (counted > i && guard < 2000) {
@@ -524,21 +531,24 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const END_PAD = 96;
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
+    let monthKey = -1;
     for (let day = -padB; day < total + padA; day += 1) {
         const d = dateAt(day);
-        const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
         const last = monthSegs[monthSegs.length - 1];
-        if (last && last.label === label) last.to = day + 1; else monthSegs.push({ label, from: day, to: day + 1 });
+        if (last && key === monthKey) last.to = day + 1;
+        else { monthKey = key; monthSegs.push({ label: MONTH_YEAR_FMT.format(d), from: day, to: day + 1 }); }
     }
     const firstWork = ((Math.max(...project.weekend) + 1) % 7);
-    const rulerSegs: { label: string; from: number; to: number }[] = [];
+    const rulerSegs: { label: string; from: number; to: number; key?: number }[] = [];
     for (let day = -padB; day < total + padA; day += 1) {
         const d = dateAt(day);
         if (dayMode) { rulerSegs.push({ label: String(d.getUTCDate()), from: day, to: day + 1 }); continue; }
         if (monthMode) {
             const last = rulerSegs[rulerSegs.length - 1];
-            const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', timeZone: 'UTC' });
-            if (last && last.label === label) last.to = day + 1; else rulerSegs.push({ label, from: day, to: day + 1 });
+            const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
+            if (last && last.key === key) last.to = day + 1;
+            else rulerSegs.push({ key, label: MONTH_ONLY_FMT.format(d), from: day, to: day + 1 });
             continue;
         }
         const last = rulerSegs[rulerSegs.length - 1];

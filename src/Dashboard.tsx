@@ -290,8 +290,9 @@ body { margin: 0; padding: 0; }
             </div> : null}
 
             {inc.crit ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>المسار الحرج</b><span>حسب أقسام المقايسة</span></div>
-                {critTotal === 0 ? <p className="boq-dash-empty">مفيش أنشطة حرجة في الفلتر الحالي.</p>
+                <div className="boq-dash-card-head"><b>المسار الحرج</b><span>{cyc ? 'متوقف' : 'حسب أقسام المقايسة'}</span></div>
+                {cyc ? <p className="boq-dash-empty">مفيش مسار حرج محسوب: في الجدول حلقة مقفولة في العلاقات، فطول المسار ده رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والمسار هيرجع لوحده.</p>
+                    : critTotal === 0 ? <p className="boq-dash-empty">مفيش أنشطة حرجة في الفلتر الحالي.</p>
                     : <div className="boq-dash-donut-wrap">
                         <svg viewBox="0 0 120 120" className="boq-dash-donut" role="img" aria-label="المسار الحرج">
                             {(() => {
