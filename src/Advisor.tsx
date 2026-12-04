@@ -64,7 +64,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                                 <option value="start">تأخر البداية (توريد أو تسليم موقع)</option>
                                 <option value="slow">بطء في التنفيذ (مدة البند زادت)</option>
                             </select></label>
-                        <label className="boq-field"><span>التأخير (أيام)</span><input type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, Math.round(Number(e.target.value) || 1)))} /><SugBtn get={() => ({ value: 7, basis: 'أسبوع هو أصغر تأخير بيظهر أثره على المسار الحرج في جداول المباني' })} apply={(v) => setDays(v)} /></label>
+                        <label className="boq-field"><span>التأخير (أيام)</span><input type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, Math.round(Number(e.target.value) || 1)))} /></label>
                     </>
                     : <>
                         <label className="boq-field"><span>التخصص</span>
@@ -80,7 +80,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                 <div className="boq-adv-form">
                     <label className="boq-field"><span>أجر العامل اليومي (ج.م)</span><input type="number" min={100} value={wage} onChange={(e) => setWage(Math.max(100, Math.round(Number(e.target.value) || 100)))} /><SugBtn get={() => ({ value: 450, basis: 'متوسط أجر عامل يومي تقديري في مصر. راجع أجور موقعك' })} apply={(v) => setWage(v)} /></label>
                     <label className="boq-field"><span>مصاريف عامة وإشراف لليوم (ج.م)</span><input type="number" min={0} value={indirect} onChange={(e) => setOver(Math.max(0, Math.round(Number(e.target.value) || 0)))} /></label>
-                    <label className="boq-field"><span>غرامة التأخير لليوم (ج.م، لو في عقد)</span><input type="number" min={0} value={pen} onChange={(e) => setPen(Math.max(0, Math.round(Number(e.target.value) || 0)))} /><SugBtn get={() => totalCost > 0 ? ({ value: Math.round(totalCost * 0.0005), basis: 'حوالي 0.05% من قيمة العقد لليوم، وهو شائع في عقود المقاولات. الأفضل تاخده من بند الغرامات في عقدك' }) : null} apply={(v) => setPen(v)} /></label>
+                    <label className="boq-field"><span>غرامة التأخير لليوم (ج.م، لو في عقد)</span><input type="number" min={0} value={pen} onChange={(e) => setPen(Math.max(0, Math.round(Number(e.target.value) || 0)))} /></label>
                 </div>
                 <Caption>تكلفة اليوم الإضافي = المصاريف العامة + الغرامة = {money(overhead)} ج.م، وبتدخل في كل الحلول. المصاريف العامة مقدّرة تلقائياً بحوالي 0.05% من إجمالي التكلفة لو فيه أسعار. اضبطها بمصاريفك الفعلية لنتائج أدق.</Caption>
             </details>

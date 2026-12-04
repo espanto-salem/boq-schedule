@@ -339,7 +339,7 @@ function Editor(props: {
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
-            <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة"  suggest={() => (() => { const r = props.planned; return r == null ? null : { value: Math.round(r), basis: `المخطط لحد تاريخ المتابعة حسب الجدول (${Math.round(r)}%). عدّلها بالفعلي من الموقع` }; })()}  max={100} />
+            <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة" max={100} />
         </div>
 
         <div className="boq-field">
@@ -2970,9 +2970,9 @@ export function App() {
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
-                    <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es})</small></span>
+                    <span data-label="أبكر بداية ES">{fmtShort(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
                     <span data-label="أبكر نهاية EF">{fmtShort(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
-                    <span data-label="أخر بداية LS">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls})</small></span>
+                    <span data-label="أخر بداية LS">{fmtShort(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
                     <span data-label="أخر نهاية LF">{fmtShort(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
@@ -3076,7 +3076,7 @@ export function App() {
                         {ranked.slice(0, 10).map(({ it, cost }) => {
                             const pct = (cost / total) * 100; cum += pct;
                             return <div className="boq-pareto-row" key={it.id}>
-                                <span className="boq-pareto-name">{it.name}</span>
+                                <span className="boq-pareto-name" title={it.name}>{it.name}</span>
                                 <span className="boq-pareto-bar"><i style={{ width: `${Math.max(2, pct)}%` }} /></span>
                                 <span className="boq-pareto-val">{money(cost)}<small>{Math.round(pct)}% · تراكمي {Math.round(cum)}%</small></span>
                             </div>;
@@ -3142,7 +3142,7 @@ export function App() {
                     return <div className="boq-row is-track" key={item.id}>
                         <span className="boq-rn">{item.name}<small>{item.code}</small></span>
                         <span>{Math.round(itemPlanned(item, an.statusIdx))}%</span>
-                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={item.progress || 0} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /><SugBtn pop get={() => ({ value: Math.round(itemPlanned(item, an.statusIdx)), basis: `المخطط لحد تاريخ المتابعة حسب الجدول. اكتب الفعلي من الموقع لو مختلف` })} apply={(v) => setItem(item.id, { progress: v })} /></span>
+                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={item.progress || 0} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
                         <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
                     </div>;
                 })}

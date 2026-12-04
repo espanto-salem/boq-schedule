@@ -57,6 +57,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const [showDates, setShowDates] = useState(true);
     const [showCode, setShowCode] = useState(true);
     const [showDeps, setShowDeps] = useState(true);
+    const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المايلستون، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
     const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
     const showMarks = showMarksRaw === true;
@@ -564,6 +565,8 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
+    // المشاريع الكبيرة: الأسهم المؤثرة على المسار الحرج بس بشكل افتراضي (باقي الأسهم بتظهر لما تختار بند أو تضغط «كل الأسهم»)
+    const allArrows = allArrowsRaw === null ? relTotal <= 25 : allArrowsRaw;
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
         <div className="boq-gtools">
             <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
@@ -582,6 +585,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
+                {showDeps && relTotal > 25 ? <button type="button" className={`boq-gtool${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} onClick={() => setAllArrowsRaw(!allArrows)} title="بدل ما كل الأسهم تتزاحم، الافتراضي إنها تعرض الأسهم المؤثرة على المدة بس. اضغط البند علشان تشوف أسهمه كلها.">{allArrows ? 'الأسهم المؤثرة بس' : 'كل الأسهم'}</button> : null}
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون (Milestone)، وخط السماحية الحرة (Free Float)">معالم الجدول</button>
             </div>
@@ -738,6 +742,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if (linkFocus && focusId && !near) return null;
+                            if (!allArrows && !link.drive && !(focusId && near)) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
                             const y2 = link.y2 * rowPx;
@@ -772,7 +777,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         {relTotal > 0 ? (relHidden + relMissing === 0
-            ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>كل العلاقات ({relTotal}) مرسومة بأسهم على الجدول.</p>
+            ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول.` : `الأسهم المعروضة هي المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
                 علاقات مش مرسومة: {relHidden + relMissing} من {relTotal}
                 {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}

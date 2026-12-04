@@ -1920,3 +1920,4 @@ html body .boq-lib-add { grid-template-columns: 30fr 10fr 14fr 12fr 20fr auto; }
   html body .boq-usermenu-back { z-index: 1290; }
 }
 @media (max-width: 699px) { html body .boq-kpi-value { font-size: clamp(17px, 5.4vw, 22px); overflow-wrap: anywhere; } html body .boq-kpi { min-width: 0; } }
+html body .boq-pareto-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
