@@ -587,14 +587,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const narrow = boxW > 0 && boxW < 620;
     // على الموبايل: كل الأسهم مسموحة لو عددها قليل، وإلا بند واحد بالاختيار
     const showAll = allArrows && (!narrow || relTotal <= 25);
-    const listMode = narrow && mview === 'list';
+    const listMode = narrow;
     const listItems = listMode ? [...schedule.items].filter((it) => !listCrit || it.critical).sort((a, b) => a.es - b.es) : [];
     const listView = listMode ? <div className="boq-glist">
         <div className="boq-tgroup" role="group" aria-label="فلتر القائمة">
             <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
             <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
         </div>
-        <p className="boq-ghint">مرتبة بتاريخ البداية. دوس على بند يفتح تفاصيله. الرسم الزمني الكامل في زر «الرسم الزمني» فوق.</p>
+        <p className="boq-ghint">مرتبة بتاريخ البداية. دوس على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
             <b className="boq-glname">{it.code ? `${it.code} · ` : ''}{it.name}</b>
             <span className="boq-gldates">{dstr(it.es)} ← {dstr(it.ef - 1)} · {it.dur} يوم</span>
@@ -603,7 +603,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         {listItems.length === 0 ? <p className="boq-ghint">مفيش بنود تتعرض هنا.</p> : null}
         {listItems.length > listShown ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setListShown((n) => n + 30)}>عرض المزيد ({listItems.length - listShown} فاضل)</button></div> : null}
     </div> : null;
-    const viewToggle = narrow ? <div className="boq-tgroup boq-gviewtog" role="group" aria-label="شكل الجدول الزمني">
+    const viewToggle = false ? <div className="boq-tgroup boq-gviewtog" role="group" aria-label="شكل الجدول الزمني">
         <button type="button" className={`boq-gtool${mview === 'list' ? ' is-on' : ''}`} aria-pressed={mview === 'list'} onClick={() => setMview('list')}>قائمة المهام</button>
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;

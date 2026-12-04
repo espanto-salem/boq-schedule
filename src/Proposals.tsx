@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compute, dateFor, durationOf, fmtDate, type Item, type Project } from './boq';
 import { costOf, money } from './analysis';
 import { aiProposeAlternatives, type AiAlts } from './ai';
-import { fastestPlan } from './fastest';
+import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
 
 // افتراضات التقدير (بتتعرض للمستخدم): تكلفة تسريع الأطقم والمصاريف غير المباشرة لليوم
 const PREMIUM = 0.04;
@@ -125,8 +125,18 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             .then((alts) => { try { localStorage.setItem(cacheKey, JSON.stringify(alts)); } catch (e) { void e; } setAi({ state: 'done', model: alts.model, alts }); })
             .catch(() => setAi({ state: 'failed', model: '', alts: null }));
     }, [fp, retry, ref, baseSch, critList]);
+    const [fastP, setFastP] = useState<{ key: Project; plan: FastestPlan } | null>(null);
+    useEffect(() => {
+        if (baseSch.cycle || !ref.items.length) return undefined;
+        const hit = fastestPlanCached(ref);
+        if (hit) { setFastP({ key: ref, plan: hit }); return undefined; }
+        let dead = false;
+        void fastestPlanAsync(ref, 40, () => dead).then((plan) => { if (!dead && plan) setFastP({ key: ref, plan }); });
+        return () => { dead = true; };
+    }, [ref, baseSch]);
+    const fastReady = fastP && fastP.key === ref ? fastP.plan : null;
     const options = useMemo((): Option[] => {
-        if (baseSch.cycle || !ref.items.length) return [];
+        if (baseSch.cycle || !ref.items.length || !fastReady) return [];
         const mk = (key: Option['key'], title: string, r: { project: Project; changed: Set<string> }, pros: string, cons: string): Option => {
             const s = compute(r.project);
             const premium = ref.items.reduce((sum, it) => (r.changed.has(it.id) && key !== 'safe' ? sum + costOf(it) * PREMIUM : sum), 0);
@@ -134,23 +144,23 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
         const heuristic = (): Option[] => [
-            mk('fast', 'الأسرع', fastestPlan(ref), 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
+            mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
             mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
             mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
         ];
         // بدائل النظام: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
         if (ai.state === 'done' && ai.alts) {
             const aiOptions = [
-                mk('fast', 'الأسرع', fastestPlan(ref), 'بينهي المشروع أبكر ما يمكن: النظام زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
+                mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن: النظام زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
                 mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: النظام زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
                 mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'النظام حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
             ];
             if (aiOptions.some((o) => o.changed > 0)) return aiOptions;
         }
         return heuristic();
-    }, [ref, baseSch, baseCost, ai, critList]);
+    }, [ref, baseSch, baseCost, ai, critList, fastReady]);
 
-    if (!options.length) return <p className="boq-muted">ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.</p>;
+    if (!options.length) return <p className="boq-muted">{!baseSch.cycle && ref.items.length && !fastReady ? 'بنحسب البدايل…' : 'ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.'}</p>;
     const dl = ref.deadline ? new Date(ref.deadline + 'T00:00:00') : null;
     const baseEnd = dateFor(ref.start, Math.max(0, baseSch.total - 1), ref.weekend);
     let rec: Option['key'] = 'balanced';

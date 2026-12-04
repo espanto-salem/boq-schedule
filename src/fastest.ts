@@ -39,7 +39,7 @@ function cloneProject(project: Project): Project {
  * (زيادة طقم لحد 6 أطقم للبنود اللي مدتها 3 أيام أو أكتر، تقصير مدة يدوية، تحويل FS لـSS بدون فارق)،
  * وبيوقف لما مفيش إجراء بيوفّر وقت. النتيجة حتمية ومفيش أي تقدير من نموذج خارجي.
  */
-export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
+function* fastestSteps(project: Project, maxSteps: number): Generator<void, FastestPlan, void> {
     const start = compute(project);
     if (start.cycle || !project.items.length) {
         const end = dateFor(project.start, Math.max(0, start.total - 1), project.weekend);
@@ -63,6 +63,7 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
             if ((source.crew || 1) < MAX_CREW && durationOf(source) >= MIN_DUR_TO_SPEED) {
                 const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, crew: (x.crew || 1) + 1, manual: 0 } : x)) };
                 const sched = compute(next);
+                yield;
                 const saved = current.total - sched.total;
                 if (saved > 0 && (!best || saved > best.row.days)) {
                     best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'زيادة طقم', detail: `الطقم ${source.crew || 1} ← ${(source.crew || 1) + 1}`, days: saved, risk: false } };
@@ -73,6 +74,7 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
             if ((source.manual || 0) > 1) {
                 const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, manual: Math.max(1, (x.manual || 1) - 1) } : x)) };
                 const sched = compute(next);
+                yield;
                 const saved = current.total - sched.total;
                 if (saved > 0 && (!best || saved > best.row.days)) {
                     best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'تقصير مدة', detail: `المدة ${source.manual} ← ${Math.max(1, (source.manual || 1) - 1)} يوم`, days: saved, risk: (source.manual || 1) - 1 < Math.ceil(durationOf(source) * 0.5) } };
@@ -84,6 +86,7 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
             if (fsPred) {
                 const next = { ...working, items: working.items.map((x) => (x.id === source.id ? { ...x, preds: x.preds.map((pred) => (pred.id === fsPred.id ? { ...pred, type: 'SS' as const } : pred)) } : x)) };
                 const sched = compute(next);
+                yield;
                 const saved = current.total - sched.total;
                 if (saved > 0 && (!best || saved > best.row.days)) {
                     best = { next, total: sched.total, row: { id: source.id, name: source.name, action: 'تشغيل متوازي', detail: 'العلاقة FS ← SS (بداية مع بداية)', days: saved, risk: true } };
@@ -94,6 +97,7 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
         if (!best) break;
         working = best.next;
         current = compute(working);
+        yield;
         rows.push(best.row);
         changed.add(best.row.id);
     }
@@ -105,6 +109,35 @@ export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
         changed,
         end: dateFor(project.start, Math.max(0, current.total - 1), project.weekend),
     };
+}
+
+const fastCache = new WeakMap<Project, Map<number, FastestPlan>>();
+function fastGet(project: Project, maxSteps: number): FastestPlan | undefined { const m = fastCache.get(project); return m ? m.get(maxSteps) : undefined; }
+function fastPut(project: Project, maxSteps: number, plan: FastestPlan): FastestPlan { let m = fastCache.get(project); if (!m) { m = new Map(); fastCache.set(project, m); } m.set(maxSteps, plan); return plan; }
+
+/** نفس النتيجة بالظبط، متخزنة على نفس كائن المشروع. */
+export function fastestPlan(project: Project, maxSteps = 40): FastestPlan {
+    const hit = fastGet(project, maxSteps);
+    if (hit) return hit;
+    const g = fastestSteps(project, maxSteps);
+    for (;;) { const r = g.next(); if (r.done) return fastPut(project, maxSteps, r.value); }
+}
+/** نفس الحساب على شرائح قصيرة بتسيب الشاشة تتحرك بين الشريحة والتانية. */
+export function fastestPlanCached(project: Project, maxSteps = 40): FastestPlan | undefined { return fastGet(project, maxSteps); }
+export async function fastestPlanAsync(project: Project, maxSteps = 40, cancelled?: () => boolean): Promise<FastestPlan | null> {
+    const hit = fastGet(project, maxSteps);
+    if (hit) return hit;
+    const g = fastestSteps(project, maxSteps);
+    let t0 = Date.now();
+    for (;;) {
+        const r = g.next();
+        if (r.done) return fastPut(project, maxSteps, r.value);
+        if (Date.now() - t0 > 12) {
+            await new Promise<void>((res) => setTimeout(res, 0));
+            if (cancelled && cancelled()) return null;
+            t0 = Date.now();
+        }
+    }
 }
 
 /** قرار الخطة: نفس الحالة اللي البانر والكارت بيعرضوها — مصدر واحد للاتساق */

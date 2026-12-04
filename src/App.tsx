@@ -565,6 +565,7 @@ export function App() {
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
     // الموبايل: البنود بتتعرض على دفعات، ومقاس الشاشة بيحدد حجم الدفعة
     const [itemsShown, setItemsShown] = useState(40);
+    const [trackShown, setTrackShown] = useState(25);
     const [prodShown, setProdShown] = useState(40);
     const [winW, setWinW] = useState<number>(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
     useEffect(() => {
@@ -1304,7 +1305,7 @@ export function App() {
     const end = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const todayIndex = workIndexFor(project.start, new Date().toISOString().slice(0, 10), project.weekend);
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
-    const tsv = tsvFor(schedule, project);
+    const tsv = useMemo(() => (page === 'settings' ? tsvFor(schedule, project) : ''), [page, schedule, project]);
     const critical = schedule.items.filter((item) => item.critical).map((item) => `${item.code} ${item.name} (${item.dur} يوم)`).join('\n  - ');
     const report = [
         `تقرير جدول: ${current.name}`,
@@ -1319,7 +1320,7 @@ export function App() {
         '',
         an.totalCost > 0 ? 'التدفق النقدي الشهري:\n' + an.months.map((row) => `  ${row.label}: ${money(row.cost)} (تراكمي ${money(row.cum)})`).join('\n') : '',
     ].join('\n');
-    const csv = csvFor(schedule, project);
+    const csv = useMemo(() => (page === 'settings' ? csvFor(schedule, project) : ''), [page, schedule, project]);
     const json = jsonFor(project, schedule);
     const criticalShare = schedule.items.length ? Math.round((schedule.criticalIds.length / schedule.items.length) * 100) : 0;
     const whatIfItem = project.whatIf ? baseline.items.find((item) => item.id === project.whatIf?.id) : undefined;
@@ -2145,10 +2146,12 @@ export function App() {
     // دفعات العرض: صفحة البنود وصفحة الإنتاجية كانت بتفرش كل البنود مرة واحدة (30 ألف بكسل على الموبايل)
     const pageChunk = winW < 700 ? 40 : 200;
     const prodChunk = winW < 700 ? 15 : 200;
+    const trackChunk = winW < 700 ? 25 : 200;
+    const trackPageList = schedule.items.slice(0, trackShown);
     const itemsFiltered = sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); });
     const itemsPageList = itemsFiltered.slice(0, itemsShown);
     const prodPageList = schedule.items.slice(0, prodShown);
-    useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); }, [current.id, itemQ, pageChunk, prodChunk]);
+    useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
     const steps: { id: string; label: string; n: number }[] = nav
@@ -3368,7 +3371,7 @@ export function App() {
             </div>
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-track is-head"><span>البند</span><span>مخطط</span><span>فعلي %</span><span>الحالة</span></div>
-                {schedule.items.map((item) => {
+                {trackPageList.map((item) => {
                     const tag = trackLabel(item);
                     return <div className="boq-row is-track" key={item.id}>
                         <span className="boq-rn">{item.name}<small>{item.code}</small></span>
@@ -3377,6 +3380,7 @@ export function App() {
                         <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
                     </div>;
                 })}
+                {schedule.items.length > trackPageList.length ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setTrackShown((n) => n + trackChunk)}>عرض المزيد ({arBand(schedule.items.length - trackPageList.length)} فاضل)</button><small>معروض {arBand(trackPageList.length)} من {arBand(schedule.items.length)}.</small></div> : null}
             </div>
             <EvmPanel project={project} update={update} an={an} />
             <DelayLog project={project} update={update} />
