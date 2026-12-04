@@ -561,6 +561,7 @@ export function App() {
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
+    const [cOpenRow, setCOpenRow] = useState<string | null>(null);
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsgRaw] = useState('');
     const [cMsgErr, setCMsgErr] = useState(false);
@@ -1111,6 +1112,16 @@ export function App() {
         return () => offs.forEach((f) => f());
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
+    // أكواد الأخطاء الخام مش للمستخدم: بنحوّلها لكلام مفهوم
+    const humanCode = (code: string) => {
+        if (/PERMISSION|DENIED/i.test(code)) return 'السحابة رفضت العملية (صلاحيات الحساب)';
+        if (/timeout/i.test(code)) return 'السحابة ماردّتش في الوقت';
+        if (/HTTP_404/.test(code)) return 'المشروع مش موجود';
+        if (/HTTP_5/.test(code)) return 'السحابة وقعت مؤقتًا';
+        if (/HTTP_/.test(code)) return 'مشكلة اتصال بالسحابة';
+        if (/network|fetch|Failed/i.test(code)) return 'مشكلة في الاتصال بالإنترنت';
+        return 'حصل خطأ غير متوقع';
+    };
     const openShared = async (cid: string) => {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
@@ -1120,11 +1131,14 @@ export function App() {
         openingRef.current.add(cid);
         setTimeout(() => { openingRef.current.delete(cid); }, 8000);
         setCMsg('بجيب المشروع من السحابة…');
+        setCOpenRow(cid);
         let r: Awaited<ReturnType<typeof cm.fetchRemote>> = null;
         try { r = await cm.fetchRemote(cid); } catch (e) {
-            cErr(`مقدرتش أجيب المشروع من السحابة: ${String((e as Error).message || e).slice(0, 80)}`);
+            setCOpenRow(null);
+            cErr(`مقدرتش أجيب المشروع من السحابة: ${humanCode(String((e as Error).message || e))}`);
             return false;
         }
+        setCOpenRow(null);
         if (!r) {
             // مفيش سبب آمن لمسح الصف: لو الصف مش موجود أو الصلاحية اتغيرت، بنقول للمستخدم ونسيبه هو اللي يقرر
             cErr('مقدرتش أجيب المشروع ده من السحابة دلوقتي (ممكن يكون اتمسح من جهاز تاني أو الصلاحية اتغيرت). الصف سايبه في المكتبة — جرّب «افتح» تاني، أو امسحه بنفسك من زر «امسح».');
@@ -1179,8 +1193,10 @@ export function App() {
             setCDelMsg({ tone: 'ok', text: `اتشال «${label}» من مكتبتك (المعرّف: ${row.id}). ${tail}` });
         } catch (e) {
             const code = codeOf(e);
-            cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${code}`);
-            setCDelMsg({ tone: 'err', text: `فشل المسح — الكود: ${code}` });
+            const why = humanCode(code);
+            cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${why}`);
+            setCDelMsg({ tone: 'err', text: `المسح متمّش: ${why}. جرّب تاني، ولو كرر نفسه ابعتلنا صورة الشاشة.` });
+            try { console.warn('boq-del-fail', code); } catch (e2) { void e2; }
         }
         setCBusy(false);
     };
@@ -1192,7 +1208,7 @@ export function App() {
                 <em className="boq-crow-id" dir="ltr">{r.id}</em>
             </span>
             <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
-            <button type="button" className="boq-btn" onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>افتح</button>
+            <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
             {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
         </div>
     );
@@ -2614,6 +2630,10 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" onClick={() => setRulesAsk(false)}>بعدين</button>
                 </div>
             </div>
+        </div>, document.body)}
+
+        {cOpenRow && createPortal(<div className="boq-busy-bar" role="status" aria-live="polite">
+            <span className="boq-busy-dot" />بنجيب المشروع من السحابة… استنى شوية (على شبكة بطيئة ممكن ياخد لحد نص دقيقة)
         </div>, document.body)}
 
         {cDel && createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>

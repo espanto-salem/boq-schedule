@@ -316,13 +316,14 @@ body { margin: 0; padding: 0; }
         </div>
 
         {inc.attn ? <div className="boq-dash-card">
-            <div className="boq-dash-card-head"><b>أهم 5 بنود محتاجة عينك</b><span>حرجة أو متأخرة</span></div>
-            {attention.length === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة أو متأخرة في الفلتر الحالي.</p>
+            <div className="boq-dash-card-head"><b>أهم 5 بنود محتاجة عينك</b><span>{cyc ? 'متوقف' : 'حرجة أو متأخرة'}</span></div>
+            {cyc ? <p className="boq-dash-empty">مفيش بنود حرجة محسوبة: في الجدول حلقة مقفولة في العلاقات، فتصنيف «حرج» هنا رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والتصنيف هيرجع لوحده.</p>
+                : attention.length === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة أو متأخرة في الفلتر الحالي.</p>
                 : <div className="boq-dash-attn">
                     {attention.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>
                         <span className="boq-dash-attn-name">{row.item.code ? `${row.item.code} · ` : ''}{row.item.name}</span>
                         <span className="boq-dash-attn-tags">
-                            {row.item.critical ? <i className="boq-badge">حرج</i> : null}
+                            {!cyc && row.item.critical ? <i className="boq-badge">حرج</i> : null}
                             {row.actual == null ? <span className="boq-dash-muted">الفعلي غير مسجل</span> : <span>{row.actual}%</span>}
                             {row.planned != null ? <span className="boq-dash-muted">مخطط {Math.round(row.planned)}%</span> : null}
                         </span>

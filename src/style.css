@@ -2008,3 +2008,8 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
 .boq-crow .boq-crow-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .boq-crow .boq-crow-main em { font-style: normal; font-size: 11px; opacity: .72; }
 .boq-crow .boq-crow-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .6; word-break: break-all; unicode-bidi: plaintext; }
+
+/* شريط تقدّم واضح أول ما المستخدم يفتح مشروع من السحابة */
+.boq-busy-bar { position: fixed; inset-block-start: 12px; inset-inline: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); z-index: 9999; display: flex; align-items: center; gap: 8px; background: #1d2a4a; color: #fff; font-size: 13px; line-height: 1.5; padding: 10px 16px; border-radius: 999px; box-shadow: 0 10px 28px rgba(15, 23, 42, .28); }
+.boq-busy-dot { width: 10px; height: 10px; border-radius: 50%; background: #f2a93b; animation: boq-busy-pulse 1s ease-in-out infinite; flex: none; }
+@keyframes boq-busy-pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }

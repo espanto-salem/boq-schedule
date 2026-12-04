@@ -87,18 +87,22 @@ export async function pushRemote(id: string, name: string, data: string) {
     return now;
 }
 export async function fetchRemote(id: string): Promise<Remote | null> {
-    // على شبكات بتحجب ويب سوكت الـ SDK القراءة بتعلّق للأبد — فالقراءة هنا بـ timeout + REST موازي (نفس hedged بتاع الكتابات)
+    // REST الأول: بيرجع في أقل من ثانية. الـSDK كان بيعلّق لحد 25 ثانية على شبكات بتحجب الويب سوكت.
     const path = `boq/projects/${id}`;
     const u = auth.currentUser;
-    try {
-        if (!u) {
-            const s = await withTimeout(get(ref(db, path)), 8000);
-            return s.exists() ? (s.val() as Remote) : null;
+    if (u) {
+        try {
+            const v = await restCall(u, path, 'GET');
+            return v ? (v as Remote) : null;
+        } catch (e) {
+            const msg = String((e as Error).message || e);
+            if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return null;
+            // مشكلة شبكة/CSP: نكمل على الـSDK
         }
-        return await hedged(
-            withTimeout(get(ref(db, path)), 10000).then((s) => (s.exists() ? (s.val() as Remote) : null)),
-            () => restCall(u, path, 'GET').then((v) => (v ? (v as Remote) : null)),
-        );
+    }
+    try {
+        const s2 = await withTimeout(get(ref(db, path)), 8000);
+        return s2.exists() ? (s2.val() as Remote) : null;
     } catch (e) {
         void e;
         return null;
