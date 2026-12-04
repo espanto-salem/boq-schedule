@@ -59,9 +59,11 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const weight = (kind: QualityKind) => kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = issues.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
-    const score = Math.max(0, Math.round(100 - (penalty / denom) * 12));
+    const score = Math.max(0, Math.round(100 - (penalty / denom) * 26));
+    const top = issues.slice().sort((a, b) => b.count * weight(b.kind) - a.count * weight(a.kind))[0];
+    const why = top && score < 100 ? ` أكتر حاجة نزّلت الدرجة: ${top.text.split(':')[0]} (${top.count} من ${items.length}).` : '';
     const summary = issues.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `درجة الجودة ${score}/100 — ${issues.length === 1 ? 'نوع ملاحظة واحد' : issues.length === 2 ? 'نوعين ملاحظات' : `${issues.length} أنواع ملاحظات`} على ${items.length} بند: ${issues.map((entry) => `${entry.text.split(':')[0]} (${entry.count})`).join('، ')}.`;
+        : `درجة الجودة ${score}/100 — ${issues.length === 1 ? 'نوع ملاحظة واحد' : issues.length === 2 ? 'نوعين ملاحظات' : `${issues.length} أنواع ملاحظات`} على ${items.length} بند: ${issues.map((entry) => `${entry.text.split(':')[0]} (${entry.count})`).join('، ')}.${why}`;
     return { score, issues, total: items.length, summary };
 }

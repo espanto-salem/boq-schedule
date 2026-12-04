@@ -2831,7 +2831,7 @@ export function App() {
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
                     ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
-                    ['راجع العلاقات بين البنود', project.items.some((it) => (it.preds || []).some((x) => x.status !== 'proposed'))],
+                    ['راجع العلاقات بين البنود', project.items.some((it) => (it.preds || []).some((x) => x.status !== 'proposed')) && !(linkAudit && linkAudit.length > 0)],
                     ['شوف الجدول والمسار الحرج', stepIdx > 3 || page === 'progress' || page === 'schedule'],
                     ['سجّل الإنجاز الفعلي في المتابعة', project.items.some((it) => it.progress != null)],
                 ];
@@ -3134,7 +3134,7 @@ export function App() {
             <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء. البند اللي لسه ما اتسجّلش ليه إنجاز بيظهر «لم يُسجَّل بعد» ومش بيتحسب متأخر.</Paragraph>
             <div className="boq-tools">
                 <label className="boq-field"><span>تاريخ المتابعة</span>
-                    <DateField label="تاريخ المتابعة" value={project.statusDate || project.start || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
+                    <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
                 </label>
                 <button type="button" className="boq-btn" onClick={() => update({ ...project, items: project.items.map((item) => {
                     const row = byId.get(item.id);
@@ -3348,7 +3348,7 @@ export function App() {
                     <button type="button" className="boq-btn is-primary" onClick={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}>ثبّت الخطة الحالية كخط أساس</button>
                 </div>;
                 const at = new Date(diff.baseTotal >= 0 ? project.baselinePlan!.at : '');
-                const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')}/${at.getFullYear()}`;
+                const stamp = `${at.getDate()}/${(at.getMonth() + 1)}/${at.getFullYear()}`;
                 return <>
                     <div className="boq-mini">
                         <div className="boq-stat"><span>خط الأساس (يوم)</span><b>{diff.baseTotal}</b></div>
@@ -3372,7 +3372,7 @@ export function App() {
                 return <div className="boq-verlist">
                     {entries.map((row, index) => {
                         const at = new Date(row.at);
-                        const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+                        const stamp = `${at.getDate()}/${(at.getMonth() + 1)} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
                         return <div className="boq-verrow" key={`${row.at}-${index}`}><span>{row.text}</span><small>{stamp}</small></div>;
                     })}
                 </div>;
@@ -3386,7 +3386,7 @@ export function App() {
                 return <div className="boq-verlist">
                     {versions.map((row) => {
                         const at = new Date(row.at);
-                        const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+                        const stamp = `${at.getDate()}/${(at.getMonth() + 1)} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
                         const snapshot = row.project as Project | null;
                         const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items.length : 0;
                         return <div className="boq-verrow" key={row.at}>
