@@ -447,6 +447,13 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'preds', label: 'السوابق Pred', tip: 'Pred', render: (item) => String((item.preds || []).length) },
 ];
 
+
+function GanttLazy({ children }: { children: React.ReactNode }) {
+    const [ready, setReady] = React.useState(false);
+    React.useEffect(() => { const t = window.setTimeout(() => setReady(true), 60); return () => window.clearTimeout(t); }, []);
+    if (!ready) return <div className="boq-ganttwait" role="status" aria-live="polite" style={{ padding: '48px 16px', textAlign: 'center', fontWeight: 700, border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>بنرسم الجدول الزمني…</div>;
+    return <>{children}</>;
+}
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
@@ -2742,7 +2749,7 @@ export function App() {
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {view === 'gantt' || winW < 700
-                ? <Gantt
+                ? <GanttLazy><Gantt
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
@@ -2757,7 +2764,7 @@ export function App() {
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                     onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: es, manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
-                />
+                /></GanttLazy>
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
