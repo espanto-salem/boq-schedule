@@ -799,6 +799,17 @@ export function App() {
         commit({ current: id, list: base.concat([{ id, name, project: proj }]) });
         setChosenFlag(true); setSetupOpen(false); setPage('items'); window.scrollTo({ top: 0 });
     };
+    const downloadBackup = () => {
+        try {
+            const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url; link.download = `gadwal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(link); link.click(); link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+            setToast('اتنزّلت نسخة احتياطية من كل مشاريعك على جهازك.');
+        } catch (e) { setToast('معرفتش أنزّل النسخة الاحتياطية.'); }
+    };
     const restoreBackup = () => {
         try {
             const raw = localStorage.getItem('boq.backup.v1');
@@ -2161,7 +2172,6 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className="boq-ver">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
                 <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
@@ -3250,6 +3260,8 @@ export function App() {
             <div className="boq-tools">
                 <button type="button" className="boq-btn is-quiet" onClick={() => setDemoConfirm(true)}>رجّع المشروع النموذجي</button>
                 <button type="button" className="boq-btn is-quiet" onClick={restoreBackup}>استرجع آخر نسخة احتياطية</button>
+                <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية من كل مشاريعك</button>
+                <span className="boq-ver boq-ver-set">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</span>
                 {confirmClear
                     ? <>
                         <button type="button" className="boq-btn is-danger" onClick={() => { update(emptyProject()); setOpenId(null); setConfirmClear(false); }}>أيوه، امسح الكل</button>
@@ -3397,10 +3409,15 @@ export function App() {
                     <div className="boq-modal-acts">
                         <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح». '); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
                         <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
-                        <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
+                    </div>
+                    <details className="boq-export-more"><summary>مشكلة في تنزيل PDF؟ جرّب طريقة تانية</summary>
+                    <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('pdf', false, true)}>معاينة PDF في تاب جديد</button>
                         <button type="button" className="boq-btn" disabled={exporting} onClick={openPrintView}>معاينة للطباعة (بديل PDF)</button>
+                    </div></details>
+                    <div className="boq-modal-acts" hidden>
                     </div>
                     {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
                     {exportNote ? <p className="boq-note">{exportNote}</p> : null}
