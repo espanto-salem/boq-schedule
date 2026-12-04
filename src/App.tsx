@@ -399,6 +399,7 @@ interface LibEntry { id: string; name: string; project: Project; cloudId?: strin
 // سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
 const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
+const arCount = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
 const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
 const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
 interface Lib { current: string; list: LibEntry[] }
@@ -692,6 +693,7 @@ export function App() {
     const autoAuditRef = useRef<string>('');
     useEffect(() => {
         histRef.current = { past: [], future: [] }; // التراجع خاص بكل مشروع: مفيش لقطات من مشروع تاني
+        setLinkAudit(null); // تنبيه المراجعة خاص بكل مشروع: ما يتسربش من مشروع لمشروع تاني
         const p = projectRef.current;
         if (!p || !p.items.length) return;
         if (autoAuditRef.current === current.id) return;
@@ -699,6 +701,13 @@ export function App() {
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
+            const isFresh = freshIds.current.has(current.id);
+            if (!isFresh && (fixed.added || fixed.removed)) {
+                // مشروع محفوظ بيتفتح: ما نغيّرش علاقاته من نفسنا، نعرض الاقتراح بس
+                const base = auditLinks(p);
+                setLinkAudit(base.concat([{ kind: 'unclassified', text: `فيه ${fixed.added + fixed.removed} علاقة مخالفة للقواعد الهندسية لسه ما اتعدّلتش. اضغط «اربطهم تلقائيًا» أو عدّلها من «وضع الربط».` }]));
+                return;
+            }
             if (fixed.added || fixed.removed) {
                 const beforeFix = p;
                 const next = { ...target, whatIf: null };
@@ -706,7 +715,7 @@ export function App() {
                 update(next);
                 setImportNote(`المدقق راجع العلاقات أوتوماتيك: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} رابط مخالف للقواعد — من غير ما تشغّل حاجة.`);
                 setUndo(() => () => { projectRef.current = beforeFix; update(beforeFix); setToast('تم التراجع عن مراجعة العلاقات التلقائية'); });
-                setToast(`المدقق صلّح ${fixed.added + fixed.removed} علاقة تلقائيًا — اضغط «تراجع» لو مش موافق`);
+                setToast(`المدقق صلّح ${arCount(fixed.added + fixed.removed, 'علاقة', 'علاقتين', 'علاقات')} تلقائيًا — اضغط «تراجع» لو مش موافق`);
                 target = next;
             }
             setLinkAudit(auditLinks(target));
@@ -2377,11 +2386,11 @@ export function App() {
             </div>
         </Callout>}
 
-        {linkAudit && linkAudit.length > 0 && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
-            الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. التطبيق مش بيغيّر حاجة من نفسه غير القواعد المؤكدة — راجع وعدّل من «وضع الربط» في صفحة الجدول:
+        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && (page === 'items' || page === 'schedule') && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning">
+            الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. المشاريع الجديدة والمستوردة بتتصلح فيها المخالفات المؤكدة تلقائيًا مع إمكانية التراجع، والمشروع المحفوظ اللي بيتفتح مش بنغيّره من نفسنا — راجع وعدّل من «وضع الربط» في صفحة الجدول:
             <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
             <div className="boq-audit-act">
-                <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائي تلقائيًا'}</button>
+                <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائيًا'}</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
             </div>
             {aiLinkBusy ? <AiBar label="النظام بيربط البنود المعلّقة…" prog={null} /> : null}
