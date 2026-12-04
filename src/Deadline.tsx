@@ -1,6 +1,6 @@
 import { DateField } from './App';
 import React, { useMemo, useState } from 'react';
-import { Project, compute, dateFor, fmtShort } from './boq';
+import { Project, compute, dateFor, fmtShort, workIndexFor } from './boq';
 import { fastestPlan, planVerdict } from './fastest';
 
 // تاب «اضغط لتحقيق الـDEADLINE»: بيحسب إجراءات حقيقية على البنود الحرجة (زيادة طقم / تقليل مدة يدوية /
@@ -12,23 +12,6 @@ type PlanRow = { id: string; name: string; action: string; detail: string; days:
 
 const MAX_STEPS = 24;
 
-function workIndexFor(start: string, date: string, weekend: number[]): number {
-    if (!start || !date) return -1;
-    const from = new Date(`${start}T00:00:00Z`).getTime();
-    const to = new Date(`${date}T00:00:00Z`).getTime();
-    if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return -1;
-    let index = 0;
-    let cursor = from;
-    const day = 86400000;
-    while (cursor < to && index < 4000) {
-        const weekday = new Date(cursor).getUTCDay();
-        const next = cursor + day;
-        if (!weekend.includes(weekday)) index += 1;
-        cursor = next;
-    }
-    return index;
-}
-
 export default function Deadline({ project, onApply, compact, end }: { project: Project; onApply: (next: Project) => void; compact?: boolean; end?: string }) {
     const base = useMemo(() => compute(project), [project]);
     // نهاية المشروع من نفس مصدر الجدول (آخر يوم عمل شامل) — مش total كامل، عشان مفيش يوم زيادة
@@ -38,7 +21,9 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
     const [busy, setBusy] = useState(false);
     const [applied, setApplied] = useState<{ next: Project; back: Project } | null>(null);
 
-    const targetIndex = workIndexFor(project.start, target, project.weekend);
+    // عدد أيام العمل المسموح بيها لحد ميعاد التسليم (شامل يوم التسليم، ومحسوب بنفس تقويم الجدول: الإجازات الأسبوعية + العطلات)
+    const targetIdx0 = workIndexFor(project.start, target, project.weekend);
+    const targetIndex = targetIdx0 < 0 ? -1 : targetIdx0 + 1;
     const gap = base.cycle || targetIndex < 0 ? 0 : base.total - targetIndex;
 
     const buildPlan = () => {
@@ -87,7 +72,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
 
         <div className="boq-dl-kpis">
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOfTotal(base.total)}</b><span className="boq-dash-kpi-note">{base.total} يوم عمل</span></div>
-            <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب (أيام عمل)</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `الميعاد = يوم عمل ${targetIndex}`}</span></div>
+            <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب (أيام عمل)</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `ميعاد التسليم = يوم عمل رقم ${targetIndex} من ${base.total}`}</span></div>
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">الأنشطة الحرجة</span><b className="boq-dash-kpi-value">{base.criticalIds.length}</b><span className="boq-dash-kpi-note">من {base.items.length} بند</span></div>
         </div>
 
