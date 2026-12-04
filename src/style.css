@@ -1870,3 +1870,12 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 .lp-shot-g { display: none; }
 @media (max-width: 900px) { .lp-hero-shot { display: none; } .lp-shot-g { display: block; } .lp-proof { grid-template-columns: minmax(0, 1fr); } }
 .lp-shot img { aspect-ratio: auto; object-fit: fill; height: auto; }
+.boq-tag.is-idle { white-space: nowrap; }
+@media (max-width: 760px) {
+  .boq-tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .boq-tabbar button span { white-space: nowrap; font-size: 10px; }
+  .boq-more { position: absolute; inset-inline: 8px; bottom: calc(100% + 8px); background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: 16px; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.35); padding: 8px; display: grid; gap: 4px; }
+  .boq-more button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 15px; }
+  .boq-more button span { font-size: 15px; }
+}
+@media (max-width: 760px) { .boq-top-title h1 { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 22px; line-height: 1.35; } }

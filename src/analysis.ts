@@ -115,7 +115,8 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     const durSum = schedule.items.reduce((s, it) => s + it.dur, 0);
     const actualDur = durSum > 0 ? schedule.items.reduce((s, it) => s + it.dur * Math.max(0, Math.min(100, it.progress || 0)), 0) / durSum : 0;
     const spi = plannedNow > 0 ? actualNow / plannedNow : 0;
-    const late = schedule.items.filter((item) => itemPlanned(item, statusIdx) - (item.progress || 0) > 5).length;
+    // بند من غير إنجاز مسجّل مش بيتحسب متأخر (لسه ما اتسجّلش)، بس بعد ما يتسجّل لو أقل من المخطط بيتحسب
+    const late = schedule.items.filter((item) => item.progress != null && itemPlanned(item, statusIdx) - item.progress > 5).length;
 
     const dayISO = workdayCalendar(project.start, project.weekend, total);
     const monthMap = new Map<string, number>();

@@ -1164,6 +1164,7 @@ export function App() {
         const planned = itemPlanned(item, an.statusIdx);
         const actual = item.progress || 0;
         if (planned <= 0 && actual <= 0) return { text: 'لسه', cls: 'is-idle' };
+        if (item.progress == null && planned > 0) return { text: 'لم يُسجَّل بعد', cls: 'is-idle' };
         if (planned - actual > 5) return { text: `متأخر ${Math.round(planned - actual)}%`, cls: 'is-late' };
         return { text: actual - planned > 5 ? 'قدّام' : 'ماشي', cls: '' };
     };
@@ -1897,6 +1898,8 @@ export function App() {
     const [priceProg, setPriceProg] = useState<{ done: number; total: number } | null>(null);
     const [rulesOpen, setRulesOpen] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
+    const [moreOpen, setMoreOpen] = useState(false);
+    const TAB_MAIN = ['items', 'cost', 'prod', 'schedule', 'progress'];
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'البرنامج' },
@@ -3053,7 +3056,7 @@ export function App() {
 
         {page === 'progress' && <section className="boq-sec" id="boq-s8">
         <Group label="المتابعة: الفعلي مقابل المخطط" heading>
-            <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء.</Paragraph>
+            <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء. البند اللي لسه ما اتسجّلش ليه إنجاز بيظهر «لم يُسجَّل بعد» ومش بيتحسب متأخر.</Paragraph>
             <div className="boq-tools">
                 <label className="boq-field"><span>تاريخ المتابعة</span>
                     <DateField label="تاريخ المتابعة" value={project.statusDate || project.start || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
@@ -3324,7 +3327,9 @@ export function App() {
         <Closing>الحساب كله على جهازك بطريقة CPM. الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
         </main>
         <nav className="boq-tabbar" aria-label="الأقسام">
-            {nav.map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
+            {nav.filter((entry) => TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
+            <button type="button" className={`${!TAB_MAIN.includes(page) || moreOpen ? 'is-on' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><i>⋯</i><span>المزيد</span></button>
+            {moreOpen && <div className="boq-more" role="menu">{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}</div>}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
