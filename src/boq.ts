@@ -631,7 +631,11 @@ export function compute(project: Project, constraints?: Record<string, number>):
 const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 let HOLIDAYS = new Set<string>();
+let HOL_VER = 0;
+let HOL_SIG = '';
 export function setHolidays(list: string[] | undefined): void {
+    const sig = (list || []).slice().sort().join(',');
+    if (sig !== HOL_SIG) { HOL_SIG = sig; HOL_VER += 1; }
     HOLIDAYS = new Set(list || []);
 }
 
@@ -644,7 +648,35 @@ function parseStart(start: string): Date {
     return new Date(Date.UTC(parts[0] || 2026, (parts[1] || 12) - 1, parts[2] || 6));
 }
 
+// كاش أيام الشغل: dateFor بقت O(1) بدل ما تمشي يوم بيوم لكل استدعاء (400 بند كانت بتاخد ثواني)
+const dfCache = new Map<string, { times: number[]; next: number }>();
 export function dateFor(start: string, workIndex: number, weekend: number[]): Date {
+    if (weekend.length >= 7) return dateForSlow(start, workIndex, weekend);
+    const key = `${HOL_VER}|${start}|${weekend.join(',')}`;
+    let c = dfCache.get(key);
+    if (!c) {
+        if (dfCache.size > 40) dfCache.clear();
+        const cursor = parseStart(start);
+        let guard = 0;
+        while (!isWorkday(cursor, weekend) && guard < 90) { cursor.setUTCDate(cursor.getUTCDate() + 1); guard += 1; }
+        c = { times: [cursor.getTime()], next: cursor.getTime() };
+        dfCache.set(key, c);
+    }
+    const need = workIndex > 0 ? Math.ceil(workIndex) : 0;
+    if (need > 200000) return dateForSlow(start, workIndex, weekend);
+    if (c.times.length <= need) {
+        const cursor = new Date(c.next);
+        let guard = 0;
+        while (c.times.length <= need && guard < 2000000) {
+            cursor.setUTCDate(cursor.getUTCDate() + 1);
+            if (isWorkday(cursor, weekend)) c.times.push(cursor.getTime());
+            guard += 1;
+        }
+        c.next = cursor.getTime();
+    }
+    return new Date(c.times[Math.min(need, c.times.length - 1)]);
+}
+function dateForSlow(start: string, workIndex: number, weekend: number[]): Date {
     const cursor = parseStart(start);
     let guard = 0;
     while (!isWorkday(cursor, weekend) && guard < 90) {

@@ -584,7 +584,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     // المشاريع الكبيرة: الأسهم المؤثرة على المسار الحرج بس بشكل افتراضي (باقي الأسهم بتظهر لما تختار بند أو تضغط «كل الأسهم»)
     const allArrows = allArrowsRaw === null ? relTotal <= 25 : allArrowsRaw;
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
-    const narrow = boxW > 0 && boxW < 620;
+    const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
     // على الموبايل: كل الأسهم مسموحة لو عددها قليل، وإلا بند واحد بالاختيار
     const showAll = allArrows && (!narrow || relTotal <= 25);
     const listMode = narrow;
@@ -598,7 +598,6 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
             <b className="boq-glname">{it.code ? `${it.code} · ` : ''}{it.name}</b>
             <span className="boq-gldates">{dstr(it.es)} ← {dstr(it.ef - 1)} · {it.dur} يوم</span>
-            <span className="boq-glbar" dir="ltr"><i style={{ left: `${pct(it.es, Math.max(1, total))}%`, width: `${Math.max(2, pct(it.dur, Math.max(1, total)))}%` }} /></span>
         </button>)}
         {listItems.length === 0 ? <p className="boq-ghint">مفيش بنود تتعرض هنا.</p> : null}
         {listItems.length > listShown ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setListShown((n) => n + 30)}>عرض المزيد ({listItems.length - listShown} فاضل)</button></div> : null}

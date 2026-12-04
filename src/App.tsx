@@ -2711,7 +2711,7 @@ export function App() {
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
         <Group label="الجدول الزمني" heading>
-            <div className="boq-tools">
+            {winW >= 700 && <div className="boq-tools">
                 <div className="boq-pills">
                     <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
                     <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
@@ -2721,8 +2721,8 @@ export function App() {
                     <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوعي</button>
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}
-            </div>
-            <div className="boq-linkbar">
+            </div>}
+            <div className="boq-linkbar" style={winW < 700 ? { display: 'none' } : undefined}>
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ وضع الربط شغّال (اضغط للإيقاف)' : 'وضع الربط'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
@@ -2741,7 +2741,7 @@ export function App() {
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
-            {view === 'gantt'
+            {view === 'gantt' || winW < 700
                 ? <Gantt
                     linkMode={linkMode}
                     selected={sel}

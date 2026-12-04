@@ -127,13 +127,15 @@ export function fastestPlanCached(project: Project, maxSteps = 40): FastestPlan 
 export async function fastestPlanAsync(project: Project, maxSteps = 40, cancelled?: () => boolean): Promise<FastestPlan | null> {
     const hit = fastGet(project, maxSteps);
     if (hit) return hit;
+    await new Promise<void>((res) => setTimeout(res, 1200));
+    if (cancelled && cancelled()) return null;
     const g = fastestSteps(project, maxSteps);
     let t0 = Date.now();
     for (;;) {
         const r = g.next();
         if (r.done) return fastPut(project, maxSteps, r.value);
-        if (Date.now() - t0 > 12) {
-            await new Promise<void>((res) => setTimeout(res, 0));
+        if (Date.now() - t0 > 10) {
+            await new Promise<void>((res) => setTimeout(res, 35));
             if (cancelled && cancelled()) return null;
             t0 = Date.now();
         }
