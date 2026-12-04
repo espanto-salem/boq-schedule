@@ -1,5 +1,6 @@
 declare const __BUILD__: string;
 import { arBand, arRel, arNoun } from './boq';
+import { humanCode } from './human';
 import Dashboard from './Dashboard';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
@@ -562,6 +563,15 @@ export function App() {
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
+    // الموبايل: البنود بتتعرض على دفعات، ومقاس الشاشة بيحدد حجم الدفعة
+    const [itemsShown, setItemsShown] = useState(40);
+    const [prodShown, setProdShown] = useState(40);
+    const [winW, setWinW] = useState<number>(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
+    useEffect(() => {
+        const onResize = () => setWinW(window.innerWidth);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsgRaw] = useState('');
     const [cMsgErr, setCMsgErr] = useState(false);
@@ -946,7 +956,7 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === nid ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
-        }).catch((e) => cErr(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${String((e as Error).message || e).slice(0, 80)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
+        }).catch((e) => cErr(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
     // «حفظ» سريع: بيزامن آخر حالة للمشروع الحالي على السحابة فورًا (مش نسخة جديدة)
     const saveNow = () => {
@@ -960,7 +970,7 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             setSyncNote('اتحفظ في السحابة ✓');
             setToast('اتحفظت آخر نسخة في حسابك ✓');
-        }).catch((e) => setToast(`مقدرتش أحفظ في السحابة: ${String((e as Error).message || e).slice(0, 60)}`)).finally(() => { setCBusy(false); setCSavingId(null); });
+        }).catch((e) => setToast(`مقدرتش أحفظ في السحابة: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
     // «حفظ باسم» بمعنى ملف: بينزّل نسخة من المشروع على جهاز المستخدم وينفتح له مكان الحفظ في المتصفح
     const saveEntryFile = (id: string) => {
@@ -987,7 +997,7 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
-        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
@@ -1087,7 +1097,7 @@ export function App() {
         setSyncNote('بيحفظ في السحابة…');
         const t = setTimeout(() => {
             cm.pushRemote(cid, current.name, data).then((ts) => { revRef.current[cid] = ts; lastSent.current[cid] = data; setSyncNote('اتحفظ في السحابة ✓'); })
-                .catch((e) => setSyncNote(`مقدرتش أحفظ في السحابة (${String((e as Error).message || e).slice(0, 60)}). الشغل محفوظ عندك على الجهاز.`));
+                .catch((e) => setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`));
         }, 900);
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1112,16 +1122,6 @@ export function App() {
         return () => offs.forEach((f) => f());
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
-    // أكواد الأخطاء الخام مش للمستخدم: بنحوّلها لكلام مفهوم
-    const humanCode = (code: string) => {
-        if (/PERMISSION|DENIED/i.test(code)) return 'السحابة رفضت العملية (صلاحيات الحساب)';
-        if (/timeout/i.test(code)) return 'السحابة ماردّتش في الوقت';
-        if (/HTTP_404/.test(code)) return 'المشروع مش موجود';
-        if (/HTTP_5/.test(code)) return 'السحابة وقعت مؤقتًا';
-        if (/HTTP_/.test(code)) return 'مشكلة اتصال بالسحابة';
-        if (/network|fetch|Failed/i.test(code)) return 'مشكلة في الاتصال بالإنترنت';
-        return 'حصل خطأ غير متوقع';
-    };
     const openShared = async (cid: string) => {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
@@ -1188,7 +1188,7 @@ export function App() {
             if (indexOk) setCRows((rows) => rows.filter((x) => x.id !== row.id));
             const tail = projectOk
                 ? 'واتمسح مستند المشروع من السحابة كمان.'
-                : `بس مستند المشروع نفسه السحابة ما سابتناش نمسحه (${res.project === 'denied' ? 'PERMISSION_DENIED' : 'خطأ في الشبكة'}) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك، فمش هيظهر في المكتبة تاني.`;
+                : 'بس مستند المشروع نفسه السحابة ما سابتناش نمسحه (مشكلة صلاحيات على المستند) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك، فمش هيظهر في المكتبة تاني.';
             setCMsg(`اتشال «${label}» من مكتبتك (المعرّف: ${row.id}) ${tail}`);
             setCDelMsg({ tone: 'ok', text: `اتشال «${label}» من مكتبتك (المعرّف: ${row.id}). ${tail}` });
         } catch (e) {
@@ -1214,7 +1214,7 @@ export function App() {
     );
     useEffect(() => {
         const m = /^#\/p\/([\w-]+)/.exec(window.location.hash);
-        if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${String((e as Error).message || e).slice(0, 80)}`));
+        if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${humanCode(String((e as Error).message || e))}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, loaded]);
     const authDo = async (kind: 'in' | 'up' | 'reset') => {
@@ -1242,7 +1242,7 @@ export function App() {
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg('المشروع اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.');
-        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${String((e as Error).message || e).slice(0, 80)}`); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const unlinkCloud = async (removeRemote: boolean) => {
         if (!cm || !cUser || !current.cloudId) return;
@@ -2142,6 +2142,12 @@ export function App() {
         <button type="button" className={sortMode === 'boq' ? 'is-on' : ''} aria-pressed={sortMode === 'boq'} onClick={() => setSortRaw('boq')}>ترتيب المقايسة</button>
         <button type="button" className={sortMode === 'finish' ? 'is-on' : ''} aria-pressed={sortMode === 'finish'} onClick={() => setSortRaw('finish')}>تاريخ النهاية</button>
     </div>;
+    // دفعات العرض: صفحة البنود وصفحة الإنتاجية كانت بتفرش كل البنود مرة واحدة (30 ألف بكسل على الموبايل)
+    const pageChunk = winW < 700 ? 40 : 200;
+    const itemsFiltered = sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); });
+    const itemsPageList = itemsFiltered.slice(0, itemsShown);
+    const prodPageList = schedule.items.slice(0, prodShown);
+    useEffect(() => { setItemsShown(pageChunk); setProdShown(pageChunk); }, [current.id, itemQ, pageChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
     const steps: { id: string; label: string; n: number }[] = nav
@@ -2982,7 +2988,7 @@ export function App() {
             <div className="boq-tools" style={{ marginBottom: 6 }}><button type="button" className="boq-btn is-quiet" aria-pressed={libExpand} onClick={() => setLibExpand(!libExpand)}>{libExpand ? 'اختصر الأسماء' : 'عرض الكل'}</button></div>
             <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
-                <tbody>{schedule.items.map((it) => {
+                <tbody>{prodPageList.map((it) => {
                     const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
                         <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
@@ -2991,7 +2997,7 @@ export function App() {
                         <td data-l="المدة">{it.dur} يوم</td>
                         <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
                     </tr>;
-                })}</tbody></table></div>
+                })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + pageChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
         </Group>
         <Group label="ملخص العمالة والتغطية" heading>
             <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع.</Paragraph>
@@ -3127,7 +3133,7 @@ export function App() {
                     <span className="boq-icell is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setItName(w)} /></span>
                     {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{col.label}</span>)}
                 </div>
-                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item) => <React.Fragment key={item.id}>
+                {itemsPageList.map((item) => <React.Fragment key={item.id}>
                     <div
                         role="row"
                         tabIndex={0}
@@ -3164,6 +3170,10 @@ export function App() {
                 />
                     </div> : null}
                 </React.Fragment>)}
+                {itemsFiltered.length > itemsPageList.length ? <div className="boq-morerows">
+                    <button type="button" className="boq-btn" onClick={() => setItemsShown((n) => n + pageChunk)}>عرض المزيد ({arBand(itemsFiltered.length - itemsPageList.length)} فاضل)</button>
+                    <small>معروض {arBand(itemsPageList.length)} من {arBand(itemsFiltered.length)} — استخدم البحث فوق للوصول لأي بند على طول.</small>
+                </div> : null}
                 {schedule.items.length === 0 && <p className="boq-muted">مفيش بنود. ارفع مقايسة من فوق أو ابدأ من مكتبة البنود.</p>}
             </div>
         </Group>
@@ -3427,7 +3437,7 @@ export function App() {
                         <div className="boq-lib-add boq-auth">
                             <input className="boq-input" type="email" placeholder="إيميل الشخص" value={shareMail} onChange={(e) => setShareMail(e.target.value)} />
                             <select value={shareRole} onChange={(e) => setShareRole(e.target.value as 'editor' | 'viewer')}><option value="viewer">قراءة فقط</option><option value="editor">تعديل</option></select>
-                            <button type="button" className="boq-btn is-primary" disabled={!/.+@.+\..+/.test(shareMail)} onClick={() => { void (cm && current.cloudId && cm.shareEmail(current.cloudId, current.name, cUser, shareMail, shareRole).then(() => { setCMsg(`اتشارك مع ${shareMail}. هيشوفه في «الحساب والسحابة» لما يسجل بنفس الإيميل ويفعّله.`); setShareMail(''); }).catch((e) => setCMsg(`مقدرتش أشارك: ${String((e as Error).message || e).slice(0, 80)}`))); }}>شارك</button>
+                            <button type="button" className="boq-btn is-primary" disabled={!/.+@.+\..+/.test(shareMail)} onClick={() => { void (cm && current.cloudId && cm.shareEmail(current.cloudId, current.name, cUser, shareMail, shareRole).then(() => { setCMsg(`اتشارك مع ${shareMail}. هيشوفه في «الحساب والسحابة» لما يسجل بنفس الإيميل ويفعّله.`); setShareMail(''); }).catch((e) => setCMsg(`مقدرتش أشارك: ${humanCode(String((e as Error).message || e))}`))); }}>شارك</button>
                         </div>
                         {[...Object.keys(cRemote.editors || {}).map((k) => ({ k, r: 'تعديل' })), ...Object.keys(cRemote.viewers || {}).map((k) => ({ k, r: 'قراءة' }))].map((x) => <div key={x.k} className="boq-sharerow"><span dir="ltr">{x.k.replace(/,/g, '.')}</span><span>{x.r}</span><button type="button" className="boq-btn is-quiet" onClick={() => void (cm && current.cloudId && cm.unshareEmail(current.cloudId, x.k))}>شيل</button></div>)}
                     </div>}

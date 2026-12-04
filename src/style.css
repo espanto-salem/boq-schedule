@@ -2013,3 +2013,23 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
 .boq-busy-bar { position: fixed; inset-block-start: 12px; inset-inline: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); z-index: 9999; display: flex; align-items: center; gap: 8px; background: #1d2a4a; color: #fff; font-size: 13px; line-height: 1.5; padding: 10px 16px; border-radius: 999px; box-shadow: 0 10px 28px rgba(15, 23, 42, .28); }
 .boq-busy-dot { width: 10px; height: 10px; border-radius: 50%; background: #f2a93b; animation: boq-busy-pulse 1s ease-in-out infinite; flex: none; }
 @keyframes boq-busy-pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* موبايل: هيدر أقصر (سطر واحد للشعار والحساب)، مؤشرات في سطر واحد بيتسحب، ومحتوى مش بيتغطى بشريط التنقل */
+@media (max-width: 700px) {
+  html body .boq-side { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 8px; padding: 6px 10px 4px; }
+  html body .boq-side > .boq-logo { grid-column: 1; min-width: 0; }
+  html body .boq-side .boq-logo > div > small { display: none; }
+  html body .boq-side > .boq-usermenu.is-side { grid-column: 2; min-width: 0; }
+  html body .boq-side > .boq-side-proj { grid-column: 1 / -1; }
+  html body .boq-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(136px, 1fr); overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 8px; padding-bottom: 2px; }
+  html body .boq-stepnext { min-height: 36px; }
+  html body .boq-main { padding: 12px 10px 112px; }
+  html body .boq-toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  html body .boq-gantt { --boq-name: 112px; }
+  html body .boq-gantt .boq-glabel.is-item .boq-gnum { display: none; }
+}
+.boq-ghint { margin: 6px 0 4px; font-size: 12px; color: var(--ds-ink-3); line-height: 1.6; }
+.boq-morerows { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 12px 4px 4px; }
+.boq-morerows small { color: var(--ds-ink-3); font-size: 12px; }
+.boq-morecell { text-align: center; padding: 10px 6px !important; }
+.boq-morecell small { display: block; margin-top: 4px; color: var(--ds-ink-3); font-size: 12px; }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { humanCode } from './human';
 import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, fetchRemote, deleteRemote, type User } from './cloud';
 
 declare const __BUILD__: string;
@@ -28,13 +29,13 @@ export function AdminPanel({ user }: { user: User }) {
         let on = true;
         listMetaUsers(user)
             .then((r) => { if (on) setRows(r); })
-            .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${String((e as Error).message || e).slice(0, 120)}`); });
+            .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${humanCode(String((e as Error).message || e))}`); });
         listBlocked(user).then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
         listPremium(user).then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);
-    const explain = (e: unknown) => `العملية ماتمّتش: ${String((e as Error).message || e).slice(0, 110)}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من Firebase Console ← Realtime Database ← Rules.`;
+    const explain = (e: unknown) => `العملية ماتمّتش: ${humanCode(String((e as Error).message || e))}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من Firebase Console ← Realtime Database ← Rules.`;
     const blockUser = async (uid: string, email: string, on: boolean) => {
         if (on && !window.confirm(`حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).`)) return;
         setBusy(uid); setActMsg('');
@@ -80,9 +81,9 @@ export function AdminPanel({ user }: { user: User }) {
             const label = (before && before.name) || id;
             if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف (${res.project}).`);
             else if (res.project === 'ok') setActMsg(`اتمسح «${label}» (المعرّف: ${id}) من السحابة نهائي.`);
-            else setActMsg(`اتشال فهرست «${id}»، ومستند المشروع السحابة رفضت مسحه (${res.project}) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك.`);
+            else setActMsg(`اتشال فهرست «${id}»، ومستند المشروع السحابة رفضت مسحه (مشكلة صلاحيات على المستند) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك.`);
         } catch (e) {
-            setActMsg(`الحذف فشل للمعرّف «${id}»: ${String((e as Error).message || e).slice(0, 120)}`);
+            setActMsg(`الحذف فشل للمعرّف «${id}»: ${humanCode(String((e as Error).message || e))}`);
         } finally { setBusy(''); }
     };
     const totalProjects = list.reduce((s, [, r]) => s + (r.projects || 0), 0);

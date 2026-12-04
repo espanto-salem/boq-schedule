@@ -640,6 +640,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                     <option value="">أسهم بند…</option>
                     {rows.filter((entry) => entry.kind === 'item').map((entry) => entry.kind === 'item' ? <option key={entry.item.id} value={entry.item.id}>{entry.item.code ? `${entry.item.code} ` : ''}{entry.item.name.slice(0, 38)}</option> : null)}
                 </select></div> : null}
+        {narrow ? <p className="boq-ghint">اسحب الرسم يمين وشمال تشوف باقي المدة، وزر «ملء الشاشة» بيدي الرسم الشاشة كلها.</p> : null}
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
