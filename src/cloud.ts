@@ -113,9 +113,22 @@ export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e:
     return () => safeOff(r);
 }
 export async function deleteRemote(id: string, u: User) {
-    await dbDel(u, `boq/projects/${id}`);
-    await dbDel(u, `boq/users/${u.uid}/index/${id}`);
-    await syncMeta(u);
+    // REST الأول: بيرجّع كود واضح بسرعة (PERMISSION_DENIED / HTTP_404) بدل ما الـSDK يعلّق 25 ثانية
+    const viaRest = async () => {
+        await restCall(u, `boq/projects/${id}`, 'DELETE');
+        await restCall(u, `boq/users/${u.uid}/index/${id}`, 'DELETE');
+    };
+    try {
+        await viaRest();
+    } catch (e) {
+        const msg = String((e as Error).message || e);
+        // رفض صلاحية أو رد HTTP واضح: بنطلّعه للمستخدم زي ما هو
+        if (msg === 'PERMISSION_DENIED' || /^HTTP_\d+$/.test(msg)) throw e;
+        // مشكلة شبكة/CSP: نرجع لمسار الـSDK
+        await dbDel(u, `boq/projects/${id}`);
+        await dbDel(u, `boq/users/${u.uid}/index/${id}`);
+    }
+    try { await syncMeta(u); } catch (e) { void e; }
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
 export async function shareEmail(id: string, name: string, owner: User, email: string, role: 'editor' | 'viewer') {

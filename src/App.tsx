@@ -560,6 +560,7 @@ export function App() {
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
+    const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsgRaw] = useState('');
     const [cMsgErr, setCMsgErr] = useState(false);
@@ -1144,6 +1145,7 @@ export function App() {
     const deleteCloudRow = (row: { id: string; name: string; role: Role; ownerEmail?: string }) => {
         if (!cm || !cUser) { cErr('محتاج تسجّل دخول الأول عشان تمسح من السحابة.'); return; }
         if (row.role !== 'owner') { cErr('الصف ده مش ملكك، فمينفعش يمسحه غير صاحبه.'); return; }
+        setCDelMsg(null);
         setCDel({ id: row.id, name: row.name });
     };
     const doDeleteCloudRow = async () => {
@@ -1152,26 +1154,31 @@ export function App() {
         const label = row.name || 'مشروع بدون اسم';
         setCBusy(true);
         setCMsg(`بيمسح «${label}» من السحابة…`);
-        let ok = false;
+        setCDelMsg({ tone: 'busy', text: 'بيمسح من السحابة… استنى شوية.' });
+        const codeOf = (e: unknown) => {
+            const err = e as { code?: string; message?: string };
+            return (err?.code || err?.message || String(e)).toString().slice(0, 120);
+        };
         try {
-            await cm.deleteRemote(row.id, cUser);
-            // تأكيد حقيقي بعد الحذف: لو المشروع لسه موجود في السحابة يبقى الحذف ما تمّش (قواعد أو صلاحية)
+            await Promise.race([
+                cm.deleteRemote(row.id, cUser),
+                new Promise((_, rej) => { setTimeout(() => rej(new Error('timeout بعد 20 ثانية')), 20000); }),
+            ]);
+            // تأكيد حقيقي بعد الحذف: لو المشروع لسه موجود في السحابة يبقى الحذف ما تمّش
             const still = await cm.fetchRemote(row.id).catch(() => null);
-            if (still) throw new Error('السحابة لسه فيها المشروع بعد المحاولة — غالبًا قواعد Firestore بتمنع الحذف من المتصفح');
-            ok = true;
-        } catch (e) {
-            cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${String((e as Error).message || e).slice(0, 120)}`);
-        }
-        if (ok) {
-            // لو فيه نسخة محلية متزامنة مع نفس المشروع، بنفصلها عن السحابة (النسخة المحلية تفضل زي ما هي)
+            if (still) throw new Error('PERMISSION_DENIED؟ المشروع لسه موجود في السحابة بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف');
             const latest = libRef.current;
             if (latest.list.some((x) => x.cloudId === row.id)) {
                 commit({ ...latest, list: latest.list.map((x) => (x.cloudId === row.id ? { ...x, cloudId: undefined, role: undefined } : x)) });
             }
             setCRows((rows) => rows.filter((x) => x.id !== row.id));
             setCMsg(`اتمسح «${label}» من السحابة (المعرّف: ${row.id}). النسخة اللي على جهازك مش اتأثرت.`);
+            setCDelMsg({ tone: 'ok', text: `اتمسح «${label}» من السحابة (المعرّف: ${row.id}).` });
+        } catch (e) {
+            const code = codeOf(e);
+            cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${code}`);
+            setCDelMsg({ tone: 'err', text: `فشل المسح — الكود: ${code}` });
         }
-        setCDel(null);
         setCBusy(false);
     };
     const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => (
@@ -2612,9 +2619,14 @@ export function App() {
                 <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة نهائي.</p>
                 <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
                 <p className="boq-note">النسخة اللي على جهازك (لو فاتحة عندك) مش هتتأثر. مفيش تراجع بعد المسح.</p>
+                {cDelMsg ? <p className={`boq-export-msg ${cDelMsg.tone === 'err' ? 'is-err' : cDelMsg.tone === 'ok' ? 'is-ok' : ''}`} role={cDelMsg.tone === 'err' ? 'alert' : 'status'}>{cDelMsg.text}</p> : null}
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : 'امسح من السحابة'}</button>
-                    <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
+                    {cDelMsg && cDelMsg.tone === 'ok'
+                        ? <button type="button" className="boq-btn is-primary" onClick={() => setCDel(null)}>تمام</button>
+                        : <>
+                            <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : cDelMsg && cDelMsg.tone === 'err' ? 'جرّب تاني' : 'امسح من السحابة'}</button>
+                            <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
+                        </>}
                 </div>
             </div>
         </div>, document.body)}
