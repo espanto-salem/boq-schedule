@@ -1996,6 +1996,8 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
 .boq-quality .boq-qhelp { margin: 0; line-height: 1.4; }
 .boq-quality .boq-qhelp summary { padding: 0; }
 @media (max-width: 700px) {
-  /* الموبايل: شريط «خيارات المشروع» بيتشال — التزامن سحابي أوتوماتيك والمكتبة في قائمة المستخدم */
-  .boq-side-proj { display: none; }
+  /* الموبايل: شريط «خيارات المشروع» مطوي في زر صغير — الحفظ والمكتبة والسحابة جواه */
+  .boq-side-proj { display: flex; padding: 2px 8px 0; gap: 4px; background: transparent; border: 0; border-radius: 0; }
+  .boq-side-proj .boq-projtoggle { width: auto; min-height: 34px; padding: 4px 12px; font-size: 12.5px; align-self: flex-start; }
+  .boq-side-proj.is-open { padding: 10px 12px; gap: 8px; background: var(--ds-side-card, rgba(255,255,255,.07)); border: 1px solid var(--ds-side-card-line, rgba(255,255,255,.12)); border-radius: var(--ds-r-lg, 16px); }
 }
