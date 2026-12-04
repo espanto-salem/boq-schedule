@@ -1,3 +1,4 @@
+import { arBand, arRel } from './boq';
 import { useState } from 'react';
 import { EvmCurve, BarChart, type Tick } from './Charts';
 import { compute, TERM_TIP, type Project, type DelayEntry } from './boq';
@@ -60,7 +61,7 @@ export function CapacityPanel({ project, update }: { project: Project; update: (
                 const r = levelProject(project, cap);
                 if (r.moved === 0) { setMsg('مفيش بنود غير حرجة تتأجّل من غير ما النهاية تتأخر. الحل: زوّد السعة أو راجع الأطقم.'); return; }
                 update(r.project);
-                setMsg(r.ok ? `اتأجّل ${r.moved} بند غير حرج والعمالة بقت جوه السعة، والنهاية زي ما هي.` : `اتأجّل ${r.moved} بند وفضل زحمة في أيام على المسار الحرج. النهاية زي ما هي، والباقي محتاج قرار منك.`);
+                setMsg(r.ok ? `اتأجّل ${arBand(r.moved)} (غير حرج) والعمالة بقت جوه السعة، والنهاية زي ما هي.` : `اتأجّل ${arBand(r.moved)} وفضل زحمة في أيام على المسار الحرج. النهاية زي ما هي، والباقي محتاج قرار منك.`);
             }}>طبّق اقتراح التسوية</button></div>
         </div> : null}
         {cap > 0 && over === 0 ? <p className="boq-note">العمالة جوه سعة الموقع طول المشروع (الذروة {peak} عامل).</p> : null}

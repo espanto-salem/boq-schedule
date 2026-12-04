@@ -60,10 +60,25 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const penalty = issues.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const score = Math.max(0, Math.round(100 - (penalty / denom) * 26));
-    const top = issues.slice().sort((a, b) => b.count * weight(b.kind) - a.count * weight(a.kind))[0];
-    const why = top && score < 100 ? ` أكتر حاجة نزّلت الدرجة: ${top.text.split(':')[0]} (${top.count} من ${items.length}).` : '';
+    // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
+    const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
+    const phrase = (entry: QualityIssue): string => {
+        const n = entry.count;
+        switch (entry.kind) {
+            case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
+            case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
+            case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');
+            case 'long-lag': return one(n, 'علاقة واحدة بتأخير أكتر من 5 أيام عمل', '# علاقات بتأخير أكتر من 5 أيام عمل', 'علاقتين بتأخير أكتر من 5 أيام عمل', '# علاقة بتأخير أكتر من 5 أيام عمل');
+            case 'high-float': return one(n, `بند واحد بعوم أكتر من ${highFloatLimit} يوم`, `# بنود بعوم أكتر من ${highFloatLimit} يوم`, `بندين بعوم أكتر من ${highFloatLimit} يوم`, `# بند بعوم أكتر من ${highFloatLimit} يوم`);
+            case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
+            default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
+        }
+    };
+    const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
+    const top = issues.slice().sort((x, y) => y.count * weight(y.kind) - x.count * weight(x.kind))[0];
+    const why = top && issues.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = issues.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `درجة الجودة ${score}/100 — ${issues.length === 1 ? 'نوع ملاحظة واحد' : issues.length === 2 ? 'نوعين ملاحظات' : `${issues.length} أنواع ملاحظات`} على ${items.length} بند: ${issues.map((entry) => `${entry.text.split(':')[0]} (${entry.count})`).join('، ')}.${why}`;
+        : `في الجدول ${joinAr(issues.map(phrase))}، من أصل ${items.length} بند.${why}`;
     return { score, issues, total: items.length, summary };
 }

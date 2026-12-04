@@ -1008,3 +1008,11 @@ export function rulesEstimate(project: Project): Project {
     });
     return { ...enforceLogic(autoSequence({ ...project, whatIf: null, items })).project, rulesV: RULES_VERSION };
 }
+
+/** عدد + معدود بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق مفرد بعد الرقم */
+export function arNoun(n: number, one: string, two: string, few: string, many: string): string {
+    const v = Math.abs(Math.round(n));
+    return v === 1 ? one : v === 2 ? two : v >= 3 && v <= 10 ? `${v} ${few}` : `${v} ${many}`;
+}
+export const arBand = (n: number): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
+export const arRel = (n: number): string => arNoun(n, 'علاقة واحدة', 'علاقتين', 'علاقات', 'علاقة');

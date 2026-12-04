@@ -1,3 +1,4 @@
+import { arBand, arRel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
@@ -91,7 +92,7 @@ function digest(project: Project, schedule: ReturnType<typeof compute>, an: Anal
         crit.length ? `أهم البنود الحرجة (بالتكلفة): ${crit.map((it) => `${it.name} — ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join(' | ')}` : '',
         behind.length ? `بنود متأخرة عن المخطط: ${behind.map((row) => `${row.it.name} (مخطط ${row.planned.toFixed(0)}% / فعلي ${row.actual.toFixed(0)}%)`).join(' | ')}` : 'مفيش بنود متأخرة عن المخطط',
         upcoming.length ? `أقرب بنود جاية: ${upcoming.map((it) => `${it.name} يبدأ ${fmtDay(project, it.es)}`).join(' | ')}` : '',
-        pricedTop.length ? `أسعار البنود (الأعلى تكلفة أولاً — عندك منها كل بند مسعّر): ${pricedTop.map((it) => `${it.name} = ${money(costOf(it))} ج.م (${it.qty} ${it.unit} × ${money(it.rate || 0)} ج.م/${it.unit})`).join(' | ')}${pricedAll.length > 12 ? ` | …وفيه ${pricedAll.length - 12} بند مسعّر أقل` : ''}` : '',
+        pricedTop.length ? `أسعار البنود (الأعلى تكلفة أولاً — عندك منها كل بند مسعّر): ${pricedTop.map((it) => `${it.name} = ${money(costOf(it))} ج.م (${it.qty} ${it.unit} × ${money(it.rate || 0)} ج.م/${it.unit})`).join(' | ')}${pricedAll.length > 12 ? ` | …وفيه ${arBand(pricedAll.length - 12)} مسعّر أقل` : ''}` : '',
         pricedBottom.length ? `أرخص البنود المسعّرة: ${pricedBottom.map((it) => `${it.name} = ${money(costOf(it))} ج.م`).join(' | ')}` : '',
         `كميات البنود (الأكبر أولاً): ${[...schedule.items].sort((a, b) => b.qty - a.qty).slice(0, 8).map((it) => `${it.name}: ${it.qty} ${it.unit}`).join(' | ')}`,
     ];
@@ -146,7 +147,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
     if (has(/حرج|المسار/)) {
         const crit = items.filter((it) => it.critical).sort((a, b) => a.es - b.es);
         const share = items.length ? Math.round((crit.length / items.length) * 100) : 0;
-        return `المسار الحرج فيه ${crit.length} بند من ${items.length} (${share}%).${share > 45 ? ' النسبة دي عالية — أي تعطيل في معظم البنود بيأخر التسليم، وده معناه جدول هش محتاج مرونة أكتر.' : ''}\nبالترتيب من الأول للآخر:\n${crit.slice(0, 10).map((it) => `- ${it.name}: ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join('\n')}${crit.length > 10 ? `\n…وفيه ${crit.length - 10} بند حرج كمان (القائمة الكاملة في صفحة الجدول — زر «المسار الحرج بس»).` : ''}\nأي يوم تأخير في البنود دي = يوم تأخير في التسليم.`;
+        return `المسار الحرج فيه ${arBand(crit.length)} من ${items.length} (${share}%).${share > 45 ? ' النسبة دي عالية — أي تعطيل في معظم البنود بيأخر التسليم، وده معناه جدول هش محتاج مرونة أكتر.' : ''}\nبالترتيب من الأول للآخر:\n${crit.slice(0, 10).map((it) => `- ${it.name}: ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join('\n')}${crit.length > 10 ? `\n…وفيه ${arBand(crit.length - 10)} حرج كمان (القائمة الكاملة في صفحة الجدول — زر «المسار الحرج بس»).` : ''}\nأي يوم تأخير في البنود دي = يوم تأخير في التسليم.`;
     }
 
     // التكلفة والميزانية
@@ -180,7 +181,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
             if (!priced.length) return 'لسه مفيش أسعار مدخلة للبنود — سعّر البنود من صفحة التكلفة الأول وبعدها اسألني عن أرخص بند.';
             const bot = [...priced].sort((a, b) => costOf(a) - costOf(b))[0];
             const unpriced = items.length - priced.length;
-            return `أرخص بند مسعّر: «${bot.name}» (${bot.code || 'بلا كود'}) — ${money(costOf(bot))} ج.م (${bot.qty} ${bot.unit} × ${money(bot.rate || 0)} ج.م).${unpriced ? `\nملحوظة: فيه ${unpriced} بند من غير سعر مسجل — مش داخلين في المقارنة.` : ''}`;
+            return `أرخص بند مسعّر: «${bot.name}» (${bot.code || 'بلا كود'}) — ${money(costOf(bot))} ج.م (${bot.qty} ${bot.unit} × ${money(bot.rate || 0)} ج.م).${unpriced ? `\nملحوظة: فيه ${arBand(unpriced)} من غير سعر مسجل — مش داخلين في المقارنة.` : ''}`;
         }
         if (has(/كميه/) && has(/اكبر|اكثر|اعلي/)) {
             const top = [...items].sort((a, b) => b.qty - a.qty)[0];
@@ -210,7 +211,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
         }).sort((a, b) => a.es - b.es);
         if (!active.length) return `مفيش بنود شغالة في ${MONTH_NAME[m]} — الجدول كله من ${fmtDay(project, 0)} لـ ${fmtDay(project, schedule.total - 1)}.`;
         const monthCost = active.reduce((sum, it) => sum + costOf(it), 0);
-        return `البنود اللي بتشتغل (كلها أو جزء منها) في ${MONTH_NAME[m]} — ${active.length} بند:\n${active.slice(0, 12).map((it) => `- ${it.name}: من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}${costOf(it) > 0 ? ` (${money(costOf(it))} ج.م)` : ''}`).join('\n')}${active.length > 12 ? `\n…وفيه ${active.length - 12} بند كمان (الجدول الكامل في صفحة الجدول).` : ''}${monthCost > 0 ? `\nمجموع قيمة البنود دي كاملة (مش جزء الشهر بس): ${money(monthCost)} ج.م.` : ''}`;
+        return `البنود اللي بتشتغل (كلها أو جزء منها) في ${MONTH_NAME[m]} — ${arBand(active.length)}:\n${active.slice(0, 12).map((it) => `- ${it.name}: من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}${costOf(it) > 0 ? ` (${money(costOf(it))} ج.م)` : ''}`).join('\n')}${active.length > 12 ? `\n…وفيه ${arBand(active.length - 12)} كمان (الجدول الكامل في صفحة الجدول).` : ''}${monthCost > 0 ? `\nمجموع قيمة البنود دي كاملة (مش جزء الشهر بس): ${money(monthCost)} ج.م.` : ''}`;
     }
 
     // ميعاد الانتهاء والمدة
@@ -359,7 +360,7 @@ function scanRisks(project: Project, schedule: ReturnType<typeof compute>, an: A
     let run = 0;
     let prevEf = -1e9;
     critSorted.forEach((it) => { if (it.es <= prevEf + 1) run += 1; else run = 1; prevEf = Math.max(prevEf, it.ef); longest = Math.max(longest, run); });
-    if (longest >= 10) risks.push({ level: 'mid', title: `سلسلة حرجة متصلة من ${longest} بند ورا بعض`, detail: 'أطول سلسلة بنود حرجة متعاقبة من غير فاصل سماحية — عطل واحد في أولها بينتقل لآخرها. فكّر تعمل مخزون زمني (بافر) قبل نهايتها.' });
+    if (longest >= 10) risks.push({ level: 'mid', title: `سلسلة حرجة متصلة من ${arBand(longest)} ورا بعض`, detail: 'أطول سلسلة بنود حرجة متعاقبة من غير فاصل سماحية — عطل واحد في أولها بينتقل لآخرها. فكّر تعمل مخزون زمني (بافر) قبل نهايتها.' });
 
     // 5) ضغط ميعاد التسليم
     if (project.deadline) {
@@ -376,7 +377,7 @@ function scanRisks(project: Project, schedule: ReturnType<typeof compute>, an: A
     }
 
     // 7) متابعة متأخرة
-    if (an.late > 0) risks.push({ level: 'high', title: `${an.late} بند متأخر عن مخططه عند تاريخ المتابعة`, detail: `المخطط كان ${an.plannedNow.toFixed(1)}% والفعلي ${an.actualNow.toFixed(1)}% (${an.statusDate}). التأخير المتراكم بيتحول لتأخير تسليم لو مس المسار الحرج — افتح مستشار التعافي.` });
+    if (an.late > 0) risks.push({ level: 'high', title: `التأخير عن الخطة عند تاريخ المتابعة: ${arBand(an.late)}`, detail: `المخطط كان ${an.plannedNow.toFixed(1)}% والفعلي ${an.actualNow.toFixed(1)}% (${an.statusDate}). التأخير المتراكم بيتحول لتأخير تسليم لو مس المسار الحرج — افتح مستشار التعافي.` });
 
     const rank = { high: 0, mid: 1, note: 2 };
     return risks.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -673,7 +674,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
         rows.forEach((row) => { counts[verdictOf(row, marks[row.item.id] || {})] += 1; });
         const lines = [
             `فحص جاهزية التنفيذ — ${name} — تاريخ المتابعة ${an.statusDate}`,
-            `${rows.length} بند يبدأ خلال 3 أسابيع: جاهز ${counts.ready} · جاهز جزئيًا ${counts.partial} · مش جاهز ${counts.blocked}`,
+            `البدايات خلال 3 أسابيع: ${arBand(rows.length)} — جاهز ${counts.ready} · جاهز جزئيًا ${counts.partial} · مش جاهز ${counts.blocked}`,
             '',
             ...rows.map((row, i) => {
                 const m = marks[row.item.id] || {};
@@ -811,7 +812,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
 
 export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, usageErrorCode, onRetryUsage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; usageErrorCode: string; onRetryUsage: () => void; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
-    const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${schedule.items.length} بند، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
+    const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${arBand(schedule.items.length)}، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
