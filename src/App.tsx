@@ -2035,6 +2035,7 @@ export function App() {
                 <h1>من المقايسة للجدول الزمني</h1>
                 <p className="lp-sub">ارفع المقايسة، وجدول بيطلعلك الجدول الزمني بالمسار الحرج والتكلفة ومتابعة التنفيذ. بالعربي، وعلى الموبايل زي الكمبيوتر.</p>
                 <div className="lp-cta"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button><button type="button" className="lp-ghost" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button></div>
+                <figure className="lp-shot lp-hero-shot"><div className="lp-frame"><i /><i /><i /></div><img src={lpGantt} alt="الجدول الزمني والمسار الحرج" decoding="async" /></figure>
             </section></>}
             {!landing && <aside className="boq-ob-side" aria-hidden="true">
             <div className="boq-ob-side-top"><span className="boq-logo-mark is-img"><img src={logoIcon} alt="" /></span><b>جدول</b></div>
@@ -2107,7 +2108,7 @@ export function App() {
             </>}
         </div>{landing && <>
             <section className="lp-proof" aria-label="من التطبيق">
-                {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className="lp-shot"><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
+                {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className={`lp-shot${src === lpGantt ? ' lp-shot-g' : ''}`}><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
             </section>
             <section className="lp-feats">
                 <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو Primavera. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
