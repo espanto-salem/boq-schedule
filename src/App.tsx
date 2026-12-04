@@ -1899,6 +1899,7 @@ export function App() {
     const [rulesOpen, setRulesOpen] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
+    const [ckHidden, setCkHidden] = useLocalState('boq.checklist.v1', false);
     const TAB_MAIN = ['items', 'cost', 'prod', 'schedule', 'progress'];
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
@@ -2767,6 +2768,20 @@ export function App() {
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
             <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / Primavera. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
+            {!ckHidden && (() => {
+                const ck: [string, boolean][] = [
+                    ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
+                    ['راجع العلاقات بين البنود', project.items.some((it) => (it.preds || []).some((x) => x.status !== 'proposed'))],
+                    ['شوف الجدول والمسار الحرج', stepIdx > 3 || page === 'progress' || page === 'schedule'],
+                    ['سجّل الإنجاز الفعلي في المتابعة', project.items.some((it) => it.progress != null)],
+                ];
+                if (ck.every((x) => x[1])) return null;
+                return <div className="boq-checklist" role="group" aria-label="خطوات البداية">
+                    <b>خطواتك الأولى</b>
+                    <ol>{ck.map(([t, ok]) => <li key={t} className={ok ? 'is-ok' : ''}><span aria-hidden="true">{ok ? '✓' : '○'}</span>{t}</li>)}</ol>
+                    <button type="button" className="boq-linkbtn" onClick={() => setCkHidden(true)}>إخفاء</button>
+                </div>;
+            })()}
             <div className="boq-tools">
                 <label className="boq-btn is-primary boq-upload">
                     ارفع ملف Excel (xlsx)

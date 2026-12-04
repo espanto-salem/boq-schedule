@@ -1879,3 +1879,8 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
   .boq-more button span { font-size: 15px; }
 }
 @media (max-width: 760px) { .boq-top-title h1 { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 22px; line-height: 1.35; } }
+.boq-checklist { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 14px; padding: 12px 16px; border: 1px solid var(--ds-hairline); border-radius: 14px; background: var(--ds-raised); }
+.boq-checklist ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; flex: 1 1 320px; }
+.boq-checklist li { display: flex; gap: 6px; align-items: center; color: var(--ds-ink-3); font-size: 14px; }
+.boq-checklist li.is-ok { color: #1f8a5b; }
+.boq-checklist li span { font-weight: 700; }
