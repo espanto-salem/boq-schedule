@@ -440,8 +440,11 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
     return { current: list.some((entry) => entry.id === value.current) ? value.current : list[0].id, list };
 }
 
-// سقف صفوف الجانت: فوق الرقم ده الرسم بيبطّأ الصفحة، فبنرسم أول 1000 ونقول للمستخدم
-const GANTT_MAX_ROWS = 1000;
+// سقف صفوف الجانت: فوق الرقم ده الرسم بيبطّأ الصفحة، فمبنرسمش تلقائيًا خالص — ملاحظة + زرار «ارسم الكل»
+const GANTT_MAX_ROWS = 600;
+// فوق العدد ده بنرسم الهيكل الأول وبعدين نحسب الجدول (الهيكل الأول): الصفحة والتبويبات تستجيب فورًا
+const BIG_DEFER = 600;
+const EMPTY_SCHEDULE = { items: [], total: 0, cycle: false, cycleIds: [], criticalIds: [] } as unknown as ReturnType<typeof compute>;
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
 const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.max(0, i), project.weekend));
@@ -1353,9 +1356,20 @@ export function App() {
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, current.name, current.cloudId, current.role, cBlocked]);
-    const baseline = useMemo(() => compute(project), [project]);
+    // مشروع كبير: الهيكل الأول — بنرسم الصفحة الأول وبعدين نحسب الجدول (الحساب تقيل فمينفعش يحصل قبل أول رسم)
+    const heavyProj = project.items.length > BIG_DEFER;
+    const [schedReady, setSchedReady] = useState(false);
+    useEffect(() => {
+        if (!heavyProj) { setSchedReady(true); return undefined; }
+        setSchedReady(false);
+        const t = window.setTimeout(() => setSchedReady(true), 60);
+        return () => window.clearTimeout(t);
+    }, [project, heavyProj]);
+    const baseline = useMemo(() => (heavyProj && !schedReady ? EMPTY_SCHEDULE : compute(project)), [project, heavyProj, schedReady]);
     // أثر تقويم الإجازات المصري على المدة والنهاية (قبل/بعد) — بيتحسب بمقارنة نفس المشروع بقايمتين من الإجازات
     const holImpact = useMemo(() => {
+        // بيتعرض في إعدادات المشروع بس — مش مستاهل نحسب جدولين زيادة مع كل تعديل من أي صفحة تانية
+        if (page !== 'settings') return null;
         if (!project.items.length) return null;
         const packOn = !!(project.holidayPack && project.holidayPack.on);
         const cur = effectiveHolidays(project);
@@ -1366,7 +1380,7 @@ export function App() {
         setHolidays(cur);
         from = a; to = b;
         return { packOn, from, to };
-    }, [project]);
+    }, [project, page]);
     const simulated = useMemo(() => {
         if (!project.whatIf) return null;
         const target = baseline.items.find((item) => item.id === project.whatIf?.id);
@@ -2780,6 +2794,10 @@ export function App() {
                 </span>
             </Callout>;
         })()}
+
+        {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '14px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0', fontWeight: 700 }}>
+            المشروع كبير ({arBand(project.items.length)} بند) — بنحسب الجدول الزمني دلوقتي. التطبيق شغال والتبويبات متاحة، والأرقام هتظهر أول ما الحساب يخلص.
+        </div>}
 
         {page === 'items' && !aiBusy && !schedule.cycle && (() => {
             const orph = orphanReport(project);
