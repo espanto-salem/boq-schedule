@@ -80,12 +80,23 @@ export interface SeqViolation { aId: string; aName: string; bId: string; bName: 
 /** افحص البنود ضد قواعد التسلسل: رابط معكوس (link) أو مرحلة مخالفة (order). */
 // الأسوار والمظلات: القواعد بتتطبق على عنوان البند بس (وصفها بيذكر ميدة وأساسات وحديد وهي مش عناصر إنشائية)
 const rn = (it: Item): string => ((it.name || '').length > 90 ? (it.name || '').slice(0, /أسوار|اسوار|مظل(ة|ات)/.test((it.name || '').slice(0, 40)) ? 40 : 90) : it.name);
+// اختبار onlyIf على نص المشروع كله (ctx) بيتكرر ملايين المرات في الحساب على المشاريع الكبيرة
+// (الـctx ممكن يوصل 10KB)، فبنحتفظ بآخر نتيجة لكل قاعدة ونفس النص بدل ما نعيد الـregex كل مرة.
+const onlyIfMemo = new Map<RegExp, { ctx: string; ok: boolean }>();
+const onlyIfOk = (re: RegExp, ctx: string): boolean => {
+    const hit = onlyIfMemo.get(re);
+    if (hit && hit.ctx === ctx) return hit.ok;
+    const ok = re.test(ctx);
+    onlyIfMemo.set(re, { ctx, ok });
+    return ok;
+};
+
 export function auditSequencing(items: Item[]): SeqViolation[] {
     const out: SeqViolation[] = [];
     const stageOf = (it: Item) => it.stage || 0;
     const ctx = items.map((it) => it.name).join(' ');
     for (const rule of PRECEDENCE_RULES) {
-        if (rule.onlyIf && !rule.onlyIf.test(ctx)) continue;
+        if (rule.onlyIf && !onlyIfOk(rule.onlyIf, ctx)) continue;
         const befores = items.filter((it) => rule.before.test(rn(it)) && !(rule.beforeNot && rule.beforeNot.test(rn(it))));
         const afters = items.filter((it) => rule.after.test(rn(it)) && !rule.before.test(rn(it)) && !(rule.afterNot && rule.afterNot.test(rn(it))));
         for (const b of befores) {
@@ -103,7 +114,7 @@ export function auditSequencing(items: Item[]): SeqViolation[] {
 /** هل رابط pred -> succ مخالف للمنطق الهندسي؟ (معكوس حسب القواعد، أو تأسيسات قبل عزل مكان غير مبلول) */
 export function illogicalLink(pred: Item, succ: Item, ctx?: string): boolean {
     for (const rule of PRECEDENCE_RULES) {
-        if (rule.onlyIf && !(ctx && rule.onlyIf.test(ctx))) continue;
+        if (rule.onlyIf && !(ctx && onlyIfOk(rule.onlyIf, ctx))) continue;
         const predIsAfter = rule.after.test(rn(pred)) && !(rule.afterNot && rule.afterNot.test(rn(pred))) && !rule.before.test(rn(pred));
         const succIsBefore = rule.before.test(rn(succ)) && !(rule.beforeNot && rule.beforeNot.test(rn(succ)));
         if (predIsAfter && succIsBefore) return true;

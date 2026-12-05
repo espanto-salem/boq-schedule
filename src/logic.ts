@@ -160,6 +160,25 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         });
         return preds.length === it.preds.length ? it : { ...it, preds };
     });
+    // خرايط بالمعرف بدل find/findIndex جوه الحلقات: ده كان O(n²) وبيعلّق المشاريع الكبيرة
+    // (1000 بند = 24 ثانية، 2000 بند = أكتر من دقيقة). المصفوفة items طولها ثابت، فالمؤشر بيفضل صح
+    // حتى بعد ما نستبدل عنصر بـ items[idx] = ...
+    const idxOf = new Map<string, number>();
+    items.forEach((x, i) => { if (!idxOf.has(x.id)) idxOf.set(x.id, i); });
+    const byId = (id: string): Item | undefined => { const i = idxOf.get(id); return i === undefined ? undefined : items[i]; };
+    // نفس reaches بالظبط بس من غير items.find لكل خطوة (كان O(n) جوه DFS)
+    const reachesFast = (from: string, target: string): boolean => {
+        const seen = new Set<string>(); const stack = [from];
+        while (stack.length) {
+            const id = stack.pop() as string;
+            if (id === target) return true;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const it2 = byId(id);
+            if (it2) it2.preds.forEach((p) => stack.push(p.id));
+        }
+        return false;
+    };
     // روابط معكوسة حسب قواعد التسلسل المعروفة (دهان قبل محارة، سقف قبل أعمدة...)
     const reversed = new Set(auditSequencing(items).filter((v) => v.kind === 'link').map((v) => `${v.bId}|${v.aId}`));
     if (reversed.size) {
@@ -171,11 +190,11 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // الردم على المواسير على طبقات: يبدأ مع بداية المواسير + يومين (SS+2) مش بعد كل المواسير
     for (const it of items.slice()) {
         if (!/^\s*(ردم|دفان)/.test(it.name)) continue;
-        const idx = items.findIndex((x) => x.id === it.id);
+        const idx = (idxOf.get(it.id) ?? -1);
         if (idx < 0) continue;
         let touched = false;
         const preds = items[idx].preds.map((p) => {
-            const s = items.find((x) => x.id === p.id);
+            const s = byId(p.id);
             if (s && /مواسير|أنابيب|كابلات|أسلاك|اسلاك/.test(s.name) && !/اختبار|ضغط|فحص/.test(s.name) && p.type === 'FS') { touched = true; return { ...p, type: 'SS' as LinkType, lag: Math.max(p.lag, 2) }; }
             return p;
         });
@@ -186,7 +205,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         if (!/(ردم|دفان)/.test(it.name)) continue;
         // استبعاد ردم الشبكات فقط: قرينة مواسير/خنادق/كابلات، أو صرف/مياه في عنوان البند — مش «بالمياه» جوه وصف الغمر والدمك
         if (/مواسير|أنابيب|انابيب|خنادق|كابلات/.test(it.name) || /صرف|مياه/.test(it.name.slice(0, 40))) continue;
-        const idx = items.findIndex((x) => x.id === it.id);
+        const idx = (idxOf.get(it.id) ?? -1);
         if (idx < 0) continue;
         const ins = items.find((x) => x.id !== it.id && /عازل|عزل|ميمبرين|بيتومين/.test(x.name) && strictStage(x.name) === 5);
         const found = items.find((x) => x.id !== it.id && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(x.name) && /خرسانة|صب/.test(x.name) && strictStage(x.name) === 4);
@@ -198,11 +217,11 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // عزل الأساسات: بعد خرسانة القواعد + المعالجة (3 أيام)
     for (const it of items.slice()) {
         if (!(/عزل|ميمبرين|بيتومين/.test(it.name) && strictStage(it.name) === 5)) continue;
-        const idx = items.findIndex((x) => x.id === it.id);
+        const idx = (idxOf.get(it.id) ?? -1);
         if (idx < 0) continue;
         let touched = false;
         const preds = items[idx].preds.map((p) => {
-            const s = items.find((x) => x.id === p.id);
+            const s = byId(p.id);
             if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) { touched = true; return { ...p, lag: 3 }; }
             return p;
         });
@@ -212,7 +231,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     for (let i = 0; i < items.length; i += 1) {
         const it = items[i];
         const keep = it.preds.filter((p) => {
-            const src = items.find((x) => x.id === p.id);
+            const src = byId(p.id);
             const bad = src && illogicalLink(src, it, ctx);
             if (bad) removed += 1;
             return !bad;
@@ -229,7 +248,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     });
     const addPred = (to: Item, from: Item) => {
         if (to.preds.some((p) => p.id === from.id) || from.id === to.id) return;
-        const target = items.find((x) => x.id === to.id) as Item;
+        const target = byId(to.id) as Item;
         if (reaches(items, from.id, to.id) || illogicalLink(from, to, ctx)) return; // دورة أو رابط مخالف للمنطق
         target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0, src: 'rules', reason: 'استكمال شبكة العلاقات: البند كان من غير سابق/لاحق كافي', conf: 'low', status: 'proposed' } as Pred]);
         added += 1;
@@ -238,7 +257,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // نسخ الكائنات قبل التعديل
     for (let i = 0; i < items.length; i++) items[i] = { ...items[i], preds: items[i].preds.slice() };
     byElem.forEach((g, e) => {
-        const idOf = (arr: Item[]) => arr.map((a) => items.find((x) => x.id === a.id) as Item);
+        const idOf = (arr: Item[]) => arr.map((a) => byId(a.id) as Item);
         idOf(g.concrete).forEach((c) => idOf(g.rebar).forEach((r) => addPred(c, r)));
         void e;
     });
@@ -247,19 +266,34 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     const chain = [['found', 'cols'], ['cols', 'slab']];
     chain.forEach(([a, b]) => {
         const as = first(a, 'concrete'); const bs = first(b, 'rebar').concat(first(b, 'concrete'));
-        as.forEach((x) => bs.forEach((y) => addPred(items.find((z) => z.id === y.id) as Item, items.find((z) => z.id === x.id) as Item)));
+        as.forEach((x) => bs.forEach((y) => addPred(byId(y.id) as Item, byId(x.id) as Item)));
     });
     // بند من غير سابق وهو مش أول التسلسل: اربطه بأقرب مرحلة أسبق
+    const byStage = new Map<number, Item[]>();
+    items.forEach((o) => {
+        const s2 = st.get(o.id);
+        if (s2 == null) return;
+        const arr = byStage.get(s2);
+        if (arr) arr.push(o); else byStage.set(s2, [o]);
+    });
+    const stagesDescAll = Array.from(byStage.keys()).sort((a, b) => b - a);
     items.forEach((it, i) => {
         if (only && !only.has(it.id)) return;
         const mine = st.get(it.id);
         if (mine == null || mine <= 1 || items[i].preds.length) return;
-        const lower = items.filter((o) => o.id !== it.id && st.get(o.id) != null && (st.get(o.id) as number) < mine);
-        if (!lower.length) return;
+        const stagesDesc = stagesDescAll.filter((s2) => s2 < mine);
+        if (!stagesDesc.length) return;
         // انزل مرحلة مرحلة لحد ما تلاقي سوابق منطقية (ممكن أقرب مرحلة كلها روابطها ممنوعة زي المصاعد قبل الفرش)
-        const stagesDesc = Array.from(new Set(lower.map((o) => st.get(o.id) as number))).sort((a, b) => b - a);
         for (const cand of stagesDesc) {
-            const ok = lower.filter((o) => st.get(o.id) === cand && !reaches(items, o.id, it.id) && !illogicalLink(o, it, ctx)).slice(0, 3);
+            // بنقف عند أول 3 بدل ما نفلتر المرحلة كلها — نفس النتيجة (نفس الشرط ونفس الترتيب) بس أسرع بكتير
+            const ok: Item[] = [];
+            for (const o of byStage.get(cand) || []) {
+                if (o.id === it.id) continue;
+                if (reachesFast(o.id, it.id)) continue;
+                if (illogicalLink(o, it, ctx)) continue;
+                ok.push(o);
+                if (ok.length >= 3) break;
+            }
             if (ok.length) {
                 ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0, src: 'rules', reason: 'البند كان من غير سابق صالح، اتربط بأقرب مرحلة سابقة منطقية', conf: 'low', status: 'proposed' } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
                 break;
@@ -271,8 +305,8 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     if (rebars.length) {
         for (const it of items.slice()) {
             if (kindOf(it.name) !== 'concrete') continue;
-            const current = items.find((x) => x.id === it.id) as Item;
-            if (current.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && kindOf(s.name) === 'rebar'; })) continue;
+            const current = byId(it.id) as Item;
+            if (current.preds.some((p) => { const s = byId(p.id); return s && kindOf(s.name) === 'rebar'; })) continue;
             const st = strictStage(it.name) ?? it.stage ?? 99;
             const el = elementOf(it.name);
             // لازم حديد لنفس العنصر الإنشائي: أي بند حديد عام (زي حديد مظلات) ما يأخرش صبّة مش تبعه
@@ -284,27 +318,27 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // الخزانات والسخانات: مش بعد الدهانات ولا الشبابيك ولا الأبواب؛ السخانات بعد البلاط؛ خزان السطح بعد عزل السقف
     for (const it of items.slice()) {
         if (!/خزان|سخان/.test(it.name)) continue;
-        const cur2 = items.find((x) => x.id === it.id) as Item;
+        const cur2 = byId(it.id) as Item;
         const keep = cur2.preds.filter((p) => {
-            const src = items.find((x) => x.id === p.id);
+            const src = byId(p.id);
             const bad = src && /دهان|معجون|ألومنيوم|الومنيوم|نجارة|أبواب|ابواب/.test(src.name);
             if (bad) removed += 1;
             return !bad;
         });
         if (keep.length !== cur2.preds.length) {
-            const idx = items.findIndex((x) => x.id === it.id);
+            const idx = (idxOf.get(it.id) ?? -1);
             if (idx >= 0) items[idx] = { ...items[idx], preds: keep };
         }
-        const after = items.find((x) => x.id === it.id) as Item;
-        if (/سخان/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /بلاط|سيراميك|أرضيات|تمديد|مواسير/.test(s.name); })) {
+        const after = byId(it.id) as Item;
+        if (/سخان/.test(it.name) && !after.preds.some((p) => { const s = byId(p.id); return s && /بلاط|سيراميك|أرضيات|تمديد|مواسير/.test(s.name); })) {
             const tile = items.filter((x) => /بلاط|سيراميك|أرضيات/.test(x.name));
             if (tile[0]) addPred(after, tile[0]);
         }
-        if (!after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /تمديد|مواسير/.test(s.name) && /صحي|صرف|تغذية|سباكة/.test(s.name); })) {
+        if (!after.preds.some((p) => { const s = byId(p.id); return s && /تمديد|مواسير/.test(s.name) && /صحي|صرف|تغذية|سباكة/.test(s.name); })) {
             const rough = items.filter((x) => /تمديد|مواسير/.test(x.name) && /صحي|صرف|تغذية|سباكة/.test(x.name) && !/خارجي|حريق/.test(x.name));
             rough.slice(0, 2).forEach((x) => addPred(after, x));
         }
-        if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /عزل/.test(s.name) && /سطح|سقف|أسطح/.test(s.name); })) {
+        if (/علوي|سطح|سقف|أعلى/.test(it.name) && !after.preds.some((p) => { const s = byId(p.id); return s && /عزل/.test(s.name) && /سطح|سقف|أسطح/.test(s.name); })) {
             const proof = items.filter((x) => /عزل/.test(x.name) && /سطح|سقف|أسطح/.test(x.name));
             if (proof[0]) addPred(after, proof[0]);
         }
@@ -337,8 +371,8 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // الأرضية الخرسانية: بعد تجهيز التربة (حفر/ردم/دك) مش على الحديد بس
     for (const it of items.slice()) {
         if (!/أرضية خرسانية|خرسانة أرضية|صبة أرضية|أرضية صناعية/.test(it.name)) continue;
-        const cur3 = items.find((x) => x.id === it.id) as Item;
-        if (cur3.preds.some((p) => { const s = items.find((x) => x.id === p.id); return s && /حفر|ردم|تسوية|دك|قواعد|لبشة/.test(s.name); })) continue;
+        const cur3 = byId(it.id) as Item;
+        if (cur3.preds.some((p) => { const s = byId(p.id); return s && /حفر|ردم|تسوية|دك|قواعد|لبشة/.test(s.name); })) continue;
         const soil = items.filter((x) => /حفر|ردم|تسوية|دك/.test(x.name));
         if (soil[0]) addPred(cur3, soil[0]);
     }

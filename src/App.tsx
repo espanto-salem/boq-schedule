@@ -832,6 +832,10 @@ export function App() {
         if (!p || !p.items.length) return;
         if (autoAuditRef.current === current.id) return;
         autoAuditRef.current = current.id;
+        // المشاريع الكبيرة: مراجعة العلاقات التلقائية بتتأجل. enforceLogic على 2000 بند بياخد عشرات الثواني
+        // وعلى المشروع المحفوظ أصلاً هي بتقترح بس ومش بتغيّر حاجة، فمفيش داعي ندفع التمن ده عند الفتح.
+        // المستخدم يشغّلها بنفسه من تبويب البنود («اربطهم تلقائي بالقواعد الهندسية»).
+        if (p.items.length > BIG_DEFER) { setLinkAudit(null); return; }
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
