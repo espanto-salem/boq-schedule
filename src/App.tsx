@@ -3886,7 +3886,7 @@ export function App() {
             {moreOpen && <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}</div>}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
-        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note) => { setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
+        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
             const dup = pendingImport.lines.filter((l) => { const f = l.split('\t'); return names.has(`${f[0]}|${Number(f[1])}`); }).length;

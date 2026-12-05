@@ -218,7 +218,7 @@ function headCls(cell: string): Cls | '' {
 // أسماء الأعمدة «بالحرف» (مش «فيها كلمة شبه»): سطر العناوين لازم خلاياه تكون أسماء أعمدة معروفة بالظبط
 const HEAD_EXACT: Record<Cls, string[]> = {
     code: ['كود', 'الكود', 'كود البند', 'رقم', 'الرقم', 'رقم البند', 'مسلسل', 'مسلسله', 'م', 'م.', 'م/', 'no', 'no.', '#', 'code', 'item no', 'item no.', 'item code', 's/n', 'ser', 'ser.', 'sr', 'sr.', 'sl', 'sl.', 'ر.م'],
-    name: ['البند', 'بند', 'البنود', 'بنود', 'الوصف', 'وصف', 'البيان', 'بيان', 'الاعمال', 'اعمال', 'التفاصيل', 'تفاصيل', 'المواصفات', 'مواصفات', 'item', 'description', 'desc', 'particulars', 'work'],
+    name: ['البند', 'بند', 'البنود', 'بنود', 'الوصف', 'وصف', 'البيان', 'بيان', 'الاعمال', 'اعمال', 'بيان الاعمال', 'بيان أعمال', 'بيان اعمال', 'بيان العمل', 'وصف الاعمال', 'وصف أعمال', 'وصف البنود', 'وصف العمل', 'بيانات الاعمال', 'التفاصيل', 'تفاصيل', 'المواصفات', 'مواصفات', 'item', 'description', 'desc', 'particulars', 'work'],
     qty: ['الكميه', 'كميه', 'الكميات', 'كميات', 'العدد', 'عدد', 'qty', 'quantity', 'quantities'],
     unit: ['الوحده', 'وحده', 'الوحدات', 'وحدات', 'unit', 'units', 'uom', 'u.m', 'u/m'],
     rate: ['السعر', 'سعر', 'سعر الوحده', 'الاسعار', 'اسعار', 'unit price', 'price', 'rate', 'unit rate', 'التكلفه للوحده', 'تكلفه الوحده', 'unit cost', 'قيمه الوحده'],
@@ -388,8 +388,10 @@ const DIVISION_RULES: [RegExp, string][] = [
 /** اسم القسم من اسم الشيت: بشيل التشكيل والتطويل والمسافات الزيادة وبطابّق على تقسيمات المقايسة المعروفة */
 export function divisionOf(sheetName: string): string {
     const s = String(sheetName || '').replace(/[\u0640\u200b-\u200f]/g, '').replace(/\s+/g, ' ').trim();
-    if (!s) return 'بلا قسم';
+    if (!s) return '';
     for (const [re, label] of DIVISION_RULES) if (re.test(s)) return label;
+    // X-3: اسم شيت عام (Sheet1 / شيت 2 / ورقة 3 / Table1) مش قسم — ما نوسمش بيه كل بند
+    if (/^(sheet|شيت|ورقه|ورقة|table|data|data ?sheet|قائمة|جدول)\s*[\d\-]*$/i.test(s)) return '';
     return s.replace(/^(ال)?(أعمال|اعمال)\s*/, '').trim() || s;
 }
 
@@ -437,7 +439,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
                 else if (ctx && ctx !== name) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) zeroCode = `${ctxCodeOf}-${subN}`; }
                 const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
                 const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
-                lines.push([short(zeroName, 4000), '0', zeroUnit, `#rate=${rateOnly}`, ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), `#sec=${zeroTag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
+                lines.push([short(zeroName, 4000), '0', zeroUnit, `#rate=${rateOnly}`, ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
                 continue;
             }
@@ -465,7 +467,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         // الكيلو جرام بنحوّله لطن (الكمية ÷1000 والسعر ×1000) عشان الإجمالي ميتغيرش
         const outQty = isKg ? Math.round((qty / 1000) * 1e6) / 1e6 : qty;
         if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
-        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), `#sec=${tag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
+        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), ...(division ? [`#sec=${tag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
     }
     const divMap = new Map<string, { name: string; count: number; total: number }>();

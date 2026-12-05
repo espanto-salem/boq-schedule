@@ -12,7 +12,7 @@ const FIELDS: { key: keyof ColMap; label: string; need?: boolean }[] = [
 ];
 const letter = (n: number) => { let s = ''; let x = n + 1; while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); } return s; };
 
-export function ImportMapDialog({ sheets, onImport, onClose, guessed }: { guessed?: boolean; sheets: SheetData[]; onImport: (lines: string[], note: string) => void; onClose: () => void }) {
+export function ImportMapDialog({ sheets, onImport, onClose, guessed }: { guessed?: boolean; sheets: SheetData[]; onImport: (lines: string[], note: string, skipped?: { row: number; why: string; text: string; sheet: string }[]) => void; onClose: () => void }) {
     // أول شيت فيه خطة وبنود، وإلا أول شيت فيه صفوف كتير
     const firstGood = useMemo(() => {
         const at = sheets.findIndex((s) => { const p = detectPlan(s.rows); return p && extractItems(s, p).count > 0; });
@@ -65,7 +65,7 @@ export function ImportMapDialog({ sheets, onImport, onClose, guessed }: { guesse
                 <p className="boq-map-sum">{res ? (res.count ? `هيتستورد ${res.count} بند` : 'مفيش بنود بكميات بالأعمدة دي. جرب أعمدة تانية.') : 'اختار عمود البند وعمود الكمية.'}</p>
                 {res && res.lines.slice(0, 4).map((l, i) => { const f = l.split('\t'); return <div key={i} className="boq-map-pv"><b>{f[1]} {f[2] || ''}</b> {f[0].slice(0, 60)}</div>; })}
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={!res || !res.count} onClick={() => res && onImport(res.lines, `من الشيت «${sheet.name}». `)}>استورد البنود</button>
+                    <button type="button" className="boq-btn is-primary" disabled={!res || !res.count} onClick={() => res && onImport(res.lines, `من الشيت «${sheet.name}». `, (res.skipped || []).map((row) => ({ ...row, sheet: sheet.name })))}>استورد البنود</button>
                     <button type="button" className="boq-btn is-quiet" onClick={onClose}>إلغاء</button>
                 </div>
             </div>
