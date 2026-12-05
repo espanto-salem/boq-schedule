@@ -42,6 +42,25 @@ try {
 const hasPendingEdits = () => {
     try { return Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now(); } catch (e) { void e; return false; }
 };
+// أي كتابة في خانة قابلة للتحرير بتحط علم «فيه حاجة لسه ما اتسجلتش» — النص المكتوب بيمنع الريلود التلقائي
+const markEditing = () => {
+    try {
+        (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000;
+        window.dispatchEvent(new CustomEvent('boq:editing'));
+    } catch (e) { void e; }
+};
+const isEditable = (t: EventTarget | null) => {
+    const el = t as HTMLElement | null;
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
+};
+try {
+    document.addEventListener('input', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+    document.addEventListener('keydown', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+    document.addEventListener('change', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+    document.addEventListener('compositionupdate', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+} catch (e) { void e; }
 const checkVersion = () => {
     fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => {
         if (!j || !j.v) return;

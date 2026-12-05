@@ -779,10 +779,15 @@ export function App() {
     // علامة «فيه تعديل لسه» لفحص النسخة الجديدة: الريلود التلقائي ممنوع وهو شغال
     useEffect(() => {
         try { (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000; } catch (e) { void e; }
-        setEditPending(true);
-        const t = setTimeout(() => setEditPending(false), 4000);
-        return () => clearTimeout(t);
     }, [project, lib]);
+    // «فيه حاجة لسه ما اتسجلتش» على مستوى الصفحة كلها: أي كتابة في خانة أو تعديل بتحط العلم، والبانر بيتابع العلم نفسه
+    useEffect(() => {
+        const read = () => setEditPending(Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now());
+        read();
+        const id = window.setInterval(read, 1000);
+        window.addEventListener('boq:editing', read);
+        return () => { window.clearInterval(id); window.removeEventListener('boq:editing', read); };
+    }, []);
     setHolidays(effectiveHolidays(project));
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
