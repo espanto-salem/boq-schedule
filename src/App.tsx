@@ -606,6 +606,8 @@ export function App() {
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
     // الموبايل: البنود بتتعرض على دفعات، ومقاس الشاشة بيحدد حجم الدفعة
     const [itemsShown, setItemsShown] = useState(40);
+    // جدول البنود التفصيلي: كنا بنفرش كل البنود مرة واحدة (4000 بند = 56 ألف عنصر في الدوم)
+    const [dtShown, setDtShown] = useState(200);
     const [trackShown, setTrackShown] = useState(25);
     const [prodShown, setProdShown] = useState(40);
     const [winW, setWinW] = useState<number>(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
@@ -2262,7 +2264,7 @@ export function App() {
     const itemsFiltered = sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); });
     const itemsPageList = itemsFiltered.slice(0, itemsShown);
     const prodPageList = schedule.items.slice(0, prodShown);
-    useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
+    useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); setDtShown(200); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
     const steps: { id: string; label: string; n: number }[] = nav
@@ -3319,7 +3321,7 @@ export function App() {
                 <div className="boq-tr boq-th">
                     <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).slice(0, dtShown).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
@@ -3330,6 +3332,9 @@ export function App() {
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
+                {(() => { const q = schedQ.trim(); const total = schedule.items.filter(divMatch).filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return total > dtShown ? <div className="boq-tr" style={{ padding: '10px 4px' }}>
+                    <button type="button" className="boq-btn" onClick={() => setDtShown((n) => n + 200)}>عرض المزيد ({arBand(total - dtShown)} فاضل)</button>
+                </div> : null; })()}
             </div>
             </div>
             {(() => { const q = schedQ.trim(); const pool = schedule.items.filter(divMatch); const n = pool.filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
