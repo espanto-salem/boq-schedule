@@ -1134,7 +1134,13 @@ export function App() {
         commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest });
     };
     // كنس لمرة واحدة عند التحميل: سجلات نسخ لمشاريع مش موجودة في المكتبة خلاص
-    useEffect(() => { try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } }, []);
+    useEffect(() => {
+        // M-1: الكنس ده مش مستعجل — بنأجّله لبعد أول رسم عشان الفتح ما يتعلّقش
+        const run = () => { try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } };
+        const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+        const t = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 2500 }) : window.setTimeout(run, 800);
+        return () => { window.clearTimeout(t as number); };
+    }, []);
     const deleteProject = () => {
         setConfirmDelete(false);
         setOpenId(null);
@@ -1226,7 +1232,10 @@ export function App() {
     // استقبال تعديلات من أجهزة/أشخاص تانيين
     useEffect(() => {
         if (!cm || !cUser) return undefined;
-        const offs = libRef.current.list.filter((e) => e.cloudId).map((e) => cm.watchRemote(e.cloudId as string, (r) => {
+        // M-1: الاشتراك في كل مشاريع السحابة بيبدأ بعد أول رسم، مش وهو بيفتح
+        let offs: (() => void)[] = [];
+        let cancelled = false;
+        const subscribe = () => { if (cancelled) return; offs = libRef.current.list.filter((e) => e.cloudId).map((e) => cm.watchRemote(e.cloudId as string, (r) => {
             if (!r) return;
             if (e.cloudId === libRef.current.list.find((x) => x.id === libRef.current.current)?.cloudId) setCRemote(r);
             if (r.by === cm.clientId || r.updatedAt <= (revRef.current[e.cloudId as string] || 0)) return;
@@ -1239,8 +1248,10 @@ export function App() {
                 commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
                 setSyncNote('وصل تحديث جديد من السحابة ✓');
             } catch (er) { void er; }
-        }, () => setSyncNote('مقدرتش أقرا من السحابة (صلاحية أو إنترنت).')));
-        return () => offs.forEach((f) => f());
+        }, () => setSyncNote('مقدرتش أقرا من السحابة (صلاحية أو إنترنت).'))); };
+        const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+        const h = w.requestIdleCallback ? w.requestIdleCallback(subscribe, { timeout: 3000 }) : window.setTimeout(subscribe, 700);
+        return () => { cancelled = true; window.clearTimeout(h as number); offs.forEach((f) => f()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
     const openShared = async (cid: string) => {
