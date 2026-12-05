@@ -603,6 +603,8 @@ export function App() {
     const [cm, setCm] = useState<typeof import('./cloud') | null>(null);
     const [cUser, setCUser] = useState<User | null | undefined>(undefined);
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
+    // زرار «حدّث الفهرس»: بيعيد قراءة فهرس حسابك من السحابة بدل ما تفضل شايف قايمة ناقصة
+    const [cRefTick, setCRefTick] = useState(0);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
@@ -1040,6 +1042,7 @@ export function App() {
             if (!ok) { setCMsg(`اتعملت نسخة «${copyName}» على جهازك، بس الحفظ في حسابك ما اتأكدش من السيرفر — جرّب «حفظ في السحابة» تاني.`); return; }
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === nid ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCRows((rows) => (rows.some((r) => r.id === cid) ? rows : rows.concat([{ id: cid, name: copyName, role: 'owner' as Role }])));
             setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
         }).catch((e) => cErr(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
     };
@@ -1090,6 +1093,7 @@ export function App() {
             if (!ack) throw new Error('unconfirmed');
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCRows((rows) => (rows.some((r) => r.id === cid) ? rows : rows.concat([{ id: cid, name: entry.name, role: 'owner' as Role }])));
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
             setCSideMsg({ tone: 'ok', text: `«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.` });
         } catch (e) { const raw = String((e as Error).message || e); const t = raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
@@ -1155,7 +1159,7 @@ export function App() {
     useEffect(() => {
         if (!cm || !cUser) { setCRows([]); return undefined; }
         return cm.watchLists(cUser, setCRows);
-    }, [cm, cUser]);
+    }, [cm, cUser, cRefTick]);
     // مكتبة الإنتاجية في السحابة
     const libSynced = useRef(false);
     useEffect(() => {
@@ -1302,18 +1306,25 @@ export function App() {
         }
         setCBusy(false);
     };
-    const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => (
-        <div key={r.id} className="boq-sharerow boq-crow">
-            <span className="boq-crow-main">
-                <b>{r.name || 'مشروع بدون اسم'}</b>
-                {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في فهرسك</em>}
-                <em className="boq-crow-id" dir="ltr">{r.id}</em>
-            </span>
-            <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
-            <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
-            {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
-        </div>
-    );
+    const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => {
+        // الصف ده بيتعرض دايمًا من الفهرس نفسه (بالاسم والمعرّف) — حتى لو المشروع مفتوح على الجهاز،
+        // عشان محدش يشوف المكتبة ناقصة صف لمجرد إنه اتفتح أو اتعمل منه نسخة
+        const local = lib.list.find((x) => x.cloudId === r.id);
+        return (
+            <div key={r.id} className="boq-sharerow boq-crow">
+                <span className="boq-crow-main">
+                    <b>{r.name || 'مشروع بدون اسم'}</b>
+                    {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في فهرسك</em>}
+                    <em className="boq-crow-id" dir="ltr">{r.id}</em>
+                    {local ? <em>مفتوح على الجهاز ده</em> : null}
+                </span>
+                <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
+                <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>{cOpenRow === r.id ? 'بيجيب…' : local ? 'افتح' : 'نزّل على الجهاز'}</button>
+                {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
+                {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
+            </div>
+        );
+    };
     useEffect(() => {
         const m = /^#\/p\/([\w-]+)/.exec(window.location.hash);
         if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${humanCode(String((e as Error).message || e))}`));
@@ -1348,6 +1359,7 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            setCRows((rows) => (rows.some((r) => r.id === cid) ? rows : rows.concat([{ id: cid, name: current.name, role: 'owner' as Role }])));
             setCMsg('المشروع اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.');
         } catch (e) { const raw = String((e as Error).message || e); cErr(raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
@@ -2416,9 +2428,9 @@ export function App() {
                     <div className="boq-sub">مشاريعك على الجهاز</div>
                     {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setChosenFlag(true); setPage('items'); window.scrollTo({ top: 0 }); }}>افتح</button></div>)}
                 </>}
-                {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
-                    <div className="boq-sub">مشاريعك في السحابة</div>
-                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
+                {cUser && cRows.length > 0 && <>
+                    <div className="boq-sub">مشاريعك في السحابة ({cRows.length})</div>
+                    {cRows.map(cloudRow)}
                 </>}
                 {cUser && <p className="boq-caption">داخل بحساب <span dir="ltr">{cUser.email}</span></p>}
             </>}
@@ -2524,9 +2536,10 @@ export function App() {
                             {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
-                                {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                                {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
+                                    {entry.cloudId ? <em className="boq-crow-id" dir="ltr">{entry.cloudId}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
@@ -2536,12 +2549,15 @@ export function App() {
                                     </div>
                                 </div>)}
                             </div>
-                            {cUser && cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
-                                <div className="boq-sub">مشاريع في السحابة لسه متفتحتش على الجهاز ده</div>
-                                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
-                            </>}
+                            {cUser ? <>
+                                <div className="boq-sub">مشاريع في حسابك — كل اللي في الفهرس ({cRows.length})</div>
+                                {cRows.length === 0
+                                    ? <p className="boq-note">لسه مجبتش فهرس حسابك من السحابة. مشاريعك في السحابة مش بتتمسح — اضغط «حدّث الفهرس» تحت وتاني.</p>
+                                    : cRows.map(cloudRow)}
+                            </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
+                                {cUser ? <button type="button" className="boq-btn" onClick={() => setCRefTick((t) => t + 1)}>حدّث الفهرس</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
                         </div>
@@ -3567,9 +3583,9 @@ export function App() {
                         {current.role === 'owner' && <button type="button" className="boq-btn is-quiet" onClick={() => void unlinkCloud(true)}>امسحه من السحابة</button>}
                     </div>
                 </>}
-                {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).length > 0 && <>
-                    <div className="boq-sub">مشاريعك ومشاريع اتشاركت معاك</div>
-                    {cRows.filter((r) => !lib.list.some((x) => x.cloudId === r.id)).map(cloudRow)}
+                {cRows.length > 0 && <>
+                    <div className="boq-sub">مشاريعك ومشاريع اتشاركت معاك ({cRows.length})</div>
+                    {cRows.map(cloudRow)}
                 </>}
             </>}
             {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}

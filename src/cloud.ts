@@ -187,7 +187,9 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
     const restMine = async () => {
         try {
             const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string; role: Role }>;
-            mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role }));
+            const next = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role }));
+            // مش بنستبدل قايمة الـ SDK بقايمة أقصر: قراءة REST ناقصة متخليش صف يختفي من المكتبة
+            if (!mine || next.length >= mine.length) mine = next;
             push();
         } catch (e) { void e; }
     };
@@ -202,8 +204,8 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
     const r1 = ref(db, `boq/users/${u.uid}/index`);
     const off1 = onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role })); push(); }, (e) => { console.warn('boq-idx', e.message); void restMine(); void restShared(); });
     const timers: ReturnType<typeof setTimeout>[] = [];
-    timers.push(setTimeout(() => { if (mine === null) void restMine(); }, 2500));
-    timers.push(setTimeout(() => { if (mine === null) { void restMine(); void restShared(); } }, 9000));
+    timers.push(setTimeout(() => { void restMine(); }, 2500));
+    timers.push(setTimeout(() => { void restMine(); void restShared(); }, 9000));
     const offs = [() => off1()];
     if (u.email && u.emailVerified) {
         const r2 = ref(db, `boq/shared/${ekey(u.email)}`);
