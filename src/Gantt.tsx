@@ -570,7 +570,11 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const axis = (
         <div className="boq-axiswrap">
             {showMonths && !monthMode ? <div className="boq-months">
-                {monthSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
+                {monthSegs.map((m) => {
+                    const px = trackPx * (pct(m.to - m.from, span) / 100);
+                    const shortLabel = px >= 78 ? m.label : px >= 46 ? m.label.replace(/\s*\d{4}$/, '') : m.label.split(' ')[0].slice(0, 4);
+                    return <span key={m.label + m.from} className="boq-month" title={m.label} style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{shortLabel}</span>;
+                })}
             </div> : null}
             {showMonths && monthMode ? <div className="boq-months">
                 {yearSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
@@ -708,7 +712,7 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname">{shortName(row.item.name, row.item.unit)}</span>
+                                <span className="boq-gname">{shortName(row.item.name, '', false)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

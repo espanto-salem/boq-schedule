@@ -890,7 +890,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .boq-axiswrap { position: relative; width: 100%; }
 .boq-months { position: relative; height: 24px; border-bottom: 1px solid #cfd6e6; background: #eef1f8; }
 .boq-month { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-inline-start: 1px solid #cfd6e6; font-size: 12px; font-weight: 700; color: var(--ds-ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; }
-.boq-gdates { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ds-ink-2); white-space: nowrap; padding: 0 6px; pointer-events: none; direction: ltr; }
+.boq-gdates { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ds-ink-2); white-space: nowrap; padding: 0 6px; pointer-events: none; direction: ltr; opacity: 0; transition: opacity .12s ease; }
+.boq-gtrack:hover .boq-gdates { opacity: 1; }
+.boq-gunit { font-size: 11px; color: var(--ds-ink-3); margin-inline-start: 4px; flex: 0 0 auto; }
 .boq-gtrack { position: relative; }
 
 .boq-ruler { height: 22px; border-bottom: 1px solid #cfd6e6; background: var(--ds-bg1); }
