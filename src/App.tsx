@@ -724,7 +724,8 @@ export function App() {
     };
 
     const [screenPrint, setScreenPrint] = useState(false);
-    const [screenPdf, setScreenPdf] = useState(true);
+    // PDF النصي هو الافتراضي: «تنزيل PDF» بينزّل ملف حقيقي. وضع «زي الشاشة» بقى اختيار صريح.
+    const [screenPdf, setScreenPdf] = useState(false);
     const [pdfCover, setPdfCover] = useState(false);
     const [rulesAsk, setRulesAsk] = useState(false);
     const [newVer, setNewVer] = useState('');
@@ -2422,7 +2423,7 @@ export function App() {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
             const result = kind === 'xlsx'
                 ? await exportXlsx(exportCtx, picked, progress)
-                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress, pdfCover));
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress, pdfCover, previewOnly));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);

@@ -462,11 +462,18 @@ export function PrintPages({ c, sections }: { c: Ctx; sections: SectionId[] }) {
     </div>;
 }
 
-export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: string) => void, withCover = false): Promise<{ filename: string; bytes: number; pages: number }> {
+export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: string) => void, withCover = false, previewOnly = false): Promise<{ filename: string; bytes: number; pages: number }> {
     if (!sections.length) throw new Error('no sections');
     const { exportPdfText } = await dynImport(() => import('./pdftext'));
     const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c), withCover);
     const filename = `${safeName(c.name)} - جدول CPM.pdf`;
+    if (previewOnly) {
+        // معاينة في تاب جديد: نفس الملف بالظبط، من غير ما يتنزّل. لو المتصفح منع التاب بننزّله.
+        const url = URL.createObjectURL(blob);
+        const win = window.open(url, '_blank');
+        if (!win) save(blob, filename);
+        return { filename, bytes: blob.size, pages };
+    }
     save(blob, filename);
     return { filename, bytes: blob.size, pages };
 }
