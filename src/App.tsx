@@ -36,7 +36,7 @@ import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate
 import { Gantt } from './Gantt';
 import { KbPanel } from './KbPanel';
 import { ReviewPanel } from './Review';
-import { aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
+import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
@@ -620,6 +620,8 @@ export function App() {
     const cErr = (text: string) => setCMsg(text, true);
     const [cBusy, setCBusy] = useState(false);
     const [cSavingId, setCSavingId] = useState<string | null>(null);
+    // المشروع اللي آخر كتابة ليه اتأكدت من السيرفر (مش من الكاش المحلي)
+    const [ackId, setAckId] = useState<string>('');
     const [cBlocked, setCBlocked] = useState(false);
     const cloudOn = cUser !== null && !cBlocked;
     const [cPremium, setCPremium] = useState(false);
@@ -1006,8 +1008,10 @@ export function App() {
         const cid = uid() + uid();
         const data = JSON.stringify(copyProject);
         setCBusy(true); setCSavingId(nid);
-        void m.createRemote(cid, cUser, copyName, data).then((ts) => {
-            revRef.current[cid] = ts; lastSent.current[cid] = data;
+        void m.createRemote(cid, cUser, copyName, data).then(async (ts) => {
+            const ok = await m.confirmRemote(cid, data);
+            if (!ok) { setCMsg(`اتعملت نسخة «${copyName}» على جهازك، بس الحفظ في حسابك ما اتأكدش من السيرفر — جرّب «حفظ في السحابة» تاني.`); return; }
+            revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === nid ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`اتعملت نسخة «${copyName}» واتحفظت في حسابك.`);
         }).catch((e) => cErr(`اتعملت نسخة على جهازك، بس مقدرتش أحفظها في حسابك: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
@@ -1020,8 +1024,11 @@ export function App() {
         if (!cid) { void enableCloudFor(current.id); return; }
         const data = JSON.stringify(project);
         setCBusy(true); setCSavingId(current.id);
-        void m.pushRemote(cid, current.name, data).then((ts) => {
-            revRef.current[cid] = ts; lastSent.current[cid] = data;
+        setAckId('');
+        void m.pushRemote(cid, current.name, data).then(async (ts) => {
+            const ok = await m.confirmRemote(cid, data);
+            if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب تاني.'); setToast('الحفظ ما اتأكدش من السيرفر. الشغل محفوظ على جهازك — دوس «حفظ» تاني.'); return; }
+            revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             setSyncNote('اتحفظ في السحابة ✓');
             setToast('اتحفظت آخر نسخة في حسابك ✓');
         }).catch((e) => setToast(`مقدرتش أحفظ في السحابة: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
@@ -1051,11 +1058,13 @@ export function App() {
             const stopTick = cloudSaveProgress(entry.project.items.length, data.length, saySave);
             let ts: number;
             try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); setCSaveNote(''); }
-            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            const ack = await cm.confirmRemote(cid, data);
+            if (!ack) throw new Error('unconfirmed');
+            revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
             setCSideMsg({ tone: 'ok', text: `«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.` });
-        } catch (e) { const t = `مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { const raw = String((e as Error).message || e); const t = raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
@@ -1160,7 +1169,11 @@ export function App() {
         if (lastSent.current[cid] === data) return undefined;
         setSyncNote('بيحفظ في السحابة…');
         const t = setTimeout(() => {
-            cm.pushRemote(cid, current.name, data).then((ts) => { revRef.current[cid] = ts; lastSent.current[cid] = data; setSyncNote('اتحفظ في السحابة ✓'); })
+            cm.pushRemote(cid, current.name, data).then(async (ts) => {
+                const ok = await cm.confirmRemote(cid, data);
+                if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب «حفظ».'); return; }
+                revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓');
+            })
                 .catch((e) => setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`));
         }, 900);
         return () => clearTimeout(t);
@@ -1177,7 +1190,7 @@ export function App() {
                 const np = normalize(JSON.parse(r.data) as Project);
                 if (!np) return;
                 revRef.current[e.cloudId as string] = r.updatedAt;
-                lastSent.current[e.cloudId as string] = r.data;
+                lastSent.current[e.cloudId as string] = r.data; setAckId(e.cloudId as string);
                 const latest = libRef.current;
                 commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
                 setSyncNote('وصل تحديث جديد من السحابة ✓');
@@ -1212,7 +1225,7 @@ export function App() {
         if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return false; }
         const np = normalize(JSON.parse(r.data) as Project);
         if (!np) { cErr('بيانات المشروع تالفة.'); return false; }
-        revRef.current[cid] = r.updatedAt; lastSent.current[cid] = JSON.stringify(np);
+        revRef.current[cid] = r.updatedAt; lastSent.current[cid] = JSON.stringify(np); setAckId(cid);
         const id = uid();
         setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
@@ -1301,11 +1314,13 @@ export function App() {
             const stopTick = cloudSaveProgress(project.items.length, data.length, saySave);
             let ts: number;
             try { ts = await cm.createRemote(cid, cUser, current.name, data); } finally { stopTick(); setCSaveNote(''); }
-            revRef.current[cid] = ts; lastSent.current[cid] = data;
+            const ack = await cm.confirmRemote(cid, data);
+            if (!ack) throw new Error('unconfirmed');
+            revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg('المشروع اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.');
-        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { const raw = String((e as Error).message || e); cErr(raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`); } finally { setCBusy(false); setCSavingId(null); }
     };
     const unlinkCloud = async (removeRemote: boolean) => {
         if (!cm || !cUser || !current.cloudId) return;
@@ -2315,7 +2330,7 @@ export function App() {
             update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); return price ? { ...item, rate: saneRate(item.name, item.unit, price).value, rateSrc: 'ai' as const } : item; }) });
             setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${arBand(result.ok)}${result.failed ? ` (و${arBand(result.failed)} ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من تقدير السوق مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
         } catch (error) {
-            setPriceNote('خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
+            setPriceNote(String((error as Error)?.message) === 'no-consent' ? AI_NO_CONSENT_MSG : 'خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
         } finally {
             setPriceBusy(false);
             setPriceProg(null);
@@ -2477,7 +2492,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId && ackId === current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : (cloudOn && current.cloudId) ? <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
@@ -2896,7 +2911,7 @@ export function App() {
             // مسار النظام: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
             const relAi = async (ids: string[]) => {
                 setRelAiBusy(true); setRelNote('');
-                if (!ensureAiConsent()) { setRelAiBusy(false); return; }
+                if (!ensureAiConsent()) { setRelAiBusy(false); setRelNote(AI_NO_CONSENT_MSG); return; }
                 try {
                     const audit = await aiAuditRelations({ items: project.items });
                     const targets = audit.missing.filter((m) => ids.indexOf(m.to) !== -1);

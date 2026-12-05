@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
-import { aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
+import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
@@ -81,7 +81,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
         setAuditBusy(true); setAuditErr('');
-        if (!ensureAiConsent()) { setAuditBusy(false); return; }
+        if (!ensureAiConsent()) { setAuditBusy(false); setAuditErr(AI_NO_CONSENT_MSG); return; }
         try { setAudit(await aiAuditRelations(project)); } catch (e) {
             const code = e instanceof Error ? e.message : '';
             setAuditErr(code === 'busy' ? 'الخدمة المجانية مضغوطة دلوقتي — استنى دقيقة وجرب تاني.'

@@ -86,6 +86,16 @@ export async function pushRemote(id: string, name: string, data: string) {
     await dbPatch(null, `boq/projects/${id}`, { name, data, updatedAt: now, by: clientId });
     return now;
 }
+// تأكيد إن الكتابة وصلت السيرفر فعلًا: بنقرا المستند من REST ونقارن النص اللي بعتناه
+export async function confirmRemote(id: string, data: string): Promise<boolean> {
+    const u = auth.currentUser;
+    if (!u) return false;
+    try {
+        const v = await restCall(u, `boq/projects/${id}`, 'GET');
+        if (!v) return false;
+        return String((v as Remote).data || '') === data;
+    } catch (e) { void e; return false; }
+}
 export async function fetchRemote(id: string): Promise<Remote | null> {
     // REST الأول: بيرجع في أقل من ثانية. الـSDK كان بيعلّق لحد 25 ثانية على شبكات بتحجب الويب سوكت.
     const path = `boq/projects/${id}`;
