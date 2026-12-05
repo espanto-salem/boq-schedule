@@ -325,12 +325,20 @@ export function importXer(text: string): Imported {
     const rows: Parameters<typeof finishImport>[4] = [];
     let minStart = '';
     const preds = new Map<string, { key: string; type: LinkType; lag: number }[]>();
+    // D21: اللاج بالساعات بيتحوّل بساعات يوم تقويم البنود نفسها (لو الاتنين نفس الساعات)، مش بتقويم المشروع الأكتر استخدامًا
+    const taskHrs = new Map<string, number>();
+    taskT.rows.forEach((r) => { const c = cals.find((x) => x.clndr_id === r.clndr_id); taskHrs.set(r.task_id, Number(c?.day_hr_cnt) || dayH); });
+    let lagMixed = 0;
     (tables.get('TASKPRED')?.rows || []).forEach((p) => {
+        const hp = taskHrs.get(p.pred_task_id), hs = taskHrs.get(p.task_id);
+        let lagH = dayH;
+        if (hp && hs && hp === hs) lagH = hp; else if (hp && hs && Number(p.lag_hr_cnt)) lagMixed += 1;
         const t = (p.pred_type || 'PR_FS').replace('PR_', '') as LinkType;
         const list = preds.get(p.task_id) || [];
-        list.push({ key: p.pred_task_id, type: (['FS', 'SS', 'FF', 'SF'] as string[]).includes(t) ? t : 'FS', lag: Math.round((Number(p.lag_hr_cnt) || 0) / dayH * 100) / 100 });
+        list.push({ key: p.pred_task_id, type: (['FS', 'SS', 'FF', 'SF'] as string[]).includes(t) ? t : 'FS', lag: Math.round((Number(p.lag_hr_cnt) || 0) / lagH * 100) / 100 });
         preds.set(p.task_id, list);
     });
+    if (lagMixed) notes.push(`تنبيه: ${lagMixed} علاقة فيها لاج بين بنود بتقاويم ساعات يومها مختلفة. اللاج اتحوّل بساعات يوم المشروع، فراجعه.`);
     taskT.rows.forEach((r) => {
         const mile = /Mile/i.test(r.task_type || '');
         if (/WBS/i.test(r.task_type || '')) return;
