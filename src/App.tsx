@@ -2222,6 +2222,10 @@ export function App() {
     const hasPrices = an.totalCost > 0;
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
+    // ملاحظات مراجعة العلاقات: مطوية افتراضيًا عشان ما تاخدش أول الشاشة
+    const [auditOpen, setAuditOpen] = useState(false);
+    // N2: لوحة «بنود ناقصها بيانات» ومراجعة العلاقات بتاعة آخر استيراد — لازم يتشالوا لما نبدّل مشروع
+    useEffect(() => { setImportGaps(null); setRelReview(false); }, [lib.current]);
     const [mergePreview, setMergePreview] = useState<{ added: Item[]; modified: { id: string; before: Item; after: Item }[]; removed: Item[]; fileName: string } | null>(null);
     const [mergeUndo, setMergeUndo] = useState<Project | null>(null);
     const [linkAudit, setLinkAudit] = useState<LinkIssue[] | null>(null);
@@ -2713,7 +2717,7 @@ export function App() {
             const orph = orphMemo;
             const warn = linkAudit ? linkAudit.filter((i) => i.kind === 'cycle' || i.kind === 'reversed').length : 0;
             return <Callout title="فحص العلاقات بعد الاستيراد" tone={warn ? 'warning' : 'note'}>
-                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. بنود معزولة من غير سابق ولا لاحق: {orph.noSucc.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
+                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
                 <div className="boq-audit-act">
                     <button type="button" className="boq-btn is-primary" onClick={() => { setLkOpen(true); setPage('schedule'); window.setTimeout(() => document.getElementById('boq-relmgr')?.scrollIntoView({ block: 'start' }), 150); }}>راجع كل العلاقات</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setRelReview(false)}>تمام</button>
@@ -2741,9 +2745,11 @@ export function App() {
 
         {linkAudit && linkAudit.length > 0 && project.items.length > 0 && page === 'schedule' && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning" more>
             الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. المشاريع الجديدة والمستوردة بتتصلح فيها المخالفات المؤكدة تلقائيًا مع إمكانية التراجع، والمشروع المحفوظ اللي بيتفتح مش بنغيّره من نفسنا — راجع وعدّل من «وضع الربط» في صفحة الجدول:
-            <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
+            {auditOpen ? <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
+                : <p className="boq-note">أهم ملاحظة: {linkAudit[0].text}</p>}
             <div className="boq-audit-act">
-                <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائيًا'}</button>
+                <button type="button" className="boq-btn is-quiet" aria-expanded={auditOpen} onClick={() => setAuditOpen(!auditOpen)}>{auditOpen ? 'اقفل الملاحظات' : `اعرض الـ${linkAudit.length} ملاحظة`}</button>
+                {auditOpen ? <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائيًا'}</button> : null}
                 <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
             </div>
             {aiLinkBusy ? <AiBar label="النظام بيربط البنود المعلّقة…" prog={null} /> : null}
