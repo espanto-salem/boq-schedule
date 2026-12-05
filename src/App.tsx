@@ -1153,7 +1153,14 @@ export function App() {
         deleteEntry(libRef.current.current);
     };
 
-    useEffect(() => { let on = true; import('./cloud').then((m) => { if (on) { setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => setCUser(null)); return () => { on = false; }; }, []);
+    useEffect(() => {
+        let on = true;
+        let settled = false;
+        // M-1: السحابة مش شرط تفتح عشان نشتغل — لو اتأخرت أكتر من 8 ثواني بنقول للمستخدم بصراحة
+        const slow = window.setTimeout(() => { if (on && !settled) setSyncNote('السحابة بتتأخر في الاتصال. شغلك على الجهاز شغال عادي، والمزامنة هتكمل لوحدها لما الاتصال يرجع.'); }, 8000);
+        import('./cloud').then((m) => { if (on) { settled = true; window.clearTimeout(slow); setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => { settled = true; window.clearTimeout(slow); setCUser(null); });
+        return () => { on = false; window.clearTimeout(slow); };
+    }, []);
     // حالة حظر الحساب من لوحة الإدارة: بتوقف أي مزامنة سحابية (الشغل المحلي شغال عادي)
     useEffect(() => {
         if (!cm || !cUser) { setCBlocked(false); return undefined; }
@@ -2173,7 +2180,7 @@ export function App() {
             if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}. `, file.name);
         } catch (error) {
-            setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
+            setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
         }
     };
 
@@ -2243,7 +2250,7 @@ export function App() {
             setMergePreview({ ...diff, fileName: file.name });
             setImportNote('');
         } catch (error) {
-            setImportNote('ما قدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.');
+            setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.');
         }
     };
 
