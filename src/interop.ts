@@ -36,11 +36,36 @@ export function exportMspdi(project: Project, name: string): string {
     const projStart = items.length ? startOf(items[0]) : new Date(project.start + 'T00:00:00Z');
     const projFinish = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const stamp = (d: Date, t: string) => `${iso(d)}T${t}`;
-    const weekDays = [1, 2, 3, 4, 5, 6, 7].map((type) => {
-        const working = project.weekend.indexOf(type - 1) === -1;
-        return `<WeekDay><DayType>${type}</DayType><DayWorking>${working ? 1 : 0}</DayWorking>${working ? '<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>' : ''}</WeekDay>`;
+    // تقاويم MS Project: نفس تقاويم المشروع كلها، وكل بند بيشاور على تقويمه
+    const projCals = project.calendars || [];
+    const usedIds = new Set(projCals.map((c) => String(c.id)));
+    const calDefs: { c: Calendar; uid: number }[] = projCals.map((c, i) => ({ c, uid: i + 1 }));
+    const needDef = !projCals.length || items.some((it) => !it.cal || !usedIds.has(String(it.cal)));
+    if (needDef) calDefs.push({ c: { id: '__def', name: 'Standard', weekend: project.weekend, holidays: effectiveHolidays(project), hoursPerDay: DAY_H }, uid: projCals.length + 1 });
+    const calUidOf = (item: { cal?: string }) => { const hit = calDefs.find((x) => String(x.c.id) === String(item.cal)); return hit ? hit.uid : calDefs[calDefs.length - 1].uid; };
+    const hpdM = (item: { cal?: string }) => { const hit = calDefs.find((x) => x.uid === calUidOf(item)); return (hit && hit.c.hoursPerDay) || DAY_H; };
+    const hrsM = (item: typeof items[0]) => { const h = hpdM(item); const d = Math.ceil(Math.max(0, item.dur) - 1e-9); const ok = typeof item.hrs === 'number' && (item.hrs === 0 ? item.dur === 0 : Math.max(1, Math.ceil(item.hrs / h - 1e-9)) === d); return ok ? (item.hrs as number) : item.dur * h; };
+    const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`;
+    const timesXml = (iv: [number, number][]) => (iv.length ? `<WorkingTimes>${iv.map(([a, b]) => `<WorkingTime><FromTime>${hhmm(a)}</FromTime><ToTime>${hhmm(b)}</ToTime></WorkingTime>`).join('')}</WorkingTimes>` : '');
+    const weekDaysOf = (c: Calendar) => [1, 2, 3, 4, 5, 6, 7].map((type) => {
+        const iv = c.hrs && c.hrs.dow ? c.hrs.dow[String(type)] : undefined;
+        const working = iv ? iv.length > 0 : c.weekend.indexOf(type - 1) === -1;
+        const times = iv && iv.length ? iv : (working ? ([[480, 720], [780, 1020]] as [number, number][]) : []);
+        return `<WeekDay><DayType>${type}</DayType><DayWorking>${working ? 1 : 0}</DayWorking>${timesXml(times)}</WeekDay>`;
     }).join('');
-    const exceptions = effectiveHolidays(project).map((day) => `<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>${day}T00:00:00</FromDate><ToDate>${day}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>Holiday</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
+    const excOf = (c: Calendar) => {
+        const partial = (c.hrs && c.hrs.exc) || {};
+        const days = Array.from(new Set((c.holidays || []).concat(Object.keys(partial)))).sort();
+        return days.map((day) => {
+            const iv = partial[day];
+            const head = `<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>${day}T00:00:00</FromDate><ToDate>${day}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences>`;
+            if (iv && iv.length) return `${head}<Name>Work</Name><Type>1</Type><DayWorking>1</DayWorking>${timesXml(iv)}</Exception>`;
+            return `${head}<Name>Holiday</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`;
+        }).join('');
+    };
+    const calendarsXml = calDefs.map(({ c, uid }) => { const ex = excOf(c); return `<Calendar><UID>${uid}</UID><Name>${esc(c.name || 'Standard')}</Name><IsBaseCalendar>1</IsBaseCalendar><BaseCalendarUID>-1</BaseCalendarUID><WeekDays>${weekDaysOf(c)}</WeekDays>${ex ? `<Exceptions>${ex}</Exceptions>` : ''}</Calendar>`; }).join('');
+    const defUid = calDefs.length ? calUidOf(items[0] || {}) : 1;
+    const defHpd = calDefs.length ? (calDefs.find((x) => x.uid === defUid) as { c: Calendar }).c.hoursPerDay || DAY_H : DAY_H;
     const pct = (item: typeof items[0]) => Math.max(0, Math.min(100, Math.round(Number(item.progress) || 0)));
     const xmlExtra = (item: typeof items[0], i: number, st: Date, fin: Date) => {
         const c = Math.round(costOf(item));
@@ -51,11 +76,12 @@ export function exportMspdi(project: Project, name: string): string {
     const resources = trades.map((t, i) => `<Resource><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc('عمالة ' + (TRADE_LABEL[t] || t))}</Name><Type>1</Type><IsNull>0</IsNull><MaxUnits>${Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))}</MaxUnits></Resource>`).join('');
     const assignments = items.map((item, i) => `<Assignment><UID>${i + 1}</UID><TaskUID>${i + 1}</TaskUID><ResourceUID>${trades.indexOf(item.trade) + 1}</ResourceUID><Units>${item.crew || 1}</Units><Cost>${Math.round(costOf(item))}</Cost></Assignment>`).join('');
     const tasks = items.map((item, i) => {
-        const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round((p.lag || 0) * DAY_H * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
-        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc((item.code ? item.code + ' ' : '') + item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${i + 1}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${item.dur * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>0</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>0</ConstraintType>${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
+        const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
+        const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
+        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (item.cstrOn ? 2 : 4) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<Notes>[gadwal:ms=${item.msKind}]</Notes>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
     }).join('');
     const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary></Task>`;
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>1</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>480</MinutesPerDay><MinutesPerWeek>2400</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar><BaseCalendarUID>-1</BaseCalendarUID><WeekDays>${weekDays}</WeekDays>${exceptions ? `<Exceptions>${exceptions}</Exceptions>` : ''}</Calendar></Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><Notes>[gadwal:lagCal=${project.lagCal || 'succ'}]</Notes><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
 }
 
 // ---------------- helpers for import ----------------
@@ -123,7 +149,43 @@ export function importMspdi(xmlText: string): Imported {
         });
     } else notes.push('مفيش تقويم في الملف، اتحسب الجمعة والسبت راحة.');
     const taskEls = kids(kids(root, 'Tasks')[0] || root, 'Task');
-    const calList: Calendar[] = cals.map(parseCalRow);
+    const toMin = (v: string) => { const [h, m] = v.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+    const wtOf = (el: Element | undefined) => { const w = el ? kids(el, 'WorkingTimes')[0] : undefined; if (!w) return [] as [number, number][]; return kids(w, 'WorkingTime').map((x) => [toMin(text(x, 'FromTime')), toMin(text(x, 'ToTime'))] as [number, number]).filter(([a, b]) => b > a); };
+    const parseCalEl = (c: Element): Calendar => {
+        const uid = text(c, 'UID');
+        const dow: Record<string, [number, number][]> = { '1': [], '2': [], '3': [], '4': [], '5': [], '6': [], '7': [] };
+        const off: number[] = [];
+        const wd = kids(c, 'WeekDays')[0];
+        if (wd) kids(wd, 'WeekDay').forEach((d) => {
+            const type = Number(text(d, 'DayType'));
+            if (!(type >= 1 && type <= 7)) return;
+            if (text(d, 'DayWorking') === '0') { off.push(type - 1); dow[String(type)] = []; return; }
+            const times = wtOf(d);
+            dow[String(type)] = times.length ? times : [[480, 720], [780, 1020]];
+        });
+        const holidays: string[] = [];
+        const exc: Record<string, [number, number][]> = {};
+        let partial = 0;
+        const ex = kids(c, 'Exceptions')[0];
+        if (ex) kids(ex, 'Exception').forEach((e) => {
+            const tp = kids(e, 'TimePeriod')[0];
+            const from = text(tp, 'FromDate').slice(0, 10);
+            const to = text(tp, 'ToDate').slice(0, 10) || from;
+            if (!from) return;
+            const working = text(e, 'DayWorking') !== '0';
+            const times = wtOf(e);
+            const cur = new Date(from + 'T00:00:00Z'); const end = new Date(to + 'T00:00:00Z');
+            for (let n = 0; n < 400 && cur <= end; n += 1) {
+                const day = iso(cur); cur.setUTCDate(cur.getUTCDate() + 1);
+                if (working) { if (times.length) { exc[day] = times; partial += 1; } } else { holidays.push(day); exc[day] = []; }
+            }
+        });
+        const hpd = Math.max(0, ...Object.keys(dow).map((k) => dow[k].reduce((t, [a, b]) => t + (b - a), 0) / 60)) || DAY_H;
+        const standard = [1, 2, 3, 4, 5, 6, 7].every((t) => { const iv = dow[String(t)]; const isOff = off.includes(t - 1); return isOff ? iv.length === 0 : JSON.stringify(iv) === JSON.stringify([[480, 720], [780, 1020]]); });
+        const keep = !standard || partial > 0;
+        return { id: uid, name: text(c, 'Name') || 'Standard', weekend: off, holidays, hoursPerDay: hpd, ...(keep ? { hrs: { dow, exc } } : {}) };
+    };
+    const calList: Calendar[] = cals.map((c) => parseCalEl(c));
     const rows: Parameters<typeof finishImport>[4] = [];
     let minStart = '';
     // D19: علاقة بمهمة ملخّصة (Summary) = علاقة بكل مهامها الفرعية. بنحسب الأبناء من مستوى الهيكل (OutlineLevel)
@@ -177,13 +239,20 @@ export function importMspdi(xmlText: string): Imported {
         leafKidsOf.forEach((kidsList, sum) => { if (kidsList.includes(u)) (parentPreds.get(sum) || []).forEach((q) => expand(q.key).forEach((pk) => inherited.push({ ...q, key: pk }))); });
         const seen = new Set<string>();
         const preds = own.concat(inherited).filter((q) => { const id = `${q.key}|${q.type}|${q.lag}`; if (seen.has(id) || q.key === u) return false; seen.add(id); return true; });
-        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, dayH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS') });
+        const myCal = text(t, 'CalendarUID') || calUid;
+        const ctype = Number(text(t, 'ConstraintType')) || 0;
+        const cdate = text(t, 'ConstraintDate').slice(0, 10);
+        const cstrM = (ctype === 2 || ctype === 4) && cdate ? cdate : '';
+        const myH = (calList.find((c) => c.id === myCal) || ({} as Calendar)).hoursPerDay || dayH;
+        const msNote = /\[gadwal:ms=([SF])\]/.exec(text(t, 'Notes') || '');
+        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
     if (unsupportedLag.size) notes.push(`فيه فاصل زمني بصيغة مش مدعومة (كود ${Array.from(unsupportedLag).join('، ')}، زي النسبة المئوية)، اتحط صفر. راجع العلاقات المتأثرة.`);
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
-    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
+    const lagMark = /\[gadwal:lagCal=(pred|24h|succ)\]/.exec(text(root, 'Notes') || '');
+    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList, lagMark ? (lagMark[1] as 'pred' | '24h' | 'succ') : undefined);
 }
 
 // ---------------- XER ----------------
@@ -209,6 +278,34 @@ export function exportXer(project: Project, name: string): string {
     const dow = [1, 2, 3, 4, 5, 6, 7].map((d) => (project.weekend.indexOf(d - 1) !== -1 ? `(0||${d}()())` : `(0||${d}()((0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)())))`)).join('');
     const exc = effectiveHolidays(project).map((h, i) => `(0||${i}(d|${serial(h)})())`).join('');
     const clndr = `(0||CalendarData()((0||DaysOfWeek()(${dow}))(0||VIEW(ShowTotal|Y)())(0||Exceptions()(${exc}))))`;
+    // S-1: كل تقاويم المشروع (فترات الشغل الفعلية لو متاحة) بتتصدّر، وكل نشاط بيرجع لتقويمه
+    const hhmm = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const ivStr = (iv: [number, number][]) => iv.map(([a, b], k) => `(0||${k}(s|${hhmm(a)}|f|${b >= 1440 ? '00:00' : hhmm(b)})())`).join('');
+    const calRow = (c: { id: string; name: string; hrs?: { dow: Record<string, [number, number][]>; exc: Record<string, [number, number][]> }; weekend: number[]; holidays: string[]; hoursPerDay: number }, def: boolean): (string | number)[] => {
+        let data = clndr;
+        if (c.hrs) {
+            const dw = [1, 2, 3, 4, 5, 6, 7].map((d) => `(0||${d}()(${ivStr(c.hrs!.dow[String(d)] || [])}))`).join('');
+            const ex = Object.keys(c.hrs.exc).map((k, i) => `(0||${i}(d|${serial(k)})(${ivStr(c.hrs!.exc[k])}))`).join('');
+            data = `(0||CalendarData()((0||DaysOfWeek()(${dw}))(0||VIEW(ShowTotal|Y)())(0||Exceptions()(${ex}))))`;
+        } else if (c.id !== '__def') {
+            const dw = [1, 2, 3, 4, 5, 6, 7].map((d) => (c.weekend.indexOf(d - 1) !== -1 ? `(0||${d}()())` : `(0||${d}()((0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)())))`)).join('');
+            const ex = c.holidays.map((h, i) => `(0||${i}(d|${serial(h)})())`).join('');
+            data = `(0||CalendarData()((0||DaysOfWeek()(${dw}))(0||VIEW(ShowTotal|Y)())(0||Exceptions()(${ex}))))`;
+        }
+        const hpd = c.hoursPerDay || DAY_H;
+        return [c.id === '__def' ? defId : c.id, def ? 'Y' : 'N', c.name || 'Standard', '', '', today, 'CA_Base', hpd, hpd * 5, hpd * 21, hpd * 260, 'N', data];
+    };
+    const projCals = project.calendars || [];
+    const usedIds = new Set(projCals.map((c) => String(c.id)));
+    let defId: string = '1';
+    while (usedIds.has(defId)) defId = String(Number(defId) + 1);
+    const needDef = !projCals.length || items.some((it) => !it.cal || !usedIds.has(String(it.cal)));
+    const calRows = projCals.map((c, k) => calRow(c, !needDef && k === 0)).concat(needDef ? [calRow({ id: '__def', name: 'Standard', weekend: project.weekend, holidays: effectiveHolidays(project), hoursPerDay: DAY_H }, true)] : []);
+    const calHpd = new Map<string, number>(projCals.map((c) => [String(c.id), c.hoursPerDay || DAY_H] as [string, number]));
+    const itemCal = (item: { cal?: string }) => (item.cal && usedIds.has(String(item.cal)) ? String(item.cal) : defId);
+    const hpdOf = (item: { cal?: string }) => calHpd.get(itemCal(item)) || DAY_H;
+    // مدة الساعات الأصلية بتتصدّر لو لسه مطابقة للمدة بالأيام (زي المحرك)
+    const hrsOf = (item: typeof items[0]) => { const h = hpdOf(item); const d = Math.ceil(Math.max(0, item.dur) - 1e-9); const ok = typeof item.hrs === 'number' && (item.hrs === 0 ? item.dur === 0 : Math.max(1, Math.ceil(item.hrs / h - 1e-9)) === d); return ok ? (item.hrs as number) : item.dur * h; };
     const line = (cells: (string | number)[]) => cells.map((c) => String(c).replace(/[\t\r\n]+/g, ' ')).join('\t');
     const T = (table: string, fields: string[], rows: (string | number)[][]) => [`%T\t${table}`, `%F\t${fields.join('\t')}`].concat(rows.map((r) => `%R\t${line(r)}`)).join('\n');
     const taskId = new Map(items.map((item, i) => [item.id, 1000 + i] as [string, number]));
@@ -216,7 +313,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     const out = [
         `ERMHDR\t8.4\t${today}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tEGP`,
         T('CURRTYPE', ['curr_id', 'decimal_digit_cnt', 'curr_symbol', 'decimal_symbol', 'digit_group_symbol', 'pos_curr_fmt_type', 'neg_curr_fmt_type', 'curr_type', 'curr_short_name', 'group_digit_cnt', 'base_exch_rate'], [[1, 2, 'ج.م', '.', ',', '#1.1', '(#1.1)', 'Egyptian Pound', 'EGP', 3, 1]]),
-        T('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'base_clndr_id', 'last_chng_date', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'month_hr_cnt', 'year_hr_cnt', 'rsrc_private', 'clndr_data'], [[1, 'Y', 'Standard', '', '', today, 'CA_Base', 8, 40, 172, 2000, 'N', clndr]]),
+        T('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'base_clndr_id', 'last_chng_date', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'month_hr_cnt', 'year_hr_cnt', 'rsrc_private', 'clndr_data'], calRows),
         T('PROJECT', ['proj_id', 'fy_start_month_num', 'rsrc_self_add_flag', 'allow_complete_flag', 'rsrc_multi_assign_flag', 'checkout_flag', 'project_flag', 'step_complete_flag', 'cost_qty_recalc_flag', 'batch_sum_flag', 'name_sep_char', 'def_complete_pct_type', 'proj_short_name', 'acct_id', 'orig_proj_id', 'source_proj_id', 'base_type_id', 'clndr_id', 'sum_base_proj_id', 'task_code_base', 'task_code_step', 'priority_num', 'wbs_max_sum_level', 'strgy_priority_num', 'last_checksum', 'critical_drtn_hr_cnt', 'def_cost_per_qty', 'last_recalc_date', 'plan_start_date', 'plan_end_date', 'scd_end_date', 'add_date', 'last_tasksum_date', 'fcst_start_date', 'def_duration_type', 'task_code_prefix', 'guid', 'def_qty_type', 'add_by_name', 'web_local_root_path', 'proj_url', 'def_rate_type', 'add_act_remain_flag', 'act_this_per_link_flag', 'def_task_type', 'act_pct_link_flag', 'critical_path_type', 'task_code_prefix_flag', 'def_rollup_dates_flag', 'use_project_baseline_flag', 'rem_target_link_flag', 'reset_planned_flag', 'allow_neg_act_flag', 'sum_assign_level', 'last_fin_dates_id', 'last_baseline_update_date', 'cr_external_key', 'apply_actuals_date', 'location_id', 'loaded_scope_level', 'export_flag', 'new_fin_dates_id', 'baselines_to_export', 'baseline_names_to_export', 'next_data_date', 'close_period_flag', 'sum_refresh_date', 'trsrcsum_loaded'],
             [[1, 1, 'Y', 'N', 'Y', 'N', 'Y', 'N', 'N', 'Y', '.', 'CP_Drtn', name.slice(0, 40), '', '', '', '', 1, '', 1000, 10, 10, 2, 500, '', 0, 0, today + ' 00:00', xerDate(projStart, '08:00'), xerDate(projFinish, '17:00'), xerDate(projFinish, '17:00'), today + ' 00:00', '', '', 'DT_FixedDUR2', 'A', '', 'QT_Hour', 'admin', '', '', 'COST_PER_QTY', 'N', 'N', 'TT_Task', 'N', 'CT_TotFloat', 'Y', 'N', 'Y', 'N', 'N', 'N', 2, '', '', '', '', '', 2, 'Y', '', '', '', '', 'N', '', 'N']]),
         T('PROJWBS', ['wbs_id', 'proj_id', 'obs_id', 'seq_num', 'est_wt', 'proj_node_flag', 'sum_data_flag', 'status_code', 'wbs_short_name', 'wbs_name', 'phase_id', 'parent_wbs_id', 'ev_user_pct', 'ev_etc_user_value', 'orig_cost', 'indep_remain_total_cost', 'ann_dscnt_rate_pct', 'dscnt_period_type', 'indep_remain_work_qty', 'anticip_start_date', 'anticip_end_date', 'ev_compute_type', 'ev_etc_compute_type', 'guid', 'tmpl_guid', 'plan_open_state'], [[1, 1, '', 0, 1, 'Y', 'N', 'WS_Open', name.slice(0, 20), name, '', '', 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']]),
@@ -224,16 +321,16 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
             items.map((item, i) => {
                 const pct = Math.max(0, Math.min(100, Number(item.progress) || 0));
                 const row: Record<string, string | number> = {
-                    task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: 1, clndr_id: 1,
+                    task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: 1, clndr_id: itemCal(item),
                     phys_complete_pct: pct, rev_fdbk_flag: 'N', est_wt: 1, lock_plan_flag: 'N', auto_compute_act_flag: 'N',
-                    complete_pct_type: 'CP_Drtn', task_type: 'TT_Task', duration_type: 'DT_FixedDUR2',
+                    complete_pct_type: 'CP_Drtn', task_type: item.dur === 0 ? (item.msKind === 'F' ? 'TT_FinMile' : item.msKind === 'S' ? 'TT_Mile' : 'TT_Task') : 'TT_Task', duration_type: 'DT_FixedDUR2',
                     status_code: pct >= 100 ? 'TK_Complete' : pct > 0 ? 'TK_Active' : 'TK_NotStart',
                     task_code: (item.code || `A${1000 + i}`), task_name: item.name, rsrc_id: '',
-                    total_float_hr_cnt: item.tf * DAY_H, free_float_hr_cnt: item.ff * DAY_H,
-                    remain_drtn_hr_cnt: Math.round(item.dur * (1 - pct / 100) * DAY_H), act_work_qty: Math.round(item.dur * (pct / 100) * DAY_H),
-                    remain_work_qty: Math.round(item.dur * (1 - pct / 100) * DAY_H), target_work_qty: item.dur * DAY_H, target_drtn_hr_cnt: item.dur * DAY_H,
+                    total_float_hr_cnt: item.tf * hpdOf(item), free_float_hr_cnt: item.ff * hpdOf(item),
+                    remain_drtn_hr_cnt: Math.round(hrsOf(item) * (1 - pct / 100)), act_work_qty: Math.round(hrsOf(item) * (pct / 100)),
+                    remain_work_qty: Math.round(hrsOf(item) * (1 - pct / 100)), target_work_qty: hrsOf(item), target_drtn_hr_cnt: hrsOf(item),
                     target_equip_qty: 0, act_equip_qty: 0, remain_equip_qty: 0,
-                    cstr_date: '', act_start_date: pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
+                    cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
                     late_start_date: xerDate(dateFor(project.start, item.ls, project.weekend), '08:00'),
                     late_end_date: xerDate(dateFor(project.start, Math.max(item.ls, item.lf - 1), project.weekend), '17:00'),
                     expect_end_date: '',
@@ -241,7 +338,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
                     restart_date: '', reend_date: '',
                     target_start_date: xerDate(startOf(item), '08:00'), target_end_date: xerDate(finishOf(item), '17:00'),
                     rem_late_start_date: '', rem_late_end_date: '',
-                    cstr_type: '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
+                    cstr_type: item.cstr ? (item.cstrOn ? 'CS_MSO' : 'CS_MSOA') : '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
                     float_path: '', float_path_order: '', guid: '', tmpl_guid: '', cstr_date2: '', cstr_type2: '',
                     driving_path_flag: item.critical ? 'Y' : 'N', act_this_per_work_qty: 0, act_this_per_equip_qty: 0,
                     external_early_start_date: '', external_late_end_date: '',
@@ -250,7 +347,8 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
                 return TASK_FIELDS.map((f) => row[f] ?? '');
             })),
         T('TASKPRED', ['task_pred_id', 'task_id', 'pred_task_id', 'proj_id', 'pred_proj_id', 'pred_type', 'lag_hr_cnt', 'comments', 'float_path', 'aref', 'arls'],
-            items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => [0, taskId.get(item.id) as number, taskId.get(p.id) as number, 1, 1, XER_PRED[p.type] || 'PR_FS', (p.lag || 0) * DAY_H, '', '', '', ''])).map((row, i) => { row[0] = 5000 + i; return row; })),
+            items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => [0, taskId.get(item.id) as number, taskId.get(p.id) as number, 1, 1, XER_PRED[p.type] || 'PR_FS', (typeof p.lagH === 'number' && Math.abs(p.lagH / hpdOf(item) - (p.lag || 0)) < 0.01 ? p.lagH : (p.lag || 0) * hpdOf(item)), '', '', '', ''])).map((row, i) => { row[0] = 5000 + i; return row; })),
+        T('SCHEDOPTIONS', ['schedoptions_id', 'proj_id', 'sched_calendar_on_relationship_lag'], [[1, 1, project.lagCal === 'pred' ? 'rcal_Predecessor' : project.lagCal === '24h' ? 'rcal_24Hour' : 'rcal_Successor']]),
         T('RSRC', ['rsrc_id', 'parent_rsrc_id', 'clndr_id', 'rsrc_name', 'rsrc_short_name', 'rsrc_type', 'active_flag', 'max_qty_per_hr'],
             xTrades.map((t, i) => [i + 1, '', 1, 'عمالة ' + (TRADE_LABEL[t] || t), 'R' + (i + 1), 'RT_Labor', 'Y', Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))])),
         T('TASKRSRC', ['taskrsrc_id', 'task_id', 'proj_id', 'rsrc_id', 'remain_qty', 'target_qty', 'target_cost', 'act_reg_cost', 'target_start_date', 'target_end_date'],
@@ -265,7 +363,7 @@ function parseCalHours(data: string): CalHours | null {
     const dowAt = data.indexOf('DaysOfWeek'), exAt = data.indexOf('Exceptions');
     if (dowAt < 0) return null;
     const tm = (x: string) => { const [h, m] = x.split(':').map(Number); return h * 60 + (m || 0); };
-    const ivs = (txt: string): [number, number][] => { const out: [number, number][] = []; const re = /s\|(\d+:\d+)\|f\|(\d+:\d+)/g; let m: RegExpExecArray | null; while ((m = re.exec(txt))) { const a = tm(m[1]), b = tm(m[2]); out.push([a, b <= a ? b + 1440 : b]); } return out; };
+    const ivs = (txt: string): [number, number][] => { const out: [number, number][] = []; const re = /\((s|f)\|(\d+:\d+)\|(?:s|f)\|(\d+:\d+)\)/g; let m: RegExpExecArray | null; while ((m = re.exec(txt))) { const x = tm(m[2]), y = tm(m[3]); const a = m[1] === 's' ? x : y, b = m[1] === 's' ? y : x; out.push([a, b <= a ? b + 1440 : b]); } return out; };
     const dowTxt = data.slice(dowAt, exAt > dowAt ? exAt : undefined);
     const dow: Record<string, [number, number][]> = {};
     const dm: { at: number; d: string; end: number }[] = [];
