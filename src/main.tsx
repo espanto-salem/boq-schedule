@@ -5,30 +5,73 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
 import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
 import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import { App } from './App';
+import { emptyProject } from './boq';
 import './style.css';
 
-class Guard extends React.Component<{ children: React.ReactNode }, { err: string }> {
-    state = { err: '' };
+class Guard extends React.Component<{ children: React.ReactNode }, { err: string; tries: number; stack: string }> {
+    state = { err: '', tries: 0, stack: '' };
     static getDerivedStateFromError(e: Error) {
-        // الخطأ الخام بيتسجل في الكونسول للدعم بس — المستخدم بيشوف رسالة مفهومة
         try { console.error('[gadwal] render error:', e); } catch (x) { void x; }
         return { err: String(e && e.message ? e.message : e) };
     }
-    reset = () => {
+    componentDidCatch(e: Error, info: React.ErrorInfo) {
+        try { this.setState({ stack: `${String((e && e.stack) || e)}\n${String((info && info.componentStack) || '')}`.slice(0, 4000) }); } catch (x) { void x; }
+    }
+    // «جرّب تاني»: يعيد الرندر فعليًا. بعد محاولتين فاشلتين بنعرض المخارج الآمنة بس
+    retry = () => this.setState((prev) => ({ err: '', tries: prev.tries + 1 }));
+    // تنزيل نسخة من بيانات المستخدم — قبل أي مسح، ومتاح دايمًا
+    backup = () => {
         try {
-            const lib = localStorage.getItem('boq.projects.v1');
-            if (lib) localStorage.setItem('boq.corrupt.v1', lib);
-            localStorage.removeItem('boq.projects.v1'); localStorage.removeItem('boq.project.v2');
+            const data: Record<string, string> = {};
+            for (let i = 0; i < localStorage.length; i += 1) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('boq.')) data[k] = localStorage.getItem(k) || '';
+            }
+            const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), build: __BUILD__, data }, null, 1)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url; link.download = `gadwal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(link); link.click(); link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        } catch (e) { void e; }
+    };
+    // مخرج غير مدمّر: نشيل المشروع المفتوح من قايمة الفتح (بنحتفظ بيه في خانة منفصلة) والباقي زي ما هو
+    quarantine = (alsoDelete: boolean) => {
+        try {
+            const raw = localStorage.getItem('boq.projects.v1');
+            if (raw) {
+                const lib = JSON.parse(raw) as { current?: string; list?: { id: string; name?: string }[] };
+                const list = Array.isArray(lib.list) ? lib.list : [];
+                const bad = list.find((e) => e.id === lib.current);
+                const rest = list.filter((e) => e.id !== lib.current);
+                localStorage.setItem('boq.quarantine.v1', JSON.stringify({ at: new Date().toISOString(), entry: bad || null }));
+                // غير مدمّر: بنفتح أول مشروع تاني؛ لو مفيش، بنفتح مشروع فاضي ونحتفظ بالمشروع القديم في المكتبة
+                const nextList = alsoDelete || rest.length ? rest : list;
+                const nextCurrent = alsoDelete || rest.length ? (rest[0] ? rest[0].id : '') : 'safe-empty';
+                if (!alsoDelete && !rest.length) nextList.push({ id: 'safe-empty', name: 'مشروع فاضي (وضع آمن)', project: emptyProject() as unknown as never });
+                localStorage.setItem('boq.projects.v1', JSON.stringify({ current: nextCurrent, list: nextList }));
+            }
         } catch (e) { void e; }
         location.reload();
     };
     render() {
         if (!this.state.err) return this.props.children;
-        return <div dir="rtl" lang="ar" style={{ maxWidth: 460, margin: '12vh auto', padding: 24, textAlign: 'right' }}>
-            <h2>حصلت مشكلة في عرض المشروع</h2>
-            <p>غالباً فيه رقم غير منطقي في بيانات محفوظة. نسخة من شغلك القديم اتحفظت احتياطي.</p>
-            <button type="button" className="boq-btn" onClick={() => location.reload()}>جرّب تاني</button>{' '}
-            <button type="button" className="boq-btn is-primary" onClick={this.reset}>امسح المشروع المعطوب وابدأ من جديد</button>
+        const dead = this.state.tries >= 2;
+        return <div dir="rtl" lang="ar" style={{ maxWidth: 520, margin: '10vh auto', padding: 24, textAlign: 'right', fontFamily: 'system-ui, sans-serif', lineHeight: 1.7 }}>
+            <h2 style={{ margin: '0 0 8px' }}>حصلت مشكلة في عرض المشروع</h2>
+            <p style={{ margin: '0 0 10px' }}>شغلك المحفوظ زي ما هو — مفيش حاجة اتمسحت. جرّب تحمّل الصفحة تاني، ولو المشكلة رجعت اختار واحد من المخارج تحت.</p>
+            <p style={{ margin: '0 0 14px', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="boq-btn is-primary" onClick={this.backup}>نزّل نسخة من بياناتي</button>
+                {!dead ? <button type="button" className="boq-btn" onClick={this.retry}>جرّب تاني</button> : null}
+                <button type="button" className="boq-btn" onClick={() => this.quarantine(false)}>افتح باقي المشاريع (من غير المسح)</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => this.quarantine(true)}>اقفل المشروع ده بس (بعد ما تنزّل نسختك)</button>
+            </p>
+            {dead ? <p style={{ margin: '0 0 12px', color: '#8a4b00' }}>جرّبنا نعيد التحميل مرتين والمشكلة رجعت، فبنعرض عليك المخارج الآمنة. بياناتك محفوظة في نسخة الاحتياطي اللي نزّلتها.</p> : null}
+            <details style={{ fontSize: 12, color: '#555' }}>
+                <summary>تفاصيل تقنية للدعم</summary>
+                <p style={{ margin: '6px 0' }}>رقم البناء: {String(__BUILD__)}</p>
+                <pre style={{ whiteSpace: 'pre-wrap', direction: 'ltr', textAlign: 'left', fontSize: 11, maxHeight: 220, overflow: 'auto', background: '#f5f5f5', padding: 8, borderRadius: 8 }}>{this.state.err + '\n' + this.state.stack}</pre>
+            </details>
         </div>;
     }
 }
