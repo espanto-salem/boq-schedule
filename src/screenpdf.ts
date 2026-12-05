@@ -71,7 +71,8 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
         host.remove();
         style.remove();
     }
-    const filename = `${safeName(name)} - تقرير.pdf`;
+    const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const filename = `gadwal-screen-${stamp()}.pdf`;
     const blob: Blob = doc.output('blob');
     if (openInTab) {
         const url = URL.createObjectURL(blob);

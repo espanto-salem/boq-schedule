@@ -89,6 +89,8 @@ function save(blob: Blob, filename: string) {
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
 }
 const safeName = (name: string) => (name || 'مشروع').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
+// اسم الملف لاتيني آمن: المتصفحات بتلخبط أسماء عربية في التنزيل، والعميل بيحتاج اسم واضح
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------- XLSX ----------
 export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text: string) => void): Promise<{ filename: string; bytes: number }> {
@@ -299,7 +301,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     progress('بيكتب ملف الإكسل…');
     const buffer: ArrayBuffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const filename = `${safeName(c.name)} - جدول CPM.xlsx`;
+    const filename = `gadwal-report-${stamp()}.xlsx`;
     save(blob, filename);
     return { filename, bytes: blob.size };
 }
@@ -466,7 +468,7 @@ export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: 
     if (!sections.length) throw new Error('no sections');
     const { exportPdfText } = await dynImport(() => import('./pdftext'));
     const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c), withCover);
-    const filename = `${safeName(c.name)} - جدول CPM.pdf`;
+    const filename = `gadwal-report-${stamp()}.pdf`;
     if (previewOnly) {
         // معاينة في تاب جديد: نفس الملف بالظبط، من غير ما يتنزّل. لو المتصفح منع التاب بننزّله.
         const url = URL.createObjectURL(blob);
