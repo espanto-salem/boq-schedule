@@ -695,6 +695,8 @@ export function App() {
     const [pdfCover, setPdfCover] = useState(false);
     const [rulesAsk, setRulesAsk] = useState(false);
     const [newVer, setNewVer] = useState('');
+    // فيه كلام/تعديل لسه ما اتسجلش — البانر والتأكيد بيستخدموه
+    const [editPending, setEditPending] = useState(false);
     useEffect(() => {
         const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
         window.addEventListener('boq:newversion', onNew);
@@ -777,6 +779,9 @@ export function App() {
     // علامة «فيه تعديل لسه» لفحص النسخة الجديدة: الريلود التلقائي ممنوع وهو شغال
     useEffect(() => {
         try { (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000; } catch (e) { void e; }
+        setEditPending(true);
+        const t = setTimeout(() => setEditPending(false), 4000);
+        return () => clearTimeout(t);
     }, [project, lib]);
     setHolidays(effectiveHolidays(project));
 
@@ -3765,8 +3770,8 @@ export function App() {
             </div>
         </div>}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
-            <span>فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.</span>
-            <button type="button" onClick={() => { window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
+            <span>{editPending ? 'فيه نسخة جديدة — دوس تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
+            <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
         {screenPrint && createPortal(<div className="boq-printview is-screen" dir="rtl">
