@@ -2299,6 +2299,23 @@ export function App() {
 
     const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag && hasHint) ? 'loading' : !(cUser || guestFlag) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
+            <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
+                <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة نهائي.</p>
+                <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
+                <p className="boq-note">النسخة اللي على جهازك (لو فاتحة عندك) مش هتتأثر. مفيش تراجع بعد المسح.</p>
+                {cDelMsg ? <p className={`boq-export-msg ${cDelMsg.tone === 'err' ? 'is-err' : cDelMsg.tone === 'ok' ? 'is-ok' : ''}`} role={cDelMsg.tone === 'err' ? 'alert' : 'status'}>{cDelMsg.text}</p> : null}
+                <div className="boq-modal-acts">
+                    {cDelMsg && cDelMsg.tone === 'ok'
+                        ? <button type="button" className="boq-btn is-primary" onClick={() => setCDel(null)}>تمام</button>
+                        : <>
+                            <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : cDelMsg && cDelMsg.tone === 'err' ? 'جرّب تاني' : 'امسح من السحابة'}</button>
+                            <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
+                        </>}
+                </div>
+            </div>
+        </div>, document.body) : null;
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
@@ -2395,7 +2412,7 @@ export function App() {
             </section>
             <p className="lp-who">لمهندسي التخطيط ومهندسي المواقع والمقاولين اللي بيشتغلوا من مقايسة.</p>
             <section className="lp-end"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button></section>
-        </>}</div>;
+        </>}{cloudDeleteDialog}</div>;
     }
 
     return <div className="boq-app" dir="rtl" lang="ar">
@@ -2688,23 +2705,7 @@ export function App() {
             <span className="boq-busy-dot" />بنجيب المشروع من السحابة… استنى شوية (على شبكة بطيئة ممكن ياخد لحد نص دقيقة)
         </div>, document.body)}
 
-        {cDel && createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
-            <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
-                <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
-                <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة نهائي.</p>
-                <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
-                <p className="boq-note">النسخة اللي على جهازك (لو فاتحة عندك) مش هتتأثر. مفيش تراجع بعد المسح.</p>
-                {cDelMsg ? <p className={`boq-export-msg ${cDelMsg.tone === 'err' ? 'is-err' : cDelMsg.tone === 'ok' ? 'is-ok' : ''}`} role={cDelMsg.tone === 'err' ? 'alert' : 'status'}>{cDelMsg.text}</p> : null}
-                <div className="boq-modal-acts">
-                    {cDelMsg && cDelMsg.tone === 'ok'
-                        ? <button type="button" className="boq-btn is-primary" onClick={() => setCDel(null)}>تمام</button>
-                        : <>
-                            <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : cDelMsg && cDelMsg.tone === 'err' ? 'جرّب تاني' : 'امسح من السحابة'}</button>
-                            <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
-                        </>}
-                </div>
-            </div>
-        </div>, document.body)}
+        {cloudDeleteDialog}
 
         {schedule.cycle && (() => {
             const loop = findCyclePath(project.items, schedule.cycleIds);
