@@ -1137,7 +1137,7 @@ body { max-width: 100%; }
 .boq-usermenu.is-side { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
 .boq-usermenu.is-side .boq-userchip { width: 100%; justify-content: space-between; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); border-radius: 12px; padding: 7px 10px; }
 .boq-usermenu.is-side .boq-useravatar { background: var(--ds-accent, #e2703a); color: #fff; }
-.boq-usermenu.is-side .boq-userdrop { inset-inline-start: auto; inset-inline-end: 0; }
+.boq-usermenu.is-side .boq-userdrop { inset-inline-start: 0; inset-inline-end: auto; max-width: calc(100vw - 24px); }
 
 .boq-userchip { font: inherit; display: inline-flex; align-items: center; gap: 8px; color: var(--ds-ink); background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 10px 4px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, box-shadow .15s; }
 .boq-userchip:hover { border-color: var(--ds-accent); }
@@ -1148,7 +1148,7 @@ body { max-width: 100%; }
 .boq-usercaret { font-size: 11px; color: var(--ds-ink-3); transition: transform .15s; }
 .boq-userchip[aria-expanded="true"] .boq-usercaret { transform: rotate(180deg); }
 .boq-usermenu-back { position: fixed; inset: 0; z-index: 900; }
-.boq-userdrop { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 901; min-width: 240px; background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 14px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 16px 40px rgba(15, 20, 32, .3); animation: boq-dropin .14s ease-out; }
+.boq-userdrop { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; max-width: calc(100vw - 24px); z-index: 901; min-width: 240px; background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 14px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 16px 40px rgba(15, 20, 32, .3); animation: boq-dropin .14s ease-out; }
 @keyframes boq-dropin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .boq-userdrop-who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--ds-hairline); margin-bottom: 4px; }
 .boq-userdrop-ids { display: grid; min-width: 0; }
