@@ -437,6 +437,8 @@ export interface Computed extends Item {
     startISO?: string;
     /** آخر يوم شغل في البند حسب تقويمه (للمعلم = نفس يوم البداية) */
     endISO?: string;
+    lateStartISO?: string;
+    lateEndISO?: string;
 }
 
 /** هل target سابق (مباشر أو غير مباشر) لـ from؟ */
@@ -481,6 +483,25 @@ export function findCyclePath(items: Item[], cycleIds: string[]): string[] {
         if (!(state.get(id) || 0)) { const r = dfs(id); if (r) return r; }
     }
     return cycleIds;
+}
+
+/** تاريخ بداية البند: بتقويم البند لو المشروع مستورد من بريمافيرا، وإلا بتقويم المشروع */
+export function itemStart(project: Project, item: { es: number; startISO?: string }): Date {
+    if (item.startISO) return new Date(item.startISO + 'T00:00:00Z');
+    return dateFor(project.start, Math.max(0, item.es), project.weekend);
+}
+/** تاريخ نهاية البند (آخر يوم شغل) */
+export function itemFinish(project: Project, item: { es: number; ef: number; endISO?: string }): Date {
+    if (item.endISO) return new Date(item.endISO + 'T00:00:00Z');
+    return dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+}
+export function itemLateStart(project: Project, item: { ls: number; lateStartISO?: string }): Date {
+    if (item.lateStartISO) return new Date(item.lateStartISO + 'T00:00:00Z');
+    return dateFor(project.start, Math.max(0, item.ls), project.weekend);
+}
+export function itemLateFinish(project: Project, item: { ls: number; lf: number; lateEndISO?: string }): Date {
+    if (item.lateEndISO) return new Date(item.lateEndISO + 'T00:00:00Z');
+    return dateFor(project.start, Math.max(0, item.lf - 1), project.weekend);
 }
 
 export interface Schedule {

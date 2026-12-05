@@ -1,5 +1,6 @@
 declare const __BUILD__: string;
-import { arBand, arRel, arNoun } from './boq';
+import { arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
+import { applyCalDates } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
 import Deadline from './Deadline';
@@ -1394,7 +1395,7 @@ export function App() {
         const t = window.setTimeout(() => setSchedReady(true), 50);
         return () => window.clearTimeout(t);
     }, [schedAsk]);
-    const baseline = useMemo(() => (heavyProj && !schedReady ? EMPTY_SCHEDULE : compute(project)), [project, heavyProj, schedReady]);
+    const baseline = useMemo(() => (heavyProj && !schedReady ? EMPTY_SCHEDULE : applyCalDates(project, compute(project))), [project, heavyProj, schedReady]);
     // أثر تقويم الإجازات المصري على المدة والنهاية (قبل/بعد) — بيتحسب بمقارنة نفس المشروع بقايمتين من الإجازات
     const holImpact = useMemo(() => {
         // بيتعرض في إعدادات المشروع بس — مش مستاهل نحسب جدولين زيادة مع كل تعديل من أي صفحة تانية
@@ -3330,10 +3331,10 @@ export function App() {
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
-                    <span data-label="أبكر بداية ES">{fmtDate(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
-                    <span data-label="أبكر نهاية EF">{fmtDate(dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
-                    <span data-label="أخر بداية LS">{fmtDate(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
-                    <span data-label="أخر نهاية LF">{fmtDate(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
+                    <span data-label="أبكر بداية ES">{fmtDate(itemStart(project, item))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
+                    <span data-label="أبكر نهاية EF">{fmtDate(itemFinish(project, item))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
+                    <span data-label="أخر بداية LS">{fmtDate(itemLateStart(project, item))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
+                    <span data-label="أخر نهاية LF">{fmtDate(itemLateFinish(project, item))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}

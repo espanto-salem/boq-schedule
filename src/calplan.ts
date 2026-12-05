@@ -92,6 +92,8 @@ export interface CalItem extends Item {
     startISO: string;
     /** آخر يوم شغل في البند (للمعلم = نفس يوم البداية) */
     endISO: string;
+    lateStartISO: string;
+    lateEndISO: string;
 }
 
 export interface CalPlan {
@@ -217,6 +219,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
             critical: tf === 0 && total > 0,
             startISO: isoAt(base, start),
             endISO: isoAt(base, Math.max(start, finish - 1)),
+            lateStartISO: isoAt(base, lateStart),
+            lateEndISO: isoAt(base, Math.max(lateStart, lateFinish - 1)),
         };
     });
 
@@ -247,7 +251,7 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
     const byId = new Map(plan.items.map((it) => [it.id, it] as [string, CalItem]));
     const items = schedule.items.map((it) => {
         const c = byId.get(it.id);
-        return c ? { ...it, startISO: c.startISO, endISO: c.endISO } : it;
+        return c ? { ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO } : it;
     });
     return { ...schedule, items };
 }
