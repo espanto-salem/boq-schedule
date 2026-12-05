@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LINK_LABEL, type Item, type LinkType, type Project } from './boq';
+import { LINK_LABEL, wouldCycle, type Item, type LinkType, type Project } from './boq';
 
 interface Props {
     project: Project;
@@ -12,20 +12,7 @@ interface Props {
 
 const label = (x?: Item) => (x ? `${x.code ? x.code + ' · ' : ''}${x.name}` : '؟');
 
-// هل إضافة الرابط from → to هتعمل حلقة؟ (يعني from أصلاً بيعتمد على to)
-function wouldCycle(items: Item[], from: string, to: string): boolean {
-    const predsOf = new Map(items.map((x) => [x.id, x.preds.map((p) => p.id)] as [string, string[]]));
-    const seen = new Set<string>();
-    const stack: string[] = [from];
-    while (stack.length) {
-        const cur = stack.pop() as string;
-        if (cur === to) return true;
-        if (seen.has(cur)) continue;
-        seen.add(cur);
-        (predsOf.get(cur) || []).forEach((p) => stack.push(p));
-    }
-    return false;
-}
+// D26: نفس فحص الحلقة المستخدم في باقي الواجهات (boq.ts) — مصدر واحد بدل نسخة محلية
 
 // بوب-أب تعديل علاقات بند واحد بس: سوابقه ولواحقه، النوع والفارق، إضافة ومسح — بمعاينة قبل الحفظ
 export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
