@@ -70,3 +70,5 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(checkVersion, 60000);
 
 // build bump to test the no-reload guard
+
+// bump for reload-guard acceptance test
