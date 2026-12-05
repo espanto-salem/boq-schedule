@@ -456,9 +456,9 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
     { key: 'dur', label: 'المدة Dur', tip: 'Dur', render: (item) => `${item.dur} يوم` },
-    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${dd(project, item.es)} ← ${dd(project, item.ef - 1)}` },
+    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${dd(project, item.es)} ← ${dd(project, Math.max(item.es, item.ef - 1))}` },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
-    { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${dd(project, item.es)} / ${dd(project, item.ef - 1)}` },
+    { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${dd(project, item.es)} / ${dd(project, Math.max(item.es, item.ef - 1))}` },
     { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${dd(project, item.ls)} / ${dd(project, item.lf - 1)}` },
     { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${item.tf} يوم` },
     { key: 'preds', label: 'السوابق Pred', tip: 'Pred', render: (item) => String((item.preds || []).length) },
@@ -3331,7 +3331,7 @@ export function App() {
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
                     <span data-label="أبكر بداية ES">{fmtDate(dateFor(project.start, Math.max(0, item.es), project.weekend))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
-                    <span data-label="أبكر نهاية EF">{fmtDate(dateFor(project.start, Math.max(0, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
+                    <span data-label="أبكر نهاية EF">{fmtDate(dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
                     <span data-label="أخر بداية LS">{fmtDate(dateFor(project.start, Math.max(0, item.ls), project.weekend))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
                     <span data-label="أخر نهاية LF">{fmtDate(dateFor(project.start, Math.max(0, item.lf - 1), project.weekend))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>

@@ -9,7 +9,11 @@ import './style.css';
 
 class Guard extends React.Component<{ children: React.ReactNode }, { err: string }> {
     state = { err: '' };
-    static getDerivedStateFromError(e: Error) { return { err: String(e && e.message ? e.message : e) }; }
+    static getDerivedStateFromError(e: Error) {
+        // الخطأ الخام بيتسجل في الكونسول للدعم بس — المستخدم بيشوف رسالة مفهومة
+        try { console.error('[gadwal] render error:', e); } catch (x) { void x; }
+        return { err: String(e && e.message ? e.message : e) };
+    }
     reset = () => {
         try {
             const lib = localStorage.getItem('boq.projects.v1');
@@ -23,7 +27,6 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: string
         return <div dir="rtl" lang="ar" style={{ maxWidth: 460, margin: '12vh auto', padding: 24, textAlign: 'right' }}>
             <h2>حصلت مشكلة في عرض المشروع</h2>
             <p>غالباً فيه رقم غير منطقي في بيانات محفوظة. نسخة من شغلك القديم اتحفظت احتياطي.</p>
-            <p style={{ color: '#888', fontSize: 12 }} dir="ltr">{this.state.err}</p>
             <button type="button" className="boq-btn" onClick={() => location.reload()}>جرّب تاني</button>{' '}
             <button type="button" className="boq-btn is-primary" onClick={this.reset}>امسح المشروع المعطوب وابدأ من جديد</button>
         </div>;

@@ -90,7 +90,7 @@ function digest(project: Project, schedule: ReturnType<typeof compute>, an: Anal
         `تاريخ المتابعة: ${an.statusDate} | المخطط: ${an.plannedNow.toFixed(1)}% | الفعلي: ${an.actualNow.toFixed(1)}% | SPI: ${an.spi ? an.spi.toFixed(2) : '—'} | بنود متأخرة عن المخطط: ${an.late}`,
         an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م | ذروة الصرف الشهري: ${an.topMonths.map((m) => `${m.label} (${money(m.cost)} ج.م)`).join('، ')}` : 'الأسعار لسه مش مدخلة كلها',
         `ذروة العمالة: ${an.peakWorkers} عامل | إجمالي عامل/يوم: ${money(an.manDays)}`,
-        crit.length ? `أهم البنود الحرجة (بالتكلفة): ${crit.map((it) => `${it.name} — ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join(' | ')}` : '',
+        crit.length ? `أهم البنود الحرجة (بالتكلفة): ${crit.map((it) => `${it.name} — ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, Math.max(it.es, it.ef - 1))}`).join(' | ')}` : '',
         behind.length ? `بنود متأخرة عن المخطط: ${behind.map((row) => `${row.it.name} (مخطط ${row.planned.toFixed(0)}% / فعلي ${row.actual.toFixed(0)}%)`).join(' | ')}` : 'مفيش بنود متأخرة عن المخطط',
         upcoming.length ? `أقرب بنود جاية: ${upcoming.map((it) => `${it.name} يبدأ ${fmtDay(project, it.es)}`).join(' | ')}` : '',
         pricedTop.length ? `أسعار البنود (الأعلى تكلفة أولاً — عندك منها كل بند مسعّر): ${pricedTop.map((it) => `${it.name} = ${money(costOf(it))} ج.م (${it.qty} ${it.unit} × ${money(it.rate || 0)} ج.م/${it.unit})`).join(' | ')}${pricedAll.length > 12 ? ` | …وفيه ${arBand(pricedAll.length - 12)} مسعّر أقل` : ''}` : '',
@@ -148,7 +148,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
     if (has(/حرج|المسار/)) {
         const crit = items.filter((it) => it.critical).sort((a, b) => a.es - b.es);
         const share = items.length ? Math.round((crit.length / items.length) * 100) : 0;
-        return `المسار الحرج فيه ${arBand(crit.length)} من ${items.length} (${share}%).${share > 45 ? ' النسبة دي عالية — أي تعطيل في معظم البنود بيأخر التسليم، وده معناه جدول هش محتاج مرونة أكتر.' : ''}\nبالترتيب من الأول للآخر:\n${crit.slice(0, 10).map((it) => `- ${it.name}: ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}`).join('\n')}${crit.length > 10 ? `\n…وفيه ${arBand(crit.length - 10)} حرج كمان (القائمة الكاملة في صفحة الجدول — زر «المسار الحرج بس»).` : ''}\nأي يوم تأخير في البنود دي = يوم تأخير في التسليم.`;
+        return `المسار الحرج فيه ${arBand(crit.length)} من ${items.length} (${share}%).${share > 45 ? ' النسبة دي عالية — أي تعطيل في معظم البنود بيأخر التسليم، وده معناه جدول هش محتاج مرونة أكتر.' : ''}\nبالترتيب من الأول للآخر:\n${crit.slice(0, 10).map((it) => `- ${it.name}: ${it.dur} يوم، من ${fmtDay(project, it.es)} لـ ${fmtDay(project, Math.max(it.es, it.ef - 1))}`).join('\n')}${crit.length > 10 ? `\n…وفيه ${arBand(crit.length - 10)} حرج كمان (القائمة الكاملة في صفحة الجدول — زر «المسار الحرج بس»).` : ''}\nأي يوم تأخير في البنود دي = يوم تأخير في التسليم.`;
     }
 
     // التكلفة والميزانية
@@ -212,7 +212,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
         }).sort((a, b) => a.es - b.es);
         if (!active.length) return `مفيش بنود شغالة في ${MONTH_NAME[m]} — الجدول كله من ${fmtDay(project, 0)} لـ ${fmtDay(project, schedule.total - 1)}.`;
         const monthCost = active.reduce((sum, it) => sum + costOf(it), 0);
-        return `البنود اللي بتشتغل (كلها أو جزء منها) في ${MONTH_NAME[m]} — ${arBand(active.length)}:\n${active.slice(0, 12).map((it) => `- ${it.name}: من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}${costOf(it) > 0 ? ` (${money(costOf(it))} ج.م)` : ''}`).join('\n')}${active.length > 12 ? `\n…وفيه ${arBand(active.length - 12)} كمان (الجدول الكامل في صفحة الجدول).` : ''}${monthCost > 0 ? `\nمجموع قيمة البنود دي كاملة (مش جزء الشهر بس): ${money(monthCost)} ج.م.` : ''}`;
+        return `البنود اللي بتشتغل (كلها أو جزء منها) في ${MONTH_NAME[m]} — ${arBand(active.length)}:\n${active.slice(0, 12).map((it) => `- ${it.name}: من ${fmtDay(project, it.es)} لـ ${fmtDay(project, Math.max(it.es, it.ef - 1))}${costOf(it) > 0 ? ` (${money(costOf(it))} ج.م)` : ''}`).join('\n')}${active.length > 12 ? `\n…وفيه ${arBand(active.length - 12)} كمان (الجدول الكامل في صفحة الجدول).` : ''}${monthCost > 0 ? `\nمجموع قيمة البنود دي كاملة (مش جزء الشهر بس): ${money(monthCost)} ج.م.` : ''}`;
     }
 
     // ميعاد الانتهاء والمدة
@@ -243,7 +243,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
             const it = scored[0].it;
             const planned = itemPlanned(it, an.statusIdx);
             const actual = Math.min(100, Math.max(0, Number(it.progress) || 0));
-            return `بند «${it.name}» (${it.code || 'بلا كود'}):\n- المدة: ${it.dur} يوم عمل — من ${fmtDay(project, it.es)} لـ ${fmtDay(project, it.ef - 1)}.\n- ${it.critical ? 'على المسار الحرج: أي تأخير فيه بيأخر التسليم يوم بيوم.' : `عنده سماحية ${it.tf} يوم (يقدر يتأخر ${it.tf} يوم من غير ما يأخر التسليم).`}\n- الإنجاز: مخطط ${planned.toFixed(0)}% لحد تاريخ المتابعة / فعلي مسجل ${actual.toFixed(0)}%.\n${costOf(it) > 0 ? `- التكلفة: ${money(costOf(it))} ج.م.` : '- من غير سعر مسجل.'}${it.preds.length ? `\n- مستني ${it.preds.length} سابق قبل ما يبدأ.` : '\n- مفيش سوابق — بيبدأ مع بداية المشروع.'}`;
+            return `بند «${it.name}» (${it.code || 'بلا كود'}):\n- المدة: ${it.dur} يوم عمل — من ${fmtDay(project, it.es)} لـ ${fmtDay(project, Math.max(it.es, it.ef - 1))}.\n- ${it.critical ? 'على المسار الحرج: أي تأخير فيه بيأخر التسليم يوم بيوم.' : `عنده سماحية ${it.tf} يوم (يقدر يتأخر ${it.tf} يوم من غير ما يأخر التسليم).`}\n- الإنجاز: مخطط ${planned.toFixed(0)}% لحد تاريخ المتابعة / فعلي مسجل ${actual.toFixed(0)}%.\n${costOf(it) > 0 ? `- التكلفة: ${money(costOf(it))} ج.م.` : '- من غير سعر مسجل.'}${it.preds.length ? `\n- مستني ${it.preds.length} سابق قبل ما يبدأ.` : '\n- مفيش سوابق — بيبدأ مع بداية المشروع.'}`;
         }
     }
 
