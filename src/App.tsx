@@ -595,6 +595,8 @@ export function App() {
     const [cRemote, setCRemote] = useState<Remote | null>(null);
     const [cMsg, setCMsgRaw] = useState('');
     const [cMsgErr, setCMsgErr] = useState(false);
+    // نص تقدّم الرفع للسحابة، بيتعرض جنب شارة الحفظ في الشريط الجانبي كمان (مش في لوحة السحابة بس)
+    const [cSaveNote, setCSaveNote] = useState('');
     // نوع الرسالة بيتحدد صريح: أي خطأ بيتحط بـ cErr عشان يطلع أحمر، ومفيش تخمين من نص الرسالة
     const setCMsg = (text: string, err = false) => { setCMsgRaw(text); setCMsgErr(err); };
     const cErr = (text: string) => setCMsg(text, true);
@@ -1013,9 +1015,10 @@ export function App() {
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(entry.project);
-            const stopTick = cloudSaveProgress(entry.project.items.length, data.length, setCMsg);
+            const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
+            const stopTick = cloudSaveProgress(entry.project.items.length, data.length, saySave);
             let ts: number;
-            try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); }
+            try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); setCSaveNote(''); }
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
@@ -1261,9 +1264,10 @@ export function App() {
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(project);
-            const stopTick = cloudSaveProgress(project.items.length, data.length, setCMsg);
+            const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
+            const stopTick = cloudSaveProgress(project.items.length, data.length, saySave);
             let ts: number;
-            try { ts = await cm.createRemote(cid, cUser, current.name, data); } finally { stopTick(); }
+            try { ts = await cm.createRemote(cid, cUser, current.name, data); } finally { stopTick(); setCSaveNote(''); }
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
@@ -2421,7 +2425,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}><IcoCloud />سجّل دخول عشان تفتح السحابة</button>
