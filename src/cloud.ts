@@ -252,10 +252,10 @@ export type AiUsage = Record<AiFeature, number>;
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     return await Promise.race([p, new Promise<T>((_, rej) => { setTimeout(() => rej(new Error('timeout')), ms); })]);
 }
-async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', val?: unknown, queryStr?: string): Promise<unknown> {
+async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', val?: unknown, queryStr?: string, ms = 10000): Promise<unknown> {
     const tok = await withTimeout(u.getIdToken(), 10000);
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 10000);
+    const t = setTimeout(() => ctl.abort(), ms);
     try {
         const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}${queryStr ? `&${queryStr}` : ''}`, { method, body: method === 'PUT' || method === 'PATCH' ? JSON.stringify(val) : undefined, signal: ctl.signal });
         if (res.status === 401 || res.status === 403) throw new Error('PERMISSION_DENIED');
@@ -291,11 +291,11 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<
 }
 async function dbPut(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val).then(() => undefined as void));
+    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val, undefined, 20000).then(() => undefined as void));
 }
 async function dbPatch(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val).then(() => undefined as void));
+    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val, undefined, 20000).then(() => undefined as void));
 }
 async function dbDel(u: User | null, path: string): Promise<void> {
     const user = dbUser(u);

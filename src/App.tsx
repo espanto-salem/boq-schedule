@@ -597,6 +597,8 @@ export function App() {
     const [cMsgErr, setCMsgErr] = useState(false);
     // نص تقدّم الرفع للسحابة، بيتعرض جنب شارة الحفظ في الشريط الجانبي كمان (مش في لوحة السحابة بس)
     const [cSaveNote, setCSaveNote] = useState('');
+    // نتيجة الحفظ من زر الشريط الجانبي — لازم تبان مكان الزر، لوحة السحابة مش مفتوحة وقتها
+    const [cSideMsg, setCSideMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
     // نوع الرسالة بيتحدد صريح: أي خطأ بيتحط بـ cErr عشان يطلع أحمر، ومفيش تخمين من نص الرسالة
     const setCMsg = (text: string, err = false) => { setCMsgRaw(text); setCMsgErr(err); };
     const cErr = (text: string) => setCMsg(text, true);
@@ -1011,7 +1013,7 @@ export function App() {
         const entry = libRef.current.list.find((x) => x.id === id);
         if (!entry || entry.cloudId) return;
         if (!cloudLock()) return;
-        setCBusy(true); setCSavingId(id);
+        setCBusy(true); setCSavingId(id); setCSideMsg(null);
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(entry.project);
@@ -1022,7 +1024,8 @@ export function App() {
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
-        } catch (e) { cErr(`مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`); } finally { setCBusy(false); setCSavingId(null); }
+            setCSideMsg({ tone: 'ok', text: `«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.` });
+        } catch (e) { const t = `مقدرتش أحفظ في حسابك: ${humanCode(String((e as Error).message || e))}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
@@ -2426,6 +2429,7 @@ export function App() {
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
+                {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}><IcoCloud />سجّل دخول عشان تفتح السحابة</button>
