@@ -1877,6 +1877,11 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
   .boq-more { position: absolute; inset-inline: 8px; bottom: calc(100% + 8px); background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: 16px; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.35); padding: 8px; display: grid; gap: 4px; }
   .boq-more button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 15px; }
   .boq-more button span { font-size: 15px; }
+  /* ستارة خلف قائمة المزيد عشان تبان كشيت مش كارت عايم فوق المحتوى */
+  .boq-more-back { position: absolute; inset-inline: 0; bottom: 100%; height: 100vh; z-index: 0; background: rgba(20,26,44,.42); }
+  .boq-more { z-index: 1; }
+  .boq-more-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 8px; }
+  .boq-more-head strong { font-size: 14px; color: var(--ds-ink-2); font-weight: 600; }
 }
 @media (max-width: 760px) { .boq-top-title h1 { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 22px; line-height: 1.35; } }
 .boq-checklist { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 14px; padding: 12px 16px; border: 1px solid var(--ds-hairline); border-radius: 14px; background: var(--ds-raised); }
@@ -2021,7 +2026,7 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
   html body .boq-side .boq-logo > div > small { display: none; }
   html body .boq-side > .boq-usermenu.is-side { grid-column: 2; min-width: 0; }
   html body .boq-side > .boq-side-proj { grid-column: 1 / -1; }
-  html body .boq-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(136px, 1fr); overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 8px; padding-bottom: 2px; }
+  html body .boq-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 8px) / 2); overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 8px; padding-bottom: 2px; }
   html body .boq-stepnext { min-height: 36px; }
   html body .boq-main { padding: 12px 10px 112px; }
   html body .boq-toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
@@ -2108,3 +2113,21 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
 .gm-sheet-grid { display: grid; grid-template-columns: 70px 1fr; gap: 8px 10px; font-size: 13px; }
 .gm-sheet-grid span { color: var(--muted, #64748b); }
 .gm-crit { color: #dc2626; }
+
+/* --- موبايل: تصليحات UI --- */
+/* المودال كان بيخرج عن الشاشة لأن البادينج كان بيتحسب فوق العرض */
+.boq-modal { box-sizing: border-box; max-width: calc(100vw - 24px); }
+@media (max-width: 480px) {
+  .boq-modal { padding: 16px 14px 14px; border-radius: 18px; }
+  .boq-modal-back { padding: 10px; }
+  .boq-modal-acts { gap: 8px; }
+  /* شريط المؤشرات: كل كارت يقف لوحده بدل ما يبان نص كارت مقطوع */
+  html body .boq-kpis { scroll-snap-type: x mandatory; scroll-padding-inline: 4px; }
+  html body .boq-kpis > .boq-kpi { scroll-snap-align: start; }
+  .boq-chartbox { overflow: hidden; }
+  /* أزرار تعديل العلاقات أيقونات بس: 30px كانت صغيرة على اللمس */
+  .boq-lkacts .boq-btn { min-width: 40px; min-height: 40px; padding: 0 8px; }
+
+  /* أسماء البنود في «محتاجة عينك»: سطرين بدل قصّ في نص الاسم */
+  .boq-dash-attn-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; }
+}

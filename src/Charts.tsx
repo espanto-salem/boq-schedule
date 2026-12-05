@@ -43,6 +43,14 @@ function short(value: number): string {
 
 export interface Tick { i: number; label: string }
 
+// على الشاشات الضيقة منعرضش كل العلامات: بنرمي علامة من كل كام واحدة عشان الكلام ميتلخبطش فوق بعضه
+function fitTicks(ticks: Tick[], iw: number): Tick[] {
+    const maxN = Math.max(2, Math.floor(iw / 64));
+    if (ticks.length <= maxN) return ticks;
+    const step = Math.ceil(ticks.length / maxN);
+    return ticks.filter((_, i) => i % step === 0);
+}
+
 // Bars (optionally a cumulative line on a second scale of 0..max of the line).
 export function BarChart(props: {
     values: number[]; ticks: Tick[]; color: string; label: string; line?: number[]; lineColor?: string; lineLabel?: string;
@@ -74,7 +82,7 @@ export function BarChart(props: {
         {props.values.map((v, i) => <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, PAD.t + ih - y(v))} rx={Math.min(4, bw / 2)} fill={`url(#g-${props.color.replace(/[^a-z0-9]/gi, '')})`} />)}
         {props.line && <polyline fill="none" stroke={props.lineColor || '#d62839'} strokeWidth="2.2" strokeLinejoin="round" points={props.line.map((v, i) => `${x(i)},${yl(v)}`).join(' ')} />}
         {props.line && grid.map((g) => <text key={`r${g}`} x={W - PAD.r + 6} y={PAD.t + ih - g * ih + 4} textAnchor="start" fontSize="11" fill={props.lineColor || '#d62839'}>{short(lineMax * g)}</text>)}
-        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
 
@@ -110,7 +118,7 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
             <circle cx={x(si)} cy={y(props.planned)} r="5" fill="#5c76ad" stroke="#fff" strokeWidth="2" />
             <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />
         </g>}
-        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
 
@@ -150,6 +158,6 @@ export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: n
             {props.eac > 0 && <circle cx={x(n - 1)} cy={y(props.eac)} r="5" fill="none" stroke="#d62839" strokeWidth="2" strokeDasharray="3 2" />}
             <circle cx={x(si)} cy={y(Math.min(props.bac, (props.cumCost[si - 1] || 0)))} r="4.5" fill="#5c76ad" stroke="var(--ds-bg1)" strokeWidth="2" />
         </g>}
-        {props.ticks.map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
