@@ -322,9 +322,47 @@ export function autoSequenceBase(project: Project): Project {
                     if (smart.length) preds = smart.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'سوابق تلقائية: أقرب مرحلة سابقة في نفس التخصص', ruleRef: 'STAGE', conf: 'med' as const, status: 'proposed' as const }));
                 }
             }
+            // قواعد التسلسل الهندسي: العزل بعد اللي بيتعزل، المحارة بعد المباني، النجارة والألومنيوم قبل التشطيبات
+            // الخزانات والسخانات بتتركّب قبل التشطيبات — شيل أي سابق من البلاط/السيراميك
+            if (/خزان|سخان/.test(item.name || '')) preds = preds.filter((x) => !/بلاط|سيراميك/.test((project.items.find((o) => o.id === x.id) || { name: '' }).name || ''));
+            const extra = geoLinks(project.items, item);
+            if (extra.length) {
+                const seen = new Set(preds.map((x) => x.id));
+                preds = preds.concat(extra.filter((x) => !seen.has(x.id)));
+            }
             return { ...item, preds };
         }),
     };
+}
+
+/** روابط هندسية إضافية مبنية على طبيعة البند (مش على رقم المرحلة) */
+function geoLinks(items: Item[], item: Item): Pred[] {
+    const nm = item.name || '';
+    const pick = (re: RegExp, max = 3) => items.filter((o) => o.id !== item.id && re.test(o.name || '')).slice(0, max);
+    const link = (o: Item, reason: string): Pred => ({ id: o.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason, ruleRef: 'GEO', conf: 'high' as const, status: 'proposed' as const });
+    const out: Pred[] = [];
+    // العزل بيتعمل بعد صب العنصر اللي بيتعزل (أساسات + أسقف)
+    if (/عزل/.test(nm)) {
+        const sealFound = /أساس|اساس|قواعد|لبشة|لبشه/.test(nm);
+        const sealSlab = /سطح|أسطح|اسطح|سقف|بلاط/.test(nm);
+        const founds = pick(/خرسانة.*(قواعد|لبشة|لبشه)|قواعد.*خرسانة/);
+        const slabs = pick(/خرسانة.*(أسقف|اسقف|سقف|بلاطات)|سقف.*خرسانة/);
+        (sealFound ? founds : []).forEach((o) => out.push(link(o, 'العزل بيتم بعد صب الأساسات/القواعد')));
+        (sealSlab ? slabs : []).forEach((o) => out.push(link(o, 'العزل بيتم بعد صب الأسقف والبلاطات')));
+        if (!sealFound && !sealSlab) [...founds, ...slabs].forEach((o) => out.push(link(o, 'العزل بيتم بعد صب العنصر اللي بيتعزل')));
+    }
+    // المحارة والبياض بعد مباني الطوب وبعد تركيب الأبواب والشبابيك
+    if (/محار|بياض|مونة/.test(nm)) {
+        pick(/مبان|طوب|بلوك/).forEach((o) => out.push(link(o, 'المحارة بتتم بعد مباني الطوب')));
+        pick(/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/).forEach((o) => out.push(link(o, 'المحارة بتتم بعد تركيب الأبواب والشبابيك')));
+    }
+    // الخزانات والسخانات بتتركّب بعد التأسيسات وقبل البلاط (مش بعد التشطيبات)
+    if (/خزان|سخان/.test(nm)) pick(/تغذية|صرف|مواسير|تأسيس/).forEach((o) => out.push(link(o, 'الخزانات والسخانات بتتركّب بعد تمديدات التغذية والصرف')));
+    // النجارة والألومنيوم (الأبواب والشبابيك) بعد المباني وقبل التشطيبات
+    if (/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/.test(nm)) pick(/مبان|طوب|بلوك/).forEach((o) => out.push(link(o, 'الأبواب والشبابيك بتتركّب بعد المباني وقبل التشطيبات')));
+    // التشطيبات (بلاط/سيراميك/جبس/دهان) بعد النجارة والألومنيوم
+    if (/بلاط|سيراميك|جبس|دهان|معجون/.test(nm)) pick(/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/).forEach((o) => out.push(link(o, 'التشطيبات بتتم بعد تركيب الأبواب والشبابيك')));
+    return out;
 }
 
 // أقصى 4 سوابق من المرحلة اللي قبلها (نفس التخصص الأول)، عشان الجدول يفضل سريع وواضح في المقايسات الكبيرة
@@ -1020,11 +1058,11 @@ function makeSample(): Project {
         { id: 'a2', code: 'A02', trade: 'arch', name: 'بلاط الأرضيات', unit: 'م2', qty: 480, crew: 2, prod: 14, stage: 10 },
         { id: 'a3', code: 'A03', trade: 'arch', name: 'سيراميك حوائط الحمامات والمطابخ', unit: 'م2', qty: 260, crew: 2, prod: 12, stage: 10 },
         { id: 'a4', code: 'A04', trade: 'arch', name: 'أعمال الجبس والأسقف المعلقة', unit: 'م2', qty: 420, crew: 2, prod: 16, stage: 10 },
-        { id: 'a5', code: 'A05', trade: 'arch', name: 'نجارة الأبواب', unit: 'عدد', qty: 34, crew: 2, prod: 4, stage: 11 },
-        { id: 'a6', code: 'A06', trade: 'arch', name: 'الألومنيوم والشبابيك', unit: 'عدد', qty: 42, crew: 2, prod: 3, stage: 11 },
+        { id: 'a5', code: 'A05', trade: 'arch', name: 'نجارة الأبواب', unit: 'عدد', qty: 34, crew: 2, prod: 4, stage: 8 },
+        { id: 'a6', code: 'A06', trade: 'arch', name: 'الألومنيوم والشبابيك', unit: 'عدد', qty: 42, crew: 2, prod: 3, stage: 8 },
         { id: 'a7', code: 'A07', trade: 'arch', name: 'دهانات (معجون ووجهين)', unit: 'م2', qty: 2400, crew: 3, prod: 45, stage: 11 },
         { id: 'p1', code: 'P01', trade: 'plumbing', name: 'تمديدات مواسير التغذية والصرف', unit: 'م.ط', qty: 780, crew: 2, prod: 40, stage: 7 },
-        { id: 'p2', code: 'P02', trade: 'plumbing', name: 'خزانات وسخانات', unit: 'عدد', qty: 6, crew: 1, prod: 3, stage: 12 },
+        { id: 'p2', code: 'P02', trade: 'plumbing', name: 'خزانات وسخانات', unit: 'عدد', qty: 6, crew: 1, prod: 3, stage: 9 },
         { id: 'p3', code: 'P03', trade: 'plumbing', name: 'الأطقم الصحية والخلاطات', unit: 'عدد', qty: 22, crew: 2, prod: 2, stage: 13 },
         { id: 'p4', code: 'P04', trade: 'plumbing', name: 'اختبار الشبكة والتسليم', unit: 'عدد', qty: 1, crew: 1, prod: 1, stage: 14 },
         { id: 'e1', code: 'E01', trade: 'electrical', name: 'مواسير وعلب الكهرباء', unit: 'م.ط', qty: 1200, crew: 2, prod: 45, stage: 7 },
