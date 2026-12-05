@@ -108,7 +108,9 @@ export function importMspdi(xmlText: string): Imported {
         if (wd) {
             const off: number[] = [];
             kids(wd, 'WeekDay').forEach((d) => { const t = Number(text(d, 'DayType')); if (t >= 1 && t <= 7 && text(d, 'DayWorking') === '0') off.push(t - 1); });
-            if (off.length) weekend = off;
+            // D19: لو الملف عرّف الأيام السبعة كلها فالراحة هي اللي مكتوب عليها صفر حتى لو مفيش (أسبوع 7 أيام)، مش الجمعة والسبت
+            const defined = new Set(kids(wd, 'WeekDay').map((d) => Number(text(d, 'DayType')))).size;
+            if (off.length || defined >= 7) weekend = off;
         }
         const ex = kids(cal, 'Exceptions')[0];
         if (ex) kids(ex, 'Exception').forEach((e) => {
@@ -124,6 +126,43 @@ export function importMspdi(xmlText: string): Imported {
     const calList: Calendar[] = cals.map(parseCalRow);
     const rows: Parameters<typeof finishImport>[4] = [];
     let minStart = '';
+    // D19: علاقة بمهمة ملخّصة (Summary) = علاقة بكل مهامها الفرعية. بنحسب الأبناء من مستوى الهيكل (OutlineLevel)
+    const leafKidsOf = new Map<string, string[]>();
+    {
+        const lvl = (t: Element) => Number(text(t, 'OutlineLevel')) || 0;
+        taskEls.forEach((t, i) => {
+            if (text(t, 'Summary') !== '1') return;
+            const mine = lvl(t); const list: string[] = [];
+            for (let j = i + 1; j < taskEls.length && lvl(taskEls[j]) > mine; j += 1) {
+                const k = taskEls[j];
+                if (text(k, 'Summary') !== '1' && text(k, 'IsNull') !== '1') list.push(text(k, 'UID'));
+            }
+            leafKidsOf.set(text(t, 'UID'), list);
+        });
+    }
+    const daysPerWeek = 5; const daysPerMonth = Number(text(root, 'DaysPerMonth')) || 20;
+    const unsupportedLag = new Set<number>();
+    let summaryLinks = 0;
+    const parentPreds = new Map<string, { key: string; type: LinkType; lag: number }[]>();
+    const lagOf = (p: Element) => {
+        const fmt = Number(text(p, 'LagFormat')) || 7;
+        const raw = Number(text(p, 'LinkLag')) || 0; // عُشر دقيقة
+        const mins = raw / 10;
+        if (raw === 0) return 0;
+        if (fmt === 3 || fmt === 4) return mins / 60 / dayH;
+        if (fmt === 5 || fmt === 6) return mins / 60 / dayH;
+        if (fmt === 7 || fmt === 8) return mins / minutesPerDay;
+        if (fmt === 9 || fmt === 10) return (mins / minutesPerDay);
+        if (fmt === 11 || fmt === 12) return (mins / minutesPerDay);
+        unsupportedLag.add(fmt);
+        return 0;
+    };
+    void daysPerWeek; void daysPerMonth;
+    taskEls.forEach((t) => {
+        if (text(t, 'Summary') !== '1') return;
+        const lp = kids(t, 'PredecessorLink').map((p) => ({ key: text(p, 'PredecessorUID'), type: MSP_TO_TYPE[Number(text(p, 'Type'))] || 'FS', lag: Math.round(lagOf(p) * 100) / 100 }));
+        if (lp.length) parentPreds.set(text(t, 'UID'), lp);
+    });
     taskEls.forEach((t) => {
         const u = text(t, 'UID');
         if (u === '0' || text(t, 'Summary') === '1' || text(t, 'IsNull') === '1') return;
@@ -131,15 +170,18 @@ export function importMspdi(xmlText: string): Imported {
         const hours = m ? (Number(m[1] || 0) * dayH + Number(m[2] || 0) + Number(m[3] || 0) / 60) : 0;
         const start = text(t, 'Start').slice(0, 10);
         if (start && (!minStart || start < minStart)) minStart = start;
-        const preds = kids(t, 'PredecessorLink').map((p) => {
-            const fmt = Number(text(p, 'LagFormat')) || 7;
-            const lagRaw = Number(text(p, 'LinkLag')) || 0; // tenths of a minute
-            const lagDays = fmt === 7 || fmt === 8 ? lagRaw / 10 / minutesPerDay : fmt === 5 || fmt === 6 ? lagRaw / 10 / 60 / dayH : 0;
-            return { key: text(p, 'PredecessorUID'), type: MSP_TO_TYPE[Number(text(p, 'Type'))] || 'FS', lag: Math.round(lagDays * 100) / 100 };
-        });
+        const expand = (key: string): string[] => { const k = leafKidsOf.get(key); if (k) { summaryLinks += 1; return k; } return [key]; };
+        const own = kids(t, 'PredecessorLink').flatMap((p) => expand(text(p, 'PredecessorUID')).map((pk) => ({ key: pk, type: (MSP_TO_TYPE[Number(text(p, 'Type'))] || 'FS') as LinkType, lag: Math.round(lagOf(p) * 100) / 100 })));
+        // مهمة جوه ملخّص عليه سوابق: بتورث سوابق الملخّص (كل الأجداد)
+        const inherited: { key: string; type: LinkType; lag: number }[] = [];
+        leafKidsOf.forEach((kidsList, sum) => { if (kidsList.includes(u)) (parentPreds.get(sum) || []).forEach((q) => expand(q.key).forEach((pk) => inherited.push({ ...q, key: pk }))); });
+        const seen = new Set<string>();
+        const preds = own.concat(inherited).filter((q) => { const id = `${q.key}|${q.type}|${q.lag}`; if (seen.has(id) || q.key === u) return false; seen.add(id); return true; });
         rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, dayH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS') });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
+    if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
+    if (unsupportedLag.size) notes.push(`فيه فاصل زمني بصيغة مش مدعومة (كود ${Array.from(unsupportedLag).join('، ')}، زي النسبة المئوية)، اتحط صفر. راجع العلاقات المتأثرة.`);
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
     return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
 }
