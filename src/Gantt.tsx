@@ -107,7 +107,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const dayMode = zoom === 'day';
     const monthMode = zoom === 'month';
     // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
-    const padB = Math.max(5, Math.min(21, Math.round(total * 0.07)));
+    // هامش بداية صغير (يومين-٤ أيام) — كان بيوصل أسبوعين فراغ قبل بداية المشروع على المشاريع الطويلة
+    const padB = Math.max(2, Math.min(4, Math.round(total * 0.02)));
     // هامش النهاية أوسع من البداية عشان آخر بند يبان كامل ومفيش «قطع» عند حرف التشارت
     const padA = padB + Math.max(6, Math.round(total * 0.04));
     const span = total + padB + padA;
