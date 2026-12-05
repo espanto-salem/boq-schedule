@@ -34,6 +34,7 @@ import { AdminPanel } from './AdminPanel';
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
+import { GanttMobile } from './GanttMobile';
 import { KbPanel } from './KbPanel';
 import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
@@ -2855,7 +2856,9 @@ export function App() {
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
-            {view === 'gantt' || winW < 700
+            {winW < 768
+                ? <GanttMobile schedule={schedule} project={project} todayIndex={todayIndex} />
+                : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
                         <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({schedule.items.length} بند): مش بنرسم الجانت تلقائيًا عشان الصفحة والتبويبات تفضل سريعة. البنود كلها موجودة في جدول البنود وفي التصدير.</p>
