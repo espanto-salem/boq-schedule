@@ -659,6 +659,10 @@ export function App() {
     const [shareMail, setShareMail] = useState('');
     const [shareRole, setShareRole] = useState<'editor' | 'viewer'>('viewer');
     const [syncNote, setSyncNote] = useState('');
+    // حالة المزامنة الظاهرة: لسه بقرأ من السحابة → متزامن → فيه تعديلات محلية → بترفع
+    const [syncState, setSyncState] = useState<'off' | 'loading' | 'synced' | 'local' | 'pushing' | 'incoming' | 'conflict'>('off');
+    // مشاريع السحابة اللي وصلت منها أول لقطة: قبلها ممنوع أي رفع
+    const [cloudSeen, setCloudSeen] = useState<Record<string, boolean>>({});
     const revRef = useRef<Record<string, number>>({});
     const lastSent = useRef<Record<string, string>>({});
     // قفل ضد الضغط المزدوج على عمليات السحابة: الضغطة التانية في نفس اللحظة كانت بتعمل نسخة سحابية تانية بنفس الاسم
@@ -828,10 +832,8 @@ export function App() {
     // تقرير البنود اليتيمة: مرة واحدة لكل نسخة مشروع. كان بيتنادى في كل render وجواه مقارنة تربيعية
     // بين البنود اللي ملهاش سابق واللي ملهاش لاحق، وعلى 4000 بند ده بيعلّق الصفحة.
     const orphMemo = useMemo(() => orphanReport(project), [project]);
-    // علامة «فيه تعديل لسه» لفحص النسخة الجديدة: الريلود التلقائي ممنوع وهو شغال
-    useEffect(() => {
-        try { (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000; } catch (e) { void e; }
-    }, [project, lib]);
+    // علامة «فيه تعديل لسه» بقت من الكتابة الفعلية بس (main.tsx: markEditing على input/change).
+    // قبل كده كانت بتتجدد مع أي تغيير في project أو lib، فكانت بتأجّل أي تحديث جاي من السحابة من غير ما حد بيكتب.
     // «فيه حاجة لسه ما اتسجلتش» على مستوى الصفحة كلها: أي كتابة في خانة أو تعديل بتحط العلم، والبانر بيتابع العلم نفسه
     useEffect(() => {
         const read = () => setEditPending(Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now());
@@ -1230,22 +1232,26 @@ export function App() {
     // رفع تعديلات المشروع الحالي
     useEffect(() => {
         const cid = current.cloudId;
-        if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked) return undefined;
+        if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked) { setSyncState('off'); return undefined; }
+        // ممنوع أي رفع قبل ما الاشتراك يجيب نسخة السحابة: الرفع الأعمى عند فتح الصفحة كان بيمسح شغل الأجهزة التانية
+        if (!cloudSeen[cid]) { setSyncState('loading'); return undefined; }
         const data = JSON.stringify(project);
-        if (lastSent.current[cid] === data) return undefined;
+        if (lastSent.current[cid] === data) { setSyncState('synced'); return undefined; }
         setCMsg(null); setCSideMsg(null);
         setSyncNote('بيحفظ في السحابة…');
+        setSyncState('local');
         const t = setTimeout(() => {
+            setSyncState('pushing');
             cm.pushRemote(cid, current.name, data).then(async (ts) => {
                 const ok = await cm.confirmRemote(cid, data);
-                if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب «حفظ».'); return; }
-                revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓');
+                if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب «حفظ».'); setSyncState('local'); return; }
+                revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓'); setSyncState('synced');
             })
-                .catch((e) => setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`));
+                .catch((e) => { setSyncState('local'); setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`); });
         }, 900);
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked]);
+    }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked, cloudSeen]);
     // استقبال تعديلات من أجهزة/أشخاص تانيين
     useEffect(() => {
         if (!cm || !cUser) return undefined;
@@ -1254,31 +1260,40 @@ export function App() {
         let cancelled = false;
         const subscribe = () => { if (cancelled) return; offs = libRef.current.list.filter((e) => e.cloudId).map((e) => cm.watchRemote(e.cloudId as string, (r) => {
             if (!r) return;
+            const cid = e.cloudId as string;
+            // أول لقطة من السحابة = عندنا نسخة السحابة، ومن هنا بس الرفع مسموح
+            setCloudSeen((prev) => (prev[cid] ? prev : { ...prev, [cid]: true }));
             if (e.cloudId === libRef.current.list.find((x) => x.id === libRef.current.current)?.cloudId) setCRemote(r);
-            if (r.by === cm.clientId || r.updatedAt <= (revRef.current[e.cloudId as string] || 0)) return;
+            if (r.by === cm.clientId || r.updatedAt <= (revRef.current[cid] || 0)) return;
             const applyRemote = () => {
                 try {
                     const np = normalize(JSON.parse(r.data) as Project);
                     if (!np) return;
-                    revRef.current[e.cloudId as string] = r.updatedAt;
-                    lastSent.current[e.cloudId as string] = r.data; setAckId(e.cloudId as string);
+                    // ممنوع نضيّع شغل بصمت: نسخة الجهاز المحلية بتتحفظ في سجل نسخ المشروع قبل الاستبدال
+                    try {
+                        const localEntry = libRef.current.list.find((x) => x.id === e.id);
+                        if (localEntry && JSON.stringify(localEntry.project) !== JSON.stringify(np)) pushVersion(e.id, localEntry.project, { force: true });
+                    } catch (er) { void er; }
+                    revRef.current[cid] = r.updatedAt;
+                    lastSent.current[cid] = JSON.stringify(np); setAckId(cid);
                     const latest = libRef.current;
                     commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
                     setSyncNote('وصل تحديث جديد من السحابة ✓');
                 } catch (er) { void er; }
             };
             // تعديل محلي لسه ما اترفعش: ممنوع نستبدل المشروع من تحت إيد اللي بيكتب — بنأجّل التحديث لحد ما يسيب الخانة
-            const deferRemote = (tries: number) => {
+            const deferRemote = () => {
                 if (cancelled) return;
                 const until = Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0);
-                if (Date.now() < until && tries < 40) {
+                if (Date.now() < until) {
+                    setSyncState('incoming');
                     setSyncNote('فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه');
-                    window.setTimeout(() => deferRemote(tries + 1), 1500);
+                    window.setTimeout(deferRemote, 1500);
                     return;
                 }
                 applyRemote();
             };
-            deferRemote(0);
+            deferRemote();
         }, () => setSyncNote('مقدرتش أقرا من السحابة (صلاحية أو إنترنت).'))); };
         const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
         const h = w.requestIdleCallback ? w.requestIdleCallback(subscribe, { timeout: 3000 }) : window.setTimeout(subscribe, 700);
@@ -2648,7 +2663,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId && ackId === current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : (cloudOn && current.cloudId) ? (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>) : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />فيه تعديلات محلية — هتترفع للسحابة خلال ثانية</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
