@@ -1040,7 +1040,11 @@ export function App() {
         // ضغطة واحدة = نسخة واحدة: الضغط المزدوج كان بيعمل نسختين بنفس الاسم ونسختين في السحابة
         if (!cloudLock()) return;
         const nid = uid();
-        const copyName = `${src.name} (نسخة)`;
+        // W-5: مفيش نسختين بنفس الاسم — لو الاسم متاخد نزوّد رقم
+        const taken = new Set(libRef.current.list.map((x) => x.name));
+        let copyName = `${src.name} (نسخة)`;
+        let cn = 2;
+        while (taken.has(copyName)) { copyName = `${src.name} (نسخة ${cn})`; cn += 1; }
         const copyProject = JSON.parse(JSON.stringify(src.project));
         commit({ ...libRef.current, list: libRef.current.list.concat([{ id: nid, name: copyName, project: copyProject }]) }, true);
         const m = cm;
