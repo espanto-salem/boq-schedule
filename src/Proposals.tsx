@@ -103,7 +103,10 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
 }) {
     // الجدول المرجعي: الأصل المحفوظ وقت أول تطبيق، وإلا المشروع الحالي
     const ref = base || project;
-    const baseSch = useMemo(() => compute(ref), [ref]);
+    // مشروع كبير: مفيش أي حساب تلقائي وقت الفتح — المستخدم هو اللي يقرر (زرار «احسب البدايل»)
+    const bigAuto = ref.items.length > BIG_AUTO_MAX;
+    const [bigRun, setBigRun] = useState(false);
+    const baseSch = useMemo(() => (bigAuto && !bigRun ? ({ items: [], total: 0, cycle: false } as unknown as ReturnType<typeof compute>) : compute(ref)), [ref, bigAuto, bigRun]);
     const baseCost = useMemo(() => ref.items.reduce((s, it) => s + costOf(it), 0), [ref]);
 
     // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام النظام
@@ -146,9 +149,6 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             .catch(() => setAi({ state: 'failed', model: '', alts: null }));
     };
     const [fastP, setFastP] = useState<{ key: Project; plan: FastestPlan } | null>(null);
-    // مشروع كبير: مفيش حساب تلقائي، وزرار «احسب البدايل» هو اللي بيشغّله
-    const bigAuto = ref.items.length > BIG_AUTO_MAX;
-    const [bigRun, setBigRun] = useState(false);
     const projKey = `${ref.name || ''}|${ref.start}|${ref.items.length}`;
     useEffect(() => { setBigRun(false); }, [projKey]);
     useEffect(() => {
