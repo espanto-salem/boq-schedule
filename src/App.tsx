@@ -446,6 +446,7 @@ const GANTT_MAX_ROWS = 600;
 const BIG_DEFER = 600;
 // أعمدة الملف اللي مش عارفينها من آخر استيراد ملف — بتتعرض في شاشة المراجعة
 let lastImportUnknown: string[] = [];
+let lastImportSkipped: { row: number; why: string; text: string; sheet: string }[] = [];
 const EMPTY_SCHEDULE = { items: [], total: 0, cycle: false, cycleIds: [], criticalIds: [] } as unknown as ReturnType<typeof compute>;
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
@@ -516,7 +517,7 @@ export function App() {
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[] } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -1661,57 +1662,13 @@ export function App() {
     const openedRef = useRef<{ id: string; fp: string } | null>(null);
     // مشروع محفوظ اتفتح ولسه المستخدم ما عدّلش فيه: المدقق يقترح بس ومايعدّلش لوحده
     const savedUntouched = () => !!openedRef.current && openedRef.current.fp !== '' && userEditedRef.current !== libRef.current.current;
+    // ممنوع أي إرسال خارجي تلقائي: مدقق العلاقات بالذكاء الاصطناعي بيشتغل بس لما المستخدم يدوس زراره بنفسه.
+    // فتح المشروع أو الحساب أو تغيير المشروع مش بيبعت أي طلب.
     useEffect(() => {
-        if (!project.items.length) return undefined;
+        if (!project.items.length) { setAutoAuditState('idle'); return; }
         const pid = current.cloudId || current.id;
         if (!openedRef.current || openedRef.current.id !== pid) openedRef.current = { id: pid, fp: freshIds.current.has(current.id) || freshIds.current.has(pid) ? '' : auditFp };
-        if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
-        // ممنوع أي إرسال تلقائي لبيانات المشروع: المدقق بالذكاء الاصطناعي بيشتغل بس بعد موافقة المستخدم
-        if (!aiConsent()) return undefined;
-        if (auditFpRef.current === auditFp) return undefined;
-        auditFpRef.current = auditFp;
-        const proposeOnly = openedRef.current.fp === auditFp || savedUntouched();
-        setAutoAuditState('busy');
-        let alive = true;
-        aiAuditRelations({ items: project.items }).then((res) => {
-            if (!alive) return;
-            setAutoAuditState('done');
-            // الاعتماد التلقائي: اقتراحات المدقق اللي مفيش عليها تعارض مع القواعد (مبتعملش حلقة مقفولة
-            // ومش موجودة أصلاً) بتتعتمد لوحدها وتتسجل في سجل الملاحظات، مع إمكانية التراجع.
-            const cur = projectRef.current;
-            let items = cur.items;
-            const added: { from: string; to: string; why: string }[] = [];
-            (proposeOnly ? [] : (res.missing || [])).forEach((m) => {
-                const target = items.find((i) => i.id === m.to);
-                const source = items.find((i) => i.id === m.from);
-                if (!target || !source) return;
-                if (reachesPred(items, m.to, m.from)) return;
-                if ((target.preds || []).some((p) => p.id === m.from)) return;
-                // اعتماد سابق مسجّل في سجل الملاحظات: مفيش داعي نضيفه تاني ولا نظهر رسالة
-                if ((cur.feedback || []).some((f) => f.action === 'accept' && f.itemId === m.to && f.predId === m.from)) return;
-                if (readAccepted().has(`${m.to}|${m.from}`)) return;
-                items = items.map((it) => (it.id === m.to ? {
-                    ...it,
-                    preds: it.preds.concat([{ id: m.from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${m.why}`, conf: 'high' as const, status: 'accepted' as const }]),
-                } : it));
-                added.push(m);
-            });
-            if (added.length) {
-                markAccepted(added.map((m) => `${m.to}|${m.from}`));
-                const back = cur;
-                const entries = added.map((m) => ({ ts: new Date().toISOString(), itemId: m.to, predId: m.from, action: 'accept' as const, note: 'اعتماد تلقائي (مدقق النظام + مفيش تعارض مع القواعد)' }));
-                const next = { ...cur, items, feedback: (cur.feedback || []).concat(entries), auditStamp: auditFp };
-                projectRef.current = next;
-                update(next);
-                setAutoAudit({ ...res, missing: [] });
-                setToast(`اتعتمد تلقائيًا ${arRel(added.length)} من اقتراحات المدقق — التفاصيل في سجل الملاحظات`);
-                setUndo(() => () => { projectRef.current = back; update(back); setToast('تم التراجع عن الاعتماد التلقائي'); });
-            } else {
-                setAutoAudit(res);
-                if (!proposeOnly) update({ ...cur, auditStamp: auditFp });
-            }
-        }).catch(() => { if (alive) setAutoAuditState('err'); });
-        return () => { alive = false; };
+        setAutoAuditState((st) => (st === 'busy' ? 'done' : 'idle'));
     }, [auditFp]);
     // اعتماد تلقائي للعلاقات اللي القواعد رشّحتها بثقة عالية ومن غير تعارض أو حلقة — قرار المهندس:
     // المدقق يعتمد المناسب لوحده، والمشكوك فيه يفضل للمراجعة. كل اعتماد بيتسجل في سجل الملاحظات وله تراجع.
@@ -1910,7 +1867,7 @@ export function App() {
         }
     };
 
-    const runImport = (source: string = importText, lead: string = '', base?: Project, fromPaste = true) => {
+    const runImport = (source: string = importText, lead: string = '', base?: Project, fromPaste = true, mode: 'new' | 'add' | 'replace' | 'paste' = 'paste') => {
         const parsed = parseBOQ(source);
         const leftOver = parsed.unresolved || [];
         if (!parsed.items.length) {
@@ -1918,7 +1875,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, mode, skipped: fromPaste ? [] : lastImportSkipped });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -1952,37 +1909,6 @@ export function App() {
         setProdProps((cur) => cur.filter((x) => x !== pr));
     };
 
-    // التدقيق الآلي بعد الاستيراد/الإنشاء: المدقق بيعدّي على العلاقات فورًا، وإضافته بتتطبق بس لو موافقة للقواعد الهندسية
-    // (مش بتخالف ترتيب المراحل، مش بتخالف قاعدة معروفة، ومش بتعمل حلقة) — أي حاجة تانية بتفضل زي ما القواعد سابتها
-    const autoAuditImported = async (base: Project) => {
-        let cur = base;
-        try {
-            const audit = await aiAuditRelations(base);
-            const byId = new Map(base.items.map((it) => [it.id, it] as [string, Item]));
-            const ctx = base.items.map((x) => x.name).join(' ');
-            let items2 = base.items;
-            let fixes = 0;
-            for (const m of audit.missing.slice(0, 20)) {
-                const from = byId.get(m.from); const to = byId.get(m.to);
-                if (!from || !to) continue;
-                const freshTo = items2.find((it) => it.id === m.to);
-                if (!freshTo || freshTo.preds.some((p) => p.id === m.from)) continue;
-                const sf = strictStage(from.name); const st = strictStage(to.name);
-                if (sf != null && st != null && sf > st) continue;
-                if (illogicalLink(from, to, ctx)) continue;
-                if (wouldCycle(items2, m.from, m.to)) continue;
-                items2 = items2.map((it) => it.id === m.to ? { ...it, preds: it.preds.concat([{ id: m.from, type: 'FS' as const, lag: 0, src: 'ai' as const, reason: `مدقق آلي عند الاستيراد: ${m.why}`, conf: 'med' as const, status: 'accepted' as const }]) } : it);
-                fixes += 1;
-            }
-            if (fixes) cur = enforceLogic({ ...base, items: items2 }).project;
-        } catch (e) { void e; }
-        if (projectRef.current !== base) return; // المستخدم عدّل حاجة أثناء المراجعة — منطبّقش فوق تعديلاته
-        const finalP = finalizeFreshProject(cur, RULES_VERSION, 'اعتماد آلي بعد مراجعة المدقق');
-        projectRef.current = finalP;
-        update(finalP);
-        setLinkAudit(auditLinks(finalP));
-    };
-
     const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean }) => {
         setImportReview(null);
         const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
@@ -2001,10 +1927,7 @@ export function App() {
         projectRef.current = next;
         update(next);
         setLinkAudit(auditLinks(next)); setRelReview(true);
-        void autoAuditImported(next);
-        void proposeProdRates(parsedItems);
-        // الخطة الأولى تلقائيًا: القواعد بنت جدول فوري تحتياطي، والنموذج بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها
-        if (addedCount > 0 && !aiBusy && next.items.some((it) => !it.prodSrc)) void runAi(null, 'استيراد: ');
+        // مفيش أي طلب للذكاء الاصطناعي هنا: الاستيراد بيخلص بالقواعد المحلية، وأي طلب خارجي بيبدأ من زرار المستخدم
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsedItems.filter((item) => item.rate && item.rate > 0).length;
         setImportGaps({ noRate: parsedItems.filter((it) => !(it.rate > 0)).map((it) => it.name), noQty: parsedItems.filter((it) => !(it.qty > 0)).map((it) => it.name) });
@@ -2121,7 +2044,7 @@ export function App() {
         } catch (e) { setImportNote('مقدرتش أجهّز النموذج — جرّب تاني.'); void e; }
     };
     const offerImport = (lines: string[], lead: string, fileName: string) => {
-        if (!project.items.length) { runImport(lines.join('\n'), lead, undefined, false); return; }
+        if (!project.items.length) { runImport(lines.join('\n'), lead, undefined, false, 'add'); return; }
         setPendingImport({ lines, lead, fileName });
     };
     const chooseImport = (mode: 'new' | 'add' | 'replace') => {
@@ -2129,8 +2052,8 @@ export function App() {
         setPendingImport(null);
         if (!pend) return;
         const text = pend.lines.join('\n');
-        if (mode === 'add') { runImport(text, pend.lead, undefined, false); return; }
-        if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }, false); return; }
+        if (mode === 'add') { runImport(text, pend.lead, undefined, false, 'add'); return; }
+        if (mode === 'replace') { runImport(text, pend.lead, { ...project, whatIf: null, items: [] }, false, 'replace'); return; }
         const id = uid();
         const base: Project = { ...emptyProject(), start: project.start, weekend: project.weekend, holidays: project.holidays, holidayPack: project.holidayPack };
         const rawName = (pend.fileName.replace(/\.xlsx$/i, '').trim() || 'مشروع من ملف').slice(0, 56);
@@ -2139,7 +2062,7 @@ export function App() {
         while (taken.has(name)) { name = `${rawName} (${n})`; n += 1; }
         commit({ current: id, list: libRef.current.list.concat([{ id, name, project: base }]) });
         setOpenId(null);
-        runImport(text, pend.lead, base, false);
+        runImport(text, pend.lead, base, false, 'new');
     };
     const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files && event.target.files[0];
@@ -2151,8 +2074,9 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             lastImportUnknown = auto.unknown || [];
+            lastImportSkipped = auto.skipped || [];
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
-            if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
+            if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}. `, file.name);
         } catch (error) {
             setImportNote('ما قدرتش أقرا الملف ده. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
@@ -2205,6 +2129,7 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             lastImportUnknown = auto.unknown || [];
+            lastImportSkipped = auto.skipped || [];
             if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
             const parsed = parseBOQ(auto.lines.join('\n'));
             if (!parsed.items.length) { setImportNote('الملف اتقرا بس مفيش سطر بند واضح (اسم + كمية + وحدة).'); return; }
@@ -2634,11 +2559,12 @@ export function App() {
                     {importReview && createPortal(<div className="boq-modal-back" onClick={() => setImportReview(null)}>
                         <div className="boq-modal" role="dialog" aria-label="مراجعة الاستيراد قبل التنفيذ" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع قبل الاستيراد</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportReview(null)}>×</button></div>
-                            <p className="boq-note">اتعرفنا على <b>{importReview.items.length} بند</b> هيدخلوا الجدول{importReview.base ? ' بدل البنود الحالية' : ''}. راجع الأرقام دي الأول:</p>
+                            <p className="boq-note">اتعرفنا على <b>{importReview.items.length} بند</b> {importReview.mode === 'new' ? 'هيدخلوا مشروع جديد' : importReview.mode === 'replace' ? 'هيدخلوا بدل البنود الحالية' : importReview.mode === 'add' ? 'هيتضافوا للبنود الحالية' : 'هيدخلوا الجدول'}. راجع الأرقام دي الأول:</p>
                             <ul className="boq-issues">
                                 <li>من غير سعر: <b>{importReview.items.filter((it) => !(it.rate > 0)).length}</b> بند (مش هيتدخلوا في التكلفة لحد ما تسعّرهم)</li>
                                 <li>من غير كمية واضحة: <b>{importReview.items.filter((it) => !(it.qty > 0)).length}</b> بند</li>
                                 {importReview.unknown.length ? <li>أعمدة في الملف مش متعرف عليها: {importReview.unknown.slice(0, 6).map((name) => `«${name}»`).join('، ')}{importReview.unknown.length > 6 ? ` و${importReview.unknown.length - 6} تاني` : ''} — العمود اللي مش متعرف عليه بيتقرا كنص ومش بيدخل الحساب.</li> : null}
+                                {importReview.skipped.length ? <li>صفوف اتجاهلت: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length}</b> بند ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length}</b> بند — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
@@ -2754,6 +2680,9 @@ export function App() {
             </Callout>;
         })()}
 
+        {cUser && cUser.uid === ADMIN_UID && <div className="boq-audit-act" style={{ marginTop: 8 }}>
+            <button type="button" className="boq-btn is-quiet" onClick={() => void proposeProdRates(project.items)}>اقترح معدلات إنتاجية للبنود اللي مالهاش معدل (ذكاء اصطناعي)</button>
+        </div>}
         {prodProps.length > 0 && cUser && cUser.uid === ADMIN_UID && <Callout title={`معدلات إنتاجية جديدة مقترحة (${prodProps.length})`} tone="info">
             البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. النظام قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
             <ul className="boq-issues">{prodProps.map((pr, i) => (
@@ -3262,7 +3191,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); if (!aiBusy && sug.items.some((it) => !it.prodSrc)) void runAi(null, 'بعد اقتراح العلاقات: '); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />

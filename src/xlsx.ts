@@ -197,19 +197,22 @@ export const SUPPORTED_COLS: { label: string; hint: string }[] = [
     { label: 'الطاقم', hint: 'الطاقم / Crew / عدد الأفراد' },
     { label: 'المرحلة', hint: 'المرحلة / Phase / البند الرئيسي' },
 ];
+// مطابقة مستقلة لكل عمود بترتيب أولوية: عمود واحد ميتسجلش في خانتين، و«الفئة» مش سعر
+const HEAD_RULES: [Cls, RegExp][] = [
+    ['code', /^(م|م\.|م\/|مسلسل|مسلسله|رقم|كود|الكود|رقم البند|كود البند|no\.?|#|ser\.?|sr\.?|sl\.?|code|item no\.?|item code|s\/n|ر\.م|الرقم)$/],
+    ['crew', /طاقم|افراد|عمال|crew|team size/],
+    ['prod', /انتاجيه|معدل الانتاج|productivity|output rate/],
+    ['rate', /سعر|unit rate|\brate\b|price|تكلفه للوحده|تكلفه الوحده|unit cost|قيمه الوحده/],
+    ['total', /اجمال|مجموع|total|amount|قيمه|مبلغ/],
+    ['qty', /كمي|qty|quantit|^العدد$|^عدد$/],
+    ['unit', /وحد|\bunit\b|uom|u\.m/],
+    ['stage', /مرحله|مراحل|phase|بند رئيسي|فئات|category|^فئه$|^الفئه$/],
+    ['name', /بند|بنود|وصف|بيان|اعمال|تفاصيل|مواصفات|item|description|desc|particulars|work/],
+];
 function headCls(cell: string): Cls | '' {
     if (!cell || cell.length > 34) return '';
     const s = squash(cell).replace(/[\n\r]+/g, ' ');
-    if (/^(م|م\.|م\/|مسلسل|مسلسله|رقم|كود|الكود|رقم البند|كود البند|no\.?|#|ser\.?|sr\.?|sl\.?|code|item no\.?|item code|s\/n|ر\.م|الرقم)$/.test(s)) return 'code';
-    // الطاقم قبل الكمية: «عدد الأفراد» مش كمية
-    if (/طاقم|افراد|عمال|crew|team size/.test(s)) return 'crew';
-    if (/انتاجيه|معدل الانتاج|productivity|output rate/.test(s)) return 'prod';
-    if (/مرحله|مراحل|phase|بند رئيسي|البند الرئيسي/.test(s)) return 'stage';
-    if (/اجمال|مجموع|total|amount|قيمه|مبلغ|اجمالي/.test(s)) return 'total';
-    if (/سعر|فئه|فئات|rate|price|تكلفه للوحده|تكلفه الوحده|unit cost/.test(s)) return 'rate';
-    if (/كمي|qty|quantit|^العدد$|^عدد$/.test(s)) return 'qty';
-    if (/وحد|\bunit\b|uom|u\.m/.test(s)) return 'unit';
-    if (/بند|بنود|وصف|بيان|اعمال|تفاصيل|مواصفات|item|description|desc|particulars|work/.test(s)) return 'name';
+    for (const [cls, re] of HEAD_RULES) if (re.test(s)) return cls;
     return '';
 }
 const isHeaderRow = (row: string[]) => {
@@ -217,10 +220,31 @@ const isHeaderRow = (row: string[]) => {
     row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
     return set.size >= 2 && (set.has('qty') || set.has('unit'));
 };
+/** سطر عناوين تاني (عربي/إنجليزي) لازم يكون كله نص: أي صف فيه رقم (كمية أو سعر أو كود) يبقى صف بيانات وممنوع يتشال */
+const isSecondHeader = (row: string[]) => {
+    if (!row || !row.length) return false;
+    if (row.some((cell) => !!cell && parseNum(cell) === parseNum(cell))) return false;
+    const set = new Set<string>();
+    row.forEach((cell) => { if (cell && parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
+    return set.size >= 2 && (set.has('qty') || set.has('unit'));
+};
 
 export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; prod: number; crew: number; stage: number; }
 export interface SheetPlan { header: number; cols: ColMap; auto: boolean; }
 export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1, prod: -1, crew: -1, stage: -1 };
+const COL_ORDER: Cls[] = ['name', 'code', 'qty', 'unit', 'rate', 'total', 'prod', 'crew', 'stage'];
+/** ممنوع نفس العمود يتسجل في خانتين: أول خانة بالترتيب بتاخده والباقي بيتفضّى */
+function dedupeCols(cols: ColMap): ColMap {
+    const out = { ...cols };
+    const used = new Set<number>();
+    COL_ORDER.forEach((key) => {
+        const c = out[key];
+        if (c < 0) return;
+        if (used.has(c)) { out[key] = -1; return; }
+        used.add(c);
+    });
+    return out;
+}
 
 function numericShare(rows: string[][], col: number, from: number): number {
     let n = 0; let ok = 0;
@@ -295,12 +319,12 @@ export function detectPlan(rows: string[][]): SheetPlan | null {
         apply(rows[best] || []);
         // صف عناوين تاني تحته (زي Unit / Qty / Rate بالإنجليزي)
         const nextRow = rows[best + 1] || [];
-        if (isHeaderRow(nextRow) || nextRow.filter((c) => c && headCls(c)).length >= 2) { apply(nextRow); header = best + 1; }
+        if (isSecondHeader(nextRow)) { apply(nextRow); header = best + 1; }
         // عمود الاسم: نفضّل «وصف/Description» على «Item/بند»، ونتأكد إن محتواه نص مش أرقام (Item ممكن يكون مسلسل)
         const specific = [rows[best] || [], nextRow].map((row) => row.findIndex((cell) => cell && parseNum(cell) !== parseNum(cell) && /وصف|بيان|تفاصيل|description|desc\b|particulars/i.test(squash(cell)) && headCls(cell) === 'name')).find((c) => c >= 0);
         if (specific !== undefined && specific >= 0) cols.name = specific;
         if (cols.name >= 0 && numericShare(rows, cols.name, header + 1) > 0.6) { if (cols.code < 0) cols.code = cols.name; cols.name = -1; }
-        const filled = fillByContent(rows, header + 1, cols);
+        const filled = fillByContent(rows, header + 1, dedupeCols(cols));
         return { header, cols: filled, auto: true };
     }
     // مفيش صف عناوين: نستنتج من المحتوى
@@ -315,7 +339,8 @@ const TOTAL_NAME = /^\s*(اجمال|إجمال|الاجمال|الإجمال|م�
 const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
 const cleanText = (text: string) => String(text || '').replace(/[\u200b-\u200f]/g, '').replace(/^["'«“]+|["'»”]+$/g, '').replace(/\s+/g, ' ').trim();
 
-export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; divisions: { name: string; count: number; total: number }[]; }
+export interface SkippedRow { row: number; why: string; text: string; }
+export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; divisions: { name: string; count: number; total: number }[]; skipped: SkippedRow[]; }
 
 /** صفوف الملاحظات والتعليمات مش أقسام: مينفعش تتحول لاسم قسم */
 const NOTE_ROW = /^(ملاحظ|ملحوظ|يجب|يرجى|يراع|يراعى|يراعى|على المقاول|علي المقاول|السعر يشمل|الاسعار تشمل|الأسعار تشمل|تنبيه|هام|يتم|يرجى ملاحظة|ملاحظات|ملاحظه|n\.?b)/i;
@@ -349,11 +374,13 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     let subN = 0;
     let sec = '';
     const division = divisionOf(sheet.name);
+    const skipped: SkippedRow[] = [];
+    const skip = (r: number, why: string, text: string) => { if (skipped.length < 12) skipped.push({ row: r + 1, why, text: cleanText(String(text || '')).slice(0, 60) }); };
     const get = (row: string[], c: number) => (c >= 0 ? row[c] || '' : '');
     for (let r = plan.header + 1; r < sheet.rows.length; r++) {
         const row = sheet.rows[r] || [];
         if (!row.some((c) => c)) continue;
-        if (r > plan.header + 1 && isHeaderRow(row)) continue;
+        if (r > plan.header + 1 && (isHeaderRow(row) || isSecondHeader(row))) { skip(r, 'سطر عناوين متكرر', row.filter(Boolean).join(' · ')); continue; }
         const name = cleanText(get(row, cols.name));
         const code = cleanText(get(row, cols.code));
         const qty = parseNum(get(row, cols.qty));
@@ -366,10 +393,10 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
             ...(prodV > 0 ? [`#prod=${prodV}`] : []),
             ...(stageV > 0 ? [`#stage=${stageV}`] : []),
         ];
-        if (!name) continue;
+        if (!name) { if (qty > 0 || parseNum(get(row, cols.rate)) > 0) skip(r, 'من غير وصف', row.filter(Boolean).join(' · ')); continue; }
         // ملف من غير صف عناوين: الصف الأول لو الكمية فيه نص يبقى هو العناوين
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
-        if (TOTAL_NAME.test(name)) { ctx = ''; continue; }
+        if (TOTAL_NAME.test(name)) { ctx = ''; skip(r, 'سطر إجمالي', name); continue; }
         if (!(qty > 0)) {
             const rateOnly = parseNum(get(row, cols.rate));
             if (rateOnly > 0 && !/^[\d.\s\-]+$/.test(name)) {
@@ -421,14 +448,14 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         at.count += 1; at.total += (Number(cells[1]) || 0) * (rateCell ? Number(rateCell.slice(6)) || 0 : 0);
         divMap.set(name, at);
     });
-    return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()) };
+    return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()), skipped };
 }
 
-export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; }
+export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; skipped: (SkippedRow & { sheet: string })[]; }
 
 // استيراد تلقائي لكل الشيتات اللي فيها بنود
 export function autoImport(sheets: SheetData[]): ImportSummary {
-    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [] };
+    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [], skipped: [] };
     const run = (wantAuto: boolean) => sheets.forEach((sheet) => {
         const plan = detectPlan(sheet.rows);
         if (!plan || plan.auto !== wantAuto) return;
@@ -444,6 +471,7 @@ export function autoImport(sheets: SheetData[]): ImportSummary {
             });
         }
         const res = extractItems(sheet, plan);
+        res.skipped.forEach((row) => { if (out.skipped.length < 20) out.skipped.push({ ...row, sheet: sheet.name }); });
         if (!res.count || (!wantAuto && res.count < 3)) return;
         out.sheets.push({ name: sheet.name, count: res.count, total: res.total });
         out.lines.push(...res.lines);
