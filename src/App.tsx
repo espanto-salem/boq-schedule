@@ -1787,6 +1787,8 @@ export function App() {
 
     // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)
     const [ganttAll, setGanttAll] = React.useState(false);
+    // حالة رسم الجانت الكبير: الزرار يتعطّل ويقول «بترسم الجانت…» لحد ما الرسم يخلص
+    const [ganttBusy, setGanttBusy] = React.useState(false);
     useEffect(() => { setGanttAll(false); }, [lib.current]);
 
     const exportChecked = (kind: 'xml' | 'xer') => {
@@ -2887,7 +2889,7 @@ export function App() {
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
                         <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({schedule.items.length} بند): مش بنرسم الجانت تلقائيًا عشان الصفحة والتبويبات تفضل سريعة. البنود كلها موجودة في جدول البنود وفي التصدير.</p>
-                        <button type="button" className="boq-btn" onClick={() => setGanttAll(true)}>ارسم الكل (بطيء)</button>
+                        <button type="button" className="boq-btn" disabled={ganttBusy} onClick={() => { if (ganttBusy) return; setGanttBusy(true); window.setTimeout(() => { setGanttAll(true); window.setTimeout(() => setGanttBusy(false), 600); }, 60); }}>{ganttBusy ? `بترسم الجانت… (${arBand(schedule.items.length)})` : 'ارسم الكل (بطيء)'}</button>
                     </div>
                     : <GanttLazy><Gantt
                     linkMode={linkMode}
