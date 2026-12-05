@@ -383,7 +383,7 @@ function Editor(props: {
                 const cost = costOf(item);
                 return <>
                     <p className="boq-note">{succ.length ? `اللاحقين (${succ.length}): ${succ.slice(0, 5).map((o) => o.name).join('، ')}${succ.length > 5 ? ' وغيرهم' : ''}.` : 'مفيش بنود بعد البند ده.'}</p>
-                    <p className="boq-note">التكلفة: {money(cost)} ج.م · العمالة: {workersOf(item)} عامل يوميًا · المعدات: {item.equip || 0} · السماحية الكلية: {item.tf} يوم · الحرة: {item.ff} يوم · الإنجاز: {item.progress || 0}%</p>
+                    <p className="boq-note">التكلفة: {cost > 0 ? `${money(cost)} ج.م` : 'مش مسعر'} · العمالة: {workersOf(item)} عامل يوميًا · المعدات: {item.equip || 0} · السماحية الكلية: {item.tf} يوم · الحرة: {item.ff} يوم · الإنجاز: {item.progress || 0}%</p>
                 </>;
             })()}
         </div>
@@ -3553,7 +3553,7 @@ export function App() {
             <div className="boq-mini">
                 <div className="boq-stat"><span>إجمالي التكلفة (ج.م)</span><b>{money(an.totalCost)}</b></div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
-                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length ? money(Math.max(...an.months.map((row) => row.cost))) : '0'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
+                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
             </div>
             {(() => {
