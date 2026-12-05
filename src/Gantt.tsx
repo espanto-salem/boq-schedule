@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, type Computed, type Project, type Schedule } from './boq'
+import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
@@ -92,6 +92,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const linkFocus = linkFocusRaw === true;
     const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
+    // D26: نفس فحص الحلقة المستخدم في واجهة الربط — البنود اللي الربط عليها هيعمل حلقة بتتعلم وبتتمنع
+    const [blockMsg, setBlockMsg] = useState('');
+    const blocked = new Set<string>(linkDrag ? project.items.filter((it) => wouldCycle(project.items, linkDrag.from, it.id)).map((it) => it.id) : []);
     const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
     const focusId = openId || (sel.size === 1 ? Array.from(sel)[0] : null);
@@ -186,6 +189,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (Math.abs(px(day) - px(rawTicks[index - 1])) >= minGap && Math.abs(px(rawTicks[index + 1]) - px(day)) >= minGap));
 
     const TOP_ROWS = 1; // صف معلم «بداية المشروع» فوق البنود — «نهاية المشروع» تحتها
+    const noRows = schedule.items.length === 0;
     const MILE_ROWS = 2;
     // بداية ونهاية شريط كل صف بند على المسار — بتتحسب مرة وتتستخدم في تمرير الأسهم من غير ما تعدي على أي شريط
     const rowSpanX = new Map<number, { a: number; b: number }>();
@@ -699,12 +703,17 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                     </div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + MILE_ROWS}, var(--boq-row, 30px))` }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + (noRows ? 0 : MILE_ROWS)}, var(--boq-row, 30px))` }}>
+                    {noRows ? <>
+                        <div className="boq-glabel"><span className="boq-gname">مفيش بنود</span></div>
+                        <div className="boq-gtrack"><span className="boq-gnote">ضيف بنود الأول عشان يترسم الجانت.</span></div>
+                    </> : <>
                     <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
                     <div className="boq-gtrack is-mile">
                         <span className="boq-mile is-start" style={{ left: `${X(0)}%` }} title={`بداية المشروع — ${dstr(0)}`} />
                         <span className="boq-mdate is-start" style={{ left: `${X(0)}%`, marginLeft: '15px' }}>{dstr(0)}</span>
                     </div>
+                    </>}
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
                             <div className="boq-glabel is-group is-click" role="button" tabIndex={0} aria-expanded={!collapsed.includes(row.trade)} onClick={() => setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade])))} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCollapsed((list) => (list.includes(row.trade) ? list.filter((x) => x !== row.trade) : list.concat([row.trade]))); } }}><span className="boq-gchev">{collapsed.includes(row.trade) ? '▸' : '▾'}</span><span className="boq-gchip" style={{ background: phaseColor.get(`g:${row.trade}`) }} /><span className="boq-gnum is-wbs">{wbs.get(`g:${row.trade}`)}</span><span className="boq-gname">{row.label} ({row.shown === row.count ? row.count : `${row.shown}/${row.count}`})</span></div>
@@ -760,7 +769,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             </div>
                             <div
                                 data-row-id={row.item.id}
-                                className={`boq-gtrack${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
+                                className={`boq-gtrack${blocked.has(row.item.id) ? ' is-blocked' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
@@ -790,8 +799,12 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                             const d = linkDrag; setLinkDrag(null);
                                             if (!d) return;
                                             const over = rowAt(event.clientX, event.clientY);
-                                            if (over && over !== d.from && onLink) onLink(d.from, over);
-                                            else if (!over || over === d.from) onToggle && onToggle(d.from);
+                                            if (over && over !== d.from && onLink) {
+                                                if (wouldCycle(project.items, d.from, over)) {
+                                                    const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+                                                    setBlockMsg(`مش هينفع: «${nm(over)}» أصلاً سابق لـ «${nm(d.from)}»، فالربط ده بيعمل حلقة مقفولة.`);
+                                                } else { setBlockMsg(''); onLink(d.from, over); }
+                                            } else if (!over || over === d.from) onToggle && onToggle(d.from);
                                             return;
                                         }
                                         endDrag(event);
@@ -818,11 +831,13 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                     : null}
                             </div>
                         </React.Fragment>)}
+                    {noRows ? null : <>
                     <div className="boq-glabel is-mile"><span className="boq-gname">نهاية المشروع</span></div>
                     <div className="boq-gtrack is-mile">
                         <span className="boq-mile is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-10px' }} title={`نهاية المشروع — ${dstr(total - 1)}`} />
                         <span className="boq-mdate is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-15px', transform: 'translateY(-50%) translateX(-100%)' }}>{dstr(total - 1)}</span>
                     </div>
+                    </>}
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
@@ -873,7 +888,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
                 {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
             </p>) : null}
-        <p className="boq-hint">{linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
+        <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
         </>}
     </div>;
 }

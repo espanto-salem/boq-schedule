@@ -168,6 +168,7 @@ body { background: var(--ds-page); }
 }
 .boq-node.is-critical { border-color: rgba(214,40,57,.55); border-inline-start: 3px solid var(--ds-red); }
 .boq-node.is-open { box-shadow: 0 0 0 1.5px var(--ds-ink); }
+.boq-gnote { display: inline-flex; align-items: center; height: 100%; padding: 0 10px; font-size: 12px; color: var(--ds-ink-3); }
 .boq-gtrack.is-blocked { opacity: .4; outline: 2px dashed rgba(214,40,57,.55); outline-offset: -2px; }
 .boq-node.is-blocked { opacity: .45; outline: 2px dashed rgba(214,40,57,.6); outline-offset: 2px; cursor: not-allowed; }
 .boq-hint.is-err { color: var(--ds-red); }
