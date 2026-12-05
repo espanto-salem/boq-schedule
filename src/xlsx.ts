@@ -215,17 +215,41 @@ function headCls(cell: string): Cls | '' {
     for (const [cls, re] of HEAD_RULES) if (re.test(s)) return cls;
     return '';
 }
-const isHeaderRow = (row: string[]) => {
-    const set = new Set<string>();
-    row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
-    return set.size >= 2 && (set.has('qty') || set.has('unit'));
+// أسماء الأعمدة «بالحرف» (مش «فيها كلمة شبه»): سطر العناوين لازم خلاياه تكون أسماء أعمدة معروفة بالظبط
+const HEAD_EXACT: Record<Cls, string[]> = {
+    code: ['كود', 'الكود', 'كود البند', 'رقم', 'الرقم', 'رقم البند', 'مسلسل', 'مسلسله', 'م', 'م.', 'م/', 'no', 'no.', '#', 'code', 'item no', 'item no.', 'item code', 's/n', 'ser', 'ser.', 'sr', 'sr.', 'sl', 'sl.', 'ر.م'],
+    name: ['البند', 'بند', 'البنود', 'بنود', 'الوصف', 'وصف', 'البيان', 'بيان', 'الاعمال', 'اعمال', 'التفاصيل', 'تفاصيل', 'المواصفات', 'مواصفات', 'item', 'description', 'desc', 'particulars', 'work'],
+    qty: ['الكميه', 'كميه', 'الكميات', 'كميات', 'العدد', 'عدد', 'qty', 'quantity', 'quantities'],
+    unit: ['الوحده', 'وحده', 'الوحدات', 'وحدات', 'unit', 'units', 'uom', 'u.m', 'u/m'],
+    rate: ['السعر', 'سعر', 'سعر الوحده', 'الاسعار', 'اسعار', 'unit price', 'price', 'rate', 'unit rate', 'التكلفه للوحده', 'تكلفه الوحده', 'unit cost', 'قيمه الوحده'],
+    total: ['الاجمالي', 'اجمالي', 'الاجمالى', 'اجمالى', 'المجموع', 'مجموع', 'total', 'amount', 'القيمه', 'قيمه', 'المبلغ', 'مبلغ'],
+    prod: ['الانتاجيه', 'انتاجيه', 'معدل الانتاجيه', 'productivity', 'output rate'],
+    crew: ['الطاقم', 'طاقم', 'عدد الافراد', 'الافراد', 'افراد', 'عمال', 'crew', 'team size'],
+    stage: ['المرحله', 'مرحله', 'المراحل', 'مراحل', 'phase', 'الفئه', 'فئات', 'الفئات', 'category', 'البند الرئيسي', 'بند رئيسي'],
 };
-/** سطر عناوين تاني (عربي/إنجليزي) لازم يكون كله نص: أي صف فيه رقم (كمية أو سعر أو كود) يبقى صف بيانات وممنوع يتشال */
+const HEAD_EXACT_SET = new Map<string, Cls>();
+(Object.keys(HEAD_EXACT) as Cls[]).forEach((cls) => HEAD_EXACT[cls].forEach((word) => HEAD_EXACT_SET.set(squash(word), cls)));
+/** كلاسة الخلية لازم تساوي اسم عمود معروف بالظبط — «وحدات إنارة LED» مش عنوان عمود الوحدة */
+function headClsExact(cell: string): Cls | '' {
+    if (!cell) return '';
+    const key = squash(cell);
+    if (!key || key.length > 24) return '';
+    return HEAD_EXACT_SET.get(key) || '';
+}
+/** صف عناوين مكرر: خليتين على الأقل أسماء أعمدة معروفة بالظبط، ومفيش أي رقم في الكمية/السعر/الكود/الإجمالي */
+const isRepeatHeaderRow = (row: string[], cols: ColMap) => {
+    if (!row || !row.length) return false;
+    const numCols = [cols.qty, cols.rate, cols.code, cols.total].filter((c) => c >= 0);
+    if (numCols.some((c) => { const v = row[c]; return !!v && parseNum(v) === parseNum(v); })) return false;
+    const known = row.filter((cell) => !!cell && !!headClsExact(cell)).length;
+    return known >= 2;
+};
+/** سطر عناوين تاني (عربي/إنجليزي) لازم يكون كله نص وأسماء أعمدة معروفة بالظبط: أي رقم في الصف = صف بيانات */
 const isSecondHeader = (row: string[]) => {
     if (!row || !row.length) return false;
     if (row.some((cell) => !!cell && parseNum(cell) === parseNum(cell))) return false;
     const set = new Set<string>();
-    row.forEach((cell) => { if (cell && parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
+    row.forEach((cell) => { const c = cell ? headClsExact(cell) : ''; if (c) set.add(c); });
     return set.size >= 2 && (set.has('qty') || set.has('unit'));
 };
 
@@ -300,14 +324,20 @@ function fillByContent(rows: string[][], from: number, cols: ColMap): ColMap {
 }
 
 export function detectPlan(rows: string[][]): SheetPlan | null {
-    let best = -1; let bestScore = 0;
-    for (let r = 0; r < Math.min(rows.length, 100); r++) {
-        const row = rows[r] || [];
-        const set = new Set<string>();
-        row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = headCls(cell); if (c) set.add(c); } });
-        if (!set.has('qty') || set.size < 2) continue;
-        if (set.size > bestScore) { bestScore = set.size; best = r; }
-    }
+    const findHeader = (strict: boolean) => {
+        let hit = -1; let hitScore = 0;
+        for (let r = 0; r < Math.min(rows.length, 100); r++) {
+            const row = rows[r] || [];
+            const set = new Set<string>();
+            row.forEach((cell) => { if (parseNum(cell) !== parseNum(cell)) { const c = strict ? headClsExact(cell) : headCls(cell); if (c) set.add(c); } });
+            if (!set.has('qty') || set.size < 2) continue;
+            if (set.size > hitScore) { hitScore = set.size; hit = r; }
+        }
+        return hit;
+    };
+    // الأول بأسماء الأعمدة بالظبط، ولو مفيش يبقى بالمطابقة المرنة (ملفات بأسماء غريبة)
+    const strictHit = findHeader(true);
+    const best = strictHit >= 0 ? strictHit : findHeader(false);
     if (best >= 0) {
         let header = best;
         const cols = { ...NO_COLS };
@@ -380,7 +410,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     for (let r = plan.header + 1; r < sheet.rows.length; r++) {
         const row = sheet.rows[r] || [];
         if (!row.some((c) => c)) continue;
-        if (r > plan.header + 1 && (isHeaderRow(row) || isSecondHeader(row))) { skip(r, 'سطر عناوين متكرر', row.filter(Boolean).join(' · ')); continue; }
+        if (r > plan.header + 1 && isRepeatHeaderRow(row, plan.cols)) { skip(r, 'سطر عناوين متكرر', row.filter(Boolean).join(' · ')); continue; }
         const name = cleanText(get(row, cols.name));
         const code = cleanText(get(row, cols.code));
         const qty = parseNum(get(row, cols.qty));
