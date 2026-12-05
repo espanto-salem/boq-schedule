@@ -116,10 +116,15 @@ export function watchRemote(id: string, cb: (r: Remote | null) => void, err: (e:
     onValue(r, (s) => cb(s.exists() ? (s.val() as Remote) : null), err);
     return () => safeOff(r);
 }
-export interface DelResult { project: 'ok' | 'denied' | 'error'; index: 'ok' | 'denied' | 'error'; detail?: string }
-// الحذف في RTDB هو كتابة null. بنمسح المستند والفهرست كل واحد لوحده عشان فشل واحد ميمنعش التاني:
-// الصف في المكتبة أصله الفهرست، فلو المستند القديم مش موجود أصلًا (أو القواعد رافضاه) لازم الصف يختفي برضه.
+export interface DelResult { project: 'ok' | 'denied' | 'error'; index: 'ok' | 'denied' | 'error' | 'kept'; gone?: boolean; detail?: string }
+// الحذف في RTDB هو كتابة null. مهم: القواعد بترفض (401) حذف مستند مش موجود أصلًا، فمن غير فحص مسبق كان «مش موجود» بيتقري «ممنوع».
+// الترتيب: نقرا المستند والفهرس لسه موجود (القاعدة بتسمح بقراءة مستند ناقص لصاحب الفهرس)، نمسح لو موجود، نتأكد بقراءة تانية،
+// وبعدين بس نشيل الفهرس. لو المستند فضل موجود الفهرس بيفضل والصف بيفضل ظاهر عشان المستخدم ميفتكرش إنه اتمسح.
 export async function deleteRemote(id: string, u: User): Promise<DelResult> {
+    const probe = async (): Promise<'yes' | 'no' | 'unknown'> => {
+        try { const v = await restCall(u, `boq/projects/${id}`, 'GET', undefined, 'shallow=true'); return v ? 'yes' : 'no'; }
+        catch (e) { void e; return 'unknown'; }
+    };
     const one = async (path: string): Promise<'ok' | 'denied' | 'error'> => {
         try { await restCall(u, path, 'DELETE'); return 'ok'; }
         catch (e) {
@@ -129,15 +134,26 @@ export async function deleteRemote(id: string, u: User): Promise<DelResult> {
             return 'error';
         }
     };
-    let project = await one(`boq/projects/${id}`);
-    let index = await one(`boq/users/${u.uid}/index/${id}`);
-    if (project === 'error' && index === 'error') {
-        // مشكلة شبكة/CSP: نرجع لمسار الـSDK
-        try { await dbDel(u, `boq/projects/${id}`); project = 'ok'; } catch (e) { void e; }
-        try { await dbDel(u, `boq/users/${u.uid}/index/${id}`); index = 'ok'; } catch (e) { void e; }
+    const before = await probe();
+    let project: 'ok' | 'denied' | 'error' = 'ok';
+    if (before !== 'no') {
+        project = await one(`boq/projects/${id}`);
+        if (project === 'error') {
+            // مشكلة شبكة/CSP: نرجع لمسار الـSDK
+            try { await dbDel(u, `boq/projects/${id}`); project = 'ok'; } catch (e) { void e; }
+        }
+        // تأكيد بإعادة قراءة من السحابة: لو المستند لسه موجود يبقى المسح فشل مهما كان رد الحذف
+        const after = await probe();
+        if (after === 'no') project = 'ok';
+        else if (after === 'yes') project = project === 'ok' ? 'error' : project;
+    }
+    let index: DelResult['index'] = 'kept';
+    if (project === 'ok') {
+        index = await one(`boq/users/${u.uid}/index/${id}`);
+        if (index === 'error') { try { await dbDel(u, `boq/users/${u.uid}/index/${id}`); index = 'ok'; } catch (e) { void e; } }
     }
     try { await syncMeta(u); } catch (e) { void e; }
-    return { project, index };
+    return { project, index, gone: before === 'no' };
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
 export async function shareEmail(id: string, name: string, owner: User, email: string, role: 'editor' | 'viewer') {

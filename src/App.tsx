@@ -1014,7 +1014,7 @@ export function App() {
         if (entry.cloudId && entry.role === 'owner' && cm && cUser) {
             // الصف بيتشال من «مشاريع في السحابة» فورًا، وإلا المكتبة كانت بترجّعه وتوهم إن المسح فشل
             setCRows((rows) => rows.filter((row) => row.id !== entry.cloudId));
-            void cm.deleteRemote(entry.cloudId, cUser).catch(() => cErr('مقدرتش أمسح النسخة السحابية — اتمسحت من جهازك بس.'));
+            void cm.deleteRemote(entry.cloudId, cUser).then((res) => { if (res.project !== 'ok') cErr('مسح النسخة السحابية فشل: المشروع لسه موجود في السحابة (اتمسح من جهازك بس). افتح مكتبة المشاريع وامسحه من «مشاريع في السحابة».'); }).catch(() => cErr('مقدرتش أمسح النسخة السحابية: المشروع ممكن يكون لسه في السحابة (اتمسح من جهازك بس).'));
         }
         if (latest.list.length <= 1) {
             clearVersions(id);
@@ -1186,24 +1186,20 @@ export function App() {
                 cm.deleteRemote(row.id, cUser),
                 new Promise<never>((_, rej) => { setTimeout(() => rej(new Error('timeout بعد 20 ثانية')), 20000); }),
             ]);
-            const projectOk = res.project === 'ok';
-            const indexOk = res.index === 'ok';
-            if (!indexOk && !projectOk) throw new Error(res.project === 'denied' ? 'PERMISSION_DENIED' : 'فشل الحذف');
+            if (res.project !== 'ok') throw new Error(res.project === 'denied' ? 'PERMISSION_DENIED' : 'فشل الحذف');
             const latest = libRef.current;
             if (latest.list.some((x) => x.cloudId === row.id)) {
                 commit({ ...latest, list: latest.list.map((x) => (x.cloudId === row.id ? { ...x, cloudId: undefined, role: undefined } : x)) });
             }
-            if (indexOk) setCRows((rows) => rows.filter((x) => x.id !== row.id));
-            const tail = projectOk
-                ? 'واتمسح مستند المشروع من السحابة كمان.'
-                : 'بس مستند المشروع نفسه السحابة ما سابتناش نمسحه (مشكلة صلاحيات على المستند) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك، فمش هيظهر في المكتبة تاني.';
-            setCMsg(`اتشال «${label}» من مكتبتك (المعرّف: ${row.id}) ${tail}`);
-            setCDelMsg({ tone: 'ok', text: `اتشال «${label}» من مكتبتك (المعرّف: ${row.id}). ${tail}` });
+            setCRows((rows) => rows.filter((x) => x.id !== row.id));
+            const tail = res.gone ? 'المستند كان اتمسح قبل كده، وشيلنا الصف المتبقي من الفهرس.' : 'واتمسح مستند المشروع من السحابة وراجعنا إنه مبقاش موجود.';
+            setCMsg(`اتمسح «${label}» من السحابة (المعرّف: ${row.id}). ${tail}`);
+            setCDelMsg({ tone: 'ok', text: `اتمسح «${label}» من السحابة (المعرّف: ${row.id}). ${tail}` });
         } catch (e) {
             const code = codeOf(e);
             const why = humanCode(code);
             cErr(`مقدرتش أمسح «${label}» من السحابة (المعرّف: ${row.id}): ${why}`);
-            setCDelMsg({ tone: 'err', text: `المسح متمّش: ${why}. جرّب تاني، ولو كرر نفسه ابعتلنا صورة الشاشة.` });
+            setCDelMsg({ tone: 'err', text: `المسح فشل والمشروع لسه موجود في السحابة: ${why}. جرّب تاني، ولو كرر نفسه ابعتلنا صورة الشاشة.` });
             try { console.warn('boq-del-fail', code); } catch (e2) { void e2; }
         }
         setCBusy(false);
@@ -1255,7 +1251,7 @@ export function App() {
     const unlinkCloud = async (removeRemote: boolean) => {
         if (!cm || !cUser || !current.cloudId) return;
         const cid = current.cloudId;
-        try { if (removeRemote && current.role === 'owner') await cm.deleteRemote(cid, cUser); } catch (e) { cErr('مقدرتش أمسح من السحابة.'); return; }
+        try { if (removeRemote && current.role === 'owner') { const res = await cm.deleteRemote(cid, cUser); if (res.project !== 'ok') { cErr('المسح من السحابة فشل: المشروع لسه موجود في السحابة.'); return; } } } catch (e) { cErr('مقدرتش أمسح من السحابة: المشروع لسه في السحابة.'); return; }
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: undefined, role: undefined } : x)) });
         setCRemote(null);

@@ -79,9 +79,9 @@ export function AdminPanel({ user }: { user: User }) {
             const res = await deleteRemote(id, user);
             const after = await fetchRemote(id).catch(() => null);
             const label = (before && before.name) || id;
-            if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — قواعد قاعدة البيانات رافضة الحذف (${res.project}).`);
+            if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — المسح فشل (${res.project}).`);
             else if (res.project === 'ok') setActMsg(`اتمسح «${label}» (المعرّف: ${id}) من السحابة نهائي.`);
-            else setActMsg(`اتشال فهرست «${id}»، ومستند المشروع السحابة رفضت مسحه (مشكلة صلاحيات على المستند) — غالبًا مستند قديم مش موجود أصلًا أو مش ملكك.`);
+            else setActMsg(`المسح فشل للمعرّف «${id}» (${res.project}) والفهرس ما اتشالش.`);
         } catch (e) {
             setActMsg(`الحذف فشل للمعرّف «${id}»: ${humanCode(String((e as Error).message || e))}`);
         } finally { setBusy(''); }
