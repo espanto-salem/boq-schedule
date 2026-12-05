@@ -271,7 +271,7 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' |
 function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجل دخول'); return user; }
 // لو REST كسب مرة في الجلسة دي يبقى الـSDK (ويب سوكت) محجوب أو بطيء: نبدأ REST على طول بدل ما نستنى ثانية ونص كل مرة
 let restWins = 0;
-async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<T> {
+async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>, capMs = 25000): Promise<T> {
     const inner = new Promise<T>((resolve, reject) => {
         let done = false;
         let sdkBad: Error | null = null;
@@ -293,15 +293,15 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<
         const t = setTimeout(beginRest, restWins > 0 ? 0 : 1500);
         sdk.then((v) => { clearTimeout(t); win(v); }, (e) => { sdkBad = e instanceof Error ? e : new Error(String(e)); beginRest(); check(); });
     });
-    return await withTimeout(inner, 25000);
+    return await withTimeout(inner, capMs);
 }
 async function dbPut(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val, undefined, 14000).then(() => undefined as void));
+    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val, undefined, 14000).then(() => undefined as void), 12000);
 }
 async function dbPatch(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val, undefined, 14000).then(() => undefined as void));
+    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val, undefined, 14000).then(() => undefined as void), 12000);
 }
 async function dbDel(u: User | null, path: string): Promise<void> {
     const user = dbUser(u);

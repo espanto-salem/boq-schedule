@@ -774,6 +774,10 @@ export function App() {
         setCRemote(null);
     }, [cUser, ready, lib]);
     const project = current.project;
+    // علامة «فيه تعديل لسه» لفحص النسخة الجديدة: الريلود التلقائي ممنوع وهو شغال
+    useEffect(() => {
+        try { (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000; } catch (e) { void e; }
+    }, [project, lib]);
     setHolidays(effectiveHolidays(project));
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر

@@ -38,6 +38,10 @@ try {
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => undefined);
     if ('caches' in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => undefined);
 } catch (e) { /* ignore */ }
+// تعديلات لسه ممكن تضيع: التطبيق بيعلّم الوقت ده كل ما المشروع أو المكتبة يتغيروا
+const hasPendingEdits = () => {
+    try { return Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now(); } catch (e) { void e; return false; }
+};
 const checkVersion = () => {
     fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => {
         if (!j || !j.v) return;
@@ -47,11 +51,13 @@ const checkVersion = () => {
         try {
             const seen = sessionStorage.getItem('boq.autoupdate') || '';
             const attempt = seen.startsWith(j.v + ':') ? (parseInt(seen.slice(j.v.length + 1), 10) || 1) : (seen === j.v ? 1 : 0);
-            if (attempt < 3) {
+            // فيه تعديلات لسه: ممنوع ريلود تلقائي — البانر بيفضل والمستخدم هو اللي يقرر
+            if (attempt < 3 && !hasPendingEdits()) {
                 sessionStorage.setItem('boq.autoupdate', j.v + ':' + String(attempt + 1));
                 const target = j.v;
                 const next = attempt + 1;
                 setTimeout(() => {
+                    if (hasPendingEdits()) return;
                     const bust = next > 1 ? '&r=' + Date.now() : '';
                     window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(target) + bust + window.location.hash);
                 }, next === 1 ? 5000 : 2000);
