@@ -507,6 +507,10 @@ export function itemLateFinish(project: Project, item: { ls: number; lf: number;
 export interface Schedule {
     items: Computed[];
     total: number;
+    /** نقطة صفر محور التقويم (أول يوم شغل في المشروع) لما المشروع مستورد من بريمافيرا */
+    calBaseISO?: string;
+    /** طول المشروع بأيام تقويمية (نهاية غير شاملة) */
+    calTotal?: number;
     cycle: boolean;
     cycleIds: string[];
     criticalIds: string[];

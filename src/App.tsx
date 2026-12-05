@@ -1,6 +1,6 @@
 declare const __BUILD__: string;
 import { arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
-import { applyCalDates } from './calplan';
+import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
 import Deadline from './Deadline';
@@ -126,6 +126,10 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         whatIf: project.whatIf || null,
         rulesV: clampN(project.rulesV, 0, 999, 0),
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
+        // تقاويم المشروع المستوردة من بريمافيرا: normalize كان بيرميها فالحساب كان بيرجع لتقويم واحد
+        calendars: Array.isArray(project.calendars) && project.calendars.length
+            ? project.calendars.map((c) => ({ id: String(c.id || ''), name: c.name || '', weekend: Array.isArray(c.weekend) ? c.weekend : [], holidays: Array.isArray(c.holidays) ? c.holidays : [], hoursPerDay: Number(c.hoursPerDay) || 8 }))
+            : undefined,
         holidayPack: project.holidayPack && typeof project.holidayPack === 'object' ? { on: !!project.holidayPack.on, off: Array.isArray(project.holidayPack.off) ? project.holidayPack.off : [], opt: Array.isArray(project.holidayPack.opt) ? project.holidayPack.opt : [] } : undefined,
         statusDate: project.statusDate || '',
         deadline: project.deadline || '',
@@ -1418,6 +1422,15 @@ export function App() {
         return compute(project, { [project.whatIf.id]: target.es + project.whatIf.days });
     }, [project, baseline]);
     const schedule = simulated || baseline;
+    // محور الجانت: للمشاريع المستوردة من بريمافيرا بنرسم على أيام تقويمية عشان الشريط يطابق التاريخ المكتوب
+    const ganttView = useMemo(() => calView(project, schedule), [project, schedule]);
+    const ganttSchedule = useMemo(() => (ganttView ? applyView(schedule, ganttView) : schedule), [schedule, ganttView]);
+    // سحب الشريط على محور الأيام التقويمية بيرجع موضع بالأيام، وبينحول لأيام عمل عشان pin يفضل بنفس معناه
+    const viewToPin = (index: number): number => {
+        if (!ganttView || !ganttView.dates.length) return Math.max(0, index);
+        const iso = ganttView.dates[Math.max(0, Math.min(index, ganttView.dates.length - 1))];
+        return Math.max(0, workIndexFor(project.start, iso, project.weekend));
+    };
     // أقسام المقايسة زي ما جت في الملف (أعمال مكافحة الحريق، الكهرباء...) — عشان تتأكد إن كل حاجة اتستوردت
     const divList = (() => {
         const map = new Map<string, { n: number; sum: number }>();
@@ -1437,8 +1450,18 @@ export function App() {
     </div> : null;
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     const open = openId ? byId.get(openId) : undefined;
-    const end = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
-    const todayIndex = workIndexFor(project.start, new Date().toISOString().slice(0, 10), project.weekend);
+    // نهاية المشروع: للمشاريع المستوردة بناخدها من تواريخ البنود نفسها (تقويم البند)، وإلا من تقويم المشروع
+    const end = useMemo(() => {
+        if (schedule.calBaseISO && schedule.calTotal) {
+            return new Date(Date.parse(schedule.calBaseISO + 'T00:00:00Z') + Math.max(0, schedule.calTotal - 1) * 86400000);
+        }
+        return dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
+    }, [project.start, project.weekend, schedule.total, schedule.calBaseISO, schedule.calTotal]);
+    const todayIndex = useMemo(() => {
+        const todayISO = new Date().toISOString().slice(0, 10);
+        if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayISO + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
+        return workIndexFor(project.start, todayISO, project.weekend);
+    }, [project.start, project.weekend, ganttView]);
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const tsv = useMemo(() => (page === 'settings' ? tsvFor(schedule, project) : ''), [page, schedule, project]);
     const critical = schedule.items.filter((item) => item.critical).map((item) => `${item.code} ${item.name} (${item.dur} يوم)`).join('\n  - ');
@@ -2858,7 +2881,7 @@ export function App() {
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {winW < 768
-                ? <GanttMobile schedule={schedule} project={project} todayIndex={todayIndex} />
+                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
@@ -2870,15 +2893,16 @@ export function App() {
                     selected={sel}
                     onToggle={toggleSel}
                     onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
-                    schedule={schedule}
+                    schedule={ganttSchedule}
                     project={project}
+                    view={ganttView}
                     openId={openId}
                     zoom={zoom}
                     todayIndex={todayIndex}
                     onPick={pick}
-                    onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin } : item)) })}
+                    onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: viewToPin(pin) } : item)) })}
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
-                    onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: es, manual: days } : item)) })}
+                    onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: viewToPin(es), manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                 /></GanttLazy>)
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}

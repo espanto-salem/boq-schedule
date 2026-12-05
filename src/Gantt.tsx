@@ -3,7 +3,11 @@ import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, sho
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
+import type { CalView } from './calplan';
+
 interface Props {
+    /** محور أيام تقويمية للمشاريع المستوردة من بريمافيرا */
+    view?: CalView | null;
     schedule: Schedule;
     project: Project;
     openId: string | null;
@@ -29,7 +33,7 @@ function pct(value: number, total: number): number {
     return Math.max(0, Math.min(100, (value / total) * 100));
 }
 
-export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -106,13 +110,14 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
     const X = (i: number) => pct(i + padB, span);
     // تاريخ أي مؤشر على المسار — يدعم المؤشرات السالبة (أيام هامش البداية) بالمشي لورا من أول يوم شغل
     const holKey = (project.holidays || []).join(',') + '|' + JSON.stringify(project.holidayPack || null);
-    const cal = React.useMemo(() => workdayCalendar(project.start, project.weekend, Math.max(1, total + 1)), [project.start, project.weekend, total, holKey]);
+    const cal = React.useMemo(() => (view && view.dates.length ? view.dates : workdayCalendar(project.start, project.weekend, Math.max(1, total + 1))), [project.start, project.weekend, total, holKey, view]);
     const dateAt = (i: number): Date => {
         if (i >= 0) {
             const iso = cal[Math.min(i, cal.length - 1)] || cal[cal.length - 1];
             return new Date(iso + 'T00:00:00Z');
         }
         const cursor = new Date(cal[0] + 'T00:00:00Z');
+        if (view) { cursor.setUTCDate(cursor.getUTCDate() + i); return cursor; }
         let counted = 0;
         let guard = 0;
         while (counted > i && guard < 2000) {
@@ -505,13 +510,13 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
         if (current.mode === 'move') {
             const next = Math.max(0, current.es0 + days);
             onPin(current.id, next);
-            const label = `${item.code}: يبدأ ${fmtDate(dateFor(project.start, next, project.weekend))} · ${item.dur} يوم`;
+            const label = `${item.code}: يبدأ ${dstr(next)} · ${item.dur} يوم`;
             setDrag({ id: current.id, label });
         } else if (current.mode === 'stretch' && onStretch) {
             // سحب الطرف الشمال: بداية البند بتتحرك والنهاية ثابتة، فالمدة بتتعدل بالعكس
             const delta = Math.min(current.dur0 - 1, Math.max(-current.es0, days));
             onStretch(current.id, current.es0 + delta, current.dur0 - delta);
-            setDrag({ id: current.id, label: `${item.code}: يبدأ ${fmtDate(dateFor(project.start, Math.max(0, current.es0 + delta), project.weekend))} · ${current.dur0 - delta} يوم` });
+            setDrag({ id: current.id, label: `${item.code}: يبدأ ${dstr(Math.max(0, current.es0 + delta))} · ${current.dur0 - delta} يوم` });
         } else if (current.mode === 'resize') {
             const next = Math.max(1, current.dur0 + days);
             onDuration(current.id, next);
@@ -584,7 +589,9 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
             </div>
         </div>
     );
-    const dstr = (workIndex: number) => fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend));
+    // عرض الشريط: على محور الأيام التقويمية بنستخدم طول البند بالأيام التقويمية (ef - es) عشان يطابق التواريخ المكتوبة
+    const barDays = (it: { dur: number; es: number; ef: number }) => (view ? Math.max(1, it.ef - it.es) : it.dur);
+    const dstr = (workIndex: number) => (view && cal.length ? fmtDate(new Date(cal[Math.max(0, Math.min(workIndex, cal.length - 1))] + 'T00:00:00Z')) : fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend)));
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
@@ -746,10 +753,10 @@ export function Gantt({ schedule, project, openId, zoom, todayIndex, onPick, onP
                                     className="boq-float"
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
                                 />}
-                                {showBase && !row.item.milestone && baselinePlan && baselinePlan.items[row.item.id] ? <span className="boq-basebar" title={`الخطة الأصلية: ${dstr(baselinePlan.items[row.item.id].es)} ← ${dstr(baselinePlan.items[row.item.id].ef - 1)}`} style={{ left: `${X(baselinePlan.items[row.item.id].es)}%`, width: `${Math.max(pct(baselinePlan.items[row.item.id].dur, span), 0.9)}%` }} /> : null}
+                                {showBase && !view && !row.item.milestone && baselinePlan && baselinePlan.items[row.item.id] ? <span className="boq-basebar" title={`الخطة الأصلية: ${dstr(baselinePlan.items[row.item.id].es)} ← ${dstr(baselinePlan.items[row.item.id].ef - 1)}`} style={{ left: `${X(baselinePlan.items[row.item.id].es)}%`, width: `${Math.max(pct(baselinePlan.items[row.item.id].dur, span), 0.9)}%` }} /> : null}
                                 {!row.item.milestone && <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
-                                    style={{ left: `${X(row.item.es)}%`, width: `${Math.max(pct(row.item.dur, span), 0.9)}%`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
+                                    style={{ left: `${X(row.item.es)}%`, width: `${Math.max(pct(barDays(row.item), span), 0.9)}%`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
                                     onPointerDown={(event) => {
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
                                         event.stopPropagation(); event.preventDefault();

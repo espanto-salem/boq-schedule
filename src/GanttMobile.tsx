@@ -4,7 +4,10 @@ import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Comp
 // جانت الموبايل المبسّط: عمود اسم ضيق على الشمال + بارات على خط زمني أفقي.
 // البنود بترسم بنافذة (virtualization) عشان 4000 بند تفضل سريعة على الموبايل.
 
+import type { CalView } from './calplan';
+
 interface Props {
+    view?: CalView | null;
     schedule: Schedule;
     project: Project;
     todayIndex: number;
@@ -22,7 +25,7 @@ function cut(name: string, n = 14): string {
     return t.length > n ? `${t.slice(0, n)}…` : t;
 }
 
-export function GanttMobile({ schedule, project, todayIndex }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     const [zoom, setZoom] = useState<ZoomKey>('month');
     const [scrollTop, setScrollTop] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
@@ -37,7 +40,7 @@ export function GanttMobile({ schedule, project, todayIndex }: Props) {
 
     const colors = useMemo(() => phaseColorOf(schedule), [schedule]);
     const byId = useMemo(() => new Map(items.map((x) => [x.id, x] as [string, Computed])), [items]);
-    const cal = useMemo(() => workdayCalendar(project.start, weekend, total), [project.start, weekend.join(','), total]);
+    const cal = useMemo(() => (view && view.dates.length ? view.dates : workdayCalendar(project.start, weekend, total)), [project.start, weekend.join(','), total, view]);
     const succs = useMemo(() => {
         const map = new Map<string, Computed[]>();
         items.forEach((it) => (it.preds || []).forEach((p) => {
@@ -87,7 +90,7 @@ export function GanttMobile({ schedule, project, todayIndex }: Props) {
     }
 
     const sel = selId ? byId.get(selId) || null : null;
-    const dateOf = (i: number) => { const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
+    const dateOf = (i: number) => { if (view && cal.length) return fmtDate(new Date(cal[Math.max(0, Math.min(i, cal.length - 1))] + 'T00:00:00Z')); const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
     const endOf = (it: Computed) => dateOf(it.es + Math.max(1, it.dur) - 1);
 
     return (
@@ -118,7 +121,7 @@ export function GanttMobile({ schedule, project, todayIndex }: Props) {
                         <div className="gm-track" style={{ width: trackW }}>
                             <div
                                 className={`gm-bar${it.critical ? ' is-crit' : ''}`}
-                                style={{ left: it.es * dayW, width: Math.max(4, Math.max(1, it.dur) * dayW), background: colors.get(it.id) || '#2563eb' }}
+                                style={{ left: it.es * dayW, width: Math.max(4, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: colors.get(it.id) || '#2563eb' }}
                             />
                             {todayIndex >= 0 ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
                         </div>

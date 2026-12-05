@@ -253,7 +253,7 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
         const c = byId.get(it.id);
         return c ? { ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO } : it;
     });
-    return { ...schedule, items };
+    return { ...schedule, items, calBaseISO: plan.baseISO, calTotal: plan.total };
 }
 
 /** يوم الشغل اللي قبل تاريخ معيّن حسب تقويم البند (لتصدير نهاية المعلم زي بريمافيرا) */
@@ -263,4 +263,38 @@ export function prevWorkdayISO(project: Project, item: Item, startISO: string): 
     const base = parseStart(project.start);
     const off = Math.round((Date.parse(startISO + 'T00:00:00Z') - base) / DAY_MS);
     return isoAt(base, retreat(base, cal, off, 1));
+}
+
+/** محور الجانت لما المشروع مستورد من بريمافيرا: أيام تقويمية، وموضع كل بند من تاريخه الحقيقي */
+export interface CalView { dates: string[]; total: number; planEnd: string; items: Map<string, { es: number; ef: number; ls: number; lf: number }> }
+
+export function calView(project: Project, schedule: Schedule): CalView | null {
+    if (!project.calendars || !project.calendars.length) return null;
+    const dated = schedule.items.filter((it) => it.startISO && it.endISO);
+    if (!dated.length) return null;
+    const baseISO = dated.reduce((m, it) => ((it.startISO as string) < m ? (it.startISO as string) : m), dated[0].startISO as string);
+    const baseMs = Date.parse(baseISO + 'T00:00:00Z');
+    const day = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00Z') - baseMs) / DAY_MS);
+    const items = new Map<string, { es: number; ef: number; ls: number; lf: number }>();
+    let total = 1;
+    let maxEf = 1;
+    schedule.items.forEach((it) => {
+        if (!it.startISO || !it.endISO) return;
+        const es = day(it.startISO);
+        const ef = day(it.endISO) + 1;
+        const ls = it.lateStartISO ? day(it.lateStartISO) : it.ls;
+        const lf = it.lateEndISO ? day(it.lateEndISO) + 1 : it.lf;
+        items.set(it.id, { es, ef, ls, lf });
+        total = Math.max(total, ef, lf);
+        maxEf = Math.max(maxEf, ef);
+    });
+    const dates: string[] = [];
+    for (let i = 0; i <= total; i += 1) dates.push(new Date(baseMs + i * DAY_MS).toISOString().slice(0, 10));
+    const planEnd = new Date(baseMs + (maxEf - 1) * DAY_MS).toISOString().slice(0, 10);
+    return { dates, total, planEnd, items };
+}
+
+/** نسخة الجدول بمواضع الأيام التقويمية (للرسم بس) */
+export function applyView(schedule: Schedule, view: CalView): Schedule {
+    return { ...schedule, total: view.total, items: schedule.items.map((it) => { const v = view.items.get(it.id); return v ? { ...it, es: v.es, ef: v.ef, ls: v.ls, lf: v.lf } : it; }) };
 }
