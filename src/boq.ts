@@ -24,6 +24,8 @@ export interface Item {
     prod: number;
     stage: number;
     manual: number;
+    /** المستخدم/الاستيراد حدّد المدة بنفسه — يعني 0 معناها «معلم» مش «احسبها تلقائي» */
+    manualSet?: boolean;
     pin: number;
     preds: Pred[];
     rate?: number;
@@ -259,6 +261,8 @@ export function guessTrade(name0: string): Trade | null {
 export const MAX_QTY = 1e7;
 export const MAX_DAYS = 3650;
 export function durationOf(item: Item): number {
+    // المدة المحددة بنفسها بتتحترم زي ما هي (بما فيها صفر = معلم). الصفر التلقائي بس هو اللي بيرجع للحساب.
+    if (item.manualSet && typeof item.manual === 'number' && item.manual >= 0) return Math.min(MAX_DAYS, Math.round(item.manual * 100) / 100);
     if (item.manual && item.manual > 0) return Math.min(MAX_DAYS, Math.max(1, Math.round(item.manual)));
     const perDay = Math.max(0.0001, (item.prod || 0) * (item.crew || 0));
     const qty = Math.min(MAX_QTY, Math.max(0, item.qty || 0));

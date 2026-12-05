@@ -1443,7 +1443,7 @@ export function App() {
     const critical = schedule.items.filter((item) => item.critical).map((item) => `${item.code} ${item.name} (${item.dur} يوم)`).join('\n  - ');
     const report = [
         `تقرير جدول: ${current.name}`,
-        `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${schedule.total} يوم عمل`,
+        `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${Math.round(schedule.total)} يوم عمل`,
         `عدد البنود: ${schedule.items.length} | الحرجة: ${schedule.criticalIds.length}`,
         `ذروة العمالة: ${an.peakWorkers} عامل | إجمالي عامل/يوم: ${money(an.manDays)}`,
         an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : 'التكلفة: لسه مفيش أسعار',
@@ -2657,7 +2657,7 @@ export function App() {
         </header>
 
         <div className="boq-kpis">
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${schedule.total}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود الأول' : 'ميلادي'} icon="end" />
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />
@@ -2746,7 +2746,7 @@ export function App() {
         </Callout>}
 
         {!schedule.cycle && project.items.length >= 3 && schedule.total / project.items.length > ABSURD_DAYS_PER_ITEM && <Callout title="المدة الكلية مش منطقية" tone="danger">
-            الجدول طالع <b>{schedule.total} يوم عمل</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
+            الجدول طالع <b>{Math.round(schedule.total)} يوم عمل</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
         </Callout>}
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning" more>
             المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}

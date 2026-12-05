@@ -64,11 +64,12 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
         return {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', qty: 1, crew: 1, prod: 1,
-            stage: guessStage(row.name, trade), manual: Math.max(1, row.days), pin,
+            stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
             preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })),
         };
     });
-    if (rows.some((row) => row.milestone)) notes.push('المعالم (مدة صفر) اتحوّلت لمهام مدتها يوم واحد.');
+    const miles = rows.filter((row) => row.milestone).length;
+    if (miles) notes.push(`فيه ${miles} معلم (مدة صفر) اتقرا مدته صفر زي ما هو في الملف.`);
     return { project: { ...project, items }, name, notes };
 }
 
@@ -235,7 +236,8 @@ export function importXer(text: string): Imported {
                 const m = new RegExp(`\\(0\\|\\|${d}\\(\\)\\(([\\s\\S]{0,80}?)\\)\\)`).exec(data.slice(dowAt));
                 if (m && !/s\|/.test(m[1])) off.push(d - 1);
             }
-            if (off.length > 0 && off.length < 7) weekend = off;
+            // لو كل أيام الأسبوع شغالة (7 أيام) يبقى مفيش إجازة أسبوعية خالص — مش نرجع للافتراضي جمعة/سبت
+            if (off.length < 7) weekend = off;
         }
         const exAt = data.indexOf('Exceptions');
         if (exAt >= 0) { const re = /\(0\|\|\d+\(d\|(\d+)\)\(\)\)/g; let m: RegExpExecArray | null; const sub = data.slice(exAt); while ((m = re.exec(sub))) { const d = new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * 86400000); holidays.push(iso(d)); } }
