@@ -2012,12 +2012,13 @@ export function App() {
             setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
         }
     };
-    const dupNote = (d: { name: string; project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${d.name}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${d.notes}`;
+    const dupNote = (nm: string, d: { project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${nm}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${d.notes}`;
     const dupUpdate = () => {
         const d = dupAsk; if (!d) return;
         setDupAsk(null);
         commit({ current: d.id, list: libRef.current.list.map((e) => (e.id === d.id ? { ...e, project: d.project } : e)) });
-        setImportNote(dupNote(d, 'اتحدّث'));
+        setImportNote(dupNote(d.name, d, 'اتحدّث'));
+        setToast(`اتحدّث «${d.name}» ببيانات الملف: ${d.project.items.length} نشاط.`);
         setInteropMsg('');
     };
     const dupCopy = () => {
@@ -2029,7 +2030,8 @@ export function App() {
         while (taken.has(nm)) { nm = `${d.name} (${stamp} ${n})`; n += 1; }
         const id = uid(); keepNoteFor.current = id; setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: d.project }]) });
-        setImportNote(dupNote(d, `اتفتح «${nm}» كمشروع جديد:`));
+        setImportNote(dupNote(nm, d, 'اتفتح كمشروع جديد'));
+        setToast(`اتفتح «${nm}» كمشروع جديد: ${d.project.items.length} نشاط.`);
         setInteropMsg('');
     };
     const downloadText = (text: string, filename: string, mime: string) => {
