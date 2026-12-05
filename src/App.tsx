@@ -1358,15 +1358,19 @@ export function App() {
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, current.name, current.cloudId, current.role, cBlocked]);
-    // مشروع كبير: الهيكل الأول — بنرسم الصفحة الأول وبعدين نحسب الجدول (الحساب تقيل فمينفعش يحصل قبل أول رسم)
+    // مشروع كبير (فوق 600 بند): مفيش أي حساب تلقائي — الهيكل والتبويبات يظهروا فورًا، والمستخدم هو اللي يقرر
     const heavyProj = project.items.length > BIG_DEFER;
+    const [schedAsk, setSchedAsk] = useState(false);
     const [schedReady, setSchedReady] = useState(false);
+    useEffect(() => { setSchedAsk(false); setSchedReady(false); }, [lib.current]);
+    const firstPageRef = React.useRef(page);
+    // أي تبويب محتاج أرقام يبدأ الحساب لوحده
+    useEffect(() => { if (heavyProj && page !== firstPageRef.current) setSchedAsk(true); }, [page, heavyProj]);
     useEffect(() => {
-        if (!heavyProj) { setSchedReady(true); return undefined; }
-        setSchedReady(false);
-        const t = window.setTimeout(() => setSchedReady(true), 60);
+        if (!schedAsk) { setSchedReady(false); return undefined; }
+        const t = window.setTimeout(() => setSchedReady(true), 50);
         return () => window.clearTimeout(t);
-    }, [project, heavyProj]);
+    }, [schedAsk]);
     const baseline = useMemo(() => (heavyProj && !schedReady ? EMPTY_SCHEDULE : compute(project)), [project, heavyProj, schedReady]);
     // أثر تقويم الإجازات المصري على المدة والنهاية (قبل/بعد) — بيتحسب بمقارنة نفس المشروع بقايمتين من الإجازات
     const holImpact = useMemo(() => {
@@ -2797,8 +2801,9 @@ export function App() {
             </Callout>;
         })()}
 
-        {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '14px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0', fontWeight: 700 }}>
-            المشروع كبير ({arBand(project.items.length)} بند) — بنحسب الجدول الزمني دلوقتي. التطبيق شغال والتبويبات متاحة، والأرقام هتظهر أول ما الحساب يخلص.
+        {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
+            <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(project.items.length)} بند): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.</p>
+            <button type="button" className="boq-btn is-primary" disabled={schedAsk} onClick={() => setSchedAsk(true)}>{schedAsk ? 'بنحسب الجدول الزمني…' : 'احسب الجدول'}</button>
         </div>}
 
         {page === 'items' && !aiBusy && !schedule.cycle && (() => {
