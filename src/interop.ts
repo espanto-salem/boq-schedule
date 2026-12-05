@@ -74,7 +74,9 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
 }
 
 function hoursToDays(hours: number, dayH: number): number {
-    return Math.max(0, Math.round((hours / Math.max(1, dayH)) * 100) / 100);
+    // المدة بتفضل أيام صحيحة عند حدود اليوم: أي ساعة في اليوم = يوم كامل، والصفر يفضل صفر (معلم)
+    if (!(hours > 0)) return 0;
+    return Math.max(1, Math.ceil(hours / Math.max(1, dayH) - 1e-9));
 }
 
 // ---------------- MSPDI import ----------------

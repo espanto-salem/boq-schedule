@@ -65,7 +65,8 @@ export function evmOf(project: Project, an: Analysis): Evm {
 }
 
 export function analyse(schedule: Schedule, project: Project): Analysis {
-    const total = Math.max(1, schedule.total);
+    // طول المصفوفة لازم يبقى عدد صحيح — أي كسر هنا بيرمي RangeError: Invalid array length ويقفل الشاشة
+    const total = Math.max(1, Math.ceil(schedule.total));
     const workers = new Array<number>(total).fill(0);
     const equip = new Array<number>(total).fill(0);
     const cost = new Array<number>(total).fill(0);
