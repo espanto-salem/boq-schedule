@@ -1,6 +1,6 @@
 // MS Project (MSPDI XML) and Primavera P6 (XER) import and export.
 import { effectiveHolidays } from './egHolidays';
-import { costOf } from './analysis';
+import { costOf, todayISO } from './analysis';
 import { TRADE_LABEL } from './boq';
 import { applyCalDates, prevWorkdayISO } from './calplan';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type CalHours, type Calendar, type Item, type LinkType, type Project } from './boq';
@@ -270,7 +270,7 @@ const TASK_FIELDS = [
 
 export function exportXer(project: Project, name: string): string {
     const { schedule, items } = ordered(project);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));
     // تصدير بريمافيرا: نهاية المعلم = اليوم اللي قبل بدايته (اتفاق D-55)، والباقي آخر يوم شغل في البند
     const finishOf = (item: typeof items[0]) => {

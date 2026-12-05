@@ -581,7 +581,7 @@ export function App() {
     };
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
-    const [su, setSu] = useState({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' });
+    const [su, setSu] = useState({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' });
     const [libRaw, setLibRaw] = useLocalState('boq.prodlib.v1', []);
     const prodLib: ProdEntry[] = Array.isArray(libRaw) ? (libRaw as ProdEntry[]) : [];
     const prodLibRef = useRef<ProdEntry[]>(prodLib);
@@ -982,7 +982,7 @@ export function App() {
         setConfirmDelete(false);
         commit({ ...libRef.current, current: id });
     };
-    const newProject = () => { setSu({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' }); setSetupOpen(true); };
+    const newProject = () => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); };
     const createFromSetup = () => {
         const id = uid();
         const name = su.name.trim() || `مشروع ${libRef.current.list.length + 1}`;
@@ -997,7 +997,7 @@ export function App() {
             const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = url; link.download = `gadwal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            link.href = url; link.download = `gadwal-backup-${todayISO()}.json`;
             document.body.appendChild(link); link.click(); link.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 1500);
             setToast('اتنزّلت نسخة احتياطية من كل مشاريعك على جهازك.');
@@ -1546,9 +1546,9 @@ export function App() {
         return dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     }, [project.start, project.weekend, schedule.total, schedule.calBaseISO, schedule.calTotal]);
     const todayIndex = useMemo(() => {
-        const todayISO = new Date().toISOString().slice(0, 10);
-        if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayISO + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
-        return workIndexFor(project.start, todayISO, project.weekend);
+        const todayIso = todayISO();
+        if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayIso + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
+        return workIndexFor(project.start, todayIso, project.weekend);
     }, [project.start, project.weekend, ganttView]);
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const tsv = useMemo(() => (page === 'settings' ? tsvFor(schedule, project) : ''), [page, schedule, project]);
@@ -2600,7 +2600,7 @@ export function App() {
                 {steps(2)}
                 <h1 className="boq-ob-h">تحب تبدأ إزاي؟</h1>
                 <div className="boq-ob-choices">
-                    <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: new Date().toISOString().slice(0, 10), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
+                    <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي (Demo)</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
                 </div>
                 {lib.list.length > 0 && <>

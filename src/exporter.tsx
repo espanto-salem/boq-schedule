@@ -32,6 +32,8 @@ const statusOf = (item: Computed, an: Analysis) => {
 const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 // تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
 const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;
+// تاريخ «النهارده» في رأس التقرير لازم يكون محلي، مش UTC
+const dmyLocal = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 const dmyISO = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? `${Number(m[3])}/${Number(m[2])}/${m[1]}` : s; };
 // startOf/endOf بصيغة ISO عشان الإكسل بيحولها لخلايا تاريخ حقيقية بعرض يوم/شهر/سنة؛ والطباعة بتستخدم نسخة النص
 const startOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, item.es, c.project.weekend));
@@ -458,7 +460,7 @@ export function preloadExportChunks() {
 /** معاينة للطباعة: نفس صفحات التقرير من غير أي مكتبات إضافية — بديل آمن للـ PDF. */
 export function PrintPages({ c, sections }: { c: Ctx; sections: SectionId[] }) {
     const pages = buildPages(c, sections);
-    const sub = `${c.name} · ${dmyf(new Date())}`;
+    const sub = `${c.name} · ${dmyLocal(new Date())}`;
     return <div className="boq-printpages">
         {pages.map((p, i) => <div key={i} className="boq-printpage">
             <Page title={p.title} sub={sub} n={i + 1} total={pages.length}>{p.body}</Page>

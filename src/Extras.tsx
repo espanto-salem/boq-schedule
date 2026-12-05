@@ -4,7 +4,7 @@ import { EvmCurve, BarChart, type Tick } from './Charts';
 import { compute, TERM_TIP, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
 import { DateField } from './App';
-import { costOf, money, workersOf, evmOf, type Analysis } from './analysis';
+import { costOf, money, workersOf, evmOf, todayISO, type Analysis } from './analysis';
 
 const nv = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const Field = ({ label, value, onChange, hint, step, max, sug }: { label: string; value: number; onChange: (v: number) => void; hint?: string; step?: number; max?: number; sug?: { value: number; basis: string } }) => <label className="boq-field">
@@ -157,7 +157,7 @@ export function DelayLog({ project, update }: { project: Project; update: (p: Pr
     const list = project.delays || [];
     const [text, setText] = useState(''); const [party, setParty] = useState('');
     const [cls, setCls] = useState<DelayEntry['cls']>('excusable'); const [days, setDays] = useState(1);
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const [date, setDate] = useState(todayISO());
     const sum = (k?: DelayEntry['cls']) => list.filter((d) => !k || d.cls === k).reduce((s, d) => s + d.days, 0);
     return <>
         <div className="boq-sub">سجل التأخيرات</div>

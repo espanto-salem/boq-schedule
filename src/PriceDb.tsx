@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Item } from './boq';
 import { aiEstimatePrices } from './ai';
-import { money } from './analysis';
+import { money, todayISO } from './analysis';
 import { saneRate } from './sanity';
 import { AiBar } from './ui';
 import { GLOBAL_PRICES } from './globalseed';
@@ -145,7 +145,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
             <input className="boq-input" value={nn} onChange={(e) => setNn(e.target.value)} placeholder="اسم بند جديد" aria-label="اسم البند" />
             <input className="boq-input is-short" value={nu} onChange={(e) => setNu(e.target.value)} placeholder="الوحدة" aria-label="الوحدة" />
             <input className="boq-input is-short" type="number" min={0} value={nr} onChange={(e) => setNr(e.target.value)} placeholder="السعر" aria-label="السعر" />
-            <button type="button" className="boq-btn" disabled={!nn.trim() || !(Number(nr) > 0)} onClick={() => { commit(mergeIntoDb(db, [{ name: nn.trim(), unit: nu.trim(), rate: Number(nr), src: 'manual' }], new Date().toISOString().slice(0, 10)).list); setNn(''); setNr(''); }}>أضف للقاعدة</button>
+            <button type="button" className="boq-btn" disabled={!nn.trim() || !(Number(nr) > 0)} onClick={() => { commit(mergeIntoDb(db, [{ name: nn.trim(), unit: nu.trim(), rate: Number(nr), src: 'manual' }], todayISO()).list); setNn(''); setNr(''); }}>أضف للقاعدة</button>
             <button type="button" className="boq-btn" disabled={!db.length} onClick={exportCsv}>تصدير CSV</button>
         </div>
     </details>;

@@ -43,8 +43,10 @@ export interface Analysis {
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
+// تاريخ النهارده بالتوقيت المحلي للجهاز — toISOString بترجع UTC، وفي القاهرة بعد نص الليل بتطلع أمس
 export function todayISO(): string {
-    return new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export interface Evm { bac: number; pv: number; ev: number; ac: number; evAc: number; cpi: number; spi: number; eac: number; vac: number }
