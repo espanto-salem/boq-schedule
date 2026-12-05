@@ -1234,7 +1234,32 @@ export function App() {
         const cid = current.cloudId;
         if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked) { setSyncState('off'); return undefined; }
         // ممنوع أي رفع قبل ما الاشتراك يجيب نسخة السحابة: الرفع الأعمى عند فتح الصفحة كان بيمسح شغل الأجهزة التانية
-        if (!cloudSeen[cid]) { setSyncState('loading'); return undefined; }
+        if (!cloudSeen[cid]) {
+            setSyncState('loading');
+            // الاشتراك بيبدأ بعد أول رسم؛ لو ما وصلش في 3 ثواني بنقرا نسخة السحابة بـREST عشان الحفظ ما يتعلّقش أبدًا
+            const t0 = window.setTimeout(() => {
+                void cm.fetchRemote(cid).then((r) => {
+                    try {
+                        if (r) {
+                            const np = normalize(JSON.parse(r.data) as Project);
+                            const local = projectRef.current;
+                            const differs = np && JSON.stringify(np) !== JSON.stringify(local);
+                            if (np && differs && r.updatedAt > (revRef.current[cid] || 0)) {
+                                // نسخة الجهاز بتتحفظ في سجل النسخ قبل الاستبدال — ممنوع نضيّع شغل بصمت
+                                try { pushVersion(current.id, local, { force: true }); } catch (er) { void er; }
+                                const latest = libRef.current;
+                                commit({ ...latest, list: latest.list.map((x) => (x.id === current.id ? { ...x, project: np, name: r.name } : x)) });
+                                setSyncNote('وصل تحديث جديد من السحابة ✓');
+                            }
+                            revRef.current[cid] = r.updatedAt;
+                            if (np) lastSent.current[cid] = JSON.stringify(np);
+                        }
+                    } catch (er) { void er; }
+                    setCloudSeen((p) => ({ ...p, [cid]: true }));
+                }).catch(() => setCloudSeen((p) => ({ ...p, [cid]: true })));
+            }, 3000);
+            return () => window.clearTimeout(t0);
+        }
         const data = JSON.stringify(project);
         if (lastSent.current[cid] === data) { setSyncState('synced'); return undefined; }
         setCMsg(null); setCSideMsg(null);
