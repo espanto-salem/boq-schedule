@@ -1779,7 +1779,8 @@ export function App() {
         setImportNote(`اتضاف «${added.name}» (مدته ${durationOf(added)} يوم). ${impact}.${estNote}${linkNote}`);
     };
 
-    useEffect(() => { setImportNote(''); setAiCmp(null); }, [lib.current]);
+    const keepNoteFor = useRef<string | null>(null);
+    useEffect(() => { if (keepNoteFor.current && keepNoteFor.current === lib.current) { keepNoteFor.current = null; setAiCmp(null); return; } setImportNote(''); setAiCmp(null); }, [lib.current]);
 
     // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)
     const [ganttAll, setGanttAll] = React.useState(false);
@@ -1995,6 +1996,7 @@ export function App() {
             const np = normalize(r.project, () => { fileClamped = true; });
             if (!np) throw new Error('بيانات المشروع في الملف تالفة.');
             const id = uid();
+            keepNoteFor.current = id;
             setOpenId(null);
             let finalName = r.name || file.name;
             if (libRef.current.list.some((x) => x.name === finalName)) { const dd = new Date(); finalName = `${finalName} (مستورد ${String(dd.getDate()).padStart(2, '0')}/${String(dd.getMonth() + 1).padStart(2, '0')})`; }
