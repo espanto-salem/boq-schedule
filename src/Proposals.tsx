@@ -8,6 +8,14 @@ import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest
 const PREMIUM = 0.04;
 const OVERHEAD_PER_DAY = 0.0005;
 
+// فوق العدد ده بنستغنى عن محرك «الأسرع» الكامل (عشرات دورات CPM) ونقدّر بالقواعد
+const FAST_FULL_MAX = 150;
+function cheapFast(p: Project): FastestPlan {
+    const r = boost(p, 2, 3, 2);
+    const sch = compute(r.project);
+    return { project: r.project, rows: [], total: sch.total, changed: r.changed, end: dateFor(r.project.start, Math.max(0, sch.total - 1), r.project.weekend) };
+}
+
 interface Option { key: 'fast' | 'balanced' | 'safe'; title: string; project: Project; changed: number; premium: number; days: number; end: Date; delta: number; costDelta: number; pros: string; cons: string }
 
 function boost(project: Project, factor: number, minDur: number, passes: number): { project: Project; changed: Set<string> } {
@@ -140,6 +148,9 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         if (baseSch.cycle || !ref.items.length) return undefined;
         const hit = fastestPlanCached(ref);
         if (hit) { setFastP({ key: ref, plan: hit }); return undefined; }
+        // مشروع كبير: حساب «الأسرع» الكامل بيعمل عشرات دورات CPM ويقفل الصفحة (500 بند = 20 ثانية، 1000 = 82 ثانية)
+        // فبنستخدم تقدير بالقواعد فورًا بدل ما الصفحة تتعلّق
+        if (ref.items.length > FAST_FULL_MAX) { setFastP({ key: ref, plan: cheapFast(ref) }); return undefined; }
         let dead = false;
         void fastestPlanAsync(ref, 40, () => dead).then((plan) => { if (!dead && plan) setFastP({ key: ref, plan }); });
         return () => { dead = true; };
