@@ -34,6 +34,8 @@ function pct(value: number, total: number): number {
 }
 
 export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
+    const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
+    useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -624,6 +626,10 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
+        {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
+            {durMsg.text}
+            <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
+        </div> : null}
         {viewToggle}{listMode ? listView : <>
         <div className="boq-gtools">
             <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
@@ -724,16 +730,28 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
                                     type="number"
-                                    min={1}
-                                    max={999}
+                                    min={0}
+                                    max={3650}
                                     defaultValue={row.item.dur}
-                                    title="المدة بالأيام: عدّلها واضغط Enter وكل الجدول هيتحدث فورًا"
+                                    title="المدة بالأيام: عدّلها واضغط Enter وكل الجدول هيتحدث فورًا (0 = معلم)"
                                     aria-label={`مدة البند ${row.item.code} بالأيام`}
                                     onClick={(event) => event.stopPropagation()}
                                     onPointerDown={(event) => event.stopPropagation()}
                                     onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                                     onBlur={(event) => {
-                                        const next = Math.max(1, Math.min(999, Math.round(Number(event.currentTarget.value) || row.item.dur)));
+                                        // D9: مفيش تصليح خفي — أي قيمة غلط بترجع للقديمة مع رسالة واضحة
+                                        const raw = String(event.currentTarget.value).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6F0)).trim();
+                                        const reject = (text: string) => { setDurMsg({ id: row.item.id, text }); event.currentTarget.value = `${row.item.dur}`; };
+                                        if (raw === '') { event.currentTarget.value = `${row.item.dur}`; return; }
+                                        if (!/^\d+$/.test(raw)) return reject('المدة لازم تكون رقم صحيح من 0 لـ3650. رجّعنا القيمة القديمة.');
+                                        const next = Number(raw);
+                                        if (next > 3650) return reject('أقصى مدة 3650 يوم. رجّعنا القيمة القديمة.');
+                                        setDurMsg(null);
+                                        if (next === 0) {
+                                            if (!row.item.milestone && onMilestone) onMilestone(row.item.id);
+                                            else event.currentTarget.value = `${row.item.dur}`;
+                                            return;
+                                        }
                                         if (next !== row.item.dur) onDuration(row.item.id, next); else event.currentTarget.value = `${row.item.dur}`;
                                     }}
                                 />

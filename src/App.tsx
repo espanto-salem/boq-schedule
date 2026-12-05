@@ -73,7 +73,7 @@ const NavIco = ({ k }: { k: string }) => (<svg viewBox="0 0 24 24" fill="none" s
 const IcoDownload = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 16, height: 16, display: 'block' }}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>);
 
 const THEMES: { id: string; label: string }[] = [
-    { id: 'onyx', label: '١ · داكن احترافي' }, { id: 'nord', label: '٢ · فاتح عصري' }, { id: 'eng', label: '٣ · هندسي' },
+    { id: 'onyx', label: '1 · داكن احترافي' }, { id: 'nord', label: '2 · فاتح عصري' }, { id: 'eng', label: '3 · هندسي' },
     { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }, { id: 'blue', label: 'أزرق احترافي' }, { id: 'earth', label: 'ترابي' },
 ];
 

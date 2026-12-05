@@ -394,7 +394,7 @@ body { background: var(--ds-page); }
 .boq-bar { height: 15px; border-radius: 8px; box-shadow: 0 3px 8px -3px rgba(31,42,68,.45); }
 .boq-bar.is-normal { background: linear-gradient(90deg, var(--ds-blue), #7b8fd0); }
 .boq-bar.is-critical { background: linear-gradient(90deg, var(--ds-red), #ef6a4c); box-shadow: 0 3px 10px -3px rgba(214,40,57,.6); }
-.boq-glabel.is-group { background: linear-gradient(90deg, #f4eee9, var(--ds-raised)); color: var(--ds-ink); border-radius: 0 8px 8px 0; }
+.boq-glabel.is-group { background: linear-gradient(90deg, var(--ds-group-a, #f4eee9), var(--ds-raised)); color: var(--ds-ink); border-radius: 0 8px 8px 0; }
 .boq-gtrack.is-group { background-color: rgba(31,42,68,.04); }
 .boq-glabel.is-open .boq-gname { color: var(--ds-red); }
 .boq-today { border-left-color: var(--ds-accent); opacity: .85; }
@@ -888,15 +888,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* جانت على طريقة بريمافيرا: شريط الشهور وتواريخ البداية والنهاية */
 .boq-axiswrap { position: relative; width: 100%; }
-.boq-months { position: relative; height: 24px; border-bottom: 1px solid #cfd6e6; background: #eef1f8; }
-.boq-month { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-inline-start: 1px solid #cfd6e6; font-size: 12px; font-weight: 700; color: var(--ds-ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; }
+.boq-months { position: relative; height: 24px; border-bottom: 1px solid var(--ds-line, #cfd6e6); background: var(--ds-raised, #eef1f8); }
+.boq-month { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-inline-start: 1px solid var(--ds-line, #cfd6e6); font-size: 12px; font-weight: 700; color: var(--ds-ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; }
 .boq-gdates { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ds-ink-2); white-space: nowrap; padding: 0 6px; pointer-events: none; direction: ltr; opacity: 0; transition: opacity .12s ease; }
 .boq-gtrack:hover .boq-gdates { opacity: 1; }
 .boq-gunit { font-size: 11px; color: var(--ds-ink-3); margin-inline-start: 4px; flex: 0 0 auto; }
 .boq-gtrack { position: relative; }
 
-.boq-ruler { height: 22px; border-bottom: 1px solid #cfd6e6; background: var(--ds-bg1); }
-.boq-rcell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-start; padding-inline-start: 3px; border-inline-start: 1px solid #e3e8f2; font-size: 10px; color: #55607a; white-space: nowrap; overflow: hidden; box-sizing: border-box; direction: ltr; }
+.boq-ruler { height: 22px; border-bottom: 1px solid var(--ds-line, #cfd6e6); background: var(--ds-bg1); }
+.boq-rcell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-start; padding-inline-start: 3px; border-inline-start: 1px solid var(--ds-hairline, #e3e8f2); font-size: 10px; color: var(--ds-ink-3, #55607a); white-space: nowrap; overflow: hidden; box-sizing: border-box; direction: ltr; }
 .boq-rcell.is-day { justify-content: center; padding: 0; font-size: 10px; }
 .boq-ghead { align-items: stretch; }
 /* جدول البنود */
@@ -1256,7 +1256,7 @@ body { max-width: 100%; }
 html[data-boq-theme="onyx"] {
     color-scheme: dark;
     --ds-page: #0c0f14; --ds-bg1: #151a22; --ds-raised: #1b212c;
-    --ds-ink: #edf1f7; --ds-ink-2: #c3cad7; --ds-ink-3: #8b95a8; --ds-ink-4: #5d6779;
+    --ds-ink: #edf1f7; --ds-ink-2: #c3cad7; --ds-ink-3: #8b95a8; --ds-ink-4: #5d6779; --ds-group-a: #1e2634;
     --ds-hairline: #232b38; --ds-line: #303a4b;
     --ds-red: #ff7b72; --ds-blue: #7aa2f7; --ds-teal: #4fd6be;
     --ds-accent: #ff8a4c; --ds-green: #4ade80; --ds-green-soft: #15301f;
