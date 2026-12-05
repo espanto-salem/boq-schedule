@@ -85,7 +85,7 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F' }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F'; cost?: number }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -95,7 +95,9 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         const hasPreds = row.preds.some((p) => ids.has(p.key));
         const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
         return {
-            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', qty: 1, crew: 1, prod: 1,
+            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة',
+            // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
+            qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
             preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
         };
@@ -246,7 +248,8 @@ export function importMspdi(xmlText: string): Imported {
         const cstrM = (ctype === 2 || ctype === 4) && cdate ? cdate : '';
         const myH = (calList.find((c) => c.id === myCal) || ({} as Calendar)).hoursPerDay || dayH;
         const msNote = /g=ms:([SF])/.exec(extOf(t));
-        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
+        const taskCostM = Number(text(t, 'Cost')) || Number(text(t, 'FixedCost')) || 0;
+        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
@@ -454,6 +457,13 @@ export function importXer(text: string): Imported {
     // D21: اللاج بالساعات بيتحوّل بساعات يوم تقويم البنود نفسها (لو الاتنين نفس الساعات)، مش بتقويم المشروع الأكتر استخدامًا
     const taskHrs = new Map<string, number>();
     taskT.rows.forEach((r) => { const c = cals.find((x) => x.clndr_id === r.clndr_id); taskHrs.set(r.task_id, Number(c?.day_hr_cnt) || dayH); });
+    // U-1: تكلفة كل بند من TASKRSRC (target_cost) عشان ماتضيعش في الرجوع
+    const taskCost = new Map<string, number>();
+    (tables.get('TASKRSRC')?.rows || []).forEach((r) => {
+        const id = r.task_id; if (!id) return;
+        const c = Number(r.target_cost) || 0;
+        if (c > 0) taskCost.set(id, Math.max(taskCost.get(id) || 0, c));
+    });
     let lagMixed = 0;
     (tables.get('TASKPRED')?.rows || []).forEach((p) => {
         const hp = taskHrs.get(p.pred_task_id), hs = taskHrs.get(p.task_id);
@@ -478,7 +488,7 @@ export function importXer(text: string): Imported {
         const ctype = String(r.cstr_type || '').trim();
         const cdate = String(r.cstr_date || '').slice(0, 10);
         const cstr = cdate && /MSO|MSOA|START|MSOB/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cost: taskCost.get(r.task_id) || 0, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');

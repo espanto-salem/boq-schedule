@@ -1,6 +1,8 @@
 // بوابة S-1: استيراد ← تصدير (XER وXML) ← استيراد في مشروع نضيف ← حفظ/تحميل JSON. مقارنة بالكود لكل بند.
 import fs from 'node:fs'; import { DOMParser } from '@xmldom/xmldom'; globalThis.DOMParser = DOMParser;
 import { importProjectFile, exportXer, exportMspdi } from '../src/interop.ts';
+import { SAMPLE, RULES_VERSION } from '../src/boq.ts';
+import { finalizeFreshProject } from '../src/logic.ts';
 import { computeCal } from '../src/calplan.ts';
 import { compute, setHolidays } from '../src/boq.ts';
 import { costOf } from '../src/analysis.ts';
@@ -28,5 +30,23 @@ for (const f of ['Project_Schedule', 'MDL4D', 'Expressway-Project']) {
   cmp(`${f} حفظ/تحميل`, sA, sJ, ['startISO', 'endISO', 'tf', 'ff', 'critical', 'dur']);
   const lagsA = A.items.reduce((s, i) => s + (i.preds || []).filter((q) => q.lag).length, 0), lagsB = B.items.reduce((s, i) => s + (i.preds || []).filter((q) => q.lag).length, 0);
   console.log(`   لاجات ${lagsA}/${lagsB} علاقات ${A.items.reduce((s, i) => s + i.preds.length, 0)}/${B.items.reduce((s, i) => s + i.preds.length, 0)} تقاويم ${(A.calendars || []).length}/${(B.calendars || []).length} إجازات تقاويم ${(A.calendars || []).reduce((s, c) => s + c.holidays.length, 0)}/${(B.calendars || []).reduce((s, c) => s + c.holidays.length, 0)} ساعات ${(A.calendars || []).filter((c) => c.hrs).length}/${(B.calendars || []).filter((c) => c.hrs).length}`);
+}
+// U-1: مشروع مبني من مقايسة بأسعار (الديمو) — التكلفة والمدد والحرجة لازم ترجع زي ما هي في التصدير والاستيراد
+{
+  const D = finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'gate');
+  // الديمو بيتحسب بمحرك compute (نفس اللي الشاشة بتعرضه للمشاريع المبنية من مقايسة)
+  const plain = (p) => { setHolidays(p.holidays); return compute(p); };
+  const sD = plain(D);
+  const costSum = (p) => Math.round(p.items.reduce((t, i) => t + (Number(costOf(i)) || 0), 0));
+  for (const kind of ['xer', 'xml']) {
+    const txt = kind === 'xer' ? exportXer(D, 'gate-demo') : exportMspdi(D, 'gate-demo');
+    const E = importProjectFile(`gate-demo.${kind}`, txt).project; const sE = plain(E);
+    cmp(`demo XER→${kind.toUpperCase()}`, sD, sE, ['startISO', 'endISO', 'dur', 'tf', 'ff', 'critical']);
+    const cD = costSum(D), cE = costSum(E);
+    const critD = sD.items.filter((i) => i.critical).length, critE = sE.items.filter((i) => i.critical).length;
+    const ok = cD === cE && sD.total === sE.total && critD === critE;
+    console.log(`${ok ? 'ok' : 'خلل'}: demo ${kind.toUpperCase()} — تكلفة ${cD}/${cE} · مدة ${sD.total}/${sE.total} · حرج ${critD}/${critE} · بنود ${D.items.length}/${E.items.length}`);
+    if (!ok) bad += 1;
+  }
 }
 console.log(`S1-GATE defects: ${bad}`);
