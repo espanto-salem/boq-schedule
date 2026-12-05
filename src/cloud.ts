@@ -277,12 +277,18 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<
         let sdkBad: Error | null = null;
         let restBad: Error | null = null;
         let restStarted = false;
-        const check = () => { if (!done && sdkBad && restBad) { done = true; reject(restBad); } };
-        const win = (v: T) => { if (!done) { done = true; resolve(v); } };
+        let failFast: ReturnType<typeof setTimeout> | null = null;
+        const check = () => { if (!done && sdkBad && restBad) { done = true; if (failFast) clearTimeout(failFast); reject(restBad); } };
+        const win = (v: T) => { if (!done) { done = true; if (failFast) clearTimeout(failFast); resolve(v); } };
         const beginRest = () => {
             if (restStarted || done) return;
             restStarted = true;
-            startRest().then((v) => { if (!done) restWins += 1; win(v); }, (e) => { restBad = e instanceof Error ? e : new Error(String(e)); check(); });
+            startRest().then((v) => { if (!done) restWins += 1; win(v); }, (e) => {
+                restBad = e instanceof Error ? e : new Error(String(e));
+                // REST فشل والـSDK ساكت: بنفشل بعد 8 ثواني بدل ما نسيب المستخدم مستني لحد سقف الـ25 ثانية
+                if (!done && !sdkBad) failFast = setTimeout(() => { if (!done) { done = true; reject(restBad as Error); } }, 8000);
+                check();
+            });
         };
         const t = setTimeout(beginRest, restWins > 0 ? 0 : 1500);
         sdk.then((v) => { clearTimeout(t); win(v); }, (e) => { sdkBad = e instanceof Error ? e : new Error(String(e)); beginRest(); check(); });
@@ -291,11 +297,11 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<
 }
 async function dbPut(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val, undefined, 20000).then(() => undefined as void));
+    await hedged(set(ref(db, path), val), () => restCall(user, path, 'PUT', val, undefined, 14000).then(() => undefined as void));
 }
 async function dbPatch(u: User | null, path: string, val: unknown): Promise<void> {
     const user = dbUser(u);
-    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val, undefined, 20000).then(() => undefined as void));
+    await hedged(update(ref(db, path), val), () => restCall(user, path, 'PATCH', val, undefined, 14000).then(() => undefined as void));
 }
 async function dbDel(u: User | null, path: string): Promise<void> {
     const user = dbUser(u);
