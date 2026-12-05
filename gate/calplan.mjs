@@ -11,7 +11,7 @@ const DAY = 86400000;
 const cases = [
     { file: 'gate/samples/Project_Schedule.xer', minStart: 275, minEnd: 235, endMatch: true },
     { file: 'gate/samples/Expressway-Project.xer', minStart: 280, minEnd: 280, endMatch: true },
-    { file: 'gate/samples/MDL4D.xer', minStart: 15, minEnd: 12 }, // تقويم 6599 (22 ساعة + 102 استثناء) لسه فيه فروق — شغل D-16 مفتوح
+    { file: 'gate/samples/MDL4D.xer', minStart: 55, minEnd: 50, endMatch: true },
 ];
 
 for (const c of cases) {

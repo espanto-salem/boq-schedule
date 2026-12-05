@@ -158,7 +158,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
         const cal = calOf(item, cals);
         const d = span.get(id) as number;
         const pinOff = item.pin ? advance(base, def, zeroOff, item.pin) : 0;
-        const conOff = constraints?.[id] ? advance(base, def, zeroOff, constraints[id]) : 0;
+        const cstrOff = item.cstr ? snapForward(base, cal, Math.round((Date.parse(item.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) : 0;
+        const conOff = Math.max(cstrOff, constraints?.[id] ? advance(base, def, zeroOff, constraints[id]) : 0);
         let start = Math.max(0, pinOff, conOff);
         // الـlag في بريمافيرا أيام شغل بتقويم البند، وبيقى سالب كتير (Lead) — لازم يتزحزح من نقطة السابق نفسها مش من بداية البند
         const shift = (from: number, days: number) => (days ? shiftWorkdays(base, cal, Math.max(0, from), days) : Math.max(0, from));

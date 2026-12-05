@@ -15,7 +15,7 @@ const parse = (text) => {
     });
     return tabs;
 };
-const FLOOR = { 'Project_Schedule.xer': [275, 275], 'Expressway-Project.xer': [180, 180], 'MDL4D.xer': [15, 12] };
+const FLOOR = { 'Project_Schedule.xer': [275, 275], 'Expressway-Project.xer': [180, 180], 'MDL4D.xer': [55, 50] };
 let bad = 0;
 for (const f of ['gate/samples/Project_Schedule.xer', 'gate/samples/Expressway-Project.xer', 'gate/samples/MDL4D.xer']) {
     const src = fs.readFileSync(f, 'utf8');
