@@ -154,6 +154,8 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const mine = st.get(it.id);
         if (mine == null) return it;
         const preds = it.preds.filter((p) => {
+            // الروابط اللي جاية من قاعدة هندسية صريحة مطلوبة ومش بتتشال في التنقيح
+            if (p.ruleRef === 'GEO') return true;
             const theirs = st.get(p.id);
             if (theirs != null && theirs > mine) { removed += 1; return false; }
             return true;
@@ -183,7 +185,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     const reversed = new Set(auditSequencing(items).filter((v) => v.kind === 'link').map((v) => `${v.bId}|${v.aId}`));
     if (reversed.size) {
         for (let i = 0; i < items.length; i += 1) {
-            const keep = items[i].preds.filter((p) => !reversed.has(`${items[i].id}|${p.id}`));
+            const keep = items[i].preds.filter((p) => p.ruleRef === 'GEO' || !reversed.has(`${items[i].id}|${p.id}`));
             if (keep.length !== items[i].preds.length) { removed += items[i].preds.length - keep.length; items[i] = { ...items[i], preds: keep }; }
         }
     }

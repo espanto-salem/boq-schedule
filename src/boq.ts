@@ -327,8 +327,11 @@ export function autoSequenceBase(project: Project): Project {
             if (/خزان|سخان/.test(item.name || '')) preds = preds.filter((x) => !/بلاط|سيراميك/.test((project.items.find((o) => o.id === x.id) || { name: '' }).name || ''));
             const extra = geoLinks(project.items, item);
             if (extra.length) {
-                const seen = new Set(preds.map((x) => x.id));
-                preds = preds.concat(extra.filter((x) => !seen.has(x.id)));
+                // لو الرابط موجود أصلاً (من المرحلة) بنرقّيه لقاعدة هندسية مطلوبة بدل ما يتكرر
+                const geoById = new Map(extra.map((x) => [x.id, x]));
+                const upgraded = preds.map((x) => geoById.get(x.id) || x);
+                const seen = new Set(upgraded.map((x) => x.id));
+                preds = upgraded.concat(extra.filter((x) => !seen.has(x.id)));
             }
             return { ...item, preds };
         }),
@@ -361,7 +364,7 @@ function geoLinks(items: Item[], item: Item): Pred[] {
     // النجارة والألومنيوم (الأبواب والشبابيك) بعد المباني وقبل التشطيبات
     if (/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/.test(nm)) pick(/مبان|طوب|بلوك/).forEach((o) => out.push(link(o, 'الأبواب والشبابيك بتتركّب بعد المباني وقبل التشطيبات')));
     // التشطيبات (بلاط/سيراميك/جبس/دهان) بعد النجارة والألومنيوم
-    if (/بلاط|سيراميك|جبس|دهان|معجون/.test(nm)) pick(/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/).forEach((o) => out.push(link(o, 'التشطيبات بتتم بعد تركيب الأبواب والشبابيك')));
+    if (/بلاط(?!ات)|سيراميك|جبس|دهان|معجون/.test(nm)) pick(/نجار|ألومنيوم|الومنيوم|شبابيك|أبواب|ابواب/).forEach((o) => out.push(link(o, 'التشطيبات بتتم بعد تركيب الأبواب والشبابيك')));
     return out;
 }
 
