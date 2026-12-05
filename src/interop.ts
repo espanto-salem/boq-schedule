@@ -344,6 +344,12 @@ export function importXer(text: string): Imported {
         const cstr = cdate && /MSO|MSOA|START|MSOB/i.test(ctype) ? cdate : '';
         rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), cstr, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
+    // D17 (حد معروف): بريمافيرا بتحسب بالساعات؛ تقويم فيه أيام بساعات جزئية أو ساعات يوم مختلفة بيديك فرق من 1 لـ3 أيام عنها
+    {
+        const usedCals = new Set(rows.map((r) => r.cal));
+        const partial = cals.filter((c) => usedCals.has(String(c.clndr_id || '')) && /\(d\|\d+\)[^d]{0,12}?\(0\|\|\d+\(s\|/.test(c.clndr_data || '')).length;
+        if (partial) notes.push('تنبيه: تقاويم الملف فيها أيام استثناء بساعات جزئية. بريمافيرا بتحسب بالساعات وجدول بيحسب بالأيام الكاملة، فمتوقع فرق من يوم لـ3 أيام في تواريخ بعض البنود عن بريمافيرا. تاريخ نهاية المشروع بيتراجع مع بريمافيرا.');
+    }
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
     return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
 }
