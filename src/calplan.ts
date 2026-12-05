@@ -2,6 +2,7 @@
 // الحساب بيتعمل في فضاء "أيام تقويمية" من أول يوم شغل في المشروع، وكل بند بيستخدم تقويمه
 // في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
 import type { Calendar, Item, Project, Schedule } from './boq.ts';
+import { effectiveHolidays } from './egHolidays';
 
 export interface CalDef { id: string; weekend: number[]; holidays: Set<string>; hoursPerDay: number }
 
@@ -9,7 +10,7 @@ const DAY_MS = 86400000;
 
 export function calendarIndex(project: Project): Map<string, CalDef> {
     const map = new Map<string, CalDef>();
-    map.set('', { id: '', weekend: (project.weekend || []).slice(), holidays: new Set(project.holidays || []), hoursPerDay: 8 });
+    map.set('', { id: '', weekend: (project.weekend || []).slice(), holidays: new Set(effectiveHolidays(project)), hoursPerDay: 8 });
     (project.calendars || []).forEach((c: Calendar) => {
         map.set(String(c.id), { id: String(c.id), weekend: (c.weekend || []).slice(), holidays: new Set(c.holidays || []), hoursPerDay: c.hoursPerDay || 8 });
     });
