@@ -3361,7 +3361,7 @@ export function App() {
                 </div> : null; })()}
             </div>
             </div>
-            {(() => { const n = dtFiltered.length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
+            {(() => { const q = schedQ.trim(); const n = dtFiltered.length; const pool = schedule.items.filter((item) => !divF || (item.sec || '') === divF); return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
             </details>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
