@@ -2,7 +2,7 @@ import React from 'react';
 import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { durLabel, dateFor, fmtISO, fmtDate, fmtFull, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { durLabel, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
 import { costOf, itemPlanned, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';

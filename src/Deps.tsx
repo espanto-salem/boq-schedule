@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { compute, dateFor, fmtDate, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
-import { enforceLogic } from './logic';
+import { compute, dateFor, fmtDate, fmtShort, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { enforceLogic } from './logic';
 
 function sentence(pred: Pred, sourceName: string): string {
