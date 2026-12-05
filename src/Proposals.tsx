@@ -196,7 +196,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {d} يوم</b>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>من غير تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
-    const liveSch = useMemo(() => compute(project), [project]);
+    const liveSch = compute(project);
 
     return <div className="boq-prop">
         {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
