@@ -758,6 +758,21 @@ select { text-overflow: clip; }
 .boq-printview { position: fixed; inset: 0; z-index: 1200; background: #dfe3ea; overflow: auto; }
 .boq-printview-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; justify-content: center; padding: 12px; background: #1d2a4a; box-shadow: 0 2px 12px rgba(15, 23, 42, .25); }
 .boq-printview-in { width: max-content; margin: 0 auto; padding: 18px; }
+/* معاينة الطباعة بتعرض ورقة بيضا: نجبر ألوان الورق حتى لو التطبيق في الوضع الداكن (نسخة الشاشة is-screen مستثناة) */
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in {
+    --ds-ink: #111827; --ds-ink-2: #1f2937; --ds-ink-3: #374151; --ds-ink-4: #6b7280;
+    --ds-foreground-1: #111827; --ds-foreground-2: #1f2937; --ds-foreground-3: #374151;
+    --ds-hairline: #e5e7eb; --ds-line: #d1d5db; --ds-bg1: #ffffff; --ds-raised: #f7f5f0; --ds-green-soft: #e3f0ea;
+    --ds-blue: #3b5b8f; --ds-accent: #a8431a; --ds-red: #b91c1c; --ds-green: #166534;
+    color-scheme: light;
+}
+/* نفس السبب: أي نص جوه ورقة المعاينة لازم يبان على الورق الأبيض، مهما كان لونه جاي من الثيم */
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in * { color: #111827 !important; }
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in svg * { color: inherit !important; }
+/* رؤوس الجداول خلفيتها كحلي غامق — النص فيها أبيض */
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in th,
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in thead td,
+html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in .boq-pg-th { color: #ffffff !important; }
 .boq-printpage { margin: 0 auto 18px; box-shadow: 0 8px 28px rgba(15, 23, 42, .28); }
 @media screen and (max-width: 1220px) { .boq-printpage { zoom: .72; } }
 @media screen and (max-width: 900px) { .boq-printpage { zoom: .5; } }
