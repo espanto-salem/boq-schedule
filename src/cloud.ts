@@ -300,7 +300,7 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>, capMs = 2
                 check();
             });
         };
-        const t = setTimeout(beginRest, restWins > 0 ? 0 : 1500);
+        const t = setTimeout(beginRest, restWins > 0 ? 0 : 600);
         sdk.then((v) => { clearTimeout(t); win(v); }, (e) => { sdkBad = e instanceof Error ? e : new Error(String(e)); beginRest(); check(); });
     });
     return await withTimeout(inner, capMs);
