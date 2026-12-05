@@ -1038,7 +1038,7 @@ function makeSample(): Project {
     return enforceLogic(autoSequence({ start: '2026-12-06', weekend: [5, 6], items, whatIf: null })).project;
 }
 
-export const SAMPLE: Project = makeSample();
+export const SAMPLE: Project = { ...makeSample(), holidayPack: { on: true, off: [], opt: [] } };
 
 export function emptyProject(): Project {
     return { start: '2026-12-06', weekend: [5, 6], items: [], whatIf: null, rulesV: RULES_VERSION };

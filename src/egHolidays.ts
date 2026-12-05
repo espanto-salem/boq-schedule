@@ -104,6 +104,9 @@ export const HOLIDAY_COVERAGE = { from: FIRST_YEAR, to: LAST_YEAR };
 
 export const defaultPack = (): HolidayPack => ({ on: true, off: [], opt: [] });
 
+/** التقويم المصري شغال على المشروع؟ (مفيش إعداد = شغال) */
+export const packIsOn = (project: { holidayPack?: HolidayPack }): boolean => (project.holidayPack ? project.holidayPack.on : true);
+
 export function activeHolidayEntries(pack: HolidayPack | undefined): EgHoliday[] {
     if (!pack || !pack.on) return [];
     return EG_HOLIDAYS.filter((h) => (h.optional ? pack.opt.includes(h.id) : !pack.off.includes(h.id)));
@@ -112,6 +115,7 @@ export function activeHolidayEntries(pack: HolidayPack | undefined): EgHoliday[]
 /** كل أيام الإجازة الفعلية للمشروع: اللي ضافها بإيده + التقويم المصري المفعّل. */
 export function effectiveHolidays(project: { holidays?: string[]; holidayPack?: HolidayPack }): string[] {
     const set = new Set<string>(project.holidays || []);
-    activeHolidayEntries(project.holidayPack).forEach((h) => h.dates.forEach((d) => set.add(d)));
+    // مفيش إعداد على المشروع = التقويم المصري مفعّل (زي ما الفوتر بيدّعي).
+    activeHolidayEntries(project.holidayPack ?? defaultPack()).forEach((h) => h.dates.forEach((d) => set.add(d)));
     return Array.from(set).sort();
 }

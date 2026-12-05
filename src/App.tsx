@@ -5,7 +5,7 @@ import Dashboard from './Dashboard';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
-import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
+import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays, packIsOn } from './egHolidays';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
@@ -1400,7 +1400,7 @@ export function App() {
         // بيتعرض في إعدادات المشروع بس — مش مستاهل نحسب جدولين زيادة مع كل تعديل من أي صفحة تانية
         if (page !== 'settings') return null;
         if (!project.items.length) return null;
-        const packOn = !!(project.holidayPack && project.holidayPack.on);
+        const packOn = packIsOn(project);
         const cur = effectiveHolidays(project);
         const other = packOn ? (project.holidays || []).slice().sort() : effectiveHolidays({ ...project, holidayPack: defaultPack() });
         let from: { total: number; end: string }; let to: { total: number; end: string };
@@ -3344,7 +3344,7 @@ export function App() {
             </div>
             {(() => { const q = schedQ.trim(); const n = dtFiltered.length; const pool = schedule.items.filter((item) => !divF || (item.sec || '') === divF); return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
             </details>
-            <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
+            <Caption>التواريخ بتتحسب بأيام العمل: الراحة الأسبوعية {packIsOn(project) ? 'بالإضافة للإجازات الرسمية المفعّلة على المشروع' : 'من غير الإجازات الرسمية (التقويم متعطّل على المشروع ده)'}. الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
         </section>}
 
@@ -3640,7 +3640,7 @@ export function App() {
             <div className="boq-field boq-egcal">
                 <span>تقويم الإجازات المصري (رسمي)</span>
                 <div className="boq-tools">
-                    <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !(project.holidayPack && project.holidayPack.on) } })}>{project.holidayPack && project.holidayPack.on ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
+                    <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !packIsOn(project) } })}>{packIsOn(project) ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
                 </div>
                 {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
                     ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. ${holImpact.to.total === holImpact.from.total ? `أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : `أيام العمل كمان اتغيرت: بقت ${holImpact.to.total} يوم بدل ${holImpact.from.total} (${holImpact.to.total > holImpact.from.total ? '+' : ''}${holImpact.to.total - holImpact.from.total})، لأن فيه مدد مربوطة بتواريخ (تأخيرات أو بدايات مثبتة) فالإجازات بتزحزحها.`}` : 'مفيش إجازة من التقويم المصري واقعة جوّه مدة المشروع، فالتواريخ ما اتغيرتش.')

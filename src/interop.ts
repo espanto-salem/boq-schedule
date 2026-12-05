@@ -54,7 +54,7 @@ export function exportMspdi(project: Project, name: string): string {
 
 // ---------------- helpers for import ----------------
 function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string }[], notes: string[]): Imported {
-    const project: Project = { ...emptyProject(), start, weekend, holidays };
+    const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] } };
     setHolidays(holidays);
     const ids = new Map<string, string>();
     rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
