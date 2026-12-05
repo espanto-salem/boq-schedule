@@ -804,6 +804,9 @@ export function App() {
         setCRemote(null);
     }, [cUser, ready, lib]);
     const project = current.project;
+    // تقرير البنود اليتيمة: مرة واحدة لكل نسخة مشروع. كان بيتنادى في كل render وجواه مقارنة تربيعية
+    // بين البنود اللي ملهاش سابق واللي ملهاش لاحق، وعلى 4000 بند ده بيعلّق الصفحة.
+    const orphMemo = useMemo(() => orphanReport(project), [project]);
     // علامة «فيه تعديل لسه» لفحص النسخة الجديدة: الريلود التلقائي ممنوع وهو شغال
     useEffect(() => {
         try { (window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil = Date.now() + 4000; } catch (e) { void e; }
@@ -2265,8 +2268,18 @@ export function App() {
     const prodChunk = winW < 700 ? 15 : 200;
     const trackChunk = winW < 700 ? 25 : 200;
     const trackPageList = schedule.items.slice(0, trackShown);
-    const itemsFiltered = sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = itemQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); });
-    const itemsPageList = itemsFiltered.slice(0, itemsShown);
+    // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
+    const itemsFiltered = useMemo(() => {
+        const q = itemQ.trim();
+        return sortItems(schedule.items).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
+    }, [schedule, divF, itemQ]);
+    const itemsPageList = useMemo(() => itemsFiltered.slice(0, itemsShown), [itemsFiltered, itemsShown]);
+    // نفس الحكاية لجدول البنود التفصيلي في تبويب الجدول
+    const dtFiltered = useMemo(() => {
+        const q = schedQ.trim();
+        return sortItems(schedule.items).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
+    }, [schedule, divF, schedQ]);
+    const dtPageList = useMemo(() => dtFiltered.slice(0, dtShown), [dtFiltered, dtShown]);
     const prodPageList = schedule.items.slice(0, prodShown);
     useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); setDtShown(200); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
@@ -2699,7 +2712,7 @@ export function App() {
         {relReview && project.items.length > 0 && (() => {
             const all = project.items.flatMap((it) => it.preds);
             const cnt = (k: string) => all.filter((p) => (p.src || '') === k).length;
-            const orph = orphanReport(project);
+            const orph = orphMemo;
             const warn = linkAudit ? linkAudit.filter((i) => i.kind === 'cycle' || i.kind === 'reversed').length : 0;
             return <Callout title="فحص العلاقات بعد الاستيراد" tone={warn ? 'warning' : 'note'}>
                 اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. بنود معزولة من غير سابق ولا لاحق: {orph.noSucc.length}. {warn ? `روابط معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش روابط معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
@@ -2802,13 +2815,14 @@ export function App() {
         })()}
 
         {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
-            <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(project.items.length)} بند): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.</p>
+            <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(project.items.length)}): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.</p>
             <button type="button" className="boq-btn is-primary" disabled={schedAsk} onClick={() => setSchedAsk(true)}>{schedAsk ? 'بنحسب الجدول الزمني…' : 'احسب الجدول'}</button>
         </div>}
 
         {page === 'items' && !aiBusy && !schedule.cycle && (() => {
-            const orph = orphanReport(project);
-            const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
+            const orph = orphMemo;
+            const succIds = new Set(orph.noSucc.map((x) => x.id));
+            const both = orph.noPred.filter((it) => succIds.has(it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
@@ -2922,8 +2936,9 @@ export function App() {
         </section>}
 
         {page === 'schedule' && !aiBusy && !schedule.cycle && (() => {
-            const orph = orphanReport(project);
-            const both = orph.noPred.filter((it) => orph.noSucc.some((x) => x.id === it.id));
+            const orph = orphMemo;
+            const succIds = new Set(orph.noSucc.map((x) => x.id));
+            const both = orph.noPred.filter((it) => succIds.has(it.id));
             if (!orph.noPred.length && !orph.noSucc.length) return null;
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
@@ -3326,7 +3341,7 @@ export function App() {
                 <div className="boq-tr boq-th">
                     <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة Dur</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {sortItems(schedule.items).filter((item) => divMatch(item)).filter((item) => { const q = schedQ.trim(); return !q || item.name.includes(q) || item.code.includes(q); }).slice(0, dtShown).map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                {dtPageList.map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة Dur">{item.dur}</span>
@@ -3337,12 +3352,12 @@ export function App() {
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>
                 </div>)}
-                {(() => { const q = schedQ.trim(); const total = schedule.items.filter(divMatch).filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return total > dtShown ? <div className="boq-tr" style={{ padding: '10px 4px' }}>
+                {(() => { const total = dtFiltered.length; return total > dtShown ? <div className="boq-tr" style={{ padding: '10px 4px' }}>
                     <button type="button" className="boq-btn" onClick={() => setDtShown((n) => n + 200)}>عرض المزيد ({arBand(total - dtShown)} فاضل)</button>
                 </div> : null; })()}
             </div>
             </div>
-            {(() => { const q = schedQ.trim(); const pool = schedule.items.filter(divMatch); const n = pool.filter((item) => !q || item.name.includes(q) || item.code.includes(q)).length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
+            {(() => { const n = dtFiltered.length; return <p className="boq-caption boq-dtend">عرضنا كل {n} بند من {pool.length}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
             </details>
             <Caption>التواريخ بتتحسب بأيام العمل (من غير الإجازات الأسبوعية والرسمية). الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
