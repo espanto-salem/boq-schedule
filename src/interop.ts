@@ -2,7 +2,7 @@
 import { effectiveHolidays } from './egHolidays';
 import { costOf } from './analysis';
 import { TRADE_LABEL } from './boq';
-import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type Item, type LinkType, type Project } from './boq';
+import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type Calendar, type Item, type LinkType, type Project } from './boq';
 
 const DAY_H = 8;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -53,8 +53,8 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string }[], notes: string[]): Imported {
-    const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] } };
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string; cal?: string }[], notes: string[], calendars?: Calendar[]): Imported {
+    const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
     rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
@@ -65,7 +65,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         return {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', qty: 1, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
-            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })),
+            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })), cal: row.cal,
         };
     });
     const miles = rows.filter((row) => row.milestone).length;
@@ -115,6 +115,7 @@ export function importMspdi(xmlText: string): Imported {
         });
     } else notes.push('مفيش تقويم في الملف، اتحسب الجمعة والسبت راحة.');
     const taskEls = kids(kids(root, 'Tasks')[0] || root, 'Task');
+    const calList: Calendar[] = cals.map(parseCalRow);
     const rows: Parameters<typeof finishImport>[4] = [];
     let minStart = '';
     taskEls.forEach((t) => {
@@ -134,7 +135,7 @@ export function importMspdi(xmlText: string): Imported {
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
-    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes);
+    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
 }
 
 // ---------------- XER ----------------
@@ -206,6 +207,29 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     return out.join('\n') + '\n';
 }
 
+function parseCalRow(row: Record<string, string>): Calendar {
+    const data = row.clndr_data || '';
+    let weekend: number[] = [5, 6];
+    const holidays: string[] = [];
+    const dowAt = data.indexOf('DaysOfWeek');
+    if (dowAt >= 0) {
+        const off: number[] = [];
+        for (let d = 1; d <= 7; d += 1) {
+            const m = new RegExp(`\\(0\\|\\|${d}\\(\\)\\(([\\s\\S]{0,80}?)\\)\\)`).exec(data.slice(dowAt));
+            if (m && !/s\|/.test(m[1])) off.push(d - 1);
+        }
+        if (off.length < 7) weekend = off;
+    }
+    const exAt = data.indexOf('Exceptions');
+    if (exAt >= 0) {
+        const re = /\(0\|\|\d+\(d\|(\d+)\)\(\)\)/g;
+        let m: RegExpExecArray | null;
+        const sub = data.slice(exAt);
+        while ((m = re.exec(sub))) { const d = new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * 86400000); holidays.push(iso(d)); }
+    }
+    return { id: String(row.clndr_id || ''), name: row.clndr_name || '', weekend, holidays, hoursPerDay: Number(row.day_hr_cnt) || DAY_H };
+}
+
 export function importXer(text: string): Imported {
     const tables = new Map<string, { fields: string[]; rows: Record<string, string>[] }>();
     let cur: { fields: string[]; rows: Record<string, string>[] } | null = null;
@@ -222,6 +246,7 @@ export function importXer(text: string): Imported {
     const name = proj.proj_short_name || 'مشروع Primavera';
     // calendar: first one used by most tasks
     const cals = tables.get('CALENDAR')?.rows || [];
+    const calList: Calendar[] = cals.map(parseCalRow);
     const count = new Map<string, number>();
     taskT.rows.forEach((r) => count.set(r.clndr_id, (count.get(r.clndr_id) || 0) + 1));
     const calId = Array.from(count.entries()).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -259,10 +284,10 @@ export function importXer(text: string): Imported {
         const hours = Number(r.target_drtn_hr_cnt || r.remain_drtn_hr_cnt) || 0;
         const start = (r.target_start_date || r.early_start_date || '').slice(0, 10);
         if (start && (!minStart || start < minStart)) minStart = start;
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, dayH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, dayH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || '') });
     });
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
-    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes);
+    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
 }
 
 export function importProjectFile(filename: string, text: string): Imported {

@@ -1,0 +1,238 @@
+// D-16: حساب الجدول بتقويم لكل بند (زي بريمافيرا).
+// الحساب بيتعمل في فضاء "أيام تقويمية" من أول يوم شغل في المشروع، وكل بند بيستخدم تقويمه
+// في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
+import type { Calendar, Item, Project } from './boq.ts';
+
+export interface CalDef { id: string; weekend: number[]; holidays: Set<string>; hoursPerDay: number }
+
+const DAY_MS = 86400000;
+
+export function calendarIndex(project: Project): Map<string, CalDef> {
+    const map = new Map<string, CalDef>();
+    map.set('', { id: '', weekend: (project.weekend || []).slice(), holidays: new Set(project.holidays || []), hoursPerDay: 8 });
+    (project.calendars || []).forEach((c: Calendar) => {
+        map.set(String(c.id), { id: String(c.id), weekend: (c.weekend || []).slice(), holidays: new Set(c.holidays || []), hoursPerDay: c.hoursPerDay || 8 });
+    });
+    return map;
+}
+
+export function calOf(item: Item, cals: Map<string, CalDef>): CalDef {
+    return cals.get(item.cal ? String(item.cal) : '') || cals.get('') || { id: '', weekend: [], holidays: new Set(), hoursPerDay: 8 };
+}
+
+function parseStart(start: string): number {
+    const parts = (start || '2026-12-06').split('-').map(Number);
+    return Date.UTC(parts[0] || 2026, (parts[1] || 12) - 1, parts[2] || 6);
+}
+
+function isoAt(base: number, offset: number): string {
+    return new Date(base + offset * DAY_MS).toISOString().slice(0, 10);
+}
+
+function isWork(base: number, cal: CalDef, offset: number): boolean {
+    const t = base + offset * DAY_MS;
+    if (cal.weekend.indexOf(new Date(t).getUTCDay()) !== -1) return false;
+    return !cal.holidays.has(new Date(t).toISOString().slice(0, 10));
+}
+
+/** أول يوم شغل من offset (لو اليوم نفسه شغل بيرجع نفسه) */
+export function snapForward(base: number, cal: CalDef, offset: number): number {
+    let off = Math.max(0, Math.round(offset));
+    let guard = 0;
+    while (!isWork(base, cal, off) && guard < 400) { off += 1; guard += 1; }
+    return off;
+}
+
+/** نهاية بند مدته workDays يوم شغل وبيبدأ عند startOff (نهاية غير شاملة) */
+export function advance(base: number, cal: CalDef, startOff: number, workDays: number): number {
+    const need = Math.max(0, Math.round(workDays));
+    if (need === 0) return startOff;
+    let off = startOff;
+    let counted = 0;
+    let guard = 0;
+    while (counted < need && guard < 400000) {
+        if (isWork(base, cal, off)) counted += 1;
+        off += 1;
+        guard += 1;
+    }
+    return off;
+}
+
+/** بداية بند مدته workDays يوم شغل ونهايته (غير شامل) عند endOff */
+export function retreat(base: number, cal: CalDef, endOff: number, workDays: number): number {
+    const need = Math.max(0, Math.round(workDays));
+    if (need === 0) return endOff;
+    let off = endOff;
+    let counted = 0;
+    let guard = 0;
+    while (counted < need && off > 0 && guard < 400000) {
+        off -= 1;
+        if (isWork(base, cal, off)) counted += 1;
+        guard += 1;
+    }
+    return off;
+}
+
+/** عدد أيام الشغل بين بداية ونهاية (غير شامل) */
+export function workDaysBetween(base: number, cal: CalDef, fromOff: number, toOff: number): number {
+    let n = 0;
+    for (let off = fromOff; off < toOff; off += 1) if (isWork(base, cal, off)) n += 1;
+    return n;
+}
+
+/** إزاحة بعدد أيام شغل (سالبة = لفوق) حسب تقويم البند */
+export function shiftWorkdays(base: number, cal: CalDef, fromOff: number, days: number): number {
+    if (!days) return fromOff;
+    return days > 0 ? advance(base, cal, fromOff, days) : retreat(base, cal, fromOff, -days);
+}
+
+export interface CalItem extends Item {
+    es: number; ef: number; ls: number; lf: number; tf: number; ff: number; critical: boolean;
+    /** أول يوم شغل للبند حسب تقويمه */
+    startISO: string;
+    /** آخر يوم شغل في البند (للمعلم = نفس يوم البداية) */
+    endISO: string;
+}
+
+export interface CalPlan {
+    items: CalItem[];
+    total: number;
+    cycle: boolean;
+    cycleIds: string[];
+    criticalIds: string[];
+    /** أول يوم شغل في المشروع (نقطة الصفر) */
+    baseISO: string;
+}
+
+function durationOf(item: Item): number {
+    if (typeof item.dur === 'number') return Math.max(0, item.dur);
+    if (item.manual !== undefined && item.manual !== null) return Math.max(0, item.manual);
+    return 0;
+}
+
+/** حساب الجدول بتقويم لكل بند. نفس منطق compute() بس في فضاء الأيام التقويمية. */
+export function computeCal(project: Project, constraints?: Record<string, number>): CalPlan {
+    const cals = calendarIndex(project);
+    const def = cals.get('') as CalDef;
+    const startMs = parseStart(project.start);
+    const base = startMs + snapForward(startMs, def, 0) * DAY_MS;
+
+    const items = project.items;
+    const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));
+    const preds = new Map<string, { id: string; type: string; lag: number }[]>();
+    items.forEach((item) => {
+        preds.set(item.id, ((item.preds || []) as { id: string; type?: string; lag?: number }[])
+            .filter((p) => p && p.id !== item.id && byId.has(p.id))
+            .map((p) => ({ id: p.id, type: p.type || 'FS', lag: p.lag || 0 })));
+    });
+
+    const indegree = new Map<string, number>();
+    items.forEach((item) => indegree.set(item.id, (preds.get(item.id) || []).length));
+    const queue = items.filter((item) => (indegree.get(item.id) || 0) === 0).map((item) => item.id);
+    const order: string[] = [];
+    while (queue.length) {
+        const id = queue.shift() as string;
+        order.push(id);
+        preds.forEach((list, key) => {
+            const hits = list.filter((p) => p.id === id).length;
+            if (hits > 0) {
+                const value = (indegree.get(key) || 0) - hits;
+                indegree.set(key, value);
+                if (value === 0) queue.push(key);
+            }
+        });
+    }
+    const cycleIds = items.filter((item) => !order.includes(item.id)).map((item) => item.id);
+    const cycle = cycleIds.length > 0;
+    cycleIds.forEach((id) => { preds.set(id, []); order.push(id); });
+
+    const dur = new Map(items.map((item) => [item.id, durationOf(item)] as [string, number]));
+    // المدة التقويمية = ceil (بريمافيرا بتخزن التواريخ أيام كاملة)
+    const span = new Map(items.map((item) => [item.id, Math.ceil(durationOf(item))] as [string, number]));
+    const es = new Map<string, number>();
+    const ef = new Map<string, number>();
+    const zeroOff = snapForward(startMs, def, 0);
+
+    order.forEach((id) => {
+        const item = byId.get(id) as Item;
+        const cal = calOf(item, cals);
+        const d = span.get(id) as number;
+        const pinOff = item.pin ? advance(base, def, zeroOff, item.pin) : 0;
+        const conOff = constraints?.[id] ? advance(base, def, zeroOff, constraints[id]) : 0;
+        let start = Math.max(0, pinOff, conOff);
+        (preds.get(id) || []).forEach((pred) => {
+            const pEs = es.get(pred.id) || 0;
+            const pEf = ef.get(pred.id) || 0;
+            // الـlag في بريمافيرا أيام شغل بتقويم البند، مش أيام تقويمية
+            const lagDays = pred.lag || 0;
+            const lag = lagDays ? shiftWorkdays(base, cal, start, Math.round(lagDays)) - start : 0;
+            if (pred.type === 'SS') start = Math.max(start, pEs + lag);
+            else if (pred.type === 'FF') start = Math.max(start, pEf + lag - (advance(base, cal, start, d) - start));
+            else if (pred.type === 'SF') start = Math.max(start, pEs + lag - (advance(base, cal, start, d) - start));
+            else start = Math.max(start, pEf + lag);
+        });
+        start = Math.min(Math.max(0, start), 20000);
+        start = snapForward(base, cal, start);
+        es.set(id, start);
+        ef.set(id, advance(base, cal, start, d));
+    });
+
+    const total = items.reduce((max, item) => Math.max(max, ef.get(item.id) || 0), 0);
+
+    const ls = new Map<string, number>();
+    const lf = new Map<string, number>();
+    order.slice().reverse().forEach((id) => {
+        const item = byId.get(id) as Item;
+        const cal = calOf(item, cals);
+        const d = span.get(id) as number;
+        let finish = total;
+        preds.forEach((list, key) => {
+            list.forEach((pred) => {
+                if (pred.id !== id) return;
+                const lag = pred.lag || 0;
+                const oLs = ls.has(key) ? (ls.get(key) as number) : total;
+                const oLf = lf.has(key) ? (lf.get(key) as number) : total;
+                if (pred.type === 'SS') finish = Math.min(finish, oLs - lag + d);
+                else if (pred.type === 'FF') finish = Math.min(finish, oLf - lag);
+                else if (pred.type === 'SF') finish = Math.min(finish, oLf - lag + d);
+                else finish = Math.min(finish, oLs - lag);
+            });
+        });
+        lf.set(id, finish);
+        ls.set(id, retreat(base, cal, finish, d));
+    });
+
+    const out: CalItem[] = items.map((item) => {
+        const d = dur.get(item.id) as number;
+        const start = es.get(item.id) || 0;
+        const finish = ef.get(item.id) || 0;
+        const lateStart = ls.get(item.id) || 0;
+        const lateFinish = lf.get(item.id) || 0;
+        const tf = Math.max(0, Math.round(lateStart - start));
+        return {
+            ...item, dur: d, es: start, ef: finish, ls: lateStart, lf: lateFinish, tf, ff: 0,
+            critical: tf === 0 && total > 0,
+            startISO: isoAt(base, start),
+            endISO: isoAt(base, Math.max(start, finish - 1)),
+        };
+    });
+
+    out.forEach((item) => {
+        let free = total - item.ef;
+        out.forEach((other) => {
+            (other.preds || []).forEach((pred) => {
+                if (pred.id !== item.id) return;
+                const lag = pred.lag || 0;
+                const candidate = pred.type === 'SS' ? other.es - lag - item.es
+                    : pred.type === 'FF' ? other.ef - lag - item.ef
+                        : pred.type === 'SF' ? other.ef - lag - item.es
+                            : other.es - lag - item.ef;
+                free = Math.min(free, candidate);
+            });
+        });
+        item.ff = Math.max(0, Math.round(free));
+    });
+
+    const criticalIds = out.filter((item) => item.critical).sort((a, b) => a.es - b.es).map((item) => item.id);
+    return { items: out, total, cycle, cycleIds, criticalIds, baseISO: isoAt(base, 0) };
+}
