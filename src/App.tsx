@@ -1256,15 +1256,29 @@ export function App() {
             if (!r) return;
             if (e.cloudId === libRef.current.list.find((x) => x.id === libRef.current.current)?.cloudId) setCRemote(r);
             if (r.by === cm.clientId || r.updatedAt <= (revRef.current[e.cloudId as string] || 0)) return;
-            try {
-                const np = normalize(JSON.parse(r.data) as Project);
-                if (!np) return;
-                revRef.current[e.cloudId as string] = r.updatedAt;
-                lastSent.current[e.cloudId as string] = r.data; setAckId(e.cloudId as string);
-                const latest = libRef.current;
-                commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
-                setSyncNote('وصل تحديث جديد من السحابة ✓');
-            } catch (er) { void er; }
+            const applyRemote = () => {
+                try {
+                    const np = normalize(JSON.parse(r.data) as Project);
+                    if (!np) return;
+                    revRef.current[e.cloudId as string] = r.updatedAt;
+                    lastSent.current[e.cloudId as string] = r.data; setAckId(e.cloudId as string);
+                    const latest = libRef.current;
+                    commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
+                    setSyncNote('وصل تحديث جديد من السحابة ✓');
+                } catch (er) { void er; }
+            };
+            // تعديل محلي لسه ما اترفعش: ممنوع نستبدل المشروع من تحت إيد اللي بيكتب — بنأجّل التحديث لحد ما يسيب الخانة
+            const deferRemote = (tries: number) => {
+                if (cancelled) return;
+                const until = Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0);
+                if (Date.now() < until && tries < 40) {
+                    setSyncNote('فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه');
+                    window.setTimeout(() => deferRemote(tries + 1), 1500);
+                    return;
+                }
+                applyRemote();
+            };
+            deferRemote(0);
         }, () => setSyncNote('مقدرتش أقرا من السحابة (صلاحية أو إنترنت).'))); };
         const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
         const h = w.requestIdleCallback ? w.requestIdleCallback(subscribe, { timeout: 3000 }) : window.setTimeout(subscribe, 700);
