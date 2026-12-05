@@ -2369,6 +2369,25 @@ export function App() {
         setRulesAsk(false);
     };
 
+    // W-5: مشروع محفوظ بمحرك قديم — يتحدّث تلقائيًا مرة واحدة عند الفتح لو مفيش مدد معدّلة بإيد المستخدم
+    const autoRulesRef = useRef('');
+    useEffect(() => {
+        const p = projectRef.current;
+        if (!p || !p.items.length) return;
+        if (autoRulesRef.current === current.id) return;
+        autoRulesRef.current = current.id;
+        if ((p.rulesV ?? 0) >= RULES_VERSION) return;
+        if (p.items.length > BIG_DEFER) return;
+        if (p.items.some((it) => (it.manual || 0) > 0)) return; // فيه شغل يدوي — نسيب القرار للمستخدم
+        try {
+            localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current }));
+            pushVersion(current.id, p, { force: true });
+        } catch (e) { void e; }
+        update({ ...rulesEstimate(p), rulesV: RULES_VERSION });
+        setToast('المشروع ده اتحفظ بمحرك أقدم — الأرقام اتحدثت للمحرك الحالي، والنسخة القديمة محفوظة في سجل النسخ.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
+
     const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
