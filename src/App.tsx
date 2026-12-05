@@ -457,10 +457,10 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
     { key: 'dur', label: 'المدة Dur', tip: 'Dur', render: (item) => `${item.dur} يوم` },
-    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${dd(project, item.es)} ← ${dd(project, Math.max(item.es, item.ef - 1))}` },
+    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${fmtDate(itemStart(project, item))} ← ${fmtDate(itemFinish(project, item))}` },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
-    { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${dd(project, item.es)} / ${dd(project, Math.max(item.es, item.ef - 1))}` },
-    { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${dd(project, item.ls)} / ${dd(project, item.lf - 1)}` },
+    { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
+    { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${fmtDate(itemLateStart(project, item))} / ${fmtDate(itemLateFinish(project, item))}` },
     { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${item.tf} يوم` },
     { key: 'preds', label: 'السوابق Pred', tip: 'Pred', render: (item) => String((item.preds || []).length) },
 ];
