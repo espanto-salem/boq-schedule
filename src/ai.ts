@@ -15,7 +15,7 @@ export const setGeminiKey = (key: string) => { try { key ? localStorage.setItem(
 const CONSENT_KEY = 'boq.aiConsent';
 export const aiConsent = (): boolean => { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } };
 export const setAiConsent = (on: boolean) => { try { if (on) localStorage.setItem(CONSENT_KEY, 'yes'); else localStorage.removeItem(CONSENT_KEY); } catch (e) { void e; } };
-export const AI_CONSENT_TEXT = 'الاقتراحات بتبعت أسماء البنود والكميات والمدد لخدمة خارجية (Pollinations) مش تابعة للتطبيق. تحب تكمل؟';
+export const AI_CONSENT_TEXT = 'وظايف الذكاء الاصطناعي في التطبيق (تقدير الأسعار، تقدير البنود، ربط البنود، اقتراح البدايل، مدقق العلاقات، مساعد المحادثة) بتبعت أسماء البنود والكميات والمدد لخدمة خارجية (Pollinations، أو Google لو انت حاطط مفتاح Gemini) مش تابعة للتطبيق. تحب تكمل؟';
 
 export const AI_NO_CONSENT_MSG = 'إنت مش موافق على إرسال بيانات المشروع لخدمة خارجية — تقدر توافق من «خيارات متقدمة» في إعدادات المشروع.';
 // للمسارات اللي المستخدم بيبدأها بنفسه: بنسأل أول مرة بس، والموافقة بتتخزن على جهازه
