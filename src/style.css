@@ -706,6 +706,9 @@ td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 .boq-sec:empty { display: none !important; }
 
 .boq-ver { font-size: 10.5px; opacity: .6; margin: 2px 0; }
+/* رقم البناء لازم يبان: أي سكرين شوت من عميل نعرف منه هو على أنهي نسخة */
+.boq-ver.boq-ver-set { font-size: 13px; opacity: 1; color: var(--ds-ink-2); padding: 6px 10px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: var(--ds-raised); }
+.boq-ver.boq-ver-set b { color: var(--ds-ink); font-weight: 700; letter-spacing: .02em; }
 
 .boq-evm{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .boq-evm .boq-stat{width:auto!important;min-width:0}

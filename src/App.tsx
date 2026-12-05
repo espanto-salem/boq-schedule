@@ -3825,7 +3825,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={() => setDemoConfirm(true)}>رجّع المشروع النموذجي</button>
                 <button type="button" className="boq-btn is-quiet" onClick={restoreBackup}>استرجع آخر نسخة احتياطية</button>
                 <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية من كل مشاريعك</button>
-                <span className="boq-ver boq-ver-set">الإصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</span>
+                <span className="boq-ver boq-ver-set">رقم البناء: <b>{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</b></span>
                 {confirmClear
                     ? <>
                         <button type="button" className="boq-btn is-danger" onClick={() => { update(emptyProject()); setOpenId(null); setConfirmClear(false); }}>أيوه، امسح الكل</button>

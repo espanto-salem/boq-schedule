@@ -35,6 +35,12 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: string
             window.setTimeout(() => URL.revokeObjectURL(url), 2000);
         } catch (e) { void e; }
     };
+    // نسخة قديمة عالقة (service worker أو كاش): امسحهم وأعد التحميل برابط جديد
+    fresh = () => {
+        try { if ('serviceWorker' in navigator) void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => undefined); } catch (e) { void e; }
+        try { if ('caches' in window) void caches.keys().then((ks) => ks.forEach((k) => { void caches.delete(k); })).catch(() => undefined); } catch (e) { void e; }
+        window.setTimeout(() => { window.location.replace(window.location.pathname + '?fresh=' + Date.now()); }, 400);
+    };
     // مخرج غير مدمّر: نشيل المشروع المفتوح من قايمة الفتح (بنحتفظ بيه في خانة منفصلة) والباقي زي ما هو
     quarantine = (alsoDelete: boolean) => {
         try {
@@ -64,6 +70,7 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: string
                 <button type="button" className="boq-btn is-primary" onClick={this.backup}>نزّل نسخة من بياناتي</button>
                 {!dead ? <button type="button" className="boq-btn" onClick={this.retry}>جرّب تاني</button> : null}
                 <button type="button" className="boq-btn" onClick={() => this.quarantine(false)}>افتح باقي المشاريع (من غير المسح)</button>
+                <button type="button" className="boq-btn" onClick={this.fresh}>امسح الكاش وأعد التحميل</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => this.quarantine(true)}>اقفل المشروع ده بس (بعد ما تنزّل نسختك)</button>
             </p>
             {dead ? <p style={{ margin: '0 0 12px', color: '#8a4b00' }}>جرّبنا نعيد التحميل مرتين والمشكلة رجعت، فبنعرض عليك المخارج الآمنة. بياناتك محفوظة في نسخة الاحتياطي اللي نزّلتها.</p> : null}
