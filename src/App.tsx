@@ -8,7 +8,7 @@ import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring,
 import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays } from './egHolidays';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
-import { readXlsxSheets, autoImport, validateImport } from './xlsx';
+import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM } from './quality';
 import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { compareBaseline, freezeBaseline } from './baseline';
@@ -19,7 +19,7 @@ import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
 import { exportScreenPdf } from './screenpdf';
-import { isChunkError, newerVersionLive } from './dynload';
+import { isChunkError, newerVersionLive, dynImport } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
@@ -444,6 +444,8 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
 const GANTT_MAX_ROWS = 600;
 // فوق العدد ده بنرسم الهيكل الأول وبعدين نحسب الجدول (الهيكل الأول): الصفحة والتبويبات تستجيب فورًا
 const BIG_DEFER = 600;
+// أعمدة الملف اللي مش عارفينها من آخر استيراد ملف — بتتعرض في شاشة المراجعة
+let lastImportUnknown: string[] = [];
 const EMPTY_SCHEDULE = { items: [], total: 0, cycle: false, cycleIds: [], criticalIds: [] } as unknown as ReturnType<typeof compute>;
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
@@ -514,7 +516,7 @@ export function App() {
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -1916,7 +1918,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -2098,6 +2100,26 @@ export function App() {
     };
 
     // استيراد ملف: لو المشروع الحالي فيه بنود منسألش ونضيف بصمت، بنسأل (والافتراضي مشروع جديد)
+    // نموذج فاضي بنفس أسماء الأعمدة المدعومة — المستخدم يملا ويستورد من غير ما يخمّن الأسماء
+    const downloadImportTemplate = async () => {
+        try {
+            const mod = await dynImport(() => import('exceljs')) as any;
+            const ExcelJS = (mod && mod.default) ? mod.default : mod;
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('المقايسة');
+            ws.addRow(SUPPORTED_COLS.map((c) => c.label));
+            ws.addRow(['حفر وردم أساسات', 'C01', 100, 'م3', 150, 20, 2, 1, '']);
+            ws.addRow(['خرسانة عادية للقواعد', 'C02', 50, 'م3', 900, 10, 3, 2, '']);
+            ws.columns.forEach((col: { width?: number }) => { col.width = 18; });
+            const buffer = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'نموذج مقايسة.xlsx';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        } catch (e) { setImportNote('مقدرتش أجهّز النموذج — جرّب تاني.'); void e; }
+    };
     const offerImport = (lines: string[], lead: string, fileName: string) => {
         if (!project.items.length) { runImport(lines.join('\n'), lead, undefined, false); return; }
         setPendingImport({ lines, lead, fileName });
@@ -2128,6 +2150,7 @@ export function App() {
             try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
+            lastImportUnknown = auto.unknown || [];
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
             if (auto.needMap || (auto.lines.length > 0 && auto.lines.length < 6)) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}. `, file.name);
@@ -2181,6 +2204,7 @@ export function App() {
         try {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
+            lastImportUnknown = auto.unknown || [];
             if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
             const parsed = parseBOQ(auto.lines.join('\n'));
             if (!parsed.items.length) { setImportNote('الملف اتقرا بس مفيش سطر بند واضح (اسم + كمية + وحدة).'); return; }
@@ -2614,6 +2638,7 @@ export function App() {
                             <ul className="boq-issues">
                                 <li>من غير سعر: <b>{importReview.items.filter((it) => !(it.rate > 0)).length}</b> بند (مش هيتدخلوا في التكلفة لحد ما تسعّرهم)</li>
                                 <li>من غير كمية واضحة: <b>{importReview.items.filter((it) => !(it.qty > 0)).length}</b> بند</li>
+                                {importReview.unknown.length ? <li>أعمدة في الملف مش متعرف عليها: {importReview.unknown.slice(0, 6).map((name) => `«${name}»`).join('، ')}{importReview.unknown.length > 6 ? ` و${importReview.unknown.length - 6} تاني` : ''} — العمود اللي مش متعرف عليه بيتقرا كنص ومش بيدخل الحساب.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length}</b> بند ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length}</b> بند — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
@@ -3246,6 +3271,12 @@ export function App() {
                     {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
+            </div>
+            <p className="boq-muted" style={{ margin: '6px 0 10px' }}>
+                أسماء الأعمدة المدعومة: {SUPPORTED_COLS.map((c) => `${c.label} (${c.hint})`).join(' · ')}. المسافات وحالة الحرف والتشكيل مش بتفرق.
+            </p>
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-quiet" onClick={() => void downloadImportTemplate()}>نزّل نموذج فاضي (xlsx)</button>
             </div>
             {importNote ? <p ref={noteRef} role="alert" className={`boq-note${/(ما قدرتش|مقدرتش|مفيش بنود|أكبر من|ما لقيتش|الكمية)/.test(importNote) ? ' is-err' : ''}`}>{importNote}</p> : null}
             {mergeUndo ? <div className="boq-note is-merge-undo"><span>عايز ترجع زي الأول؟ نسخة ما قبل التحديث محفوظة.</span><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></div> : null}

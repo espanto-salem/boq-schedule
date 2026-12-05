@@ -184,14 +184,30 @@ function unitFromName(name: string): string {
     return '';
 }
 
-type Cls = 'code' | 'name' | 'qty' | 'unit' | 'rate' | 'total';
+type Cls = 'code' | 'name' | 'qty' | 'unit' | 'rate' | 'total' | 'prod' | 'crew' | 'stage';
+// أسماء الأعمدة المدعومة (بتتعرض للمستخدم في شاشة الاستيراد وفي النموذج الفاضي)
+export const SUPPORTED_COLS: { label: string; hint: string }[] = [
+    { label: 'البند', hint: 'البند / الوصف / Description / Item' },
+    { label: 'الكود', hint: 'الكود / Code / Item No / رقم البند' },
+    { label: 'الكمية', hint: 'الكمية / Qty / Quantity / العدد' },
+    { label: 'الوحدة', hint: 'الوحدة / Unit / UOM' },
+    { label: 'السعر', hint: 'السعر / سعر الوحدة / Unit Price / Price / Rate / التكلفة للوحدة' },
+    { label: 'الإجمالي', hint: 'الإجمالي / Total / Amount' },
+    { label: 'الإنتاجية', hint: 'الإنتاجية / Productivity / معدل الإنتاجية' },
+    { label: 'الطاقم', hint: 'الطاقم / Crew / عدد الأفراد' },
+    { label: 'المرحلة', hint: 'المرحلة / Phase / البند الرئيسي' },
+];
 function headCls(cell: string): Cls | '' {
     if (!cell || cell.length > 34) return '';
     const s = squash(cell).replace(/[\n\r]+/g, ' ');
     if (/^(م|م\.|م\/|مسلسل|مسلسله|رقم|كود|الكود|رقم البند|كود البند|no\.?|#|ser\.?|sr\.?|sl\.?|code|item no\.?|item code|s\/n|ر\.م|الرقم)$/.test(s)) return 'code';
+    // الطاقم قبل الكمية: «عدد الأفراد» مش كمية
+    if (/طاقم|افراد|عمال|crew|team size/.test(s)) return 'crew';
+    if (/انتاجيه|معدل الانتاج|productivity|output rate/.test(s)) return 'prod';
+    if (/مرحله|مراحل|phase|بند رئيسي|البند الرئيسي/.test(s)) return 'stage';
     if (/اجمال|مجموع|total|amount|قيمه|مبلغ|اجمالي/.test(s)) return 'total';
-    if (/سعر|فئه|فئات|rate|price/.test(s)) return 'rate';
-    if (/كمي|qty|quantit/.test(s)) return 'qty';
+    if (/سعر|فئه|فئات|rate|price|تكلفه للوحده|تكلفه الوحده|unit cost/.test(s)) return 'rate';
+    if (/كمي|qty|quantit|^العدد$|^عدد$/.test(s)) return 'qty';
     if (/وحد|\bunit\b|uom|u\.m/.test(s)) return 'unit';
     if (/بند|بنود|وصف|بيان|اعمال|تفاصيل|مواصفات|item|description|desc|particulars|work/.test(s)) return 'name';
     return '';
@@ -202,9 +218,9 @@ const isHeaderRow = (row: string[]) => {
     return set.size >= 2 && (set.has('qty') || set.has('unit'));
 };
 
-export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; }
+export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; prod: number; crew: number; stage: number; }
 export interface SheetPlan { header: number; cols: ColMap; auto: boolean; }
-export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1 };
+export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1, prod: -1, crew: -1, stage: -1 };
 
 function numericShare(rows: string[][], col: number, from: number): number {
     let n = 0; let ok = 0;
@@ -341,6 +357,15 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         const name = cleanText(get(row, cols.name));
         const code = cleanText(get(row, cols.code));
         const qty = parseNum(get(row, cols.qty));
+        // أعمدة الإنتاجية/الطاقم/المرحلة لو موجودة في الملف بتتحوّل لوسوم على سطر البند
+        const crewV = parseNum(get(row, cols.crew));
+        const prodV = parseNum(get(row, cols.prod));
+        const stageV = Math.round(parseNum(get(row, cols.stage)));
+        const rowTags = [
+            ...(crewV > 0 ? [`#crew=${crewV}`] : []),
+            ...(prodV > 0 ? [`#prod=${prodV}`] : []),
+            ...(stageV > 0 ? [`#stage=${stageV}`] : []),
+        ];
         if (!name) continue;
         // ملف من غير صف عناوين: الصف الأول لو الكمية فيه نص يبقى هو العناوين
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
@@ -356,6 +381,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
                 const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
                 const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
                 lines.push([short(zeroName, 4000), '0', zeroUnit, `#rate=${rateOnly}`, ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), `#sec=${zeroTag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
+        lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
                 continue;
             }
             if (!/^[\d.\s\-]+$/.test(name)) {
@@ -383,6 +409,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         const outQty = isKg ? Math.round((qty / 1000) * 1e6) / 1e6 : qty;
         if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
         lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), `#sec=${tag(division).slice(0, 60)}`, ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
+        lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
     }
     const divMap = new Map<string, { name: string; count: number; total: number }>();
     lines.forEach((line) => {
@@ -397,14 +424,25 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()) };
 }
 
-export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; }
+export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; }
 
 // استيراد تلقائي لكل الشيتات اللي فيها بنود
 export function autoImport(sheets: SheetData[]): ImportSummary {
-    const out: ImportSummary = { sheets: [], lines: [], needMap: false };
+    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [] };
     const run = (wantAuto: boolean) => sheets.forEach((sheet) => {
         const plan = detectPlan(sheet.rows);
         if (!plan || plan.auto !== wantAuto) return;
+        // أعمدة في صف العناوين مش عارفينها: بنرجّع اسمها الحقيقي من الملف عشان تتعرض للمستخدم
+        if (plan.header >= 0) {
+            const row = sheet.rows[plan.header] || [];
+            row.forEach((cell) => {
+                const name = cleanText(cell);
+                if (!name || name.length > 34) return;
+                if (parseNum(cell) === parseNum(cell)) return;
+                if (headCls(cell)) return;
+                if (!out.unknown.includes(name)) out.unknown.push(name);
+            });
+        }
         const res = extractItems(sheet, plan);
         if (!res.count || (!wantAuto && res.count < 3)) return;
         out.sheets.push({ name: sheet.name, count: res.count, total: res.total });

@@ -903,6 +903,9 @@ export function parseBOQ(text: string): ParseResult {
         let fileCode = '';
         let secHint = '';
         let subHint = '';
+        let crewTagV = 0;
+        let prodTagV = 0;
+        let stageTagV = 0;
         const hasRateTag = cells.some((cell) => /^#rate=/.test(cell));
         const numericCells: number[] = [];
         cells.forEach((cell) => {
@@ -914,6 +917,12 @@ export function parseBOQ(text: string): ParseResult {
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
             if (rateTag) { rate = Number(rateTag[1]); return; }
+            const crewTag = /^#crew=([\d.]+)$/.exec(cell);
+            if (crewTag) { crewTagV = Number(crewTag[1]); return; }
+            const prodTag = /^#prod=([\d.]+)$/.exec(cell);
+            if (prodTag) { prodTagV = Number(prodTag[1]); return; }
+            const stageTag = /^#stage=(\d+)$/.exec(cell);
+            if (stageTag) { stageTagV = Number(stageTag[1]); return; }
             const numeric = Number(cell.replace(/[,٬\s]/g, ''));
             if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
             if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && hasRateTag)) && /^[\d.,٬\s]+$/.test(cell)) {
@@ -943,10 +952,10 @@ export function parseBOQ(text: string): ParseResult {
             name,
             unit: unit || (norm ? norm.unit : 'م2'),
             qty: qty > 0 ? qty : (rate > 0 ? 0 : 1),
-            crew: norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10),
-            prod: norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10),
-            ...(norm ? {} : { prodSrc: 'est' as const }),
-            stage: guessStage(name, trade),
+            crew: crewTagV > 0 ? crewTagV : (norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10)),
+            prod: prodTagV > 0 ? prodTagV : (norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10)),
+            ...(norm || prodTagV > 0 ? {} : { prodSrc: 'est' as const }),
+            stage: stageTagV > 0 ? stageTagV : guessStage(name, trade),
             manual: 0,
             pin: 0,
             preds: [],
