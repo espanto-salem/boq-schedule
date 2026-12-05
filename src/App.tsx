@@ -454,6 +454,18 @@ function GanttLazy({ children }: { children: React.ReactNode }) {
     if (!ready) return <div className="boq-ganttwait" role="status" aria-live="polite" style={{ padding: '48px 16px', textAlign: 'center', fontWeight: 700, border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>بنرسم الجدول الزمني…</div>;
     return <>{children}</>;
 }
+
+// مؤشر تقدم للحفظ في السحابة: يوضح المرحلة وحجم المشروع، ويعدّ الثواني لو الحفظ طوّل
+function cloudSaveProgress(items: number, bytes: number, say: (m: string) => void): () => void {
+    const t0 = Date.now();
+    const kb = Math.max(1, Math.round(bytes / 1024));
+    say(`بيرفع المشروع للسحابة (${items} بند، ${kb} ك.ب)…`);
+    const id = window.setInterval(() => {
+        const sec = Math.round((Date.now() - t0) / 1000);
+        if (sec >= 2) say(`لسه بيرفع المشروع للسحابة (${items} بند، ${kb} ك.ب)… ${sec} ثانية`);
+    }, 1000);
+    return () => window.clearInterval(id);
+}
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
@@ -1001,7 +1013,9 @@ export function App() {
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(entry.project);
-            const ts = await cm.createRemote(cid, cUser, entry.name, data);
+            const stopTick = cloudSaveProgress(entry.project.items.length, data.length, setCMsg);
+            let ts: number;
+            try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); }
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
@@ -1013,8 +1027,14 @@ export function App() {
         if (!entry) return;
         if (entry.cloudId && entry.role === 'owner' && cm && cUser) {
             // الصف بيتشال من «مشاريع في السحابة» فورًا، وإلا المكتبة كانت بترجّعه وتوهم إن المسح فشل
-            setCRows((rows) => rows.filter((row) => row.id !== entry.cloudId));
-            void cm.deleteRemote(entry.cloudId, cUser).then((res) => { if (res.project !== 'ok') cErr('مسح النسخة السحابية فشل: المشروع لسه موجود في السحابة (اتمسح من جهازك بس). افتح مكتبة المشاريع وامسحه من «مشاريع في السحابة».'); }).catch(() => cErr('مقدرتش أمسح النسخة السحابية: المشروع ممكن يكون لسه في السحابة (اتمسح من جهازك بس).'));
+            const delId = entry.cloudId; const delName = entry.name || 'مشروع بدون اسم';
+            setCRows((rows) => rows.filter((row) => row.id !== delId));
+            setCDel({ id: delId, name: delName });
+            setCDelMsg({ tone: 'busy', text: 'بيمسح من السحابة… استنى شوية.' });
+            void cm.deleteRemote(delId, cUser).then((res) => {
+                if (res.project === 'ok') setCDelMsg({ tone: 'ok', text: `اتمسح «${delName}» من جهازك ومن السحابة (المعرّف: ${delId}). ${res.gone ? 'المستند كان اتمسح قبل كده، وشيلنا الصف المتبقي من الفهرس.' : 'وراجعنا إن مستند المشروع مبقاش موجود في السحابة.'}` });
+                else setCDelMsg({ tone: 'err', text: `اتمسح من جهازك، بس مسح النسخة السحابية فشل والمشروع لسه موجود في السحابة (المعرّف: ${delId}). اضغط «امسح من السحابة» تاني.` });
+            }).catch(() => setCDelMsg({ tone: 'err', text: `اتمسح من جهازك، بس مقدرتش أمسح النسخة السحابية، المشروع ممكن يكون لسه في السحابة (المعرّف: ${delId}).` }));
         }
         if (latest.list.length <= 1) {
             clearVersions(id);
@@ -1241,7 +1261,9 @@ export function App() {
         try {
             const cid = uid() + uid();
             const data = JSON.stringify(project);
-            const ts = await cm.createRemote(cid, cUser, current.name, data);
+            const stopTick = cloudSaveProgress(project.items.length, data.length, setCMsg);
+            let ts: number;
+            try { ts = await cm.createRemote(cid, cUser, current.name, data); } finally { stopTick(); }
             revRef.current[cid] = ts; lastSent.current[cid] = data;
             const latest = libRef.current;
             commit({ ...latest, list: latest.list.map((x) => (x.id === latest.current ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });

@@ -78,7 +78,7 @@ export async function createRemote(id: string, u: User, name: string, data: stri
         dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' }),
         dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner' }),
     ]);
-    await syncMeta(u);
+    void syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
     return now;
 }
 export async function pushRemote(id: string, name: string, data: string) {
@@ -152,7 +152,7 @@ export async function deleteRemote(id: string, u: User): Promise<DelResult> {
         index = await one(`boq/users/${u.uid}/index/${id}`);
         if (index === 'error') { try { await dbDel(u, `boq/users/${u.uid}/index/${id}`); index = 'ok'; } catch (e) { void e; } }
     }
-    try { await syncMeta(u); } catch (e) { void e; }
+    void syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
     return { project, index, gone: before === 'no' };
 }
 export async function setLinkAccess(id: string, mode: 'none' | 'view' | 'edit') { await update(ref(db, `boq/projects/${id}`), { linkAccess: mode }); }
@@ -269,6 +269,8 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' |
 // كتابات وقراءات قاعدة البيانات العامة: على الشبكات اللي بتحجب ويب سوكت الـ SDK بيعلّق للأبد — فبعد ثانية ونص من غير رد بنبدأ REST موازي
 // (نفس الدومين المسموح في CSP) وأول واحد يخلص يكسب، ولو الاتنين فشلوا بنرمي خطأ واضح. في سقف نهائي 25 ثانية عشان مفيش تعليق صامت تاني.
 function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجل دخول'); return user; }
+// لو REST كسب مرة في الجلسة دي يبقى الـSDK (ويب سوكت) محجوب أو بطيء: نبدأ REST على طول بدل ما نستنى ثانية ونص كل مرة
+let restWins = 0;
 async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<T> {
     const inner = new Promise<T>((resolve, reject) => {
         let done = false;
@@ -280,9 +282,9 @@ async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>): Promise<
         const beginRest = () => {
             if (restStarted || done) return;
             restStarted = true;
-            startRest().then(win, (e) => { restBad = e instanceof Error ? e : new Error(String(e)); check(); });
+            startRest().then((v) => { if (!done) restWins += 1; win(v); }, (e) => { restBad = e instanceof Error ? e : new Error(String(e)); check(); });
         };
-        const t = setTimeout(beginRest, 1500);
+        const t = setTimeout(beginRest, restWins > 0 ? 0 : 1500);
         sdk.then((v) => { clearTimeout(t); win(v); }, (e) => { sdkBad = e instanceof Error ? e : new Error(String(e)); beginRest(); check(); });
     });
     return await withTimeout(inner, 25000);
