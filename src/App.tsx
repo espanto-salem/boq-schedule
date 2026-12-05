@@ -2837,7 +2837,7 @@ export function App() {
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {view === 'gantt' || winW < 700
-                ? <GanttLazy>{schedule.items.length > GANTT_MAX_ROWS ? <p className="boq-note" role="status">المشروع كبير ({schedule.items.length} بند): بنرسم أول {GANTT_MAX_ROWS} بند على الجانت عشان الصفحة تفضل سريعة. باقي البنود موجودة في جدول البنود وفي التصدير.</p> : null}<Gantt
+                ? <GanttLazy>{schedule.items.length > GANTT_MAX_ROWS ? <p className="boq-note" role="status">المشروع كبير ({schedule.items.length} بند): بنرسم أول {GANTT_MAX_ROWS} على الجانت. باقي البنود موجودة في جدول البنود وفي التصدير.</p> : null}<Gantt
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
