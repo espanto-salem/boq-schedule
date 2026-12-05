@@ -25,9 +25,13 @@ const short = (value: number): string => {
     return `${+value.toFixed(1)}`;
 };
 
-const sectionOf = (item: { sec?: string }): string => {
+const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
     const value = (item.sec || '').trim();
-    return value || NO_SEC;
+    if (value) return value;
+    // مشروع مستورد من MS Project/Primavera غالبًا من غير أقسام مقايسة — بنجمّع على التخصص
+    // بدل ما كل التكلفة تقع تحت «من غير قسم» (وكان بيخالف توزيع العمالة اللي بيستخدم التخصص)
+    const t = item.trade;
+    return t && TRADE_LABEL[t] ? TRADE_LABEL[t] : NO_SEC;
 };
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
