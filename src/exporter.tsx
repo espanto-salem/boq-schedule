@@ -90,6 +90,8 @@ function save(blob: Blob, filename: string) {
 }
 const safeName = (name: string) => (name || 'مشروع').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
 // اسم الملف لاتيني آمن: المتصفحات بتلخبط أسماء عربية في التنزيل، والعميل بيحتاج اسم واضح
+// اسم لاتيني من اسم المشروع: العربي كله بيرجع project (المتصفحات بتلخبط الأسماء العربية)
+const slugOf = (name: string) => { const v = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return v || 'project'; };
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------- XLSX ----------
@@ -301,7 +303,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     progress('بيكتب ملف الإكسل…');
     const buffer: ArrayBuffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const filename = `gadwal-report-${stamp()}.xlsx`;
+    const filename = `gadwal-${slugOf(c.name)}-${stamp()}.xlsx`;
     save(blob, filename);
     return { filename, bytes: blob.size };
 }
@@ -468,7 +470,7 @@ export async function exportPdf(c: Ctx, sections: SectionId[], progress: (text: 
     if (!sections.length) throw new Error('no sections');
     const { exportPdfText } = await dynImport(() => import('./pdftext'));
     const { blob, pages } = await exportPdfText(c, sections, sortedItems(c), progress, hasEstimates(c), withCover);
-    const filename = `gadwal-report-${stamp()}.pdf`;
+    const filename = `gadwal-${slugOf(c.name)}-${stamp()}.pdf`;
     if (previewOnly) {
         // معاينة في تاب جديد: نفس الملف بالظبط، من غير ما يتنزّل. لو المتصفح منع التاب بننزّله.
         const url = URL.createObjectURL(blob);

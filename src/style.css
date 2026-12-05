@@ -1905,6 +1905,10 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
   /* P0: القائمة بتترندر في portal على body، فبتتثبت على الشاشة فوق الشريط ومش بتتقص بـoverflow الشريط */
   .boq-more { position: fixed; inset-inline: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: 16px; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.35); padding: 8px; display: grid; gap: 4px; z-index: 201; max-height: 70vh; overflow: auto; }
   .boq-more button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 15px; }
+  .boq-more button { display: flex; align-items: center; border: 1px solid var(--ds-hairline); background: var(--ds-raised); color: var(--ds-ink); border-radius: 12px; font-weight: 500; cursor: pointer; }
+  .boq-more button i { font-style: normal; font-size: 19px; line-height: 1; color: var(--ds-ink-2); }
+  .boq-more button.is-on { background: var(--ds-bg1); border-color: var(--ds-accent); color: var(--ds-accent); }
+  .boq-more button.is-on i { color: var(--ds-accent); }
   .boq-more button span { font-size: 15px; }
   /* ستارة خلف قائمة المزيد عشان تبان كشيت مش كارت عايم فوق المحتوى */
   .boq-more-back { position: fixed; inset: 0; z-index: 200; background: rgba(20,26,44,.42); }

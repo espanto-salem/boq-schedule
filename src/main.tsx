@@ -146,22 +146,7 @@ const checkVersion = () => {
         if (!j || !j.v) return;
         if (j.v === __BUILD__) { try { sessionStorage.removeItem('boq.autoupdate'); } catch (e) { void e; } return; }
         window.dispatchEvent(new CustomEvent('boq:newversion', { detail: j.v }));
-        // تحديث تلقائي بعد ثواني (شغل المستخدم محفوظ محليًا) — التنقل لرابط فيه ?v= بيكسر أي كاش عنيد (متصفح أو بروكسي شبكة) لأن الرابط نفسه اتغير، عكس الريلود العادي. لو الكاش/البروكسي رجّع نسخة قديمة تاني بعد المحاولة، بنعيد المحاولة بباراميتر إضافي متغير (&r=) لحد 3 مرات، وبعدين بنسيب زر «حدّث دلوقتي» في الشريط بدل ما نسكت للأبد
-        try {
-            const seen = sessionStorage.getItem('boq.autoupdate') || '';
-            const attempt = seen.startsWith(j.v + ':') ? (parseInt(seen.slice(j.v.length + 1), 10) || 1) : (seen === j.v ? 1 : 0);
-            // فيه تعديلات لسه: ممنوع ريلود تلقائي — البانر بيفضل والمستخدم هو اللي يقرر
-            if (attempt < 3 && !hasPendingEdits()) {
-                sessionStorage.setItem('boq.autoupdate', j.v + ':' + String(attempt + 1));
-                const target = j.v;
-                const next = attempt + 1;
-                setTimeout(() => {
-                    if (hasPendingEdits()) return;
-                    const bust = next > 1 ? '&r=' + Date.now() : '';
-                    window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(target) + bust + window.location.hash);
-                }, next === 1 ? 5000 : 2000);
-            }
-        } catch (e) { void e; }
+        // مفيش ريلود تلقائي خالص: الشريط بيظهر والمستخدم هو اللي يقرر (ريلود أثناء تصدير = شغل بيضيع)
     }).catch(() => undefined);
 };
 checkVersion();
