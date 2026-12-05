@@ -2872,7 +2872,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
                     <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                    <label className="boq-lag">فارق <input type="number" value={lkLag} onChange={(e) => setLkLag(num(e.target.value))} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
+                    <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
                     <span className="boq-muted">{sel.length ? `محدد ${arBand(sel.length)}` : 'اضغط على بنود لتحديدها'}</span>
                     <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
                     <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
@@ -2933,7 +2933,7 @@ export function App() {
             <Paragraph>اختار نشاط وقول هيتأخر كام يوم، وهنقولك التأخير ده هيتبلع في السماحية ولا هيأخّر نهاية المشروع.</Paragraph>
             <div className="boq-tools">
                 <ItemPick items={schedule.items} value={wiId || (schedule.items[0] ? schedule.items[0].id : '')} onChange={setWiId} label="النشاط" placeholder="ابحث بالاسم أو الكود أو القسم…" />
-                <input className="boq-input is-short" type="number" min={1} value={wiDays} onChange={(event) => setWiDays(Math.max(1, Math.round(Number(event.target.value) || 1)))} aria-label="التأخير بالأيام" /><SugBtn get={() => ({ value: 7, basis: 'أسبوع تأخير هو أقل رقم بيبان أثره في جداول المباني. جرّب 14 و30 كمان' })} apply={(v) => setWiDays(v)} />
+                <DNum className="boq-input is-short" min={1} max={3650} value={wiDays} onCommit={(n) => setWiDays(Math.round(n))} aria-label="التأخير بالأيام" /><SugBtn get={() => ({ value: 7, basis: 'أسبوع تأخير هو أقل رقم بيبان أثره في جداول المباني. جرّب 14 و30 كمان' })} apply={(v) => setWiDays(v)} />
                 <button type="button" className="boq-btn is-primary" disabled={!schedule.items.length} onClick={() => update({ ...project, whatIf: { id: wiId || schedule.items[0].id, days: wiDays } })}>احسب التأثير</button>
                 {project.whatIf ? <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, whatIf: null })}>إلغاء المحاكاة</button> : null}
             </div>
@@ -3060,7 +3060,7 @@ export function App() {
                     <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
                         <td data-l="السابق"><span className="boq-lkname" title={nm(r.from)}>{nm(r.from)}</span></td><td data-l="اللاحق"><span className="boq-lkname" title={nm(r.to)}>{nm(r.to)}</span></td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
-                        <td data-l="الفارق"><input className="boq-input boq-mini" type="number" value={r.lag} onChange={(e) => editLink(r.to, r.from, { lag: num(e.target.value) })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
+                        <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
                         <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'تلقائي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
@@ -3122,8 +3122,8 @@ export function App() {
             <div className="boq-lib-add">
                 <input className="boq-input" placeholder="اسم البند (مثال: مباني طوب)" value={newEntry.name} onChange={(e) => setNewEntry({ ...newEntry, name: e.target.value })} />
                 <select value={newEntry.unit} onChange={(e) => setNewEntry({ ...newEntry, unit: e.target.value })}>{UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-                <label className="boq-field boq-lib-lbl"><span>الإنتاجية / يوم / طقم</span><input className="boq-input" type="number" min={0.1} step={0.5} value={newEntry.prod} onChange={(e) => setNewEntry({ ...newEntry, prod: num(e.target.value) })} aria-label="الإنتاجية" /></label>
-                <label className="boq-field boq-lib-lbl"><span>عدد الأطقم</span><input className="boq-input" type="number" min={1} step={1} value={newEntry.crew} onChange={(e) => setNewEntry({ ...newEntry, crew: num(e.target.value) })} aria-label="الأطقم" /></label>
+                <label className="boq-field boq-lib-lbl"><span>الإنتاجية / يوم / طقم</span><DNum className="boq-input" min={0.1} max={100000} step={0.5} value={newEntry.prod} onCommit={(n) => setNewEntry({ ...newEntry, prod: n })} aria-label="الإنتاجية" /></label>
+                <label className="boq-field boq-lib-lbl"><span>عدد الأطقم</span><DNum className="boq-input" min={1} max={9999} step={1} value={newEntry.crew} onCommit={(n) => setNewEntry({ ...newEntry, crew: Math.round(n) })} aria-label="الأطقم" /></label>
                 <input className="boq-input" placeholder="المصدر / ملاحظة" value={newEntry.note} onChange={(e) => setNewEntry({ ...newEntry, note: e.target.value })} />
                 <button type="button" className="boq-btn is-primary" disabled={!newEntry.name.trim() || !(newEntry.prod > 0) || !(newEntry.crew > 0)} onClick={() => {
                     saveLib(prodLib.concat([{ id: uid(), name: newEntry.name.trim(), unit: newEntry.unit, prod: newEntry.prod, crew: newEntry.crew, note: newEntry.note, origin: 'user' }]));
@@ -3135,8 +3135,8 @@ export function App() {
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية/يوم/طقم</th><th>الأطقم</th><th>المصدر</th><th></th></tr></thead>
                 <tbody>{prodLib.map((e) => <tr key={e.id}>
                     <td data-l="البند"><span className="boq-libname" title={e.name}>{e.name}</span></td><td data-l="الوحدة">{e.unit}</td>
-                    <td data-l="الإنتاجية"><input className="boq-input boq-mini" type="number" step={0.5} value={e.prod} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, prod: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
-                    <td data-l="الأطقم"><input className="boq-input boq-mini" type="number" value={e.crew} onChange={(ev) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, crew: num(ev.target.value) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
+                    <td data-l="الإنتاجية"><DNum className="boq-input boq-mini" min={0.1} max={100000} step={0.5} value={e.prod} onCommit={(n) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, prod: n } : x)); saveLib(next); applyLibToProject(next); }} /></td>
+                    <td data-l="الأطقم"><DNum className="boq-input boq-mini" min={1} max={9999} value={e.crew} onCommit={(n) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, crew: Math.round(n) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
                     <td data-l="المصدر"><input className="boq-input" value={e.note} placeholder={e.origin === 'learned' ? 'اتعلّمت من تعديلك' : 'ملاحظة'} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, note: ev.target.value } : x)))} /></td>
                     <td><button type="button" className="boq-btn is-quiet" onClick={() => { const next = prodLib.filter((x) => x.id !== e.id); saveLib(next); applyLibToProject(next); }}>حذف</button></td>
                 </tr>)}</tbody></table></div></>}
