@@ -86,6 +86,14 @@ export async function pushRemote(id: string, name: string, data: string) {
     await dbPatch(null, `boq/projects/${id}`, { name, data, updatedAt: now, by: clientId });
     return now;
 }
+// رفع مشروط: بنقرا updatedAt الأول. لو حد تاني كتب بعد النسخة اللي شفناها ما بنرفعش — بنرجّع نسخته عشان ندمج
+export async function pushRemoteIfCurrent(id: string, name: string, data: string, seenRev: number): Promise<{ ok: true; ts: number } | { ok: false; remote: Remote }> {
+    let cur: Remote | null = null;
+    try { cur = await fetchRemote(id); } catch (e) { void e; }
+    if (cur && cur.updatedAt > seenRev) return { ok: false, remote: cur };
+    const ts = await pushRemote(id, name, data);
+    return { ok: true, ts };
+}
 // تأكيد إن الكتابة وصلت السيرفر فعلًا: بنقرا المستند من REST ونقارن النص اللي بعتناه
 export async function confirmRemote(id: string, data: string): Promise<boolean> {
     const u = auth.currentUser;

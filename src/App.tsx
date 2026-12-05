@@ -14,6 +14,7 @@ import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from '.
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM } from './quality';
 import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
+import { mergeProjects } from './merge';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
@@ -439,6 +440,7 @@ interface LibEntry { id: string; name: string; project: Project; cloudId?: strin
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
 const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
 const arCount = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+const localStamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
 const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
 interface Lib { current: string; list: LibEntry[] }
@@ -1275,10 +1277,25 @@ export function App() {
         setSyncState('local');
         const t = setTimeout(() => {
             setSyncState('pushing');
-            cm.pushRemote(cid, current.name, data).then(async (ts) => {
+            cm.pushRemoteIfCurrent(cid, current.name, data, revRef.current[cid] || 0).then(async (res) => {
+                if (!res.ok) {
+                    // حد تاني كتب بعد النسخة اللي شفناها: ممنوع نرفع فوق شغله — بندمج نسختنا مع نسخته
+                    const theirs = normalize(JSON.parse(res.remote.data) as Project);
+                    if (!theirs) { setSyncState('conflict'); setSyncNote('فيه نسخة على السحابة مش قادر أدمجها — شغلك محفوظ على جهازك.'); return; }
+                    const merged = mergeProjects(projectRef.current, theirs);
+                    const latest = libRef.current;
+                    const list = latest.list.map((x) => (x.id === current.id ? { ...x, project: merged.project } : x));
+                    // التعارض مش بيتحل بصمت: النسخة التانية بتتحفظ كمشروع منفصل باسم واضح
+                    if (merged.conflicts) list.push({ id: uid(), name: `${current.name} — نسخة متعارضة ${localStamp()}`, project: theirs });
+                    revRef.current[cid] = res.remote.updatedAt;
+                    commit({ ...latest, list });
+                    setSyncState('local');
+                    setSyncNote(merged.conflicts ? 'فيه تعارض — دمجت شغلك مع السحابة وحفظت النسخة التانية' : 'فيه تحديث من السحابة — دمجته مع شغلك');
+                    return;
+                }
                 const ok = await cm.confirmRemote(cid, data);
                 if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب «حفظ».'); setSyncState('local'); return; }
-                revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓'); setSyncState('synced');
+                revRef.current[cid] = res.ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓'); setSyncState('synced');
             })
                 .catch((e) => { setSyncState('local'); setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`); });
         }, 900);
