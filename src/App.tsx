@@ -1253,6 +1253,7 @@ export function App() {
                             }
                             revRef.current[cid] = r.updatedAt;
                             if (np) lastSent.current[cid] = JSON.stringify(np);
+                            setAckId(cid);
                         }
                     } catch (er) { void er; }
                     setCloudSeen((p) => ({ ...p, [cid]: true }));
