@@ -68,3 +68,5 @@ const checkVersion = () => {
 checkVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
 setInterval(checkVersion, 60000);
+
+// build bump to test the no-reload guard
