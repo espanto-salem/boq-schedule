@@ -6,7 +6,7 @@ import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
-export { AI_TAB_LABEL } from './labels';
+export const AI_TAB_LABEL = 'سلاحك السري';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */

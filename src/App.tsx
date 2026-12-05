@@ -4,18 +4,10 @@ import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
 import Deadline from './Deadline';
+import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays, packIsOn } from './egHolidays';
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-// M-1: الشاشات اللي مش أول شاشة بتتحمّل عند الطلب — الشل بيفتح من غيرها
-const Assistant = lazy(() => import('./Assistant').then((m) => ({ default: m.Assistant })));
-const Advisor = lazy(() => import('./Advisor').then((m) => ({ default: m.Advisor })));
-const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
-const KbPanel = lazy(() => import('./KbPanel').then((m) => ({ default: m.KbPanel })));
-const ReviewPanel = lazy(() => import('./Review').then((m) => ({ default: m.ReviewPanel })));
-const DepsEditor = lazy(() => import('./Deps').then((m) => ({ default: m.DepsEditor })));
-const LinkPanel = lazy(() => import('./LinkPanel').then((m) => ({ default: m.LinkPanel })));
-const Proposals = lazy(() => import('./Proposals').then((m) => ({ default: m.Proposals })));
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM } from './quality';
@@ -39,20 +31,25 @@ import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloud';
+import { AdminPanel } from './AdminPanel';
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
+import { KbPanel } from './KbPanel';
+import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
+import { DepsEditor } from './Deps';
+import { LinkPanel } from './LinkPanel';
+import { Proposals } from './Proposals';
 import logoFull from './assets/logo-full.png';
 import lpGantt from './assets/lp-gantt.webp';
 import lpTrack from './assets/lp-track.webp';
 import lpCost from './assets/lp-cost.webp';
 import logoIcon from './assets/logo-icon.png';
-import type { AiFeature, AiUsage } from './Assistant';
-import { AI_TAB_LABEL } from './labels';
+import { Assistant, AI_TAB_LABEL, type AiFeature, type AiUsage } from './Assistant';
 import { ColDrag, ItemPick } from './ui';
 import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
 
@@ -2762,7 +2759,6 @@ export function App() {
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
-        <Suspense fallback={null}>
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
             <div className="boq-tools">
@@ -3922,7 +3918,6 @@ export function App() {
         </section>}
 
         <Closing>الحساب كله على جهازك بطريقة المسار الحرج (CPM). الإنتاجيات والأسعار التقديرية أرقام استرشادية، عدّلها على شغلك.</Closing>
-        </Suspense>
         </main>
         <nav className="boq-tabbar" aria-label="الأقسام">
             {nav.filter((entry) => TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
