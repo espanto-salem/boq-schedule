@@ -45,12 +45,13 @@ for (const c of cases) {
         const zero = Number(r[iDur] || 0) === 0 || app.dur === 0;
         if (app.startISO === p6s) startOk += 1;
         if (zero) {
-            if (app.endISO !== app.startISO) mileBad += 1;
+            // D18: نهاية المعلم = نهاية بريمافيرا (آخر يوم شغل قبل بدايته) لما البداية مطابقة
+            if (app.startISO === p6s && app.endISO !== p6e) mileBad += 1;
             const before = new Date(Date.parse(app.startISO + 'T00:00:00Z') - DAY).toISOString().slice(0, 10);
             if (p6e === before) endOk += 1;
         } else if (app.endISO === p6e) endOk += 1;
     }
-    chk(`${c.file} نهاية المعلم = بدايته`, mileBad === 0, `${mileBad} معلم`);
+    chk(`${c.file} نهاية المعلم = نهاية بريمافيرا`, mileBad === 0, `${mileBad} معلم`);
     if (c.endMatch) {
         const P = tabs.get('PROJECT'); const ip = (n) => P.head.indexOf(n);
         const pr = P.rows[0];

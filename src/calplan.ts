@@ -217,8 +217,9 @@ export function computeCal(project: Project, constraints?: Record<string, number
         return {
             ...item, dur: d, es: start, ef: finish, ls: lateStart, lf: lateFinish, tf, ff: 0,
             critical: tf === 0 && total > 0,
-            startISO: isoAt(base, start),
-            endISO: isoAt(base, Math.max(start, finish - 1)),
+            // D18: معلم بريمافيرا: TT_Mile تاريخه بداية اليوم (بداية = نهاية)، TT_FinMile تاريخه آخر يوم شغل قبل البداية، والمهمة صفر المدة نهايتها آخر يوم شغل قبل بدايتها
+            startISO: d === 0 && item.msKind === 'F' ? isoAt(base, retreat(base, calOf(item, cals), start, 1)) : isoAt(base, start),
+            endISO: d === 0 ? (item.msKind === 'S' ? isoAt(base, start) : isoAt(base, retreat(base, calOf(item, cals), start, 1))) : isoAt(base, Math.max(start, finish - 1)),
             lateStartISO: isoAt(base, lateStart),
             lateEndISO: isoAt(base, Math.max(lateStart, lateFinish - 1)),
         };
@@ -281,7 +282,7 @@ export function calView(project: Project, schedule: Schedule): CalView | null {
     schedule.items.forEach((it) => {
         if (!it.startISO || !it.endISO) return;
         const es = day(it.startISO);
-        const ef = day(it.endISO) + 1;
+        const ef = it.dur === 0 ? es + 1 : day(it.endISO) + 1;
         const ls = it.lateStartISO ? day(it.lateStartISO) : it.ls;
         const lf = it.lateEndISO ? day(it.lateEndISO) + 1 : it.lf;
         items.set(it.id, { es, ef, ls, lf });
