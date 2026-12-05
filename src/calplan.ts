@@ -1,7 +1,7 @@
 // D-16: حساب الجدول بتقويم لكل بند (زي بريمافيرا).
 // الحساب بيتعمل في فضاء "أيام تقويمية" من أول يوم شغل في المشروع، وكل بند بيستخدم تقويمه
 // في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
-import type { Calendar, Item, Project } from './boq.ts';
+import type { Calendar, Item, Project, Schedule } from './boq.ts';
 
 export interface CalDef { id: string; weekend: number[]; holidays: Set<string>; hoursPerDay: number }
 
@@ -235,4 +235,25 @@ export function computeCal(project: Project, constraints?: Record<string, number
 
     const criticalIds = out.filter((item) => item.critical).sort((a, b) => a.es - b.es).map((item) => item.id);
     return { items: out, total, cycle, cycleIds, criticalIds, baseISO: isoAt(base, 0) };
+}
+
+/** يحط تواريخ تقويم كل بند على الجدول العادي (للتصدير والشاشة). مشروع من غير تقاويم بيرجع زي ما هو. */
+export function applyCalDates(project: Project, schedule: Schedule): Schedule {
+    if (!project.calendars || !project.calendars.length) return schedule;
+    const plan = computeCal(project);
+    const byId = new Map(plan.items.map((it) => [it.id, it] as [string, CalItem]));
+    const items = schedule.items.map((it) => {
+        const c = byId.get(it.id);
+        return c ? { ...it, startISO: c.startISO, endISO: c.endISO } : it;
+    });
+    return { ...schedule, items };
+}
+
+/** يوم الشغل اللي قبل تاريخ معيّن حسب تقويم البند (لتصدير نهاية المعلم زي بريمافيرا) */
+export function prevWorkdayISO(project: Project, item: Item, startISO: string): string {
+    const cals = calendarIndex(project);
+    const cal = calOf(item, cals);
+    const base = parseStart(project.start);
+    const off = Math.round((Date.parse(startISO + 'T00:00:00Z') - base) / DAY_MS);
+    return isoAt(base, retreat(base, cal, off, 1));
 }

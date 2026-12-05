@@ -2,6 +2,7 @@
 import { effectiveHolidays } from './egHolidays';
 import { costOf } from './analysis';
 import { TRADE_LABEL } from './boq';
+import { applyCalDates, prevWorkdayISO } from './calplan';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type Calendar, type Item, type LinkType, type Project } from './boq';
 
 const DAY_H = 8;
@@ -13,7 +14,7 @@ export interface Imported { project: Project; name: string; notes: string[] }
 
 function ordered(project: Project) {
     setHolidays(effectiveHolidays(project));
-    const schedule = compute(project);
+    const schedule = applyCalDates(project, compute(project));
     const items = schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
     return { schedule, items };
 }
@@ -25,8 +26,13 @@ const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
 export function exportMspdi(project: Project, name: string): string {
     const { schedule, items } = ordered(project);
     const uid = new Map(items.map((item, i) => [item.id, i + 1] as [string, number]));
-    const startOf = (item: typeof items[0]) => dateFor(project.start, item.es, project.weekend);
-    const finishOf = (item: typeof items[0]) => dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+    const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));
+    // تصدير بريمافيرا: نهاية المعلم = اليوم اللي قبل بدايته (اتفاق D-55)، والباقي آخر يوم شغل في البند
+    const finishOf = (item: typeof items[0]) => {
+        const st = startOf(item);
+        if (item.dur === 0) return new Date(prevWorkdayISO(project, item, fmtISO(st)) + 'T00:00:00Z');
+        return item.endISO ? new Date(item.endISO + 'T00:00:00Z') : dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+    };
     const projStart = items.length ? startOf(items[0]) : new Date(project.start + 'T00:00:00Z');
     const projFinish = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const stamp = (d: Date, t: string) => `${iso(d)}T${t}`;
@@ -149,8 +155,13 @@ const TASK_FIELDS = [
 export function exportXer(project: Project, name: string): string {
     const { schedule, items } = ordered(project);
     const today = new Date().toISOString().slice(0, 10);
-    const startOf = (item: typeof items[0]) => dateFor(project.start, item.es, project.weekend);
-    const finishOf = (item: typeof items[0]) => dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+    const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));
+    // تصدير بريمافيرا: نهاية المعلم = اليوم اللي قبل بدايته (اتفاق D-55)، والباقي آخر يوم شغل في البند
+    const finishOf = (item: typeof items[0]) => {
+        const st = startOf(item);
+        if (item.dur === 0) return new Date(prevWorkdayISO(project, item, fmtISO(st)) + 'T00:00:00Z');
+        return item.endISO ? new Date(item.endISO + 'T00:00:00Z') : dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+    };
     const projStart = items.length ? startOf(items[0]) : new Date(project.start + 'T00:00:00Z');
     const projFinish = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const dow = [1, 2, 3, 4, 5, 6, 7].map((d) => (project.weekend.indexOf(d - 1) !== -1 ? `(0||${d}()())` : `(0||${d}()((0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)())))`)).join('');

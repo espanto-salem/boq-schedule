@@ -431,6 +431,10 @@ export interface Computed extends Item {
     tf: number;
     ff: number;
     critical: boolean;
+    /** تاريخ البداية حسب تقويم البند نفسه (بيتحدد لما المشروع يستورد تقاويم من بريمافيرا) */
+    startISO?: string;
+    /** آخر يوم شغل في البند حسب تقويمه (للمعلم = نفس يوم البداية) */
+    endISO?: string;
 }
 
 /** هل target سابق (مباشر أو غير مباشر) لـ from؟ */
