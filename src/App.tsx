@@ -440,6 +440,9 @@ function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
     return { current: list.some((entry) => entry.id === value.current) ? value.current : list[0].id, list };
 }
 
+// سقف صفوف الجانت: فوق الرقم ده الرسم بيبطّأ الصفحة، فبنرسم أول 1000 ونقول للمستخدم
+const GANTT_MAX_ROWS = 1000;
+
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
 const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.max(0, i), project.weekend));
 const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
@@ -2834,12 +2837,12 @@ export function App() {
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {view === 'gantt' || winW < 700
-                ? <GanttLazy><Gantt
+                ? <GanttLazy>{schedule.items.length > GANTT_MAX_ROWS ? <p className="boq-note" role="status">المشروع كبير ({schedule.items.length} بند): بنرسم أول {GANTT_MAX_ROWS} بند على الجانت عشان الصفحة تفضل سريعة. باقي البنود موجودة في جدول البنود وفي التصدير.</p> : null}<Gantt
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
                     onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
-                    schedule={schedule}
+                    schedule={schedule.items.length > GANTT_MAX_ROWS ? { ...schedule, items: schedule.items.slice(0, GANTT_MAX_ROWS) } : schedule}
                     project={project}
                     openId={openId}
                     zoom={zoom}
