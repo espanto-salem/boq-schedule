@@ -59,7 +59,9 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const plannedNow = hasProgress && !cyc ? Math.round(an.plannedNow) : null;
     const actualNow = hasProgress && !cyc ? Math.round(an.actualNow) : null;
     const lateDays = hasProgress && !cyc && an.late > 0 ? Math.round(an.late) : hasProgress && !cyc ? 0 : null;
-    const end = schedule.cycle ? null : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
+    // W-3: مشروع من غير بنود مالوش تاريخ نهاية ولا جودة ولا منحنى — ما نعرضش أرقام كأنها حقيقية
+    const noItems = schedule.items.length === 0;
+    const end = schedule.cycle || noItems ? null : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const quality = useMemo(() => scheduleQuality(schedule, project), [schedule, project]);
 
     const curve = useMemo(() => {
@@ -223,18 +225,18 @@ body { margin: 0; padding: 0; }
         {inc.kpi && onGoPage && (plannedNow == null || actualNow == null) ? <div className="boq-dash-cta"><span>الكروت الرمادية فاضية لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
 
         <div className="boq-dash-card boq-quality">
-            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>الدرجة {quality.score}/100</span></div>
-            <p className="boq-dash-empty">{quality.summary}</p>
+            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100`}</span></div>
+            <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
-            {quality.issues.length ? <ul className="boq-issues">
+            {!noItems && quality.issues.length ? <ul className="boq-issues">
                 {quality.issues.map((entry) => <li key={entry.kind}><b>{entry.count}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
             </ul> : null}
         </div>
 
         <div className="boq-dash-row">
-            {inc.curve ? (cyc ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>متوقف</span></div>
-                <p className="boq-dash-empty">مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</p>
+            {inc.curve ? (cyc || noItems ? <div className="boq-dash-card">
+                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
+                <p className="boq-dash-empty">{noItems ? 'مفيش منحنى لسه: ضيف بنود ومددها، وبعدها المنحنى هيترسم لوحده.' : <>مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</>}</p>
             </div> : <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>% من الشغل التراكمي</span></div>
                 <svg className="boq-dash-svg" viewBox="0 0 320 150" role="img" aria-label="منحنى S">
