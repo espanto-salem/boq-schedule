@@ -1,5 +1,5 @@
 declare const __BUILD__: string;
-import { arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
+import { durLabel, arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
@@ -1467,7 +1467,7 @@ export function App() {
     const critical = schedule.items.filter((item) => item.critical).map((item) => `${item.code} ${item.name} (${item.dur} يوم)`).join('\n  - ');
     const report = [
         `تقرير جدول: ${current.name}`,
-        `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${Math.round(schedule.total)} يوم عمل`,
+        `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${durLabel(schedule)}`,
         `عدد البنود: ${schedule.items.length} | الحرجة: ${schedule.criticalIds.length}`,
         `ذروة العمالة: ${an.peakWorkers} عامل | إجمالي عامل/يوم: ${money(an.manDays)}`,
         an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : 'التكلفة: لسه مفيش أسعار',
@@ -2687,7 +2687,7 @@ export function App() {
         </header>
 
         <div className="boq-kpis">
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : 'يوم عمل'} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : durLabel(schedule).replace(/^\d+ /, '')} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود الأول' : 'ميلادي'} icon="end" />
             <Kpi label="أنشطة حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />

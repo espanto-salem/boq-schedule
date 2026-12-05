@@ -1,5 +1,5 @@
 import { ensureAiConsent } from './ai';
-import { arBand, arRel } from './boq';
+import { arBand, arRel, durLabel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
@@ -85,7 +85,7 @@ function digest(project: Project, schedule: ReturnType<typeof compute>, an: Anal
     const pricedBottom = pricedAll.length > 12 ? pricedAll.slice(-3).reverse() : [];
     const lines = [
         `المشروع: ${name}`,
-        `البداية: ${fmtDay(project, 0)} | النهاية: ${end} | المدة: ${schedule.total} يوم عمل${project.deadline ? ` | ميعاد التسليم التعاقدي: ${project.deadline}` : ''}`,
+        `البداية: ${fmtDay(project, 0)} | النهاية: ${end} | المدة: ${durLabel(schedule)}${project.deadline ? ` | ميعاد التسليم التعاقدي: ${project.deadline}` : ''}`,
         `عدد البنود: ${schedule.items.length} | الحرجة: ${schedule.criticalIds.length} (${schedule.items.length ? Math.round((schedule.criticalIds.length / schedule.items.length) * 100) : 0}%)`,
         `تاريخ المتابعة: ${an.statusDate} | المخطط: ${an.plannedNow.toFixed(1)}% | الفعلي: ${an.actualNow.toFixed(1)}% | SPI: ${an.spi ? an.spi.toFixed(2) : '—'} | بنود متأخرة عن المخطط: ${an.late}`,
         an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م | ذروة الصرف الشهري: ${an.topMonths.map((m) => `${m.label} (${money(m.cost)} ج.م)`).join('، ')}` : 'الأسعار لسه مش مدخلة كلها',
@@ -218,7 +218,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
     // ميعاد الانتهاء والمدة
     if (has(/هنخلص|يخلص|نخلص|تسليم|ميعاد|مده المشروع|نهايه|اخر المشروع/)) {
         const end = fmtDay(project, schedule.total - 1);
-        const parts = [`المشروع بيخلص محسوب ${end} — ${schedule.total} يوم عمل من بداية ${fmtDay(project, 0)} (أجازات أسبوعية: ${project.weekend.map((d) => ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعه', 'السبت'][d] || d).join(' و')} محسوبة).`];
+        const parts = [`المشروع بيخلص محسوب ${end} — ${durLabel(schedule)} من بداية ${fmtDay(project, 0)} (أجازات أسبوعية: ${project.weekend.map((d) => ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعه', 'السبت'][d] || d).join(' و')} محسوبة).`];
         if (project.deadline) {
             const endIso = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend).toISOString().slice(0, 10);
             parts.push(endIso <= project.deadline ? `ده قبل ميعاد التسليم التعاقدي (${project.deadline}).` : `ده بعد ميعاد التسليم التعاقدي (${project.deadline}) — محتاج تظبط مدد أو علاقات، ومستشار التعافي في صفحة التحليل يقترحلك حلول محسوبة.`);
@@ -768,7 +768,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
             const facts = [
                 `المشروع: ${name}${project.client ? ` | العميل: ${project.client}` : ''}${project.location ? ` | الموقع: ${project.location}` : ''}`,
                 `تاريخ التقرير (تاريخ المتابعة): ${an.statusDate} | الأسبوع المغطى: من ${toISO(Math.max(0, an.statusIdx - 7))} إلى ${toISO(an.statusIdx)}`,
-                `مدة المشروع: ${schedule.total} يوم عمل | الانتهاء المحسوب: ${fmtDay(project, schedule.total - 1)}${project.deadline ? ` | التسليم التعاقدي: ${project.deadline}` : ''}`,
+                `مدة المشروع: ${durLabel(schedule)} | الانتهاء المحسوب: ${fmtDay(project, schedule.total - 1)}${project.deadline ? ` | التسليم التعاقدي: ${project.deadline}` : ''}`,
                 `الإنجاز: مخطط ${an.plannedNow.toFixed(1)}% / فعلي ${an.actualNow.toFixed(1)}% / SPI ${an.spi ? an.spi.toFixed(2) : '—'} / بنود متأخرة: ${an.late}`,
                 an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : '',
                 `بنود منتهية (${done.length}): ${done.slice(0, 8).map((it) => it.name).join('، ') || 'لا يوجد'}`,

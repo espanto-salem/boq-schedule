@@ -264,17 +264,21 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
     const cals = calendarIndex(project);
     const def = cals.get('') as CalDef;
     const baseMs = Date.parse(plan.baseISO + 'T00:00:00Z');
-    // es/ef/ls/lf والإجمالي بيفضلوا زي ما هم من compute (فهرس يوم شغل)؛ الفلوت والحرج والتواريخ من حساب التقويم
+    // مؤشرات es/ef/ls/lf والإجمالي بأيام شغل تقويم المشروع، فكل الشاشات والتصدير بتتكلم بنفس الوحدة
+    const cum: number[] = [0];
+    for (let o = 0; o < plan.total + 2; o += 1) cum.push(cum[o] + (isWork(baseMs, def, o) ? 1 : 0));
+    const wi = (off: number) => cum[Math.min(cum.length - 1, Math.max(0, Math.round(off)))];
     const byId = new Map(plan.items.map((it) => [it.id, it] as [string, CalItem]));
     const items = schedule.items.map((it) => {
         const c = byId.get(it.id);
         return c ? {
             ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO,
-            tf: c.tf, ff: c.ff, critical: c.critical,
+            es: wi(c.es), ef: wi(c.ef), ls: wi(c.ls), lf: wi(c.lf), tf: c.tf, ff: c.ff, critical: c.critical,
         } : it;
     });
+    const total = wi(plan.total);
     const criticalIds = items.filter((it) => it.critical).sort((a, b) => a.es - b.es).map((it) => it.id);
-    return { ...schedule, items, criticalIds, calBaseISO: plan.baseISO, calTotal: plan.total };
+    return { ...schedule, items, total, criticalIds, calBaseISO: plan.baseISO, calTotal: plan.total };
 }
 
 /** يوم الشغل اللي قبل تاريخ معيّن حسب تقويم البند (لتصدير نهاية المعلم زي بريمافيرا) */

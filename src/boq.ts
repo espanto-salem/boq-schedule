@@ -595,6 +595,12 @@ export function criticalPath(schedule: Schedule): { ids: string[]; days: number 
     return { ids: chain.map((item) => item.id), days: first && last ? Math.max(0, Math.round(last.ef - first.es)) : 0 };
 }
 
+/** وصف مدة المشروع: أيام عمل، ولو المشروع بتقاويم مختلفة نضيف الأيام التقويمية جنبها عشان مفيش رقم يتفهم غلط */
+export function durLabel(schedule: { total: number; calTotal?: number }): string {
+    const w = Math.round(schedule.total);
+    return schedule.calTotal && Math.round(schedule.calTotal) !== w ? `${w} يوم عمل · ${Math.round(schedule.calTotal)} يوم تقويمي` : `${w} يوم عمل`;
+}
+
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {
     const items = project.items;
     const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));
