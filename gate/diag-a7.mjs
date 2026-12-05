@@ -1,0 +1,12 @@
+import { computeCal } from '../src/calplan.ts';
+const mk=(items,extra={})=>({start:'2026-12-06',weekend:[5,6],holidays:[],holidayPack:{on:false,off:[],opt:[]},items,...extra});
+const it=(id,d,preds=[],o={})=>({id,code:id,manual:d,manualSet:true,qty:1,crew:1,prod:1,stage:1,pin:0,trade:'civil',name:id,unit:'م',preds,...o});
+const show=(n,r)=>console.log(n,'total',r.total,'crit',r.criticalIds.join(','),'|',r.items.map(i=>[i.id,i.startISO,i.endISO,'tf='+i.tf,i.critical?'C':'-'].join(' ')).join(' ; '));
+const cals=[{id:'7d',weekend:[],holidays:[]}];
+show('lagcal succ=7d',computeCal(mk([it('A',5),it('B',5,[{id:'A',type:'FS',lag:3}],{cal:'7d'})],{calendars:cals})));
+show('lagcal pred=7d',computeCal(mk([it('A',5,[],{cal:'7d'}),it('B',5,[{id:'A',type:'FS',lag:3}])],{calendars:cals})));
+show('single path 7d->5d SS',computeCal(mk([it('A',6,[],{cal:'7d'}),it('B',4,[{id:'A',type:'SS',lag:2}])],{calendars:cals})));
+show('cstr',computeCal(mk([it('X',5,[],{cstr:'2026-12-20'}),it('Y',30)])));
+show('pack on',computeCal(mk([it('A',5),it('B',5,[{id:'A',type:'FS',lag:0}],{cal:'7d'})],{calendars:cals,holidayPack:{on:true,off:[],opt:[]}})));
+show('zero',computeCal(mk([it('A',0),it('B',3,[{id:'A',type:'FS',lag:0}])])));
+show('lag4 pred5d succ7d',computeCal(mk([it('A',5),it('B',5,[{id:'A',type:'FS',lag:4}],{cal:'7d'})],{calendars:cals})));
