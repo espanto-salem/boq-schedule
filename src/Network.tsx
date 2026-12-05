@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { dateFor, fmtDate, type Computed, type Project, type Schedule } from './boq';
+import { dateFor, fmtDate, wouldCycle, type Computed, type Project, type Schedule } from './boq';
 
 interface Props {
     schedule: Schedule;
@@ -27,6 +27,10 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
     const wrapRef = useRef<HTMLDivElement>(null);
     const dragRef = useRef<{ from: string; startX: number; startY: number; moved: boolean } | null>(null);
     const onLinkRef = useRef(onLink);
+    // D26: نفس فحص الحلقة المستخدم في واجهة الربط — بنعلّم المربعات اللي مش هينفع الربط عليها
+    const projRef = useRef(project);
+    projRef.current = project;
+    const [blockMsg, setBlockMsg] = useState('');
     const onToggleRef = useRef(onToggle);
     onLinkRef.current = onLink;
     onToggleRef.current = onToggle;
@@ -150,7 +154,12 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             setLinkDrag((cur) => {
                 if (cur) {
                     const over = nodeAt(event.clientX, event.clientY);
-                    if (over && over !== from && onLinkRef.current) onLinkRef.current(from, over);
+                    if (over && over !== from && onLinkRef.current) {
+                        if (wouldCycle(projRef.current.items, from, over)) {
+                            const nm = (id: string) => { const it = projRef.current.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+                            setBlockMsg(`مش هينفع: «${nm(over)}» أصلاً سابق لـ «${nm(from)}»، فالربط ده بيعمل حلقة مقفولة.`);
+                        } else { setBlockMsg(''); onLinkRef.current(from, over); }
+                    }
                 } else if (!wasMoved && onToggleRef.current) onToggleRef.current(from);
                 return null;
             });
@@ -169,6 +178,8 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [linkMode, scale]);
 
+    // D26: المربعات اللي مش هينفع الربط عليها (هتعمل حلقة) بتتعلم على طول أثناء السحب
+    const blocked = new Set<string>(linkDrag ? project.items.filter((it) => wouldCycle(project.items, linkDrag.from, it.id)).map((it) => it.id) : []);
     const dragFrom = linkDrag ? position.get(linkDrag.from) : undefined;
     const dragSpot = linkDrag && dragFrom ? { x: linkDrag.px - NODE_W / 2, y: linkDrag.py - NODE_H / 2 } : null;
 
@@ -227,7 +238,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                             type="button"
                             dir="rtl"
                             data-node-id={item.id}
-                            className={`boq-node${item.critical ? ' is-critical' : ''}${item.id === openId ? ' is-open' : ''}${sel.has(item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === item.id ? ' is-target' : ''}${lifted ? ' is-lift' : ''}`}
+                            className={`boq-node${blocked.has(item.id) ? ' is-blocked' : ''}${item.critical ? ' is-critical' : ''}${item.id === openId ? ' is-open' : ''}${sel.has(item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === item.id ? ' is-target' : ''}${lifted ? ' is-lift' : ''}`}
                             style={lifted && dragSpot
                                 ? { left: dragSpot.x, top: dragSpot.y, width: NODE_W, height: NODE_H, zIndex: 30 }
                                 : { left: spot.x, top: spot.y, width: NODE_W, height: NODE_H }}
@@ -247,7 +258,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                 </div>
             </div>
         </div>
-        <p className="boq-hint">{linkMode
+        <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode
             ? (linkDrag
                 ? (linkDrag.over ? `سيبه هنا: «${(byId.get(linkDrag.from) || {}).code}» هيبقى سابق لـ «${(byId.get(linkDrag.over) || {}).code}».` : 'سيب المربع على البند اللي هيشتغل بعده عشان يتربطوا.')
                 : 'وضع الربط: اسحب أي مربع وافلته على مربع تاني — الأول يبقى سابق للتاني. ولو ضغطت على مربعات من غير سحب بتتحدد وتقدر تربطها مرة واحدة من اللوحة اللي فوق.')

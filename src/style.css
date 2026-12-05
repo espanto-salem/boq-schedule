@@ -168,6 +168,8 @@ body { background: var(--ds-page); }
 }
 .boq-node.is-critical { border-color: rgba(214,40,57,.55); border-inline-start: 3px solid var(--ds-red); }
 .boq-node.is-open { box-shadow: 0 0 0 1.5px var(--ds-ink); }
+.boq-node.is-blocked { opacity: .45; outline: 2px dashed rgba(214,40,57,.6); outline-offset: 2px; cursor: not-allowed; }
+.boq-hint.is-err { color: var(--ds-red); }
 .boq-node-top { display: flex; justify-content: space-between; gap: 6px; font-size: 9.5px; color: var(--ds-ink-3); }
 .boq-node-top b { font-weight: 600; color: var(--ds-ink-2); }
 .boq-node-name {
