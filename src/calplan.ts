@@ -204,8 +204,14 @@ export function computeCal(project: Project, constraints?: Record<string, number
                 else finish = Math.min(finish, back(oLs));
             });
         });
+        let lateS = retreat(base, cal, finish, d);
+        // بداية إلزامية / «يبدأ في»: البداية المتأخرة لا تعدّي تاريخ القيد (زي بريمافيرا)، فالفلوت صفر
+        if (item.cstrOn && item.cstr) {
+            const cOff = snapForward(base, cal, Math.round((Date.parse(item.cstr + 'T00:00:00Z') - startMs) / DAY_MS));
+            if (lateS > cOff) { lateS = cOff; finish = advance(base, cal, lateS, d); }
+        }
         lf.set(id, finish);
-        ls.set(id, retreat(base, cal, finish, d));
+        ls.set(id, lateS);
     });
 
     const out: CalItem[] = items.map((item) => {
@@ -214,10 +220,13 @@ export function computeCal(project: Project, constraints?: Record<string, number
         const finish = ef.get(item.id) || 0;
         const lateStart = ls.get(item.id) || 0;
         const lateFinish = lf.get(item.id) || 0;
-        const tf = Math.max(0, Math.round(lateStart - start));
+        // الفلوت بأيام شغل بتقويم البند نفسه (زي بريمافيرا)، مش بأيام تقويم
+        const icl = calOf(item, cals);
+        const tfRaw = lateStart >= start ? workDaysBetween(base, icl, start, lateStart) : -workDaysBetween(base, icl, lateStart, start);
+        const tf = Math.max(0, tfRaw);
         return {
             ...item, dur: d, es: start, ef: finish, ls: lateStart, lf: lateFinish, tf, ff: 0,
-            critical: tf === 0 && total > 0,
+            critical: tfRaw <= 0 && total > 0,
             // D18: معلم بريمافيرا: TT_Mile تاريخه بداية اليوم (بداية = نهاية)، TT_FinMile تاريخه آخر يوم شغل قبل البداية، والمهمة صفر المدة نهايتها آخر يوم شغل قبل بدايتها
             startISO: d === 0 && item.msKind === 'F' ? isoAt(base, retreat(base, calOf(item, cals), start, 1)) : isoAt(base, start),
             endISO: d === 0 ? (item.msKind === 'S' ? isoAt(base, start) : isoAt(base, retreat(base, calOf(item, cals), start, 1))) : isoAt(base, Math.max(start, finish - 1)),
@@ -239,7 +248,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
                 free = Math.min(free, candidate);
             });
         });
-        item.ff = Math.max(0, Math.round(free));
+        const ffOff = Math.max(0, Math.round(free));
+        item.ff = ffOff ? workDaysBetween(base, calOf(item, cals), item.ef, item.ef + ffOff) : 0;
     });
 
     const criticalIds = out.filter((item) => item.critical).sort((a, b) => a.es - b.es).map((item) => item.id);
@@ -248,14 +258,23 @@ export function computeCal(project: Project, constraints?: Record<string, number
 
 /** يحط تواريخ تقويم كل بند على الجدول العادي (للتصدير والشاشة). مشروع من غير تقاويم بيرجع زي ما هو. */
 export function applyCalDates(project: Project, schedule: Schedule): Schedule {
-    if (!project.calendars || !project.calendars.length) return schedule;
+    const hasCal = !!(project.calendars && project.calendars.length);
+    if (!hasCal && !project.items.some((it) => it.cstrOn && it.cstr)) return schedule;
     const plan = computeCal(project);
+    const cals = calendarIndex(project);
+    const def = cals.get('') as CalDef;
+    const baseMs = Date.parse(plan.baseISO + 'T00:00:00Z');
+    // es/ef/ls/lf والإجمالي بيفضلوا زي ما هم من compute (فهرس يوم شغل)؛ الفلوت والحرج والتواريخ من حساب التقويم
     const byId = new Map(plan.items.map((it) => [it.id, it] as [string, CalItem]));
     const items = schedule.items.map((it) => {
         const c = byId.get(it.id);
-        return c ? { ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO } : it;
+        return c ? {
+            ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO,
+            tf: c.tf, ff: c.ff, critical: c.critical,
+        } : it;
     });
-    return { ...schedule, items, calBaseISO: plan.baseISO, calTotal: plan.total };
+    const criticalIds = items.filter((it) => it.critical).sort((a, b) => a.es - b.es).map((it) => it.id);
+    return { ...schedule, items, criticalIds, calBaseISO: plan.baseISO, calTotal: plan.total };
 }
 
 /** يوم الشغل اللي قبل تاريخ معيّن حسب تقويم البند (لتصدير نهاية المعلم زي بريمافيرا) */

@@ -59,7 +59,7 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string; cal?: string; cstr?: string; msKind?: 'S' | 'F' }[], notes: string[], calendars?: Calendar[]): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string; cal?: string; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F' }[], notes: string[], calendars?: Calendar[]): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -71,7 +71,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         return {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', qty: 1, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
-            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })), cal: row.cal, cstr: row.cstr, ...(row.msKind ? { msKind: row.msKind } : {}),
+            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })), cal: row.cal, cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
         };
     });
     const miles = rows.filter((row) => row.milestone).length;
@@ -350,7 +350,7 @@ export function importXer(text: string): Imported {
         const ctype = String(r.cstr_type || '').trim();
         const cdate = String(r.cstr_date || '').slice(0, 10);
         const cstr = cdate && /MSO|MSOA|START|MSOB/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), cstr, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17 (حد معروف): بريمافيرا بتحسب بالساعات؛ تقويم فيه أيام بساعات جزئية أو ساعات يوم مختلفة بيديك فرق من 1 لـ3 أيام عنها
     {
