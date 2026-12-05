@@ -74,12 +74,20 @@ export function DNum({ value, onCommit, blankZero, ...rest }: { value: number; o
     const lo = rest.min !== undefined ? Number(rest.min) : 0;
     const hi = rest.max !== undefined ? Number(rest.max) : 1e7;
     useEffect(() => { if (!focus.current) { setText(show(value)); last.current = show(value); } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+    // D9: مفيش تصليح صامت — أي قيمة خارج المدى بترجع للقيمة القديمة مع رسالة واضحة
+    const revert = (text: string) => { setMsg(text); setText(show(value)); last.current = show(value); };
     const send = (t: string, final: boolean) => {
-        if (t.trim() === '') { setMsg(''); onCommit(lo > 0 ? lo : 0); return; }
+        if (t.trim() === '') {
+            if (blankZero) { setMsg(''); onCommit(0); return; }
+            if (final) revert(`لازم تكتب رقم بين ${lo.toLocaleString('en')} و ${hi.toLocaleString('en')}. رجّعنا القيمة القديمة.`);
+            return;
+        }
         const n = parseNumber(t);
-        if (n === null) { if (final) { setMsg('اكتب رقم صحيح'); setText(show(value)); last.current = show(value); } return; }
-        if (n < lo) { setMsg(lo === 0 ? 'الرقم السالب مش مسموح، اتظبط على صفر' : `أقل قيمة ${lo}`); if (final) { setText(String(lo)); last.current = String(lo); } onCommit(lo); return; }
-        if (n > hi) { setMsg(`أكبر قيمة مسموحة ${hi.toLocaleString('en')}، اتظبط عليها`); if (final) { setText(String(hi)); last.current = String(hi); } onCommit(hi); return; }
+        if (n === null) { if (final) revert('اكتب رقم صحيح. رجّعنا القيمة القديمة.'); return; }
+        if (n < lo || n > hi) {
+            if (final) revert(`القيمة لازم تكون بين ${lo.toLocaleString('en')} و ${hi.toLocaleString('en')}. رجّعنا القيمة القديمة.`);
+            return;
+        }
         setMsg(''); onCommit(n);
     };
     const { min: _min, max: _max, ...inputProps } = rest; void _min; void _max;
