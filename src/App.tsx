@@ -2302,6 +2302,12 @@ export function App() {
     const [rulesOpen, setRulesOpen] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
+    useEffect(() => {
+        if (!moreOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [moreOpen]);
     const [ckHidden, setCkHidden] = useLocalState('boq.checklist.v1', false);
     const TAB_MAIN = ['items', 'cost', 'prod', 'schedule', 'progress'];
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
@@ -3916,8 +3922,10 @@ export function App() {
         <nav className="boq-tabbar" aria-label="الأقسام">
             {nav.filter((entry) => TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
             <button type="button" className={`${!TAB_MAIN.includes(page) || moreOpen ? 'is-on' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><i>⋯</i><span>المزيد</span></button>
-            {moreOpen && <div className="boq-more-back" onClick={() => setMoreOpen(false)} />}
-            {moreOpen && <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}</div>}
+            {moreOpen && createPortal(<>
+            <div className="boq-more-back" onClick={() => setMoreOpen(false)} />
+            <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}</div>
+            </>, document.body)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}

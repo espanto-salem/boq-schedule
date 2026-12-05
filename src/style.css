@@ -224,6 +224,7 @@ body { background: var(--ds-page); }
 .boq-field em { font-style: normal; font-size: 11px; color: var(--ds-ink-3); }
 .boq-field input, .boq-field select, .boq-tools select, .boq-addlink input, .boq-addlink select {
     width: 100%;
+    box-sizing: border-box;
     min-height: 44px;
     padding: 9px 12px;
     border: 1px solid var(--ds-hairline);
@@ -1883,12 +1884,12 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 @media (max-width: 760px) {
   .boq-tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .boq-tabbar button span { white-space: nowrap; font-size: 10px; }
-  .boq-more { position: absolute; inset-inline: 8px; bottom: calc(100% + 8px); background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: 16px; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.35); padding: 8px; display: grid; gap: 4px; }
+  /* P0: القائمة بتترندر في portal على body، فبتتثبت على الشاشة فوق الشريط ومش بتتقص بـoverflow الشريط */
+  .boq-more { position: fixed; inset-inline: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); background: var(--ds-bg1); border: 1px solid var(--ds-hairline); border-radius: 16px; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.35); padding: 8px; display: grid; gap: 4px; z-index: 201; max-height: 70vh; overflow: auto; }
   .boq-more button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: 15px; }
   .boq-more button span { font-size: 15px; }
   /* ستارة خلف قائمة المزيد عشان تبان كشيت مش كارت عايم فوق المحتوى */
-  .boq-more-back { position: absolute; inset-inline: 0; bottom: 100%; height: 100vh; z-index: 0; background: rgba(20,26,44,.42); }
-  .boq-more { z-index: 1; }
+  .boq-more-back { position: fixed; inset: 0; z-index: 200; background: rgba(20,26,44,.42); }
   .boq-more-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 8px; }
   .boq-more-head strong { font-size: 14px; color: var(--ds-ink-2); font-weight: 600; }
 }
