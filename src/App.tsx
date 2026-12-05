@@ -135,6 +135,13 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         curing: project.curing === undefined || project.curing === null ? undefined : clampN(project.curing, 0, 365, 0),
         cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0) } : project.cash,
         delays: Array.isArray(project.delays) ? project.delays.map((d) => ({ ...d, days: clampN(d.days, 0, 3650, 0) })) : project.delays,
+        // حقول ملك المستخدم: normalize كان بيبني المشروع من قايمة حقول ثابتة ويرمي دي،
+        // فكان أي تحميل أو فتح من السحابة بيمسح خط الأساس وسجل الاعتماد وجاهزية التنفيذ وسجل التغييرات
+        feedback: Array.isArray(project.feedback) ? project.feedback : undefined,
+        baselinePlan: project.baselinePlan && typeof project.baselinePlan === 'object' && project.baselinePlan.items && typeof project.baselinePlan.items === 'object' ? project.baselinePlan : undefined,
+        log: Array.isArray(project.log) ? project.log : undefined,
+        readiness: project.readiness && typeof project.readiness === 'object' ? project.readiness : undefined,
+        auditStamp: typeof project.auditStamp === 'string' ? project.auditStamp : undefined,
         items: project.items.map((raw, rawIdx) => {
             // ملفات قديمة من غير أطقم/إنتاجية: ما نملاش بقيم افتراضية تنفّخ المدد
             const item: Item = { ...raw };
@@ -1182,7 +1189,7 @@ export function App() {
         if (!role) { cErr('مفيش عندك صلاحية على المشروع ده.'); return false; }
         const np = normalize(JSON.parse(r.data) as Project);
         if (!np) { cErr('بيانات المشروع تالفة.'); return false; }
-        revRef.current[cid] = r.updatedAt; lastSent.current[cid] = r.data;
+        revRef.current[cid] = r.updatedAt; lastSent.current[cid] = JSON.stringify(np);
         const id = uid();
         setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
