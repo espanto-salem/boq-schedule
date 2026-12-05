@@ -231,7 +231,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
             critical: tfRaw <= 0 && total > 0,
             // D18: معلم بريمافيرا: TT_Mile تاريخه بداية اليوم (بداية = نهاية)، TT_FinMile تاريخه آخر يوم شغل قبل البداية، والمهمة صفر المدة نهايتها آخر يوم شغل قبل بدايتها
             startISO: d === 0 && item.msKind === 'F' ? isoAt(base, retreat(base, calOf(item, cals), start, 1)) : isoAt(base, start),
-            endISO: d === 0 ? (item.msKind === 'S' ? isoAt(base, start) : isoAt(base, retreat(base, calOf(item, cals), start, 1))) : isoAt(base, Math.max(start, finish - 1)),
+            // D28: بند صفر المدة من غير نوع معلم: بريمافيرا نهايته اليوم اللي قبل البداية بيوم تقويمي (مش آخر يوم شغل)
+            endISO: d === 0 ? (item.msKind === 'S' ? isoAt(base, start) : item.msKind === 'F' ? isoAt(base, retreat(base, calOf(item, cals), start, 1)) : isoAt(base, Math.max(0, start - 1))) : isoAt(base, Math.max(start, finish - 1)),
             lateStartISO: isoAt(base, lateStart),
             lateEndISO: isoAt(base, Math.max(lateStart, lateFinish - 1)),
         };
@@ -355,7 +356,7 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
         if (h.zero) {
             const prevDay = Math.max(0, lastDay(ck.prev(h.es)));
-            if (item.msKind === 'F') { startISO = isoAt(base, prevDay); endISO = isoAt(base, prevDay); } else if (item.msKind === 'S') { endISO = startISO; } else { endISO = isoAt(base, prevDay); }
+            if (item.msKind === 'F') { startISO = isoAt(base, prevDay); endISO = isoAt(base, prevDay); } else if (item.msKind === 'S') { endISO = startISO; } else { endISO = isoAt(base, Math.max(0, eOff - 1)); }
         }
         const tfRaw = h.tfMin / 60 / hpd;
         return {

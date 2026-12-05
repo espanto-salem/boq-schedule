@@ -25,7 +25,8 @@ for (const f of ['gate/samples/Project_Schedule.xer', 'gate/samples/Expressway-P
     for (const r of a.rows) {
         const code = (r[ia('task_code')] || '').trim();
         if (!code || /WBS/i.test(r[ia('task_type')] || '')) continue;
-        const z0 = Number(r[ia('target_drtn_hr_cnt')] || 0) === 0; orig.set(code, { s: (r[ia('early_start_date')] || r[ia('target_start_date')] || '').slice(0, 10), e: (z0 ? r[ia('target_end_date')] : (r[ia('early_end_date')] || r[ia('target_end_date')]) || '').slice(0, 10) });
+        // D28: نهاية البند الصفري بتتقارن بالجدول الحالي (early_end) زي بريمافيرا
+        orig.set(code, { s: (r[ia('early_start_date')] || r[ia('target_start_date')] || '').slice(0, 10), e: ((r[ia('early_end_date')] || r[ia('target_end_date')] || '')).slice(0, 10) });
     }
     const imp = importProjectFile(f.split('/').pop(), src);
     const out = exportXer(imp.project, 'rt');

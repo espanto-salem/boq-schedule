@@ -39,16 +39,15 @@ for (const c of cases) {
     for (const r of T.rows) {
         const code = (r[iCode] || '').trim(); if (!code || /WBS/i.test(r[iType] || '')) continue;
         const app = byCode.get(code); if (!app) continue;
-        const zero0 = Number(r[iDur] || 0) === 0; const p6s = (r[iS] || '').slice(0, 10), p6e = ((zero0 ? r[iT] : r[iE]) || '').slice(0, 10); // المعلم: نهايته بقاعدة D18 (مقارنة بتاريخ target المتحقق منه)
+        const p6s = (r[iS] || '').slice(0, 10), p6e = (r[iE] || '').slice(0, 10); // D28: بنقارن بالجدول الحالي (early_*) زي ما بريمافيرا بيعرضه، للبنود الصفرية كمان منه)
         if (!p6s || !p6e) continue;
         n += 1;
         const zero = Number(r[iDur] || 0) === 0 || app.dur === 0;
         if (app.startISO === p6s) startOk += 1;
         if (zero) {
-            // D18: نهاية المعلم = نهاية بريمافيرا (آخر يوم شغل قبل بدايته) لما البداية مطابقة
+            // D28: نهاية البند الصفري = نهاية بريمافيرا (اليوم اللي قبل البداية بيوم تقويمي) لما البداية مطابقة
             if (app.startISO === p6s && app.endISO !== p6e) mileBad += 1;
-            const before = new Date(Date.parse(app.startISO + 'T00:00:00Z') - DAY).toISOString().slice(0, 10);
-            if (p6e === before) endOk += 1;
+            if (p6e === app.endISO) endOk += 1;
         } else if (app.endISO === p6e) endOk += 1;
     }
     chk(`${c.file} نهاية المعلم = نهاية بريمافيرا`, mileBad === 0, `${mileBad} معلم`);
