@@ -55,11 +55,38 @@ const isEditable = (t: EventTarget | null) => {
     const tag = el.tagName.toUpperCase();
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 };
+// الخانات اللي فيها نص متغيّر عن اللي كانت عليه: طول ما فيه واحدة كده، علم التعديل فاضل شغال
+const dirtyFields = new Set<HTMLElement>();
+const fieldInitial = new WeakMap<HTMLElement, string>();
+const fieldValue = (el: HTMLElement) => {
+    const anyEl = el as unknown as { value?: string; isContentEditable?: boolean; textContent?: string | null };
+    if (typeof anyEl.value === 'string') return anyEl.value;
+    return anyEl.textContent || '';
+};
 try {
-    document.addEventListener('input', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+    document.addEventListener('focusin', (e) => {
+        const el = e.target as HTMLElement | null;
+        if (el && isEditable(e.target) && !fieldInitial.has(el)) fieldInitial.set(el, fieldValue(el));
+    }, true);
+    document.addEventListener('input', (e) => {
+        const el = e.target as HTMLElement | null;
+        if (!el || !isEditable(e.target)) return;
+        if (!fieldInitial.has(el)) fieldInitial.set(el, '');
+        if (fieldValue(el) !== fieldInitial.get(el)) dirtyFields.add(el); else dirtyFields.delete(el);
+        markEditing();
+    }, true);
     document.addEventListener('keydown', (e) => { if (isEditable(e.target)) markEditing(); }, true);
     document.addEventListener('change', (e) => { if (isEditable(e.target)) markEditing(); }, true);
     document.addEventListener('compositionupdate', (e) => { if (isEditable(e.target)) markEditing(); }, true);
+    // طول ما فيه خانة فيها نص مش متسجل، بنجدّد العلم — فالريلود التلقائي ممنوع لحد ما تتفرّغ أو تتسجل
+    setInterval(() => {
+        dirtyFields.forEach((el) => {
+            if (!el.isConnected || !document.contains(el)) { dirtyFields.delete(el); return; }
+            // لو التطبيق فضّى الخانة أو حفظها، النص بقى زي الأول — مش تعديل معلّق خلاص
+            if (fieldValue(el) === (fieldInitial.get(el) ?? '')) dirtyFields.delete(el);
+        });
+        if (dirtyFields.size) markEditing();
+    }, 1000);
 } catch (e) { void e; }
 const checkVersion = () => {
     fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => {
