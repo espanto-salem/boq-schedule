@@ -569,9 +569,16 @@ export function App() {
         document.documentElement.setAttribute('data-boq-theme', theme);
     }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
+    // مشاريع محفوظة على الجهاز = مش محتاجين نطلب دخول كل مرة المتصفح يفتح من الصفر
+    const [hasLocalLib] = useState(() => {
+        try { const raw = localStorage.getItem('boq.projects.v1'); const lib = raw ? JSON.parse(raw) : null; return !!(lib && Array.isArray(lib.list) && lib.list.length); } catch (e) { void e; return false; }
+    });
+    // الخروج الصريح بيرجّع شاشة الدخول حتى لو فيه مشاريع محلية
+    const [forceAuth, setForceAuth] = useState(false);
     // تسجيل الخروج لازم يرجّع لشاشة الدخول: بنشيل علم الضيف من السيشن (كان بيسيب المستخدم داخل كضيف بعد الخروج)
     const doLogout = () => {
         setGuestFlag(false);
+        setForceAuth(true);
         setUserMenu(false);
         setLibOpen(false);
         setChosenFlag(false);
@@ -2535,7 +2542,8 @@ export function App() {
     };
 
     const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
-    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag && hasHint) ? 'loading' : !(cUser || guestFlag) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    const guestOn = guestFlag || (hasLocalLib && !forceAuth);
+    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestOn && hasHint) ? 'loading' : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
             <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
