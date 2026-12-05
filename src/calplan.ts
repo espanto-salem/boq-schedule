@@ -169,10 +169,10 @@ export function computeCal(project: Project, constraints?: Record<string, number
             const pEs = es.get(pred.id) || 0;
             const pEf = ef.get(pred.id) || 0;
             const lagDays = Math.round(pred.lag || 0);
-            const spanD = advance(base, cal, start, d) - start;
+            // D14: الطرح لازم يكون أيام شغل (retreat) مش أيام تقويم — الطرح بالتقويم كان بيوقع على يوم راحة ويتزحزح لقدام
             if (pred.type === 'SS') start = Math.max(start, shift(pEs, lagDays));
-            else if (pred.type === 'FF') start = Math.max(start, shift(pEf, lagDays) - spanD);
-            else if (pred.type === 'SF') start = Math.max(start, shift(pEs, lagDays) - spanD);
+            else if (pred.type === 'FF') start = Math.max(start, retreat(base, cal, shift(pEf, lagDays), d));
+            else if (pred.type === 'SF') start = Math.max(start, retreat(base, cal, shift(pEs, lagDays), d));
             else start = Math.max(start, shift(pEf, lagDays));
         });
         start = Math.min(Math.max(0, start), 20000);
@@ -197,9 +197,9 @@ export function computeCal(project: Project, constraints?: Record<string, number
                 const oLs = ls.has(key) ? (ls.get(key) as number) : total;
                 const oLf = lf.has(key) ? (lf.get(key) as number) : total;
                 const back = (from: number) => (lagDays ? shiftWorkdays(base, cal, Math.max(0, from), -lagDays) : from);
-                if (pred.type === 'SS') finish = Math.min(finish, back(oLs) + d);
+                if (pred.type === 'SS') finish = Math.min(finish, advance(base, cal, back(oLs), d));
                 else if (pred.type === 'FF') finish = Math.min(finish, back(oLf));
-                else if (pred.type === 'SF') finish = Math.min(finish, back(oLf) + d);
+                else if (pred.type === 'SF') finish = Math.min(finish, advance(base, cal, back(oLf), d));
                 else finish = Math.min(finish, back(oLs));
             });
         });
