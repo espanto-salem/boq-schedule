@@ -4,7 +4,7 @@ import { importProjectFile } from '../src/interop.ts';
 import { applyCalDates } from '../src/calplan.ts';
 import { compute, setHolidays } from '../src/boq.ts';
 let bad = 0;
-for (const f of ['Project_Schedule', 'MDL4D']) {
+for (const f of ['Project_Schedule', 'MDL4D', 'Expressway-Project']) {
   const p = `gate/samples/${f}.xer`; if (!fs.existsSync(p)) { console.log('تخطي', p); continue; }
   const text = fs.readFileSync(p, 'utf8'); const proj = importProjectFile(f + '.xer', text).project; setHolidays(proj.holidays);
   const sch = applyCalDates(proj, compute(proj)); const by = new Map(sch.items.map((i) => [i.code, i]));

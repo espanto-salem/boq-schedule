@@ -128,8 +128,9 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
         // تقاويم المشروع المستوردة من بريمافيرا: normalize كان بيرميها فالحساب كان بيرجع لتقويم واحد
         calendars: Array.isArray(project.calendars) && project.calendars.length
-            ? project.calendars.map((c) => ({ id: String(c.id || ''), name: c.name || '', weekend: Array.isArray(c.weekend) ? c.weekend : [], holidays: Array.isArray(c.holidays) ? c.holidays : [], hoursPerDay: Number(c.hoursPerDay) || 8 }))
+            ? project.calendars.map((c) => ({ id: String(c.id || ''), name: c.name || '', weekend: Array.isArray(c.weekend) ? c.weekend : [], holidays: Array.isArray(c.holidays) ? c.holidays : [], hoursPerDay: Number(c.hoursPerDay) || 8, ...(c.hrs && typeof c.hrs === 'object' ? { hrs: c.hrs } : {}) }))
             : undefined,
+        ...(project.lagCal === 'pred' || project.lagCal === '24h' ? { lagCal: project.lagCal } : {}),
         holidayPack: project.holidayPack && typeof project.holidayPack === 'object' ? { on: !!project.holidayPack.on, off: Array.isArray(project.holidayPack.off) ? project.holidayPack.off : [], opt: Array.isArray(project.holidayPack.opt) ? project.holidayPack.opt : [] } : undefined,
         statusDate: project.statusDate || '',
         deadline: project.deadline || '',

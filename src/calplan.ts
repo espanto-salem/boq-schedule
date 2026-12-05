@@ -3,6 +3,7 @@
 // في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
 import type { Calendar, Item, Project, Schedule } from './boq.ts';
 import { effectiveHolidays } from './egHolidays';
+import { computeHours, hasHoursCal, type HCal } from './hourcal';
 
 export interface CalDef { id: string; weekend: number[]; holidays: Set<string>; hoursPerDay: number }
 
@@ -120,6 +121,7 @@ export function computeCal(project: Project, constraints?: Record<string, number
     const startMs = parseStart(project.start);
     const base = startMs + snapForward(startMs, def, 0) * DAY_MS;
 
+    if (hasHoursCal(project)) return computeCalHours(project, cals, def, startMs, base, constraints);
     const items = project.items;
     const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));
     const preds = new Map<string, { id: string; type: string; lag: number }[]>();
@@ -322,4 +324,49 @@ export function calView(project: Project, schedule: Schedule): CalView | null {
 /** نسخة الجدول بمواضع الأيام التقويمية (للرسم بس) */
 export function applyView(schedule: Schedule, view: CalView): Schedule {
     return { ...schedule, total: view.total, items: schedule.items.map((it) => { const v = view.items.get(it.id); return v ? { ...it, es: v.es, ef: v.ef, ls: v.ls, lf: v.lf } : it; }) };
+}
+
+
+/** محرك الساعات: نفس شكل نتيجة computeCal بس بحساب ساعات الشغل الفعلية (فترات اليوم والاستثناءات الجزئية) */
+function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDef, startMs: number, base: number, constraints?: Record<string, number>): CalPlan {
+    const hcals = new Map<string, HCal>();
+    const hOf = (id: string): HCal => {
+        let h = hcals.get(id);
+        if (!h) {
+            const c = (project.calendars || []).find((x) => String(x.id) === id);
+            const cd = cals.get(id) || def;
+            h = { id, hoursPerDay: cd.hoursPerDay, hrs: c && c.hrs ? c.hrs : null, weekend: cd.weekend, holidays: cd.holidays };
+            hcals.set(id, h);
+        }
+        return h;
+    };
+    const zeroOff = snapForward(startMs, def, 0);
+    const calOfItem = (it: Item) => hOf(it.cal && cals.has(String(it.cal)) ? String(it.cal) : '');
+    const pinTime = (it: Item) => (it.pin ? advance(base, def, zeroOff, it.pin) * 1440 : 0);
+    const r = computeHours(project, base, calOfItem, pinTime, constraints);
+    const dayOf = (t: number) => Math.floor(t / 1440);
+    const lastDay = (t: number) => Math.floor((t - 1) / 1440);
+    const out: CalItem[] = project.items.map((item) => {
+        const h = r.items.get(item.id)!;
+        const ck = r.clocks.get(h.cal.id)!;
+        const hpd = h.cal.hoursPerDay || 8;
+        const eOff = dayOf(h.es), fOff = h.zero ? eOff : lastDay(h.ef) + 1;
+        const lsOff = dayOf(h.ls), lfOff = h.zero ? lsOff : lastDay(h.lf) + 1;
+        let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
+        if (h.zero) {
+            const prevDay = Math.max(0, lastDay(ck.prev(h.es)));
+            if (item.msKind === 'F') { startISO = isoAt(base, prevDay); endISO = isoAt(base, prevDay); } else if (item.msKind === 'S') { endISO = startISO; } else { endISO = isoAt(base, prevDay); }
+        }
+        const tfRaw = h.tfMin / 60 / hpd;
+        return {
+            ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),
+            es: eOff, ef: fOff, ls: lsOff, lf: lfOff, tf: Math.max(0, Math.round(tfRaw)), ff: Math.round(h.ffMin / 60 / hpd),
+            critical: h.tfMin <= 0 && r.total > 0,
+            startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, Math.max(lsOff, lfOff - 1)),
+        };
+    });
+    let total = 0;
+    out.forEach((i) => { total = Math.max(total, i.ef); });
+    const criticalIds = out.filter((i) => i.critical).sort((a, b) => a.es - b.es).map((i) => i.id);
+    return { items: out, total, cycle: r.cycle, cycleIds: r.cycleIds, criticalIds, baseISO: isoAt(base, 0) };
 }

@@ -9,9 +9,9 @@ const DAY = 86400000;
 
 // endMatch: نهاية المشروع لازم تساوي نهاية بريمافيرا المخزنة (معيار القبول: نفس الملف يطلع نفس النهاية)
 const cases = [
-    { file: 'gate/samples/Project_Schedule.xer', minStart: 275, minEnd: 235, endMatch: true },
-    { file: 'gate/samples/Expressway-Project.xer', minStart: 280, minEnd: 280, endMatch: true },
-    { file: 'gate/samples/MDL4D.xer', minStart: 55, minEnd: 50, endMatch: true },
+    { file: 'gate/samples/Project_Schedule.xer', minStart: 281, minEnd: 235, endMatch: true },
+    { file: 'gate/samples/Expressway-Project.xer', minStart: 823, minEnd: 800, endMatch: true },
+    { file: 'gate/samples/MDL4D.xer', minStart: 62, minEnd: 50, endMatch: true },
 ];
 
 for (const c of cases) {
@@ -33,13 +33,13 @@ for (const c of cases) {
     });
     const T = tabs.get('TASK');
     const idx = (n) => T.head.indexOf(n);
-    const iCode = idx('task_code'), iS = idx('target_start_date'), iE = idx('target_end_date');
+    const iCode = idx('task_code'), iS = idx('early_start_date'), iE = idx('early_end_date'), iT = idx('target_end_date');
     const iType = idx('task_type'), iDur = idx('target_drtn_hr_cnt');
     let n = 0, startOk = 0, endOk = 0, mileBad = 0;
     for (const r of T.rows) {
         const code = (r[iCode] || '').trim(); if (!code || /WBS/i.test(r[iType] || '')) continue;
         const app = byCode.get(code); if (!app) continue;
-        const p6s = (r[iS] || '').slice(0, 10), p6e = (r[iE] || '').slice(0, 10);
+        const zero0 = Number(r[iDur] || 0) === 0; const p6s = (r[iS] || '').slice(0, 10), p6e = ((zero0 ? r[iT] : r[iE]) || '').slice(0, 10); // المعلم: نهايته بقاعدة D18 (مقارنة بتاريخ target المتحقق منه)
         if (!p6s || !p6e) continue;
         n += 1;
         const zero = Number(r[iDur] || 0) === 0 || app.dur === 0;
@@ -55,7 +55,7 @@ for (const c of cases) {
     if (c.endMatch) {
         const P = tabs.get('PROJECT'); const ip = (n) => P.head.indexOf(n);
         const pr = P.rows[0];
-        const p6End = ((pr[ip('plan_end_date')] || '') || (pr[ip('scd_end_date')] || '')).slice(0, 10);
+        const iEE = T.head.indexOf('early_end_date'); const p6End = T.rows.map((r) => (r[iEE] || '').slice(0, 10)).filter(Boolean).sort().pop() || '';
         const ours = new Date(Date.parse(sch.baseISO + 'T00:00:00Z') + (sch.total - 1) * DAY).toISOString().slice(0, 10);
         chk(`${c.file} نهاية المشروع زي بريمافيرا`, !p6End || ours === p6End, `عندنا ${ours} وبريمافيرا ${p6End}`);
     }

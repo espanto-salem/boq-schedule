@@ -3,7 +3,7 @@ import { effectiveHolidays } from './egHolidays';
 import { costOf } from './analysis';
 import { TRADE_LABEL } from './boq';
 import { applyCalDates, prevWorkdayISO } from './calplan';
-import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type Calendar, type Item, type LinkType, type Project } from './boq';
+import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type CalHours, type Calendar, type Item, type LinkType, type Project } from './boq';
 
 const DAY_H = 8;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -59,8 +59,8 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number }[]; milestone: boolean; code?: string; cal?: string; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F' }[], notes: string[], calendars?: Calendar[]): Imported {
-    const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}) };
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F' }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+    const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
     rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
@@ -71,7 +71,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         return {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', qty: 1, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
-            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag })), cal: row.cal, cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
+            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
         };
     });
     const miles = rows.filter((row) => row.milestone).length;
@@ -260,6 +260,30 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     return out.join('\n') + '\n';
 }
 
+/** فترات الشغل الفعلية من clndr_data بتاع بريمافيرا (أيام الأسبوع + الاستثناءات بساعات) */
+function parseCalHours(data: string): CalHours | null {
+    const dowAt = data.indexOf('DaysOfWeek'), exAt = data.indexOf('Exceptions');
+    if (dowAt < 0) return null;
+    const tm = (x: string) => { const [h, m] = x.split(':').map(Number); return h * 60 + (m || 0); };
+    const ivs = (txt: string): [number, number][] => { const out: [number, number][] = []; const re = /s\|(\d+:\d+)\|f\|(\d+:\d+)/g; let m: RegExpExecArray | null; while ((m = re.exec(txt))) { const a = tm(m[1]), b = tm(m[2]); out.push([a, b <= a ? b + 1440 : b]); } return out; };
+    const dowTxt = data.slice(dowAt, exAt > dowAt ? exAt : undefined);
+    const dow: Record<string, [number, number][]> = {};
+    const dm: { at: number; d: string; end: number }[] = [];
+    { const re = /\(0\|\|([1-7])\(\)\(/g; let m: RegExpExecArray | null; while ((m = re.exec(dowTxt))) dm.push({ at: m.index, d: m[1], end: re.lastIndex }); }
+    for (let d = 1; d <= 7; d += 1) dow[String(d)] = [];
+    dm.forEach((mk, i) => { dow[mk.d] = ivs(dowTxt.slice(mk.end, i + 1 < dm.length ? dm[i + 1].at : undefined)); });
+    const exc: Record<string, [number, number][]> = {};
+    if (exAt >= 0) {
+        const exTxt = data.slice(exAt);
+        const re = /\(0\|\|\d+\(d\|(\d+)\)\(/g;
+        const marks: { at: number; day: number; end: number }[] = [];
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(exTxt))) marks.push({ at: m.index, day: Number(m[1]), end: re.lastIndex });
+        marks.forEach((mk, i) => { const body = exTxt.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : undefined); exc[iso(new Date(Date.UTC(1899, 11, 30) + mk.day * 86400000))] = ivs(body); });
+    }
+    return { dow, exc };
+}
+
 function parseCalRow(row: Record<string, string>): Calendar {
     const data = row.clndr_data || '';
     let weekend: number[] = [5, 6];
@@ -280,7 +304,7 @@ function parseCalRow(row: Record<string, string>): Calendar {
         const sub = data.slice(exAt);
         while ((m = re.exec(sub))) { const d = new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * 86400000); holidays.push(iso(d)); }
     }
-    return { id: String(row.clndr_id || ''), name: row.clndr_name || '', weekend, holidays, hoursPerDay: Number(row.day_hr_cnt) || DAY_H };
+    return { id: String(row.clndr_id || ''), name: row.clndr_name || '', weekend, holidays, hoursPerDay: Number(row.day_hr_cnt) || DAY_H, ...(parseCalHours(data) ? { hrs: parseCalHours(data) as CalHours } : {}) };
 }
 
 export function importXer(text: string): Imported {
@@ -322,9 +346,11 @@ export function importXer(text: string): Imported {
         const exAt = data.indexOf('Exceptions');
         if (exAt >= 0) { const re = /\(0\|\|\d+\(d\|(\d+)\)\(\)\)/g; let m: RegExpExecArray | null; const sub = data.slice(exAt); while ((m = re.exec(sub))) { const d = new Date(Date.UTC(1899, 11, 30) + Number(m[1]) * 86400000); holidays.push(iso(d)); } }
     } else notes.push('مفيش تقويم مقروء في الملف، اتحسب الجمعة والسبت راحة.');
+    const lagOpt = String((tables.get('SCHEDOPTIONS')?.rows[0] || {}).sched_calendar_on_relationship_lag || '');
+    const lagCal: 'pred' | '24h' | undefined = /Predecessor/i.test(lagOpt) ? 'pred' : /24/.test(lagOpt) ? '24h' : undefined;
     const rows: Parameters<typeof finishImport>[4] = [];
     let minStart = '';
-    const preds = new Map<string, { key: string; type: LinkType; lag: number }[]>();
+    const preds = new Map<string, { key: string; type: LinkType; lag: number; lagH?: number }[]>();
     // D21: اللاج بالساعات بيتحوّل بساعات يوم تقويم البنود نفسها (لو الاتنين نفس الساعات)، مش بتقويم المشروع الأكتر استخدامًا
     const taskHrs = new Map<string, number>();
     taskT.rows.forEach((r) => { const c = cals.find((x) => x.clndr_id === r.clndr_id); taskHrs.set(r.task_id, Number(c?.day_hr_cnt) || dayH); });
@@ -335,31 +361,28 @@ export function importXer(text: string): Imported {
         if (hp && hs && hp === hs) lagH = hp; else if (hp && hs && Number(p.lag_hr_cnt)) lagMixed += 1;
         const t = (p.pred_type || 'PR_FS').replace('PR_', '') as LinkType;
         const list = preds.get(p.task_id) || [];
-        list.push({ key: p.pred_task_id, type: (['FS', 'SS', 'FF', 'SF'] as string[]).includes(t) ? t : 'FS', lag: Math.round((Number(p.lag_hr_cnt) || 0) / lagH * 100) / 100 });
+        list.push({ key: p.pred_task_id, type: (['FS', 'SS', 'FF', 'SF'] as string[]).includes(t) ? t : 'FS', lag: Math.round((Number(p.lag_hr_cnt) || 0) / lagH * 100) / 100, lagH: Number(p.lag_hr_cnt) || 0 });
         preds.set(p.task_id, list);
     });
     if (lagMixed) notes.push(`تنبيه: ${lagMixed} علاقة فيها لاج بين بنود بتقاويم ساعات يومها مختلفة. اللاج اتحوّل بساعات يوم المشروع، فراجعه.`);
     taskT.rows.forEach((r) => {
         const mile = /Mile/i.test(r.task_type || '');
         if (/WBS/i.test(r.task_type || '')) return;
-        const hours = Number(r.target_drtn_hr_cnt || r.remain_drtn_hr_cnt) || 0;
-        const start = (r.target_start_date || r.early_start_date || '').slice(0, 10);
+        // الجدول الحالي في بريمافيرا (early_*) بيتحسب من المدة المتبقية للنشاط اللي لسه ما بدأش، مش المدة المستهدفة
+        const notStarted = /NotStart/i.test(r.status_code || '') && r.remain_drtn_hr_cnt !== '' && r.early_start_date;
+        const hours = Number(notStarted ? r.remain_drtn_hr_cnt : (r.target_drtn_hr_cnt || r.remain_drtn_hr_cnt)) || 0;
+        const start = (notStarted ? r.early_start_date : (r.target_start_date || r.early_start_date || '')).slice(0, 10);
         if (start && (!minStart || start < minStart)) minStart = start;
         const calH = calList.find((c) => c.id === String(r.clndr_id || ''))?.hoursPerDay || dayH;
         // قيود التواريخ: «يبدأ في أو بعد» و«بداية إلزامية» بنحترمهم كأبكر بداية
         const ctype = String(r.cstr_type || '').trim();
         const cdate = String(r.cstr_date || '').slice(0, 10);
         const cstr = cdate && /MSO|MSOA|START|MSOB/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
-    // D17 (حد معروف): بريمافيرا بتحسب بالساعات؛ تقويم فيه أيام بساعات جزئية أو ساعات يوم مختلفة بيديك فرق من 1 لـ3 أيام عنها
-    {
-        const usedCals = new Set(rows.map((r) => r.cal));
-        const partial = cals.filter((c) => usedCals.has(String(c.clndr_id || '')) && /\(d\|\d+\)[^d]{0,12}?\(0\|\|\d+\(s\|/.test(c.clndr_data || '')).length;
-        if (partial) notes.push('تنبيه: تقاويم الملف فيها أيام استثناء بساعات جزئية. بريمافيرا بتحسب بالساعات وجدول بيحسب بالأيام الكاملة، فمتوقع فرق من يوم لـ3 أيام في تواريخ بعض البنود عن بريمافيرا. تاريخ نهاية المشروع بيتراجع مع بريمافيرا.');
-    }
+    // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
-    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);
+    return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList, lagCal);
 }
 
 export function importProjectFile(filename: string, text: string): Imported {

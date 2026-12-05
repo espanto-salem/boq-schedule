@@ -5,9 +5,11 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' }
+export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' }
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
-export interface Calendar { id: string; name: string; weekend: number[]; holidays: string[]; hoursPerDay: number }
+/** ساعات الشغل الفعلية لتقويم بريمافيرا (بالدقايق من بداية اليوم): dow بمفتاح 1=الأحد..7=السبت، وexc بتاريخ ISO (فاضي = إجازة) */
+export interface CalHours { dow: Record<string, [number, number][]>; exc: Record<string, [number, number][]> }
+export interface Calendar { id: string; name: string; weekend: number[]; holidays: string[]; hoursPerDay: number; hrs?: CalHours }
 
 export interface Item {
     ac?: number;
@@ -20,6 +22,8 @@ export interface Item {
     cal?: string;
     /** قيد تاريخ البدء (Constraint) اللي جه من بريمافيرا — البند ما يبدأش قبل التاريخ ده */
     cstr?: string;
+    /** المدة بالساعات من بريمافيرا (بتتتجاهل لو المدة اتعدّلت) */
+    hrs?: number;
     /** قيد «يبدأ في» (CS_MSO) أو بداية إلزامية: بيثبّت البداية المتأخرة كمان فالفلوت صفر والبند حرج، زي بريمافيرا */
     cstrOn?: boolean;
     /** نوع المعلم من بريمافيرا: S = معلم بداية (تاريخه بداية اليوم)، F = معلم نهاية (تاريخه نهاية آخر يوم شغل قبله) */
@@ -53,7 +57,9 @@ export interface Item {
 }
 export interface WhatIf { id: string; days: number }
 export const RULES_VERSION = 4;
-export interface Project { /** خط الأساس المجمّد للخطة الأصلية — بيتثبت بقرار المستخدم وما بيتغيرش مع المتابعة */ baselinePlan?: { at: string; total: number; items: Record<string, { es: number; ef: number; dur: number }> }; /** سجل تعديلات مختصر: آخر 200 تغيير مهم على المشروع */ log?: { at: string; text: string }[]; feedback?: FeedbackEntry[]; /** بصمة آخر تشغيل لمدقق العلاقات — بتخلي المدقق يشتغل مرة واحدة لكل تغيير */ auditStamp?: string; rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; calendars?: Calendar[]; holidays?: string[]; /** تقويم الإجازات المصري: مفعّل/متعطّل لكل مشروع واستثناءات */ holidayPack?: { on: boolean; off: string[]; opt: string[] }; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[]; /** تأشيرات جاهزية التنفيذ لكل بند: readiness[itemId][checkKey] = 0 لسه / 1 جاهز / 2 مانع */ readiness?: Record<string, Record<string, number>> }
+export interface Project {
+    /** تقويم اللاج (من إعدادات بريمافيرا): pred = السابق، succ = اللاحق، 24h = 24 ساعة. الافتراضي succ */
+    lagCal?: 'pred' | 'succ' | '24h'; /** خط الأساس المجمّد للخطة الأصلية — بيتثبت بقرار المستخدم وما بيتغيرش مع المتابعة */ baselinePlan?: { at: string; total: number; items: Record<string, { es: number; ef: number; dur: number }> }; /** سجل تعديلات مختصر: آخر 200 تغيير مهم على المشروع */ log?: { at: string; text: string }[]; feedback?: FeedbackEntry[]; /** بصمة آخر تشغيل لمدقق العلاقات — بتخلي المدقق يشتغل مرة واحدة لكل تغيير */ auditStamp?: string; rulesV?: number; ratesDate?: string; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; name?: string; calendars?: Calendar[]; holidays?: string[]; /** تقويم الإجازات المصري: مفعّل/متعطّل لكل مشروع واستثناءات */ holidayPack?: { on: boolean; off: string[]; opt: string[] }; statusDate?: string; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number }; delays?: DelayEntry[]; /** تأشيرات جاهزية التنفيذ لكل بند: readiness[itemId][checkKey] = 0 لسه / 1 جاهز / 2 مانع */ readiness?: Record<string, Record<string, number>> }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
 export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
