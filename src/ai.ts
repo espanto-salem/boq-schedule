@@ -201,6 +201,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // البنود المتكررة بنفس الاسم والوحدة (طوابق/مناطق) بتتبعت مرة واحدة، والنتيجة بتتنسخ على التكرارات.
 const keyOfFn = (item: Item) => `${item.name.replace(/\s+(الدور|دور|طابق|الطابق|منطقة|المنطقة|مبنى|المبنى|بلوك|عمارة|zone|floor|block)\s*\S*$/i, '').replace(/[\s\-–(]*[\d٠-٩]+\)?$/, '').replace(/\s+/g, ' ').trim()}|${item.unit}`;
 export async function aiEstimateAll(items: Item[], onProgress: (done: number, total: number, waitSeconds: number) => void, cancel?: () => boolean): Promise<AiRun> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const keyOf = keyOfFn;
     const reps: Item[] = [];
     const repByKey = new Map<string, Item>();
@@ -311,6 +312,7 @@ async function priceChunk(items: Item[]): Promise<Map<string, number>> {
 export interface PriceRun { prices: Map<string, number>; ok: number; failed: number }
 
 export async function aiEstimatePrices(items: Item[], onProgress: (done: number, total: number, waitSeconds: number) => void): Promise<PriceRun> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const reps: Item[] = [];
     const repByKey = new Map<string, Item>();
     items.forEach((item) => {
@@ -392,6 +394,7 @@ export interface AuditResult { flags: AuditFlag[]; missing: AuditFlag[]; model: 
 
 // مدقق منطق الجدول تلقائيًا (م3): يراجع العلاقات المولدة ويبلّغ عن المشكوك فيه والناقص — اقتراحاته للمراجعة فقط ومبتتطبقش لوحدها
 export async function aiAuditRelations(project: { items: Item[] }): Promise<AuditResult> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const items = project.items;
     const num = new Map(items.map((it, i) => [it.id, i + 1]));
     // حمولة مضغوطة عشان المشاريع الكبيرة: أسماء مقصوصة لأول 70 حرف (نفس أساس حكم القواعد)، وعلاقات FS+0 من غير نوع/فارق
@@ -447,6 +450,7 @@ ${JSON.stringify(links)}`;
 }
 
 export async function aiProposeAlternatives(crit: { item: Item; dur: number }[], total: number): Promise<AiAlts> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const list = crit.map((entry, at) => [at + 1, entry.item.name, entry.item.unit, entry.item.qty, entry.dur, entry.item.crew || 1, entry.item.trade]);
     const prompt = `انت مهندس تخطيط مصري خبير في تسريع وتأمين جداول تنفيذ المباني.
 دي بنود المسار الحرج لمشروع مدته ${total} يوم عمل، جاية كمصفوفات [رقم، الاسم، الوحدة، الكمية، المدة بالأيام، الأطقم الحالية، الفئة].
@@ -474,6 +478,7 @@ export interface AiFixRun { pairs: [string, string][]; model: string }
 
 /** ربط تلقائي للبنود المعلّقة في كارت المراجعة: النموذج بيحدد سوابق كل بند معلّق من بنود المشروع نفسه. */
 export async function aiFixLinks(items: { id: string; name: string }[], flagged: Set<string>): Promise<AiFixRun> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const list = items.map((it, at) => `${at + 1}. ${it.name.slice(0, 90)}${flagged.has(it.id) ? '  [محتاج ربط]' : ''}`);
     const prompt = `انت مهندس تخطيط وتنفيذ مصري خبير في الجدولة بالمسار الحرج. دي بنود مقايسة مشروع (رقم. اسم البند)، والبنود اللي آخرها [محتاج ربط] واقفة من غير سابق منطقي أو اتجاه علاقتها محتاج تصحيح.
 لكل بند [محتاج ربط] حدد البنود اللي لازم تشتغل قبله مباشرة (سوابقه) من القائمة، بترتيب التنفيذ الهندسي الصحيح: تكسير وإزالة أولاً، حفر ثم ردم، خرسانة عادية ثم مسلحة، مباني بعد الخرسانة، محارة قبل دهان، صحي وكهرباء وغاز بعد الخرسانات وقبل التشطيبات وبالتوازي مع بعضها، اختبارات وتشغيل وتسليم في الآخر. ممنوع ترجع بند لاحق كسابق لبند أقدم، وممنوع البند يبقى سابق لنفسه. البنود غير المعلّقة علاقاتها الحالية سليمة، متقترحش لها روابط.

@@ -2510,7 +2510,7 @@ export function App() {
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
-                                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
+                                        {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
                                     </div>
                                 </div>)}
@@ -3537,7 +3537,7 @@ export function App() {
                         {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); window.scrollTo({ top: 0 }); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
-                        {!entry.cloudId && cUser && !cBlocked ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
+                        {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
                         <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
                     </div>
                 </div>)}

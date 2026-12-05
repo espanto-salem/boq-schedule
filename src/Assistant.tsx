@@ -1,3 +1,4 @@
+import { ensureAiConsent } from './ai';
 import { arBand, arRel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
@@ -256,6 +257,7 @@ export const __test_deterministic = deterministic;
 export const __test_digest = digest;
 
 async function askAI(question: string, facts: string, history: Msg[]): Promise<string> {
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
