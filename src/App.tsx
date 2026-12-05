@@ -1566,9 +1566,9 @@ export function App() {
     const addLinks = (pairs: [string, string][], type: LinkType, lag: number, options: { allowFlip?: boolean } = {}) => {
         const allowFlip = options.allowFlip !== false;
         let items = projectRef.current.items;
-        let added = 0; let skipped = 0; let flipped = 0; let loops = 0; let exists = 0;
+        let added = 0; let skipped = 0; let flipped = 0; let loops = 0; let exists = 0; let selfs = 0;
         pairs.forEach(([from, to]) => {
-            if (from === to) { skipped += 1; return; }
+            if (from === to) { selfs += 1; skipped += 1; return; }
             let a = from; let b = to;
             if (reaches(items, a, b)) {
                 // الاتجاه المطلوب بيقفل حلقة: في الربط اليدوي بنرفض ونقول السبب، مش بنعكس من غير ما نقول
@@ -1598,8 +1598,14 @@ export function App() {
             setLkMsg('الرابط ده موجود بالفعل — مفيش حاجة اتضافت.');
             return;
         }
+        // D27: رابط البند بنفسه مرفوض، وبنقول السبب بدل ما يتشال في السكوت
+        if (!added && selfs && !loops && !exists) {
+            setLkErr(true);
+            setLkMsg('مينفعش البند يبقى سابق لنفسه: البند مايسبقش نفسه، فالرابط ده اتشال. اختار بند تاني.');
+            return;
+        }
         setLkErr(false);
-        setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
+        setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped - selfs ? `، واتخطّى ${skipped - selfs} لأنهم هيعملوا حلقة مقفولة` : ''}${selfs ? `، واتشال ${selfs} رابط كان بيوصل البند بنفسه` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ربط تلقائي تلقائيًا للبنود المعلّقة في كارت المراجعة — بنفس تحقق الربط اليدوي (حلقات/ترتيب تنفيذ/صحي وكهرباء)
@@ -3369,8 +3375,13 @@ export function App() {
                     onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
                     onClose={() => setOpenId(null)}
                     onDelete={() => {
-                        update({ ...project, items: project.items.filter((item) => item.id !== open.id), whatIf: null });
+                        // D25: بنشيل كمان أي علاقة كانت بتشاور على البند المتمسوح، عشان مايفضلش رابط معلّق
+                        const gone = open.id;
+                        const kept = project.items.filter((item) => item.id !== gone);
+                        const dangling = kept.reduce((n, item) => n + (item.preds || []).filter((p) => p.id === gone).length, 0);
+                        update({ ...project, items: kept.map((item) => ((item.preds || []).some((p) => p.id === gone) ? { ...item, preds: (item.preds || []).filter((p) => p.id !== gone) } : item)), whatIf: null });
                         setImportNote('');
+                        setToast(dangling ? `اتشال «${open.name}»، ومعاه ${arBand(dangling)} علاقة كانت بتشاور عليه.` : `اتشال «${open.name}».`);
                         setOpenId(null);
                     }}
                     onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
