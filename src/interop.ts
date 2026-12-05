@@ -295,7 +295,8 @@ export function importXer(text: string): Imported {
         const hours = Number(r.target_drtn_hr_cnt || r.remain_drtn_hr_cnt) || 0;
         const start = (r.target_start_date || r.early_start_date || '').slice(0, 10);
         if (start && (!minStart || start < minStart)) minStart = start;
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, dayH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || '') });
+        const calH = calList.find((c) => c.id === String(r.clndr_id || ''))?.hoursPerDay || dayH;
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || '') });
     });
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
     return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList);

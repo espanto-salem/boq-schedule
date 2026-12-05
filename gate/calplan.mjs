@@ -7,9 +7,10 @@ let bad = 0;
 const chk = (name, ok, detail) => { if (!ok) { console.log(`خلل: ${name} — ${detail}`); bad += 1; } };
 const DAY = 86400000;
 
+// endMatch: نهاية المشروع لازم تساوي نهاية بريمافيرا المخزنة (معيار القبول: نفس الملف يطلع نفس النهاية)
 const cases = [
-    { file: 'gate/samples/Project_Schedule.xer', minStart: 275, minEnd: 235 },
-    { file: 'gate/samples/Expressway-Project.xer', minStart: 190, minEnd: 190 },
+    { file: 'gate/samples/Project_Schedule.xer', minStart: 275, minEnd: 235, endMatch: true },
+    { file: 'gate/samples/Expressway-Project.xer', minStart: 280, minEnd: 280, endMatch: true },
     { file: 'gate/samples/MDL4D.xer', minStart: 15, minEnd: 12 }, // تقويم 6599 (22 ساعة + 102 استثناء) لسه فيه فروق — شغل D-16 مفتوح
 ];
 
@@ -50,6 +51,13 @@ for (const c of cases) {
         } else if (app.endISO === p6e) endOk += 1;
     }
     chk(`${c.file} نهاية المعلم = بدايته`, mileBad === 0, `${mileBad} معلم`);
+    if (c.endMatch) {
+        const P = tabs.get('PROJECT'); const ip = (n) => P.head.indexOf(n);
+        const pr = P.rows[0];
+        const p6End = ((pr[ip('plan_end_date')] || '') || (pr[ip('scd_end_date')] || '')).slice(0, 10);
+        const ours = new Date(Date.parse(sch.baseISO + 'T00:00:00Z') + (sch.total - 1) * DAY).toISOString().slice(0, 10);
+        chk(`${c.file} نهاية المشروع زي بريمافيرا`, !p6End || ours === p6End, `عندنا ${ours} وبريمافيرا ${p6End}`);
+    }
     chk(`${c.file} بدايات مطابقة`, startOk >= c.minStart, `${startOk}/${n}`);
     chk(`${c.file} نهايات مطابقة`, endOk >= c.minEnd, `${endOk}/${n}`);
     const multi = new Set(proj.items.map((i) => i.cal || '')).size;

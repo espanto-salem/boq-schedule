@@ -160,16 +160,17 @@ export function computeCal(project: Project, constraints?: Record<string, number
         const pinOff = item.pin ? advance(base, def, zeroOff, item.pin) : 0;
         const conOff = constraints?.[id] ? advance(base, def, zeroOff, constraints[id]) : 0;
         let start = Math.max(0, pinOff, conOff);
+        // الـlag في بريمافيرا أيام شغل بتقويم البند، وبيقى سالب كتير (Lead) — لازم يتزحزح من نقطة السابق نفسها مش من بداية البند
+        const shift = (from: number, days: number) => (days ? shiftWorkdays(base, cal, Math.max(0, from), days) : Math.max(0, from));
         (preds.get(id) || []).forEach((pred) => {
             const pEs = es.get(pred.id) || 0;
             const pEf = ef.get(pred.id) || 0;
-            // الـlag في بريمافيرا أيام شغل بتقويم البند، مش أيام تقويمية
-            const lagDays = pred.lag || 0;
-            const lag = lagDays ? shiftWorkdays(base, cal, start, Math.round(lagDays)) - start : 0;
-            if (pred.type === 'SS') start = Math.max(start, pEs + lag);
-            else if (pred.type === 'FF') start = Math.max(start, pEf + lag - (advance(base, cal, start, d) - start));
-            else if (pred.type === 'SF') start = Math.max(start, pEs + lag - (advance(base, cal, start, d) - start));
-            else start = Math.max(start, pEf + lag);
+            const lagDays = Math.round(pred.lag || 0);
+            const spanD = advance(base, cal, start, d) - start;
+            if (pred.type === 'SS') start = Math.max(start, shift(pEs, lagDays));
+            else if (pred.type === 'FF') start = Math.max(start, shift(pEf, lagDays) - spanD);
+            else if (pred.type === 'SF') start = Math.max(start, shift(pEs, lagDays) - spanD);
+            else start = Math.max(start, shift(pEf, lagDays));
         });
         start = Math.min(Math.max(0, start), 20000);
         start = snapForward(base, cal, start);
@@ -189,13 +190,14 @@ export function computeCal(project: Project, constraints?: Record<string, number
         preds.forEach((list, key) => {
             list.forEach((pred) => {
                 if (pred.id !== id) return;
-                const lag = pred.lag || 0;
+                const lagDays = Math.round(pred.lag || 0);
                 const oLs = ls.has(key) ? (ls.get(key) as number) : total;
                 const oLf = lf.has(key) ? (lf.get(key) as number) : total;
-                if (pred.type === 'SS') finish = Math.min(finish, oLs - lag + d);
-                else if (pred.type === 'FF') finish = Math.min(finish, oLf - lag);
-                else if (pred.type === 'SF') finish = Math.min(finish, oLf - lag + d);
-                else finish = Math.min(finish, oLs - lag);
+                const back = (from: number) => (lagDays ? shiftWorkdays(base, cal, Math.max(0, from), -lagDays) : from);
+                if (pred.type === 'SS') finish = Math.min(finish, back(oLs) + d);
+                else if (pred.type === 'FF') finish = Math.min(finish, back(oLf));
+                else if (pred.type === 'SF') finish = Math.min(finish, back(oLf) + d);
+                else finish = Math.min(finish, back(oLs));
             });
         });
         lf.set(id, finish);
