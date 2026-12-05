@@ -3381,7 +3381,7 @@ export function App() {
                         const dangling = kept.reduce((n, item) => n + (item.preds || []).filter((p) => p.id === gone).length, 0);
                         update({ ...project, items: kept.map((item) => ((item.preds || []).some((p) => p.id === gone) ? { ...item, preds: (item.preds || []).filter((p) => p.id !== gone) } : item)), whatIf: null });
                         setImportNote('');
-                        setToast(dangling ? `اتشال «${open.name}»، ومعاه ${arBand(dangling)} علاقة كانت بتشاور عليه.` : `اتشال «${open.name}».`);
+                        setToast(dangling ? `اتشال «${open.name}»، ومعاه ${arRel(dangling)} كانت بتشاور عليه.` : `اتشال «${open.name}».`);
                         setOpenId(null);
                     }}
                     onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
