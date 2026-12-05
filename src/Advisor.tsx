@@ -91,6 +91,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
             {undo ? <Callout title="اتطبق الحل على الجدول" tone="note">التعديلات دخلت المشروع. لو مش عاجبك ارجع للحالة اللي قبلها.
                 <button type="button" className="boq-linkbtn" onClick={() => { update(undo); setUndo(null); }}>تراجع عن التطبيق</button></Callout> : null}
 
+            {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
             {result && problem ? <>
                 <div className={`boq-adv-impact ${result.delay > 0 ? 'is-bad' : 'is-ok'}`}>
                     <div className="boq-adv-h">{describeProblem(project, problem)}</div>

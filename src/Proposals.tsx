@@ -215,6 +215,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات من نموذج ذكاء اصطناعي على بنودك، دوس «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
+        {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
         <div className="boq-proplive" role="status">
             <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : 'الجدول الرئيسي (الأصلي)'}</b></span>
             <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${liveSch.total} يوم عمل`}</b></span>
