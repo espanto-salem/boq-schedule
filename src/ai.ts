@@ -11,6 +11,20 @@ export interface AiResult { items: Item[]; relations: number; model: string }
 export const geminiKey = (): string => { try { return localStorage.getItem('boq.geminiKey') || ''; } catch (e) { return ''; } };
 export const setGeminiKey = (key: string) => { try { key ? localStorage.setItem('boq.geminiKey', key) : localStorage.removeItem('boq.geminiKey'); } catch (e) { void e; } };
 
+// موافقة المستخدم على إرسال بيانات المشروع لخدمة خارجية: مفيش أي إرسال قبلها، وبتتخزن على جهازه
+const CONSENT_KEY = 'boq.aiConsent';
+export const aiConsent = (): boolean => { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } };
+export const setAiConsent = (on: boolean) => { try { if (on) localStorage.setItem(CONSENT_KEY, 'yes'); else localStorage.removeItem(CONSENT_KEY); } catch (e) { void e; } };
+export const AI_CONSENT_TEXT = 'الاقتراحات بتبعت أسماء البنود والكميات والمدد لخدمة خارجية (Pollinations) مش تابعة للتطبيق. تحب تكمل؟';
+
+// للمسارات اللي المستخدم بيبدأها بنفسه: بنسأل أول مرة بس، والموافقة بتتخزن على جهازه
+export const ensureAiConsent = (): boolean => {
+    if (aiConsent()) return true;
+    try { if (!window.confirm(AI_CONSENT_TEXT)) return false; } catch (e) { void e; return false; }
+    setAiConsent(true);
+    return true;
+};
+
 async function askGemini(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
     const key = geminiKey();
     if (!key) throw new Error('no gemini key');

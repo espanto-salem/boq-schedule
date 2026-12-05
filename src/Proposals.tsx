@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compute, dateFor, durationOf, fmtDate, type Item, type Project } from './boq';
 import { costOf, money } from './analysis';
-import { aiProposeAlternatives, type AiAlts } from './ai';
+import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
 
 // افتراضات التقدير (بتتعرض للمستخدم): تكلفة تسريع الأطقم والمصاريف غير المباشرة لليوم
@@ -109,10 +109,9 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         for (let i = 0; i < s.length; i += 1) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
         return h;
     }, [ref]);
+    // مفيش أي إرسال تلقائي: بنقرا الكاش المحلي بس. الطلب بيتبعت لما المستخدم يدوس بنفسه وبعد موافقته
     useEffect(() => {
-        if (!ref.items.length || baseSch.cycle || !critList.length) return;
-        if (fpRef.current === String(fp)) return;
-        fpRef.current = String(fp);
+        if (!ref.items.length || baseSch.cycle || !critList.length) { setAi({ state: 'idle', model: '', alts: null }); return; }
         const cacheKey = `boq-ai-alts:v1:${fp}`;
         let cached: AiAlts | null = null;
         try { const raw = localStorage.getItem(cacheKey); cached = raw ? JSON.parse(raw) : null; } catch { cached = null; }
@@ -120,11 +119,22 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             setAi({ state: 'done', model: cached.model || '', alts: cached });
             return;
         }
+        setAi({ state: 'idle', model: '', alts: null });
+    }, [fp, ref, baseSch, critList]);
+
+    // الطلب اليدوي: أول مرة بيسأل المستخدم، والموافقة بتتخزن على جهازه
+    const runAi = () => {
+        if (!critList.length) return;
+        if (!aiConsent()) {
+            if (!window.confirm(AI_CONSENT_TEXT)) return;
+            setAiConsent(true);
+        }
+        const cacheKey = `boq-ai-alts:v1:${fp}`;
         setAi({ state: 'loading', model: '', alts: null });
         aiProposeAlternatives(critList.map((item) => ({ item, dur: durationOf(item) })), baseSch.total)
             .then((alts) => { try { localStorage.setItem(cacheKey, JSON.stringify(alts)); } catch (e) { void e; } setAi({ state: 'done', model: alts.model, alts }); })
             .catch(() => setAi({ state: 'failed', model: '', alts: null }));
-    }, [fp, retry, ref, baseSch, critList]);
+    };
     const [fastP, setFastP] = useState<{ key: Project; plan: FastestPlan } | null>(null);
     useEffect(() => {
         if (baseSch.cycle || !ref.items.length) return undefined;
@@ -178,7 +188,8 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const liveSch = compute(project);
 
     return <div className="boq-prop">
-        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' النظام بيظبّط البدائل على مشروعك دلوقتي وهيتحدّثوا لوحدهم أول ما يرد…' : ''}{ai.state === 'failed' ? ' تظبيط البدائل التلقائي ما خلصش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={() => { fpRef.current = ''; setRetry((r) => r + 1); }}>جرّب تظبيط البدائل تاني</button> : null}</p>}
+        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
+        {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات من نموذج ذكاء اصطناعي على بنودك، دوس «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
         <div className="boq-proplive" role="status">

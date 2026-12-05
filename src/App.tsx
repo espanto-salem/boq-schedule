@@ -36,7 +36,7 @@ import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate
 import { Gantt } from './Gantt';
 import { KbPanel } from './KbPanel';
 import { ReviewPanel } from './Review';
-import { geminiKey, setGeminiKey } from './ai';
+import { aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
@@ -473,6 +473,15 @@ function cloudSaveProgress(items: number, bytes: number, say: (m: string) => voi
     }, 1000);
     return () => window.clearInterval(id);
 }
+function AiConsentRow() {
+    const [on, setOn] = React.useState(aiConsent());
+    return <div className="boq-tools" style={{ marginTop: 6 }}>
+        {on
+            ? <><span className="boq-muted">مسموح بإرسال أسماء البنود والكميات والمدد لخدمة خارجية لما تطلب البدائل.</span><button type="button" className="boq-btn is-quiet" onClick={() => { setAiConsent(false); setOn(false); }}>إلغاء الموافقة</button></>
+            : <em className="boq-muted">مفيش موافقة على إرسال بيانات المشروع لأي خدمة خارجية.</em>}
+    </div>;
+}
+
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
@@ -1600,6 +1609,8 @@ export function App() {
         const pid = current.cloudId || current.id;
         if (!openedRef.current || openedRef.current.id !== pid) openedRef.current = { id: pid, fp: freshIds.current.has(current.id) || freshIds.current.has(pid) ? '' : auditFp };
         if (project.auditStamp === auditFp) { setAutoAuditState((st) => (st === 'busy' ? 'done' : st)); return undefined; }
+        // ممنوع أي إرسال تلقائي لبيانات المشروع: المدقق بالذكاء الاصطناعي بيشتغل بس بعد موافقة المستخدم
+        if (!aiConsent()) return undefined;
         if (auditFpRef.current === auditFp) return undefined;
         auditFpRef.current = auditFp;
         const proposeOnly = openedRef.current.fp === auditFp || savedUntouched();
@@ -2885,6 +2896,7 @@ export function App() {
             // مسار النظام: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
             const relAi = async (ids: string[]) => {
                 setRelAiBusy(true); setRelNote('');
+                if (!ensureAiConsent()) { setRelAiBusy(false); return; }
                 try {
                     const audit = await aiAuditRelations({ items: project.items });
                     const targets = audit.missing.filter((m) => ids.indexOf(m.to) !== -1);
@@ -3598,7 +3610,8 @@ export function App() {
                     <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح خدمة التقدير" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
                     {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
                 </div>
-                <em className="boq-muted">المدقق والتوليد شغالين تلقائياً بخدمة مجانية من غير أي مفتاح. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+                <AiConsentRow />
+                <em className="boq-muted">التقدير والاقتراحات بالذكاء الاصطناعي مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تدوس بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
             </details>
                         <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="لاج نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
