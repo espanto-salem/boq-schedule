@@ -72,10 +72,12 @@ const NAV_PATHS: Record<string, React.ReactNode> = {
 const NavIco = ({ k }: { k: string }) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 18, height: 18, display: 'block' }}>{NAV_PATHS[k] || NAV_PATHS.items}</svg>);
 const IcoDownload = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 16, height: 16, display: 'block' }}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>);
 
+// 4 مظاهر بأسماء مختلفة فعلًا (كان في 7 وفيهم تكرار: فاتح/فاتح عصري، غامق/داكن احترافي)
 const THEMES: { id: string; label: string }[] = [
-    { id: 'onyx', label: '1 · داكن احترافي' }, { id: 'nord', label: '2 · فاتح عصري' }, { id: 'eng', label: '3 · هندسي' },
-    { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }, { id: 'blue', label: 'أزرق احترافي' }, { id: 'earth', label: 'ترابي' },
+    { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'داكن' }, { id: 'blue', label: 'أزرق' }, { id: 'earth', label: 'ترابي' },
 ];
+// مظاهر قديمة اتشالت: بنحوّلها لأقرب مظهر موجود عشان اللي محفوظ عنده واحد منهم ما يتلخبطش
+const THEME_ALIAS: Record<string, string> = { onyx: 'dark', dark2: 'dark', nord: 'light', eng: 'blue' };
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -558,7 +560,7 @@ export function App() {
     const auditFpRef = useRef('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
-    const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('boq.theme.v1') || 'light'; } catch (e) { void e; return 'light'; } });
+    const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'light'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'light'; } });
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
