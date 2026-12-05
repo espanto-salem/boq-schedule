@@ -766,6 +766,15 @@ export function App() {
         } catch (e) { void e; }
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
+    // لو الكتابة ما اتأكدتش خلال 15 ثانية، بنقول للمستخدم بصراحة بدل ما يفضل «لسه ما اتأكدش» للأبد
+    const [ackSlow, setAckSlow] = useState(false);
+    useEffect(() => {
+        const cid = current.cloudId;
+        if (!cid || ackId === cid) { setAckSlow(false); return undefined; }
+        const t = window.setTimeout(() => setAckSlow(true), 15000);
+        return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.cloudId, ackId]);
 
     // خصوصية: لما مفيش حساب مسجّل (بعد تسجيل الخروج أو ضيف)، أي مشروع سحابي كان متخزن على الجهاز لازم يتشال من الجهاز كله
     // (القايمة + سجل النسخ + سجل الملاحظات + النسخة الاحتياطية) — مشاريع الحساب تفضل في السحابة وترجع لما يسجّل دخول تاني.
@@ -1023,6 +1032,7 @@ export function App() {
         if (!m || !cUser || cBlocked) { setToast('المشروع محفوظ على جهازك. سجّل دخول عشان يتحفظ في حسابك ويتفتح من أي جهاز.'); return; }
         if (!cid) { void enableCloudFor(current.id); return; }
         const data = JSON.stringify(project);
+        setCMsg(null); setCSideMsg(null);
         setCBusy(true); setCSavingId(current.id);
         setAckId('');
         void m.pushRemote(cid, current.name, data).then(async (ts) => {
@@ -1167,6 +1177,7 @@ export function App() {
         if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked) return undefined;
         const data = JSON.stringify(project);
         if (lastSent.current[cid] === data) return undefined;
+        setCMsg(null); setCSideMsg(null);
         setSyncNote('بيحفظ في السحابة…');
         const t = setTimeout(() => {
             cm.pushRemote(cid, current.name, data).then(async (ts) => {
@@ -1549,8 +1560,7 @@ export function App() {
             else left = (linkAudit || []).length;
             setAiLinkDone({ links: made, rejected, left });
         } catch (e) {
-            void e;
-            setAiLinkErr('خدمة التقدير مشغولة أو ما ردّشت دلوقتي — حاول تاني بعد دقيقة، أو اربطهم يدوي من «وضع الربط».');
+            setAiLinkErr(String((e as Error)?.message) === 'no-consent' ? AI_NO_CONSENT_MSG : 'خدمة التقدير مشغولة أو ما ردّشت دلوقتي — حاول تاني بعد دقيقة، أو اربطهم يدوي من «وضع الربط».');
         } finally {
             setAiLinkBusy(false);
         }
@@ -1854,6 +1864,7 @@ export function App() {
             return;
         } catch (error) {
             if (cancelAi.current) { setImportNote(`${prefix}اتلغى التقدير التلقائي. فضل تقدير القواعد الهندسية زي ما هو.`); return; }
+            if (String((error as Error)?.message) === 'no-consent') { setImportNote(`${prefix}${AI_NO_CONSENT_MSG}`); return; }
             setImportNote(`${prefix}خدمة التقدير التلقائي ما ردّشت دلوقتي، فاستخدمت مكتبة الإنتاجية الاحتياطية داخل التطبيق. تقدر تجرّب «قدّر تلقائيًا» تاني.`);
         } finally {
             setAiProg(null);
@@ -2492,7 +2503,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId && ackId === current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : (cloudOn && current.cloudId) ? <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</> : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : (cloudOn && current.cloudId && ackId === current.cloudId) ? <><IcoCloud />محفوظ في حسابك — بيتزامن أوتوماتيك، افتحه من أي جهاز</> : (cloudOn && current.cloudId) ? (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>) : <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</>}</div>
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
