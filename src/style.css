@@ -619,7 +619,10 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     .boq-top h1 { font-size: 20px; }
     .boq-top-export { display: inline-flex; }
     .boq-tabbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); background: var(--ds-bg1); border-top: 1px solid var(--ds-hairline); box-shadow: 0 -10px 30px -18px rgba(31,42,68,.5); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
-    .boq-tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; padding: 6px 2px; border-radius: 12px; color: var(--ds-ink-3); font-size: 10px; cursor: pointer; }
+    /* M-2: شريط التبويبات ما يوسّعش الصفحة — الأزرار تقدر تقلّ عن عرض محتواها والنص بيتقصّر */
+    .boq-tabbar { overflow: hidden; max-width: 100vw; }
+    .boq-tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; padding: 6px 2px; border-radius: 12px; color: var(--ds-ink-3); font-size: 10px; cursor: pointer; min-width: 0; max-width: 100%; }
+    .boq-tabbar button > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .boq-tabbar button i { font-style: normal; font-size: 19px; line-height: 1; }
     .boq-tabbar button.is-on { color: var(--ds-ink); font-weight: 600; background: var(--ds-raised); }
     .boq-tabbar button.is-on i { color: #e36d42; }
@@ -1025,7 +1028,7 @@ html[data-boq-theme="dark"] textarea::placeholder { color: var(--ds-ink-4); }
 }
 
 /* ---- fluid layout: keep everything inside the window on any width/zoom ---- */
-html { max-width: 100%; overflow-x: hidden; }
+html { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
 body { max-width: 100%; }
 .boq-main, .boq-sec, .boq-details, .boq-table, .boq-rows { min-width: 0; max-width: 100%; }
 .boq-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
