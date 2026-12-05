@@ -78,10 +78,10 @@ export function exportMspdi(project: Project, name: string): string {
     const tasks = items.map((item, i) => {
         const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
         const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
-        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (item.cstrOn ? 2 : 4) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<Notes>[gadwal:ms=${item.msKind}]</Notes>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
+        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (item.cstrOn ? 2 : 4) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
     }).join('');
-    const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary></Task>`;
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><Notes>[gadwal:lagCal=${project.lagCal || 'succ'}]</Notes><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
+    const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars>${calendarsXml}</Calendars><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
 }
 
 // ---------------- helpers for import ----------------
@@ -149,6 +149,7 @@ export function importMspdi(xmlText: string): Imported {
         });
     } else notes.push('مفيش تقويم في الملف، اتحسب الجمعة والسبت راحة.');
     const taskEls = kids(kids(root, 'Tasks')[0] || root, 'Task');
+    const extOf = (el: Element) => (Array.from(el.getElementsByTagName('ExtendedAttribute')) as Element[]).map((x) => (x.getElementsByTagName('Value')[0]?.textContent || '').trim()).join(' ');
     const toMin = (v: string) => { const [h, m] = v.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
     const wtOf = (el: Element | undefined) => { const w = el ? kids(el, 'WorkingTimes')[0] : undefined; if (!w) return [] as [number, number][]; return kids(w, 'WorkingTime').map((x) => [toMin(text(x, 'FromTime')), toMin(text(x, 'ToTime'))] as [number, number]).filter(([a, b]) => b > a); };
     const parseCalEl = (c: Element): Calendar => {
@@ -244,14 +245,15 @@ export function importMspdi(xmlText: string): Imported {
         const cdate = text(t, 'ConstraintDate').slice(0, 10);
         const cstrM = (ctype === 2 || ctype === 4) && cdate ? cdate : '';
         const myH = (calList.find((c) => c.id === myCal) || ({} as Calendar)).hoursPerDay || dayH;
-        const msNote = /\[gadwal:ms=([SF])\]/.exec(text(t, 'Notes') || '');
+        const msNote = /g=ms:([SF])/.exec(extOf(t));
         rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
     if (unsupportedLag.size) notes.push(`فيه فاصل زمني بصيغة مش مدعومة (كود ${Array.from(unsupportedLag).join('، ')}، زي النسبة المئوية)، اتحط صفر. راجع العلاقات المتأثرة.`);
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
-    const lagMark = /\[gadwal:lagCal=(pred|24h|succ)\]/.exec(text(root, 'Notes') || '');
+    const sumEl = taskEls.find((t) => text(t, 'UID') === '0');
+    const lagMark = /g=lagCal:(pred|24h|succ)/.exec(sumEl ? extOf(sumEl) : '');
     return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList, lagMark ? (lagMark[1] as 'pred' | '24h' | 'succ') : undefined);
 }
 

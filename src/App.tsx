@@ -735,6 +735,7 @@ export function App() {
     }, []);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
     const [orphanAsk, setOrphanAsk] = useState<{ kind: 'xlsx' | 'pdf'; ids: string[] } | null>(null);
+    const [dupAsk, setDupAsk] = useState<{ name: string; id: string; project: Project; clamped: boolean; notes: string } | null>(null);
     const [exportAfterLink, setExportAfterLink] = useState<'xlsx' | 'pdf' | null>(null);
     const [priceBusy, setPriceBusy] = useState(false);
     const [priceNote, setPriceNote] = useState('');
@@ -944,6 +945,7 @@ export function App() {
             if (event.key !== 'Escape') return;
             if (exportOpen && !exporting) { event.preventDefault(); setExportOpen(false); return; }
             if (importReview) { event.preventDefault(); setImportReview(null); return; }
+            if (dupAsk) { event.preventDefault(); setDupAsk(null); return; }
             if (rulesAsk) { event.preventDefault(); setRulesAsk(false); }
         };
         window.addEventListener('keydown', onEsc);
@@ -1999,14 +2001,36 @@ export function App() {
             const id = uid();
             keepNoteFor.current = id;
             setOpenId(null);
-            let finalName = r.name || file.name;
-            if (libRef.current.list.some((x) => x.name === finalName)) { const dd = new Date(); finalName = `${finalName} (مستورد ${String(dd.getDate()).padStart(2, '0')}/${String(dd.getMonth() + 1).padStart(2, '0')})`; }
-            commit({ current: id, list: libRef.current.list.concat([{ id, name: finalName, project: np }]) });
-            setImportNote(`اتفتح «${finalName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${r.notes.join(' ')}`);
+            const baseName = r.name || file.name;
+            // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
+            const dup = libRef.current.list.find((x) => x.name === baseName);
+            if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
+            commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
+            setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${r.notes.join(' ')}`);
             setInteropMsg('');
         } catch (error) {
             setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
         }
+    };
+    const dupNote = (d: { name: string; project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${d.name}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${d.notes}`;
+    const dupUpdate = () => {
+        const d = dupAsk; if (!d) return;
+        setDupAsk(null);
+        commit({ current: d.id, list: libRef.current.list.map((e) => (e.id === d.id ? { ...e, project: d.project } : e)) });
+        setImportNote(dupNote(d, 'اتحدّث'));
+        setInteropMsg('');
+    };
+    const dupCopy = () => {
+        const d = dupAsk; if (!d) return;
+        setDupAsk(null);
+        const taken = new Set(libRef.current.list.map((e) => e.name));
+        const dd = new Date(); const stamp = `مستورد ${String(dd.getDate()).padStart(2, '0')}/${String(dd.getMonth() + 1).padStart(2, '0')}`;
+        let nm = `${d.name} (${stamp})`; let n = 2;
+        while (taken.has(nm)) { nm = `${d.name} (${stamp} ${n})`; n += 1; }
+        const id = uid(); keepNoteFor.current = id; setOpenId(null);
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: d.project }]) });
+        setImportNote(dupNote(d, `اتفتح «${nm}» كمشروع جديد:`));
+        setInteropMsg('');
     };
     const downloadText = (text: string, filename: string, mime: string) => {
         const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -2787,6 +2811,18 @@ export function App() {
             <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
         </Callout>}
 
+        {dupAsk && createPortal(<div className="boq-modal-back" onClick={() => setDupAsk(null)}>
+            <div className="boq-modal" role="dialog" aria-label="مشروع بنفس الاسم" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>فيه مشروع بنفس الاسم</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDupAsk(null)}>×</button></div>
+                <p className="boq-p">عندك مشروع اسمه «{dupAsk.name}». تحب تحدّثه ببيانات الملف، ولا تفتح الملف كمشروع جديد وتسيب القديم زي ما هو؟</p>
+                <p className="boq-note">التحديث بيستبدل جدول «{dupAsk.name}» باللي في الملف ({dupAsk.project.items.length} نشاط). لو مش متأكد، افتحه كنسخة جديدة الأول.</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-primary" onClick={dupUpdate}>حدّث المشروع الموجود</button>
+                    <button type="button" className="boq-btn" onClick={dupCopy}>افتح كنسخة جديدة</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setDupAsk(null)}>إلغاء</button>
+                </div>
+            </div>
+        </div>, document.body)}
         {rulesAsk && createPortal(<div className="boq-modal-back" onClick={() => setRulesAsk(false)}>
             <div className="boq-modal" role="dialog" aria-label="تحديث الجدول بالقواعد الجديدة" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تحديث الجدول بالقواعد الجديدة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setRulesAsk(false)}>×</button></div>
