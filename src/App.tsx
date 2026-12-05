@@ -775,6 +775,8 @@ export function App() {
     }, [ready, libStored, stored, loaded]);
 
     const freshIds = useRef<Set<string>>(new Set());
+    // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
+    const fileImported = useRef<Set<string>>(new Set());
     const commit = (next: Lib, savedOpen = false) => {
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         libRef.current = next;
@@ -852,7 +854,7 @@ export function App() {
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
-            const isFresh = freshIds.current.has(current.id);
+            const isFresh = freshIds.current.has(current.id) && !fileImported.current.has(current.id);
             if (!isFresh && (fixed.added || fixed.removed)) {
                 // مشروع محفوظ بيتفتح: ما نغيّرش علاقاته من نفسنا، نعرض الاقتراح بس
                 const base = auditLinks(p);
@@ -2011,6 +2013,7 @@ export function App() {
             // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
             const dup = libRef.current.list.find((x) => x.name === baseName);
             if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
+            fileImported.current.add(id); freshIds.current.delete(id);
             commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
             setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${r.notes.join(' ')}`);
             setInteropMsg('');
@@ -2022,6 +2025,7 @@ export function App() {
     const dupUpdate = () => {
         const d = dupAsk; if (!d) return;
         setDupAsk(null);
+        fileImported.current.add(d.id); freshIds.current.delete(d.id);
         commit({ current: d.id, list: libRef.current.list.map((e) => (e.id === d.id ? { ...e, project: d.project } : e)) });
         setImportNote(dupNote(d.name, d, 'اتحدّث'));
         setToast(`اتحدّث «${d.name}» ببيانات الملف: ${d.project.items.length} نشاط.`);
@@ -2035,6 +2039,7 @@ export function App() {
         let nm = `${d.name} (${stamp})`; let n = 2;
         while (taken.has(nm)) { nm = `${d.name} (${stamp} ${n})`; n += 1; }
         const id = uid(); keepNoteFor.current = id; setOpenId(null);
+        fileImported.current.add(id); freshIds.current.delete(id);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: d.project }]) });
         setImportNote(dupNote(nm, d, 'اتفتح كمشروع جديد'));
         setToast(`اتفتح «${nm}» كمشروع جديد: ${d.project.items.length} نشاط.`);
