@@ -10,6 +10,8 @@ const OVERHEAD_PER_DAY = 0.0005;
 
 // فوق العدد ده بنستغنى عن محرك «الأسرع» الكامل (عشرات دورات CPM) ونقدّر بالقواعد
 const FAST_FULL_MAX = 150;
+// فوق العدد ده مفيش حساب تلقائي للبدايل خالص — المستخدم هو اللي بيقرر يدوس «احسب البدايل»
+const BIG_AUTO_MAX = 1000;
 function cheapFast(p: Project): FastestPlan {
     const r = boost(p, 2, 3, 2);
     const sch = compute(r.project);
@@ -144,7 +146,13 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
             .catch(() => setAi({ state: 'failed', model: '', alts: null }));
     };
     const [fastP, setFastP] = useState<{ key: Project; plan: FastestPlan } | null>(null);
+    // مشروع كبير: مفيش حساب تلقائي، وزرار «احسب البدايل» هو اللي بيشغّله
+    const bigAuto = ref.items.length > BIG_AUTO_MAX;
+    const [bigRun, setBigRun] = useState(false);
+    const projKey = `${ref.name || ''}|${ref.start}|${ref.items.length}`;
+    useEffect(() => { setBigRun(false); }, [projKey]);
     useEffect(() => {
+        if (bigAuto && !bigRun) { setFastP(null); return undefined; }
         if (baseSch.cycle || !ref.items.length) return undefined;
         const hit = fastestPlanCached(ref);
         if (hit) { setFastP({ key: ref, plan: hit }); return undefined; }
@@ -154,7 +162,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         let dead = false;
         void fastestPlanAsync(ref, 40, () => dead).then((plan) => { if (!dead && plan) setFastP({ key: ref, plan }); });
         return () => { dead = true; };
-    }, [ref, baseSch]);
+    }, [ref, baseSch, bigAuto, bigRun]);
     const fastReady = fastP && fastP.key === ref ? fastP.plan : null;
     const options = useMemo((): Option[] => {
         if (baseSch.cycle || !ref.items.length || !fastReady) return [];
@@ -181,6 +189,10 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         return heuristic();
     }, [ref, baseSch, baseCost, ai, critList, fastReady]);
 
+    if (bigAuto && !bigRun) return <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
+        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({ref.items.length} بند): مش بنحسب البدايل تلقائيًا عشان الصفحة تفضل سريعة.</p>
+        <button type="button" className="boq-btn" onClick={() => setBigRun(true)}>احسب البدايل (بطيء)</button>
+    </div>;
     if (!options.length) return <p className="boq-muted">{!baseSch.cycle && ref.items.length && !fastReady ? 'بنحسب البدايل…' : 'ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.'}</p>;
     const dl = ref.deadline ? new Date(ref.deadline + 'T00:00:00') : null;
     const baseEnd = dateFor(ref.start, Math.max(0, baseSch.total - 1), ref.weekend);

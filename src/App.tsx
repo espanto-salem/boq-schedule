@@ -1758,6 +1758,10 @@ export function App() {
 
     useEffect(() => { setImportNote(''); setAiCmp(null); }, [lib.current]);
 
+    // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)
+    const [ganttAll, setGanttAll] = React.useState(false);
+    useEffect(() => { setGanttAll(false); }, [lib.current]);
+
     const exportChecked = (kind: 'xml' | 'xer') => {
         if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
         const text = kind === 'xml' ? exportMspdi(project, current.name) : exportXer(project, current.name);
@@ -2837,12 +2841,17 @@ export function App() {
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {view === 'gantt' || winW < 700
-                ? <GanttLazy>{schedule.items.length > GANTT_MAX_ROWS ? <p className="boq-note" role="status">المشروع كبير ({schedule.items.length} بند): بنرسم أول {GANTT_MAX_ROWS} على الجانت. باقي البنود موجودة في جدول البنود وفي التصدير.</p> : null}<Gantt
+                ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
+                    ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
+                        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({schedule.items.length} بند): مش بنرسم الجانت تلقائيًا عشان الصفحة والتبويبات تفضل سريعة. البنود كلها موجودة في جدول البنود وفي التصدير.</p>
+                        <button type="button" className="boq-btn" onClick={() => setGanttAll(true)}>ارسم الكل (بطيء)</button>
+                    </div>
+                    : <GanttLazy><Gantt
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
                     onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
-                    schedule={schedule.items.length > GANTT_MAX_ROWS ? { ...schedule, items: schedule.items.slice(0, GANTT_MAX_ROWS) } : schedule}
+                    schedule={schedule}
                     project={project}
                     openId={openId}
                     zoom={zoom}
@@ -2852,7 +2861,7 @@ export function App() {
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                     onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: es, manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
-                /></GanttLazy>
+                /></GanttLazy>)
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}
             {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
