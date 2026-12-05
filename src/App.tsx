@@ -3622,8 +3622,8 @@ export function App() {
             <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.setTimeout(() => document.getElementById('boq-s-adv')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }}>مستشار التعافي: احسب أثر التأخير وشوف الحلول المقترحة</button></div>
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط</span><b>{progRecorded ? `${an.plannedNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
-                <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{an.actualNow.toFixed(1)}%</b></div>
-                <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{an.actualDur.toFixed(1)}%</b></div>
+                <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
+                <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{progRecorded ? `${an.actualDur.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <p className="boq-note" style={{ flexBasis: '100%' }}>الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة بس، فقارن «المخطط» بـ«الفعلي (موزون بالتكلفة)».</p>
                 <div className={`boq-stat ${an.plannedNow > 0 && an.actualNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{an.actualNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
             </div>
