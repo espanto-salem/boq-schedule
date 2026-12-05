@@ -32,8 +32,8 @@ import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
-import { ADMIN_UID } from './cloud';
-import { AdminPanel } from './AdminPanel';
+import { ADMIN_UID } from './cloudids';
+const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
@@ -3216,7 +3216,7 @@ export function App() {
                 <KbPanel />
             </Callout>}
             </section>
-            <AdminPanel user={cUser} />
+            <Suspense fallback={null}><AdminPanel user={cUser} /></Suspense>
         </>}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">

@@ -12,7 +12,7 @@ const config = {
 const app = initializeApp(config, 'boq');
 export const auth = getAuth(app);
 // حساب مالك الموقع: لوحة الإدارة وقراءة بيانات المتابعة مقصورة عليه
-export const ADMIN_UID = 'y8NvDCCuKpMjzz8KSE2wgtFYbT72';
+export { ADMIN_UID } from './cloudids';
 setPersistence(auth, browserSessionPersistence).catch(() => undefined);
 const db: Database = getDatabase(app);
 export const clientId = Math.random().toString(36).slice(2, 10);
