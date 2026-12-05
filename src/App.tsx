@@ -3006,7 +3006,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'schedule' && <section className="boq-sec" id="boq-prop">
+        {page === 'schedule' && project.items.length > 0 && <section className="boq-sec" id="boq-prop">
         <Group label="بدايل للجدول (الأسرع / المتوازن / الأمان)" heading>
             <Proposals
                 project={project}
@@ -3018,7 +3018,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'schedule' && <section className="boq-sec" id="boq-s2">
+        {page === 'schedule' && project.items.length > 0 && <section className="boq-sec" id="boq-s2">
         <Group label="ماذا لو؟ تأخير نشاط" heading>
             <Paragraph>اختار نشاط وقول هيتأخر كام يوم، وهنقولك التأخير ده هيتبلع في السماحية ولا هيأخّر نهاية المشروع.</Paragraph>
             <div className="boq-tools">
