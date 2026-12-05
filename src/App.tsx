@@ -3521,7 +3521,7 @@ export function App() {
                 </label>
                 <button type="button" className="boq-btn" onClick={() => update({ ...project, items: project.items.map((item) => {
                     const row = byId.get(item.id);
-                    return row ? { ...item, progress: Math.round(itemPlanned(row, an.statusIdx)) } : item;
+                    return row ? { ...item, progress: itemPlanned(row, an.statusIdx) } : item;
                 }) })}>اضبط الفعلي = المخطط</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: 0 })) })}>صفّر الإنجاز</button>
             </div>
@@ -3531,6 +3531,7 @@ export function App() {
                 <div className="boq-stat"><span>المخطط</span><b>{an.plannedNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{an.actualNow.toFixed(1)}%</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{an.actualDur.toFixed(1)}%</b></div>
+                <p className="boq-note" style={{ flexBasis: '100%' }}>الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة بس، فقارن «المخطط» بـ«الفعلي (موزون بالتكلفة)».</p>
                 <div className={`boq-stat ${an.plannedNow > 0 && an.actualNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{an.actualNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
             </div>
             <div className="boq-rows boq-scroll">
@@ -3540,7 +3541,7 @@ export function App() {
                     return <div className="boq-row is-track" key={item.id}>
                         <span className="boq-rn">{item.name}<small>{item.code}</small></span>
                         <span>{Math.round(itemPlanned(item, an.statusIdx))}%</span>
-                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={item.progress || 0} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
+                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={Math.round((item.progress || 0) * 10) / 10} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
                         <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
                     </div>;
                 })}
