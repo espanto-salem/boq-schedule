@@ -1647,6 +1647,27 @@ export function App() {
         return compute(project, { [project.whatIf.id]: target.es + project.whatIf.days });
     }, [project, baseline]);
     const schedule = simulated || baseline;
+    // بنود بدايتها اتقصّت عند بداية المشروع بسبب فارق سالب: البند مينفعش يبدأ قبل أول يوم،
+    // فالفارق بيتقصّ من غير ما يتغيّر في العلاقة — لازم يتقال للمستخدم صريح
+    const startClipped = useMemo(() => {
+        const out = new Set<string>();
+        const byId2 = new Map(schedule.items.map((it) => [it.id, it] as [string, typeof it]));
+        schedule.items.forEach((it) => {
+            if (it.es !== 0) return;
+            (it.preds || []).forEach((pred) => {
+                if ((pred.lag || 0) >= 0) return;
+                const other = byId2.get(pred.id);
+                if (!other) return;
+                const lag = pred.lag || 0;
+                const need = pred.type === 'SS' ? other.es + lag
+                    : pred.type === 'FF' ? other.ef + lag - it.dur
+                        : pred.type === 'SF' ? other.es + lag + 1 - it.dur
+                            : other.ef + lag;
+                if (need < 0) out.add(it.id);
+            });
+        });
+        return out;
+    }, [schedule]);
     // محور الجانت: للمشاريع المستوردة من بريمافيرا بنرسم على أيام تقويمية عشان الشريط يطابق التاريخ المكتوب
     const ganttView = useMemo(() => calView(project, schedule), [project, schedule]);
     const ganttSchedule = useMemo(() => (ganttView ? applyView(schedule, ganttView) : schedule), [schedule, ganttView]);
@@ -3296,7 +3317,7 @@ export function App() {
             </div>
 
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
-                <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
+                <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} startClipped={startClipped} />
             </Callout>}
             {winW < 768
                 ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} />
@@ -3448,6 +3469,7 @@ export function App() {
                 <button type="button" className={`boq-btn${relView === 'links' ? ' is-primary' : ''}`} aria-pressed={relView === 'links'} onClick={() => setRelViewRaw('links')}>عرض بالعلاقات</button>
             </div>
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
+            {startClipped.size ? <p className="boq-note" style={{ marginTop: 8 }}>{arBand(startClipped.size)} بند بدايته اتقصّت عند بداية المشروع بسبب فارق سالب — مفيش جدولة قبل أول يوم في المشروع.</p> : null}
             {relView === 'items' ? <>
                 <Caption>{arBand(project.items.length)} — اضغط «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-items">

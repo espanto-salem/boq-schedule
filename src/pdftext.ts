@@ -254,7 +254,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const allRows: GRow[] = [];
         groups2.forEach((group, gi) => {
             allRows.push({ kind: 'group', label: group.key, w: `${gi + 1}.`, color: pcol.get(`g:${group.key}`) || BLUE });
-            group.items.forEach((it) => allRows.push({ kind: 'item', it, lines: wrapName(`${wbs.get(it.id)} · ${it.code} · ${shortName(it.name, it.unit)}`, nameW - 2) }));
+            group.items.forEach((it) => allRows.push({ kind: 'item', it, lines: wrapName(`${wbs.get(it.id)} · ${it.code} · ${shortName(it.name, it.unit, false)}`, nameW - 2) }));
         });
         const rowHOf = (row: GRow) => (row.kind === 'group' ? 7.2 : rowH(row.lines));
         const pages2: GRow[][] = [];
@@ -301,8 +301,19 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             part.forEach((row, r) => { const yb = yAt[r] - 4.2 + rowHOf(row); pdf.line(MX, yb, gx1, yb); });
             pdf.line(MX, yTop - 4.2, gx1, yTop - 4.2);
             font(false, 7, MUTE); pdf.setDrawColor(LINE);
-            for (let d = 0; d <= total; d += step) { const x = xOf(d); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, d === 0 ? dOf(0) : dm(d), x, TOP + 7, 'center'); }
-            if (total % step !== 0) { const x = xOf(total); pdf.line(x, TOP + 8, x, yEnd + 1); T(pdf, dOf(total - 1), x, TOP + 7, 'center'); }
+            const axisTicks: { x: number; text: string; align: 'left' | 'center' | 'right' }[] = [];
+            for (let d = 0; d <= total; d += step) { const x = xOf(d); pdf.line(x, TOP + 8, x, yEnd + 1); axisTicks.push({ x, text: d === 0 ? dOf(0) : dm(d), align: d === 0 ? 'left' : 'center' }); }
+            if (total % step !== 0) { const x = xOf(total); pdf.line(x, TOP + 8, x, yEnd + 1); axisTicks.push({ x, text: dOf(total - 1), align: 'right' }); }
+            // عناوين المحور: أول عنوان من حد الرسم (مش متوسّط عليه)، آخر عنوان لجوه، وأي عنوان هيركب اللي بعده بيتشال
+            const tickW = axisTicks.map((t) => pdf.getTextWidth(mirror(t.text)));
+            const tickL = axisTicks.map((t, i) => (t.align === 'left' ? t.x : t.align === 'right' ? t.x - tickW[i] : t.x - tickW[i] / 2));
+            const keepTick = axisTicks.map(() => true);
+            let nextLeft = Infinity;
+            for (let i = axisTicks.length - 1; i >= 0; i -= 1) {
+                if (tickL[i] + tickW[i] > nextLeft - 1) { keepTick[i] = false; continue; }
+                nextLeft = tickL[i];
+            }
+            axisTicks.forEach((t, i) => { if (keepTick[i]) T(pdf, t.text, t.x, TOP + 7, t.align); });
             part.forEach((row, r) => {
                 const y0 = yAt[r];
                 if (row.kind === 'group') {

@@ -21,6 +21,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
     const [addSucc, setAddSucc] = useState('');
     const [note, setNote] = useState('');
     const [negOk, setNegOk] = useState(false);
+    const [lagNote, setLagNote] = useState('');
     const byId = new Map(draft.map((x) => [x.id, x] as [string, Item]));
     const me = byId.get(itemId);
     const preds = me ? me.preds.filter((p) => byId.has(p.id)) : [];
@@ -67,7 +68,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>
                 <select className="boq-input" style={{ width: 'auto' }} value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-30} max={30} value={p.lag} onChange={(e) => patchPred(p.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-365} max={365} value={p.lag} onChange={(e) => { const raw = Math.round(Number(e.target.value) || 0); const cl = Math.max(-365, Math.min(365, raw)); setLagNote(cl !== raw ? `أقصى فارق ±365 يوم عمل — القيمة ${raw} اتقصّت لـ ${cl}.` : ''); patchPred(p.id, { lag: cl }); }} aria-label="فارق الأيام" />
                 <button type="button" className="boq-btn is-quiet" onClick={() => dropPred(p.id)}>امسح</button>
             </div>)}
             <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
@@ -85,7 +86,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
                 return <div key={s.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                     <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(s)}</span>
                     <select className="boq-input" style={{ width: 'auto' }} value={link ? link.type : 'FS'} onChange={(e) => patchSucc(s.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                    <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-30} max={30} value={link ? link.lag : 0} onChange={(e) => patchSucc(s.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                    <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-365} max={365} value={link ? link.lag : 0} onChange={(e) => { const raw = Math.round(Number(e.target.value) || 0); const cl = Math.max(-365, Math.min(365, raw)); setLagNote(cl !== raw ? `أقصى فارق ±365 يوم عمل — القيمة ${raw} اتقصّت لـ ${cl}.` : ''); patchSucc(s.id, { lag: cl }); }} aria-label="فارق الأيام" />
                     <button type="button" className="boq-btn is-quiet" onClick={() => dropSucc(s.id)}>امسح</button>
                 </div>;
             })}
@@ -98,6 +99,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             </div>
 
             {note ? <p className="boq-note" style={{ color: '#b42318' }}>{note}</p> : null}
+            {lagNote ? <p className="boq-note" role="alert" style={{ color: '#b42318' }}>{lagNote}</p> : null}
             {negLinks.length ? <div className="boq-warn" role="alert" style={{ marginBottom: 10 }}>
                 <b>قبل ما تحفظ: فيه {negLinks.length === 1 ? 'علاقة واحدة' : `${negLinks.length} علاقات`} بفارق سالب — يعني تداخل، مش تسريع.</b>
                 <ul style={{ margin: '6px 0 6px', paddingInlineStart: 18 }}>

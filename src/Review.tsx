@@ -36,7 +36,7 @@ interface RelRow { item: Item; pred: Pred; predItem?: Item }
 // اسم البند في كروت المراجعة مختصر عشان الكارت يفضل مقروء، والاسم الكامل في التلميح
 const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…');
 
-export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null }) {
+export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null; startClipped?: Set<string> }) {
     const { project } = props;
     const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'all'>('proposed');
     const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
@@ -223,6 +223,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 «{short(row.item.name)}» بعد «{short(row.predItem ? row.predItem.name : row.pred.id)}»
                                 <span className="boq-muted"> — {row.pred.type}{row.pred.lag > 0 ? `+${row.pred.lag}` : row.pred.lag < 0 ? row.pred.lag : ''}</span>
                                 {row.pred.lag < 0 ? <span className="boq-warn" style={{ fontSize: 12, marginInlineStart: 8 }}>فارق سالب {row.pred.lag} — تداخل</span> : null}
+                                {props.startClipped && props.startClipped.has(row.item.id) ? <span className="boq-warn" style={{ fontSize: 12, marginInlineStart: 8 }}>الفارق اتقصّ عند بداية المشروع — مفيش جدولة قبل بداية المشروع</span> : null}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
                                 <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'file']}</span>
@@ -239,8 +240,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <select className="boq-input" style={{ width: 'auto', padding: '2px 6px' }} value={row.pred.type} onChange={(e) => modify(row, e.target.value as LinkType, row.pred.lag)}>
                                     {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                                 </select>
-                                <input className="boq-input" style={{ width: 64, padding: '2px 6px' }} type="number" min={0} max={30} value={row.pred.lag}
-                                    onChange={(e) => modify(row, row.pred.type, Math.max(0, Math.min(30, Math.round(Number(e.target.value) || 0))))} />
+                                <input className="boq-input" style={{ width: 64, padding: '2px 6px' }} type="number" min={-365} max={365} value={row.pred.lag}
+                                    onChange={(e) => modify(row, row.pred.type, Math.max(-365, Math.min(365, Math.round(Number(e.target.value) || 0))))} />
                                 <span className="boq-muted" style={{ fontSize: 12 }}>نوع العلاقة وفارق الأيام (أي تعديل بيتعتمد ويتسجل)</span>
                             </div>
                         </div>
