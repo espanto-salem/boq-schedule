@@ -152,7 +152,30 @@ import TERMS from './data/terms-ar-en.json';
 // الأسبق في النص بيغلب: البند بيفتتح باسم النشاط («توريد وتركيب سيفون…») وبعدين بيفصّل الخامات
 // («…غطاء أستانلس»)، فالمادة اللي بتيجي في الآخر مش المفروض تسرق التصنيف. التعادل → الأطول.
 /** بنود إدارية/تجارية مش أنشطة تنفيذ: خطاب ترسية، أمر شراء، دفعة مقدمة، تاريخ بدء، مراجعة، تسليم مشروع */
-const ADMIN_RX = /\b(letter of acceptance|letter of award|purchase order|advance pay\w*|commencement|contract signature|internal audit|audit\b|handing over|hand over|project start|start project|finish construction|start construction)\b|خطاب ترسية|أمر شراء|امر شراء|دفعة مقدمة|دفعه مقدمه|تاريخ البدء|مراجعة داخلية|تسليم المشروع/;
+// قاعدة عامة: بنود إدارية/تعاقدية/تراخيص/تأمينات/اجتماعات/نقل ملكية — مش أنشطة تنفيذ، فبتفضل غير مصنفة.
+// بنطبّع كل كلمة بنفس normAr (همزات→ا، ة→ه، ى/ئ→ي، بدون تشكيل) عشان تطابق النص المطبّع.
+const ADMIN_AR = [
+    // تعاقد وإدارة
+    'خطاب ترسية', 'أمر شراء', 'دفعة مقدمة', 'دفعات مقدمة', 'تاريخ البدء', 'مراجعة داخلية', 'تسليم المشروع',
+    'ملحق عقد', 'عقد المقاولة', 'توقيع العقد', 'مستخلص', 'مستخلصات', 'فاتورة', 'مخالصة', 'محضر', 'محاضر',
+    'اجتماع', 'اجتماعات', 'تنسيق مع الاستشاري', 'زيارة الموقع', 'مراسلات', 'مكاتبات', 'مراسلة',
+    // تراخيص وجهات
+    'رخصة', 'ترخيص', 'تراخيص', 'تصريح', 'تصاريح', 'جهة إدارية', 'سجل تجاري', 'بطاقة ضريبية', 'ضرائب', 'ضريبة',
+    // تأمينات وضمانات
+    'تأمينات', 'تأمين اجتماعي', 'خطاب ضمان', 'ضمان ابتدائي', 'ضمان نهائي', 'كفالة', 'تأمين ابتدائي', 'تأمين نهائي',
+    'بوليصة تأمين', 'بوليصة',
+    // ملكية وأصول
+    'نقل ملكية', 'ملكية المعدات', 'إهلاك', 'جرد الأصول',
+    // مالية
+    'غرامة', 'غرامات', 'تعويضات', 'مطالبة', 'مطالبات', 'تسوية مالية', 'اعتماد مستخلص',
+];
+const ADMIN_EN = '\\b(letter of acceptance|letter of award|purchase order|advance pay\\w*|commencement|contract signature|internal audit|audit\\b|handing over|hand over|project start|start project|finish construction|start construction|social insurance|building permit|permit\\w*|licen[cs]e\\w*|coordination meeting|meeting\\w*|ownership transfer|tax\\w*|invoice\\w*|payment certificate|retention|performance bond|bank guarantee|claim\\w*|variation order)\\b';
+const ADMIN_RX = new RegExp(
+    ADMIN_EN + '|' + ADMIN_AR.map((w) => normAr(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+);
+
+/** بند إداري/تعاقدي/تراخيص/تأمينات/اجتماعات/نقل ملكية؟ (بيتفلتر قبل أي تصنيف) */
+export const isAdminName = (name: string) => ADMIN_RX.test(normAr((name || '').slice(0, 220)));
 
 export function activityCategory(name: string): string | null {
     const n = normAr((name || '').slice(0, 220));

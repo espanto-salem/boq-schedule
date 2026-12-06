@@ -1875,6 +1875,17 @@ export function App() {
         projectRef.current = next; update(next); setLkMsg('اتشالت العلاقات اللي بين البنود المحددة.');
     };
 
+    // تفضية كل روابط المشروع (للقياس أو لبداية نظيفة) — بترجع بـ«تراجع»
+    const clearAllLinks = () => {
+        const cur = projectRef.current;
+        const n = cur.items.reduce((acc, it) => acc + (it.preds || []).length, 0);
+        if (!n) { setLkMsg('المشروع مافيهوش روابط أصلاً.'); return; }
+        if (!window.confirm(`هتفصل ${n} رابط من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي. تكمّل؟`)) return;
+        const next = { ...cur, items: cur.items.map((it) => ({ ...it, preds: [] })) };
+        projectRef.current = next; update(next);
+        setLkMsg(`اتفصلت ${n} رابط من كل البنود. تقدر ترجع بـ«تراجع» في الشريط العلوي.`);
+    };
+
     const addFromLibrary = (normId: string) => {
         const norm = NORMS.find((entry) => entry.id === normId);
         if (!norm) return;
@@ -3174,6 +3185,7 @@ export function App() {
                     <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
                     <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
                     <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={clearAllLinks}>افصل كل روابط المشروع</button>
                 </>}
                 {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
             </div>
@@ -3729,6 +3741,11 @@ export function App() {
 
         {page === 'cost' && <section className="boq-sec" id="boq-s7">
         <Group label="التكلفة والتدفق النقدي" heading>
+            {project.items.length > 0 && (() => {
+                const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
+                const doc = project.items.filter(documented).length;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} />;
+            })()}
             <Paragraph>حط سعر الوحدة لكل بند بالجنيه. التكلفة بتتحسب = الكمية × السعر، وبتتوزع على أيام تنفيذ البند، فتقدر تشوف صرف كل شهر. الأسعار في المشروع النموذجي تجريبية للتجربة بس. ولو المقايسة اللي رفعتها فيها عمود سعر الوحدة، السعر بيتاخد منها تلقائيًا.</Paragraph>
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${arBand(missingRates)} من ${project.items.length} من غير سعر` : 'كل البنود مسعّرة'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتوسم «تقديري» وتقدر تعدّلها.' : 'عدّل أي سعر من الجدول تحت.'}</small></div>

@@ -1,7 +1,7 @@
 // نسبة فهم البنود: التعريف الوحيد المستخدم في الواجهة وفي القياسات
 // «مفهوم» = مطابقة حرفية في قاموس المصطلحات (activityCategory) أو مطابقة تقريبية بدرجة ≥ 0.62 (categoryFuzzy)
 // أو تصنيف علّمه المستخدم بنفسه. غير كده = «غير مصنّف».
-import { activityCategory } from './kbcats';
+import { activityCategory, isAdminName } from './kbcats';
 import { categoryFuzzy } from './kbfuzzy';
 import { labelKey, learnedSync } from './learn';
 
@@ -12,6 +12,7 @@ export type Hit = { cat: string; how: How };
 export function recognize(name: string): Hit | null {
     const user = learnedSync().get(labelKey(name));
     if (user) return { cat: user, how: 'user' };
+    if (isAdminName(name)) return null;   // إداري/تعاقدي: غير مصنف حتى لو التقريب لقى كلمة
     const lit = activityCategory(name);
     if (lit) return { cat: lit, how: 'kb' };
     const fz = categoryFuzzy(name);
