@@ -72,7 +72,7 @@ export function normName(s: string): string {
         .trim();
 }
 
-type Pred = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'high' | 'med'; ruleRef: string; reason: string };
+type Pred = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'high' | 'med' | 'low'; ruleRef: string; reason: string };
 
 /**
  * اقتراح علاقات من قاعدة الأنشطة: البند اللي اسمه موجود في القاعدة بياخد أقوى سابق ليه
@@ -108,7 +108,7 @@ export async function activitySuggest(project: Project): Promise<{ items: Projec
             const lag = Math.max(0, Math.min(30, Math.round(c[3])));
             adds.set(it.id, {
                 id: predId, type, lag, src: 'kb', status: 'suggested',
-                conf: c[4] >= 5 ? 'high' : 'med', ruleRef: 'SEQ2',
+                conf: c[4] >= 5 ? 'med' : 'low', ruleRef: 'SEQ2',
                 reason: `قاعدة الأنشطة: النمط ده اتكرر في ${c[4]} مشروع منفذ (${c[5]} مرة)`,
             });
             break;

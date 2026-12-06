@@ -96,7 +96,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
 
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const acceptShown = () => {
-        const targets = rows.filter((r) => isProposal(statusOf(r)));
+        // المقترحات منخفضة الثقة (قاعدة التسلسل/الأنشطة) بتتعرض كفكرة وبتتعمد واحدة واحدة بس
+        const targets = rows.filter((r) => isProposal(statusOf(r)) && r.pred.conf !== 'low');
         // اقتراحات مدقق النظام جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
         const aiList = audit?.missing || [];
         const total = targets.length + aiList.length;
@@ -131,6 +132,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : '');
     };
     const proposedTotal = proposed.length + (audit?.missing?.length || 0);
+    // «اعتماد الكل» بيعد اللي يستاهل اعتماد جماعي بس — المقترحات منخفضة الثقة بتتعرض كفكرة وتتعمد فردي
+    const acceptCount = proposed.filter((r) => r.pred.conf !== 'low').length + (audit?.missing?.length || 0);
 
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
@@ -172,7 +175,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
-                <button type="button" className="boq-btn is-primary" disabled={!proposedTotal} onClick={acceptShown}>اعتماد الكل ({proposedTotal})</button>
+                <button type="button" className="boq-btn is-primary" disabled={!acceptCount} onClick={acceptShown}>اعتماد الكل ({acceptCount})</button>
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
             {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق النظام: {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}

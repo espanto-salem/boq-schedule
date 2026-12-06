@@ -48,7 +48,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
     const typeOf = new Map<string, string>();
     const projCount = new Map<string, number>();
     for (const p of KB.pairs) if (p.projects >= KB_MIN) { typeOf.set(`${p.from}>${p.to}`, p.type); projCount.set(`${p.from}>${p.to}`, p.projects); }
-    const additions = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'med'; ruleRef: string; reason: string }>();
+    const additions = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string }>();
     for (const cur of seq) {
         const i = pos.get(cur.it.id)!;
         if (!i) continue;
@@ -74,7 +74,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
         const n = projCount.get(`${fromCat}>${cur.c}`) || KB_MIN;
         additions.set(cur.it.id, {
-            id: best.id, type, lag: 0, src: 'kb', status: 'suggested', conf: 'med', ruleRef: 'SEQ',
+            id: best.id, type, lag: 0, src: 'kb', status: 'suggested', conf: 'low', ruleRef: 'SEQ',
             reason: `قاعدة التسلسل: ${fromCat} ← ${cur.c} — النمط ده اتكرر في ${n} مشروع منفذ`,
         });
     }
@@ -92,9 +92,9 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
 export function sequenceWithKb(project: Project): Project {
     const kbp = kbProposals(project);
     const seq = autoSequence(project);
-    const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'med'; ruleRef: string; reason: string }>();
+    const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string }>();
     for (const it of kbp.items) {
-        const last = (it.preds || []).slice(-1)[0] as { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'med'; ruleRef: string; reason: string } | undefined;
+        const last = (it.preds || []).slice(-1)[0] as { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string } | undefined;
         if (last) kbBy.set(it.id, last);
     }
     if (!kbBy.size) return seq;
