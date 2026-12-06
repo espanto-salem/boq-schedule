@@ -3612,7 +3612,7 @@ export function App() {
                     <span data-label="المدة Dur">{item.dur}</span>
                     <span data-label="أبكر بداية ES">{fmtDate(itemStart(project, item))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
                     <span data-label="أبكر نهاية EF">{fmtDate(itemFinish(project, item))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
-                    <span data-label="أخر بداية LS">{fmtDate(itemLateStart(project, item))}<small className="boq-dayn"> (يوم {item.ls + 1})</small></span>
+                    <span data-label="أخر بداية LS">{fmtDate(itemLateStart(project, item))}<small className="boq-dayn">{item.ls >= 0 ? ` (يوم ${item.ls + 1})` : ''}</small></span>
                     <span data-label="أخر نهاية LF">{fmtDate(itemLateFinish(project, item))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{item.tf} يوم</span>
                     <span data-label="سماحية حرة FF">{item.ff} يوم</span>

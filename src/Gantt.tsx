@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
@@ -598,7 +598,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     );
     // عرض الشريط: على محور الأيام التقويمية بنستخدم طول البند بالأيام التقويمية (ef - es) عشان يطابق التواريخ المكتوبة
     const barDays = (it: { dur: number; es: number; ef: number }) => (view ? Math.max(1, it.ef - it.es) : it.dur);
-    const dstr = (workIndex: number) => (view && cal.length ? fmtDate(new Date(cal[Math.max(0, Math.min(workIndex, cal.length - 1))] + 'T00:00:00Z')) : fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend)));
+    const dstr = (workIndex: number) => (workIndex < 0 ? fmtDate(dateBefore(project, workIndex)) : view && cal.length ? fmtDate(new Date(cal[Math.max(0, Math.min(workIndex, cal.length - 1))] + 'T00:00:00Z')) : fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend)));
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);

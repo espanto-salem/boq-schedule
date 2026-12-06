@@ -507,9 +507,21 @@ export function itemFinish(project: Project, item: { es: number; ef: number; end
     if (item.endISO) return new Date(item.endISO + 'T00:00:00Z');
     return dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
 }
+/** تاريخ يوم شغل قبل بداية المشروع (مؤشر سالب) — للفلوت السالب */
+export function dateBefore(project: Project, workIndex: number): Date {
+    let d = dateFor(project.start, 0, project.weekend);
+    let n = -workIndex;
+    for (let g = 0; n > 0 && g < 20000; g += 1) {
+        d = new Date(d.getTime() - 86400000);
+        if (isWorkday(d, project.weekend)) n -= 1;
+    }
+    return d;
+}
+
 export function itemLateStart(project: Project, item: { ls: number; lateStartISO?: string }): Date {
     if (item.lateStartISO) return new Date(item.lateStartISO + 'T00:00:00Z');
-    return dateFor(project.start, Math.max(0, item.ls), project.weekend);
+    if (item.ls < 0) return dateBefore(project, item.ls);
+    return dateFor(project.start, item.ls, project.weekend);
 }
 export function itemLateFinish(project: Project, item: { ls: number; lf: number; lateEndISO?: string }): Date {
     if (item.lateEndISO) return new Date(item.lateEndISO + 'T00:00:00Z');

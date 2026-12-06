@@ -341,7 +341,8 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
                     remain_work_qty: Math.round(hrsOf(item) * (1 - pct / 100)), target_work_qty: hrsOf(item), target_drtn_hr_cnt: hrsOf(item),
                     target_equip_qty: 0, act_equip_qty: 0, remain_equip_qty: 0,
                     cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
-                    late_start_date: xerDate(dateFor(project.start, item.ls, project.weekend), '08:00'),
+                    // ع-3: لو الفلوت سالب، LS الحقيقي قبل بداية المشروع — بنستخدم lateStartISO المحسوب بدقة بدل ما يتقص عند البداية
+                    late_start_date: xerDate(item.lateStartISO ? new Date(item.lateStartISO + 'T00:00:00Z') : dateFor(project.start, item.ls, project.weekend), '08:00'),
                     late_end_date: xerDate(dateFor(project.start, Math.max(item.ls, item.lf - 1), project.weekend), '17:00'),
                     expect_end_date: '',
                     early_start_date: xerDate(startOf(item), '08:00'), early_end_date: xerDate(finishOf(item), '17:00'),

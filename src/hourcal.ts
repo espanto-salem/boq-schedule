@@ -198,7 +198,8 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             else if (s.type === 'SF') finish = Math.min(finish, ck.add(back(oLf, s.lagMin), d));
             else finish = Math.min(finish, back(oLs, s.lagMin));
         });
-        let lateS = d === 0 ? ck.prev(finish) : ck.sub(finish, d);
+        // ع-1: المهمة صفرية المدة LS = LF (نفس اليوم) زي بريمافيرا، مش اليوم اللي قبله
+        let lateS = d === 0 ? finish : ck.sub(finish, d);
         let lateF = finish;
         if (it.cstrOn && it.cstr) {
             const cT = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
