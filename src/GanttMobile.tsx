@@ -100,13 +100,21 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
         else if (d.getUTCFullYear() !== prev.getUTCFullYear()) ticks.push({ idx: i, label: `${d.getUTCFullYear()}` });
     }
 
-    // العناوين بتتبدّل بين صفّين، فكل شهر بياخد اسمه حتى لو الشهر نفسه أضيق من عرض الاسم
+    // العناوين: اسم الشهر بس (السنة في سطر المدى فوق)، وبتتوزع على صفّين بمسافة محسوبة
+    // من عرض الاسم نفسه — فمفيش اسمين متلاصقين مهما ضاق العرض
     const shownTicks: { idx: number; label: string; row: number }[] = [];
-    const lastX = [-999, -999];
-    ticks.forEach((t, i) => {
-        const x = t.idx * dayW; const row = i % 2;
-        if (x - lastX[row] >= 32) { lastX[row] = x; shownTicks.push({ ...t, row }); }
+    const lastRight = [-999, -999];
+    const estW = (txt: string) => txt.length * 5.9 + 6;
+    ticks.forEach((t) => {
+        const x = t.idx * dayW;
+        const label = t.idx === 0 ? t.label : MONTH_SHORT[new Date(`${cal[t.idx]}T00:00:00Z`).getUTCMonth()];
+        const w = estW(label);
+        const row = lastRight[0] <= lastRight[1] ? 0 : 1;
+        if (x - lastRight[row] < 2) return;
+        lastRight[row] = x + w;
+        shownTicks.push({ idx: t.idx, label, row });
     });
+    const rangeTxt = cal.length ? `من ${fmtDate(new Date(`${cal[0]}T00:00:00Z`))} لـ ${fmtDate(new Date(`${cal[cal.length - 1]}T00:00:00Z`))}` : '';
     const monthLines = ticks.filter((t, i) => i > 0).map((t) => t.idx);
     const sel = selId ? byId.get(selId) || null : null;
     const dateOf = (i: number) => { if (view && cal.length) return fmtDate(new Date(cal[Math.max(0, Math.min(i, cal.length - 1))] + 'T00:00:00Z')); const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
@@ -120,7 +128,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
             </div>
-            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">اضغط أي بند تشوف تواريخه</span></div>
+            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">
