@@ -491,6 +491,8 @@ export function applyCuring(project: Project, force: boolean): Project {
     const cur = (key: string) => (CURING_RULES.find((r) => r.key === key)?.days ?? DEFAULT_CURING_DAYS);
     // قيم المعالجة حسب العنصر (مراجعة مهندس التخطيط): الأعمدة بعد القواعد 3 أيام، البلاطات بعد الأعمدة 7، الكابولي 21
     const lagFor = (name: string, element: string | null): number => /كابولي|بلكونة|برندة/.test(name) ? cur('cantilever') : element === 'slab' ? Math.max(base, cur('slab')) : element === 'cols' ? Math.min(base, cur('cols')) : base;
+    // مرجع القاعدة الخاص بالمعالجة حسب العنصر، عشان كارت المراجعة يعرض مصدر الاقتراح الصح
+    const curRef = (name: string, element: string | null): string => /كابولي|بلكونة|برندة/.test(name) ? 'CUR-04' : element === 'slab' ? 'CUR-03' : element === 'cols' ? 'CUR-02' : 'CUR-01';
     const order = ['found', 'cols', 'slab'];
     const pours = project.items.map((it) => ({ it, el: kindOf(it.name) === 'concrete' ? elementOf(it.name) : null }));
     // نسخة عميقة للعلاقات: تعديل لاج المعالجة لازم ما يلمسش العلاقات الأصلية بتاعة المشروع
@@ -506,7 +508,7 @@ export function applyCuring(project: Project, force: boolean): Project {
             if (ex) {
                 if (ex.type === 'FS' && (force || ex.lag < cur)) ex.lag = cur;
             } else if (cur > 0 && !reaches(items, B.id, a.it.id)) {
-                B.preds.push({ id: a.it.id, type: 'FS', lag: cur, src: 'rules', reason: 'فترة معالجة الخرسانة بين صبّتين متتاليتين قبل فك الشدة أو الحمل', ruleRef: 'CUR', conf: 'high', status: 'proposed' } as Pred);
+                B.preds.push({ id: a.it.id, type: 'FS', lag: cur, src: 'rules', reason: 'فترة معالجة الخرسانة بين صبّتين متتاليتين قبل فك الشدة أو الحمل', ruleRef: curRef(b.it.name, b.el), conf: 'high', status: 'proposed' } as Pred);
             }
         });
     });

@@ -1,12 +1,31 @@
 import { useMemo, useState } from 'react';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
+import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
 const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', ai: 'تلقائي', user: 'المهندس' };
 const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
 const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
+
+// مصدر الاقتراح في سطر صغير جنب العلاقة نفسها: القاعدة اللي جاية منها ووزن مصدرها.
+// الاقتراحات المبنية على إحصاء المشاريع المنفذة بتظهر بعدد المشاريع والأنشطة بدل رقم القاعدة.
+const STATUS_AR: Record<string, string> = { verified: 'موثقة', 'expert-reviewed': 'راجعها خبير', general: 'معرفة عامة', unverified: 'غير موثقة' };
+// مراجع قديمة قصيرة (STAGE) مش معرفات قواعد كاملة — عائلة قواعد المراحل كلها من مصدر واحد فالنسبة آمنة.
+function legacySrc(ref: string) {
+    if (ref === 'STAGE' && STAGE_RULES.length) return STAGE_RULES[0].src;
+    return null;
+}
+function sourceLine(ref?: string): string {
+    if (!ref) return '';
+    const r = ruleById(ref);
+    const src = r ? r.src : legacySrc(ref);
+    if (!src) return '';
+    if (r && /^CORP-/.test(r.id)) return `من ${CORPUS_TOTALS.projects} مشروع منفذ · ${CORPUS_TOTALS.activities.toLocaleString('en-US')} نشاط`;
+    const t = src.ref.length > 70 ? src.ref.slice(0, 70).replace(/\s+\S*$/, '') + '…' : src.ref;
+    return `${t} — ${STATUS_AR[src.status] || src.status}`;
+}
 
 interface RelRow { item: Item; pred: Pred; predItem?: Item }
 
@@ -152,6 +171,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : 'مقترحة'}</span>
                             </div>
                             {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
+                            {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}
                             {flagFor(row).map((f, i) => <div key={i} className="boq-warn" style={{ fontSize: 13, marginBottom: 6 }}>ملاحظة المدقق: {f.why}</div>)}
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 {st !== 'accepted' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
