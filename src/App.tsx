@@ -2930,7 +2930,7 @@ export function App() {
             </div>
             <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
-                <label>المشروع الحالي</label>
+                <span className="boq-caption">المشروع الحالي</span>
                 <select value={current.id} onChange={(event) => switchTo(event.target.value)} aria-label="اختار المشروع">
                     {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
