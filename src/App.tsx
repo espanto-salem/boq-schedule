@@ -2697,24 +2697,8 @@ export function App() {
         setRulesAsk(false);
     };
 
-    // W-5: مشروع محفوظ بمحرك قديم — يتحدّث تلقائيًا مرة واحدة عند الفتح لو مفيش مدد معدّلة بإيد المستخدم
-    const autoRulesRef = useRef('');
-    useEffect(() => {
-        const p = projectRef.current;
-        if (!p || !p.items.length) return;
-        if (autoRulesRef.current === current.id) return;
-        autoRulesRef.current = current.id;
-        if ((p.rulesV ?? 0) >= RULES_VERSION) return;
-        if (p.items.length > BIG_DEFER) return;
-        if (p.items.some((it) => (it.manual || 0) > 0)) return; // فيه شغل يدوي — نسيب القرار للمستخدم
-        try {
-            localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current }));
-            pushVersion(current.id, p, { force: true });
-        } catch (e) { void e; }
-        update({ ...rulesEstimate(p), rulesV: RULES_VERSION });
-        setToast('المشروع ده اتحفظ بمحرك أقدم — الأرقام اتحدثت للمحرك الحالي، والنسخة القديمة محفوظة في سجل النسخ.');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [current.id]);
+    // مشروع محفوظ بمحرك أقدم: ما يتحركش لوحده أبدًا (حتى لو سحابي أو من جهاز تاني). التحديث بقرار المستخدم من التنبيه
+    // اللي فوق، ومعاه نسخة احتياطية ونسخة في سجل النسخ، والتنبيه بيقول رقم إصدار المحرك القديم والحالي.
 
     const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
@@ -3186,7 +3170,7 @@ export function App() {
             الجدول طالع <b>{durText(project, schedule)}</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
         </Callout>}
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning" more>
-            المشروع ده اتعمل قبل آخر تحديث لقواعد الترتيب الهندسي (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
+            المشروع ده محفوظ بإصدار محرك {project.rulesV ?? 0} والحالي {RULES_VERSION}، وأرقامه (المدة والنهاية) متثبتة زي ما اتحفظت ومش هتتغير لوحدها. المحرك الجديد فيه قواعد ترتيب هندسي محدّثة (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setRulesAsk(true)}>حدّث الجدول بالقواعد الجديدة</button>{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setStaleDismissed(true)}>بعدين</button>
         </Callout>}
