@@ -1339,7 +1339,8 @@ export function App() {
         let next: Project = np;
         let conflicts = 0;
         if (localDirty && localJson !== JSON.stringify(np)) {
-            const m = mergeProjects(local, np);
+            const baseP = lastSent.current[cid] ? (() => { try { return JSON.parse(lastSent.current[cid]) as Project; } catch (e) { void e; return null; } })() : null;
+            const m = mergeProjects(local, np, baseP);
             next = m.project; conflicts = m.conflicts;
         }
         try { if (localJson !== JSON.stringify(next)) pushVersion(entryId, local, { force: true }); } catch (e) { void e; }
@@ -1388,7 +1389,8 @@ export function App() {
                     // حد تاني كتب بعد النسخة اللي شفناها: ممنوع نرفع فوق شغله — بندمج نسختنا مع نسخته
                     const theirs = normalize(JSON.parse(res.remote.data) as Project);
                     if (!theirs) { setSyncState('conflict'); setSyncNote('فيه نسخة على السحابة مش قادر أدمجها — شغلك محفوظ على جهازك.'); return; }
-                    const merged = mergeProjects(projectRef.current, theirs);
+                    const baseP = lastSent.current[cid] ? (() => { try { return JSON.parse(lastSent.current[cid]) as Project; } catch (e) { void e; return null; } })() : null;
+                    const merged = mergeProjects(projectRef.current, theirs, baseP);
                     const latest = libRef.current;
                     const list = latest.list.map((x) => (x.id === current.id ? { ...x, project: merged.project } : x));
                     // التعارض مش بيتحل بصمت: النسخة التانية بتتحفظ كمشروع منفصل باسم واضح

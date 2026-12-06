@@ -42,5 +42,17 @@ check('items مصفوفة', Array.isArray(r6.project.items));
 check('delays مصفوفة', Array.isArray(r6.project.delays));
 check('log مصفوفة', Array.isArray(r6.project.log));
 
+// دمج ثلاثي: جهازين عدّلوا بندين مختلفين من نفس النسخة المتزامنة، ولا تعديل يضيع ولا تعارض
+{
+  const baseP = base([item('a', 1), item('b', 1)]);
+  const mineP = base([item('a', 5), item('b', 1)]);   // أنا عدّلت a
+  const theirP = base([item('a', 1), item('b', 9)]);  // هم عدّلوا b
+  const r = mergeProjects(mineP, theirP, baseP);
+  const da = r.project.items.find((i) => i.id === 'a').qty, db = r.project.items.find((i) => i.id === 'b').qty;
+  check('دمج ثلاثي: تعديل a بتاعي وتعديل b بتاعهم الاتنين موجودين، من غير تعارض', da === 5 && db === 9 && r.conflicts === 0, JSON.stringify({ da, db, c: r.conflicts }));
+  const r2 = mergeProjects(base([item('a', 5)]), base([item('a', 7)]), base([item('a', 1)]));
+  check('دمج ثلاثي: نفس البند اتعدّل عند الاتنين = تعارض والمحلي يكسب', r2.conflicts === 1 && r2.project.items[0].qty === 5, JSON.stringify(r2.conflicts));
+}
+
 console.log(bad === 0 ? 'MERGE ok' : `MERGE bad=${bad}`);
 process.exit(bad === 0 ? 0 : 1);

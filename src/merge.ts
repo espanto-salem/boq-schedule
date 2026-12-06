@@ -24,17 +24,24 @@ function unionBy<T>(mine: T[] | undefined, theirs: T[] | undefined, key: (row: T
     return { list: a.concat(extra), added: extra.length };
 }
 
-export function mergeProjects(mine: Project, theirs: Project): MergeResult {
+export function mergeProjects(mine: Project, theirs: Project, base?: Project | null): MergeResult {
     const mineItems: Item[] = Array.isArray(mine.items) ? mine.items : [];
     const theirItems: Item[] = Array.isArray(theirs.items) ? theirs.items : [];
     const byId = new Map<string, Item>();
     mineItems.forEach((it) => byId.set(it.id, it));
+    // آخر نسخة كانت متزامنة مع السحابة: بند اتعدّل على الجهاز التاني بس (ومعدّلتوش أنا) ياخد تعديلهم بدل ما يرجع لقديم عندي
+    const baseById = new Map<string, Item>();
+    (base && Array.isArray(base.items) ? base.items : []).forEach((it) => baseById.set(it.id, it));
     let fromTheirs = 0;
     let conflicts = 0;
     theirItems.forEach((it) => {
         const local = byId.get(it.id);
         if (!local) { byId.set(it.id, it); fromTheirs += 1; return; }
-        if (!same(local, it)) conflicts += 1; // موجود في الاتنين ومختلف: المحلي بيكسب
+        if (same(local, it)) return;
+        const b = baseById.get(it.id);
+        if (b && same(local, b)) { byId.set(it.id, it); fromTheirs += 1; return; } // أنا ما لمستوش وهم عدّلوه: تعديلهم يكسب
+        if (b && same(it, b)) return; // هم ما لمسوهوش وأنا عدّلته: تعديلي
+        conflicts += 1; // اتعدّل عند الاتنين بشكل مختلف: المحلي بيكسب والنسخة التانية بتتحفظ
     });
     const items = Array.from(byId.values());
 
