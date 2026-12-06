@@ -58,7 +58,12 @@ export function suggestProd(item: Item): Sug | null {
 }
 export function suggestRate(item: Item): Sug | null {
     const b = priceBounds(item.name, item.unit);
-    return b ? { value: Math.round(Math.sqrt(b[0] * b[1])), basis: `منتصف المدى السوقي التقديري (${b[0]} إلى ${b[1]} ج.م/${item.unit}). تقدير مش سعر حي، راجعه مع موردك`, conf: 'منخفضة — تقدير سوقي عام من غير تاريخ سعر', range: `${b[0]} إلى ${b[1]} ج.م/${item.unit}` } : null;
+    if (!b) return null;
+    // مدى الوحدة العام (آخر قواعد priceBounds) مش اقتراح: لو مفيش كلمة دالة في اسم البند بنرجع null
+    // بدل ما ندي كل بنود «م3» نفس السعر مهما كان اسم البند.
+    const generic = priceBounds('', item.unit);
+    if (generic && generic[0] === b[0] && generic[1] === b[1]) return null;
+    return { value: Math.round(Math.sqrt(b[0] * b[1])), basis: `منتصف المدى السوقي التقديري (${b[0]} إلى ${b[1]} ج.م/${item.unit}). تقدير مش سعر حي، راجعه مع موردك`, conf: 'منخفضة — تقدير سوقي عام من غير تاريخ سعر', range: `${b[0]} إلى ${b[1]} ج.م/${item.unit}` };
 }
 export function suggestCrew(item: Item): Sug | null {
     if (!(item.qty > 0) || !(item.prod > 0)) return null;
