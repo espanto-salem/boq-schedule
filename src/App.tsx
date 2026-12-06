@@ -3476,7 +3476,7 @@ export function App() {
                 <button type="button" className={`boq-btn${relView === 'links' ? ' is-primary' : ''}`} aria-pressed={relView === 'links'} onClick={() => setRelViewRaw('links')}>عرض بالعلاقات</button>
             </div>
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
-            {startClipped.size ? <p className="boq-note" style={{ marginTop: 8 }}>{arBand(startClipped.size)} بند بدايته اتقصّت عند بداية المشروع بسبب فارق سالب — مفيش جدولة قبل أول يوم في المشروع.</p> : null}
+            {startClipped.size ? <p className="boq-note" style={{ marginTop: 8 }}>{startClipped.size === 1 ? 'بند واحد بدايته اتقصّت' : `${arBand(startClipped.size)} بدايتها اتقصّت`} عند بداية المشروع بسبب فارق سالب — مفيش جدولة قبل أول يوم في المشروع.</p> : null}
             {relView === 'items' ? <>
                 <Caption>{arBand(project.items.length)} — اضغط «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-items">
