@@ -1267,8 +1267,9 @@ export function App() {
     useEffect(() => {
         if (!cRefBusy) return;
         const t = setTimeout(() => {
-            if (!cRefSeen.current) { setCRefMsg({ text: 'معرفناش نقرا فهرس حسابك من السحابة. جرّب «حدّث الفهرس» تاني، ولو فضلت المشكلة قول لنا.', err: true }); return; }
-            setCRefMsg(cRows.length ? { text: `الفهرس اتقرا: عندك ${cRows.length} مشروع في حسابك.`, err: false } : { text: 'الفهرس اتقرا: حسابك لسه مفيهوش مشاريع في السحابة.', err: false });
+            if (!cRefSeen.current) setCRefMsg({ text: 'معرفناش نقرا فهرس حسابك من السحابة. جرّب «حدّث الفهرس» تاني، ولو فضلت المشكلة قول لنا.', err: true });
+            else setCRefMsg(cRows.length ? { text: `الفهرس اتقرا: عندك ${cRows.length} مشروع في حسابك.`, err: false } : { text: 'الفهرس اتقرا: حسابك لسه مفيهوش مشاريع في السحابة.', err: false });
+            setCRefBusy(false);
         }, 2500);
         return () => clearTimeout(t);
     }, [cRefBusy, cRows.length]);
@@ -2861,7 +2862,7 @@ export function App() {
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
-                                {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); setTimeout(() => { setCRefBusy(false); }, 1500); }}>{cRefBusy ? 'بيحدّث…' : cRefMsg?.err ? 'جرّب تاني' : 'حدّث الفهرس'}</button> : null}
+                                {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); }}>{cRefBusy ? 'بيحدّث…' : cRefMsg?.err ? 'جرّب تاني' : 'حدّث الفهرس'}</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
                         </div>
