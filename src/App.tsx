@@ -1931,7 +1931,11 @@ export function App() {
         const text = kind === 'xml' ? exportMspdi(project, current.name) : exportXer(project, current.name);
         const v = validateExport(kind, text, project);
         if (!v.ok) { setExportNote(`ملف التصدير ما اتنزّلش لأن الفحص لقى مشاكل: ${v.problems.join('، ')}. بلّغنا لو ده بيتكرر.`); return; }
-        downloadText(text, kind === 'xml' ? `${current.name}.xml` : `${current.name}.xer`, kind === 'xml' ? 'application/xml' : 'text/plain');
+        // اسم لاتيني بامتداد: الاسم العربي كان المتصفح بيرميه ويحفظ الملف باسم «download» من غير امتداد
+        const slug = String(current.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'project';
+        const nowD = new Date();
+        const dayStamp = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
+        downloadText(text, `gadwal-${slug}-${dayStamp}.${kind}`, kind === 'xml' ? 'application/xml' : 'text/plain');
         setExportNote(`اتنزّل الملف بعد فحصه: الحقول الإلزامية موجودة، وإعادة استيراد نفس الملف رجّعت ${arBand(v.items)} و${arRel(v.links)} زي المشروع. ملحوظة صريحة: فتح الملف جوه MS Project أو Primavera نفسهم مش متاح عندنا فمش مجرّب.`);
     };
 
