@@ -520,10 +520,37 @@ export function importXer(text: string): Imported {
  * ما عدا كلمة واحدة جذرها واحد (Structural Steel / Structure Steel) على اسم واحد.
  * أقسام مختلفة فعلاً (Civil Works / Concrete Works) ما بتتجمعش لأن الجذور مختلفة.
  */
+// اسم القسم بعد تنظيف بسيط: علامات الترقيم بتتشال والمسافات بتتوحد
+export const cleanSecName = (v: string): string => (v || '').replace(/[\u0640]/g, '').replace(/[_,;،|/\\]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// قاموس مرادفات محدود: بيمسك فروق الكتابة الشائعة بس — مش بيدمج أقسام مختلفة فعلاً
+const SEC_SYN: Record<string, string> = {
+    structure: 'structural', structural: 'structural', structual: 'structural', structral: 'structural', struct: 'structural',
+    finish: 'finishes', finishes: 'finishes', finishing: 'finishes', finishingworks: 'finishes',
+    electricals: 'electrical', plumbings: 'plumbing', sanitary: 'plumbing', meps: 'mep', hvac: 'hvac',
+    works: '', work: '', works_: '', general: '', 'عامة': '', 'عام': '', 'أعمال': '', 'اعمال': '',
+    various: '', misc: '', miscellaneous: '', 'متنوعة': '', 'متفرقة': '',
+};
+
+const lev = (a: string, b: string): number => {
+    if (a === b) return 0;
+    if (!a.length || !b.length) return Math.max(a.length, b.length);
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i += 1) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j += 1) {
+            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+    }
+    return prev[b.length];
+};
+
+const secTokens = (name: string): string[] => cleanSecName(name).toLowerCase().split(' ').map((t) => (SEC_SYN[t] !== undefined ? SEC_SYN[t] : t)).filter(Boolean);
+
 export function unifySections(names: string[]): Map<string, string> {
-    const clean = (v: string) => (v || '').replace(/[\u0640]/g, '').replace(/[_,;،|/\\]+/g, ' ').replace(/\s+/g, ' ').trim();
     const counts = new Map<string, number>();
-    names.forEach((n) => { const c = clean(n); if (c) counts.set(c, (counts.get(c) || 0) + 1); });
+    names.forEach((n) => { const c = cleanSecName(n); if (c) counts.set(c, (counts.get(c) || 0) + 1); });
     // الأشهر الأول عشان الاسم اللي بيتكرر أكتر يبقى هو المرجع
     const list = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([n]) => n);
     const sameRoot = (a: string, b: string) => {
@@ -534,28 +561,57 @@ export function unifySections(names: string[]): Map<string, string> {
         while (i < n && a[i] === b[i]) i += 1;
         return i >= 5;
     };
-    // كلمات زيادة عامة: «Finishes» و«Finishes Works» نفس القسم
-    const GENERIC = new Set(['works', 'work', 'أعمال', 'اعمال', 'general', 'عامة']);
-    const core = (tokens: string[]) => tokens.filter((x) => !GENERIC.has(x));
     const canon = new Map<string, string>();
-    const groups: { rep: string; tokens: string[] }[] = [];
+    const groups: { rep: string; toks: string[] }[] = [];
     list.forEach((name) => {
-        const tokens = name.toLowerCase().split(' ');
-        const ct = core(tokens);
+        const toks = secTokens(name);
         const hit = groups.find((g) => {
-            const gc = core(g.tokens);
-            if (gc.length === ct.length && ct.length > 0) {
-                // نفس عدد الكلمات الأساسية: مسموح كلمة واحدة مختلفة بجذر واحد
-                return ct.filter((x, i) => x !== gc[i]).length <= 1 && ct.every((x, i) => x === gc[i] || sameRoot(x, gc[i]));
-            }
-            // أو واحدة نفس كلمات التانية + كلمات عامة بس
-            return ct.length > 0 && gc.length > 0 && ct.join(' ') === gc.join(' ');
-        });
+            if (!toks.length || !g.toks.length) return false;
+            // كلمات زيادة عامة بس (Works / General / أعمال): نفس القسم
+            if (toks.join(' ') === g.toks.join(' ')) return true;
+            if (toks.length !== g.toks.length) return false;
+            // نفس عدد الكلمات: كلمة واحدة مختلفة بجذر واحد أو بمسافة تعديل 1
+            const diffAt = toks.map((x, i) => (x === g.toks[i] ? -1 : i)).filter((i) => i >= 0);
+            if (diffAt.length !== 1) return false;
+            const i = diffAt[0];
+            return sameRoot(toks[i], g.toks[i]) || lev(toks[i], g.toks[i]) <= 1;
+        }) || groups.find((g) => Math.min(toks.join(' ').length, g.toks.join(' ').length) >= 8 && lev(toks.join(' '), g.toks.join(' ')) <= 2);
         if (hit) { canon.set(name, hit.rep); return; }
-        groups.push({ rep: name, tokens });
+        groups.push({ rep: name, toks });
         canon.set(name, name);
     });
     return canon;
+}
+
+// خطة دمج أسماء الأقسام المتشابهة في مشروع موجود: مين هيدخل في مين وكام بند
+export function sectionMergePlan(items: { sec?: string }[]): { from: string; to: string; n: number }[] {
+    const canon = unifySections(items.map((i) => i.sec || ''));
+    const agg = new Map<string, { from: string; to: string; n: number }>();
+    items.forEach((i) => {
+        const raw = cleanSecName(i.sec || '');
+        if (!raw) return;
+        const to = canon.get(raw) || raw;
+        if (to === raw) return;
+        const key = `${raw}→${to}`;
+        const cur = agg.get(key) || { from: raw, to, n: 0 };
+        cur.n += 1;
+        agg.set(key, cur);
+    });
+    return [...agg.values()].sort((a, b) => b.n - a.n);
+}
+
+// بتنفّذ الخطة على مشروع قائم (بتتنادى بزرار، مش تلقائي)
+export function applySectionMerge(project: Project): { project: Project; merges: { from: string; to: string; n: number }[] } {
+    const merges = sectionMergePlan(project.items);
+    if (!merges.length) return { project, merges };
+    const canon = unifySections(project.items.map((i) => i.sec || ''));
+    const items = project.items.map((it) => {
+        const raw = cleanSecName(it.sec || '');
+        if (!raw) return it;
+        const to = canon.get(raw) || raw;
+        return to === raw ? it : { ...it, sec: to };
+    });
+    return { project: { ...project, items }, merges };
 }
 
 export function importProjectFile(filename: string, text: string): Imported {

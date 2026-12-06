@@ -40,7 +40,7 @@ import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as 
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloudids';
 const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
-import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
+import { applySectionMerge, exportMspdi, exportXer, importProjectFile, sectionMergePlan, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
@@ -1666,6 +1666,18 @@ export function App() {
         return Array.from(map.entries()).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
     })();
     const divMatch = (it: { sec?: string }) => !divF || (it.sec || '') === divF;
+    // أسماء أقسام متشابهة (Structure Steel / Structural Steel، Masonry / Masonry Works): بنقترح الدمج بزرار ظاهر
+    const secMerge = useMemo(() => sectionMergePlan(project.items), [project.items]);
+    const secMergeBar = secMerge.length ? <div className="boq-mergebar" role="status">
+        <span>فيه {arBand(secMerge.length)} اسم قسم متشابه بيتكرر: {secMerge.slice(0, 4).map((m) => `«${m.from}» ← «${m.to}»`).join(' · ')}{secMerge.length > 4 ? ` و${arBand(secMerge.length - 4)} كمان` : ''}. دمجهم بيوحّد الفلتر من غير ما يلمس العلاقات ولا الأسعار ولا المدد.</span>
+        <button type="button" className="boq-btn" onClick={() => {
+            const res = applySectionMerge(projectRef.current);
+            if (!res.merges.length) return;
+            projectRef.current = res.project;
+            update(res.project);
+            setImportNote(`اتوحّدت أسماء الأقسام: ${res.merges.map((m) => `«${m.from}» دخل في «${m.to}» (${arBand(m.n)} بند)`).join(' · ')}. مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
+        }}>وحّد الأقسام المتشابهة ({arBand(secMerge.reduce((sum, m) => sum + m.n, 0))} بند)</button>
+    </div> : null;
     const divPicker = divList.length > 1 ? <div className="boq-divbar" role="group" aria-label="أقسام المقايسة">
         <span>القسم:</span>
         <button type="button" className={divF ? '' : 'is-on'} aria-pressed={!divF} onClick={() => setDivF('')}>كل الأقسام ({schedule.items.length})</button>
@@ -3710,7 +3722,7 @@ export function App() {
                 {ITEM_COLS.map((col) => <label key={col.key} className="boq-colopt"><input type="checkbox" checked={itemCols.includes(col.key)} onChange={() => setCols(itemCols.includes(col.key) ? itemCols.filter((x) => x !== col.key) : itemCols.concat([col.key]))} /><span>{col.label}</span></label>)}
                 <button type="button" className="boq-linkbtn" onClick={() => setCols(DEFAULT_COLS)}>الأعمدة الأساسية بس</button>
             </div>}
-            {divPicker}
+            {divPicker}{secMergeBar}
             <div className={`boq-itable${nameW > 0 ? ' is-wide' : ''}`} role="table" aria-label="جدول البنود">
                 <div className="boq-irow is-head" role="row" style={{ gridTemplateColumns: gridCols }}>
                     <span className="boq-icell is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setItName(w)} /></span>
@@ -3770,7 +3782,7 @@ export function App() {
             <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.items.length} بند)</summary>
             <input className="boq-input" value={schedQ} onChange={(event) => setSchedQ(event.target.value)} placeholder="ابحث في الجدول بالاسم أو الكود…" aria-label="ابحث في الجدول التفصيلي" />
             {sortToggle}
-            {divPicker}
+            {divPicker}{secMergeBar}
             <div className="boq-dtwrap" style={{ ...(dtW > 0 ? { ['--dt-name' as string]: `${dtW}px`, ['--dt-minw' as string]: `${dtW + 330}px` } : {}) }}>
             <div className="boq-table">
                 <div className="boq-tr boq-th">
