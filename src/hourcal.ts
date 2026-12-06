@@ -165,7 +165,7 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             const pEs = es.get(p.id) || 0, pEf = ef.get(p.id) || 0;
             if (p.type === 'SS') start = Math.max(start, shift(pEs, p.lagMin));
             else if (p.type === 'FF') start = Math.max(start, ck.sub(shift(pEf, p.lagMin), d));
-            else if (p.type === 'SF') start = Math.max(start, ck.sub(shift(pEs, p.lagMin), d));
+            else if (p.type === 'SF') start = Math.max(start, ck.sub(shift(pEs, p.lagMin + Math.round(cal.hoursPerDay * 60)), d)); // +1 يوم عمل: آخر يوم للاحق = يوم بداية السابق (نفس محرك الأيام)
             else start = Math.max(start, shift(pEf, p.lagMin));
         });
         if (endCstrT) {
@@ -195,7 +195,7 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             const oLs = ls.has(s.id) ? (ls.get(s.id) as number) : total, oLf = lf.has(s.id) ? (lf.get(s.id) as number) : total;
             if (s.type === 'SS') finish = Math.min(finish, ck.add(back(oLs, s.lagMin), d));
             else if (s.type === 'FF') finish = Math.min(finish, back(oLf, s.lagMin));
-            else if (s.type === 'SF') finish = Math.min(finish, ck.add(back(oLf, s.lagMin), d));
+            else if (s.type === 'SF') finish = Math.min(finish, ck.add(back(oLf, s.lagMin + Math.round(calOfItem(byId.get(s.id) as Item).hoursPerDay * 60)), d));
             else finish = Math.min(finish, back(oLs, s.lagMin));
         });
         // صفرية المدة: البداية المتأخرة = آخر لحظة شغل قبل الحد الفاصل (نفس يوم النهاية المتأخرة)،
@@ -237,7 +237,7 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             let a: number, b: number;
             if (sx.type === 'SS') { a = h.es; b = back(o.es, sx.lagMin); }
             else if (sx.type === 'FF') { a = h.ef; b = back(o.ef, sx.lagMin); }
-            else if (sx.type === 'SF') { a = h.es; b = back(o.ef, sx.lagMin); }
+            else if (sx.type === 'SF') { a = h.es; b = back(o.ef, sx.lagMin + Math.round(o.cal.hoursPerDay * 60)); }
             else { a = h.ef; b = back(o.es, sx.lagMin); }
             free = Math.min(free, b >= a ? ck.between(a, b) : -ck.between(b, a));
         });
