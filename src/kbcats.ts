@@ -131,6 +131,23 @@ CATS.forEach(([k, pat], order) => {
     }
 });
 
+// قاموس مصطلحات البناء المصرية (عربي/إنجليزي) — بيوسّع كلمات كل فئة بنفس الحدود والتطبيع
+import TERMS from './data/terms-ar-en.json';
+{
+    const dict = TERMS as unknown as { terms: { cat: string; ar: string[]; en: string[] }[] };
+    dict.terms.forEach((t, ti) => {
+        [...t.ar, ...t.en].forEach((w, wi) => {
+            const isAr = AR_RX.test(w);
+            const nw = isAr ? normAr(w) : w.toLowerCase();
+            if (!nw) return;
+            const rx = isAr
+                ? new RegExp('(?:^|[^\u0621-\u064A])(?:ال)?' + esc(nw) + '(?:ات|ين|ون)?(?=$|[^\u0621-\u064A])')
+                : new RegExp('\\b' + esc(nw) + '\\b');
+            KWS.push({ cat: t.cat, rx, len: nw.length, order: 1000 + ti * 100 + wi });
+        });
+    });
+}
+
 /** فئة النشاط من نص البند — أطول كلمة مطابقة بتغلب، ولو مفيش مطابقة بترجع null (غير مصنف) */
 // الأسبق في النص بيغلب: البند بيفتتح باسم النشاط («توريد وتركيب سيفون…») وبعدين بيفصّل الخامات
 // («…غطاء أستانلس»)، فالمادة اللي بتيجي في الآخر مش المفروض تسرق التصنيف. التعادل → الأطول.

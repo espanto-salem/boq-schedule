@@ -1,6 +1,6 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { kbPass } from './kb/wire';
-import { enTerms, findCyclePath } from './boq';
+import { enTerms, findCyclePath, reachesPred } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
 
@@ -533,7 +533,9 @@ export function auditLinks(project: Project): LinkIssue[] {
     const indeg = new Map<string, number>();
     const succ = new Map<string, string[]>();
     items.forEach((it) => { indeg.set(it.id, 0); succ.set(it.id, []); });
-    items.forEach((it) => (it.preds || []).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
+    // المقترحات المعلّقة مش جزء من الجدول، فمينفعش تتحسب في كشف الحلقة وتخلّي الكارت يقول إن المشروع فيه حلقة
+    const real = (it: { preds?: { id: string; status?: string }[] }) => (it.preds || []).filter((p) => p.status !== 'suggested');
+    items.forEach((it) => real(it).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
     const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
     const done = new Set<string>();
     while (queue.length) {
@@ -546,6 +548,19 @@ export function auditLinks(project: Project): LinkIssue[] {
         const loop = findCyclePath(items, cycIds);
         const nameOf = (id: string) => { const it = items.find((x) => x.id === id); return it ? `«${clip(it.name)}»` : id; };
         issues.push({ kind: 'cycle', ids: loop, text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من تعديل العلاقات` });
+    }
+    // 1ب) مقترحات معلّقة هتعمل حلقة لو اعتُمدت — رسالة مستقلة، مش ادعاء إن المشروع فيه حلقة
+    if (!cycIds.length) {
+        const realItems = items.map((it) => ({ ...it, preds: real(it) as typeof it.preds }));
+        const risky: string[] = [];
+        items.forEach((it) => (it.preds || []).forEach((p) => {
+            if (p.status !== 'suggested') return;
+            if (p.id === it.id || !ids.has(p.id)) return;
+            if (reachesPred(realItems as typeof items, p.id, it.id)) risky.push(it.id);
+        }));
+        if (risky.length) {
+            issues.push({ kind: 'cycle', ids: risky, text: `${risky.length} مقترح من قاعدة التسلسل هيعمل حلقة لو اعتُمد، فمش هينفع يتعتمد قبل ما تشيل الرابط المقابل — الجدول المعتمد نفسه سليم ومفيهوش حلقة.` });
+        }
     }
     // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
     auditSequencing(items).filter((v) => v.kind === 'link').slice(0, 15).forEach((v) => {
