@@ -67,7 +67,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>
                 <select className="boq-input" style={{ width: 'auto' }} value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                <input className="boq-input boq-mini" type="number" min={-30} max={30} value={p.lag} onChange={(e) => patchPred(p.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-30} max={30} value={p.lag} onChange={(e) => patchPred(p.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
                 <button type="button" className="boq-btn is-quiet" onClick={() => dropPred(p.id)}>امسح</button>
             </div>)}
             <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
@@ -85,7 +85,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
                 return <div key={s.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                     <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(s)}</span>
                     <select className="boq-input" style={{ width: 'auto' }} value={link ? link.type : 'FS'} onChange={(e) => patchSucc(s.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                    <input className="boq-input boq-mini" type="number" min={-30} max={30} value={link ? link.lag : 0} onChange={(e) => patchSucc(s.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
+                    <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-30} max={30} value={link ? link.lag : 0} onChange={(e) => patchSucc(s.id, { lag: Math.max(-30, Math.min(30, Math.round(Number(e.target.value) || 0))) })} aria-label="فارق الأيام" />
                     <button type="button" className="boq-btn is-quiet" onClick={() => dropSucc(s.id)}>امسح</button>
                 </div>;
             })}
