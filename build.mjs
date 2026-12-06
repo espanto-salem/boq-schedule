@@ -5,7 +5,7 @@ import path from 'node:path';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
 await build({
-  entryPoints: ['src/main.tsx'], bundle: true, splitting: true, format: 'esm', outdir: 'dist', minify: true, platform: 'browser', target: 'es2020', chunkNames: 'chunks/[name]-[hash]',
+  entryPoints: ['src/main.tsx'], bundle: true, splitting: true, format: 'esm', outdir: 'dist', minify: true, platform: 'browser', target: 'es2020', charset: 'utf8', chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file', '.png': 'file', '.webp': 'file' }, assetNames: 'assets/[name]-[hash]', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', global: 'window', __BUILD__: JSON.stringify(BUILD) },
   logLevel: 'info',
 });
