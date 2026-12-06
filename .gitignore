@@ -8,3 +8,6 @@ kb_*.py
 _meta.mjs
 *.run.mjs
 en_tasks.json
+ml*.mjs
+gold.json
+ui*.mjs
