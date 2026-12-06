@@ -229,6 +229,7 @@ export function importMspdi(xmlText: string): Imported {
     // «القسم» من شجرة الـWBS في ملف MS Project: اسم الملخّص الأب (نفس الميزة اللي ترتيب المقترحات بيستخدمها)
     const outlineName = new Map<string, string>();
     taskEls.forEach((t) => { const on = text(t, 'OutlineNumber'); if (on) outlineName.set(on, text(t, 'Name') || ''); });
+    const msCanon = unifySections([...outlineName.values()]);
     taskEls.forEach((t) => {
         if (text(t, 'Summary') !== '1') return;
         const lp = kids(t, 'PredecessorLink').map((p) => ({ key: text(p, 'PredecessorUID'), type: MSP_TO_TYPE[Number(text(p, 'Type'))] || 'FS', lag: Math.round(lagOf(p) * 100) / 100 }));
@@ -259,7 +260,7 @@ export function importMspdi(xmlText: string): Imported {
         const taskCostM = Number(text(t, 'Cost')) || Number(text(t, 'FixedCost')) || 0;
         const onum = text(t, 'OutlineNumber');
         const parentOn = onum && onum.includes('.') ? onum.slice(0, onum.lastIndexOf('.')) : '';
-        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), sec: parentOn ? (outlineName.get(parentOn) || '') : '', cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cstrType: cstrTypeM || undefined, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
+        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), sec: parentOn ? (msCanon.get(outlineName.get(parentOn) || '') || '') : '', cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cstrType: cstrTypeM || undefined, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
@@ -492,6 +493,7 @@ export function importXer(text: string): Imported {
         const nm = (w.wbs_name || w.wbs_short_name || '').trim();
         if (w.wbs_id && nm) wbsName.set(w.wbs_id, nm);
     });
+    const wbsCanon = unifySections([...wbsName.values()]);
     taskT.rows.forEach((r) => {
         const mile = /Mile/i.test(r.task_type || '');
         if (/WBS/i.test(r.task_type || '')) return;
@@ -506,11 +508,54 @@ export function importXer(text: string): Imported {
         const cdate = String(r.cstr_date || '').slice(0, 10);
         // كل أنواع القيود (بداية ونهاية) بتتحفظ — قبل كده كان بيتجاهل MFO/MEOB/SNLT/FNLT تمامًا والقيد يضيع في التصدير
         const cstr = cdate && /^CS_/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, sec: wbsName.get(r.wbs_id) || '', msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, sec: wbsCanon.get(wbsName.get(r.wbs_id) || '') || '', msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
     return finishImport(name, minStart || iso(new Date()), weekend, holidays, rows, notes, calList, lagCal);
+}
+
+/**
+ * توحيد أسماء الأقسام: (1) تنظيف المسافات والفواصل، (2) تجميع الأسماء اللي كل كلماتها زي بعض
+ * ما عدا كلمة واحدة جذرها واحد (Structural Steel / Structure Steel) على اسم واحد.
+ * أقسام مختلفة فعلاً (Civil Works / Concrete Works) ما بتتجمعش لأن الجذور مختلفة.
+ */
+export function unifySections(names: string[]): Map<string, string> {
+    const clean = (v: string) => (v || '').replace(/[\u0640]/g, '').replace(/[_,;،|/\\]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const counts = new Map<string, number>();
+    names.forEach((n) => { const c = clean(n); if (c) counts.set(c, (counts.get(c) || 0) + 1); });
+    // الأشهر الأول عشان الاسم اللي بيتكرر أكتر يبقى هو المرجع
+    const list = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([n]) => n);
+    const sameRoot = (a: string, b: string) => {
+        if (a === b) return true;
+        if (a.length < 5 || b.length < 5) return false;
+        const n = Math.min(a.length, b.length);
+        let i = 0;
+        while (i < n && a[i] === b[i]) i += 1;
+        return i >= 5;
+    };
+    // كلمات زيادة عامة: «Finishes» و«Finishes Works» نفس القسم
+    const GENERIC = new Set(['works', 'work', 'أعمال', 'اعمال', 'general', 'عامة']);
+    const core = (tokens: string[]) => tokens.filter((x) => !GENERIC.has(x));
+    const canon = new Map<string, string>();
+    const groups: { rep: string; tokens: string[] }[] = [];
+    list.forEach((name) => {
+        const tokens = name.toLowerCase().split(' ');
+        const ct = core(tokens);
+        const hit = groups.find((g) => {
+            const gc = core(g.tokens);
+            if (gc.length === ct.length && ct.length > 0) {
+                // نفس عدد الكلمات الأساسية: مسموح كلمة واحدة مختلفة بجذر واحد
+                return ct.filter((x, i) => x !== gc[i]).length <= 1 && ct.every((x, i) => x === gc[i] || sameRoot(x, gc[i]));
+            }
+            // أو واحدة نفس كلمات التانية + كلمات عامة بس
+            return ct.length > 0 && gc.length > 0 && ct.join(' ') === gc.join(' ');
+        });
+        if (hit) { canon.set(name, hit.rep); return; }
+        groups.push({ rep: name, tokens });
+        canon.set(name, name);
+    });
+    return canon;
 }
 
 export function importProjectFile(filename: string, text: string): Imported {
