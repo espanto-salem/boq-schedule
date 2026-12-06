@@ -1258,7 +1258,8 @@ export function App() {
         revRef.current[cid] = r.updatedAt;
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((x) => (x.id === entryId ? { ...x, project: next, name: r.name } : x)) });
-        if (!localDirty || !conflicts) lastSent.current[cid] = JSON.stringify(next);
+        // بس لو النسخة اللي عندنا بقت نفس نسخة السحابة بالظبط. لو ضمّينا بنود محلية، لازم نرفعها
+        if (JSON.stringify(next) === JSON.stringify(np)) lastSent.current[cid] = JSON.stringify(next);
         setAckId(cid);
         setSyncNote(conflicts ? 'فيه تعارض — دمجت شغلك مع نسخة السحابة' : 'وصل تحديث جديد من السحابة ✓');
     };
