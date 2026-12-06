@@ -13,11 +13,13 @@ interface Props {
     todayIndex: number;
 }
 
-const ROW_H = 30;
-const NAME_W = 120;
-const ZOOMS = { week: 22, month: 7, year: 2.6 } as const;
+const ROW_H = 40;
+const NAME_W = 136;
+// «ملاءمة» هي الافتراضي: عرض اليوم بيتحسب من عرض الشاشة وعدد أيام المشروع، فكل الشهور بتبان من غير سكرول
+const ZOOMS = { fit: 0, week: 22, month: 7, year: 2.6 } as const;
 type ZoomKey = keyof typeof ZOOMS;
-const ZOOM_LABEL: Record<ZoomKey, string> = { week: 'أسبوع', month: 'شهر', year: 'سنة' };
+const ZOOM_LABEL: Record<ZoomKey, string> = { fit: 'ملاءمة', week: 'أسبوع', month: 'شهر', year: 'سنة' };
+const CRIT = '#d62836';
 
 function cut(name: string, n = 14): string {
     const t = `${name || ''}`.replace(/\s+/g, ' ').trim();
@@ -26,15 +28,19 @@ function cut(name: string, n = 14): string {
 }
 
 export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
-    const [zoom, setZoom] = useState<ZoomKey>('month');
+    const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
     const [boxH, setBoxH] = useState(420);
+    const [boxW, setBoxW] = useState(360);
+    const [nameW, setNameW] = useState(148);
     const [selId, setSelId] = useState<string | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
-    const dayW = ZOOMS[zoom];
     const items = schedule.items;
     const total = Math.max(1, schedule.total);
+    // في وضع الملاءمة: كل أيام المشروع بالظبط في عرض الشريط المتاح
+    const trackView = Math.max(120, boxW - nameW - 2);
+    const dayW = zoom === 'fit' ? Math.max(0.9, trackView / (total + 1)) : ZOOMS[zoom];
     const trackW = Math.ceil((total + 1) * dayW);
     const weekend = (project.weekend && project.weekend.length ? project.weekend : [5, 6]) as number[];
 
@@ -54,7 +60,12 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     useEffect(() => {
         const el = boxRef.current;
         if (!el) return undefined;
-        const read = () => setBoxH(el.clientHeight || 420);
+        const read = () => {
+            setBoxH(el.clientHeight || 420);
+            setBoxW(el.clientWidth || 360);
+            const nm = el.querySelector('.gm-name') as HTMLElement | null;
+            if (nm && nm.offsetWidth) setNameW(nm.offsetWidth);
+        };
         read();
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
         if (ro) ro.observe(el);
@@ -85,10 +96,18 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
         if (i === 0) { ticks.push({ idx: i, label: zoom === 'year' ? `${d.getUTCFullYear()}` : `${d.getUTCDate()}/${d.getUTCMonth() + 1}` }); continue; }
         const prev = new Date(`${cal[i - 1]}T00:00:00Z`);
         if (zoom === 'week') { if (i % 7 === 0) ticks.push({ idx: i, label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}` }); }
-        else if (zoom === 'month') { if (d.getUTCMonth() !== prev.getUTCMonth()) ticks.push({ idx: i, label: `${MONTH_SHORT[d.getUTCMonth()]}${d.getUTCMonth() === 0 ? ` ${d.getUTCFullYear()}` : ''}` }); }
+        else if (zoom === 'month' || zoom === 'fit') { if (d.getUTCMonth() !== prev.getUTCMonth()) ticks.push({ idx: i, label: `${MONTH_SHORT[d.getUTCMonth()]}${d.getUTCMonth() === 0 ? ` ${d.getUTCFullYear()}` : ''}` }); }
         else if (d.getUTCFullYear() !== prev.getUTCFullYear()) ticks.push({ idx: i, label: `${d.getUTCFullYear()}` });
     }
 
+    // العناوين بتتبدّل بين صفّين، فكل شهر بياخد اسمه حتى لو الشهر نفسه أضيق من عرض الاسم
+    const shownTicks: { idx: number; label: string; row: number }[] = [];
+    const lastX = [-999, -999];
+    ticks.forEach((t, i) => {
+        const x = t.idx * dayW; const row = i % 2;
+        if (x - lastX[row] >= 32) { lastX[row] = x; shownTicks.push({ ...t, row }); }
+    });
+    const monthLines = ticks.filter((t, i) => i > 0).map((t) => t.idx);
     const sel = selId ? byId.get(selId) || null : null;
     const dateOf = (i: number) => { if (view && cal.length) return fmtDate(new Date(cal[Math.max(0, Math.min(i, cal.length - 1))] + 'T00:00:00Z')); const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
     const endOf = (it: Computed) => dateOf(it.es + Math.max(1, it.dur) - 1);
@@ -101,11 +120,13 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
             </div>
+            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">اضغط أي بند تشوف تواريخه</span></div>
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">
                     <div className="gm-head-inner" style={{ width: trackW, transform: `translateX(${-scrollLeft}px)` }}>
-                        {ticks.map((t) => <span key={t.idx} className="gm-tick" style={{ left: t.idx * dayW }}>{t.label}</span>)}
+                        {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
+                        {shownTicks.map((t) => <span key={t.idx} className={`gm-tick is-r${t.row}`} style={{ left: t.idx * dayW }}>{t.label}</span>)}
                     </div>
                 </div>
             </div>
@@ -117,11 +138,12 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
                     <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}`} style={{ height: ROW_H }} onClick={() => setSelId(it.id)}>
-                        <div className="gm-name" dir="rtl" title={it.name}>{cut(it.name)}</div>
+                        <div className="gm-name" dir="rtl" title={it.name}><span className="gm-name-t">{it.name || 'بند بدون اسم'}</span></div>
                         <div className="gm-track" style={{ width: trackW }}>
+                            {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                             <div
                                 className={`gm-bar${it.critical ? ' is-crit' : ''}`}
-                                style={{ left: it.es * dayW, width: Math.max(4, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: colors.get(it.id) || '#2563eb' }}
+                                style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb') }}
                             />
                             {todayIndex >= 0 ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
                         </div>

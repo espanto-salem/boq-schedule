@@ -2631,7 +2631,7 @@ export function App() {
             <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
-                <p className="lp-sub">ارفع المقايسة، وجدول بيطلعلك الجدول الزمني بالمسار الحرج والتكلفة ومتابعة التنفيذ. بالعربي، وعلى الموبايل زي الكمبيوتر.</p>
+                <p className="lp-sub">ارفع المقايسة، وجدول بيطلعلك الجدول الزمني بالمسار الحرج والتكلفة ومتابعة التنفيذ. بالعربي، ومن الموبايل كمان: الجدول بيتقرأ ويتسكرول، والتقرير بيتصدّر.</p>
                 <div className="lp-cta"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button><button type="button" className="lp-ghost" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button></div>
                 <figure className="lp-shot lp-hero-shot"><div className="lp-frame"><i /><i /><i /></div><img src={lpGantt} alt="الجدول الزمني والمسار الحرج" decoding="async" /></figure>
             </section></>}
