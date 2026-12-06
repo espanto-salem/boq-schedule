@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
+import { wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
+import { KB_TOTALS } from './linkkb';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
-const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', ai: 'تلقائي', user: 'المهندس' };
+const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', kb: 'قاعدة التسلسل', ai: 'تلقائي', user: 'المهندس' };
 const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
 const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
 
@@ -19,6 +21,7 @@ function legacySrc(ref: string) {
 }
 function sourceLine(ref?: string): string {
     if (!ref) return '';
+    if (ref === 'SEQ') return `من قاعدة التسلسل: ${KB_TOTALS.pairs} نمط من ${KB_TOTALS.projects} مشروع منفذ · ${KB_TOTALS.activities.toLocaleString('en-US')} نشاط`;
     const r = ruleById(ref);
     const src = r ? r.src : legacySrc(ref);
     if (!src) return '';
@@ -38,6 +41,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
+    const [note, setNote] = useState('');
     const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);
     const rows = useMemo(() => {
         const out: RelRow[] = [];
@@ -55,7 +59,19 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const record = (entry: FeedbackEntry, items: Item[]) => {
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat([entry]) });
     };
+    // الروابط المقترحة من القاعدة مش داخلة حساب الجدول، فمينفعش تتحسب في كشف الحلقة قبل ما تتعتمد.
+    // الـset بيضم اللي هيتعتمد في نفس الضغطة عشان الاعتماد الجماعي ما يعملش حلقة هو كمان.
+    const activeItems = (extra?: Set<string>) => project.items.map((it) => ({
+        ...it,
+        preds: (it.preds || []).filter((p) => p.status !== 'suggested' || (!!extra && extra.has(`${it.id}|${p.id}|${p.type}`))),
+    }));
+    const cycleMsg = (fromName: string, toName: string) => `مش هينفع نعتمد «${short(toName)}» بعد «${short(fromName)}»: كده الجدول بيبقى فيه حلقة مقفولة (كل بند مستني التاني). العلاقة سايبها من غير اعتماد.`;
     const act = (row: RelRow, action: 'accept' | 'reject') => {
+        if (action === 'accept' && wouldCycle(activeItems(), row.pred.id, row.item.id)) {
+            setNote(cycleMsg(row.predItem ? row.predItem.name : row.pred.id, row.item.name));
+            return;
+        }
+        setNote('');
         const items = project.items.map((it) => {
             if (it.id !== row.item.id) return it;
             // الرفض بيشيل المقترح نفسه بس — مش رابط أصلي من الملف أو رابط معتمد
@@ -65,6 +81,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action }, items);
     };
     const modify = (row: RelRow, type: LinkType, lag: number) => {
+        if (wouldCycle(activeItems(), row.pred.id, row.item.id)) {
+            setNote(cycleMsg(row.predItem ? row.predItem.name : row.pred.id, row.item.name));
+            return;
+        }
+        setNote('');
         const items = project.items.map((it) => it.id !== row.item.id ? it : {
             ...it,
             preds: it.preds.map((p) => (p.id === row.pred.id ? { ...p, type, lag, status: 'accepted' as const } : p)),
@@ -80,12 +101,19 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         const total = targets.length + aiList.length;
         if (!total) return;
         if (!window.confirm(`اعتماد كل العلاقات المقترحة (${total}) مرة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
-        const keys = new Set(targets.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
+        const keys = new Set<string>();
+        const acceptedTargets: RelRow[] = [];
+        let skipped = 0;
+        for (const r of targets) {
+            const k = `${r.item.id}|${r.pred.id}|${r.pred.type}`;
+            if (wouldCycle(activeItems(keys), r.pred.id, r.item.id)) { skipped++; continue; }
+            keys.add(k); acceptedTargets.push(r);
+        }
         let items = project.items.map((it) => ({
             ...it,
             preds: it.preds.map((p) => (keys.has(`${it.id}|${p.id}|${p.type}`) ? { ...p, status: 'accepted' as const } : p)),
         }));
-        const entries: FeedbackEntry[] = targets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
+        const entries: FeedbackEntry[] = acceptedTargets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
         aiList.forEach((m) => {
             items = items.map((it) => it.id !== m.to ? it : {
                 ...it,
@@ -97,6 +125,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         });
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat(entries) });
         if (audit) setAudit({ ...audit, missing: [] });
+        setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : '');
     };
     const proposedTotal = proposed.length + (audit?.missing?.length || 0);
 
@@ -157,6 +186,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                     ))}
                 </div>
             )}
+            {note && <p className="boq-warn" style={{ fontSize: 13, margin: '4px 0 8px' }}>{note}</p>}
             {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : 'مفيش علاقات هنا.'}</p>}
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
                 {shown.map((row, i) => {
