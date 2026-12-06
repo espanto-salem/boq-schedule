@@ -1,5 +1,5 @@
 // بوابة تقرير التحقق قبل الاستيراد: الحالات المانعة والتحذيرات والرسائل.
-import { validateImport } from '../src/xlsx.ts';
+import { validateImport, extractItems, detectPlan, parseNum } from '../src/xlsx.ts';
 
 let bad = 0;
 const chk = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { console.log(`خلل: ${name} — الناتج ${JSON.stringify(got)} والمتوقع ${JSON.stringify(want)}`); bad += 1; } };
@@ -50,5 +50,37 @@ chk('مختلط — مانعين وتلات تحذيرات', [v.blocking, v.warn
 // 8) قائمة فاضية
 v = validateImport([]);
 chk('فاضي — مفيش كراش', [v.issues.length, typeof v.summary], [0, 'string']);
+
+
+// 9) قراية صفوف حقيقية من شيت: صف عناوين + 4 بنود لازم يطلعوا 4 (حماية من كسر تحويل الأرقام)
+{
+    const rows = [
+        ['مقايسة أعمال'],
+        ['البند', 'الوحدة', 'الكمية', 'السعر'],
+        ['حفر عام للأساسات', 'م3', '1200', '60'],
+        ['خرسانة عادية للقواعد', 'م3', '150', '900'],
+        ['خرسانة مسلحة للقواعد', 'م3', '420', '2800'],
+        ['بياض أسمنتي', 'م2', '5200', '95'],
+    ];
+    const plan = detectPlan(rows);
+    chk('قراية الشيت — اتحددت الخطة', !!plan && plan.cols.qty >= 0 && plan.cols.name >= 0, true);
+    const res = plan ? extractItems({ name: 'مقايسة', rows }, plan) : { count: 0 };
+    chk('قراية الشيت — عدد البنود', res.count, 4);
+}
+// 10) أرقام عربية (هندية) لازم تتقرا كأرقام، والأرقام الإنجليزية ما تتلمسش
+{
+    chk('رقم إنجليزي زي ما هو', parseNum('1200'), 1200);
+    chk('رقم عربي (هندي)', parseNum('١٢٠٠'), 1200);
+    chk('رقم بفاصلة عربية', parseNum('١٫٥'), 1.5);
+    chk('نص مش رقم', Number.isNaN(parseNum('م3')), true);
+}
+// 11) ملف كبير: 300 بند لازم يطلعوا 300
+{
+    const rows = [['البند', 'الوحدة', 'الكمية', 'السعر']];
+    for (let i = 1; i <= 300; i += 1) rows.push([`بند رقم ${i}`, 'م3', String(i * 10), '100']);
+    const plan = detectPlan(rows);
+    const res = plan ? extractItems({ name: 'كبير', rows }, plan) : { count: 0 };
+    chk('ملف 300 بند — العدد', res.count, 300);
+}
 
 console.log(`IMPORT-GATE defects: ${bad}`);

@@ -143,7 +143,7 @@ export async function readXlsxSheets(file: ArrayBuffer): Promise<SheetData[]> {
 // تحويل الأرقام العربية/الفارسية وفواصلها لأرقام عادية
 export function normDigits(text: string): string {
     return String(text || '')
-        .replace(/[0-9]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
         .replace(/٫/g, '.').replace(/[٬،]/g, ',');
 }
