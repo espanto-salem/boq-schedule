@@ -20,6 +20,9 @@ function ordered(project: Project) {
 }
 
 const TYPE_TO_MSP: Record<LinkType, number> = { FF: 0, FS: 1, SF: 2, SS: 3 };
+// خرائط أنواع القيود بين P6 وMS Project (MSP: 1=ALAP, 2=MSO, 3=MFO, 4=MSOA, 5=SNLT, 6=MEOA, 7=FNLT)
+const MSP_CSTR_TYPE: Record<number, string> = { 1: 'CS_ALAP', 2: 'CS_MSO', 3: 'CS_MFO', 4: 'CS_MSOA', 5: 'CS_SNLT', 6: 'CS_MEOA', 7: 'CS_FNLT' };
+const MSP_CSTR_CODE: Record<string, number> = { CS_ALAP: 1, CS_MSO: 2, CS_MFO: 3, CS_MSOA: 4, CS_MSOB: 4, CS_SNLT: 5, CS_MEOA: 6, CS_MEOB: 7, CS_FNLT: 7 };
 const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
 
 // ---------------- MSPDI export ----------------
@@ -78,14 +81,14 @@ export function exportMspdi(project: Project, name: string): string {
     const tasks = items.map((item, i) => {
         const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
         const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
-        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (item.cstrOn ? 2 : 4) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
+        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
     }).join('');
     const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars>${calendarsXml}</Calendars><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; msKind?: 'S' | 'F'; cost?: number }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -99,7 +102,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
-            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
+            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.cstr && row.cstrType ? { cstrType: row.cstrType } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
         };
     });
     const miles = rows.filter((row) => row.milestone).length;
@@ -245,11 +248,13 @@ export function importMspdi(xmlText: string): Imported {
         const myCal = text(t, 'CalendarUID') || calUid;
         const ctype = Number(text(t, 'ConstraintType')) || 0;
         const cdate = text(t, 'ConstraintDate').slice(0, 10);
-        const cstrM = (ctype === 2 || ctype === 4) && cdate ? cdate : '';
+        // كل أنواع القيود بتتحفظ بنوعها (كان بياخد MSO/MSOA بس ويرمي الباقي)
+        const cstrM = ctype > 0 && cdate ? cdate : '';
+        const cstrTypeM = cstrM ? (MSP_CSTR_TYPE[ctype] || '') : '';
         const myH = (calList.find((c) => c.id === myCal) || ({} as Calendar)).hoursPerDay || dayH;
         const msNote = /g=ms:([SF])/.exec(extOf(t));
         const taskCostM = Number(text(t, 'Cost')) || Number(text(t, 'FixedCost')) || 0;
-        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
+        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cstrType: cstrTypeM || undefined, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
@@ -343,7 +348,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
                     restart_date: '', reend_date: '',
                     target_start_date: xerDate(startOf(item), '08:00'), target_end_date: xerDate(finishOf(item), '17:00'),
                     rem_late_start_date: '', rem_late_end_date: '',
-                    cstr_type: item.cstr ? (item.cstrOn ? 'CS_MSO' : 'CS_MSOA') : '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
+                    cstr_type: item.cstr ? ((item.cstrType || '').toUpperCase() || (item.cstrOn ? 'CS_MSO' : 'CS_MSOA')) : '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
                     float_path: '', float_path_order: '', guid: '', tmpl_guid: '', cstr_date2: '', cstr_type2: '',
                     driving_path_flag: item.critical ? 'Y' : 'N', act_this_per_work_qty: 0, act_this_per_equip_qty: 0,
                     external_early_start_date: '', external_late_end_date: '',
@@ -485,10 +490,11 @@ export function importXer(text: string): Imported {
         if (start && (!minStart || start < minStart)) minStart = start;
         const calH = calList.find((c) => c.id === String(r.clndr_id || ''))?.hoursPerDay || dayH;
         // قيود التواريخ: «يبدأ في أو بعد» و«بداية إلزامية» بنحترمهم كأبكر بداية
-        const ctype = String(r.cstr_type || '').trim();
+        const ctype = String(r.cstr_type || '').trim().toUpperCase();
         const cdate = String(r.cstr_date || '').slice(0, 10);
-        const cstr = cdate && /MSO|MSOA|START|MSOB/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cost: taskCost.get(r.task_id) || 0, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        // كل أنواع القيود (بداية ونهاية) بتتحفظ — قبل كده كان بيتجاهل MFO/MEOB/SNLT/FNLT تمامًا والقيد يضيع في التصدير
+        const cstr = cdate && /^CS_/i.test(ctype) ? cdate : '';
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: cstr ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
