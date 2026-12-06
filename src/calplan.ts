@@ -265,7 +265,14 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
     if (!hasCal && !project.items.some((it) => it.cstrOn && it.cstr)) return schedule;
     const plan = computeCal(project);
     const cals = calendarIndex(project);
-    const def = cals.get('') as CalDef;
+    // محور العد: تقويم أكتر البنود بتستخدمه، مش تقويم المشروع الافتراضي —
+    // وإلا العداد يمشي على تقويم والتواريخ على تقويم تاني.
+    const tally = new Map<string, number>();
+    (project.items || []).forEach((it) => { const k = it.cal ? String(it.cal) : ''; if (cals.has(k)) tally.set(k, (tally.get(k) || 0) + 1); });
+    let axisId = '';
+    let axisN = 0;
+    tally.forEach((n, k) => { if (n > axisN) { axisN = n; axisId = k; } });
+    const def = (cals.get(axisId) || cals.get('')) as CalDef;
     const baseMs = Date.parse(plan.baseISO + 'T00:00:00Z');
     // مؤشرات es/ef/ls/lf والإجمالي بأيام شغل تقويم المشروع، فكل الشاشات والتصدير بتتكلم بنفس الوحدة
     const cum: number[] = [0];

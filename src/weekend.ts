@@ -21,10 +21,27 @@ export function applyWeekend(project: Project, next: number[]): { calendars: Cal
         const dow = c.hrs && c.hrs.dow ? c.hrs.dow : null;
         if (!dow) return { ...c, weekend: next.slice() } as Calendar;
         const bak: Dow = c.hrsBak || JSON.parse(JSON.stringify(dow));
+        // ساعات يوم الشغل العادي: أكتر نمط متكرر في أيام الشغل الأصلية.
+        // أيام الإجازة الأصلية (زي الجمعة لو التقويم كان بيجيزها) ساعاتها فاضية، فلما تخرج
+        // من الإجازة الجديدة لازم ترجع شغل بساعات عادية — وإلا الإعداد يقول إنها شغل والواقع يقول لأ.
+        let defSlots: [number, number][] = [];
+        {
+            const tally = new Map<string, number>();
+            for (let d = 1; d <= 7; d += 1) {
+                const slots = bak[String(d)];
+                if (slots && slots.length) { const key = JSON.stringify(slots); tally.set(key, (tally.get(key) || 0) + 1); }
+            }
+            let best = ''; let bestN = 0;
+            tally.forEach((n, key) => { if (n > bestN) { bestN = n; best = key; } });
+            if (best) defSlots = JSON.parse(best) as [number, number][];
+            if (!defSlots.length) defSlots = [[0, (c.hoursPerDay || 8) * 60]];
+        }
         const rebuilt: Dow = {};
         for (let d = 1; d <= 7; d += 1) {
             const k = String(d);
-            rebuilt[k] = next.indexOf(d - 1) !== -1 ? [] : (bak[k] || []);
+            const off = next.indexOf(d - 1) !== -1;
+            const orig = bak[k] || [];
+            rebuilt[k] = off ? [] : (orig.length ? orig : defSlots);
         }
         return { ...c, weekend: next.slice(), hrs: { ...c.hrs, dow: rebuilt }, hrsBak: bak } as Calendar;
     });
