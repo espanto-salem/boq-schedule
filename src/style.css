@@ -1034,6 +1034,8 @@ html[data-boq-theme="dark"] .boq-editor { background: var(--ds-bg1); }
 
 html[data-boq-theme="dark"] .boq-menu button.is-on { background: #c63f0a; color: #ffffff; }
 html[data-boq-theme="dark"] .boq-tabbar button.is-on { background: #c63f0a; color: #ffffff; }
+/* أيقونة التاب الفعّال كانت بلون الأكسنت البرتقالي على خلفية برتقالية (2.2:1) — أبيض على #c63f0a = 5.1:1 */
+html[data-boq-theme="dark"] .boq-tabbar button.is-on i { color: #ffffff; }
 
 html[data-boq-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html[data-boq-theme="dark"] select,
