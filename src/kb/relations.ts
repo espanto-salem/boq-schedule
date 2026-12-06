@@ -34,10 +34,10 @@ export const REL_HEURISTICS: KBMeta[] = [
     },
     {
         id: 'REL-H5', v: 1, name: 'الـ Lag بمبرر', type: 'hard', src: SRC_USER, status: 'active',
-        reason: 'الـ Lag لازم يفسَّر: مدة معالجة، فترة انتظار اعتماد، تنظيم فرق، أو قيد موقعي. Lag طويل بدون تفسير = خطأ.',
+        reason: 'الفارق لازم يفسَّر: مدة معالجة، فترة انتظار اعتماد، تنظيم أطقم، أو قيد موقعي. Lag طويل بدون تفسير = خطأ.',
     },
     {
-        id: 'REL-H6', v: 1, name: 'الـ Lead (Lag سالب) بمبرر', type: 'hard', src: SRC_AACE, status: 'active',
+        id: 'REL-H6', v: 1, name: 'الفارق السالب (Lead) بمبرر', type: 'hard', src: SRC_AACE, status: 'active',
         reason: 'الـ Negative Lag مسموح فقط لو فيه تداخل تنفيذي موثق (مثل بدء الشدات قبل نهاية التسليح في منطقة مجاورة).',
     },
     {

@@ -1,7 +1,7 @@
 // MS Project (MSPDI XML) and Primavera P6 (XER) import and export.
 import { effectiveHolidays } from './egHolidays';
 import { costOf, todayISO } from './analysis';
-import { TRADE_LABEL } from './boq';
+import { TRADE_LABEL, arRel } from './boq';
 import { applyCalDates, prevWorkdayISO } from './calplan';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type CalHours, type Calendar, type Item, type LinkType, type Project } from './boq';
 
@@ -480,7 +480,7 @@ export function importXer(text: string): Imported {
         list.push({ key: p.pred_task_id, type: (['FS', 'SS', 'FF', 'SF'] as string[]).includes(t) ? t : 'FS', lag: Math.round((Number(p.lag_hr_cnt) || 0) / lagH * 100) / 100, lagH: Number(p.lag_hr_cnt) || 0 });
         preds.set(p.task_id, list);
     });
-    if (lagMixed) notes.push(`تنبيه: ${lagMixed} علاقة فيها لاج بين بنود بتقاويم ساعات يومها مختلفة. اللاج اتحوّل بساعات يوم المشروع، فراجعه.`);
+    if (lagMixed) notes.push(`تنبيه: ${arRel(lagMixed)} فيها فارق زمني بين بنود بتقاويم مختلفة. الفارق اتحوّل لساعات يوم المشروع، فراجعه.`);
     taskT.rows.forEach((r) => {
         const mile = /Mile/i.test(r.task_type || '');
         if (/WBS/i.test(r.task_type || '')) return;

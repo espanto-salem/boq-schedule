@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtDate, criticalPath, durText } from './boq';
+import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
 
@@ -233,7 +233,7 @@ body { margin: 0; padding: 0; }
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {!noItems && quality.issues.length ? <ul className="boq-issues">
-                {quality.issues.map((entry) => <li key={entry.kind}><b>{entry.count}</b> بند — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
+                {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
             </ul> : null}
         </div>
 

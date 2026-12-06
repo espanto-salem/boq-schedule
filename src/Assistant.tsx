@@ -134,7 +134,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
             .sort((a, b) => (b.planned - b.actual) - (a.planned - a.actual));
         const parts: string[] = [];
         if (an.actualNow + 0.05 >= an.plannedNow) parts.push(`لحد تاريخ المتابعة (${an.statusDate}) انت ${an.actualNow >= an.plannedNow ? 'قدام المخطط أو عليه بالظبط' : 'قريب من المخطط'}: مخطط ${an.plannedNow.toFixed(1)}% مقابل فعلي ${an.actualNow.toFixed(1)}%.`);
-        else parts.push(`لحد تاريخ المتابعة (${an.statusDate}) انت متأخر: مخطط ${an.plannedNow.toFixed(1)}% مقابل فعلي ${an.actualNow.toFixed(1)}% (SPI ${an.spi ? an.spi.toFixed(2) : '—'}).`);
+        else parts.push(`لحد تاريخ المتابعة (${an.statusDate}) إنت متأخر: مخطط ${an.plannedNow.toFixed(1)}% مقابل فعلي ${an.actualNow.toFixed(1)}% (SPI ${an.spi ? an.spi.toFixed(2) : '—'}).`);
         if (project.deadline) {
             const endIso = dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend).toISOString().slice(0, 10);
             parts.push(endIso <= project.deadline ? `الانتهاء المحسوب (${fmtDay(project, schedule.total - 1)}) قبل ميعاد التسليم التعاقدي (${project.deadline}) — في العادة ده أمان.` : `الانتهاء المحسوب (${fmtDay(project, schedule.total - 1)}) بعد ميعاد التسليم التعاقدي (${project.deadline}) — ده خطر حقيقي، شوف مستشار التعافي في صفحة التحليل.`);

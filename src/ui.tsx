@@ -116,7 +116,7 @@ export function ColDrag({ onDrag, label, onCommit }: { onDrag: (width: number) =
         className="boq-coldrag"
         role="separator"
         aria-label={label}
-        title="اسحب لتوسيع أو تضييق العمود، ودبل كليك يرجّعه تلقائي"
+        title="اسحب لتوسيع أو تضييق العمود، ودوس مرتين يرجّعه لحجمه الأصلي"
         onPointerDown={(event) => {
             event.preventDefault();
             const cell = event.currentTarget.parentElement;

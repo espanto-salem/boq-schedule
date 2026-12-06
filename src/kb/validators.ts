@@ -18,7 +18,7 @@ export const VALIDATION_RULES: ValidationRule[] = [
     { id: 'VAL-04', v: 1, name: 'منع الأنشطة المفتوحة', type: 'hard', src: SRC_PMI, status: 'active', severity: 'warning', reason: 'أي نشاط بدون سابق أو بدون لاحق (ما عدا بداية ونهاية المشروع) لازم يتراجع' },
     { id: 'VAL-05', v: 1, name: 'تقليل علاقات SF', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'SF نادرة ومربكة للمهندس؛ أي SF لازم يتبرر أو تتحول لـ FS/SS' },
     { id: 'VAL-06', v: 1, name: 'منع Lag طويل بدون تفسير', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'Lag أطول من 30 يوم على علاقة واحدة معناه إن فيه نشاط ناقص في النص (انتظار اعتماد/توريد) مش تأخير' },
-    { id: 'VAL-07', v: 1, name: 'الـ Lead (Lag سالب) بمبرر', type: 'hard', src: SRC_AACE, status: 'active', severity: 'warning', reason: 'Lag سالب بدون تفسير تنفيذي موثق = خطأ في الشبكة' },
+    { id: 'VAL-07', v: 1, name: 'الفارق السالب (Lead) بمبرر', type: 'hard', src: SRC_AACE, status: 'active', severity: 'warning', reason: 'فارق سالب بدون تفسير تنفيذي موثق = خطأ في شبكة العلاقات' },
     { id: 'VAL-08', v: 1, name: 'منع العلاقات المكررة أو المتناقضة', type: 'hard', src: SRC_USER, status: 'active', severity: 'error', reason: 'نفس الزوج بنوعين مختلفين (FS وSS) أو مكرر مرتين = شبكة غلط' },
     { id: 'VAL-09', v: 1, name: 'عدم ربط مناطق مختلفة بدون شرط', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'ربط نشاط في منطقة بنشاط في منطقة تانية لازم يكون له شرط مكاني واضح (انتقال فرقة)' },
     { id: 'VAL-10', v: 1, name: 'التحقق من بداية ونهاية الشبكة', type: 'hard', src: SRC_PMI, status: 'active', severity: 'warning', reason: 'لازم يكون فيه بداية واحدة معروفة ونهاية واحدة (تسليم) عشان المسار الحرج يتحسب صح' },
@@ -135,7 +135,7 @@ export function validateNetwork(items: VItem[], links: VLink[], opts: VOpts = {}
         const succ = byId.get(l.succ);
         if (l.type === 'SF') issues.push({ ruleId: 'VAL-05', severity: 'warning', message: `علاقة SF بين «${pred?.name || l.pred}» و«${succ?.name || l.succ}» — نادرة، تحتاج تبرير`, linkIndex: idx });
         if (l.lag > maxLag) issues.push({ ruleId: 'VAL-06', severity: 'warning', message: `Lag ${l.lag} يوم بين «${pred?.name || l.pred}» و«${succ?.name || l.succ}» — أطول من ${maxLag} يوم، فيه نشاط ناقص في النص؟`, linkIndex: idx });
-        if (l.lag < 0) issues.push({ ruleId: 'VAL-07', severity: 'warning', message: `Lag سالب (${l.lag}) بين «${pred?.name || l.pred}» و«${succ?.name || l.succ}» — يحتاج مبرر تنفيذي`, linkIndex: idx });
+        if (l.lag < 0) issues.push({ ruleId: 'VAL-07', severity: 'warning', message: `فارق سالب (${l.lag}) بين «${pred?.name || l.pred}» و«${succ?.name || l.succ}» — يحتاج مبرر تنفيذي`, linkIndex: idx });
         if (pred?.zone && succ?.zone && pred.zone !== succ.zone && !l.reason) {
             issues.push({ ruleId: 'VAL-09', severity: 'warning', message: `ربط بين منطقتين مختلفتين (${pred.zone} / ${succ.zone}) بدون شرط مكاني مكتوب`, linkIndex: idx });
         }

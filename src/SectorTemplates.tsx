@@ -45,7 +45,7 @@ export function SectorTemplates(props: { onApply?: (t: TemplateLike) => void }) 
         if (pack || err) return;
         void import('./data/sector-templates.json')
             .then((m) => setPack(((m as unknown as { default?: Pack }).default || (m as unknown as Pack))))
-            .catch(() => setErr('مش قادر أحمّل القوالب دلوقتي.'));
+            .catch(() => setErr('مش قادر أحمّل القوالب دلوقتي. جرّب تاني بعد شوية.'));
     };
     return <details className="boq-details" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) load(); }}>
         <summary>قوالب القطاعات (11)</summary>

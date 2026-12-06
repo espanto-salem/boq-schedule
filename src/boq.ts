@@ -108,7 +108,7 @@ export function shortName(name: string, unit: string, withUnit = true): string {
     return t || `${name}`;
 }
 export const TERM_TIP: Record<string, string> = {
-    ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: أخر بداية', LF: 'Late Finish: أخر نهاية',
+    ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: آخر بداية', LF: 'Late Finish: آخر نهاية',
     CP: 'Critical Path: المسار الحرج — البنود اللي أي تأخير فيها بيأخر نهاية المشروع',
     Normal: 'Normal: بند عادي — عنده سماحية، تأخيره في حدودها مش بيأثر على نهاية المشروع',
     Milestone: 'Milestone: معلم — نقطة محورية في الجدول',
@@ -1203,3 +1203,6 @@ export function arNoun(n: number, one: string, two: string, few: string, many: s
 export const arBand = (n: number): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
 export const arDay = (n: number): string => arNoun(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 export const arRel = (n: number): string => arNoun(n, 'علاقة واحدة', 'علاقتين', 'علاقات', 'علاقة');
+export const arProj = (n: number): string => arNoun(n, 'مشروع واحد', 'مشروعين', 'مشاريع', 'مشروع');
+export const arVal = (n: number): string => arNoun(n, 'قيمة واحدة', 'قيمتين', 'قيم', 'قيمة');
+export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين', 'صفوف', 'صف');

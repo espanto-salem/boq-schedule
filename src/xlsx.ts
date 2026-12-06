@@ -1,4 +1,4 @@
-import { UNITS } from './boq';
+import { UNITS, arBand } from './boq';
 // قارئ xlsx بسيط يشتغل في المتصفح بدون مكتبات: zip + XML
 function u16(b: Uint8Array, o: number) { return b[o] | (b[o + 1] << 8); }
 function u32(b: Uint8Array, o: number) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
@@ -437,7 +437,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
             const qtyCell = String(get(row, cols.qty) || '').trim();
             if ((rateOnly > 0 || (qtyCell && !(parseNum(qtyCell) > 0))) && !/^[\d.\s\-]+$/.test(name)) {
                 const qtyBad = !!(qtyCell && !(parseNum(qtyCell) > 0));
-                if (qtyBad) skip(r, `كمية مش رقم («${qtyCell.slice(0, 12)}») — دخل بكمية 0`, name);
+                if (qtyBad) skip(r, `الكمية مش رقم («${qtyCell.slice(0, 12)}») — اتسجلت صفر`, name);
                 // بند متسعر بس مالوش كمية: يدخل بكمية 0 ويظهر في كارت البيانات الناقصة
                 let zeroName = name;
                 let zeroCode = code;
@@ -587,7 +587,7 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
     const blocking = issues.filter((issue) => issue.kind === 'missing-name' || issue.kind === 'missing-qty').length;
     const warnings = issues.length - blocking;
     const summary = issues.length === 0
-        ? `الملف سليم: ${list.length} بند من غير أي ملاحظات.`
+        ? `الملف سليم: ${arBand(list.length)} من غير أي ملاحظات.`
         : `لقيت ${issues.length} ملاحظة على ${list.length} بند: ${blocking} لازم تتصلح قبل الاستيراد و${warnings} تحذير مش مانع.`;
     return { issues, blocking, warnings, summary };
 }

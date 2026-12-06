@@ -81,9 +81,9 @@ export function AdminPanel({ user }: { user: User }) {
             const label = (before && before.name) || id;
             if (after) setActMsg(`المشروع «${id}» لسه موجود بعد المحاولة — المسح فشل (${res.project}).`);
             else if (res.project === 'ok') setActMsg(`اتمسح «${label}» (المعرّف: ${id}) من السحابة نهائي.`);
-            else setActMsg(`المسح فشل للمعرّف «${id}» (${res.project}) والفهرس ما اتشالش.`);
+            else setActMsg(`فشل مسح المعرّف «${id}» (${res.project})، والفهرس ما اتشالش.`);
         } catch (e) {
-            setActMsg(`الحذف فشل للمعرّف «${id}»: ${humanCode(String((e as Error).message || e))}`);
+            setActMsg(`فشل حذف المعرّف «${id}»: ${humanCode(String((e as Error).message || e))}`);
         } finally { setBusy(''); }
     };
     const totalProjects = list.reduce((s, [, r]) => s + (r.projects || 0), 0);
@@ -115,7 +115,7 @@ export function AdminPanel({ user }: { user: User }) {
                 </div>
                 <Caption>«فعّل بريميوم» بيفتح كل ميزات «سلاحك السري» للحساب ده مدى الحياة من غير حدود — التفعيل اليدوي ده هو بوابة الاشتراك الحالية لحد ما يتربط الدفع.</Caption>
                 <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
-                <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمة السرات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
+                <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمات السر مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>
         </section>
     </>;
