@@ -3276,7 +3276,7 @@ export function App() {
                 <small className="boq-muted">الترتيب بتاريخ بداية أو نهاية النشاط اللاحق (اللي بيستنى اللي قبله).</small>
             </div>
             <div className="boq-tools" style={{ gap: 8, marginTop: 8 }}>
-                <button type="button" className={`boq-btn${relView === 'items' ? ' is-primary' : ''}`} aria-pressed={relView === 'items'} onClick={() => setRelViewRaw('items')}>عرض بالبنود (pred / succ)</button>
+                <button type="button" className={`boq-btn${relView === 'items' ? ' is-primary' : ''}`} aria-pressed={relView === 'items'} onClick={() => setRelViewRaw('items')}>عرض بالبنود (السابق / اللاحق)</button>
                 <button type="button" className={`boq-btn${relView === 'links' ? ' is-primary' : ''}`} aria-pressed={relView === 'links'} onClick={() => setRelViewRaw('links')}>عرض بالعلاقات</button>
             </div>
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}

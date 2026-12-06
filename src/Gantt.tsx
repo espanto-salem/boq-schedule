@@ -731,7 +731,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                 data-row-id={row.item.id}
                                 className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
-                                title={`${row.item.code} · ${row.item.name}\nDur ${row.item.dur} | ES ${dstr(row.item.es)} | EF ${dstr(row.item.ef - 1)} | LS ${dstr(row.item.ls)} | LF ${dstr(row.item.lf - 1)} | TF ${row.item.tf} | FF ${row.item.ff}`}
+                                title={`${row.item.code} · ${row.item.name}\nالمدة ${row.item.dur} يوم | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
