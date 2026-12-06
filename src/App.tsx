@@ -1,11 +1,10 @@
 declare const __BUILD__: string;
-import { lazy, Suspense } from 'react';
 import { durLabel, arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
-const Dashboard = lazy(() => import('./Dashboard'));
-const Deadline = lazy(() => import('./Deadline'));
-const Advisor = lazy(() => import('./Advisor').then((m) => ({ default: m.Advisor })));
+import Dashboard from './Dashboard';
+import Deadline from './Deadline';
+import { Advisor } from './Advisor';
 import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays, packIsOn } from './egHolidays';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -39,14 +38,14 @@ const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.A
 import { exportMspdi, exportXer, importProjectFile, validateExport } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
-const GanttMobile = lazy(() => import('./GanttMobile').then((m) => ({ default: m.GanttMobile })));
-const KbPanel = lazy(() => import('./KbPanel').then((m) => ({ default: m.KbPanel })));
-const ReviewPanel = lazy(() => import('./Review').then((m) => ({ default: m.ReviewPanel })));
+import { GanttMobile } from './GanttMobile';
+import { KbPanel } from './KbPanel';
+import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
-const Network = lazy(() => import('./Network').then((m) => ({ default: m.Network })));
-const DepsEditor = lazy(() => import('./Deps').then((m) => ({ default: m.DepsEditor })));
-const LinkPanel = lazy(() => import('./LinkPanel').then((m) => ({ default: m.LinkPanel })));
+import { Network } from './Network';
+import { DepsEditor } from './Deps';
+import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import logoFull from './assets/logo-full.png';
 import lpGantt from './assets/lp-gantt.webp';
@@ -412,7 +411,7 @@ function Editor(props: {
             <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
         </p>}
 
-        <Suspense fallback={null}><DepsEditor item={item} project={project} onChange={props.onChange} /></Suspense>
+        <DepsEditor item={item} project={project} onChange={props.onChange} />
 
         <div className="boq-whatif">
             <span className="boq-preds-label">محاكاة تأخير (What-If)</span>
@@ -3059,7 +3058,7 @@ export function App() {
                     نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
                 </Callout>;
             })()}
-            {project.deadline && schedule.items.length > 0 && <Suspense fallback={null}><Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} /></Suspense>}
+            {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />}
         </section>}
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
@@ -3092,10 +3091,10 @@ export function App() {
             </div>
 
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
-                <Suspense fallback={null}><ReviewPanel project={project} onChange={update} initialAudit={autoAudit} /></Suspense>
+                <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} />
             </Callout>}
             {winW < 768
-                ? <Suspense fallback={null}><GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} /></Suspense>
+                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
@@ -3119,8 +3118,8 @@ export function App() {
                     onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: viewToPin(es), manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                 /></GanttLazy>)
-                : <Suspense fallback={null}><Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} /></Suspense>}
-            {openId && byId.get(openId) ? <Suspense fallback={null}><LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /></Suspense> : null}
+                : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}
+            {openId && byId.get(openId) ? <LinkPanel key={openId} item={byId.get(openId) as Computed} project={project} stages={new Map(schedule.items.map((x) => [x.id, x.stage] as [string, number]))} onProject={update} onClose={() => setOpenId(null)} /> : null}
         </Group>
         </section>}
 
@@ -3314,7 +3313,7 @@ export function App() {
                 تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو اتقترح تلقائيًا.{' '}
                 وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من وضع الربط.{' '}
                 لو خدمة التقدير التلقائي مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
-                <Suspense fallback={null}><KbPanel /></Suspense>
+                <KbPanel />
             </Callout>}
             </section>
             <Suspense fallback={null}><AdminPanel user={cUser} /></Suspense>
@@ -3592,10 +3591,10 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'analysis' && <Suspense fallback={null}><Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} /></Suspense>}
+        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
-        <Suspense fallback={null}><Advisor project={project} update={update} /></Suspense>
+        <Advisor project={project} update={update} />
         </section>}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s5">
