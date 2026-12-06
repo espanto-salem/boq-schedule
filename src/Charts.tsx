@@ -28,7 +28,8 @@ function tightMax(value: number): number {
 }
 
 function short(value: number): string {
-    if (value >= 1e6) return `${+(value / 1e6).toFixed(1)}M`;
+    // المقياس بقى ضيّق، فالتقسيمات بتطلع بأرقام زي 0.75M و2.25M — خانتين عشريتين بيمنعوا التقريب لـ2.3M
+    if (value >= 1e6) return `${+(value / 1e6).toFixed(2)}M`;
     if (value >= 1e3) return `${+(value / 1e3).toFixed(1)}K`;
     return `${+value.toFixed(1)}`;
 }
