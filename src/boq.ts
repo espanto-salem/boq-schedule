@@ -1000,7 +1000,7 @@ function estCrew(qty: number, unit: string, prod: number): number {
 export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[] }
 
 export function parseBOQ(text: string): ParseResult {
-    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; raw: string }[] = [];
+    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
@@ -1031,6 +1031,7 @@ export function parseBOQ(text: string): ParseResult {
         let fileCode = '';
         let secHint = '';
         let subHint = '';
+        let qtyBadTag = false;
         let crewTagV = 0;
         let prodTagV = 0;
         let stageTagV = 0;
@@ -1041,6 +1042,7 @@ export function parseBOQ(text: string): ParseResult {
             if (secTag) { secHint = secTag[1]; return; }
             const subTag = /^#sub=(.*)$/.exec(cell);
             if (subTag) { subHint = subTag[1]; return; }
+            if (/^#qtybad=1$/.test(cell)) { qtyBadTag = true; return; }
             const codeTag = /^#code=(.+)$/.exec(cell);
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
@@ -1073,13 +1075,13 @@ export function parseBOQ(text: string): ParseResult {
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         counter += 1;
-        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, item: {
+        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, qtyBad: qtyBadTag, item: {
             id: `p${Date.now().toString(36)}${counter}`,
             code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
             trade,
             name,
             unit: unit || (norm ? norm.unit : 'م2'),
-            qty: qty > 0 ? qty : (rate > 0 ? 0 : 1),
+            qty: qty > 0 ? qty : (rate > 0 || qtyBadTag ? 0 : 1),
             crew: crewTagV > 0 ? crewTagV : (norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10)),
             prod: prodTagV > 0 ? prodTagV : (norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10)),
             ...(norm || prodTagV > 0 ? {} : { prodSrc: 'est' as const }),
@@ -1101,7 +1103,7 @@ export function parseBOQ(text: string): ParseResult {
     let unmatched = 0;
     drafts.forEach((draft) => {
         if (draft.veto) { unresolved.push(draft.raw); return; }
-        const keep = draft.hasQty || (draft.item.rate || 0) > 0 || (!blockHasQty && !looksProse(draft.item.name));
+        const keep = draft.hasQty || (draft.item.rate || 0) > 0 || draft.qtyBad || (!blockHasQty && !looksProse(draft.item.name));
         if (!keep) { unresolved.push(draft.raw); return; }
         // «نفس مواصفات البند السابق...» بند تابع: بيرث المرحلة والتخصص من البند اللي قبله مش من كلمات وصفه
         const prev = items[items.length - 1];
