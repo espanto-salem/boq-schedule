@@ -551,6 +551,8 @@ export function App() {
     const [holidayInput, setHolidayInput] = useState('');
     const [projOpen, setProjOpen] = useState(false);
     const [libOpen, setLibOpen] = useState(false);
+    // الصف اللي بيتفتح دلوقتي من المكتبة — عشان الزرار يبان «بيفتح…» والشاشة تتغير بوضوح
+    const [libOpening, setLibOpening] = useState('');
     const [userMenu, setUserMenu] = useState(false);
     const [needVerify, setNeedVerify] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
@@ -991,6 +993,21 @@ export function App() {
         setConfirmDelete(false);
         commit({ ...libRef.current, current: id });
     };
+    // فتح مشروع من المكتبة: بنقفل المكتبة، بنروح لأول تاب، وبنأكد للمستخدم باسم المشروع
+    const openEntry = (id: string) => {
+        const entry = libRef.current.list.find((x) => x.id === id);
+        const label = entry?.name || 'مشروع بدون اسم';
+        setLibOpening(id);
+        // بنسيب فريم واحد للرسم عشان الزرار يبان «بيفتح…» قبل ما الشاشة تتغير
+        window.setTimeout(() => {
+            switchTo(id);
+            setPage('items');
+            window.scrollTo({ top: 0 });
+            setLibOpen(false);
+            setLibOpening('');
+            setToast(`فتح: ${label}`);
+        }, 0);
+    };
     const newProject = () => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); };
     const createFromSetup = () => {
         const id = uid();
@@ -1373,7 +1390,7 @@ export function App() {
     const openShared = async (cid: string) => {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
-        if (existing) { switchTo(existing.id); return; }
+        if (existing) { openEntry(existing.id); return true; }
         // منع فتح نفس المشروع مرتين في نفس اللحظة (كان بيعمل صفّين لنفس المشروع)
         if (openingRef.current.has(cid)) return;
         openingRef.current.add(cid);
@@ -1401,6 +1418,9 @@ export function App() {
         setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
         setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
+        setPage('items');
+        window.scrollTo({ top: 0 });
+        setToast(`فتح: ${r.name}`);
         return true;
     };
     // مسح صف سحابي: بنفتح ديالوج جوه الصفحة (مش confirm المتصفح) وبعد التأكيد بنمسح بالمعرّف الظاهر بس
@@ -2654,7 +2674,7 @@ export function App() {
                 </div>
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
-                    {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setChosenFlag(true); setPage('items'); window.scrollTo({ top: 0 }); }}>افتح</button></div>)}
+                    {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
                 </>}
                 {cUser && cRows.length > 0 && <>
                     <div className="boq-sub">مشاريعك في السحابة ({cRows.length})</div>
@@ -2769,7 +2789,7 @@ export function App() {
                                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                                     {entry.cloudId ? <em className="boq-crow-id" dir="ltr">{entry.cloudId}</em> : null}
                                     <div className="boq-tools">
-                                        {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); setLibOpen(false); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
+                                        {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
                                         {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
@@ -3848,7 +3868,7 @@ export function App() {
                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                     <div className="boq-tools">
-                        {entry.id !== current?.id ? <button type="button" className="boq-btn" onClick={() => { switchTo(entry.id); window.scrollTo({ top: 0 }); }}>افتح</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
+                        {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
                         {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
