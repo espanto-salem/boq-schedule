@@ -719,6 +719,8 @@ export function App() {
     const [lkLag, setLkLag] = useState(0);
     const [lkMsg, setLkMsg] = useState('');
     const [lkErr, setLkErr] = useState(false);
+    // نسخة احتياطية من روابط المشروع قبل التفضية: بتفضل في المتصفح بعد إعادة التحميل
+    const [linkBak, setLinkBak] = useState<{ pid: string; at: string; n: number; preds: [string, NonNullable<Item['preds']>][] } | null>(null);
     const [lkFilter, setLkFilter] = useState('');
     const [lkOpen, setLkOpen] = useState(false);
     const [lkSortRaw, setLkSort] = useLocalState('boq.lksort.v1', 'seq');
@@ -920,6 +922,15 @@ export function App() {
             }
             setLinkAudit(auditLinks(target));
         } catch (e) { void e; }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
+    // النسخة الاحتياطية للروابط خاصة بكل مشروع: بنقراها من المتصفح أول ما المشروع يتفتح
+    useEffect(() => {
+        try {
+            const raw = localStorage.getItem('boq.linksbackup.v1');
+            const bak = raw ? JSON.parse(raw) as { pid: string; at: string; n: number; preds: [string, NonNullable<Item['preds']>][] } : null;
+            setLinkBak(bak && bak.pid === current.id ? bak : null);
+        } catch (e) { void e; setLinkBak(null); }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
     // تراجع/إعادة عام: كل تعديل على المشروع بيتحفظ كنسخة قبل التغيير (آخر 60 خطوة)
@@ -1875,15 +1886,45 @@ export function App() {
         projectRef.current = next; update(next); setLkMsg('اتشالت العلاقات اللي بين البنود المحددة.');
     };
 
-    // تفضية كل روابط المشروع (للقياس أو لبداية نظيفة) — بترجع بـ«تراجع»
+    // نسخة احتياطية من الروابط: بتتحفظ في المتصفح، فالتفضية تفضل قابلة للرجوع حتى بعد إعادة تحميل الصفحة
+    const saveLinkBak = (cur: Project, pid: string, n: number) => {
+        const preds = cur.items.filter((it) => (it.preds || []).length).map((it) => [it.id, it.preds] as [string, NonNullable<Item['preds']>]);
+        const bak = { pid, at: new Date().toISOString(), n, preds };
+        try { localStorage.setItem('boq.linksbackup.v1', JSON.stringify(bak)); } catch (e) { void e; }
+        setLinkBak(bak);
+    };
+    const restoreLinkBak = () => {
+        const bak = linkBak; if (!bak) return;
+        const cur = projectRef.current;
+        const saved = new Map(bak.preds);
+        const have = new Set(cur.items.map((it) => it.id));
+        let back = 0;
+        const items = cur.items.map((it) => {
+            const rows = saved.get(it.id) || [];
+            const exists = new Set((it.preds || []).map((p) => `${p.id}|${p.type}`));
+            const add = rows.filter((p) => have.has(p.id) && !exists.has(`${p.id}|${p.type}`));
+            if (!add.length) return it;
+            back += add.length;
+            return { ...it, preds: (it.preds || []).concat(add) };
+        });
+        const next = { ...cur, items };
+        projectRef.current = next; update(next);
+        try { localStorage.removeItem('boq.linksbackup.v1'); } catch (e) { void e; }
+        setLinkBak(null); setLkErr(false);
+        setLkMsg(back ? `رجّعت ${arBand(back)} رابط زي ما كانوا قبل التفضية.` : 'مفيش روابط ترجع: البنود اتغيرت من وقت التفضية.');
+    };
+
+    // تفضية كل روابط المشروع (للقياس أو لبداية نظيفة) — بترجع بـ«تراجع» أو بزر «رجّع الروابط»
     const clearAllLinks = () => {
         const cur = projectRef.current;
         const n = cur.items.reduce((acc, it) => acc + (it.preds || []).length, 0);
         if (!n) { setLkMsg('المشروع مافيهوش روابط أصلاً.'); return; }
-        if (!window.confirm(`هتفصل ${n} رابط من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي. تكمّل؟`)) return;
+        if (!window.confirm(`هتفصل ${n} رابط من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت». تكمّل؟`)) return;
+        saveLinkBak(cur, current.id, n);
         const next = { ...cur, items: cur.items.map((it) => ({ ...it, preds: [] })) };
         projectRef.current = next; update(next);
-        setLkMsg(`اتفصلت ${n} رابط من كل البنود. تقدر ترجع بـ«تراجع» في الشريط العلوي.`);
+        setLkErr(false);
+        setLkMsg(`اتفصلت ${n} رابط من كل البنود. تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت».`);
     };
 
     const addFromLibrary = (normId: string) => {
@@ -3187,6 +3228,7 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                     <button type="button" className="boq-btn is-quiet" onClick={clearAllLinks}>افصل كل روابط المشروع</button>
                 </>}
+                {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arBand(linkBak.n)})</button>}
                 {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
             </div>
 
