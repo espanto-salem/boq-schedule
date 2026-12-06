@@ -45,7 +45,7 @@ for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) +
  */
 type Prop = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string };
 
-export function kbProposals(project: Project, catFn?: (n: string) => string | null): Project {
+export function kbProposals(project: Project, catFn?: (n: string) => string | null, diag?: Map<string, { id: string; s: number }[]>): Project {
     // التصنيف: تصنيف المستخدم اليدوي الأول، وبعده القاموس، وبعده التقريب (نفس عدّاد الفهم بالظبط)
     const cf = catFn || ((n: string) => recognize(n)?.cat || activityCategory(n) || categoryFuzzy(n)?.cat || null);
     const items = project.items;
@@ -96,6 +96,8 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
             ranked.push({ it: other, c: oc, s });
         }
         ranked.sort((a, b) => b.s - a.s);
+        // تشخيص بس (مش بيأثر على الاقتراح): ترتيب المرشحين ودرجاتهم لكل بند
+        if (diag) diag.set(cur.id, ranked.map((r) => ({ id: r.it.id, s: r.s })));
         const out: Prop[] = [];
         for (const pick of ranked) {
             if (out.length >= 3) break;
