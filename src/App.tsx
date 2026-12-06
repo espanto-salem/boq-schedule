@@ -1924,11 +1924,16 @@ export function App() {
         let back = 0;
         const items = cur.items.map((it) => {
             const rows = saved.get(it.id) || [];
-            const savedKeys = new Set(rows.map((p) => `${p.id}|${p.type}`));
-            // لو الرابط الأصلي بقى موجود كمقترح، بنشيل المقترح ونرجّع الأصلي: الأصلي ما يتلغي مقابل اقتراح
-            const kept = (it.preds || []).filter((p) => !(p.status === 'suggested' && savedKeys.has(`${p.id}|${p.type}`)));
-            const exists = new Set(kept.map((p) => `${p.id}|${p.type}`));
-            const add = rows.filter((p) => have.has(p.id) && !exists.has(`${p.id}|${p.type}`));
+            // الزوج = (البند اللاحق، السابق) — النوع مش جزء من الهوية: مقترح SS على نفس الزوج بيفضل تكرار للرابط الأصلي
+            const savedIds = new Set(rows.map((p) => p.id));
+            // لو الرابط الأصلي بقى موجود كمقترح (بأي نوع)، بنشيل المقترح ونرجّع الأصلي: الأصلي ما يتلغي مقابل اقتراح
+            const kept = (it.preds || []).filter((p) => !(p.status === 'suggested' && savedIds.has(p.id)));
+            const exists = new Set(kept.map((p) => p.id));
+            const seenAdd = new Set<string>();
+            const add = rows.filter((p) => {
+                if (!have.has(p.id) || exists.has(p.id) || seenAdd.has(p.id)) return false;
+                seenAdd.add(p.id); return true;
+            });
             if (!add.length && kept.length === (it.preds || []).length) return it;
             back += add.length;
             return { ...it, preds: kept.concat(add) };
@@ -3669,7 +3674,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => `${p.id}|${p.type}`)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = `${p.id}|${p.type}`; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
