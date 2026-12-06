@@ -616,6 +616,21 @@ export function criticalPath(schedule: Schedule): { ids: string[]; days: number 
 }
 
 /** وصف مدة المشروع: أيام عمل، ولو المشروع بتقاويم مختلفة نضيف الأيام التقويمية جنبها عشان مفيش رقم يتفهم غلط */
+/** عدد أيام التقويم لمدة المشروع: من أول يوم لآخر يوم عمل شامل */
+export function calendarDays(start: string, total: number, weekend: number[]): number {
+    const s = Date.parse(start + 'T00:00:00Z');
+    const e = dateFor(start, Math.max(0, Math.round(total) - 1), weekend).getTime();
+    return Math.max(1, Math.round((e - s) / 86400000) + 1);
+}
+
+/** مدة المشروع بالنص: أيام العمل الأول وبعدها أيام التقويم جنبها دايمًا */
+export function durText(project: Project, schedule: { total: number; calTotal?: number }): string {
+    const w = Math.round(schedule.total);
+    if (!(w > 0)) return '0 يوم عمل';
+    const cal = Math.round(schedule.calTotal || calendarDays(project.start, w, project.weekend || []));
+    return cal > 0 ? `${w} يوم عمل · ${cal} يوم تقويمي` : `${w} يوم عمل`;
+}
+
 export function durLabel(schedule: { total: number; calTotal?: number }): string {
     const w = Math.round(schedule.total);
     return schedule.calTotal && Math.round(schedule.calTotal) !== w ? `${w} يوم عمل · ${Math.round(schedule.calTotal)} يوم تقويمي` : `${w} يوم عمل`;

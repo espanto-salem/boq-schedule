@@ -1,6 +1,6 @@
 import { DateField } from './App';
 import React, { useMemo, useState } from 'react';
-import { Project, compute, dateFor, fmtDate, workIndexFor } from './boq';
+import { Project, compute, dateFor, fmtDate, workIndexFor, durText } from './boq';
 import { fastestPlan, planVerdict } from './fastest';
 
 // تاب «اضغط لتحقيق الـDEADLINE»: بيحسب إجراءات حقيقية على البنود الحرجة (زيادة طقم / تقليل مدة يدوية /
@@ -71,7 +71,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         </div>
 
         <div className="boq-dl-kpis">
-            <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOfTotal(base.total)}</b><span className="boq-dash-kpi-note">{base.total} يوم عمل</span></div>
+            <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">نهاية المشروع الحالية</span><b className="boq-dash-kpi-value">{endOfTotal(base.total)}</b><span className="boq-dash-kpi-note">{durText(project, base)}</span></div>
             <div className={`boq-dash-kpi${gap > 0 ? ' is-critical' : ''}`}><span className="boq-dash-kpi-label">الضغط المطلوب (أيام عمل)</span><b className="boq-dash-kpi-value">{gap > 0 ? `${gap} يوم` : 'مطابق'}</b><span className="boq-dash-kpi-note">{targetIndex < 0 ? 'التاريخ قبل بداية المشروع' : `ميعاد التسليم = يوم عمل رقم ${targetIndex} من ${base.total}`}</span></div>
             <div className="boq-dash-kpi"><span className="boq-dash-kpi-label">الأنشطة الحرجة</span><b className="boq-dash-kpi-value">{base.criticalIds.length}</b><span className="boq-dash-kpi-note">من {base.items.length} بند</span></div>
         </div>

@@ -2,7 +2,7 @@ import React from 'react';
 import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { durLabel, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
 import { costOf, itemPlanned, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
@@ -152,8 +152,8 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         const rows: [string, string | number][] = [
             ['تاريخ البداية', fmtISO(parseISO(project.start))],
             ['تاريخ الانتهاء', fmtISO(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))],
-            ['مدة المشروع (يوم عمل)', schedule.total],
-            ...(schedule.calTotal && Math.round(schedule.calTotal) !== Math.round(schedule.total) ? [['مدة المشروع (يوم تقويمي)', Math.round(schedule.calTotal)]] : []),
+            ['مدة المشروع (يوم عمل)', Math.round(schedule.total)],
+            ['مدة المشروع (يوم تقويمي)', Math.round(schedule.calTotal || calendarDays(project.start, Math.round(schedule.total), project.weekend || []))],
             ['عدد البنود', schedule.items.length],
             ['البنود الحرجة', schedule.criticalIds.length],
             ['ذروة العمالة (عامل)', an.peakWorkers],
@@ -355,7 +355,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
             title: 'ملخص المشروع',
             body: <>
                 <div className="boq-pgrid">
-                    <Stat label="مدة المشروع" value={durLabel(schedule)} tone="red" />
+                    <Stat label="مدة المشروع" value={durText(project, schedule)} tone="red" />
                     <Stat label="تاريخ البداية" value={fmtFull(parseISO(project.start))} />
                     <Stat label="تاريخ الانتهاء" value={fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} />
                     <Stat label="عدد البنود" value={schedule.items.length} />

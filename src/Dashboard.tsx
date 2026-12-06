@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtDate, criticalPath, durLabel } from './boq';
+import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, dateFor, fmtDate, criticalPath, durText } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
 
@@ -217,7 +217,7 @@ body { margin: 0; padding: 0; }
         </div>
 
         {inc.kpi ? <div className="boq-dash-kpis">
-            {kpi('مدة المشروع', schedule.cycle ? '—' : `${schedule.total}`, schedule.cycle ? 'فيه حلقة دائرية' : durLabel(schedule).replace(/^\d+ /, ''))}
+            {kpi('مدة المشروع', schedule.cycle ? '—' : `${schedule.total}`, schedule.cycle ? 'فيه حلقة دائرية' : durText(project, schedule).replace(/^\d+ /, ''))}
             {kpi('تاريخ الانتهاء', end ? fmtDate(end) : '—', end ? 'ميلادي' : 'مش محسوب')}
             {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted')}
             {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'مفيش تقدم مسجل') : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain')}
