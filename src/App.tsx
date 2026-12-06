@@ -337,6 +337,8 @@ function Editor(props: {
     const [delay, setDelay] = useState(project.whatIf && project.whatIf.id === item.id ? project.whatIf.days : 5);
     const others = project.items.filter((other) => other.id !== item.id);
     const preds = (item.preds || []).filter((pred) => project.items.some((other) => other.id === pred.id));
+    // اللواحق: بنود بتعتمد على البند ده — لو اتمسح بيرجعوا لبداية المشروع، فلازم تنبيه قبل المسح
+    const succ = project.items.filter((other) => other.id !== item.id && (other.preds || []).some((pred) => pred.id === item.id));
     const set = (patch: Partial<Item>) => {
         const p2: Partial<Item> = { ...patch };
         if (p2.qty !== undefined) p2.qty = Math.min(1e7, Math.max(0, p2.qty));
@@ -445,9 +447,9 @@ function Editor(props: {
         <div className="boq-editor-foot">
             {confirming
                 ? <>
-                    <span>تشيل البند نهائي؟</span>
-                    <button type="button" className="boq-btn is-danger" onClick={props.onDelete}>أيوه، اشيله</button>
-                    <button type="button" className="boq-btn" onClick={() => setConfirming(false)}>لا</button>
+                    <span>{succ.length ? `البند ده ليه ${succ.length === 1 ? 'بند لاحق واحد' : succ.length === 2 ? 'بندين لاحقين' : `${succ.length} بنود لاحقة`} — لو مسحتهم هيرجعوا لبداية المشروع.` : 'تشيل البند نهائي؟'}</span>
+                    <button type="button" className="boq-btn is-danger" onClick={props.onDelete}>{succ.length ? 'امسح وافصل' : 'أيوه، اشيله'}</button>
+                    <button type="button" className="boq-btn" onClick={() => setConfirming(false)}>{succ.length ? 'إلغاء' : 'لا'}</button>
                 </>
                 : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirming(true)}>امسح البند</button>}
         </div>
