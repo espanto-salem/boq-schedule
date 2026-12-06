@@ -4,6 +4,7 @@ import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
 import { KB_TOTALS } from './linkkb';
+import { auditLinks } from './logic';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
@@ -37,7 +38,7 @@ const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(
 
 export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null }) {
     const { project } = props;
-    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'all'>('proposed');
+    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'all'>('proposed');
     const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
@@ -49,13 +50,22 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         return out;
     }, [project.items, byId]);
     // الرابط الجاي من الملف أو من المهندس مالوش status — ده رابط حقيقي معتمد، مش مقترح
-    const statusOf = (r: RelRow) => r.pred.status ?? 'accepted';
+    // الرابط الجاي من الملف مالوش status: ده مش «معتمد منك» — بنسميه «من الملف» ونحسبه لوحده
+    const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' => {
+        const st = r.pred.status;
+        if (st === 'accepted' || st === 'proposed' || st === 'suggested') return st;
+        return 'file';
+    };
     // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
     const isProposal = (st: string) => st === 'proposed' || st === 'suggested';
     const proposed = rows.filter((r) => isProposal(statusOf(r)));
     const accepted = rows.filter((r) => statusOf(r) === 'accepted');
-    const shown = filter === 'all' ? rows : filter === 'accepted' ? accepted : proposed;
+    const fromFile = rows.filter((r) => statusOf(r) === 'file');
+    const shown = filter === 'all' ? rows : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : proposed;
     const log = project.feedback || [];
+    // الفحص المحلي: بيشتغل أوفلاين بالكامل (وضع الضيف كمان) — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
+    const localIssues = useMemo(() => auditLinks(project), [project.items]);
+    const localCount = (k: string) => localIssues.filter((i) => i.kind === k).length;
 
     const record = (entry: FeedbackEntry, items: Item[]) => {
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat([entry]) });
@@ -170,8 +180,13 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             <p className="boq-muted" style={{ margin: '4px 0 10px' }}>
                 كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
             </p>
+            <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
+                فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود من غير سابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
+            </p>
+            {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : null}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — مش معتمدة منك ({fromFile.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
@@ -193,7 +208,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 </div>
             )}
             {note && <p className="boq-warn" style={{ fontSize: 13, margin: '4px 0 8px' }}>{note}</p>}
-            {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : 'مفيش علاقات هنا.'}</p>}
+            {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : filter === 'file' ? 'كل الروابط إما معتمدة منك أو مقترحة — مفيش روابط جاية من الملف لوحدها.' : 'مفيش علاقات هنا.'}</p>}
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
                 {shown.map((row, i) => {
                     const st = statusOf(row);
@@ -208,7 +223,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'file']}</span>
                                 {row.pred.conf && <span className="boq-deptag">{CONF_LABEL[row.pred.conf]}</span>}
                                 {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
-                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>
+                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'file' ? 'من الملف — محتاجة اعتمادك' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>
                             </div>
                             {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
                             {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}

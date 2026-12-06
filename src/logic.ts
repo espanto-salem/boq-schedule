@@ -520,7 +520,7 @@ export function applyCuring(project: Project, force: boolean): Project {
     return { ...project, items };
 }
 
-export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified'; text: string; ids?: string[] }
+export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified' | 'neglag' | 'duplicate' | 'baddate'; text: string; ids?: string[] }
 
 /** مراجعة تلقائية للعلاقات بعد الاشتقاق: بترصد النقط اللي محتاجة عين المستخدم من غير ما تغيّر أي حاجة. */
 export function auditLinks(project: Project): LinkIssue[] {
@@ -570,7 +570,29 @@ export function auditLinks(project: Project): LinkIssue[] {
     orphanReport(project).noPred.slice(0, 15).forEach((it) => {
         issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من تعديل العلاقات` });
     });
-    // 4) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
+    // 4) علاقات بفارق سالب: تداخل حقيقي، مش تسريع — فحص محلي بيشتغل أوفلاين
+    const nameOf2 = (id: string) => { const it = items.find((x) => x.id === id); return it ? clip(it.name) : id; };
+    const realP = (it: Item) => (it.preds || []).filter((p) => p.status !== 'suggested');
+    const negs: { to: string; from: string; lag: number }[] = [];
+    items.forEach((it) => realP(it).forEach((p) => { if (p.lag < 0) negs.push({ to: it.id, from: p.id, lag: p.lag }); }));
+    if (negs.length) {
+        const first = negs.slice(0, 3).map((n) => `«${nameOf2(n.to)}» بيدخل في «${nameOf2(n.from)}» بـ ${Math.abs(n.lag)} يوم`).join(' · ');
+        issues.push({ kind: 'neglag', ids: negs.map((n) => n.to), text: `${negs.length} علاقة بفارق سالب (تداخل): ${first}${negs.length > 3 ? ' …' : ''} — الفارق السالب مش تسريع، البند اللاحق بيبدأ قبل ما السابق يخلص` });
+    }
+    // 5) نفس الزوج (سابق/لاحق) متكرر أكتر من مرة
+    const seenPair = new Map<string, number>();
+    items.forEach((it) => realP(it).forEach((p) => { if (!ids.has(p.id) || p.id === it.id) return; const k = `${p.id}|${it.id}`; seenPair.set(k, (seenPair.get(k) || 0) + 1); }));
+    const dups = [...seenPair.entries()].filter(([, n]) => n > 1);
+    if (dups.length) {
+        const ex = dups.slice(0, 3).map(([k]) => { const [from, to] = k.split('|'); return `«${nameOf2(to)}» بعد «${nameOf2(from)}»`; }).join(' · ');
+        issues.push({ kind: 'duplicate', ids: dups.map(([k]) => k.split('|')[1]), text: `${dups.length} زوج علاقة متكرر على نفس البندين: ${ex}${dups.length > 3 ? ' …' : ''} — الزيادة بتلخبط حساب الجدول، شيلها من تعديل العلاقات` });
+    }
+    // 6) تواريخ مستحيلة: نهاية قبل بداية
+    const badDate = items.filter((it) => it.startISO && it.endISO && it.endISO < it.startISO);
+    if (badDate.length) {
+        issues.push({ kind: 'baddate', ids: badDate.map((it) => it.id), text: `${badDate.length} بند تاريخ نهايته قبل بدايته: ${badDate.slice(0, 3).map((it) => `«${clip(it.name)}» (${it.startISO} ← ${it.endISO})`).join(' · ')}${badDate.length > 3 ? ' …' : ''} — مستحيل، راجع تواريخ الملف` });
+    }
+    // 7) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
     items.filter((it) => strictStage(it.name) === null).slice(0, 15).forEach((it) => {
         issues.push({ kind: 'unclassified', ids: [it.id], text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبيًا — راجع مكانه في التسلسل` });
     });
