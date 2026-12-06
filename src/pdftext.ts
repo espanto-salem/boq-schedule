@@ -18,6 +18,28 @@ async function b64(url: string): Promise<string> {
 }
 
 type Pdf = any;
+
+// طبقة النص: jsPDF بيخزّن في خريطة ToUnicode أشكال العرض (U+FE8x) اللي بيرسمها،
+// فالبحث جوه الـPDF والنسخ بيطلعوا حروف مش منطقية. بنخلّي الخريطة ترجّع الحروف الأساسية (NFKC)،
+// واللّيجاتشر (لام-ألف) بترتيب بصري عشان القارئ يعيد ترتيبه لنص منطقي صح.
+const fixToUnicode = (data: string): string => data.replace(/<([0-9a-fA-F]{4})><([0-9a-fA-F]{4})>/g, (all, gid: string, dst: string) => {
+    const cp = parseInt(dst, 16);
+    if (cp < 0xfe70 || cp > 0xfeff) return all;
+    const base = Array.from(String.fromCharCode(cp).normalize('NFKC')).reverse();
+    return `<${gid}><${base.map((ch) => (ch.codePointAt(0) || 0).toString(16).padStart(4, '0')).join('')}>`;
+});
+let textLayerOn = false;
+const installTextLayer = (jsPDF: any) => {
+    const api = jsPDF && jsPDF.API;
+    if (textLayerOn || !api || typeof api.processDataByFilters !== 'function') return;
+    textLayerOn = true;
+    const orig = api.processDataByFilters;
+    api.processDataByFilters = function (data: any, filters: any) {
+        // خريطة الـToUnicode بتتكتب مرة واحدة لكل خط؛ بنصلّحها قبل ما تتخزن (وبنسيبها من غير ضغط، حجمها صغير)
+        if (typeof data === 'string' && data.indexOf('beginbfchar') >= 0) return orig.call(this, fixToUnicode(data), []);
+        return orig.call(this, data, filters);
+    };
+};
 const statusOf = (item: Computed, c: Ctx) => {
     const planned = itemPlanned(item, c.an.statusIdx); const actual = item.progress || 0;
     if (planned <= 0 && actual <= 0) return 'لسه';
@@ -68,6 +90,7 @@ const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left'
 /** تقرير PDF مستقل لنتيجة واحدة (زي إجابة من «سلاحك السري») — A4 رأسي، نص حقيقي بالخط العربي، بيتنزّل مباشرة */
 export async function exportTextPdf(opts: { title: string; body: string; project: string; filename: string }): Promise<void> {
     const { jsPDF } = await import('jspdf');
+    installTextLayer(jsPDF);
     const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
     const pdf: Pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     pdf.addFileToVFS('plex-r.ttf', rb); pdf.addFont('plex-r.ttf', 'PlexAr', 'normal');
@@ -113,6 +136,7 @@ const SEC_TITLE: Record<SectionId, string> = { summary: 'ملخص المشروع
 
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean, withCover = false): Promise<{ blob: Blob; pages: number }> {
     const { jsPDF } = await import('jspdf');
+    installTextLayer(jsPDF);
     const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
     const pdf: Pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
     pdf.addFileToVFS('plex-r.ttf', rb); pdf.addFont('plex-r.ttf', 'PlexAr', 'normal');
