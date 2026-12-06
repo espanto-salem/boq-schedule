@@ -649,6 +649,8 @@ export function App() {
     // نتيجة «حدّث الفهرس»: مؤشر تحميل ثم رسالة صريحة (فاضي / عدد / فشل)
     const [cRefBusy, setCRefBusy] = useState(false);
     const [cRefMsg, setCRefMsg] = useState<{ text: string; err: boolean } | null>(null);
+    // هل السحابة ردّت فعلاً بعد الضغط؟ من غير كده الفشل بيتلبس على «الحساب فاضي»
+    const cRefSeen = useRef(0);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
@@ -1259,12 +1261,15 @@ export function App() {
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
     useEffect(() => {
         if (!cm || !cUser) { setCRows([]); return undefined; }
-        return cm.watchLists(cUser, setCRows);
+        return cm.watchLists(cUser, (rows) => { cRefSeen.current += 1; setCRows(rows); });
     }, [cm, cUser, cRefTick]);
     // بعد ما الفهرس يتقرا: رسالة صريحة بعدد المشاريع أو إن الحساب فاضي
     useEffect(() => {
         if (!cRefBusy) return;
-        const t = setTimeout(() => { setCRefMsg(cRows.length ? { text: `الفهرس اتقرا: عندك ${cRows.length} مشروع في حسابك.`, err: false } : { text: 'الفهرس اتقرا: حسابك لسه مفيهوش مشاريع في السحابة.', err: false }); }, 1400);
+        const t = setTimeout(() => {
+            if (!cRefSeen.current) { setCRefMsg({ text: 'معرفناش نقرا فهرس حسابك من السحابة. جرّب «حدّث الفهرس» تاني، ولو فضلت المشكلة قول لنا.', err: true }); return; }
+            setCRefMsg(cRows.length ? { text: `الفهرس اتقرا: عندك ${cRows.length} مشروع في حسابك.`, err: false } : { text: 'الفهرس اتقرا: حسابك لسه مفيهوش مشاريع في السحابة.', err: false });
+        }, 1400);
         return () => clearTimeout(t);
     }, [cRefBusy, cRows.length]);
     // مكتبة الإنتاجية في السحابة
@@ -2856,7 +2861,7 @@ export function App() {
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
-                                {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); setTimeout(() => { setCRefBusy(false); }, 1500); }}>{cRefBusy ? 'بيحدّث…' : 'حدّث الفهرس'}</button> : null}
+                                {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); cRefSeen.current = 0; setCRefTick((t) => t + 1); setTimeout(() => { setCRefBusy(false); }, 1500); }}>{cRefBusy ? 'بيحدّث…' : cRefMsg?.err ? 'جرّب تاني' : 'حدّث الفهرس'}</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
                         </div>
