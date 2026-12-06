@@ -720,6 +720,7 @@ export function App() {
     const [lkMsg, setLkMsg] = useState('');
     const [lkErr, setLkErr] = useState(false);
     const fillSecRef = useRef<HTMLInputElement | null>(null);
+    const [fillSecAsk, setFillSecAsk] = useState(false);
     // نسخة احتياطية من روابط المشروع قبل التفضية: بتفضل في المتصفح بعد إعادة التحميل
     const [linkBak, setLinkBak] = useState<{ pid: string; at: string; n: number; preds: [string, NonNullable<Item['preds']>][] } | null>(null);
     const [lkFilter, setLkFilter] = useState('');
@@ -2330,6 +2331,7 @@ export function App() {
             }
             const next = { ...cur, items };
             projectRef.current = next; update(next);
+            setFillSecAsk(false);
             setImportNote(`اتكمّل قسم ${arBand(filled)} من الملف (اتطابقوا بالكود أو بالاسم). ${already ? `${arBand(already)} كان قسمهم موجود. ` : ''}${missed ? `${arBand(missed)} مالقيتلهمش قسم في الملف. ` : ''}مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
             setInteropMsg('');
         } catch (error) {
@@ -3618,6 +3620,7 @@ export function App() {
                     <button type="button" className="boq-linkbtn" onClick={() => setCkHidden(true)}>إخفاء</button>
                 </div>;
             })()}
+            {fillSecAsk && <p className="boq-export-msg is-ok" role="status">اختار ملف MS Project (xml) أو بريمافيرا (xer) من النافذة اللي فتحت — هيكمّل «القسم» للبنود الناقصة بس، ومش هيلمس العلاقات ولا الأسعار ولا المدد. لو النافذة ما فتحتش، اضغط الزرار تاني.</p>}
             <div className="boq-tools">
                 <label className="boq-btn boq-upload">
                     ارفع ملف Excel (xlsx)
@@ -3628,8 +3631,8 @@ export function App() {
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
                 {/* الزر ظاهر دايماً: المشروع ممكن يكون قسمه ناقص في بنود مش كلها، والمستخدم لازم يقدر يكمّله في أي وقت */}
-                <input ref={fillSecRef} type="file" accept=".xml,.xer" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" onChange={(event) => void onFillSections(event)} />
-                <button type="button" className="boq-btn" aria-label="كمّل أقسام البنود من نفس ملف MS Project أو بريمافيرا" onClick={() => fillSecRef.current?.click()}>كمّل أقسام البنود من نفس الملف</button>
+                <input ref={fillSecRef} type="file" accept=".xml,.xer" data-boq="fill-sections" onChange={(event) => void onFillSections(event)} aria-label="ملف MS Project أو بريمافيرا لتكميل الأقسام" style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+                <button type="button" className="boq-btn" aria-label="كمّل أقسام البنود من نفس ملف MS Project أو بريمافيرا" onClick={() => { setFillSecAsk(true); fillSecRef.current?.click(); }}>كمّل أقسام البنود من نفس الملف</button>
                 <label className="boq-btn boq-upload">
                     تحديث المقايسة (ارفع الملف المعدّل)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />
