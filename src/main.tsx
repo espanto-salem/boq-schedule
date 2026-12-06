@@ -87,9 +87,12 @@ createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);
 
 // منع أي نسخة قديمة: شيل أي service worker وكاش قديم، وتحقق من رقم الإصدار
 declare const __BUILD__: string;
+// service worker بيخلي التطبيق يفتح من غير نت: الملفات بتتخزن على الجهاز.
+// النسخة الجديدة بتوصل من الشبكة الأول (network-first للصفحة) — مفيش ريلود تلقائي ومفيش نسخة قديمة عالقة.
 try {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => undefined);
-    if ('caches' in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => undefined);
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('/sw.js?v=' + __BUILD__, { updateViaCache: 'none' }).catch(() => undefined);
+    }
 } catch (e) { /* ignore */ }
 // تعديلات لسه ممكن تضيع: التطبيق بيعلّم الوقت ده كل ما المشروع أو المكتبة يتغيروا
 const hasPendingEdits = () => {

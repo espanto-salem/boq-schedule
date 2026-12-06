@@ -4,8 +4,8 @@ const BUILD = 'v' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 import path from 'node:path';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
-await build({
-  entryPoints: ['src/main.tsx'], bundle: true, splitting: true, format: 'esm', outdir: 'dist', minify: true, platform: 'browser', target: 'es2020', charset: 'utf8', chunkNames: 'chunks/[name]-[hash]',
+const res = await build({
+  entryPoints: ['src/main.tsx'], metafile: true, bundle: true, splitting: true, format: 'esm', outdir: 'dist', minify: true, platform: 'browser', target: 'es2020', charset: 'utf8', chunkNames: 'chunks/[name]-[hash]',
   loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file', '.png': 'file', '.webp': 'file' }, assetNames: 'assets/[name]-[hash]', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', global: 'window', __BUILD__: JSON.stringify(BUILD) },
   logLevel: 'info',
 });
@@ -14,4 +14,15 @@ fs.writeFileSync('dist/index.html', `<!doctype html><html lang="ar" dir="rtl"><h
 fs.writeFileSync('dist/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e36d42"/><stop offset="1" stop-color="#c95f5b"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><rect x="13" y="15" width="36" height="9" rx="4.5" fill="#fff"/><rect x="19" y="28" width="32" height="9" rx="4.5" fill="#fff" opacity=".78"/><rect x="13" y="41" width="24" height="9" rx="4.5" fill="#fff" opacity=".58"/></svg>`);
 for (const [src, dst] of [['src/assets/icon-32.png', 'icon-32.png'], ['src/assets/icon-180.png', 'icon-180.png'], ['src/assets/icon-192.png', 'icon-192.png'], ['src/assets/icon-512.png', 'icon-512.png']]) fs.copyFileSync(src, 'dist/' + dst);
 fs.writeFileSync('dist/version.json', JSON.stringify({ v: BUILD }));
+// service worker: التطبيق يفتح من غير نت (الملفات بتتخزن على الجهاز)، والنسخة الجديدة بتوصل أول ما النت يرجع
+const assetList = Object.keys(res.metafile.outputs).map((f) => f.replace(/^dist/, '')).filter((f) => !/\/main\.(js|css)$/.test(f));
+fs.writeFileSync('dist/sw.js', `const C='gadwal-${BUILD}';
+const SHELL=['/','/index.html','/main.js?v=${BUILD}','/main.css?v=${BUILD}','/boot.js?v=${BUILD}','/icon-192.png','/icon-180.png','/icon-32.png','/icon-512.png','/favicon.svg'${assetList.map((f) => `,'${f}'`).join('')}];
+self.addEventListener('install',(e)=>{self.skipWaiting();e.waitUntil((async()=>{const c=await caches.open(C);await Promise.all(SHELL.map((u)=>c.add(new Request(u,{cache:'reload'})).catch(()=>null)));})());});
+self.addEventListener('activate',(e)=>{e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter((k)=>k.indexOf('gadwal-')===0&&k!==C).map((k)=>caches.delete(k)));await self.clients.claim();})());});
+self.addEventListener('fetch',(e)=>{const req=e.request;if(req.method!=='GET')return;let url;try{url=new URL(req.url);}catch(x){return;}if(url.origin!==self.location.origin)return;if(url.pathname==='/version.json')return;
+ if(req.mode==='navigate'){e.respondWith((async()=>{try{const r=await fetch(req);const c=await caches.open(C);try{await c.put('/index.html',r.clone());}catch(x){}return r;}catch(x){const c=await caches.open(C);const hit=(await c.match('/index.html'))||(await c.match('/'));if(hit)return hit;return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><body style="font-family:sans-serif;padding:24px"><h2>مفيش نت</h2><p>افتح التطبيق مرة واحدة والنت شغال، وبعدها بيفتح من غير نت.</p></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}});}})());return;}
+ e.respondWith((async()=>{const c=await caches.open(C);const hit=await c.match(req);if(hit){fetch(req).then((r)=>{if(r&&r.ok)c.put(req,r.clone()).catch(()=>null);}).catch(()=>null);return hit;}try{const r=await fetch(req);if(r&&r.ok&&r.type==='basic'){c.put(req,r.clone()).catch(()=>null);}return r;}catch(x){return new Response('',{status:504,statusText:'offline'});}})());});
+`);
+
 fs.writeFileSync('dist/boot.js', "(function(){var t0=Date.now(),el=document.getElementById('boq-boot-msg'),btn=document.getElementById('boq-boot-retry');function bust(){var u=location.pathname+'?r='+Date.now();location.replace(u);}if(btn)btn.addEventListener('click',bust);var iv=setInterval(function(){var s=(Date.now()-t0)/1000;if(!el||!document.body.contains(el)){clearInterval(iv);return;}if(s>=10){el.textContent='الصفحة بتاخد وقت أكتر من المعتاد.';if(btn)btn.style.display='block';}else if(s>=6){el.textContent='بنفتح المشروع… ('+Math.round(s)+' ث)';}},300);})();");

@@ -787,6 +787,24 @@ export function App() {
     const [newVer, setNewVer] = useState('');
     // فيه كلام/تعديل لسه ما اتسجلش — البانر والتأكيد بيستخدموه
     const [editPending, setEditPending] = useState(false);
+    // الشبكة: متصل/مقطوع. لو مقطوع، التعديل بيتحفظ على الجهاز وبس، ولما ترجع بنزامن لوحدنا
+    const [net, setNet] = useState<boolean>(() => { try { return navigator.onLine !== false; } catch (e) { void e; return true; } });
+    // عدّاد بيزيد كل مرة الشبكة ترجع — بيعيد تشغيل الرفع للسحابة من غير ما المستخدم يعمل أي حاجة
+    const [netBack, setNetBack] = useState(0);
+    const [netBackMsg, setNetBackMsg] = useState('');
+    useEffect(() => {
+        const onOff = () => { setNet(false); setNetBackMsg(''); };
+        const onOn = () => { setNet(true); setNetBack((n) => n + 1); setNetBackMsg('رجعت الشبكة — بنزامن شغلك مع حسابك…'); };
+        window.addEventListener('offline', onOff);
+        window.addEventListener('online', onOn);
+        return () => { window.removeEventListener('offline', onOff); window.removeEventListener('online', onOn); };
+    }, []);
+    // رسالة «رجعت الشبكة» بتقعد شوية وبعدين تختفي لوحدها
+    useEffect(() => {
+        if (!netBackMsg) return undefined;
+        const t = window.setTimeout(() => setNetBackMsg(''), 6000);
+        return () => window.clearTimeout(t);
+    }, [netBackMsg]);
     useEffect(() => {
         const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
         window.addEventListener('boq:newversion', onNew);
@@ -1417,7 +1435,7 @@ export function App() {
         }, 900);
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked, cloudSeen]);
+    }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked, cloudSeen, netBack]);
     // شبكة أمان: استطلاع خفيف كل 6 ثواني — الـwebsocket مش مضمون على كل الشبكات، والتحديث ما يضيعش
     useEffect(() => {
         const cid = current.cloudId;
@@ -2964,7 +2982,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />فيه تعديلات محلية — هتترفع للسحابة خلال ثانية</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />{net ? 'فيه تعديلات محلية — هتترفع للسحابة خلال ثانية' : 'مفيش نت — التعديلات محفوظة على جهازك، وهتترفع أول ما الشبكة ترجع'}</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
@@ -4373,6 +4391,9 @@ export function App() {
             <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
             <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
+        </div>, document.body)}
+        {(!net || netBackMsg) && createPortal(<div className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
+            <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
         </div>, document.body)}
         {screenPrint && createPortal(<div className="boq-printview is-screen" dir="rtl">
             <div className="boq-printview-bar">
