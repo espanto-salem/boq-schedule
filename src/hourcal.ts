@@ -171,7 +171,8 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         if (endCstrT) {
             const cT = Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN;
             // MFO: النهاية مثبّتة على تاريخ القيد. MEOB/FNLT: ديدلاين، النهاية ما تعدّيهوش
-            if (ctypeE === 'CS_MFO' || (d > 0 ? ck.add(start, d) : start) > cT) start = d > 0 ? ck.sub(cT, d) : cT;
+            const cEndB = cT + DAY_MIN; // تاريخ القيد = آخر يوم شغل، فالحد الفاصل = اليوم اللي بعده
+            if (ctypeE === 'CS_MFO' || (d > 0 ? ck.add(start, d) : start) > cEndB) start = d > 0 ? ck.sub(cEndB, d) : cT;
         }
         start = ck.next(Math.max(0, start));
         es.set(id, start);
@@ -207,7 +208,9 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         const ctypeB = (it.cstrType || '').toUpperCase();
         if (it.cstr && /^CS_(MFO|MEOB|FNLT)$/.test(ctypeB)) {
             const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
-            if (ctypeB === 'CS_MFO' || lateF > cB) { lateF = cB; lateS = d === 0 ? cB : ck.sub(cB, d); }
+            // نهاية يوم القيد نفسه (من غير ما نسنبّ الساعة لأول فترات الشغل) عشان LF يتعرض على تاريخ القيد
+            const cBb = Math.floor(cB / DAY_MIN) * DAY_MIN + DAY_MIN - 1;
+            if (ctypeB === 'CS_MFO' || lateF > cBb) { lateF = cBb; lateS = d === 0 ? cB : ck.sub(cBb, d); }
         } else if (it.cstr && ctypeB === 'CS_SNLT') {
             const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
             if (lateS > cB) { lateS = cB; lateF = d === 0 ? cB : ck.add(cB, d); }
