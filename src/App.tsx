@@ -3532,27 +3532,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { void (async () => {
-                    const sug = kbProposals(project);
-                    let added = 0;
-                    const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => `${p.id}|${p.type}`)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = `${p.id}|${p.type}`; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; });
-                    let next = { ...sug, items };
-                    let fromKb2 = 0; let kb2Err = false;
-                    try {
-                        const { activitySuggest } = await import('./linkkb2');
-                        const r = await activitySuggest(next);
-                        fromKb2 = r.added;
-                        if (r.added) next = { ...next, items: r.items };
-                    } catch { kb2Err = true; }
-                    update(next); projectRef.current = next;
-                    const found = auditLinks(next); setLinkAudit(found);
-                    const parts: string[] = [];
-                    if (added > 0) parts.push(`${added} رابط من قاعدة التسلسل`);
-                    if (fromKb2 > 0) parts.push(`${fromKb2} رابط من قاعدة الأنشطة`);
-                    setImportNote(parts.length
-                        ? `ضفنا ${parts.join(' و')} كمقترح، وعلاقاتك الموجودة زي ما هي. وهي مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».`
-                        : (kb2Err ? 'قاعدة الأنشطة مش متاحة دلوقتي — علاقاتك الموجودة زي ما هي.' : 'مفيش اقتراحات جديدة للمشروع ده — علاقاتك الموجودة زي ما هي.'));
-                })(); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => `${p.id}|${p.type}`)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = `${p.id}|${p.type}`; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط من قاعدة التسلسل كمقترح، وعلاقاتك الموجودة زي ما هي. وهي مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
