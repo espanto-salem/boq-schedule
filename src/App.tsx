@@ -42,6 +42,7 @@ import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate
 import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
 import { KbPanel } from './KbPanel';
+import { SectorTemplates } from './SectorTemplates';
 import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
@@ -2687,6 +2688,7 @@ export function App() {
                     <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي (Demo)</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
                 </div>
+                <SectorTemplates />
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
                     {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
