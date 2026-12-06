@@ -88,7 +88,7 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -98,7 +98,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         const hasPreds = row.preds.some((p) => ids.has(p.key));
         const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
         return {
-            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة',
+            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '',
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
@@ -226,6 +226,9 @@ export function importMspdi(xmlText: string): Imported {
         return 0;
     };
     void daysPerWeek; void daysPerMonth;
+    // «القسم» من شجرة الـWBS في ملف MS Project: اسم الملخّص الأب (نفس الميزة اللي ترتيب المقترحات بيستخدمها)
+    const outlineName = new Map<string, string>();
+    taskEls.forEach((t) => { const on = text(t, 'OutlineNumber'); if (on) outlineName.set(on, text(t, 'Name') || ''); });
     taskEls.forEach((t) => {
         if (text(t, 'Summary') !== '1') return;
         const lp = kids(t, 'PredecessorLink').map((p) => ({ key: text(p, 'PredecessorUID'), type: MSP_TO_TYPE[Number(text(p, 'Type'))] || 'FS', lag: Math.round(lagOf(p) * 100) / 100 }));
@@ -254,7 +257,9 @@ export function importMspdi(xmlText: string): Imported {
         const myH = (calList.find((c) => c.id === myCal) || ({} as Calendar)).hoursPerDay || dayH;
         const msNote = /g=ms:([SF])/.exec(extOf(t));
         const taskCostM = Number(text(t, 'Cost')) || Number(text(t, 'FixedCost')) || 0;
-        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cstrType: cstrTypeM || undefined, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
+        const onum = text(t, 'OutlineNumber');
+        const parentOn = onum && onum.includes('.') ? onum.slice(0, onum.lastIndexOf('.')) : '';
+        rows.push({ key: u, name: text(t, 'Name') || `مهمة ${u}`, days: hoursToDays(hours, myH), startISO: start, preds, milestone: text(t, 'Milestone') === '1' || hours === 0, code: text(t, 'WBS'), sec: parentOn ? (outlineName.get(parentOn) || '') : '', cal: myCal, hrs: hours, cstr: cstrM, cstrOn: ctype === 2, cstrType: cstrTypeM || undefined, cost: taskCostM, ...(msNote ? { msKind: msNote[1] as 'S' | 'F' } : {}) });
     });
     if (!rows.length) throw new Error('مفيش مهام في الملف');
     if (summaryLinks) notes.push(`${summaryLinks} علاقة كانت على مهام ملخّصة (Summary)، اتحوّلت لعلاقات على كل مهامها الفرعية.`);
@@ -481,6 +486,12 @@ export function importXer(text: string): Imported {
         preds.set(p.task_id, list);
     });
     if (lagMixed) notes.push(`تنبيه: ${arRel(lagMixed)} فيها فارق زمني بين بنود بتقاويم مختلفة. الفارق اتحوّل لساعات يوم المشروع، فراجعه.`);
+    // اسم الـWBS لكل بند = «القسم» بتاعه (نفس الميزة اللي ترتيب المقترحات بيستخدمها)
+    const wbsName = new Map<string, string>();
+    (tables.get('PROJWBS')?.rows || []).forEach((w) => {
+        const nm = (w.wbs_name || w.wbs_short_name || '').trim();
+        if (w.wbs_id && nm) wbsName.set(w.wbs_id, nm);
+    });
     taskT.rows.forEach((r) => {
         const mile = /Mile/i.test(r.task_type || '');
         if (/WBS/i.test(r.task_type || '')) return;
@@ -495,7 +506,7 @@ export function importXer(text: string): Imported {
         const cdate = String(r.cstr_date || '').slice(0, 10);
         // كل أنواع القيود (بداية ونهاية) بتتحفظ — قبل كده كان بيتجاهل MFO/MEOB/SNLT/FNLT تمامًا والقيد يضيع في التصدير
         const cstr = cdate && /^CS_/i.test(ctype) ? cdate : '';
-        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, sec: wbsName.get(r.wbs_id) || '', msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');
