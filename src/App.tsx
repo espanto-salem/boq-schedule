@@ -1238,6 +1238,32 @@ export function App() {
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, profRaw]);
+    // تطبيق نسخة السحابة على مشروع محلي: لو عندنا تعديلات محلية لسه ما اترفعت، بندمج بدل ما نستبدل
+    const applyRemoteProject = (cid: string, entryId: string, r: Remote) => {
+        const localEntry = libRef.current.list.find((x) => x.id === entryId);
+        if (!localEntry) return;
+        let np: Project | null = null;
+        try { np = normalize(JSON.parse(r.data) as Project); } catch (e) { void e; }
+        if (!np) return;
+        const local = localEntry.project;
+        const localJson = JSON.stringify(local);
+        const localDirty = lastSent.current[cid] !== localJson;
+        let next: Project = np;
+        let conflicts = 0;
+        if (localDirty && localJson !== JSON.stringify(np)) {
+            const m = mergeProjects(local, np);
+            next = m.project; conflicts = m.conflicts;
+        }
+        try { if (localJson !== JSON.stringify(next)) pushVersion(entryId, local, { force: true }); } catch (e) { void e; }
+        revRef.current[cid] = r.updatedAt;
+        const latest = libRef.current;
+        commit({ ...latest, list: latest.list.map((x) => (x.id === entryId ? { ...x, project: next, name: r.name } : x)) });
+        if (!localDirty || !conflicts) lastSent.current[cid] = JSON.stringify(next);
+        setAckId(cid);
+        setSyncNote(conflicts ? 'فيه تعارض — دمجت شغلك مع نسخة السحابة' : 'وصل تحديث جديد من السحابة ✓');
+    };
+    const applyRef = useRef(applyRemoteProject);
+    applyRef.current = applyRemoteProject;
     // رفع تعديلات المشروع الحالي
     useEffect(() => {
         const cid = current.cloudId;
@@ -1249,19 +1275,10 @@ export function App() {
             const t0 = window.setTimeout(() => {
                 void cm.fetchRemote(cid).then((r) => {
                     try {
-                        if (r) {
-                            const np = normalize(JSON.parse(r.data) as Project);
-                            const local = projectRef.current;
-                            const differs = np && JSON.stringify(np) !== JSON.stringify(local);
-                            if (np && differs && r.updatedAt > (revRef.current[cid] || 0)) {
-                                // نسخة الجهاز بتتحفظ في سجل النسخ قبل الاستبدال — ممنوع نضيّع شغل بصمت
-                                try { pushVersion(current.id, local, { force: true }); } catch (er) { void er; }
-                                const latest = libRef.current;
-                                commit({ ...latest, list: latest.list.map((x) => (x.id === current.id ? { ...x, project: np, name: r.name } : x)) });
-                                setSyncNote('وصل تحديث جديد من السحابة ✓');
-                            }
+                        if (r && r.updatedAt > (revRef.current[cid] || 0)) {
+                            applyRef.current(cid, current.id, r);
+                        } else if (r) {
                             revRef.current[cid] = r.updatedAt;
-                            if (np) lastSent.current[cid] = JSON.stringify(np);
                             setAckId(cid);
                         }
                     } catch (er) { void er; }
@@ -1302,6 +1319,23 @@ export function App() {
         return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, project, current.cloudId, current.name, current.role, cBlocked, cloudSeen]);
+    // شبكة أمان: استطلاع خفيف كل 6 ثواني — الـwebsocket مش مضمون على كل الشبكات، والتحديث ما يضيعش
+    useEffect(() => {
+        const cid = current.cloudId;
+        if (!cm || !cUser || !cid || current.role === 'viewer' || cBlocked || !cloudSeen[cid]) return undefined;
+        const tick = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            void cm.fetchRemote(cid).then((r) => {
+                if (!r || !r.updatedAt) return;
+                if (r.by === cm.clientId || r.updatedAt <= (revRef.current[cid] || 0)) return;
+                if (Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now()) return;
+                applyRef.current(cid, current.id, r);
+            }).catch(() => undefined);
+        };
+        const id = window.setInterval(tick, 6000);
+        return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cm, cUser, current.cloudId, current.id, current.role, cBlocked, cloudSeen]);
     // استقبال تعديلات من أجهزة/أشخاص تانيين
     useEffect(() => {
         if (!cm || !cUser) return undefined;
@@ -1315,22 +1349,7 @@ export function App() {
             setCloudSeen((prev) => (prev[cid] ? prev : { ...prev, [cid]: true }));
             if (e.cloudId === libRef.current.list.find((x) => x.id === libRef.current.current)?.cloudId) setCRemote(r);
             if (r.by === cm.clientId || r.updatedAt <= (revRef.current[cid] || 0)) return;
-            const applyRemote = () => {
-                try {
-                    const np = normalize(JSON.parse(r.data) as Project);
-                    if (!np) return;
-                    // ممنوع نضيّع شغل بصمت: نسخة الجهاز المحلية بتتحفظ في سجل نسخ المشروع قبل الاستبدال
-                    try {
-                        const localEntry = libRef.current.list.find((x) => x.id === e.id);
-                        if (localEntry && JSON.stringify(localEntry.project) !== JSON.stringify(np)) pushVersion(e.id, localEntry.project, { force: true });
-                    } catch (er) { void er; }
-                    revRef.current[cid] = r.updatedAt;
-                    lastSent.current[cid] = JSON.stringify(np); setAckId(cid);
-                    const latest = libRef.current;
-                    commit({ ...latest, list: latest.list.map((x) => (x.id === e.id ? { ...x, project: np, name: r.name } : x)) });
-                    setSyncNote('وصل تحديث جديد من السحابة ✓');
-                } catch (er) { void er; }
-            };
+            const applyRemote = () => { try { applyRef.current(cid, e.id, r); } catch (er) { void er; } };
             // تعديل محلي لسه ما اترفعش: ممنوع نستبدل المشروع من تحت إيد اللي بيكتب — بنأجّل التحديث لحد ما يسيب الخانة
             const deferRemote = () => {
                 if (cancelled) return;
