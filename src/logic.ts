@@ -593,7 +593,10 @@ export function auditLinks(project: Project): LinkIssue[] {
         issues.push({ kind: 'baddate', ids: badDate.map((it) => it.id), text: `${badDate.length} بند تاريخ نهايته قبل بدايته: ${badDate.slice(0, 3).map((it) => `«${clip(it.name)}» (${it.startISO} ← ${it.endISO})`).join(' · ')}${badDate.length > 3 ? ' …' : ''} — مستحيل، راجع تواريخ الملف` });
     }
     // 7) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
-    items.filter((it) => strictStage(it.name) === null).slice(0, 15).forEach((it) => {
+    const unclassified = items.filter((it) => strictStage(it.name) === null);
+    // نفس الوصف متكرر في الملف (shop drawings submittal/approval) — ملاحظة واحدة لكل وصف بدل 15 سطر متكرر
+    const seenName = new Set<string>();
+    unclassified.filter((it) => { const k = it.name.trim(); if (seenName.has(k)) return false; seenName.add(k); return true; }).slice(0, 15).forEach((it) => {
         issues.push({ kind: 'unclassified', ids: [it.id], text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبيًا — راجع مكانه في التسلسل` });
     });
     return issues;

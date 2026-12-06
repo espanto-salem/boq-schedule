@@ -65,7 +65,12 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const log = project.feedback || [];
     // الفحص المحلي: بيشتغل أوفلاين بالكامل (وضع الضيف كمان) — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
     const localIssues = useMemo(() => auditLinks(project), [project.items]);
-    const localCount = (k: string) => localIssues.filter((i) => i.kind === k).length;
+    // عدد الروابط/البنود المتأثرة، مش عدد سطور الملاحظات (ملاحظة واحدة ممكن تلم 2 رابط)
+    const localCount = (k: string) => {
+        const list = localIssues.filter((i) => i.kind === k);
+        if (k === 'neglag' || k === 'duplicate' || k === 'baddate') return new Set(list.flatMap((i) => i.ids || [])).size;
+        return list.length;
+    };
 
     const record = (entry: FeedbackEntry, items: Item[]) => {
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat([entry]) });
