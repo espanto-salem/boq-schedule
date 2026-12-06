@@ -127,7 +127,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
     const preds = new Map<string, { id: string; type: string; lag: number }[]>();
     items.forEach((item) => {
         preds.set(item.id, ((item.preds || []) as { id: string; type?: string; lag?: number }[])
-            .filter((p) => p && p.id !== item.id && byId.has(p.id))
+            // مقترحات قاعدة التسلسل ('suggested') مش بتدخل التقويم قبل الاعتماد
+            .filter((p) => p && p.id !== item.id && byId.has(p.id) && (p as { status?: string }).status !== 'suggested')
             .map((p) => ({ id: p.id, type: p.type || 'FS', lag: p.lag || 0 })));
     });
 

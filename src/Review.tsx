@@ -58,7 +58,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const act = (row: RelRow, action: 'accept' | 'reject') => {
         const items = project.items.map((it) => {
             if (it.id !== row.item.id) return it;
-            if (action === 'reject') return { ...it, preds: it.preds.filter((p) => !(p.id === row.pred.id && p.type === row.pred.type)) };
+            // الرفض بيشيل المقترح نفسه بس — مش رابط أصلي من الملف أو رابط معتمد
+            if (action === 'reject') return { ...it, preds: it.preds.filter((p) => !(p.id === row.pred.id && p.type === row.pred.type && (p.status === 'proposed' || p.status === 'suggested'))) };
             return { ...it, preds: it.preds.map((p) => (p.id === row.pred.id && p.type === row.pred.type ? { ...p, status: 'accepted' as const } : p)) };
         });
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action }, items);
