@@ -396,6 +396,15 @@ export function divisionOf(sheetName: string): string {
     return s.replace(/^(ال)?(أعمال|اعمال)\s*/, '').trim() || s;
 }
 
+/** رقم مسلسل في عمود «م» مش كود بند: المسلسلات مابتقطعش وراثة اسم البند الأب */
+const isSerialCode = (c: string) => /^\d{1,4}$/.test(c);
+/** اسم البند الأب للوراثة: أول 70 حرف لو الوصف طويل */
+const ctxOf = (t: string) => (t.length <= 70 ? t : t.slice(0, 70).replace(/\s+\S*$/, ''));
+/** صف تكملة: اسم قصير أو بيبدأ بعلامة فرع (أ- / 1- / قطر / مقاس / سعة …) */
+const isContinuation = (n: string) => n.length <= 40
+    || /^\s*(?:[أ-يa-z]|[\d\u0660-\u0669]+)\s*[-.)]/.test(n)
+    || /^\s*(?:قطر|مقاس|سعة|بوص|مم|سم|عرض|طول|ارتفاع|عمق|عدد)/.test(n);
+
 export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     const { cols } = plan;
     const lines: string[] = [];
@@ -430,6 +439,8 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         // ملف من غير صف عناوين: الصف الأول لو الكمية فيه نص يبقى هو العناوين
         if (plan.header < 0 && r === sheet.rows.findIndex((x) => x && x.some((c) => c)) && get(row, cols.qty) && qty !== qty) continue;
         if (TOTAL_NAME.test(name)) { ctx = ''; skip(r, 'سطر إجمالي', name); continue; }
+        // سطر مراجعة/ترويسة في آخر الشيت (Rev. / Riv. + كود المستند في عمود الكمية) مش بند
+        if (/^(?:rev|riv|revision|مراجعة|مراجعه)\.?$/i.test(name)) { skip(r, 'سطر مراجعة/ترويسة', row.filter(Boolean).join(' · ')); continue; }
         if (!(qty > 0)) {
             const rateOnly = parseNum(get(row, cols.rate));
             // صف بند حقيقي بكمية نص («كام»/«abc») أو مالوش كمية: يدخل بكمية 0 ويتعدّ في المعاينة،
@@ -441,8 +452,9 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
                 // بند متسعر بس مالوش كمية: يدخل بكمية 0 ويظهر في كارت البيانات الناقصة
                 let zeroName = name;
                 let zeroCode = code;
-                if (code) { ctx = ''; ctxCode = code; subN = 0; }
-                else if (ctx && ctx !== name) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) zeroCode = `${ctxCodeOf}-${subN}`; }
+                const zeroSerial = isSerialCode(code);
+                if (code && !zeroSerial) { ctx = ''; ctxCode = code; subN = 0; }
+                if (ctx && ctx !== name && (!code || (zeroSerial && isContinuation(name)))) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf && !zeroSerial) zeroCode = `${ctxCodeOf}-${subN}`; }
                 const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
                 const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
                 lines.push([short(zeroName, 4000), '0', zeroUnit, ...(qtyBad ? ['#qtybad=1'] : []), ...(rateOnly > 0 ? [`#rate=${rateOnly}`] : []), ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
@@ -451,8 +463,13 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
             }
             if (!/^[\d.\s\-]+$/.test(name)) {
                 const clean = name.replace(/^[\d\u0660-\u0669]+\s*[-.)]\s*/, '').replace(/^[أ-ي]\s+/, '').trim();
-                if (clean.length >= 3 && clean.length <= 70 && !isNoteRow(clean)) { sec = clean; if (headings.length < 60) headings.push(clean); }
-                ctx = code ? name : ''; ctxCodeOf = code;
+                const isHead = clean.length >= 3 && clean.length <= 70 && !isNoteRow(clean);
+                if (isHead) { sec = clean; if (headings.length < 60) headings.push(clean); }
+                // صف عنوان بيورّث اسمه لصفوف التكملة اللي تحته (مقاسات/أقطار/سعات)، حتى لو الوصف طويل
+                const isCtx = clean.length >= 3 && !isNoteRow(clean);
+                ctx = isCtx || code ? ctxOf(clean) : '';
+                ctxCodeOf = code;
+                subN = 0;
             }
             continue;
         }
@@ -461,8 +478,9 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (!(rate > 0) && tot > 0) rate = Math.round((tot / qty) * 100) / 100;
         let itemName = name;
         let outCode = code;
-        if (code) { ctx = ''; ctxCode = code; subN = 0; }
-        else if (ctx && ctx !== name) { itemName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) outCode = `${ctxCodeOf}-${subN}`; }
+        const serial = isSerialCode(code);
+        if (code && !serial) { ctx = ''; ctxCode = code; subN = 0; }
+        if (ctx && ctx !== name && (!code || (serial && isContinuation(name)))) { itemName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf && !serial) outCode = `${ctxCodeOf}-${subN}`; }
         const unitCell = get(row, cols.unit);
         const kgKey = unitKey(unitCell);
         const isKg = /^(كجم|كيلو|كيلوجرام|كيلوجرامات|kg|kgs)$/.test(kgKey) || (!unitCell && /^\s*بالكيلو/.test(squash(name)));
