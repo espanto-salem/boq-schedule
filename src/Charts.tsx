@@ -18,14 +18,6 @@ function useWidth(): [React.RefObject<HTMLDivElement>, number] {
     return [ref, width];
 }
 
-function niceMax(value: number): number {
-    if (value <= 0) return 1;
-    const mag = Math.pow(10, Math.floor(Math.log10(value)));
-    const norm = value / mag;
-    const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
-    return step * mag;
-}
-
 function tightMax(value: number): number {
     // سقف المحور تلقائي وقريب من أعلى قيمة فعلية (مش أقرب 1/2/5/10 اللي بتسيب فراغ كبير)
     if (value <= 0) return 1;
@@ -58,8 +50,8 @@ export function BarChart(props: {
     const [box, W] = useWidth();
     const PAD = { l: 44, r: props.line ? 46 : 12, t: 16, b: 30 };
     const n = Math.max(1, props.values.length);
-    const max = niceMax(Math.max(...props.values, 0));
-    const lineMax = props.line ? niceMax(Math.max(...props.line, 0)) : 1;
+    const max = tightMax(Math.max(...props.values, 0));
+    const lineMax = props.line ? tightMax(Math.max(...props.line, 0)) : 1;
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;
     const slot = iw / n;

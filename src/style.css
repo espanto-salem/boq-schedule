@@ -482,7 +482,7 @@ body { background: var(--ds-page); }
 html[data-boq-theme="dark"] {
     --ds-page: #0f1420; --ds-bg1: #171d2b; --ds-raised: #212a3b; --ds-ink: #e9eef7; --ds-ink-2: #c2cad9; --ds-ink-3: #97a2b6; --ds-ink-4: #6d788d;
     --ds-hairline: #2b3446; --ds-line: #3b465b; --ds-red: #ff7b7b; --ds-blue: #8ea8e0; --ds-teal: #7fc0ae;
-    --ds-accent: #ff8a5c; --ds-green: #5fcf9a; --ds-green-soft: #1e3a2e;
+    --ds-accent: #ff8a5c; --ds-green: #5fcf9a; --ds-green-soft: #1e3a2e; --ds-avatar-bg: #b34a12;
     --ds-foreground-1: #e9eef7; --ds-foreground-2: #c2cad9; --ds-foreground-3: #97a2b6;
     color-scheme: dark;
 }
@@ -495,7 +495,7 @@ html[data-boq-theme="blue"] {
 html[data-boq-theme="earth"] {
     --ds-page: #f5f1e8; --ds-bg1: #fffdf8; --ds-raised: #efe8da; --ds-ink: #33291f; --ds-ink-2: #4d4033; --ds-ink-3: #6f6152; --ds-ink-4: #a3947f;
     --ds-hairline: #e2d8c6; --ds-line: #d0c3ac; --ds-red: #a8452f; --ds-blue: #5d7a5a; --ds-teal: #7d8f52;
-    --ds-accent: #b06a3b; --ds-green: #4f7a3a; --ds-green-soft: #e8eede;
+    --ds-accent: #b06a3b; --ds-green: #4f7a3a; --ds-green-soft: #e8eede; --ds-avatar-bg: #9a5a30;
     --ds-foreground-1: #33291f; --ds-foreground-2: #4d4033; --ds-foreground-3: #6f6152;
 }
 html { font-family: var(--ds-font-body, 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif); color: var(--ds-ink); }
@@ -1164,13 +1164,13 @@ body { max-width: 100%; }
 .boq-usermenu { position: relative; }
 .boq-usermenu.is-side { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
 .boq-usermenu.is-side .boq-userchip { width: 100%; justify-content: space-between; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); border-radius: 12px; padding: 7px 10px; }
-.boq-usermenu.is-side .boq-useravatar { background: var(--ds-accent, #e2703a); color: #fff; }
+.boq-usermenu.is-side .boq-useravatar { background: var(--ds-avatar-bg, var(--ds-accent, #e2703a)); color: #fff; }
 .boq-usermenu.is-side .boq-userdrop { inset-inline-start: 0; inset-inline-end: auto; max-width: calc(100vw - 24px); }
 
 .boq-userchip { font: inherit; display: inline-flex; align-items: center; gap: 8px; color: var(--ds-ink); background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 10px 4px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, box-shadow .15s; }
 .boq-userchip:hover { border-color: var(--ds-accent); }
 .boq-userchip[aria-expanded="true"] { border-color: var(--ds-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 18%, transparent); }
-.boq-useravatar { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ds-accent); color: var(--ds-accent-ink, #fff); font-size: 13px; font-weight: 700; flex: none; }
+.boq-useravatar { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ds-avatar-bg, var(--ds-accent)); color: var(--ds-accent-ink, #fff); font-size: 13px; font-weight: 700; flex: none; }
 .boq-useravatar.is-big { width: 38px; height: 38px; font-size: 17px; }
 .boq-username { font-weight: 600; font-size: 14px; }
 .boq-usercaret { font-size: 11px; color: var(--ds-ink-3); transition: transform .15s; }
