@@ -2211,10 +2211,8 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
     .boq-side { max-height: none; }
     .boq-side-proj { max-height: 40vh; overflow: auto; }
 }
-/* اللوجو الغامق على الثيم الغامق */
-html[data-boq-theme="dark"] .boq-logo-mark.is-img img,
-html[data-boq-theme="dark"] .boq-ob-side-top img,
-html[data-boq-theme="dark"] .lp-brand img { filter: brightness(0) invert(1); }
+/* اللوجو على الثيم الغامق: من غير فلتر (الفلتر كان بيحوّله مربع أبيض فاضي) — الخلفية البيضا بتخلي العلامة مقروءة */
+html[data-boq-theme="dark"] .boq-logo-mark.is-img { background: #ffffff; }
 /* شريط «فارق/يوم» في RTL: الكلمة والرقم في سطر واحد */
 .boq-lag { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .boq-lag input { width: 64px; }
@@ -2245,3 +2243,16 @@ html[data-boq-theme="dark"] { --ds-ink-4: #9aa5b8; }
 .boq-idel:hover, .boq-idel:focus-visible { color: #a8431a; border-color: #a8431a; background: #fdf3ef; }
 .boq-idel.is-ask { font-size: 12px; color: #fff; background: #a8431a; border-color: #a8431a; }
 .boq-idel:focus-visible { outline: 2px solid #2a6f62; outline-offset: 1px; }
+
+/* ===== تباين الثيم الغامق (قياس المراجع: أخضر 1.88، شيك 2.35، أحمر 2.19) ===== */
+html[data-boq-theme="dark"] .boq-checklist li.is-ok,
+html[data-boq-theme="dark"] .boq-export-msg.is-ok { color: #7ee2b0; }
+html[data-boq-theme="dark"] .boq-export-msg.is-err { color: #ffb3b8; }
+html[data-boq-theme="dark"] .boq-glabel.is-mile,
+html[data-boq-theme="dark"] .boq-mdate,
+html[data-boq-theme="dark"] .boq-gname.is-group,
+html[data-boq-theme="dark"] .boq-glabel.is-group .boq-gname { color: #ffab7d; }
+html[data-boq-theme="dark"] .boq-side-proj label { color: #b9c2d0; }
+html[data-boq-theme="dark"] .boq-badge { color: #ffd8a8; }
+html[data-boq-theme="dark"] .boq-today,
+html[data-boq-theme="dark"] .boq-gtoday { color: #ffd8a8; }
