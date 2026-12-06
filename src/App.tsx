@@ -719,6 +719,7 @@ export function App() {
     const [lkLag, setLkLag] = useState(0);
     const [lkMsg, setLkMsg] = useState('');
     const [lkErr, setLkErr] = useState(false);
+    const fillSecRef = useRef<HTMLInputElement | null>(null);
     // نسخة احتياطية من روابط المشروع قبل التفضية: بتفضل في المتصفح بعد إعادة التحميل
     const [linkBak, setLinkBak] = useState<{ pid: string; at: string; n: number; preds: [string, NonNullable<Item['preds']>][] } | null>(null);
     const [lkFilter, setLkFilter] = useState('');
@@ -3254,18 +3255,20 @@ export function App() {
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}
             </div>}
-            <div className="boq-linkbar" style={winW < 700 ? { display: 'none' } : undefined}>
+            <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ تعديل العلاقات مفعّل (اضغط للإيقاف)' : 'تعديل العلاقات'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
-                    <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
-                    <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
-                    <span className="boq-muted">{sel.length ? `محدد ${arBand(sel.length)}` : 'اختار البنود اللي عايز تربطها'}</span>
-                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
-                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
-                    <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
-                    <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
-                    <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
+                    <span className="boq-lk-sel">
+                        <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                        <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
+                        <span className="boq-muted">{sel.length ? `محدد ${arBand(sel.length)}` : 'اختار البنود اللي عايز تربطها'}</span>
+                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
+                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
+                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
+                        <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
+                        <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
+                    </span>
                     <button type="button" className="boq-btn is-quiet" onClick={clearAllLinks}>افصل كل روابط المشروع</button>
                 </>}
                 {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arRel(linkBak.n)})</button>}
@@ -3612,10 +3615,10 @@ export function App() {
                     استورد من MS Project / بريمافيرا
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
-                {project.items.some((it) => !(it.sec || '').trim()) && <label className="boq-btn boq-upload">
-                    كمّل أقسام البنود من نفس الملف
-                    <input type="file" accept=".xml,.xer" onChange={(event) => void onFillSections(event)} />
-                </label>}
+                {project.items.some((it) => !(it.sec || '').trim()) && <>
+                    <input ref={fillSecRef} type="file" accept=".xml,.xer" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" onChange={(event) => void onFillSections(event)} />
+                    <button type="button" className="boq-btn" aria-label="كمّل أقسام البنود من نفس ملف MS Project أو بريمافيرا" onClick={() => fillSecRef.current?.click()}>كمّل أقسام البنود من نفس الملف</button>
+                </>}
                 <label className="boq-btn boq-upload">
                     تحديث المقايسة (ارفع الملف المعدّل)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />

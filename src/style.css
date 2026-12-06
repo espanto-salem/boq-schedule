@@ -2310,3 +2310,24 @@ html[data-boq-theme="dark"] .boq-glabel.is-group {
   color: var(--ds-ink);
 }
 html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,255,255,.05); }
+
+/* ===== مراجعة 1450: تابلت وموبايل ===== */
+/* 1) تحت 860: السايدبار ينزل تحت المحتوى بدل ما ياخد أول 275px من الشاشة */
+@media (max-width: 860px) {
+    .boq-app { display: flex; flex-direction: column; }
+    .boq-main { order: 1; }
+    .boq-side { order: 2; position: static; height: auto; margin-bottom: 96px; border-top: 1px solid var(--ds-hairline); border-inline-end: 0; }
+}
+/* 2) أدوات تحديد البنود في شريط الروابط: مخفية على الموبايل عشان «افصل الكل» و«رجّع الروابط» يفضلوا متاحين */
+.boq-lk-sel { display: contents; }
+@media (max-width: 700px) { .boq-lk-sel { display: none !important; } }
+/* 3) أهداف لمس 34px على التابلت (768/1024) */
+@media (max-width: 1024px) {
+    .boq-btn, .boq-pill, .boq-chip, .boq-sorttog button, .boq-linkbtn, .boq-x { min-height: 34px; }
+    .boq-linkbtn { display: inline-flex; align-items: center; padding: 6px 8px; }
+    .boq-x { min-width: 34px; }
+    .boq-gantt .boq-gms, .boq-gantt .boq-ghide { min-width: 34px; }
+    .boq-chips2 button { width: 34px; height: 34px; }
+}
+/* 4) أسماء الأقسام الطويلة: تلف بدل ما تتقطع */
+.boq-deptag { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
