@@ -2303,3 +2303,10 @@ html[data-boq-theme="dark"] .boq-good { color: #7ee2b0; }
 html[data-boq-theme="dark"] .boq-bad { color: #ffb3b8; }
 html[data-boq-theme="dark"] .boq-today-tag { background: #ffd8a8; color: #201503; }
 html[data-boq-theme="dark"] .boq-badge.is-est { background: #ffd8a8; color: #201503; }
+
+/* صف المرحلة في الجانت على الثيم الغامق: التدرج الفاتح كان بيبان كأنه خلفية بيضا وسط ثيم غامق */
+html[data-boq-theme="dark"] .boq-glabel.is-group {
+  background: linear-gradient(90deg, var(--ds-group-a-dark, rgba(255,171,125,.14)), var(--ds-raised));
+  color: var(--ds-ink);
+}
+html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,255,255,.05); }
