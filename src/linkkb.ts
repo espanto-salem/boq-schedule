@@ -99,7 +99,8 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         const out: Prop[] = [];
         for (const pick of ranked) {
             if (out.length >= 3) break;
-            if (pick.s <= 0) break;
+            // قرار مصطفى (٦ ديسمبر): مفيش عتبة على الدرجة — بناخد أعلى ٣ دايماً.
+            // نفس الفئة لسه ممنوعة فوق (oc === cc continue)، فالمقترحات مش جوه الفئة الواحدة.
             if (wouldCycle(items, pick.it.id, cur.id)) continue;
             const t = typeOf.get(`${pick.c}>${cc}`) || 'FS';
             const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
