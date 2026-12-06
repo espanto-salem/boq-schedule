@@ -1,5 +1,5 @@
 declare const __BUILD__: string;
-import { sequenceWithKb } from './linkkb';
+import { kbProposals } from './linkkb';
 import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
@@ -3530,7 +3530,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = sequenceWithKb(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const seenPair = new Set<string>(); const items = sug.items.map((it) => { const seen = new Set<string>(); const preds = (it.preds || []).filter((p) => { const k = `${p.id}|${p.type}`; if (seen.has(k)) return false; seen.add(k); if (p.status === 'proposed' && p.src === 'rules' && p.ruleRef === undefined) { added += 1; seenPair.add(`${it.id}|${p.id}`); } return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added ? `ضفنا ${added} رابط من قاعدة التسلسل كمقترح، وعلاقاتك الموجودة زي ما هي. المقترحات دي بتتحسب في الجدول لحد ما تشيلها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
