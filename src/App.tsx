@@ -1331,7 +1331,7 @@ export function App() {
                 if (r.by === cm.clientId || r.updatedAt <= (revRef.current[cid] || 0)) return;
                 if (Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now()) return;
                 applyRef.current(cid, current.id, r);
-            }).catch(() => undefined);
+            }).catch((e) => { try { (window as unknown as { __boqPollErr?: string }).__boqPollErr = String((e as Error).message || e); } catch (er) { void er; } });
         };
         const id = window.setInterval(tick, 6000);
         return () => window.clearInterval(id);
