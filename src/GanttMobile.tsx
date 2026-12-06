@@ -40,7 +40,8 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     const total = Math.max(1, schedule.total);
     // في وضع الملاءمة: كل أيام المشروع بالظبط في عرض الشريط المتاح
     const trackView = Math.max(120, boxW - nameW - 2);
-    const dayW = zoom === 'fit' ? Math.max(0.9, trackView / (total + 1)) : ZOOMS[zoom];
+    // «ملاءمة» بتوسّع الشريط على عرض الصندوق، بس من غير ما الشهر يضيق لأقل من ~40px
+    const dayW = zoom === 'fit' ? Math.max(1.3, trackView / (total + 1)) : ZOOMS[zoom];
     const trackW = Math.ceil((total + 1) * dayW);
     const weekend = (project.weekend && project.weekend.length ? project.weekend : [5, 6]) as number[];
 
@@ -78,7 +79,9 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
         const el = boxRef.current;
         if (!el) return;
         const at = todayIndex > 0 ? todayIndex : 0;
-        el.scrollLeft = Math.max(0, at * dayW - 90);
+        const maxSL = Math.max(0, el.scrollWidth - el.clientWidth);
+        // «ملاءمة» بتفتح من أول الجدول (scrollLeft 0)؛ باقي الزوم بيتودّي على النهاردة في حدود الشريط
+        el.scrollLeft = zoom === 'fit' ? 0 : Math.min(maxSL, Math.max(0, at * dayW - 90));
         setScrollLeft(el.scrollLeft);
     }, [zoom, dayW, todayIndex]);
 
@@ -153,7 +156,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                                 className={`gm-bar${it.critical ? ' is-crit' : ''}`}
                                 style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb') }}
                             />
-                            {todayIndex >= 0 ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
+                            {todayIndex >= 0 && todayIndex <= total ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
                         </div>
                     </div>
                 ))}
