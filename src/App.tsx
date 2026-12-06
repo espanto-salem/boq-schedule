@@ -1911,7 +1911,7 @@ export function App() {
         projectRef.current = next; update(next);
         try { localStorage.removeItem('boq.linksbackup.v1'); } catch (e) { void e; }
         setLinkBak(null); setLkErr(false);
-        setLkMsg(back ? `رجّعت ${arBand(back)} رابط زي ما كانوا قبل التفضية.` : 'مفيش روابط ترجع: البنود اتغيرت من وقت التفضية.');
+        setLkMsg(back ? `رجّعت ${arRel(back)} زي ما كانت قبل التفضية.` : 'مفيش روابط ترجع: البنود اتغيرت من وقت التفضية.');
     };
 
     // تفضية كل روابط المشروع (للقياس أو لبداية نظيفة) — بترجع بـ«تراجع» أو بزر «رجّع الروابط»
@@ -1919,12 +1919,12 @@ export function App() {
         const cur = projectRef.current;
         const n = cur.items.reduce((acc, it) => acc + (it.preds || []).length, 0);
         if (!n) { setLkMsg('المشروع مافيهوش روابط أصلاً.'); return; }
-        if (!window.confirm(`هتفصل ${n} رابط من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت». تكمّل؟`)) return;
+        if (!window.confirm(`هتفصل ${arRel(n)} من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت». تكمّل؟`)) return;
         saveLinkBak(cur, current.id, n);
         const next = { ...cur, items: cur.items.map((it) => ({ ...it, preds: [] })) };
         projectRef.current = next; update(next);
         setLkErr(false);
-        setLkMsg(`اتفصلت ${n} رابط من كل البنود. تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت».`);
+        setLkMsg(`اتفصلت ${arRel(n)} من كل البنود. تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت».`);
     };
 
     const addFromLibrary = (normId: string) => {
@@ -3228,7 +3228,7 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                     <button type="button" className="boq-btn is-quiet" onClick={clearAllLinks}>افصل كل روابط المشروع</button>
                 </>}
-                {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arBand(linkBak.n)})</button>}
+                {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arRel(linkBak.n)})</button>}
                 {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
             </div>
 
