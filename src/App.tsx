@@ -486,7 +486,7 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
     { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${arDay(item.dur)}` },
-    { key: 'dates', label: 'من ← إلى', render: (item, project) => `${fmtDate(itemStart(project, item))} ← ${fmtDate(itemFinish(project, item))}` },
+    { key: 'dates', label: 'من ← إلى', render: (item, project) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{fmtDate(itemStart(project, item))}</bdi><span> ← </span><bdi>{fmtDate(itemFinish(project, item))}</bdi></span> },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
     { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${fmtDate(itemLateStart(project, item))} / ${fmtDate(itemLateFinish(project, item))}` },
@@ -2329,7 +2329,7 @@ export function App() {
             lastImportSkipped = auto.skipped || [];
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
             if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
-            offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}. `, file.name);
+            offerImport(auto.lines, `اتقرا ${auto.sheets.length > 1 ? `${auto.sheets.length} شيتات` : 'الملف'}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}.${auto.skipped.length ? ` اتجاهل ${arBand(auto.skipped.length)} صف مش بند — شوفهم في تقرير الاستيراد.` : ''} `, file.name);
         } catch (error) {
             setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
         }
@@ -2627,7 +2627,9 @@ export function App() {
     };
 
     const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
+    // الدخول الصريح لازم يفتح شاشة الدخول حتى لو فيه مشاريع محفوظة على الجهاز (كانت بتتخطى لشاشة «تحب تبدأ إزاي؟»)
     const guestOn = guestFlag || (hasLocalLib && !forceAuth);
+    const goAuth = () => { setForceAuth(true); setGuestFlag(false); setChosenFlag(false); setSetupOpen(false); setLibOpen(false); };
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestOn && hasHint) ? 'loading' : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
             <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
@@ -2648,7 +2650,7 @@ export function App() {
         </div>, document.body) : null;
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
-        const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
+        const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); setForceAuth(true); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
         const landing = stage === 'auth';
         const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر واضغط «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
@@ -2766,7 +2768,7 @@ export function App() {
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
                         {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
-                        {cUser === null ? <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setGuestFlag(false); setChosenFlag(false); }}>تسجيل الخروج</button> : null}
+                        {cUser === null ? <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setGuestFlag(false); setChosenFlag(false); setForceAuth(true); }}>تسجيل الخروج</button> : null}
                     </div>
                 </>}
                 </>; })()}
@@ -2787,7 +2789,7 @@ export function App() {
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
-                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
+                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
                         : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                     {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
             <div className="boq-verify-card">
@@ -2806,7 +2808,7 @@ export function App() {
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</p>
-                            {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); setChosenFlag(false); setGuestFlag(false); }}>سجّل دخول / اعمل حساب</button></div>}
+                            {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={goAuth}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
                                 {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
@@ -2853,7 +2855,7 @@ export function App() {
                                 <li>من غير سعر: <b>{importReview.items.filter((it) => !(it.rate > 0)).length}</b> بند (مش هيتدخلوا في التكلفة لحد ما تسعّرهم)</li>
                                 <li>من غير كمية واضحة: <b>{importReview.items.filter((it) => !(it.qty > 0)).length}</b> بند</li>
                                 {importReview.unknown.length ? <li>أعمدة في الملف مش متعرف عليها: {importReview.unknown.slice(0, 6).map((name) => `«${name}»`).join('، ')}{importReview.unknown.length > 6 ? ` و${importReview.unknown.length - 6} تاني` : ''} — العمود اللي مش متعرف عليه بيتقرا كنص ومش بيدخل الحساب.</li> : null}
-                                {importReview.skipped.length ? <li>صفوف اتجاهلت: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
+                                {importReview.skipped.length ? <li>صفوف اتجاهلت: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length}</b> بند ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length}</b> بند — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
@@ -3465,7 +3467,7 @@ export function App() {
                 </div>;
             })()}
             <div className="boq-tools">
-                <label className="boq-btn is-primary boq-upload">
+                <label className="boq-btn boq-upload">
                     ارفع ملف Excel (xlsx)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onFile(event)} />
                 </label>
@@ -3473,7 +3475,7 @@ export function App() {
                     استورد من MS Project / بريمافيرا
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
-                <label className="boq-btn is-primary boq-upload">
+                <label className="boq-btn boq-upload">
                     تحديث المقايسة (ارفع الملف المعدّل)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />
                 </label>
@@ -4085,7 +4087,7 @@ export function App() {
             <button type="button" className={`${!TAB_MAIN.includes(page) || moreOpen ? 'is-on' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><i>⋯</i><span>المزيد</span></button>
             {moreOpen && createPortal(<>
             <div className="boq-more-back" onClick={() => setMoreOpen(false)} />
-            <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}</div>
+            <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}<button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setLibOpen(true); }}><i><NavIco k="projects" /></i><span>مكتبة المشاريع</span></button></div>
             </>, document.body)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}

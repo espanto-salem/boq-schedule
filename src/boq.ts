@@ -545,7 +545,8 @@ export interface GanttGroup { key: string; items: Computed[] }
 export function ganttGroups(schedule: Schedule): GanttGroup[] {
     const groupMap = new Map<string, Computed[]>();
     schedule.items.forEach((item) => {
-        const key = (item.sec && item.sec.trim()) || TRADE_LABEL[item.trade];
+        const sub = item.sub && item.sub.trim();
+        const key = sub || (item.sec && item.sec.trim()) || TRADE_LABEL[item.trade];
         const list = groupMap.get(key) || [];
         list.push(item);
         groupMap.set(key, list);
