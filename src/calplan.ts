@@ -351,7 +351,16 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
     const zeroOff = snapForward(startMs, def, 0);
     const calOfItem = (it: Item) => hOf(it.cal && cals.has(String(it.cal)) ? String(it.cal) : '');
     const pinTime = (it: Item) => (it.pin ? advance(base, def, zeroOff, it.pin) * 1440 : 0);
-    const r = computeHours(project, base, calOfItem, pinTime, constraints);
+    let r = computeHours(project, base, calOfItem, pinTime, constraints);
+    // CS_ALAP (أقرب موعد ممكن في بريمافيرا): البند بيتأجل لأقصى حد، يعني بيتحط على بدايته المتأخرة
+    // من الرجوع العكسي — مش على أبكر تاريخ. الرجوع العكسي بيتحسب في نفس المحرك، فبنعيد الجولة مرة
+    // واحدة بالبدايات المتأخرة كتثبيت للبنود اللي عليها القيد ده بس.
+    const alapItems = project.items.filter((it) => String((it as { cstrType?: string }).cstrType || '').toUpperCase() === 'CS_ALAP');
+    if (alapItems.length > 0) {
+        const pins: Record<string, number> = { ...(constraints || {}) };
+        alapItems.forEach((it) => { const h = r.items.get(it.id); if (h) pins[it.id] = Math.max(0, Math.round(h.ls / 1440)); });
+        r = computeHours(project, base, calOfItem, pinTime, pins);
+    }
     const dayOf = (t: number) => Math.floor(t / 1440);
     const lastDay = (t: number) => Math.floor((t - 1) / 1440);
     const out: CalItem[] = project.items.map((item) => {
