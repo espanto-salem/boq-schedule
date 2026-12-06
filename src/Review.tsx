@@ -38,7 +38,7 @@ const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(
 
 export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null; startClipped?: Set<string> }) {
     const { project } = props;
-    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'all'>('proposed');
+    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'all'>('all');
     const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
