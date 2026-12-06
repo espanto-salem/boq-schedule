@@ -55,7 +55,7 @@ export function mergeProjects(mine: Project, theirs: Project): MergeResult {
         ...mine,
         items,
         delays: delays.list,
-        feedback,
+        feedback: feedback.list,
         readiness,
         log,
     };

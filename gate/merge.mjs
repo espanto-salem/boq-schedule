@@ -35,5 +35,12 @@ check('تجميع التأخيرات', r4.project.delays.length === 2 && r4.from
 const r5 = mergeProjects(base([item('a', 1)]), base([item('a', 1)]));
 check('مفيش تعارض لو متطابقين', r5.conflicts === 0 && r5.fromTheirs === 0 && !projectsDiffer(base([item('a', 1)]), base([item('a', 1)])));
 
+// 6) كل حقول المصفوفات في الناتج لازم تفضل مصفوفات فعلًا (feedback كان رجع كائن مرة ووقّع الشاشة)
+const r6 = mergeProjects({ ...base([item('a', 1)]), feedback: [{ ts: 't1', itemId: 'a', predId: 'p', action: 'accept' }] }, { ...base([item('a', 1)]), feedback: [{ ts: 't2', itemId: 'b', predId: 'p', action: 'accept' }] });
+check('feedback مصفوفة', Array.isArray(r6.project.feedback) && r6.project.feedback.length === 2, JSON.stringify(r6.project.feedback));
+check('items مصفوفة', Array.isArray(r6.project.items));
+check('delays مصفوفة', Array.isArray(r6.project.delays));
+check('log مصفوفة', Array.isArray(r6.project.log));
+
 console.log(bad === 0 ? 'MERGE ok' : `MERGE bad=${bad}`);
 process.exit(bad === 0 ? 0 : 1);
