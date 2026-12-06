@@ -2896,7 +2896,7 @@ export function App() {
                     <button type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
                 </React.Fragment>))}
             </nav>
-            <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير تقرير (Excel / PDF)</button>
+            <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
@@ -2912,7 +2912,7 @@ export function App() {
             <div className="boq-top-acts">
                 <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
                 <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
-                <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير</button>
+                <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير</button>
             </div>
         </header>
 
@@ -4046,7 +4046,7 @@ export function App() {
         <Group label="تصدير" heading>
             <Paragraph>نزّل تقرير Excel أو PDF جاهز، وانت اللي تختار الأقسام اللي تظهر فيه: الجدول، جانت، العمالة، منحنى S، الأسعار، التدفق النقدي، المتابعة وغيرها.</Paragraph>
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-primary" onClick={() => setExportOpen(true)}>⬇ تصدير تقرير (Excel / PDF)</button>
+                <button type="button" className="boq-btn is-primary" onClick={() => setExportOpen(true)}>⬇ تصدير</button>
             </div>
             <Paragraph>ولو عايز تنسخ البيانات وتلصقها في أي مكان:</Paragraph>
             <div className="boq-tools">
@@ -4089,10 +4089,18 @@ export function App() {
             </div>;
         })()}
         {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
-            <div className="boq-modal" role="dialog" aria-label="تصدير تقرير" onClick={(event) => event.stopPropagation()}>
-                <div className="boq-modal-head"><h2>تصدير تقرير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
+            <div className="boq-modal" role="dialog" aria-label="تصدير" onClick={(event) => event.stopPropagation()}>
+                <div className="boq-modal-head"><h2>تصدير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
                 <div className="boq-export-sec">
-                    <span className="boq-export-cap">1 · الأقسام اللي هتظهر في التقرير</span>
+                    <span className="boq-export-cap">1 · تصدير الجدول الزمني (يفتح في بريمافيرا أو MS Project)</span>
+                    <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn is-primary" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
+                        <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
+                    </div>
+                    <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
+                </div>
+                <div className="boq-export-sec">
+                    <span className="boq-export-cap">2 · الأقسام اللي هتظهر في التقرير</span>
                     <p className="boq-p">علّم على الأقسام اللي عايزها في التقرير.</p>
                     <div className="boq-modal-quick"><button type="button" className="boq-btn is-quiet" onClick={() => setPicked(SECTIONS.map((entry) => entry.id))}>تحديد الكل</button><button type="button" className="boq-btn is-quiet" onClick={() => setPicked([])}>إلغاء الكل</button></div>
                     <div className="boq-checks">
@@ -4112,12 +4120,10 @@ export function App() {
                     </div>
                 </div> : null}
                 <div className="boq-export-sec">
-                    <span className="boq-export-cap">2 · الصيغة والتنزيل</span>
+                    <span className="boq-export-cap">3 · التقرير (PDF / Excel)</span>
                     <div className="boq-modal-acts">
-                        <button type="button" className="boq-btn is-primary" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح». '); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
+                        <button type="button" className="boq-btn" disabled={exporting} onClick={() => { if (screenPdf) { setExportOpen(false); setScreenPrint(true); setToast('معاينة الطباعة بنفس شكل الشاشة — من الزرار اللي فوق اختار «اطبع / احفظ PDF من المتصفح». '); } else { void runExport('pdf'); } }}>⬇ تنزيل PDF</button>
                         <button type="button" className="boq-btn" disabled={exporting} onClick={() => void runExport('xlsx')}>⬇ تنزيل Excel (.xlsx)</button>
-                        <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
-                        <button type="button" className="boq-btn" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
                     </div>
                     <details className="boq-export-more"><summary>مشكلة في تنزيل PDF؟ جرّب طريقة تانية</summary>
                     <div className="boq-modal-acts">
