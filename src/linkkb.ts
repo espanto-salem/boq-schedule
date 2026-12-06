@@ -45,7 +45,7 @@ for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) +
  */
 type Prop = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string };
 
-export function kbProposals(project: Project, catFn?: (n: string) => string | null, diag?: Map<string, { id: string; s: number }[]>): Project {
+export function kbProposals(project: Project, catFn?: (n: string) => string | null, diag?: Map<string, { id: string; s: number }[]>, opts?: { pool?: 'window' | 'all'; top?: number }): Project {
     // التصنيف: تصنيف المستخدم اليدوي الأول، وبعده القاموس، وبعده التقريب (نفس عدّاد الفهم بالظبط)
     const cf = catFn || ((n: string) => recognize(n)?.cat || activityCategory(n) || categoryFuzzy(n)?.cat || null);
     const items = project.items;
@@ -80,9 +80,11 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         const cur = items[i];
         const cc = cat.get(cur.id);
         if (!cc) continue;
+        const all = opts?.pool === 'all';           // بركة واسعة (كل البنود) — للقياس، الافتراضي زي ما هو
         const from = Math.max(0, i - CAP);
         const ranked: { it: Item; c: string; s: number }[] = [];
-        for (let j = from; j < i; j++) {
+        for (let j = all ? 0 : from; j < (all ? items.length : i); j++) {
+            if (all && j === i) continue;
             const other = items[j];
             const oc = cat.get(other.id);
             if (!oc || oc === cc) continue;                                  // نفس الفئة مش رابط مقترح
@@ -90,7 +92,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
             if ((other.preds || []).some((p) => p.id === cur.id)) continue;   // اتجاه معاكس موجود
             const sup = Math.min(1, pairCount(oc, cc) / 20);
             const sameSec = (other.sec || '') && (other.sec || '') === (cur.sec || '') ? 1 : 0;
-            const gap = Math.min(1, (i - j) / 40);
+            const gap = Math.min(1, (all ? Math.abs(i - j) : i - j) / 40);
             const sim = simOf(other, cur);
             const s = W.b + W.sup * sup + W.sameCat * 0 + W.sim * sim + W.sameSec * sameSec + W.gap * gap + W.hasCat * 1;
             ranked.push({ it: other, c: oc, s });
@@ -100,7 +102,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         if (diag) diag.set(cur.id, ranked.map((r) => ({ id: r.it.id, s: r.s })));
         const out: Prop[] = [];
         for (const pick of ranked) {
-            if (out.length >= 3) break;
+            if (out.length >= (opts?.top || 3)) break;
             // العتبة رجعت: شيلناها بتجربة (قرار «اعمل الأصح») لكن الدقة على guhayna نزلت 8.6% < 10%،
             // وشرط القبول كان الرجوع الفوري لو أي مشروع تحت 10%.
             if (pick.s <= 0) break;
