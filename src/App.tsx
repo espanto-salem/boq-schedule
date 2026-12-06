@@ -15,6 +15,7 @@ import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xl
 import { ABSURD_DAYS_PER_ITEM } from './quality';
 import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
+import { applyWeekend } from './weekend';
 import { fileBase } from './filename';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
@@ -3914,7 +3915,12 @@ export function App() {
                             key={option.value}
                             type="button"
                             className={`boq-pill${project.weekend.slice().sort().join(',') === option.value ? ' is-on' : ''}`}
-                            onClick={() => update({ ...project, weekend: option.value.split(',').map(Number) })}
+                            onClick={() => {
+                                const next = option.value.split(',').map(Number);
+                                const res = applyWeekend(project, next);
+                                update({ ...project, weekend: next, ...(res.calendars.length ? { calendars: res.calendars } : {}) });
+                                if (res.changed) setToast(`إعداد الإجازة اتغيّر على ${res.changed} تقويم مستورد — الجدول اتعاد حسابه بالتواريخ الجديدة.`);
+                            }}
                         >{option.label}</button>)}
                     </div>
                 </div>
