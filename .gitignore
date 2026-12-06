@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.out.mjs
 *.out.cjs
+t_*.mjs
+t_*.py
+kb_*.py
+_meta.mjs
+*.run.mjs
+en_tasks.json
