@@ -27,8 +27,26 @@ const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
 
 // ---------------- MSPDI export ----------------
 export function exportMspdi(project: Project, name: string): string {
-    const { schedule, items } = ordered(project);
-    const uid = new Map(items.map((item, i) => [item.id, i + 1] as [string, number]));
+    const { schedule, items: items0 } = ordered(project);
+    // الأقسام بتتصدّر كمهام ملخّصة (Summary) عشان ترجع أقسام بعد إعادة الاستيراد وتظهر شجرة في MS Project: البنود متجمعة تحت قسمها
+    const secNames: string[] = [];
+    items0.forEach((it) => { const s = (it.sec || '').trim(); if (s && !secNames.includes(s)) secNames.push(s); });
+    const items = secNames.flatMap((s) => items0.filter((it) => (it.sec || '').trim() === s)).concat(items0.filter((it) => !(it.sec || '').trim()));
+    const outline = new Map<string, { uid: number; on: string; lvl: number; firstOf?: string }>();
+    {
+        let u = 0; let top = 0; const seenSec = new Map<string, number>(); const kidN = new Map<string, number>();
+        items.forEach((it) => {
+            const s = (it.sec || '').trim();
+            if (s) {
+                let first: string | undefined;
+                if (!seenSec.has(s)) { top += 1; u += 1; seenSec.set(s, top); first = s; }
+                const n = (kidN.get(s) || 0) + 1; kidN.set(s, n); u += 1;
+                outline.set(it.id, { uid: u, on: `${seenSec.get(s)}.${n}`, lvl: 2, firstOf: first });
+                if (first) outline.set('sum:' + s, { uid: u - 1, on: String(seenSec.get(s)), lvl: 1 });
+            } else { top += 1; u += 1; outline.set(it.id, { uid: u, on: String(top), lvl: 1 }); }
+        });
+    }
+    const uid = new Map(items.map((item) => [item.id, (outline.get(item.id) as { uid: number }).uid] as [string, number]));
     const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));
     // تصدير بريمافيرا: نهاية المعلم = اليوم اللي قبل بدايته (اتفاق D-55)، والباقي آخر يوم شغل في البند
     const finishOf = (item: typeof items[0]) => {
@@ -77,11 +95,14 @@ export function exportMspdi(project: Project, name: string): string {
     };
     const trades = Array.from(new Set(items.map((item) => item.trade)));
     const resources = trades.map((t, i) => `<Resource><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc('عمالة ' + (TRADE_LABEL[t] || t))}</Name><Type>1</Type><IsNull>0</IsNull><MaxUnits>${Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))}</MaxUnits></Resource>`).join('');
-    const assignments = items.map((item, i) => `<Assignment><UID>${i + 1}</UID><TaskUID>${i + 1}</TaskUID><ResourceUID>${trades.indexOf(item.trade) + 1}</ResourceUID><Units>${item.crew || 1}</Units><Cost>${Math.round(costOf(item))}</Cost></Assignment>`).join('');
+    const assignments = items.map((item, i) => `<Assignment><UID>${i + 1}</UID><TaskUID>${uid.get(item.id)}</TaskUID><ResourceUID>${trades.indexOf(item.trade) + 1}</ResourceUID><Units>${item.crew || 1}</Units><Cost>${Math.round(costOf(item))}</Cost></Assignment>`).join('');
     const tasks = items.map((item, i) => {
         const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
         const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
-        return `<Task><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${i + 1}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
+        const o = outline.get(item.id) as { uid: number; on: string; lvl: number; firstOf?: string };
+        let sumXml = '';
+        if (o.firstOf) { const g = items.filter((x) => (x.sec || '').trim() === o.firstOf); const so = outline.get('sum:' + o.firstOf) as { uid: number; on: string }; const sMin = Math.min(...g.map((x) => startOf(x).getTime())); const sMax = Math.max(...g.map((x) => finishOf(x).getTime())); const esMin = Math.min(...g.map((x) => x.es)); const efMax = Math.max(...g.map((x) => x.ef)); sumXml = `<Task><UID>${so.uid}</UID><ID>${so.uid}</ID><Name>${esc(o.firstOf)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${so.on}</WBS><OutlineNumber>${so.on}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(new Date(sMin), '08:00:00')}</Start><Finish>${stamp(new Date(sMax), '17:00:00')}</Finish><Duration>PT${Math.max(0, efMax - esMin) * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>0</Milestone><Summary>1</Summary></Task>`; }
+        return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical><ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}<CalendarUID>${calUidOf(item)}</CalendarUID>${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}${preds}${xmlExtra(item, i, startOf(item), finishOf(item))}</Task>`;
     }).join('');
     const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><Calendars>${calendarsXml}</Calendars><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
@@ -326,18 +347,20 @@ export function exportXer(project: Project, name: string): string {
     const T = (table: string, fields: string[], rows: (string | number)[][]) => [`%T\t${table}`, `%F\t${fields.join('\t')}`].concat(rows.map((r) => `%R\t${line(r)}`)).join('\n');
     const taskId = new Map(items.map((item, i) => [item.id, 1000 + i] as [string, number]));
 const xTrades = Array.from(new Set(items.map((item) => item.trade)));
+    const xSecs: string[] = [];
+    items.forEach((it) => { const sc = (it.sec || '').trim(); if (sc && !xSecs.includes(sc)) xSecs.push(sc); });
     const out = [
         `ERMHDR\t8.4\t${today}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tEGP`,
         T('CURRTYPE', ['curr_id', 'decimal_digit_cnt', 'curr_symbol', 'decimal_symbol', 'digit_group_symbol', 'pos_curr_fmt_type', 'neg_curr_fmt_type', 'curr_type', 'curr_short_name', 'group_digit_cnt', 'base_exch_rate'], [[1, 2, 'ج.م', '.', ',', '#1.1', '(#1.1)', 'Egyptian Pound', 'EGP', 3, 1]]),
         T('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'base_clndr_id', 'last_chng_date', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'month_hr_cnt', 'year_hr_cnt', 'rsrc_private', 'clndr_data'], calRows),
         T('PROJECT', ['proj_id', 'fy_start_month_num', 'rsrc_self_add_flag', 'allow_complete_flag', 'rsrc_multi_assign_flag', 'checkout_flag', 'project_flag', 'step_complete_flag', 'cost_qty_recalc_flag', 'batch_sum_flag', 'name_sep_char', 'def_complete_pct_type', 'proj_short_name', 'acct_id', 'orig_proj_id', 'source_proj_id', 'base_type_id', 'clndr_id', 'sum_base_proj_id', 'task_code_base', 'task_code_step', 'priority_num', 'wbs_max_sum_level', 'strgy_priority_num', 'last_checksum', 'critical_drtn_hr_cnt', 'def_cost_per_qty', 'last_recalc_date', 'plan_start_date', 'plan_end_date', 'scd_end_date', 'add_date', 'last_tasksum_date', 'fcst_start_date', 'def_duration_type', 'task_code_prefix', 'guid', 'def_qty_type', 'add_by_name', 'web_local_root_path', 'proj_url', 'def_rate_type', 'add_act_remain_flag', 'act_this_per_link_flag', 'def_task_type', 'act_pct_link_flag', 'critical_path_type', 'task_code_prefix_flag', 'def_rollup_dates_flag', 'use_project_baseline_flag', 'rem_target_link_flag', 'reset_planned_flag', 'allow_neg_act_flag', 'sum_assign_level', 'last_fin_dates_id', 'last_baseline_update_date', 'cr_external_key', 'apply_actuals_date', 'location_id', 'loaded_scope_level', 'export_flag', 'new_fin_dates_id', 'baselines_to_export', 'baseline_names_to_export', 'next_data_date', 'close_period_flag', 'sum_refresh_date', 'trsrcsum_loaded'],
             [[1, 1, 'Y', 'N', 'Y', 'N', 'Y', 'N', 'N', 'Y', '.', 'CP_Drtn', name.slice(0, 40), '', '', '', '', 1, '', 1000, 10, 10, 2, 500, '', 0, 0, today + ' 00:00', xerDate(projStart, '08:00'), xerDate(projFinish, '17:00'), xerDate(projFinish, '17:00'), today + ' 00:00', '', '', 'DT_FixedDUR2', 'A', '', 'QT_Hour', 'admin', '', '', 'COST_PER_QTY', 'N', 'N', 'TT_Task', 'N', 'CT_TotFloat', 'Y', 'N', 'Y', 'N', 'N', 'N', 2, '', '', '', '', '', 2, 'Y', '', '', '', '', 'N', '', 'N']]),
-        T('PROJWBS', ['wbs_id', 'proj_id', 'obs_id', 'seq_num', 'est_wt', 'proj_node_flag', 'sum_data_flag', 'status_code', 'wbs_short_name', 'wbs_name', 'phase_id', 'parent_wbs_id', 'ev_user_pct', 'ev_etc_user_value', 'orig_cost', 'indep_remain_total_cost', 'ann_dscnt_rate_pct', 'dscnt_period_type', 'indep_remain_work_qty', 'anticip_start_date', 'anticip_end_date', 'ev_compute_type', 'ev_etc_compute_type', 'guid', 'tmpl_guid', 'plan_open_state'], [[1, 1, '', 0, 1, 'Y', 'N', 'WS_Open', name.slice(0, 20), name, '', '', 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']]),
+        T('PROJWBS', ['wbs_id', 'proj_id', 'obs_id', 'seq_num', 'est_wt', 'proj_node_flag', 'sum_data_flag', 'status_code', 'wbs_short_name', 'wbs_name', 'phase_id', 'parent_wbs_id', 'ev_user_pct', 'ev_etc_user_value', 'orig_cost', 'indep_remain_total_cost', 'ann_dscnt_rate_pct', 'dscnt_period_type', 'indep_remain_work_qty', 'anticip_start_date', 'anticip_end_date', 'ev_compute_type', 'ev_etc_compute_type', 'guid', 'tmpl_guid', 'plan_open_state'], [[1, 1, '', 0, 1, 'Y', 'N', 'WS_Open', name.slice(0, 20), name, '', '', 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']].concat(xSecs.map((sc, k) => [k + 2, 1, '', k + 1, 1, 'N', 'N', 'WS_Open', 'S' + (k + 1), sc, '', 1, 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']))),
         T('TASK', TASK_FIELDS,
             items.map((item, i) => {
                 const pct = Math.max(0, Math.min(100, Number(item.progress) || 0));
                 const row: Record<string, string | number> = {
-                    task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: 1, clndr_id: itemCal(item),
+                    task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: (item.sec || '').trim() ? xSecs.indexOf((item.sec || '').trim()) + 2 : 1, clndr_id: itemCal(item),
                     phys_complete_pct: pct, rev_fdbk_flag: 'N', est_wt: 1, lock_plan_flag: 'N', auto_compute_act_flag: 'N',
                     complete_pct_type: 'CP_Drtn', task_type: item.dur === 0 ? (item.msKind === 'F' ? 'TT_FinMile' : item.msKind === 'S' ? 'TT_Mile' : 'TT_Task') : 'TT_Task', duration_type: 'DT_FixedDUR2',
                     status_code: pct >= 100 ? 'TK_Complete' : pct > 0 ? 'TK_Active' : 'TK_NotStart',
@@ -629,8 +652,9 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         if (kind === 'xml') {
             const doc = new DOMParser().parseFromString(text, 'application/xml');
             if (doc.getElementsByTagName('parsererror').length) problems.push('XML غير صالح');
-            const tasks = Array.from(doc.getElementsByTagName('Task')).filter((t) => (t.getElementsByTagName('UID')[0]?.textContent || '') !== '0');
-            const uids = new Set(tasks.map((t) => t.getElementsByTagName('UID')[0]?.textContent || ''));
+            const allTasks = Array.from(doc.getElementsByTagName('Task')).filter((t) => (t.getElementsByTagName('UID')[0]?.textContent || '') !== '0');
+            const tasks = allTasks.filter((t) => (t.getElementsByTagName('Summary')[0]?.textContent || '') !== '1');
+            const uids = new Set(allTasks.map((t) => t.getElementsByTagName('UID')[0]?.textContent || ''));
             let missing = 0; let badPred = 0;
             tasks.forEach((t) => {
                 ['UID', 'Name', 'Start', 'Finish', 'Duration'].forEach((tag) => { if (!(t.getElementsByTagName(tag)[0]?.textContent || '').trim()) missing += 1; });
