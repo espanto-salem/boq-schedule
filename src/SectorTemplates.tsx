@@ -2,6 +2,7 @@
 // للتصفح فقط: القالب نقطة بداية تتعدل، ومش بيلمس أي مشروع موجود، ومش بيتطبق على مشروع مستورد.
 // كل قالب بيظهر بدرجة ثقته: عالي = قالب جاهز، متوسط = دعم أقل، منخفض = مرجع تسلسل.
 import { useState } from 'react';
+import type { TemplateLike } from './templateApply';
 
 type Act = { id: string; ar: string; discipline: string; durationDays: number | null; appearsInProjects: number; share: number; milestone: boolean; examples: string[] };
 type Rel = { from: string; to: string; type: string; lagDays: number; support: number; share: number };
@@ -37,7 +38,7 @@ function badge(t: Tpl): { label: string; tone: string } {
 
 const days = (v: number | null) => (v === null || v === undefined ? '—' : `${Math.round(v * 10) / 10} يوم`);
 
-export function SectorTemplates() {
+export function SectorTemplates(props: { onApply?: (t: TemplateLike) => void }) {
     const [pack, setPack] = useState<Pack | null>(null);
     const [err, setErr] = useState('');
     const load = () => {
@@ -64,6 +65,10 @@ export function SectorTemplates() {
                 </summary>
                 <div className="boq-muted" style={{ fontSize: 13, margin: '6px 0' }}>{HELP[t.sector]}</div>
                 <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {t.source}{t.criticalPathDays && t.sampleSize > 0 ? ` · المسار الحرج في العينة ${days(t.criticalPathDays)}` : ''}{t.sampleSize === 0 ? ' · المدد تقديرية للترتيب فقط' : ''}{t.calendar.hoursPerDay ? ` · ${t.calendar.hoursPerDay} ساعة/يوم` : ''}</div>
+                {props.onApply && t.confidence === 'عالي' ? <div style={{ margin: '8px 0' }}>
+                    <button type="button" className="boq-btn is-primary" onClick={() => props.onApply && props.onApply(t)}>ابدأ مشروع من القالب ده</button>
+                    <small className="boq-muted" style={{ display: 'block', marginTop: 4 }}>هيتعمل مشروع جديد بالكامل ({t.activities.length} بند و{t.relationships.length} وصلة) — مشروعك الحالي مش هيتلمس.</small>
+                </div> : <small className="boq-muted" style={{ display: 'block', margin: '8px 0' }}>مرجع تسلسل — بتتفرج عليه وتستعير منه، مش بيتطبق بضغطة.</small>}
                 <div className="boq-sub">التسلسل ({t.relationships.length} وصلة بنسبة دعمها)</div>
                 <div style={{ maxHeight: 220, overflowY: 'auto', fontSize: 13 }}>
                     {t.relationships.map((r, i) => {

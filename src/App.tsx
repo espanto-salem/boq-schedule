@@ -43,6 +43,7 @@ import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
 import { KbPanel } from './KbPanel';
 import { SectorTemplates } from './SectorTemplates';
+import { projectFromTemplate, type TemplateLike } from './templateApply';
 import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
@@ -1064,6 +1065,13 @@ export function App() {
         const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
         if (existing) commit({ ...libRef.current, current: existing.id });
         else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) }); }
+        setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+    };
+    // بداية مشروع من قالب قطاع: مشروع جديد بالكامل، ومشروع المستخدم الحالي مش بيتلمس
+    const applyTemplate = (t: TemplateLike) => {
+        const { project, name } = projectFromTemplate(t, todayISO());
+        const id = uid();
+        commit({ current: id, list: libRef.current.list.concat([{ id, name, project }]) });
         setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
     };
     const newProjectOld = () => {
@@ -2688,7 +2696,7 @@ export function App() {
                     <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف المقايسة بتاعتك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي (Demo)</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
                 </div>
-                <SectorTemplates />
+                <SectorTemplates onApply={applyTemplate} />
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
                     {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
