@@ -2256,3 +2256,44 @@ html[data-boq-theme="dark"] .boq-side-proj label { color: #b9c2d0; }
 html[data-boq-theme="dark"] .boq-badge { color: #ffd8a8; }
 html[data-boq-theme="dark"] .boq-today,
 html[data-boq-theme="dark"] .boq-gtoday { color: #ffd8a8; }
+
+/* ===== جولة المراجعة البصرية 2 (بنود 3–8) ===== */
+
+/* (3) موبايل 390: أهداف لمس 44px + ما تحت النافبار السفلي */
+@media (max-width: 700px) {
+  .boq-tabbar button { min-height: 48px; padding: 6px 2px 8px; }
+  .boq-tabbar { padding-bottom: env(safe-area-inset-bottom, 0); }
+  /* المحتوى ما يدخلش تحت النافبار (65px) */
+  .boq-main, .boq-page, main.boq-main, .boq-content { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0)) !important; }
+  /* زر حذف البند: 44×44 وهادي بدل 24×40 أبيض على غامق */
+  .boq-idel { min-width: 44px; min-height: 44px; width: 44px; height: 44px; font-size: 18px; background: transparent; border-color: var(--ds-hairline); color: var(--ds-ink-3); }
+  .boq-idel.is-ask { width: auto; padding: 0 12px; font-size: 12px; background: #a8431a; color: #fff; border-color: #a8431a; }
+  /* أزرار الإجراءات الأساسية */
+  .boq-pg-actions .boq-btn, .boq-kpis .boq-btn, .boq-side .boq-btn { min-height: 44px; }
+}
+
+/* (4) 768/1024: بلوك المشروع الجانبي يبقى بار مضغوط فوق المحتوى */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .boq-side { max-height: none; }
+  .boq-side-proj { max-height: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; padding-block: 4px; }
+  .boq-side-proj > * { flex: 0 0 auto; }
+  .boq-side-proj .boq-sub, .boq-side-proj label { display: none; }
+  /* عمود أسماء مجموعات الجانت ما ينهارش لـ16px */
+  .boq-gantt .boq-gname, .boq-gantt .boq-glabel.is-group .boq-gname { min-width: 104px; }
+  .boq-gantt { min-height: 220px; }
+  /* (6) الإنتاجية: «اقتراح تلقائي» ما يتداخلش مع «افتح تفاصيل» */
+  .boq-aibar { flex-wrap: wrap; }
+  .boq-aibar-label { white-space: normal; }
+  .boq-sugwrap { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .boq-sugwrap .boq-ai { margin: 0; }
+}
+
+/* (7) ما فيش نص تحت 12px */
+.boq-ai { font-size: 12px !important; min-height: 28px; }
+.boq-axis, .boq-axiswrap text, .boq-dash-axis + text, svg.boq-chart text { font-size: 12px !important; }
+
+/* (8) مودال التصدير على 390: ما يطلعش بره الشاشة */
+@media (max-width: 700px) {
+  .boq-modal-back { padding: 8px; align-items: flex-start; }
+  .boq-modal { max-height: 88vh; overflow-y: auto; width: 100%; }
+}
