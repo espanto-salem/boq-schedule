@@ -99,8 +99,9 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         const out: Prop[] = [];
         for (const pick of ranked) {
             if (out.length >= 3) break;
-            // قرار مصطفى (٦ ديسمبر): مفيش عتبة على الدرجة — بناخد أعلى ٣ دايماً.
-            // نفس الفئة لسه ممنوعة فوق (oc === cc continue)، فالمقترحات مش جوه الفئة الواحدة.
+            // العتبة رجعت: شيلناها بتجربة (قرار «اعمل الأصح») لكن الدقة على guhayna نزلت 8.6% < 10%،
+            // وشرط القبول كان الرجوع الفوري لو أي مشروع تحت 10%.
+            if (pick.s <= 0) break;
             if (wouldCycle(items, pick.it.id, cur.id)) continue;
             const t = typeOf.get(`${pick.c}>${cc}`) || 'FS';
             const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;

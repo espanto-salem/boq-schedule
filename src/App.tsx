@@ -1902,11 +1902,14 @@ export function App() {
         let back = 0;
         const items = cur.items.map((it) => {
             const rows = saved.get(it.id) || [];
-            const exists = new Set((it.preds || []).map((p) => `${p.id}|${p.type}`));
+            const savedKeys = new Set(rows.map((p) => `${p.id}|${p.type}`));
+            // لو الرابط الأصلي بقى موجود كمقترح، بنشيل المقترح ونرجّع الأصلي: الأصلي ما يتلغي مقابل اقتراح
+            const kept = (it.preds || []).filter((p) => !(p.status === 'suggested' && savedKeys.has(`${p.id}|${p.type}`)));
+            const exists = new Set(kept.map((p) => `${p.id}|${p.type}`));
             const add = rows.filter((p) => have.has(p.id) && !exists.has(`${p.id}|${p.type}`));
-            if (!add.length) return it;
+            if (!add.length && kept.length === (it.preds || []).length) return it;
             back += add.length;
-            return { ...it, preds: (it.preds || []).concat(add) };
+            return { ...it, preds: kept.concat(add) };
         });
         const next = { ...cur, items };
         projectRef.current = next; update(next);
