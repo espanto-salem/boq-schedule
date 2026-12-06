@@ -2284,6 +2284,46 @@ export function App() {
             setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
         }
     };
+    // ترحيل المشاريع القديمة: قبل ما نقرا شجرة الـWBS، القسم كان فاضي في كل بند مستورد.
+    // الزرار ده بياخد نفس الملف الأصلي وبيكمّل «القسم» بس — العلاقات والأسعار والمدد زي ما هي.
+    const onFillSections = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        try {
+            const r = importProjectFile(file.name, await file.text());
+            const norm = (v: string) => (v || '').replace(/[\s\u0640]+/g, ' ').trim();
+            const byCode = new Map<string, string>();
+            const byName = new Map<string, string>();
+            r.project.items.forEach((it) => {
+                const sec = (it.sec || '').trim();
+                if (!sec) return;
+                if (it.code && it.code.trim()) byCode.set(it.code.trim().toUpperCase(), sec);
+                const nm = norm(it.name);
+                if (nm) byName.set(nm, sec);
+            });
+            const cur = projectRef.current;
+            let filled = 0; let missed = 0; let already = 0;
+            const items = cur.items.map((it) => {
+                if ((it.sec || '').trim()) { already += 1; return it; }
+                const sec = byCode.get((it.code || '').trim().toUpperCase()) || byName.get(norm(it.name)) || '';
+                if (!sec) { missed += 1; return it; }
+                filled += 1;
+                return { ...it, sec };
+            });
+            if (!filled) {
+                setImportNote(`مفيش أقسام جديدة تتضاف: ${arBand(already)} قسمهم موجود بالفعل${missed ? `، و${arBand(missed)} مالقيتلهمش قسم في الملف` : ''}.`);
+                return;
+            }
+            const next = { ...cur, items };
+            projectRef.current = next; update(next);
+            setImportNote(`اتكمّل قسم ${arBand(filled)} من الملف (اتطابقوا بالكود أو بالاسم). ${already ? `${arBand(already)} كان قسمهم موجود. ` : ''}${missed ? `${arBand(missed)} مالقيتلهمش قسم في الملف. ` : ''}مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
+            setInteropMsg('');
+        } catch (error) {
+            setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
+        }
+    };
+
     const dupNote = (nm: string, d: { project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${nm}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${d.notes}`;
     const dupUpdate = () => {
         const d = dupAsk; if (!d) return;
@@ -3572,6 +3612,10 @@ export function App() {
                     استورد من MS Project / بريمافيرا
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
+                {project.items.some((it) => !(it.sec || '').trim()) && <label className="boq-btn boq-upload">
+                    كمّل أقسام البنود من نفس الملف
+                    <input type="file" accept=".xml,.xer" onChange={(event) => void onFillSections(event)} />
+                </label>}
                 <label className="boq-btn boq-upload">
                     تحديث المقايسة (ارفع الملف المعدّل)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />
