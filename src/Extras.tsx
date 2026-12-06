@@ -141,7 +141,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
             <BarChart values={[bac, ac, eac]} ticks={[{ i: 0, label: 'BAC الميزانية' }, { i: 1, label: 'AC المصروف' }, { i: 2, label: 'EAC المتوقع' }]} color="#73a89a" label="مقارنة الميزانية بالمصروف والمتوقع" />
         </> : null}
         <p className="boq-note">SPI و CPI مع بعض: {cpi ? (!spi ? (cpi < 1 ? 'بتصرف أكتر من المخطط (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).' : 'التكلفة تمام (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).') : cpi < 1 && spi < 1 ? 'متأخر وبيصرف أكتر من المخطط.' : cpi < 1 ? 'ماشي في الجدول بس بتصرف أكتر من المخطط.' : spi < 1 ? 'التكلفة مظبوطة بس الجدول متأخر.' : 'الجدول والتكلفة تمام.') : 'اكتب نسبة إنجاز وتكلفة فعلية علشان تظهر القراءة.'} الإنجاز موزون بالتكلفة ({an.actualNow.toFixed(1)}%) وبالمدة ({an.actualDur.toFixed(1)}%).</p>
-        <details className="boq-more"><summary>تكلفة فعلية لكل بند</summary>
+        <details className="boq-details boq-actualbox"><summary>تكلفة فعلية لكل بند</summary>
             <div className="boq-rows boq-scroll">
                 {items.map((it) => <div className="boq-row" key={it.id}>
                     <span className="boq-rn">{it.name}<small>المخطط {money(costOf(it))}</small></span>
