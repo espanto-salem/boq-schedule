@@ -352,7 +352,11 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
     const zeroOff = snapForward(startMs, def, 0);
     const calOfItem = (it: Item) => hOf(it.cal && cals.has(String(it.cal)) ? String(it.cal) : '');
     const pinTime = (it: Item) => (it.pin ? advance(base, def, zeroOff, it.pin) * 1440 : 0);
-    let r = computeHours(project, base, calOfItem, pinTime, constraints);
+    // نفس استبعاد مقترحات القاعدة اللي في المسار اليومي: محرك الساعات كان بيحسبها فالجدول كان بيتغير قبل الاعتماد
+    const noSug: Project = project.items.some((it) => (it.preds || []).some((q) => q.status === 'suggested'))
+        ? { ...project, items: project.items.map((it) => ((it.preds || []).some((q) => q.status === 'suggested') ? { ...it, preds: (it.preds || []).filter((q) => q.status !== 'suggested') } : it)) }
+        : project;
+    let r = computeHours(noSug, base, calOfItem, pinTime, constraints);
     // CS_ALAP (أقرب موعد ممكن في بريمافيرا): البند بيتأجل لأقصى حد، يعني بيتحط على بدايته المتأخرة
     // من الرجوع العكسي — مش على أبكر تاريخ. الرجوع العكسي بيتحسب في نفس المحرك، فبنعيد الجولة مرة
     // واحدة بالبدايات المتأخرة كتثبيت للبنود اللي عليها القيد ده بس.
@@ -360,7 +364,7 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
     if (alapItems.length > 0) {
         const pins: Record<string, number> = { ...(constraints || {}) };
         alapItems.forEach((it) => { const h = r.items.get(it.id); if (h) pins[it.id] = Math.max(0, Math.round(h.ls / 1440)); });
-        r = computeHours(project, base, calOfItem, pinTime, pins);
+        r = computeHours(noSug, base, calOfItem, pinTime, pins);
     }
     const dayOf = (t: number) => Math.floor(t / 1440);
     const lastDay = (t: number) => Math.floor((t - 1) / 1440);
