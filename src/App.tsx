@@ -454,12 +454,14 @@ function Editor(props: {
     </div>;
 }
 
-interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role }
+interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number }
 
 // سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
 const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
 const arCount = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+// «آخر تعديل» بشكل مقروء بدل معرّف سحابي خام
+const lastEditLabel = (ms: number) => new Date(ms).toLocaleString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const localStamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
 const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
@@ -660,6 +662,8 @@ export function App() {
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
+    // فشل جلب مشروع سحابي من صف المكتبة — كان بيفضل ساكت والزر يرجع لحاله
+    const [cRowErr, setCRowErr] = useState<string>('');
     // الموبايل: البنود بتتعرض على دفعات، ومقاس الشاشة بيحدد حجم الدفعة
     const [itemsShown, setItemsShown] = useState(40);
     // جدول البنود التفصيلي: كنا بنفرش كل البنود مرة واحدة (4000 بند = 56 ألف عنصر في الدوم)
@@ -832,6 +836,8 @@ export function App() {
     const fileImported = useRef<Set<string>>(new Set());
     const commit = (next: Lib, savedOpen = false) => {
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
+        // كل حفظ بيسجّل وقته على المشروع الحالي — المكتبة بتعرضه بدل المعرّف الخام
+        next = { ...next, list: next.list.map((e) => (e.id === next.current ? { ...e, savedAt: Date.now() } : e)) };
         libRef.current = next;
         setLibState(next);
         if (ready && !libBroken) setLibStored(next);
@@ -1545,12 +1551,13 @@ export function App() {
             <div key={r.id} className="boq-sharerow boq-crow">
                 <span className="boq-crow-main">
                     <b>{r.name || 'مشروع بدون اسم'}</b>
-                    {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في فهرسك</em>}
-                    <em className="boq-crow-id" dir="ltr">{r.id}</em>
+                    {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في قائمة مشاريعك</em>}
+                    {local?.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(local.savedAt)}</em> : null}
                     {local ? <em>مفتوح على الجهاز ده</em> : null}
+                    {cRowErr === r.id ? <em className="boq-export-msg is-err" role="alert">مقدرناش نجيب المشروع من السحابة — جرّب تاني <button type="button" className="boq-linkbtn" onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>حاول تاني</button></em> : null}
                 </span>
                 <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
-                <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { void openShared(r.id).then((done) => { if (done) setChosenFlag(true); }); }}>{cOpenRow === r.id ? 'بيجيب…' : local ? 'افتح' : 'نزّل على الجهاز'}</button>
+                <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : local ? 'افتح' : 'نزّل على الجهاز'}</button>
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
                 {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
             </div>
@@ -2984,7 +2991,7 @@ export function App() {
                                 {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
-                                    {entry.cloudId ? <em className="boq-crow-id" dir="ltr">{entry.cloudId}</em> : null}
+                                    {entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
@@ -2997,8 +3004,8 @@ export function App() {
                             {cUser ? <>
                                 <div className="boq-sub">مشاريع في حسابك — كل اللي في قائمتك ({cRows.length})</div>
                                 {cRefMsg ? <p className={`boq-export-msg ${cRefMsg.err ? 'is-err' : 'is-ok'}`} role={cRefMsg.err ? 'alert' : 'status'}>{cRefMsg.text}</p> : null}
-                                {cRows.length === 0
-                                    ? <p className="boq-note">{cRefBusy ? 'بنجيب فهرس حسابك من السحابة…' : 'حسابك لسه مفيهوش مشاريع على السحابة. أي مشروع تحفظه وانت داخل بحسابك هيظهر هنا.'}</p>
+                                {cRows.length === 0 && !(cRefMsg && cRefMsg.err)
+                                    ? <p className="boq-note">{cRefBusy ? 'بنجيب فهرس حسابك من السحابة…' : <>{'حسابك لسه مفيهوش مشاريع على السحابة. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
                                     : cRows.map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
@@ -3632,7 +3639,7 @@ export function App() {
                 // عدّادين جنب بعض: فهم البند، ومصدر معدل الإنتاجية (موثق مقابل تقدير عام)
                 const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
                 const doc = project.items.filter(documented).length;
-                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} />;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={project.items.filter((it) => it.startISO && it.endISO).length} />;
             })()}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
@@ -3876,7 +3883,7 @@ export function App() {
             {project.items.length > 0 && (() => {
                 const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
                 const doc = project.items.filter(documented).length;
-                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} />;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={project.items.filter((it) => it.startISO && it.endISO).length} />;
             })()}
             <Paragraph>حط سعر الوحدة لكل بند بالجنيه. التكلفة بتتحسب = الكمية × السعر، وبتتوزع على أيام تنفيذ البند، فتقدر تشوف صرف كل شهر. الأسعار في المشروع النموذجي تجريبية للتجربة بس. ولو المقايسة اللي رفعتها فيها عمود سعر الوحدة، السعر بيتاخد منها تلقائيًا.</Paragraph>
             <div className="boq-pricebox">
