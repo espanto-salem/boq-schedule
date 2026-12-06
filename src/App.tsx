@@ -3639,7 +3639,7 @@ export function App() {
                 // عدّادين جنب بعض: فهم البند، ومصدر معدل الإنتاجية (موثق مقابل تقدير عام)
                 const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
                 const doc = project.items.filter(documented).length;
-                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={project.items.filter((it) => it.startISO && it.endISO).length} />;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={((project.calendars && project.calendars.length) ? project.items.length : project.items.filter((it) => it.startISO && it.endISO).length)} />;
             })()}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
@@ -3883,7 +3883,7 @@ export function App() {
             {project.items.length > 0 && (() => {
                 const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
                 const doc = project.items.filter(documented).length;
-                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={project.items.filter((it) => it.startISO && it.endISO).length} />;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={((project.calendars && project.calendars.length) ? project.items.length : project.items.filter((it) => it.startISO && it.endISO).length)} />;
             })()}
             <Paragraph>حط سعر الوحدة لكل بند بالجنيه. التكلفة بتتحسب = الكمية × السعر، وبتتوزع على أيام تنفيذ البند، فتقدر تشوف صرف كل شهر. الأسعار في المشروع النموذجي تجريبية للتجربة بس. ولو المقايسة اللي رفعتها فيها عمود سعر الوحدة، السعر بيتاخد منها تلقائيًا.</Paragraph>
             <div className="boq-pricebox">
