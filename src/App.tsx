@@ -532,6 +532,7 @@ export function App() {
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
+    const [delAsk, setDelAsk] = useState('');
     const [itemQ, setItemQ] = useState('');
     const [divF, setDivF] = useState('');
     const [dtName, setDtName] = useLocalState('boq.dtname.v1', 0);
@@ -645,6 +646,9 @@ export function App() {
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
     // زرار «حدّث الفهرس»: بيعيد قراءة فهرس حسابك من السحابة بدل ما تفضل شايف قايمة ناقصة
     const [cRefTick, setCRefTick] = useState(0);
+    // نتيجة «حدّث الفهرس»: مؤشر تحميل ثم رسالة صريحة (فاضي / عدد / فشل)
+    const [cRefBusy, setCRefBusy] = useState(false);
+    const [cRefMsg, setCRefMsg] = useState<{ text: string; err: boolean } | null>(null);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
@@ -977,6 +981,17 @@ export function App() {
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
+    // حذف بند من أي مكان (قايمة البنود أو تفاصيل البند): بيشيل البند وأي علاقة بتشاور عليه
+    const delItem = (gone: string) => {
+        const it = project.items.find((x) => x.id === gone);
+        const kept = project.items.filter((x) => x.id !== gone);
+        const dangling = kept.reduce((acc, x) => acc + (x.preds || []).filter((pr) => pr.id === gone).length, 0);
+        update({ ...project, items: kept.map((x) => ((x.preds || []).some((pr) => pr.id === gone) ? { ...x, preds: (x.preds || []).filter((pr) => pr.id !== gone) } : x)), whatIf: null });
+        setImportNote('');
+        setToast(dangling ? `اتشال «${it ? it.name : 'بند'}»، ومعاه ${arRel(dangling)} كانت بتشاور عليه.` : `اتشال «${it ? it.name : 'بند'}».`);
+        setDelAsk('');
+        setOpenId(null);
+    };
     // Esc بيقفل النوافذ المفتوحة (تصدير/مراجعة استيراد)
     useEffect(() => {
         const onEsc = (event: KeyboardEvent) => {
@@ -1246,6 +1261,12 @@ export function App() {
         if (!cm || !cUser) { setCRows([]); return undefined; }
         return cm.watchLists(cUser, setCRows);
     }, [cm, cUser, cRefTick]);
+    // بعد ما الفهرس يتقرا: رسالة صريحة بعدد المشاريع أو إن الحساب فاضي
+    useEffect(() => {
+        if (!cRefBusy) return;
+        const t = setTimeout(() => { setCRefMsg(cRows.length ? { text: `الفهرس اتقرا: عندك ${cRows.length} مشروع في حسابك.`, err: false } : { text: 'الفهرس اتقرا: حسابك لسه مفيهوش مشاريع في السحابة.', err: false }); }, 1400);
+        return () => clearTimeout(t);
+    }, [cRefBusy, cRows.length]);
     // مكتبة الإنتاجية في السحابة
     const libSynced = useRef(false);
     useEffect(() => {
@@ -2828,13 +2849,14 @@ export function App() {
                             </div>
                             {cUser ? <>
                                 <div className="boq-sub">مشاريع في حسابك — كل اللي في الفهرس ({cRows.length})</div>
+                                {cRefMsg ? <p className={`boq-export-msg ${cRefMsg.err ? 'is-err' : 'is-ok'}`} role={cRefMsg.err ? 'alert' : 'status'}>{cRefMsg.text}</p> : null}
                                 {cRows.length === 0
-                                    ? <p className="boq-note">لسه مجبتش فهرس حسابك من السحابة. مشاريعك في السحابة مش بتتمسح — اضغط «حدّث الفهرس» تحت وتاني.</p>
+                                    ? <p className="boq-note">{cRefBusy ? 'بنجيب فهرس حسابك من السحابة…' : 'حسابك لسه مفيهوش مشاريع في السحابة. أي مشروع تحفظه وانت داخل بحسابك هيظهر هنا.'}</p>
                                     : cRows.map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
-                                {cUser ? <button type="button" className="boq-btn" onClick={() => setCRefTick((t) => t + 1)}>حدّث الفهرس</button> : null}
+                                {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); setTimeout(() => { setCRefBusy(false); }, 1500); }}>{cRefBusy ? 'بيحدّث…' : 'حدّث الفهرس'}</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
                         </div>
@@ -3574,7 +3596,14 @@ export function App() {
                             {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge">حرج</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
-                            <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em></span>
+                            <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em>
+                            <button
+                                type="button"
+                                className={`boq-idel${delAsk === item.id ? ' is-ask' : ''}`}
+                                title={delAsk === item.id ? 'اضغط تاني عشان تشيله نهائي' : 'حذف البند'}
+                                aria-label={`حذف «${item.name}»`}
+                                onClick={(event) => { event.stopPropagation(); if (delAsk === item.id) delItem(item.id); else setDelAsk(item.id); }}
+                            >{delAsk === item.id ? 'متأكد؟' : '×'}</button></span>
                         {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" data-label={col.label}>{col.render(item, project)}</span>)}
                     </div>
                     {item.id === openId && open ? <div className="boq-idetail" aria-label="تفاصيل البند">
@@ -3587,16 +3616,7 @@ export function App() {
                     onChange={changeItem}
                     onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
                     onClose={() => setOpenId(null)}
-                    onDelete={() => {
-                        // D25: بنشيل كمان أي علاقة كانت بتشاور على البند المتمسوح، عشان مايفضلش رابط معلّق
-                        const gone = open.id;
-                        const kept = project.items.filter((item) => item.id !== gone);
-                        const dangling = kept.reduce((n, item) => n + (item.preds || []).filter((p) => p.id === gone).length, 0);
-                        update({ ...project, items: kept.map((item) => ((item.preds || []).some((p) => p.id === gone) ? { ...item, preds: (item.preds || []).filter((p) => p.id !== gone) } : item)), whatIf: null });
-                        setImportNote('');
-                        setToast(dangling ? `اتشال «${open.name}»، ومعاه ${arRel(dangling)} كانت بتشاور عليه.` : `اتشال «${open.name}».`);
-                        setOpenId(null);
-                    }}
+                    onDelete={() => delItem(open.id)}
                     onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
                     onUnpin={() => update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) })}
                 />

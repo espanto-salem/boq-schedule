@@ -94,6 +94,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
     // D26: نفس فحص الحلقة المستخدم في واجهة الربط — البنود اللي الربط عليها هيعمل حلقة بتتعلم وبتتمنع
     const [blockMsg, setBlockMsg] = useState('');
+    // نتيجة آخر محاولة ربط بالسحب: نجاح أو سبب الفشل (بدل ما الرسالة القديمة تفضل زي ما هي)
+    const [linkNote, setLinkNote] = useState<{ text: string; err: boolean } | null>(null);
     const blocked = new Set<string>(linkDrag ? project.items.filter((it) => wouldCycle(project.items, linkDrag.from, it.id)).map((it) => it.id) : []);
     const [rowPx, setRowPx] = useState(30);
     const sel = new Set(selected || []);
@@ -766,7 +768,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                     }}
                                 />
                                 {onMilestone ? <button type="button" className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
-                                <button type="button" className="boq-ghide" aria-label="إخفاء البند من الرسم" title="إخفاء البند من الرسم" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
+                                <button type="button" className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
                             </div>
                             <div
                                 data-row-id={row.item.id}
@@ -800,12 +802,21 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                             const d = linkDrag; setLinkDrag(null);
                                             if (!d) return;
                                             const over = rowAt(event.clientX, event.clientY);
+                                            const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
                                             if (over && over !== d.from && onLink) {
                                                 if (wouldCycle(project.items, d.from, over)) {
-                                                    const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+                                                    setLinkNote(null);
                                                     setBlockMsg(`مش هينفع: «${nm(over)}» أصلاً سابق لـ «${nm(d.from)}»، فالربط ده بيعمل حلقة مقفولة.`);
-                                                } else { setBlockMsg(''); onLink(d.from, over); }
-                                            } else if (!over || over === d.from) onToggle && onToggle(d.from);
+                                                } else {
+                                                    setBlockMsg('');
+                                                    setLinkNote({ text: `اتربط: «${nm(over)}» بعد «${nm(d.from)}» — التواريخ اتحدّثت.`, err: false });
+                                                    onLink(d.from, over);
+                                                }
+                                            } else if (!over || over === d.from) {
+                                                setBlockMsg('');
+                                                setLinkNote({ text: 'ما اتربطش: سيبت الشريط في مكان فاضي. جرّب تسيبه على شريط البند اللي هيبدأ بعده.', err: true });
+                                                onToggle && onToggle(d.from);
+                                            }
                                             return;
                                         }
                                         endDrag(event);
@@ -889,7 +900,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (اضغط «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
                 {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
             </p>) : null}
-        <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
+        <p className={`boq-hint${blockMsg || linkNote?.err ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkNote ? linkNote.text : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
         </>}
     </div>;
 }

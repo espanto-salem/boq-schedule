@@ -577,7 +577,9 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     const maxSt = Math.max(...stages);
     const hasSucc = new Set<string>();
     project.items.forEach((it) => it.preds.forEach((p) => hasSucc.add(p.id)));
-    const noPred = project.items.filter((it, i) => it.preds.length === 0 && stages[i] > minSt && it.pin === 0);
+    // أول بند في المشروع (أصغر مرحلة وأصغر ترتيب) مش ناقص ربط: هو بداية الشبكة بطبيعته
+    const firstIdx = project.items.reduce((best, it, i) => (stages[i] < stages[best] ? i : best), 0);
+    const noPred = project.items.filter((it, i) => i !== firstIdx && it.preds.length === 0 && stages[i] > minSt && it.pin === 0);
     // بند من غير لاحق ومن غير سابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
     const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && it.preds.length === 0);
     return { noPred, noSucc };
