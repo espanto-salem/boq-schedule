@@ -11,6 +11,7 @@ import { REL_RULES, REL_HEURISTICS, REL_TYPE_GUIDE, candidatesFor, defaultRelTyp
 import { ACTIVITY_TEMPLATES, SEQ_RC_CAST_IN_PLACE, METHOD_NOTES, templateFor, seqStepFor, type ActivityTemplate, type SequenceTemplate } from './activityDict';
 import { VALIDATION_RULES, validateNetwork, validateSummary, type ValidationRule, type VIssue } from './validators';
 import { USER_ACTIVITY_TYPES, USER_REL_RULES, USER_VALIDATION, USER_ACTIVITY_BY_NAME, SRC_USER_FILE, type UserActivityType } from './userFile';
+import { CORPUS_PRIORS, CORPUS_TOTALS, CORPUS_REL_MIX, CORPUS_DURATION_PRIORS, CORPUS_CALENDAR_MIX, CORPUS_LAG_ANOMALIES, SRC_CORPUS, type CorpusPrior } from './corpus';
 
 export { KB_VERSION, CHANGELOG };
 export { REL_RULES, REL_HEURISTICS, REL_TYPE_GUIDE, candidatesFor, defaultRelType, matchRelRules };
@@ -21,6 +22,8 @@ export { KB_CATEGORIES, KB_REFERENCES, RESOURCE_DEP_RULES, LIB_VERSION, refsByCa
 export type { KBCategory, KBReference, ResourceDepRule } from './library';
 export { USER_ACTIVITY_TYPES, USER_REL_RULES, USER_VALIDATION, USER_ACTIVITY_BY_NAME, SRC_USER_FILE };
 export type { UserActivityType };
+export { CORPUS_PRIORS, CORPUS_TOTALS, CORPUS_REL_MIX, CORPUS_DURATION_PRIORS, CORPUS_CALENDAR_MIX, CORPUS_LAG_ANOMALIES, SRC_CORPUS };
+export type { CorpusPrior };
 export { PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, DEFAULT_CURING_DAYS };
 export type { PrecedenceRule, StageRule, CrossRule, ProdRule, RefDuration, KBMeta };
 
@@ -42,6 +45,7 @@ export function allRules(): KBMeta[] {
         ...METHOD_NOTES,
         ...VALIDATION_RULES,
         ...USER_VALIDATION,
+        ...CORPUS_PRIORS,
     ];
 }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { KB_CATEGORIES, KB_REFERENCES, RESOURCE_DEP_RULES, refsByCategory } from './kb/library';
-import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, type KBMeta } from './kb';
+import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, CORPUS_PRIORS, CORPUS_TOTALS, type KBMeta, type CorpusPrior } from './kb';
 
 const STATUS_LABEL: Record<string, string> = { verified: 'موثقة', 'expert-reviewed': 'راجعها خبير', general: 'معرفة عامة', unverified: 'غير موثقة' };
 const TYPE_LABEL: Record<string, string> = { hard: 'صارمة', soft: 'مرنة' };
@@ -24,9 +24,24 @@ function RuleGroup(props: { title: string; rules: KBMeta[] }) {
     </>;
 }
 
+/** مقدمات إحصائية من مشاريع منفذة — الرقم ظاهر في السطر عشان يتقري مع حجم عينته */
+function PriorGroup(props: { title: string; rules: CorpusPrior[] }) {
+    if (!props.rules.length) return null;
+    return <>
+        <div className="boq-sub">{props.title} ({props.rules.length})</div>
+        {props.rules.map((r) => <div className="boq-depcard" key={r.id}>
+            <span className="boq-depsentence"><b dir="ltr">{r.id}</b> · {r.name} — <b>{r.value}</b></span>
+            <span className="boq-deptag">مقدمة إحصائية</span>
+            <span className="boq-deptag">عينة {r.n.toLocaleString('en-US')}</span>
+            <small className="boq-muted">{r.reason}</small>
+            <small className="boq-muted">المصدر: {r.src.ref}</small>
+        </div>)}
+    </>;
+}
+
 /** متصفح قاعدة المعرفة: كل قاعدة بمعرفها وسببها ومصدرها وحالة تحققها ونسختها */
 export function KbPanel() {
-    const all = [...PRECEDENCE_RULES, ...STAGE_RULES, ...STAGE_SPECIAL, ...CROSS_RULES, ...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, ...PROD_RULES, ...REF_DURATIONS];
+    const all = [...PRECEDENCE_RULES, ...STAGE_RULES, ...STAGE_SPECIAL, ...CROSS_RULES, ...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, ...PROD_RULES, ...REF_DURATIONS, ...CORPUS_PRIORS];
     const active = all.filter((r) => r.status === 'active').length;
     const reviewed = all.filter((r) => r.src.status === 'expert-reviewed').length;
     return <details className="boq-details">
@@ -39,6 +54,8 @@ export function KbPanel() {
         <RuleGroup title="قواعد المعالجة والردم" rules={[...CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG]} />
         <RuleGroup title="معدلات الإنتاجية الموثقة" rules={PROD_RULES} />
         <RuleGroup title="مدد مرجعية منشورة (محطات CNG/وقود)" rules={REF_DURATIONS} />
+        <PriorGroup title="مقدمات من مشاريع منفذة (مش حقيقة — تقبل التعديل)" rules={CORPUS_PRIORS} />
+        <p className="boq-muted">دي مش قواعد تسلسل ولا مدد مقررة: أرقام مقاسة على {CORPUS_TOTALS.projects} مشروع منفذ ({CORPUS_TOTALS.activities.toLocaleString('en-US')} نشاط، {CORPUS_TOTALS.relationships.toLocaleString('en-US')} علاقة). بتتقرا كتوقع أولي بس — قواعد ملف المستخدم وأي تعديل يدوي يكسبوا عليها دايمًا.</p>
 
         <div className="boq-sub">أقسام قاعدة المعرفة ({KB_CATEGORIES.length})</div>
         {KB_CATEGORIES.map((c) => <div className="boq-depcard" key={c.id}>
