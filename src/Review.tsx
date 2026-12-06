@@ -201,7 +201,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         <div className="boq-depcard" key={`${row.item.id}-${row.pred.id}-${i}`} style={{ display: 'block' }}>
                             <div style={{ fontWeight: 600 }} title={`${row.item.name} ← ${row.predItem ? row.predItem.name : row.pred.id}`}>
                                 «{short(row.item.name)}» بعد «{short(row.predItem ? row.predItem.name : row.pred.id)}»
-                                <span className="boq-muted"> — {row.pred.type}{row.pred.lag ? `+${row.pred.lag}` : ''}</span>
+                                <span className="boq-muted"> — {row.pred.type}{row.pred.lag > 0 ? `+${row.pred.lag}` : row.pred.lag < 0 ? row.pred.lag : ''}</span>
+                                {row.pred.lag < 0 ? <span className="boq-warn" style={{ fontSize: 12, marginInlineStart: 8 }}>فارق سالب {row.pred.lag} — تداخل</span> : null}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
                                 <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'file']}</span>

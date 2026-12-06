@@ -3741,6 +3741,7 @@ export function App() {
                         <span className="boq-icell is-name"><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge">حرج</i> : null}
+                            {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
                             <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em>
                             <button

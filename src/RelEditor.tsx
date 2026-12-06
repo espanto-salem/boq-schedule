@@ -20,6 +20,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
     const [addPred, setAddPred] = useState('');
     const [addSucc, setAddSucc] = useState('');
     const [note, setNote] = useState('');
+    const [negOk, setNegOk] = useState(false);
     const byId = new Map(draft.map((x) => [x.id, x] as [string, Item]));
     const me = byId.get(itemId);
     const preds = me ? me.preds.filter((p) => byId.has(p.id)) : [];
@@ -42,6 +43,12 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
         setDraft((list) => list.map((x) => x.id !== to ? x : { ...x, preds: x.preds.concat([{ id: itemId, type: 'FS' as LinkType, lag: 0, src: 'user' as const, status: 'accepted' as const }]) }));
         setNote(''); setAddSucc('');
     };
+
+    // علاقات بفارق سالب لسه في المسودة: تحذير جوه النافذة قبل الحفظ نفسه، والحفظ ما يعديش غير بتأكيد
+    const negPreds = preds.filter((p) => p.lag < 0).map((p) => ({ other: label(byId.get(p.id)), type: p.type, lag: p.lag, dir: 'pred' as const }));
+    const negSuccs = succs.map((x) => ({ x, link: x.preds.filter((p) => p.id === itemId)[0] })).filter((r) => r.link && r.link.lag < 0)
+        .map((r) => ({ other: label(r.x), type: r.link!.type, lag: r.link!.lag, dir: 'succ' as const }));
+    const negLinks = negPreds.concat(negSuccs);
 
     const predOpts = draft.filter((x) => x.id !== itemId && !preds.some((p) => p.id === x.id) && !wouldCycle(draft, x.id, itemId));
     const succOpts = draft.filter((x) => x.id !== itemId && !x.preds.some((p) => p.id === itemId) && !wouldCycle(draft, itemId, x.id));
@@ -91,8 +98,22 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             </div>
 
             {note ? <p className="boq-note" style={{ color: '#b42318' }}>{note}</p> : null}
+            {negLinks.length ? <div className="boq-warn" role="alert" style={{ marginBottom: 10 }}>
+                <b>قبل ما تحفظ: فيه {negLinks.length === 1 ? 'علاقة واحدة' : `${negLinks.length} علاقات`} بفارق سالب — يعني تداخل، مش تسريع.</b>
+                <ul style={{ margin: '6px 0 6px', paddingInlineStart: 18 }}>
+                    {negLinks.map((l, i) => <li key={i}>
+                        {l.dir === 'pred'
+                            ? <>البند ده هيبدأ قبل ما «{l.other}» يخلص بـ {Math.abs(l.lag)} يوم عمل ({l.type} {l.lag}).</>
+                            : <>«{l.other}» هيبدأ قبل ما البند ده يخلص بـ {Math.abs(l.lag)} يوم عمل ({l.type} {l.lag}).</>}
+                    </li>)}
+                </ul>
+                <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
+                    <input type="checkbox" checked={negOk} onChange={(e) => setNegOk(e.target.checked)} />
+                    فاهم إن ده تداخل — احفظ بالفارق السالب زي ما هو
+                </label>
+            </div> : null}
             <div className="boq-modal-acts">
-                <button type="button" className="boq-btn is-primary" onClick={() => onSave(draft)} disabled={!dirty}>حفظ التعديلات وتطبيقها</button>
+                <button type="button" className="boq-btn is-primary" onClick={() => onSave(draft)} disabled={!dirty || (negLinks.length > 0 && !negOk)}>حفظ التعديلات وتطبيقها</button>
                 <button type="button" className="boq-btn is-quiet" onClick={onClose}>إلغاء</button>
             </div>
         </div>
