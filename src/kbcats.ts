@@ -87,12 +87,60 @@ export const CATS: [string, string][] = [
     ["SUBMITTALS_AR2", "\u0627\u0644\u0631\u0633\u0648\u0645\u0627\u062a \u0627\u0644\u062a\u0646\u0641\u064a\u0630\u064a\u0629|\u0639\u064a\u0646\u0627\u062a \u0627\u0644\u0645\u0648\u0627\u062f|\u062e\u0637\u0627\u0628 \u0642\u0628\u0648\u0644|\u0639\u0642\u062f \u0627\u0644\u0645\u0642\u0627\u0648\u0644\u0629|\u0627\u0639\u062a\u0645\u0627\u062f"],
     ["CLOSEOUT_AR2", "\u0623\u0647\u062f\u0627\u0641 \u0645\u0631\u062d\u0644\u064a\u0629|\u0645\u0631\u062d\u0644\u0629 \u0627\u0644\u062a\u062c\u0647\u064a\u0632\u0627\u062a|\u0625\u062e\u0644\u0627\u0621 \u0627\u0644\u0645\u0648\u0642\u0639"],
     ["LANDSCAPE_AR2", "\u062a\u0646\u0633\u064a\u0642 \u0627\u0644\u0645\u0648\u0642\u0639"],
-    ["MOBILIZATION_AR2", "\u0645\u0643\u0627\u062a\u0628 \u0645\u0624\u0642\u062a\u0629"]
+    ["MOBILIZATION_AR2", "\u0645\u0643\u0627\u062a\u0628 \u0645\u0624\u0642\u062a\u0629"],
+    // مصطلحات مصرية من مقايسة محطة تموين حقيقية (كارجاس) — كلمات مفردة كانت ناقصة
+    ["ELECTRICAL_AR2", "كشاف|لمبه|ليد|مفتاح|قاطع|لوحة توزيع|لوحه توزيع|كونتاكتور|سلك"],
+    ["FIRE_AR2", "جرس|فلاشر|سرينه|كاسر زجاج|طفايه|طفايات|خرطوم حريق|كابينة حريق"],
+    ["PLUMBING_AR2", "مرآه|مرايا|سيفون|جاليتراب|صندوق طرد|ماسوره|محبس|محابس|خلاط|حوض|شبكة المياه|شبكات المياه|نظم وشبكات المياه|طلمبة|طلمبات"],
+    ["CHAMBERS_AR2", "غرفة تفتيش|غرف تفتيش|غرفه تفتيش"],
+    ["LOW_CURRENT_AR2", "كاميرا|كاميرات|مراقبه|انذار"],
+    ["WINDOWS_AR2", "شباك|نافذه|زجاج سيكوريت|كلادينج"]
 ];
-const RE = CATS.map(([k, v]) => [k.replace(/_AR2$/, '').replace(/_AR$/, ''), new RegExp(v, 'i')] as [string, RegExp]);
+// مطابقة الفئات: تطبيع عربي + حدود كلمات عربية + أطول كلمة مطابقة هي اللي بتحكم.
+// ليه: العربي مفيهوش \b في جافاسكريبت، فالمطابقة الحرفية القديمة كانت بتلقط «ري» جوه «بلورية»
+// و«شبك» جوه «شبكة»، وده كان بيصنّف بنود غلط بدل ما يسيبها غير مصنفة.
+const AR_RX = /[\u0600-\u06FF]/;
+const TASHKEEL = /[\u064B-\u0652\u0670\u0640]/g;
+export function normAr(s: string): string {
+    return (s || '')
+        .replace(TASHKEEL, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .toLowerCase();
+}
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+type Kw = { cat: string; rx: RegExp; len: number; order: number };
+const KWS: Kw[] = [];
+CATS.forEach(([k, pat], order) => {
+    const cat = k.replace(/_AR2$/, '').replace(/_AR$/, '');
+    const body = pat.replace(/^\\b\(/, '').replace(/\)\\b$/, '');
+    for (const raw of body.split('|')) {
+        const w = raw.trim();
+        if (!w) continue;
+        const isAr = AR_RX.test(w);
+        const nw = isAr ? normAr(w) : w.toLowerCase();
+        if (!nw) continue;
+        const rx = isAr
+            ? new RegExp('(?:^|[^\u0621-\u064A])(?:ال)?' + esc(nw) + '(?:ات|ين|ون)?(?=$|[^\u0621-\u064A])')
+            : new RegExp('\\b' + esc(nw) + '\\b');
+        KWS.push({ cat, rx, len: nw.length, order });
+    }
+});
+
+/** فئة النشاط من نص البند — أطول كلمة مطابقة بتغلب، ولو مفيش مطابقة بترجع null (غير مصنف) */
+// الأسبق في النص بيغلب: البند بيفتتح باسم النشاط («توريد وتركيب سيفون…») وبعدين بيفصّل الخامات
+// («…غطاء أستانلس»)، فالمادة اللي بتيجي في الآخر مش المفروض تسرق التصنيف. التعادل → الأطول.
 export function activityCategory(name: string): string | null {
-    const n = (name || '').slice(0, 200);
-    for (const [k, rx] of RE) if (rx.test(n)) return k;
-    return null;
+    const n = normAr((name || '').slice(0, 220));
+    let best: { cat: string; pos: number; len: number } | null = null;
+    for (const kw of KWS) {
+        const m = kw.rx.exec(n);
+        if (!m) continue;
+        if (!best || m.index < best.pos || (m.index === best.pos && kw.len > best.len)) best = { cat: kw.cat, pos: m.index, len: kw.len };
+    }
+    return best ? best.cat : null;
 }

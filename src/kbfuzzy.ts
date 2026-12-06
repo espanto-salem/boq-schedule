@@ -20,7 +20,7 @@ export function tokens(s: string): string[] {
 // كلمات كل فئة من نفس تعبيرات القاموس
 const KEYWORDS: { cat: string; keys: string[] }[] = CATS.map(([k, rx]) => ({
     cat: k.replace(/_AR2$/, '').replace(/_AR$/, ''),
-    keys: rx.replace(/\\b/g, '').replace(/[()]/g, ' ').split('|').map((x) => x.trim()).filter((x) => x.length > 1),
+    keys: rx.replace(/\\b/g, '').replace(/[()]/g, ' ').split('|').map((x) => normText(x.trim())).filter((x) => x.length > 1),
 }));
 
 function ratio(a: string, b: string): number {
