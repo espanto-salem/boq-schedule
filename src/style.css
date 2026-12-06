@@ -472,29 +472,29 @@ body { background: var(--ds-page); }
 
 /* ---- standalone shim ---- */
 :root {
-    --ds-page: #f3f1ec; --ds-bg1: #ffffff; --ds-raised: #f7f5f0; --ds-ink: #1f2a44; --ds-ink-2: #46506a; --ds-ink-3: #5f6a80; --ds-ink-4: #a5acba;
-    --ds-hairline: #e3e0d8; --ds-line: #d5d1c6; --ds-red: #d62839; --ds-blue: #5c76ad; --ds-teal: #73a89a;
-    --ds-accent: #c2501f; --ds-green: #1d7a4d; --ds-green-soft: #e3f0ea; --ds-teal-ink: #2a6f62;
+    --ds-page: #f3f1ec; --ds-bg1: #ffffff; --ds-raised: #f7f5f0; --ds-ink: #1f2a44; --ds-ink-2: #46506a; --ds-ink-3: #5f6a80; --ds-ink-4: #6b7686;
+    --ds-hairline: #e3e0d8; --ds-line: #d5d1c6; --ds-red: #d62839; --ds-blue: #5c76ad; --ds-teal: #2a6f62;
+    --ds-accent: #c2501f; --ds-green: #1d7a4d; --ds-green-soft: #e3f0ea; --ds-teal-ink: #2a6f62; --ds-avatar-bg: #b3491a;
     --ds-foreground-1: #1f2a44; --ds-foreground-2: #46506a; --ds-foreground-3: #5f6a80;
     --ds-font-display: 'IBM Plex Sans Arabic', system-ui, sans-serif;
 }
 /* ---- themes ---- */
 html[data-boq-theme="dark"] {
-    --ds-page: #0f1420; --ds-bg1: #171d2b; --ds-raised: #212a3b; --ds-ink: #e9eef7; --ds-ink-2: #c2cad9; --ds-ink-3: #97a2b6; --ds-ink-4: #6d788d;
+    --ds-page: #0f1420; --ds-bg1: #171d2b; --ds-raised: #212a3b; --ds-ink: #e9eef7; --ds-ink-2: #c2cad9; --ds-ink-3: #97a2b6; --ds-ink-4: #8b94a6;
     --ds-hairline: #2b3446; --ds-line: #3b465b; --ds-red: #ff7b7b; --ds-blue: #8ea8e0; --ds-teal: #7fc0ae;
     --ds-accent: #ff8a5c; --ds-green: #5fcf9a; --ds-green-soft: #1e3a2e; --ds-avatar-bg: #b34a12; --ds-teal-ink: #7fc0ae;
     --ds-foreground-1: #e9eef7; --ds-foreground-2: #c2cad9; --ds-foreground-3: #97a2b6;
     color-scheme: dark;
 }
 html[data-boq-theme="blue"] {
-    --ds-page: #edf2fa; --ds-bg1: #ffffff; --ds-raised: #f2f6fd; --ds-ink: #12233f; --ds-ink-2: #31456a; --ds-ink-3: #5b6c8c; --ds-ink-4: #9aa7bf;
-    --ds-hairline: #dce5f2; --ds-line: #c7d5ea; --ds-red: #c0392b; --ds-blue: #2f5fa8; --ds-teal: #2f8f7e;
+    --ds-page: #edf2fa; --ds-bg1: #ffffff; --ds-raised: #f2f6fd; --ds-ink: #12233f; --ds-ink-2: #31456a; --ds-ink-3: #5b6c8c; --ds-ink-4: #6b7686;
+    --ds-hairline: #dce5f2; --ds-line: #c7d5ea; --ds-red: #c0392b; --ds-blue: #2f5fa8; --ds-teal: #2a6f62;
     --ds-accent: #2f5fa8; --ds-green: #1d7a4d; --ds-green-soft: #dcebf3; --ds-teal-ink: #2f5fa8;
     --ds-foreground-1: #12233f; --ds-foreground-2: #31456a; --ds-foreground-3: #5b6c8c;
 }
 html[data-boq-theme="earth"] {
-    --ds-page: #f5f1e8; --ds-bg1: #fffdf8; --ds-raised: #efe8da; --ds-ink: #33291f; --ds-ink-2: #4d4033; --ds-ink-3: #6f6152; --ds-ink-4: #a3947f;
-    --ds-hairline: #e2d8c6; --ds-line: #d0c3ac; --ds-red: #a8452f; --ds-blue: #5d7a5a; --ds-teal: #7d8f52;
+    --ds-page: #f5f1e8; --ds-bg1: #fffdf8; --ds-raised: #efe8da; --ds-ink: #33291f; --ds-ink-2: #4d4033; --ds-ink-3: #6f6152; --ds-ink-4: #6f6152;
+    --ds-hairline: #e2d8c6; --ds-line: #d0c3ac; --ds-red: #a8452f; --ds-blue: #5d7a5a; --ds-teal: #4f5f2b;
     --ds-accent: #b06a3b; --ds-green: #4f7a3a; --ds-green-soft: #e8eede; --ds-avatar-bg: #9a5a30; --ds-teal-ink: #4f7a3a;
     --ds-foreground-1: #33291f; --ds-foreground-2: #4d4033; --ds-foreground-3: #6f6152;
 }
@@ -1168,6 +1168,7 @@ body { max-width: 100%; }
 .boq-usermenu.is-side { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
 .boq-usermenu.is-side .boq-userchip { width: 100%; justify-content: space-between; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); border-radius: 12px; padding: 7px 10px; }
 .boq-usermenu.is-side .boq-useravatar { background: var(--ds-avatar-bg, var(--ds-accent, #e2703a)); color: #fff; }
+.boq-usermenu.is-side .boq-usercaret { color: var(--ds-side-muted, rgba(255,255,255,.72)); }
 .boq-usermenu.is-side .boq-userdrop { inset-inline-start: 0; inset-inline-end: auto; max-width: calc(100vw - 24px); }
 
 .boq-userchip { font: inherit; display: inline-flex; align-items: center; gap: 8px; color: var(--ds-ink); background: var(--ds-bg1); border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 10px 4px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, box-shadow .15s; }
@@ -1384,9 +1385,9 @@ html[data-boq-theme="eng"] .boq-auth2 { color: #0e2a38 !important; border-color:
 /* ================= DS v2: إعادة تصميم شاملة — كانفس محايد، سطح واحد، هيراركية واضحة ================= */
 :root {
     --ds-page: #f6f7f9; --ds-bg1: #ffffff; --ds-raised: #f3f5f8;
-    --ds-ink: #14181f; --ds-ink-2: #3f4753; --ds-ink-3: #6b7480; --ds-ink-4: #a6adb8;
+    --ds-ink: #14181f; --ds-ink-2: #3f4753; --ds-ink-3: #6b7480; --ds-ink-4: #6b7686;
     --ds-hairline: #e7eaef; --ds-line: #d8dde5;
-    --ds-accent: #e36d42; --ds-blue: #2f5fa8; --ds-teal: #2f8f7e; --ds-green: #1d7a4d; --ds-red: #d62839;
+    --ds-accent: #e36d42; --ds-blue: #2f5fa8; --ds-teal: #2a6f62; --ds-green: #1d7a4d; --ds-red: #d62839;
     --ds-green-soft: #e6f2ec;
     --ds-r-sm: 9px; --ds-r: 11px; --ds-r-md: 12px; --ds-r-lg: 14px; --ds-r-xl: 16px; --ds-r-xxl: 18px;
     --ds-shadow-kpi: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.05);
