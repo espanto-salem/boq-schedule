@@ -2345,7 +2345,8 @@ export function App() {
                 return { ...it, sec };
             });
             if (!filled) {
-                setImportNote(`مفيش أقسام جديدة تتضاف: ${arBand(already)} قسمهم موجود بالفعل${missed ? `، و${arBand(missed)} مالقيتلهمش قسم في الملف` : ''}.`);
+                const msg = !missed ? 'كل البنود ليها قسم، مفيش حاجة تتكمّل.' : `مفيش أقسام جديدة تتضاف: ${arBand(already)} قسمهم موجود بالفعل، و${arBand(missed)} مالقيتلهمش قسم في الملف (مفيش تطابق بالكود أو بالاسم).`;
+                setImportNote(msg); setToast(msg);
                 return;
             }
             const next = { ...cur, items };
