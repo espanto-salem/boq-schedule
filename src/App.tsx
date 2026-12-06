@@ -468,7 +468,7 @@ const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.
 const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
-    { key: 'dur', label: 'المدة Dur', tip: 'Dur', render: (item) => `${item.dur} يوم` },
+    { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${item.dur} يوم` },
     { key: 'dates', label: 'من ← إلى', render: (item, project) => `${fmtDate(itemStart(project, item))} ← ${fmtDate(itemFinish(project, item))}` },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
