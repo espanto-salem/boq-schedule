@@ -225,7 +225,7 @@ export function computeCal(project: Project, constraints?: Record<string, number
         // الفلوت بأيام شغل بتقويم البند نفسه (زي بريمافيرا)، مش بأيام تقويم
         const icl = calOf(item, cals);
         const tfRaw = lateStart >= start ? workDaysBetween(base, icl, start, lateStart) : -workDaysBetween(base, icl, lateStart, start);
-        const tf = Math.max(0, tfRaw);
+        const tf = tfRaw; // الفلوت السالب بيتحفظ زي بريمافيرا (كان بيقص لصفر ويخفي تجاوز القيود)
         return {
             ...item, dur: d, es: start, ef: finish, ls: lateStart, lf: lateFinish, tf, ff: 0,
             critical: tfRaw <= 0 && total > 0,

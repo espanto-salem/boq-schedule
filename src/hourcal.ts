@@ -152,7 +152,12 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         const it = byId.get(id) as Item;
         const cal = calOfItem(it), ck = clockOf(cal);
         const d = durMin.get(id) as number;
-        const cstrT = it.cstr ? Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN : 0;
+        // قيود النهاية (MFO/MEOB/FNLT) مش قيد بداية: بتتطبق بعد العلاقات على النهاية
+        const ctypeE = (it.cstrType || '').toUpperCase();
+        const endCstrT = !!it.cstr && (ctypeE === 'CS_MFO' || ctypeE === 'CS_MEOB');
+        // SNLT/FNLT قيود «مش بعد» (soft): بتقص التواريخ المتأخرة بس ومش بتحرّك البداية
+        const softCstrT = !!it.cstr && (ctypeE === 'CS_SNLT' || ctypeE === 'CS_FNLT');
+        const cstrT = it.cstr && !endCstrT && !softCstrT ? Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN : 0;
         let start = Math.max(0, pinTime(it), cstrT, constraints?.[id] ? constraints[id] * DAY_MIN : 0);
         (preds.get(id) || []).forEach((p) => {
             const lk = lagClock(ck, clockOf(calOfItem(byId.get(p.id) as Item)));
@@ -163,6 +168,11 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             else if (p.type === 'SF') start = Math.max(start, ck.sub(shift(pEs, p.lagMin), d));
             else start = Math.max(start, shift(pEf, p.lagMin));
         });
+        if (endCstrT) {
+            const cT = Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN;
+            // MFO: النهاية مثبّتة على تاريخ القيد. MEOB/FNLT: ديدلاين، النهاية ما تعدّيهوش
+            if (ctypeE === 'CS_MFO' || (d > 0 ? ck.add(start, d) : start) > cT) start = d > 0 ? ck.sub(cT, d) : cT;
+        }
         start = ck.next(Math.max(0, start));
         es.set(id, start);
         ef.set(id, d === 0 ? start : ck.add(start, d));
@@ -192,6 +202,15 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         if (it.cstrOn && it.cstr) {
             const cT = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
             if (lateS > cT) { lateS = cT; lateF = d === 0 ? cT : ck.add(cT, d); }
+        }
+        // نفس القيد على التواريخ المتأخرة: MFO يثبّت النهاية المتأخرة، والديدلاين يقصّها
+        const ctypeB = (it.cstrType || '').toUpperCase();
+        if (it.cstr && /^CS_(MFO|MEOB|FNLT)$/.test(ctypeB)) {
+            const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
+            if (ctypeB === 'CS_MFO' || lateF > cB) { lateF = cB; lateS = d === 0 ? cB : ck.sub(cB, d); }
+        } else if (it.cstr && ctypeB === 'CS_SNLT') {
+            const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
+            if (lateS > cB) { lateS = cB; lateF = d === 0 ? cB : ck.add(cB, d); }
         }
         lf.set(id, lateF); ls.set(id, lateS);
     });
