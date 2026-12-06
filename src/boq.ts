@@ -5,7 +5,7 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' }
+export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested' }
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
 /** ساعات الشغل الفعلية لتقويم بريمافيرا (بالدقايق من بداية اليوم): dow بمفتاح 1=الأحد..7=السبت، وexc بتاريخ ISO (فاضي = إجازة) */
 export interface CalHours { dow: Record<string, [number, number][]>; exc: Record<string, [number, number][]> }
@@ -646,7 +646,8 @@ export function compute(project: Project, constraints?: Record<string, number>):
     const dur = new Map(items.map((item) => [item.id, durationOf(item)] as [string, number]));
     const preds = new Map<string, Pred[]>();
     items.forEach((item) => {
-        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id)));
+        // مقترحات قاعدة التسلسل ('suggested') مش بتدخل حساب الجدول قبل اعتماد المهندس
+        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested'));
     });
 
     // Kahn topological order; whatever is left sits in a cycle and has its links dropped.

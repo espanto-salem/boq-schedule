@@ -45,7 +45,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         return out;
     }, [project.items, byId]);
     const statusOf = (r: RelRow) => r.pred.status ?? (r.pred.src === 'user' ? 'accepted' : 'proposed');
-    const proposed = rows.filter((r) => statusOf(r) === 'proposed');
+    // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
+    const isProposal = (st: string) => st === 'proposed' || st === 'suggested';
+    const proposed = rows.filter((r) => isProposal(statusOf(r)));
     const accepted = rows.filter((r) => statusOf(r) === 'accepted');
     const shown = filter === 'all' ? rows : filter === 'accepted' ? accepted : proposed;
     const log = project.feedback || [];
@@ -71,7 +73,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
 
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const acceptShown = () => {
-        const targets = rows.filter((r) => statusOf(r) === 'proposed');
+        const targets = rows.filter((r) => isProposal(statusOf(r)));
         // اقتراحات مدقق النظام جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
         const aiList = audit?.missing || [];
         const total = targets.length + aiList.length;
@@ -168,7 +170,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'rules']}</span>
                                 {row.pred.conf && <span className="boq-deptag">{CONF_LABEL[row.pred.conf]}</span>}
                                 {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
-                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : 'مقترحة'}</span>
+                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>
                             </div>
                             {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
                             {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}

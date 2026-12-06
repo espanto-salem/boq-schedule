@@ -41,7 +41,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
     const pairs = new Set(KB.pairs.filter((p) => p.projects >= KB_MIN).map((p) => `${p.from}>${p.to}`));
     const typeOf = new Map<string, string>();
     for (const p of KB.pairs) if (p.projects >= KB_MIN) typeOf.set(`${p.from}>${p.to}`, p.type);
-    const additions = new Map<string, { id: string; type: LinkType; lag: number; src: 'rules'; status: 'proposed'; conf: 'med' }>();
+    const additions = new Map<string, { id: string; type: LinkType; lag: number; src: 'rules'; status: 'suggested'; conf: 'med' }>();
     for (const cur of seq) {
         const i = pos.get(cur.it.id)!;
         if (!i) continue;
@@ -59,7 +59,7 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
         if (!best) continue;
         const t = typeOf.get(`${cf(best.name)}>${cur.c}`) || 'FS';
         const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
-        additions.set(cur.it.id, { id: best.id, type, lag: 0, src: 'rules', status: 'proposed', conf: 'med' });
+        additions.set(cur.it.id, { id: best.id, type, lag: 0, src: 'rules', status: 'suggested', conf: 'med' });
     }
     if (!additions.size) return project;
     return {
@@ -75,9 +75,9 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
 export function sequenceWithKb(project: Project): Project {
     const kbp = kbProposals(project);
     const seq = autoSequence(project);
-    const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'rules'; status: 'proposed'; conf: 'med' }>();
+    const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'rules'; status: 'suggested'; conf: 'med' }>();
     for (const it of kbp.items) {
-        const last = (it.preds || []).slice(-1)[0] as { id: string; type: LinkType; lag: number; src: 'rules'; status: 'proposed'; conf: 'med' } | undefined;
+        const last = (it.preds || []).slice(-1)[0] as { id: string; type: LinkType; lag: number; src: 'rules'; status: 'suggested'; conf: 'med' } | undefined;
         if (last) kbBy.set(it.id, last);
     }
     if (!kbBy.size) return seq;
