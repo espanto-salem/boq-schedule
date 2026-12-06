@@ -2297,3 +2297,9 @@ html[data-boq-theme="dark"] .boq-gtoday { color: #ffd8a8; }
   .boq-modal-back { padding: 8px; align-items: flex-start; }
   .boq-modal { max-height: 88vh; overflow-y: auto; width: 100%; }
 }
+
+/* الثيم الغامق: قيم التوفير/التأخير وشارة «اليوم» (قياس المراجع: 1.88 / 2.19 / 2.51) */
+html[data-boq-theme="dark"] .boq-good { color: #7ee2b0; }
+html[data-boq-theme="dark"] .boq-bad { color: #ffb3b8; }
+html[data-boq-theme="dark"] .boq-today-tag { background: #ffd8a8; color: #201503; }
+html[data-boq-theme="dark"] .boq-badge.is-est { background: #ffd8a8; color: #201503; }
