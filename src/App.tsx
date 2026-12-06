@@ -2483,6 +2483,7 @@ export function App() {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
         if (!file) return;
+        setImportNote(''); // مسح رسالة قديمة من محاولة سابقة قبل ما نقرا الملف الجديد
         if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره أو قسّمه على أكتر من ملف.'); return; }
         try {
             try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
@@ -2539,6 +2540,7 @@ export function App() {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
         if (!file) return;
+        setImportNote(''); // مسح رسالة قديمة من محاولة سابقة قبل ما نقرا الملف الجديد
         if (file.size > 25 * 1024 * 1024) { setImportNote('الملف أكبر من 25 ميجا. صغّره وجرّب تاني.'); return; }
         try {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
