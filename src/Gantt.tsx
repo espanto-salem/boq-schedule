@@ -586,8 +586,11 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             {showMonths && !monthMode ? <div className="boq-months">
                 {monthSegs.map((m) => {
                     const px = trackPx * (pct(m.to - m.from, span) / 100);
-                    const shortLabel = px >= 78 ? m.label : px >= 46 ? m.label.replace(/\s*\d{4}$/, '') : m.label.split(' ')[0].slice(0, 4);
-                    return <span key={m.label + m.from} className="boq-month" title={m.label} style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{shortLabel}</span>;
+                    // اسم الشهر كامل دايمًا — بنقص السنة أو الخط لما الخلية تضيق، ومنقصّش الكلمة نفسها
+                    const name = MONTH_SHORT[dateAt(m.from).getUTCMonth()] || m.label;
+                    const tier = px >= 78 ? 3 : px >= 50 ? 2 : px >= 34 ? 1 : 0;
+                    const shortLabel = tier === 3 ? m.label : tier >= 1 ? name : String(dateAt(m.from).getUTCMonth() + 1);
+                    return <span key={m.label + m.from} className="boq-month" title={m.label} style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%`, ...(tier === 1 ? { fontSize: 11 } : null) }}>{shortLabel}</span>;
                 })}
             </div> : null}
             {showMonths && monthMode ? <div className="boq-months">
