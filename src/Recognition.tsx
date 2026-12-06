@@ -13,7 +13,7 @@ const CATS_LIST = Array.from(new Set([...CATS.map((c) => c[0]).filter((c) => LAB
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
-export function Recognition(props: { names: string[]; rev?: unknown; compact?: boolean }) {
+export function Recognition(props: { names: string[]; rev?: unknown; compact?: boolean; prodDoc?: number; prodEst?: number }) {
     const [tick, setTick] = useState(0);
     const [stats, setStats] = useState<Stats | null>(null);
     const [open, setOpen] = useState(false);
@@ -43,6 +43,7 @@ export function Recognition(props: { names: string[]; rev?: unknown; compact?: b
         <div>
             <b>اتعرفنا على {fmt(stats.known)} من {fmt(stats.total)} بند</b>
             {unknown.length ? <> · <b>{fmt(unknown.length)} غير مصنفة</b></> : <> · كل البنود مفهومة</>}
+            {props.prodDoc != null ? <> · <b>{fmt(props.prodDoc)}</b> بمعدل إنتاجية موثق · <b>{fmt(props.prodEst || 0)}</b> بتقدير عام</> : null}
         </div>
         <div className="boq-muted">
             التعريف: مطابقة في قاموس مصطلحات البناء ({fmt(stats.kb)}) + مطابقة تقريبية بدرجة 0.62 أو أعلى ({fmt(stats.fuzzy)}) + تصنيفات علّمتها بنفسك ({fmt(stats.user)}).

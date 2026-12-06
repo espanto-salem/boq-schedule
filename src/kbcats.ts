@@ -3,22 +3,22 @@
 export const CATS: [string, string][] = [
     ["MOBILIZATION", "\\b(mobiliz|site establishment|preliminar|setup|set-up)\\b"],
     ["EXCAVATION", "\\b(excavat|earthwork|digging|trench)\\b"],
-    ["BACKFILL", "\\b(backfill|filling|fill)\\b"],
+    ["BACKFILL", "\\b(backfill\\w*|filling|fill)\\b"],
     ["PLAIN_CONCRETE", "\\b(plain concrete|blinding|pcc|mud mat|lean concrete)\\b"],
     ["REBAR", "\\b(rebar|reinforc|steel fix|reinforcement)\\b"],
-    ["FORMWORK", "\\b(formwork|shutter|shuttering)\\b"],
+    ["FORMWORK", "\\b(form\\s?work|shutter\\w*)\\b"],
     ["CONCRETE", "\\b(concrete|casting|cast in situ|rc\\b)\\b"],
     ["FOUNDATION", "\\b(foundation|footing|raft|pile cap|pilecap|base slab)\\b"],
     ["PILES", "\\b(pile|boring|micro pile)\\b"],
     ["COLUMNS", "\\b(column|columns)\\b"],
     ["SHEAR_WALL", "\\b(shear wall|core wall|wall concrete|retaining wall)\\b"],
-    ["SLAB", "\\b(slab|beam|floor|deck|roof|suspended)\\b"],
+    ["SLAB", "\\b(slab|beam|suspended)\\b"],
     ["STAIRS", "\\b(stair|staircase)\\b"],
     ["MASONRY", "\\b(masonry|blockwork|brick|block work|partition)\\b"],
-    ["WATERPROOFING", "\\b(waterproof|insulat|membrane|damp proof)\\b"],
+    ["WATERPROOFING", "\\b(water\\s?proof\\w*|insulat\\w*|membrane|damp\\s?proof)\\b"],
     ["PLASTER", "\\b(plaster|render|gypsum|skim)\\b"],
     ["SCREED", "\\b(screed|leveling|levelling)\\b"],
-    ["TILING", "\\b(tiling|tile|ceramic|porcelain|marble|granite|flooring)\\b"],
+    ["TILING", "\\b(tiling|tile\\w*|ceramic|porcelain|marble|granite|flooring|interlock|cladding)\\b"],
     ["PAINT", "\\b(paint|painting|decorat|emulsion)\\b"],
     ["CEILING", "\\b(ceiling|false ceiling|suspended ceiling)\\b"],
     ["DOORS", "\\b(door|doors|joinery|wooden door|ironmongery)\\b"],
@@ -151,8 +151,12 @@ import TERMS from './data/terms-ar-en.json';
 /** فئة النشاط من نص البند — أطول كلمة مطابقة بتغلب، ولو مفيش مطابقة بترجع null (غير مصنف) */
 // الأسبق في النص بيغلب: البند بيفتتح باسم النشاط («توريد وتركيب سيفون…») وبعدين بيفصّل الخامات
 // («…غطاء أستانلس»)، فالمادة اللي بتيجي في الآخر مش المفروض تسرق التصنيف. التعادل → الأطول.
+/** بنود إدارية/تجارية مش أنشطة تنفيذ: خطاب ترسية، أمر شراء، دفعة مقدمة، تاريخ بدء، مراجعة، تسليم مشروع */
+const ADMIN_RX = /\b(letter of acceptance|letter of award|purchase order|advance pay\w*|commencement|contract signature|internal audit|audit\b|handing over|hand over|project start|start project|finish construction|start construction)\b|خطاب ترسية|أمر شراء|امر شراء|دفعة مقدمة|دفعه مقدمه|تاريخ البدء|مراجعة داخلية|تسليم المشروع/;
+
 export function activityCategory(name: string): string | null {
     const n = normAr((name || '').slice(0, 220));
+    if (ADMIN_RX.test(n)) return null;
     let best: { cat: string; pos: number; len: number } | null = null;
     for (const kw of KWS) {
         const m = kw.rx.exec(n);
@@ -160,4 +164,17 @@ export function activityCategory(name: string): string | null {
         if (!best || m.index < best.pos || (m.index === best.pos && kw.len > best.len)) best = { cat: kw.cat, pos: m.index, len: kw.len };
     }
     return best ? best.cat : null;
+}
+
+// أشكال إنجليزية إضافية (الجمع/الجروند): الباني بيحوّل كل بديل لكلمة حرفية بحدود كلمات،
+// فـ«backfill» مش بتلقط «backfilling» و«tile» مش بتلقط «tiles» — بنضيف الأشكال هنا صريحة.
+{
+    const EXTRA: [string, string][] = [
+        ['BACKFILL', 'backfilling'], ['FORMWORK', 'form work'], ['TILING', 'tiles'],
+        ['WATERPROOFING', 'water proofing'], ['FOUNDATION', 'footings'], ['ELECTRICAL', 'conduits'],
+        ['SUBMITTALS', 'drawings'], ['COLUMNS', 'pedestals'], ['SHEAR_WALL', 'retaining walls'],
+    ];
+    EXTRA.forEach(([cat, w], i) => {
+        KWS.push({ cat, rx: new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'), len: w.length, order: 2000 + i });
+    });
 }

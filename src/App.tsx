@@ -3489,7 +3489,12 @@ export function App() {
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
             <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / بريمافيرا. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
-            {project.items.length > 0 && <Recognition names={project.items.map((it) => it.name)} rev={project} />}
+            {project.items.length > 0 && (() => {
+                // عدّادين جنب بعض: فهم البند، ومصدر معدل الإنتاجية (موثق مقابل تقدير عام)
+                const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
+                const doc = project.items.filter(documented).length;
+                return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} />;
+            })()}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
                     ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
@@ -4136,7 +4141,11 @@ export function App() {
                 <div className="boq-modal boq-imp" role="dialog" aria-label="استيراد الملف" onClick={(event) => event.stopPropagation()}>
                     <div className="boq-modal-head"><h2>استيراد الملف</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setPendingImport(null)}>×</button></div>
                     <p className="boq-map-help">الملف فيه {pendingImport.lines.length} بند، والمشروع الحالي «{current.name}» فيه {project.items.length} بند. تحب تعمل إيه؟</p>
-                    <Recognition names={pendingImport.lines.map((l) => l.split('\t')[0])} rev={pendingImport} compact />
+                    {(() => {
+                        const names = pendingImport.lines.map((l) => l.split('\t')[0]);
+                        const doc = names.filter((n) => !!normFor(n)).length;
+                        return <Recognition names={names} rev={pendingImport} compact prodDoc={doc} prodEst={names.length - doc} />;
+                    })()}
                     {dup > 0 ? <p className="boq-note">{allDup ? 'الملف ده اتستورد قبل كده في المشروع ده (نفس البنود والكميات).' : `${arBand(dup)} من الملف موجودين في المشروع بنفس الاسم والكمية.`}</p> : null}
                     <div className="boq-imp-acts">
                         <button type="button" className="boq-btn is-primary" onClick={() => chooseImport('new')}>مشروع جديد باسم الملف (مقترح)</button>

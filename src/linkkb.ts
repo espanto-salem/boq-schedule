@@ -26,6 +26,15 @@ for (const p of KB.pairs) {
 }
 for (const list of PRED_OF.values()) list.sort((a, b) => b.projects - a.projects);
 
+// دعم كل زوج فئات: عدد المشاريع اللي ظهر فيها، ونوع العلاقة الغالب
+const projCount = new Map<string, number>();
+const typeOf = new Map<string, string>();
+for (const p of KB.pairs) {
+    const k = `${p.from}>${p.to}`;
+    projCount.set(k, p.projects);
+    if (!typeOf.has(k) || p.projects >= (projCount.get(k) || 0)) typeOf.set(k, p.type);
+}
+
 // ترتيب الفئات زي اللي اتقاس في الـholdout: عدد مرات ظهور الفئة كهدف (الأقل الأول)
 const TARGET_COUNT = new Map<string, number>();
 for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) + 1);
@@ -34,6 +43,8 @@ for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) +
  * اقتراح علاقات من قاعدة التسلسل المشحونة — كمقترحات (proposed) مش روابط معتمدة.
  * القيد: نفس القسم (sec) الأول، وبعده نفس ترتيب الفئة. بند واحد سابق لكل بند.
  */
+type Prop = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string };
+
 export function kbProposals(project: Project, catFn?: (n: string) => string | null): Project {
     // التصنيف: تصنيف المستخدم اليدوي الأول، وبعده القاموس، وبعده التقريب (نفس عدّاد الفهم بالظبط)
     const cf = catFn || ((n: string) => recognize(n)?.cat || activityCategory(n) || categoryFuzzy(n)?.cat || null);
@@ -41,49 +52,71 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
     if (items.length < 2) return project;
     const cat = new Map<string, string | null>();
     for (const it of items) cat.set(it.id, cf(it.name));
-    const seq = items
-        .map((it, i) => ({ it, i, c: cat.get(it.id) || '' }))
-        .filter((x) => x.c);
-    seq.sort((a, b) => ((TARGET_COUNT.get(a.c) || 0) - (TARGET_COUNT.get(b.c) || 0)) || (a.i - b.i));
-    const pos = new Map(seq.map((o, i) => [o.it.id, i]));
-    const pairs = new Set(KB.pairs.filter((p) => p.projects >= KB_MIN).map((p) => `${p.from}>${p.to}`));
-    const typeOf = new Map<string, string>();
-    const projCount = new Map<string, number>();
-    for (const p of KB.pairs) if (p.projects >= KB_MIN) { typeOf.set(`${p.from}>${p.to}`, p.type); projCount.set(`${p.from}>${p.to}`, p.projects); }
-    const additions = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string }>();
-    for (const cur of seq) {
-        const i = pos.get(cur.it.id)!;
-        if (!i) continue;
-        const pick = (sameSec: boolean): Item | null => {
-            let best: Item | null = null;
-            for (let j = 0; j < i; j++) {
-                const other = seq[j];
-                if (!pairs.has(`${other.c}>${cur.c}`)) continue;
-                if (sameSec && (other.it.sec || '') !== (cur.it.sec || '')) continue;
-                // ما نقترحش علاقة موجودة أصلاً، ولا نعكس اتجاه رابط موجود (ده اللي كان بيعكس روابط الملف)
-                if ((cur.it.preds || []).some((p) => p.id === other.it.id)) continue;
-                if ((other.it.preds || []).some((p) => p.id === cur.it.id)) continue;
-                best = other.it;
-            }
-            return best;
-        };
-        const best = (cur.it.sec ? pick(true) : null) || pick(false);
-        if (!best) continue;
-        // اعتماد المقترح مينفعش يعمل حلقة: لو البند اللي هنربطه بقى بيعتمد (بشكل مباشر أو متسلسل) على البند الحالي، المقترح بيتشال
-        if (wouldCycle(items, best.id, cur.it.id)) continue;
-        const fromCat = cf(best.name) || '';
-        const t = typeOf.get(`${fromCat}>${cur.c}`) || 'FS';
-        const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
-        const n = projCount.get(`${fromCat}>${cur.c}`) || KB_MIN;
-        additions.set(cur.it.id, {
-            id: best.id, type, lag: 0, src: 'kb', status: 'suggested', conf: 'low', ruleRef: 'SEQ',
-            reason: `قاعدة التسلسل: ${fromCat} ← ${cur.c} — النمط ده اتكرر في ${n} مشروع منفذ`,
-        });
+    const pairCount = (a: string, b: string) => projCount.get(`${a}>${b}`) || 0;
+    // تشابه الأسماء: كوساين على تريجرام حروف (بيتحسب مرة لكل بند)
+    const grams = new Map<string, Map<string, number>>();
+    const gramsOf = (name: string) => {
+        const t = ` ${(name || '').toLowerCase().replace(/[^\u0621-\u064Aa-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+        const m = new Map<string, number>();
+        for (let n = 3; n <= 4; n++) for (let i = 0; i + n <= t.length; i++) { const g = t.slice(i, i + n); m.set(g, (m.get(g) || 0) + 1); }
+        return m;
+    };
+    const simOf = (a: Item, b: Item) => {
+        if (!grams.has(a.id)) grams.set(a.id, gramsOf(a.name));
+        if (!grams.has(b.id)) grams.set(b.id, gramsOf(b.name));
+        const ga = grams.get(a.id)!, gb = grams.get(b.id)!;
+        let dot = 0, na = 0, nb = 0;
+        for (const v of ga.values()) na += v * v;
+        for (const v of gb.values()) nb += v * v;
+        const [x, y] = ga.size < gb.size ? [ga, gb] : [gb, ga];
+        for (const [k, v] of x) { const w = y.get(k); if (w) dot += v * w; }
+        return dot / (Math.sqrt(na) * Math.sqrt(nb) || 1);
+    };
+    // أوزان الترتيب: انحدار لوجستي على 52 مشروع منفذ (6 ميزات) — top-3 بدل سابق واحد
+    const W = { b: -1.2, sup: 1.76, sameCat: 0.54, sim: 0.58, sameSec: 1.09, gap: -0.06, hasCat: -0.42 };
+    const CAP = items.length > 300 ? 150 : items.length;   // مشاريع كبيرة: آخر 150 بند بس كمرشحين
+    const additions = new Map<string, Prop[]>();
+    for (let i = 0; i < items.length; i++) {
+        const cur = items[i];
+        const cc = cat.get(cur.id);
+        if (!cc) continue;
+        const from = Math.max(0, i - CAP);
+        const ranked: { it: Item; c: string; s: number }[] = [];
+        for (let j = from; j < i; j++) {
+            const other = items[j];
+            const oc = cat.get(other.id);
+            if (!oc || oc === cc) continue;                                  // نفس الفئة مش رابط مقترح
+            if ((cur.preds || []).some((p) => p.id === other.id)) continue;   // موجود أصلاً
+            if ((other.preds || []).some((p) => p.id === cur.id)) continue;   // اتجاه معاكس موجود
+            const sup = Math.min(1, pairCount(oc, cc) / 20);
+            const sameSec = (other.sec || '') && (other.sec || '') === (cur.sec || '') ? 1 : 0;
+            const gap = Math.min(1, (i - j) / 40);
+            const sim = simOf(other, cur);
+            const s = W.b + W.sup * sup + W.sameCat * 0 + W.sim * sim + W.sameSec * sameSec + W.gap * gap + W.hasCat * 1;
+            ranked.push({ it: other, c: oc, s });
+        }
+        ranked.sort((a, b) => b.s - a.s);
+        const out: Prop[] = [];
+        for (const pick of ranked) {
+            if (out.length >= 3) break;
+            if (pick.s <= 0) break;
+            if (wouldCycle(items, pick.it.id, cur.id)) continue;
+            const t = typeOf.get(`${pick.c}>${cc}`) || 'FS';
+            const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
+            const n = pairCount(pick.c, cc);
+            out.push({
+                id: pick.it.id, type, lag: 0, src: 'kb', status: 'suggested', conf: 'low', ruleRef: 'RANK',
+                reason: n >= KB_MIN
+                    ? `ترتيب top-3: ${pick.c} ← ${cc} — النمط ده اتكرر في ${n} مشروع منفذ`
+                    : `ترتيب top-3: ${pick.c} ← ${cc} — تشابه في الاسم والقسم`,
+            });
+        }
+        if (out.length) additions.set(cur.id, out);
     }
     if (!additions.size) return project;
     return {
         ...project,
-        items: items.map((it) => (additions.has(it.id) ? { ...it, preds: [...(it.preds || []), additions.get(it.id)!] } : it)),
+        items: items.map((it) => (additions.has(it.id) ? { ...it, preds: [...(it.preds || []), ...additions.get(it.id)!] } : it)),
     };
 }
 
