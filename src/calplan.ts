@@ -352,9 +352,15 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         const ck = r.clocks.get(h.cal.id)!;
         const hpd = h.cal.hoursPerDay || 8;
         const eOff = dayOf(h.es), fOff = h.zero ? eOff : lastDay(h.ef) + 1;
-        // آخر يوم شغل متأخر = البداية المتأخرة + المدة (نفس اتفاقية EF بالظبط)، مش من h.lf لأن h.lf ممكن يكون منتصف ليل اليوم اللي بعده
-        const lfClock = h.zero ? h.ls : ck.add(h.ls, h.durMin);
-        const lsOff = dayOf(h.ls), lfOff = h.zero ? lsOff : lastDay(lfClock) + 1;
+        // القاعدة: LS = ES + TF و LF = EF + TF (بأيام عمل)، محسوبة في فضاء أيام العرض نفسه
+        const startDay = h.zero && item.msKind === 'F' ? Math.max(0, lastDay(ck.prev(h.es))) : eOff;
+        const endDay = h.zero ? (item.msKind === 'S' ? eOff : item.msKind === 'F' ? Math.max(0, lastDay(ck.prev(h.es))) : Math.max(0, eOff - 1)) : Math.max(eOff, fOff - 1);
+        // البداية المتأخرة من المحرك نفسه؛ والمهمة صفرية المدة (TT_Task) بتقع على اليوم اللي بعد آخر لحظة شغل
+        const lsBase = dayOf(h.ls);
+        const lsOff = h.zero && !item.msKind ? lsBase + 1 : lsBase;
+        // LF = EF + TF: للنشاط العادي = LS + المدة؛ ولصفرية المدة نفس إزاحة LS عن ES مطبقة على يوم النهاية
+        const lfDay = h.zero ? Math.max(0, endDay + (lsOff - startDay)) : lastDay(ck.add(h.ls, h.durMin));
+        const lfOff = lfDay + 1;
         let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
         if (h.zero) {
             const prevDay = Math.max(0, lastDay(ck.prev(h.es)));
@@ -363,9 +369,9 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         const tfRaw = h.tfMin / 60 / hpd;
         return {
             ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),
-            es: eOff, ef: fOff, ls: lsOff, lf: lfOff, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
+            es: eOff, ef: fOff, ls: lsOff, lf: lfDay + 1, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
             critical: h.tfMin <= 0 && r.total > 0,
-            startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, Math.max(lsOff, lfOff - 1)),
+            startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),
         };
     });
     let total = 0;
