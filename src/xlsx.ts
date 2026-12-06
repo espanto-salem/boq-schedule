@@ -432,7 +432,11 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (TOTAL_NAME.test(name)) { ctx = ''; skip(r, 'سطر إجمالي', name); continue; }
         if (!(qty > 0)) {
             const rateOnly = parseNum(get(row, cols.rate));
-            if (rateOnly > 0 && !/^[\d.\s\-]+$/.test(name)) {
+            // صف بند حقيقي بكمية نص («كام»/«abc») أو مالوش كمية: يدخل بكمية 0 ويتعدّ في المعاينة،
+            // مش يتقال عليه «سطر قسم» ويختفي من العدد
+            const qtyCell = String(get(row, cols.qty) || '').trim();
+            if ((rateOnly > 0 || (qtyCell && !(parseNum(qtyCell) > 0))) && !/^[\d.\s\-]+$/.test(name)) {
+                if (qtyCell && !(parseNum(qtyCell) > 0)) skip(r, `كمية مش رقم («${qtyCell.slice(0, 12)}») — دخل بكمية 0`, name);
                 // بند متسعر بس مالوش كمية: يدخل بكمية 0 ويظهر في كارت البيانات الناقصة
                 let zeroName = name;
                 let zeroCode = code;
@@ -440,7 +444,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
                 else if (ctx && ctx !== name) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf) zeroCode = `${ctxCodeOf}-${subN}`; }
                 const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
                 const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
-                lines.push([short(zeroName, 4000), '0', zeroUnit, `#rate=${rateOnly}`, ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
+                lines.push([short(zeroName, 4000), '0', zeroUnit, ...(rateOnly > 0 ? [`#rate=${rateOnly}`] : []), ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
                 continue;
             }

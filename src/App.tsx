@@ -1860,6 +1860,8 @@ export function App() {
         };
         update(withLinks({ ...project, items: project.items.concat([item]) }, item.id));
         setOpenId(item.id);
+        // الكمية 100 افتراضية: نقولها صريح بدل ما تبقى مفروضة في السكوت
+        setToast(`اتضاف «${norm.name}» بكمية ${100} ${norm.unit} افتراضية — عدّلها من خانة الكمية.`);
     };
 
     const projectRef = useRef<Project>(project);

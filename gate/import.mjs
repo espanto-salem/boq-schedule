@@ -83,4 +83,16 @@ chk('فاضي — مفيش كراش', [v.issues.length, typeof v.summary], [0, '
     chk('ملف 300 بند — العدد', res.count, 300);
 }
 
+
+// 12) ملف 17 صف وفيهم صف كميته نص «كام»: لازم يتعدّ 17، ويتذكر في المتخطى باسمه
+{
+    const rows = [['البند', 'الوحدة', 'الكمية', 'السعر']];
+    for (let i = 1; i <= 16; i += 1) rows.push([`بند رقم ${i}`, 'م3', '10', '100']);
+    rows.push(['تركيب أطقم صحية', 'عدد', 'كام', '']);
+    const plan = detectPlan(rows);
+    const res = plan ? extractItems({ name: 'مقايسة', rows }, plan) : { count: 0, skipped: [] };
+    chk('صف بكمية نص — العدد 17', res.count, 17);
+    chk('صف بكمية نص — اتذكر في المتخطى', res.skipped.some((x) => x.text.includes('تركيب أطقم صحية')), true);
+}
+
 console.log(`IMPORT-GATE defects: ${bad}`);
