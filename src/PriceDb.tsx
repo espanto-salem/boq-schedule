@@ -177,7 +177,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
         setPlan(null);
         setBusy(source.length
             ? `قاعدة البيانات فيها ${source.length} بند مسعّر، بس مفيش ولا بند مطابق لأسماء ووحدات المقايسة دي (${items.length} بند). جرّب «من الملف المرفوع» أو «املأ القاعدة من أسعار المشروع ده».`
-            : 'قاعدة بيانات الأسعار فاضية في المتصفح ده (0 بند). أسعار المشروع الحالي محفوظة في بنوده — دوس «املأ القاعدة من أسعار المشروع ده» وهتتحوّل لقاعدة مشتركة تسعّر بيها أي مشروع تاني.');
+            : 'قاعدة بيانات الأسعار فاضية في المتصفح ده (0 بند). أسعار المشروع الحالي محفوظة في بنوده — اضغط «املأ القاعدة من أسعار المشروع ده» وهتتحوّل لقاعدة مشتركة تسعّر بيها أي مشروع تاني.');
     };
     const fromDb = () => applyFromDb(db);
     const projectRates = () => items.map((it) => ({ name: it.name, unit: it.unit, rate: (it.fileRate && it.fileRate > 0 ? it.fileRate : 0) || it.rate || 0, src: (it.fileRate && it.fileRate > 0 ? 'file' : it.rateSrc === 'ai' ? 'ai' : 'manual') as 'file' | 'manual' | 'ai' })).filter((row) => row.rate > 0);

@@ -1197,4 +1197,5 @@ export function arNoun(n: number, one: string, two: string, few: string, many: s
     return v === 1 ? one : v === 2 ? two : v >= 3 && v <= 10 ? `${v} ${few}` : `${v} ${many}`;
 }
 export const arBand = (n: number): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
+export const arDay = (n: number): string => arNoun(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 export const arRel = (n: number): string => arNoun(n, 'علاقة واحدة', 'علاقتين', 'علاقات', 'علاقة');

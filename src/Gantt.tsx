@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { arDay, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { ColDrag, useLocalState } from './ui';
 
@@ -505,7 +505,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         event.preventDefault();
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
         dragRef.current = { id: item.id, mode, startX: event.clientX, pxPerDay: rect.width / span, es0: item.es, dur0: item.dur };
-        setDrag({ id: item.id, label: `${item.code}: ${item.dur} يوم` });
+        setDrag({ id: item.id, label: `${item.code}: ${arDay(item.dur)}` });
     };
 
     const moveDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
@@ -517,7 +517,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         if (current.mode === 'move') {
             const next = Math.max(0, current.es0 + days);
             onPin(current.id, next);
-            const label = `${item.code}: يبدأ ${dstr(next)} · ${item.dur} يوم`;
+            const label = `${item.code}: يبدأ ${dstr(next)} · ${arDay(item.dur)}`;
             setDrag({ id: current.id, label });
         } else if (current.mode === 'stretch' && onStretch) {
             // سحب الطرف الشمال: بداية البند بتتحرك والنهاية ثابتة، فالمدة بتتعدل بالعكس
@@ -527,7 +527,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         } else if (current.mode === 'resize') {
             const next = Math.max(1, current.dur0 + days);
             onDuration(current.id, next);
-            setDrag({ id: current.id, label: `${item.code}: ${next} يوم` });
+            setDrag({ id: current.id, label: `${item.code}: ${arDay(next)}` });
         }
     };
 
@@ -618,10 +618,10 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
             <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
         </div>
-        <p className="boq-ghint">مرتبة بتاريخ البداية. دوس على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
+        <p className="boq-ghint">مرتبة بتاريخ البداية. اضغط على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
             <b className="boq-glname">{it.code ? `${it.code} · ` : ''}{it.name}</b>
-            <span className="boq-gldates">{dstr(it.es)} ← {dstr(it.ef - 1)} · {it.dur} يوم</span>
+            <span className="boq-gldates">{dstr(it.es)} ← {dstr(it.ef - 1)} · {arDay(it.dur)}</span>
         </button>)}
         {listItems.length === 0 ? <p className="boq-ghint">مفيش بنود تتعرض هنا.</p> : null}
         {listItems.length > listShown ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setListShown((n) => n + 30)}>عرض المزيد ({listItems.length - listShown} فاضل)</button></div> : null}
@@ -731,7 +731,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                 data-row-id={row.item.id}
                                 className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
-                                title={`${row.item.code} · ${row.item.name}\nالمدة ${row.item.dur} يوم | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
+                                title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
@@ -813,7 +813,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                     onClick={(event) => { if (linkMode) event.stopPropagation(); }}
                                     onPointerCancel={(event) => { if (linkMode) setLinkDrag(null); else endDrag(event); }}
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
-                                    title={`${row.item.code} · ${row.item.dur} يوم · اسحب لتغيير البداية`}
+                                    title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية`}
                                 >
                                     {pct(row.item.dur, span) >= 6 ? <em>{row.item.dur}</em> : null}
                                     {onStretch ? <span
@@ -879,14 +879,14 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />معلم</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
-            <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — دوس على أي بند عشان أسهمه تبان لوحدها</span>
+            <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — اضغط على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
         {relTotal > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
                 علاقات مش مرسومة: {relHidden + relMissing} من {relTotal}
-                {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
+                {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (اضغط «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
                 {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
             </p>) : null}
         <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>

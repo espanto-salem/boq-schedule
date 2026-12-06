@@ -91,7 +91,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         const n = entry.count;
         switch (entry.kind) {
             case 'cycle': return one(n, 'حلقة دائرية واحدة', '# حلقات دائرية', 'حلقتين دائريتين', '# حلقة دائرية');
-            case 'reversed': return one(n, 'رابط معكوس واحد', '# روابط معكوسة', 'رابطين معكوسين', '# رابط معكوس');
+            case 'reversed': return one(n, 'علاقة معكوسة واحدة', '# علاقات معكوسة', 'علاقتين معكوستين', '# علاقة معكوسة');
             case 'absurd-duration': return entry.short || 'المدة الكلية مش منطقية';
             case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');

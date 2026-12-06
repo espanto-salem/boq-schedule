@@ -1,5 +1,5 @@
 declare const __BUILD__: string;
-import { durText, durLabel, arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish } from './boq';
+import { durText, durLabel, arBand, arRel, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
@@ -390,7 +390,7 @@ function Editor(props: {
             <PriceSuggest item={item} onApply={(rate, src) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
-            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{computed} يوم</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
+            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة" max={100} />
         </div>
 
@@ -401,7 +401,7 @@ function Editor(props: {
                 const cost = costOf(item);
                 return <>
                     <p className="boq-note">{succ.length ? `اللاحقين (${succ.length}): ${succ.slice(0, 5).map((o) => o.name).join('، ')}${succ.length > 5 ? ' وغيرهم' : ''}.` : 'مفيش بنود بعد البند ده.'}</p>
-                    <p className="boq-note">التكلفة: {cost > 0 ? `${money(cost)} ج.م` : 'مش مسعر'} · العمالة: {workersOf(item)} عامل يوميًا · المعدات: {item.equip || 0} · السماحية الكلية: {item.tf} يوم · الحرة: {item.ff} يوم · الإنجاز: {item.progress || 0}%</p>
+                    <p className="boq-note">التكلفة: {cost > 0 ? `${money(cost)} ج.م` : 'مش مسعر'} · العمالة: {workersOf(item)} عامل يوميًا · المعدات: {item.equip || 0} · السماحية الكلية: {arDay(item.tf)} · الحرة: {arDay(item.ff)} · الإنجاز: {item.progress || 0}%</p>
                 </>;
             })()}
         </div>
@@ -415,7 +415,7 @@ function Editor(props: {
             </div>;
         })()}
         <p className="boq-calc">
-            المدة = {item.qty} {item.unit} ÷ ({item.prod} × {item.crew} طقم) = <b>{computed} يوم عمل</b>
+            المدة = {item.qty} {item.unit} ÷ ({item.prod} × {item.crew} طقم) = <b>{arDay(computed)} عمل</b>
             {item.manual > 0 ? ' — المدة اليدوية هي المستخدمة' : ''}
         </p>
         {item.pin > 0 && <p className="boq-calc">
@@ -485,12 +485,12 @@ const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.
 const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
-    { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${item.dur} يوم` },
+    { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${arDay(item.dur)}` },
     { key: 'dates', label: 'من ← إلى', render: (item, project) => `${fmtDate(itemStart(project, item))} ← ${fmtDate(itemFinish(project, item))}` },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
     { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${fmtDate(itemLateStart(project, item))} / ${fmtDate(itemLateFinish(project, item))}` },
-    { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${item.tf} يوم` },
+    { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${arDay(item.tf)}` },
     { key: 'preds', label: 'السوابق', tip: 'Pred', render: (item) => String((item.preds || []).length) },
 ];
 
@@ -615,7 +615,7 @@ export function App() {
     const prodLibRef = useRef<ProdEntry[]>(prodLib);
     prodLibRef.current = prodLib;
     const saveLib = (next: ProdEntry[]) => { prodLibRef.current = next; setLibRaw(next); };
-    // تعديل معدل في جدول الإنتاجية لازم يتحول فورًا لمدد بنود المشروع المفتوح — من غير ما يدوس «طبّق المكتبة».
+    // تعديل معدل في جدول الإنتاجية لازم يتحول فورًا لمدد بنود المشروع المفتوح — من غير ما يضغط «طبّق المكتبة».
     // بنسيب البنود اللي معدلها المستخدم عدّله بنفسه على البند (prodSrc = user) زي ما هي.
     const applyLibToProject = (next: ProdEntry[]) => {
         const eff = withGlobal(next);
@@ -1131,7 +1131,7 @@ export function App() {
         setAckId('');
         void m.pushRemote(cid, current.name, data).then(async (ts) => {
             const ok = await m.confirmRemote(cid, data);
-            if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب تاني.'); setToast('الحفظ ما اتأكدش من السيرفر. الشغل محفوظ على جهازك — دوس «حفظ» تاني.'); return; }
+            if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب تاني.'); setToast('الحفظ ما اتأكدش من السيرفر. الشغل محفوظ على جهازك — اضغط «حفظ» تاني.'); return; }
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
             setSyncNote('اتحفظ في السحابة ✓');
             setToast('اتحفظت آخر نسخة في حسابك ✓');
@@ -1722,7 +1722,7 @@ export function App() {
             const beforeDur = durationOf(old);
             const afterDur = durationOf(next);
             const label = String(next.name || next.code || '').slice(0, 34);
-            setToast(`تم التطبيق: «${label}» — الإنتاجية ${next.prod} ${next.unit}/يوم للطقم × ${next.crew} طقم، والمدة ${beforeDur} ← ${afterDur} يوم عمل`);
+            setToast(`تم التطبيق: «${label}» — الإنتاجية ${next.prod} ${next.unit}/يوم للطقم × ${next.crew} طقم، والمدة ${beforeDur} ← ${arDay(afterDur)} عمل`);
             setUndo(() => () => {
                 const cur = projectRef.current;
                 const back = { ...cur, items: cur.items.map((item) => (item.id === old.id ? old : item)) };
@@ -1881,7 +1881,7 @@ export function App() {
     const openedRef = useRef<{ id: string; fp: string } | null>(null);
     // مشروع محفوظ اتفتح ولسه المستخدم ما عدّلش فيه: المدقق يقترح بس ومايعدّلش لوحده
     const savedUntouched = () => !!openedRef.current && openedRef.current.fp !== '' && userEditedRef.current !== libRef.current.current;
-    // ممنوع أي إرسال خارجي تلقائي: مدقق العلاقات بالذكاء الاصطناعي بيشتغل بس لما المستخدم يدوس زراره بنفسه.
+    // ممنوع أي إرسال خارجي تلقائي: مدقق العلاقات بالذكاء الاصطناعي بيشتغل بس لما المستخدم يضغط زراره بنفسه.
     // فتح المشروع أو الحساب أو تغيير المشروع مش بيبعت أي طلب.
     useEffect(() => {
         if (!project.items.length) { setAutoAuditState('idle'); return; }
@@ -1955,7 +1955,7 @@ export function App() {
         update(next);
         setQName('');
         setQQty('');
-        const impact = after === before ? 'مدة المشروع زي ما هي' : after > before ? `مدة المشروع زادت من ${before} لـ ${after} يوم (+${after - before})` : `مدة المشروع قلّت من ${before} لـ ${after} يوم`;
+        const impact = after === before ? 'مدة المشروع زي ما هي' : after > before ? `مدة المشروع زادت من ${before} لـ ${arDay(after)} (+${after - before})` : `مدة المشروع قلّت من ${before} لـ ${arDay(after)}`;
         const estNote = added.prodSrc === 'est' ? ` إنتاجيته تقدير مبدئي (${added.prod} ${added.unit}/يوم) مش من مكتبة — راجعها في البند.` : '';
         const linkNote = linked.preds.length ? ` اتربط بعد: ${linked.preds.map((p) => { const o = project.items.find((x) => x.id === p.id); return o ? (o.code ? `${o.code} · ${o.name}` : o.name) : ''; }).filter(Boolean).join('، ')}.` : ' مفيش سوابق — بيبدأ مع أول المشروع.';
         setImportNote(`اتضاف «${added.name}» (مدته ${durationOf(added)} يوم). ${impact}.${estNote}${linkNote}`);
@@ -2650,7 +2650,7 @@ export function App() {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
         const landing = stage === 'auth';
-        const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر ودوس «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
+        const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر واضغط «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
             <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
@@ -2664,7 +2664,7 @@ export function App() {
             <div className="boq-ob-side-mid">
                 <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
                 <ul>
-                    <li>استورد Excel أو MS Project / Primavera</li>
+                    <li>استورد Excel أو MS Project / بريمافيرا</li>
                     <li title={TERM_TIP.CPM}>علاقات تلقائية ومسار حرج (CPM)</li>
                     <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
                 </ul>
@@ -2736,7 +2736,7 @@ export function App() {
                 {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className={`lp-shot${src === lpGantt ? ' lp-shot-g' : ''}`}><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
             </section>
             <section className="lp-feats">
-                <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو Primavera. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
+                <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو بريمافيرا. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
                 <article><h3>علاقات ومسار حرج</h3><p>ربط بين البنود بقواعد التنفيذ، وحساب المسار الحرج (CPM) بأيام العمل والإجازات الأسبوعية.</p></article>
                 <article><h3>إنتاجية وتكلفة</h3><p>الكمية ÷ معدل الإنتاجية × الطاقم تدّي المدة، والتكلفة بتتوزع على الجدول.</p></article>
                 <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
@@ -2793,7 +2793,7 @@ export function App() {
             <div className="boq-verify-card">
                 <div className="boq-verify-ic" aria-hidden>✉</div>
                 <h2>فعّل حسابك من إيميلك</h2>
-                <p>بعتنا لينك التفعيل على <b dir="ltr">{cUser.email}</b>. افتح البريد الإلكتروني ودوس على اللينك عشان حسابك يتفعّل — ده بيأمّن حسابك ومشاريعك. لو مش لاقي البريد الإلكتروني بص في الرسايل المهملة (Spam).</p>
+                <p>بعتنا لينك التفعيل على <b dir="ltr">{cUser.email}</b>. افتح البريد الإلكتروني واضغط على اللينك عشان حسابك يتفعّل — ده بيأمّن حسابك ومشاريعك. لو مش لاقي البريد الإلكتروني بص في الرسايل المهملة (Spam).</p>
                 {verifyMsg && <p className="boq-verify-msg">{verifyMsg}</p>}
                 <div className="boq-verify-actions">
                     <button type="button" className="boq-btn is-primary" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنراجع…'); void m.refreshVerified().then((ok) => { if (ok) { setNeedVerify(false); setVerifyMsg(''); setCMsg('تم تفعيل حسابك. أهلا بيك!'); } else setVerifyMsg('الحساب لسه متفعّلش — اتأكد إنك دست على اللينك في البريد الإلكتروني الأول.'); }); }}>فعّلت حسابي — كمّل</button>
@@ -3011,7 +3011,7 @@ export function App() {
             <button type="button" className="boq-btn is-quiet" onClick={() => setAiLinkDone(null)}>تمام</button>
         </Callout> : null}
 
-        {project.whatIf && whatIfItem && <Callout title={`محاكاة تأخير: ${whatIfItem.name} +${project.whatIf.days} يوم`} tone={delta > 0 ? 'warning' : 'note'}>
+        {project.whatIf && whatIfItem && <Callout title={`محاكاة تأخير: ${whatIfItem.name} +${arDay(project.whatIf.days)}`} tone={delta > 0 ? 'warning' : 'note'}>
             {delta > 0
                 ? `التأخير مش هيتغطى بالسماحية: البنود اللي بعده في سلسلته الحرجة كلها بتتزحزح، والمشروع يتأخر ${delta} يوم، والنهاية تبقى ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))}.`
                 : `التأخير اتمتص جوه سماحية البند (${whatIfItem.tf} يوم) والمشروع مش بيتأثر.`}
@@ -3103,7 +3103,7 @@ export function App() {
 
             {project.deadline && schedule.items.length > 0 && (() => {
                 const diff = Math.round((end.getTime() - parseISO(project.deadline).getTime()) / 86400000);
-                return <Callout title={diff > 0 ? `الجدول بيتأخر ${diff} يوم عن ميعاد التسليم` : 'الجدول داخل ميعاد التسليم'} tone={diff > 0 ? 'warning' : 'note'}>
+                return <Callout title={diff > 0 ? `الجدول بيتأخر ${arDay(diff)} عن ميعاد التسليم` : 'الجدول داخل ميعاد التسليم'} tone={diff > 0 ? 'warning' : 'note'}>
                     نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
                 </Callout>;
             })()}
@@ -3293,7 +3293,7 @@ export function App() {
             </div>
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
             {relView === 'items' ? <>
-                <Caption>{project.items.length} بند — دوس «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
+                <Caption>{project.items.length} بند — اضغط «تعديل العلاقات» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-items">
                     <thead><tr><th>البند</th><th>السوابق</th><th>اللواحق (succ)</th><th></th></tr></thead>
                     <tbody>{itemsList.slice(0, 200).map((it) => {
@@ -3411,7 +3411,7 @@ export function App() {
                         <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
                         <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
                         <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
-                        <td data-l="المدة">{it.dur} يوم</td>
+                        <td data-l="المدة">{arDay(it.dur)}</td>
                         <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
                     </tr>;
                 })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + prodChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
@@ -3434,7 +3434,7 @@ export function App() {
                         <thead><tr><th>نوع العمل</th><th>بنود</th><th>أيام عمل (طقم × يوم)</th><th>%</th></tr></thead>
                         <tbody>{rows.map(([t, r]) => <tr key={t}><td>{TRADE_LABEL[t] || t}</td><td>{r.items}</td><td>{Math.round(r.days)}</td><td>{totalDays ? Math.round((r.days / totalDays) * 100) : 0}%</td></tr>)}</tbody>
                     </table></div>
-                    <p className="boq-note">{schedule.items.length} بند · إجمالي أيام العمل {Math.round(totalDays)} يوم-طقم (أطقم × مدة) مقابل {schedule.total} يوم عمل لمدة المشروع — الرقم بيبقى أكبر لأن أكتر من طقم شغال في نفس الوقت، وده حجم عمالة مش تأخير.</p>
+                    <p className="boq-note">{schedule.items.length} بند · إجمالي أيام العمل {Math.round(totalDays)} يوم-طقم (أطقم × مدة) مقابل {arDay(schedule.total)} عمل لمدة المشروع — الرقم بيبقى أكبر لأن أكتر من طقم شغال في نفس الوقت، وده حجم عمالة مش تأخير.</p>
                     <div className="boq-sub">تغطية بيانات الإنتاجية</div>
                     <div className="boq-mini">
                         <div className="boq-stat"><span>من مكتبتك أو تعديلك</span><b>{(cov.lib || 0) + (cov.user || 0)}</b></div>
@@ -3449,7 +3449,7 @@ export function App() {
 
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
-            <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / Primavera. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
+            <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / بريمافيرا. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
                     ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
@@ -3470,7 +3470,7 @@ export function App() {
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onFile(event)} />
                 </label>
                 <label className="boq-btn boq-upload">
-                    استورد من MS Project / Primavera
+                    استورد من MS Project / بريمافيرا
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
                 <label className="boq-btn is-primary boq-upload">
@@ -3518,18 +3518,18 @@ export function App() {
             {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
             {aiPend ? <div className="boq-adv-impact is-pend" id="boq-aipend" ref={(el) => { if (el && !aiPendScrolled.current) { aiPendScrolled.current = true; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { void e; } }, 120); } }}>
-                <div className="boq-adv-h">التقدير التلقائي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {aiPend.t1} يوم عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${arBand(aiPend.durChanged)} اتغيرت مدته` : '', aiPend.prodChanged ? `${arBand(aiPend.prodChanged)} اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'مفيش تغيير في مدة أو إنتاجية أي بند'}</div>
+                <div className="boq-adv-h">التقدير التلقائي جاهز — معاينة قبل التطبيق: المدة الكلية {aiPend.t0} ← {arDay(aiPend.t1)} عمل · {aiPend.links} علاقة جديدة · {aiPend.durChanged || aiPend.prodChanged ? [aiPend.durChanged ? `${arBand(aiPend.durChanged)} اتغيرت مدته` : '', aiPend.prodChanged ? `${arBand(aiPend.prodChanged)} اتغيرت إنتاجيته أو أطقمه` : ''].filter(Boolean).join(' · ') : 'مفيش تغيير في مدة أو إنتاجية أي بند'}</div>
                 {aiPend.issues.length ? <div className="boq-adv-audit"><b>المراجعة التلقائية على الخطة دي رصدت {aiPend.issues.length} نقطة تستاهل عينك:</b><ul className="boq-issues">{aiPend.issues.slice(0, 10).map((issue, i) => <li key={i}>{issue.text}</li>)}</ul></div> : <Caption>المراجعة التلقائية على الخطة دي: سليمة، مفيش نقاط محتاجة مراجعة.</Caption>}
                 {aiPend.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiPend.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiPend.summary} المعروض أكبر 8 تغييرات.{aiPend.changed === 0 ? ' مفيش بند اتغيرت مدته أو إنتاجيته، والتغيير في المدة الكلية جاي من ترتيب العلاقات الجديدة بس.' : ''} لسه ما اتطبّقش على جدولك — التطبيق بضغطة منك بس.</Caption>
                 <div className="boq-tools">
-                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); appendAiLog(libRef.current.current, `طبّق التقدير التلقائي: المدة ${pend.t0} ← ${pend.t1} يوم عمل · ${arRel(pend.links)} جديدة${pend.durChanged ? ` · ${arBand(pend.durChanged)} اتغيرت مدته` : ''}${pend.prodChanged ? ` · ${arBand(pend.prodChanged)} اتغيرت إنتاجيته أو أطقمه` : ''}`); setAiLogTick((t) => t + 1); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق التقدير التلقائي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق التقدير التلقائي</button>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { const pend = aiPend; update(pend.proj); appendAiLog(libRef.current.current, `طبّق التقدير التلقائي: المدة ${pend.t0} ← ${arDay(pend.t1)} عمل · ${arRel(pend.links)} جديدة${pend.durChanged ? ` · ${arBand(pend.durChanged)} اتغيرت مدته` : ''}${pend.prodChanged ? ` · ${arBand(pend.prodChanged)} اتغيرت إنتاجيته أو أطقمه` : ''}`); setAiLogTick((t) => t + 1); setAiCmp({ before: pend.before, rows: pend.rows, t0: pend.t0, t1: pend.t1 }); setLinkAudit(pend.issues.length ? pend.issues : null); setImportNote('اتطبّق التقدير التلقائي على الجدول. تقدر ترجع لتقدير القواعد من الزرار تحت.'); }}>طبّق التقدير التلقائي</button>
                     <button type="button" className="boq-btn" onClick={() => { setAiPend(null); setImportNote('استغنى عن التقدير التلقائي. الجدول زي ما هو بتقدير المكتبة والقواعد.'); }}>استغنى عنه وسيب الجدول زي ما هو</button>
                 </div>
             </div> : null}
             {aiCmp ? <div className="boq-adv-impact is-bad">
-                <div className="boq-adv-h">قبل وبعد التقدير التلقائي: المدة الكلية {aiCmp.t0} ← {aiCmp.t1} يوم عمل</div>
+                <div className="boq-adv-h">قبل وبعد التقدير التلقائي: المدة الكلية {aiCmp.t0} ← {arDay(aiCmp.t1)} عمل</div>
                 {aiCmp.rows.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البند</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة (يوم)</th></tr></thead>
                     <tbody>{aiCmp.rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{Math.round(r.p0 * 10) / 10} ← {Math.round(r.p1 * 10) / 10} {r.unit}/يوم</td><td>{r.c0} ← {r.c1}</td><td>{r.d0} ← {r.d1}</td></tr>)}</tbody></table></div> : null}
                 <Caption>{aiCmp.rows.length ? 'الأسباب: التقدير التلقائي غيّر الإنتاجية أو عدد الأطقم حسب نوع البند وحجمه. معروض أكبر 8 تغييرات. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.' : 'مفيش بند اتغيرت مدته أو إنتاجيته — الفرق في المدة الكلية جاي من ترتيب العلاقات الجديدة بس. لو مش مقتنع، ارجع لتقدير القواعد الهندسية.'}</Caption>
@@ -3626,8 +3626,8 @@ export function App() {
                     <span data-label="أبكر نهاية EF">{fmtDate(itemFinish(project, item))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
                     <span data-label="أخر بداية LS">{fmtDate(itemLateStart(project, item))}<small className="boq-dayn">{item.ls >= 0 ? ` (يوم ${item.ls + 1})` : ''}</small></span>
                     <span data-label="أخر نهاية LF">{fmtDate(itemLateFinish(project, item))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
-                    <span data-label="سماحية كلية TF">{item.tf} يوم</span>
-                    <span data-label="سماحية حرة FF">{item.ff} يوم</span>
+                    <span data-label="سماحية كلية TF">{arDay(item.tf)}</span>
+                    <span data-label="سماحية حرة FF">{arDay(item.ff)}</span>
                 </div>)}
                 {(() => { const total = dtFiltered.length; return total > dtShown ? <div className="boq-tr" style={{ padding: '10px 4px' }}>
                     <button type="button" className="boq-btn" onClick={() => setDtShown((n) => n + 200)}>عرض المزيد ({arBand(total - dtShown)} فاضل)</button>
@@ -3941,8 +3941,8 @@ export function App() {
                     <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !packIsOn(project) } })}>{packIsOn(project) ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
                 </div>
                 {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
-                    ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${dd2} يوم تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. ${holImpact.to.total === holImpact.from.total ? `أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : `أيام العمل كمان اتغيرت: بقت ${holImpact.to.total} يوم بدل ${holImpact.from.total} (${holImpact.to.total > holImpact.from.total ? '+' : ''}${holImpact.to.total - holImpact.from.total})، لأن فيه مدد مربوطة بتواريخ (تأخيرات أو بدايات مثبتة) فالإجازات بتزحزحها.`}` : (Number(String(project.start).slice(0, 4)) < HOLIDAY_COVERAGE.from ? `التقويم المصري في التطبيق مغطّي من ${HOLIDAY_COVERAGE.from}، والمشروع ده قبلها، فالإجازات الرسمية مش محسوبة عليه.` : 'مفيش إجازة من التقويم المصري جوّه مدة المشروع، فالتواريخ ما اتغيرتش.'))
-                    : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${dd2} يوم تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : (Number(String(project.start).slice(0, 4)) < HOLIDAY_COVERAGE.from ? `التقويم المصري في التطبيق مغطّي من ${HOLIDAY_COVERAGE.from}، والمشروع ده قبلها، فالإجازات الرسمية مش محسوبة عليه — ضيفها بإيدك لو محتاجها.` : 'مفيش إجازة مصرية جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.'))}</p>; })() : null}
+                    ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${arDay(dd2)} تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. ${holImpact.to.total === holImpact.from.total ? `أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : `أيام العمل كمان اتغيرت: بقت ${arDay(holImpact.to.total)} بدل ${holImpact.from.total} (${holImpact.to.total > holImpact.from.total ? '+' : ''}${holImpact.to.total - holImpact.from.total})، لأن فيه مدد مربوطة بتواريخ (تأخيرات أو بدايات مثبتة) فالإجازات بتزحزحها.`}` : (Number(String(project.start).slice(0, 4)) < HOLIDAY_COVERAGE.from ? `التقويم المصري في التطبيق مغطّي من ${HOLIDAY_COVERAGE.from}، والمشروع ده قبلها، فالإجازات الرسمية مش محسوبة عليه.` : 'مفيش إجازة من التقويم المصري جوّه مدة المشروع، فالتواريخ ما اتغيرتش.'))
+                    : (dd2 > 0 ? `لو فعّلته النهاية هتتأخر ${arDay(dd2)} تقويمي: من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))} (أيام العمل ثابتة ${holImpact.to.total} يوم). المشاريع المحفوظة ما بتتغيرش لوحدها.` : (Number(String(project.start).slice(0, 4)) < HOLIDAY_COVERAGE.from ? `التقويم المصري في التطبيق مغطّي من ${HOLIDAY_COVERAGE.from}، والمشروع ده قبلها، فالإجازات الرسمية مش محسوبة عليه — ضيفها بإيدك لو محتاجها.` : 'مفيش إجازة مصرية جوّه مدة المشروع، فتفعيله مش هيغيّر التواريخ.'))}</p>; })() : null}
                 {(() => { const endISO = holImpact ? holImpact.to.end : fmtISO(end); const endY = Number(endISO.slice(0, 4)); const startY = Number(String(project.start).slice(0, 4)); return <>
                     {endY > HOLIDAY_COVERAGE.to ? <p className="boq-note">التقويم الرسمي مغطّي لحد سنة {HOLIDAY_COVERAGE.to}، والمشروع ده بينتهي في {endY} — الإجازات الرسمية بعد {HOLIDAY_COVERAGE.to} مش محسوبة، فالنهاية ممكن تكون قبل معادها. ضيف الإجازات المهمة بإيدك من «إجازات إضافية بتضيفها بنفسك» تحت.</p> : null}
                     {startY < HOLIDAY_COVERAGE.from ? <p className="boq-note">التقويم الرسمي المصري في التطبيق مغطّي من سنة {HOLIDAY_COVERAGE.from}، والمشروع ده بيبدأ في {startY} — يعني الإجازات الرسمية للسنين اللي قبله مش محسوبة، والنهاية ممكن تكون متأخرة عن معادها الحقيقي. ضيفها بإيدك من «إجازات إضافية بتضيفها بنفسك» تحت لو المشروع قديم.</p> : null}
@@ -3978,7 +3978,7 @@ export function App() {
                     {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
                 </div>
                 <AiConsentRow />
-                <em className="boq-muted">التقدير والاقتراحات بالذكاء الاصطناعي مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تدوس بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+                <em className="boq-muted">التقدير والاقتراحات بالذكاء الاصطناعي مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تضغط بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
             </details>
                         <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="فارق نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
@@ -4028,7 +4028,7 @@ export function App() {
                 return <div className="boq-verlist">
                     {entries.map((row, index) => {
                         const at = new Date(row.at);
-                        const stamp = `${at.getDate()}/${(at.getMonth() + 1)} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+                        const stamp = `${String(at.getDate()).padStart(2, '0')}/${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
                         return <div className="boq-verrow" key={`${row.at}-${index}`}><span>{row.text}</span><small>{stamp}</small></div>;
                     })}
                 </div>;
@@ -4114,7 +4114,7 @@ export function App() {
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">1 · تصدير الجدول الزمني (يفتح في بريمافيرا أو MS Project)</span>
                     <div className="boq-modal-acts">
-                        <button type="button" className="boq-btn is-primary" onClick={() => exportChecked('xer')}>⬇ Primavera (XER)</button>
+                        <button type="button" className="boq-btn is-primary" onClick={() => exportChecked('xer')}>⬇ بريمافيرا (XER)</button>
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     </div>
                     <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
@@ -4164,7 +4164,7 @@ export function App() {
             </div>
         </div>}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
-            <span>{editPending ? 'فيه نسخة جديدة — دوس تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
+            <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
             <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}

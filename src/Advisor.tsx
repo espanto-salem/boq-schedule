@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { TRADE_LABEL, TRADE_ORDER, type Project, type Trade } from './boq';
+import { TRADE_LABEL, TRADE_ORDER, type Project, type Trade, arDay } from './boq';
 import { money } from './analysis';
 import { analyseRecovery, describeProblem, finishDate, messageFor, type Problem, type Solution } from './recovery';
 import { Caption, Callout, Group, ItemPick, Paragraph } from './ui';
@@ -96,7 +96,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                 <div className={`boq-adv-impact ${result.delay > 0 ? 'is-bad' : 'is-ok'}`}>
                     <div className="boq-adv-h">{describeProblem(project, problem)}</div>
                     <div className="boq-adv-kpis">
-                        <div><span>تأخير النهاية</span><b>{result.delay} يوم</b></div>
+                        <div><span>تأخير النهاية</span><b>{arDay(result.delay)}</b></div>
                         <div><span>النهاية بعد المشكلة</span><b>{finishDate(project, result.problemTotal)}</b></div>
                         <div><span>تكلفة التأخير</span><b>{money(result.delay * overhead)} ج.م</b></div>
                         {dl !== null ? <div><span>مقارنة بميعاد التسليم</span><b>{result.problemTotal > dl ? `بعده بـ ${result.problemTotal - dl} يوم` : 'داخل الميعاد'}</b></div> : null}
@@ -106,7 +106,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                 {result.delay > 0 ? <div className="boq-adv-impact">
                     <div className="boq-adv-h">طلب تمديد مدة (EOT)</div>
                     <div className="boq-adv-kpis">
-                        <div><span>أيام التأخير على المسار الحرج</span><b>{result.delay} يوم</b></div>
+                        <div><span>أيام التأخير على المسار الحرج</span><b>{arDay(result.delay)}</b></div>
                         <div><span>النهاية الأصلية</span><b>{finishDate(project, result.baseTotal)}</b></div>
                         <div><span>النهاية الجديدة لو التمديد اتقبل</span><b>{eotClass === 'non' ? 'مفيش تمديد' : finishDate(project, result.problemTotal)}</b></div>
                     </div>
@@ -117,7 +117,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                             <option value="non">غير مبرر (على المقاول، بدون تمديد)</option>
                         </select>
                     </label>
-                    <p className="boq-note">{eotClass === 'non' ? 'التأخير على مسؤولية المقاول، فالمطلوب هو خطة تعافي للرجوع لميعاد النهاية الأصلي (الحلول تحت). الأيام الزيادة عن الأصلي بتظهر منفصلة.' : `التأخير مبرر: بيتطلب تمديد ${result.delay} يوم لميعاد النهاية${eotClass === 'compensable' ? '، وتكلفة التأخير التقديرية ' + money(result.delay * overhead) + ' ج.م مطلوبة كتعويض' : ''}. الحلول تحت بتوريك لو تحب تتعافى بدل التمديد.`}</p>
+                    <p className="boq-note">{eotClass === 'non' ? 'التأخير على مسؤولية المقاول، فالمطلوب هو خطة تعافي للرجوع لميعاد النهاية الأصلي (الحلول تحت). الأيام الزيادة عن الأصلي بتظهر منفصلة.' : `التأخير مبرر: بيتطلب تمديد ${arDay(result.delay)} لميعاد النهاية${eotClass === 'compensable' ? '، وتكلفة التأخير التقديرية ' + money(result.delay * overhead) + ' ج.م مطلوبة كتعويض' : ''}. الحلول تحت بتوريك لو تحب تتعافى بدل التمديد.`}</p>
                 </div> : null}
                 {ordered.length ? <div className="boq-adv-list">
                     {ordered.map((s, i) => <div key={s.key} className={`boq-adv-card${chosen && chosen.key === s.key ? ' is-picked' : ''}`}>
@@ -132,15 +132,15 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                             <div><span>المخاطرة</span><b>{s.risk}</b></div>
                         </div>
                         <p className="boq-why"><b>ليه بينفع:</b> {s.why}</p>
-                        {s.early > 0 ? <p className="boq-note">النهاية بعد الحل بتسبق الخطة الأصلية بـ {s.early} يوم (من حبّات الأيام، مش وعد). الأفضل ما تعتمدش عليها.</p> : null}
+                        {s.early > 0 ? <p className="boq-note">النهاية بعد الحل بتسبق الخطة الأصلية بـ {arDay(s.early)} (من حبّات الأيام، مش وعد). الأفضل ما تعتمدش عليها.</p> : null}
                         {s.extraCost > result.delay * overhead && result.delay > 0 ? <p className="boq-note is-warn">تحذير: تكلفة الحل ({money(s.extraCost)} ج.م) أكبر من تكلفة التأخير نفسه ({money(result.delay * overhead)} ج.م). اتأكد إن الميعاد يستاهل.</p> : null}
-                        {s.delayLeft > 0 ? <p className="boq-note">متبقي {s.delayLeft} يوم تأخير بعد الحل ده. ممكن تدمجه مع حل تاني بعد ما تطبقه.</p> : null}
+                        {s.delayLeft > 0 ? <p className="boq-note">متبقي {arDay(s.delayLeft)} تأخير بعد الحل ده. ممكن تدمجه مع حل تاني بعد ما تطبقه.</p> : null}
                         {open === s.key ? <div className="boq-adv-prev">
                             <div className="boq-adv-h">معاينة: قبل وبعد</div>
                             <div className="boq-adv-bars">
-                                <div><span>بعد المشكلة</span><i style={{ width: '100%' }} /><em>{result.problemTotal} يوم</em></div>
-                                <div><span>بعد الحل</span><i className="is-new" style={{ width: `${Math.max(8, (s.total / result.problemTotal) * 100)}%` }} /><em>{s.total} يوم</em></div>
-                                <div><span>الجدول الأصلي</span><i className="is-old" style={{ width: `${Math.max(8, (result.baseTotal / result.problemTotal) * 100)}%` }} /><em>{result.baseTotal} يوم</em></div>
+                                <div><span>بعد المشكلة</span><i style={{ width: '100%' }} /><em>{arDay(result.problemTotal)}</em></div>
+                                <div><span>بعد الحل</span><i className="is-new" style={{ width: `${Math.max(8, (s.total / result.problemTotal) * 100)}%` }} /><em>{arDay(s.total)}</em></div>
+                                <div><span>الجدول الأصلي</span><i className="is-old" style={{ width: `${Math.max(8, (result.baseTotal / result.problemTotal) * 100)}%` }} /><em>{arDay(result.baseTotal)}</em></div>
                             </div>
                             <ul className="boq-adv-ch">{s.changes.slice(0, 12).map((c) => <li key={c.id + c.text}>{c.text}</li>)}{s.changes.length > 12 ? <li>وغيرهم {s.changes.length - 12} تعديل</li> : null}</ul>
                             <p className="boq-note"><b>المخاطرة:</b> {s.riskNote}</p>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { compute, dateFor, durationOf, fmtDate, type Item, type Project } from './boq';
+import { compute, dateFor, durationOf, fmtDate, type Item, type Project, arDay } from './boq';
 import { costOf, money } from './analysis';
 import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
@@ -10,7 +10,7 @@ const OVERHEAD_PER_DAY = 0.0005;
 
 // فوق العدد ده بنستغنى عن محرك «الأسرع» الكامل (عشرات دورات CPM) ونقدّر بالقواعد
 const FAST_FULL_MAX = 150;
-// فوق العدد ده مفيش حساب تلقائي للبدايل خالص — المستخدم هو اللي بيقرر يدوس «احسب البدايل»
+// فوق العدد ده مفيش حساب تلقائي للبدايل خالص — المستخدم هو اللي بيقرر يضغط «احسب البدايل»
 const BIG_AUTO_MAX = 1000;
 function cheapFast(p: Project): FastestPlan {
     const r = boost(p, 2, 3, 2);
@@ -122,7 +122,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         for (let i = 0; i < s.length; i += 1) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
         return h;
     }, [ref]);
-    // مفيش أي إرسال تلقائي: بنقرا الكاش المحلي بس. الطلب بيتبعت لما المستخدم يدوس بنفسه وبعد موافقته
+    // مفيش أي إرسال تلقائي: بنقرا الكاش المحلي بس. الطلب بيتبعت لما المستخدم يضغط بنفسه وبعد موافقته
     useEffect(() => {
         if (!ref.items.length || baseSch.cycle || !critList.length) { setAi({ state: 'idle', model: '', alts: null }); return; }
         const cacheKey = `boq-ai-alts:v1:${fp}`;
@@ -206,26 +206,26 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     } else if (bal.delta === 0 && fast.delta === 0) { rec = 'safe'; why = 'التسريع مش بيوفر وقت هنا، فالأمان أحسن.'; }
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
-    const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {d} يوم</b>);
+    const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {arDay(d)}</b>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
     const liveSch = compute(project);
 
     return <div className="boq-prop">
         {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
-        {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات من نموذج ذكاء اصطناعي على بنودك، دوس «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
+        {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات من نموذج ذكاء اصطناعي على بنودك، اضغط «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
         <div className="boq-proplive" role="status">
             <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : 'الجدول الرئيسي (الأصلي)'}</b></span>
-            <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${liveSch.total} يوم عمل`}</b></span>
+            <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${arDay(liveSch.total)} عمل`}</b></span>
             <span>النهاية: <b>{fmtDate(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
         </div>
         <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>
 
         <div className="boq-propgrid">
             <div className={`boq-propcard is-base${appliedKey ? '' : ' is-on'}`}><b>الجدول الرئيسي (الأصلي){appliedKey ? null : <span className="boq-proprec">مطبَّق</span>}</b>
-                <span className="boq-propnum">{baseSch.total} يوم عمل</span><span>النهاية: {fmtDate(baseEnd)}</span>
+                <span className="boq-propnum">{arDay(baseSch.total)} عمل</span><span>النهاية: {fmtDate(baseEnd)}</span>
                 <span>إجمالي التكلفة: {money(baseCost)} ج.م</span>
                 {appliedKey ? <button type="button" className="boq-btn" onClick={onReset}>ارجع للجدول الرئيسي</button> : <span className="boq-muted">ده الجدول اللي شغال عليه.</span>}
             </div>
@@ -233,7 +233,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
                     <b>{o.title}{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
-                    <span className="boq-propnum">{o.days} يوم عمل</span><span>{fmtDelta(o.delta)}</span>
+                    <span className="boq-propnum">{arDay(o.days)} عمل</span><span>{fmtDelta(o.delta)}</span>
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>
