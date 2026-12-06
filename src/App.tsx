@@ -1,4 +1,5 @@
 declare const __BUILD__: string;
+import { sequenceWithKb } from './linkkb';
 import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
@@ -3529,7 +3530,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = autoSequence(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = sequenceWithKb(project); update(sug); projectRef.current = breakCycles(sug); const found = auditLinks(sug); setLinkAudit(found); setImportNote(found.length ? `اقترحنا العلاقات وعملنا مراجعة تلقائية: في ${found.length} نقطة محتاجة عينك، اتفصّلت في كارت «علاقات محتاجة مراجعة» فوق.` : 'اقترحنا العلاقات وعملنا مراجعة تلقائية: سليمة، مفيش نقاط محتاجة مراجعة.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
