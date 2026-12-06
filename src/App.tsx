@@ -792,6 +792,26 @@ export function App() {
     // عدّاد بيزيد كل مرة الشبكة ترجع — بيعيد تشغيل الرفع للسحابة من غير ما المستخدم يعمل أي حاجة
     const [netBack, setNetBack] = useState(0);
     const [netBackMsg, setNetBackMsg] = useState('');
+    // الشريط بياخد مساحة في التخطيط: بنقيس طوله وطول التاب بار ونحطهم في متغيرات CSS، فمفيش حاجة بتتغطى
+    const offBarRef = useRef<HTMLDivElement | null>(null);
+    useEffect(() => {
+        const on = !net || !!netBackMsg;
+        const html = document.documentElement;
+        if (!on) { document.body.classList.remove('boq-offbar-on'); html.style.removeProperty('--boq-offbar-h'); html.style.removeProperty('--boq-tabbar-h'); return undefined; }
+        const measure = () => {
+            const bar = offBarRef.current;
+            const tab = document.querySelector('.boq-tabbar') as HTMLElement | null;
+            const bh = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+            const th = tab ? Math.round(tab.getBoundingClientRect().height) : 0;
+            html.style.setProperty('--boq-offbar-h', `${bh}px`);
+            html.style.setProperty('--boq-tabbar-h', `${th}px`);
+        };
+        document.body.classList.add('boq-offbar-on');
+        measure();
+        const t0 = window.setTimeout(measure, 80);
+        window.addEventListener('resize', measure);
+        return () => { window.clearTimeout(t0); window.removeEventListener('resize', measure); document.body.classList.remove('boq-offbar-on'); html.style.removeProperty('--boq-offbar-h'); html.style.removeProperty('--boq-tabbar-h'); };
+    }, [net, netBackMsg]);
     useEffect(() => {
         const onOff = () => { setNet(false); setNetBackMsg(''); };
         const onOn = () => { setNet(true); setNetBack((n) => n + 1); setNetBackMsg('رجعت الشبكة — بنزامن شغلك مع حسابك…'); };
@@ -4392,7 +4412,7 @@ export function App() {
             <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
-        {(!net || netBackMsg) && createPortal(<div className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
+        {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
         </div>, document.body)}
         {screenPrint && createPortal(<div className="boq-printview is-screen" dir="rtl">
