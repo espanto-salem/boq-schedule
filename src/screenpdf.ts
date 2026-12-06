@@ -1,3 +1,4 @@
+import { fileBase } from './filename';
 // PDF بنفس شكل الشاشة: بناخد نسخ من أقسام الشاشة الحقيقية (نفس التنسيقات والألوان والرسوم)
 // ونحوّلها صور عالية الدقة على صفحات A4 عرضية جوه ملف PDF واحد.
 const PAGE_W = 1123; // A4 عرضي بـ96dpi
@@ -72,7 +73,7 @@ export async function exportScreenPdf(name: string, nodes: HTMLElement[], progre
         style.remove();
     }
     const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    const slug = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'project';
+    const slug = fileBase(name);
     const filename = `gadwal-${slug}-${stamp()}.pdf`;
     const blob: Blob = doc.output('blob');
     if (openInTab) {

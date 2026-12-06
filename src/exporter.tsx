@@ -7,6 +7,7 @@ import { costOf, itemPlanned, money, workersOf, type Analysis } from './analysis
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
 import { dynImport, markAppReady } from './dynload';
+import { fileBase } from './filename';
 
 export interface Ctx { name: string; project: Project; schedule: Schedule; an: Analysis; zoom?: 'week' | 'day' | 'month' }
 export type SectionId = 'summary' | 'table' | 'gantt' | 'critical' | 'resources' | 'scurve' | 'prices' | 'cashflow' | 'progress';
@@ -93,7 +94,7 @@ function save(blob: Blob, filename: string) {
 const safeName = (name: string) => (name || 'مشروع').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
 // اسم الملف لاتيني آمن: المتصفحات بتلخبط أسماء عربية في التنزيل، والعميل بيحتاج اسم واضح
 // اسم لاتيني من اسم المشروع: العربي كله بيرجع project (المتصفحات بتلخبط الأسماء العربية)
-const slugOf = (name: string) => { const v = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return v || 'project'; };
+const slugOf = (name: string) => fileBase(name);
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------- XLSX ----------

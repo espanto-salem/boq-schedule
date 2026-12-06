@@ -15,6 +15,7 @@ import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xl
 import { ABSURD_DAYS_PER_ITEM } from './quality';
 import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
+import { fileBase } from './filename';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
@@ -1965,7 +1966,7 @@ export function App() {
         const v = validateExport(kind, text, project);
         if (!v.ok) { setExportNote(`ملف التصدير ما اتنزّلش لأن الفحص لقى مشاكل: ${v.problems.join('، ')}. بلّغنا لو ده بيتكرر.`); return; }
         // اسم لاتيني بامتداد: الاسم العربي كان المتصفح بيرميه ويحفظ الملف باسم «download» من غير امتداد
-        const slug = String(current.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'project';
+        const slug = fileBase(current.name);
         const nowD = new Date();
         const dayStamp = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
         downloadText(text, `gadwal-${slug}-${dayStamp}.${kind}`, kind === 'xml' ? 'application/xml' : 'text/plain');
