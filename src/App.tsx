@@ -1669,14 +1669,14 @@ export function App() {
     // أسماء أقسام متشابهة (Structure Steel / Structural Steel، Masonry / Masonry Works): بنقترح الدمج بزرار ظاهر
     const secMerge = useMemo(() => sectionMergePlan(project.items), [project.items]);
     const secMergeBar = secMerge.length ? <div className="boq-mergebar" role="status">
-        <span>فيه {arBand(secMerge.length)} اسم قسم متشابه بيتكرر: {secMerge.slice(0, 4).map((m) => `«${m.from}» ← «${m.to}»`).join(' · ')}{secMerge.length > 4 ? ` و${arBand(secMerge.length - 4)} كمان` : ''}. دمجهم بيوحّد الفلتر من غير ما يلمس العلاقات ولا الأسعار ولا المدد.</span>
+        <span>الأقسام دي متشابهة وبتتقسم في الفلتر: {secMerge.slice(0, 4).map((m) => `«${m.from}» ← «${m.to}»`).join(' · ')}{secMerge.length > 4 ? ` و${arBand(secMerge.length - 4)} كمان` : ''}. دمجهم بيوحّد الفلتر من غير ما يلمس العلاقات ولا الأسعار ولا المدد.</span>
         <button type="button" className="boq-btn" onClick={() => {
             const res = applySectionMerge(projectRef.current);
             if (!res.merges.length) return;
             projectRef.current = res.project;
             update(res.project);
-            setImportNote(`اتوحّدت أسماء الأقسام: ${res.merges.map((m) => `«${m.from}» دخل في «${m.to}» (${arBand(m.n)} بند)`).join(' · ')}. مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
-        }}>وحّد الأقسام المتشابهة ({arBand(secMerge.reduce((sum, m) => sum + m.n, 0))} بند)</button>
+            setImportNote(`اتوحّدت أسماء الأقسام: ${res.merges.map((m) => `«${m.from}» دخل في «${m.to}» (${arBand(m.n)})`).join(' · ')}. مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
+        }}>وحّد الأقسام المتشابهة ({arBand(secMerge.reduce((sum, m) => sum + m.n, 0))})</button>
     </div> : null;
     const divPicker = divList.length > 1 ? <div className="boq-divbar" role="group" aria-label="أقسام المقايسة">
         <span>القسم:</span>
