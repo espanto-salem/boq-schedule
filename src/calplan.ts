@@ -176,7 +176,8 @@ export function computeCal(project: Project, constraints?: Record<string, number
             // D14: الطرح لازم يكون أيام شغل (retreat) مش أيام تقويم — الطرح بالتقويم كان بيوقع على يوم راحة ويتزحزح لقدام
             if (pred.type === 'SS') start = Math.max(start, shift(pEs, lagDays));
             else if (pred.type === 'FF') start = Math.max(start, retreat(base, cal, shift(pEf, lagDays), d));
-            else if (pred.type === 'SF') start = Math.max(start, retreat(base, cal, shift(pEs, lagDays), d));
+            // SF: آخر يوم عمل للاحق = بداية السابق + الفارق، فبنزحزح يوم زيادة (كان ناقص يوم)
+            else if (pred.type === 'SF') start = Math.max(start, retreat(base, cal, shift(pEs, lagDays + 1), d));
             else start = Math.max(start, shift(pEf, lagDays));
         });
         start = Math.min(Math.max(0, start), 20000);
@@ -203,7 +204,7 @@ export function computeCal(project: Project, constraints?: Record<string, number
                 const back = (from: number) => (lagDays ? shiftWorkdays(base, cal, Math.max(0, from), -lagDays) : from);
                 if (pred.type === 'SS') finish = Math.min(finish, advance(base, cal, back(oLs), d));
                 else if (pred.type === 'FF') finish = Math.min(finish, back(oLf));
-                else if (pred.type === 'SF') finish = Math.min(finish, advance(base, cal, back(oLf), d));
+                else if (pred.type === 'SF') finish = Math.min(finish, advance(base, cal, (lagDays + 1 ? shiftWorkdays(base, cal, Math.max(0, oLf), -(lagDays + 1)) : oLf), d));
                 else finish = Math.min(finish, back(oLs));
             });
         });
@@ -247,7 +248,7 @@ export function computeCal(project: Project, constraints?: Record<string, number
                 const lag = pred.lag || 0;
                 const candidate = pred.type === 'SS' ? other.es - lag - item.es
                     : pred.type === 'FF' ? other.ef - lag - item.ef
-                        : pred.type === 'SF' ? other.ef - lag - item.es
+                        : pred.type === 'SF' ? other.ef - lag - 1 - item.es
                             : other.es - lag - item.ef;
                 free = Math.min(free, candidate);
             });

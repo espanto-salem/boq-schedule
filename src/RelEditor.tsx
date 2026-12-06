@@ -53,7 +53,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
                 <button type="button" className="boq-x" aria-label="اقفل" onClick={onClose}>×</button>
             </div>
             {queue && queue.total > 1 ? <p className="boq-muted" style={{ margin: '2px 0 8px' }}>بند {queue.index + 1} من {queue.total} — اللي محتاج ربط بعد التعديل اللي عملته.</p> : null}
-            <p className="boq-muted" style={{ margin: '2px 0 10px' }}>عدّل سوابق البند ولواحقه هنا بس. اللي مش هتحفظه مش هيتغير، وأي علاقة تخص بند تاني مش بتتلمس من هنا.</p>
+            <p className="boq-muted" style={{ margin: '2px 0 10px' }}>عدّل سوابق البند ولواحقه هنا بس. التعديل بيتطبق بزرار «حفظ التعديلات وتطبيقها» بس — لو قفلت النافذة من غير ما تدوسه، مفيش حاجة هتتغير. وأي علاقة تخص بند تاني مش بتتلمس من هنا.</p>
 
             <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>السوابق — {preds.length}</h3>
             {preds.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p> : null}
@@ -92,7 +92,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
 
             {note ? <p className="boq-note" style={{ color: '#b42318' }}>{note}</p> : null}
             <div className="boq-modal-acts">
-                <button type="button" className="boq-btn is-primary" onClick={() => onSave(draft)} disabled={!dirty}>حفظ التعديلات</button>
+                <button type="button" className="boq-btn is-primary" onClick={() => onSave(draft)} disabled={!dirty}>حفظ التعديلات وتطبيقها</button>
                 <button type="button" className="boq-btn is-quiet" onClick={onClose}>إلغاء</button>
             </div>
         </div>

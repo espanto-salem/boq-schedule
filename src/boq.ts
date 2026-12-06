@@ -602,7 +602,7 @@ export function criticalPath(schedule: Schedule): { ids: string[]; days: number 
             const lag = pred.lag || 0;
             const start = pred.type === 'SS' ? before.es + lag
                 : pred.type === 'FF' ? before.ef + lag - cur.dur
-                    : pred.type === 'SF' ? before.es + lag - cur.dur
+                    : pred.type === 'SF' ? before.es + lag + 1 - cur.dur
                         : before.ef + lag;
             if (start >= driverStart) { driverStart = start; driver = before; driverLag = lag; }
         });
@@ -686,7 +686,9 @@ export function compute(project: Project, constraints?: Record<string, number>):
             const lag = pred.lag || 0;
             if (pred.type === 'SS') start = Math.max(start, pEs + lag);
             else if (pred.type === 'FF') start = Math.max(start, pEf + lag - d);
-            else if (pred.type === 'SF') start = Math.max(start, pEs + lag - d);
+            // SF في بريمافيرا: نهاية اللاحق = بداية السابق + الفارق (بأيام عمل).
+            // المؤشر هنا ef = es + d، فآخر يوم عمل للاحق = ef − 1، عشان كده +1 (كان ناقص يوم: فارق 1 مكانش بيعمل حاجة).
+            else if (pred.type === 'SF') start = Math.max(start, pEs + lag + 1 - d);
             else start = Math.max(start, pEf + lag);
         });
         start = Math.min(Math.max(0, start), 20000);
@@ -708,7 +710,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
                 const oLf = lf.has(other.id) ? (lf.get(other.id) as number) : total;
                 if (pred.type === 'SS') finish = Math.min(finish, oLs - lag + d);
                 else if (pred.type === 'FF') finish = Math.min(finish, oLf - lag);
-                else if (pred.type === 'SF') finish = Math.min(finish, oLf - lag + d);
+                else if (pred.type === 'SF') finish = Math.min(finish, oLf - lag - 1 + d);
                 else finish = Math.min(finish, oLs - lag);
             });
         });
@@ -745,7 +747,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
                 const lag = pred.lag || 0;
                 const candidate = pred.type === 'SS' ? other.es - lag - item.es
                     : pred.type === 'FF' ? other.ef - lag - item.ef
-                        : pred.type === 'SF' ? other.ef - lag - item.es
+                        : pred.type === 'SF' ? other.ef - lag - 1 - item.es
                             : other.es - lag - item.ef;
                 free = Math.min(free, candidate);
             });

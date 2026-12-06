@@ -1824,6 +1824,11 @@ export function App() {
             return;
         }
         setLkErr(false);
+        if (added && lag < 0) {
+            setLkErr(true);
+            setLkMsg(`تحذير: الفارق السالب (${lag} يوم عمل) معناه تداخل — اللاحق هيبدأ قبل ما السابق يخلص. اتعمل ${added} رابط كده زي ما طلبت؛ شيل الإشارة السالبة لو مش قاصد.`);
+            return;
+        }
         setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped - selfs ? `، واتخطّى ${skipped - selfs} لأنهم هيعملوا حلقة مقفولة` : ''}${selfs ? `، واتشال ${selfs} رابط كان بيوصل البند بنفسه` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
@@ -1867,6 +1872,10 @@ export function App() {
     const editLink = (to: string, from: string, patch: { type?: LinkType; lag?: number }) => {
         const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p)) } : it)) };
         projectRef.current = next; update(next);
+        if (patch.lag !== undefined && patch.lag < 0) {
+            setLkErr(true);
+            setLkMsg(`تحذير: الفارق السالب (${patch.lag} يوم عمل) معناه تداخل — البند هيتزحزح قبل سابقه. اتطبّق زي ما طلبت.`);
+        } else if (patch.lag !== undefined) setLkErr(false);
     };
     const deleteLink = (to: string, from: string) => {
         const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
