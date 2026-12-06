@@ -62,6 +62,14 @@ const IcoDevice = () => (<svg className="boq-ico" viewBox="0 0 24 24" fill="none
 const IcoCloud = () => (<svg className="boq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /><polyline points="9 14.5 11.5 17 15.5 12.5" /></svg>);
 const Spin = () => <span className="boq-spin" aria-hidden="true" />;
 // أيقونات القائمة الجانبية وشريط التبويب: SVG موحّد بدل الرموز النصية
+// أسماء قيود بريمافيرا بالعربي زي ما بتظهر في تفاصيل البند
+const CSTR_AR: Record<string, string> = {
+    CS_MSO: 'يبدأ في', CS_MSOA: 'يبدأ في موعد لا يسبقه', CS_MSOB: 'يبدأ في موعد لا يسبقه',
+    CS_MFO: 'ينتهي في', CS_MEOB: 'ينتهي في موعد أقصاه', CS_SNLT: 'يبدأ في موعد أقصاه',
+    CS_FNLT: 'ينتهي في موعد أقصاه', CS_ALAP: 'أبعد وقت ممكن', CS_MANDSTART: 'بداية إلزامية',
+};
+const CSTR_SOFT = /^CS_(SNLT|FNLT)$/;
+
 const NAV_PATHS: Record<string, React.ReactNode> = {
     items: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></>,
     cost: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.7 0-3 .9-3 2.4 0 3.1 6 1.7 6 4.5 0 1.5-1.3 2.5-3 2.5-1.3 0-2.3-.5-2.8-1.4M12 6v1.8M12 16.2V18" /></>,
@@ -409,6 +417,11 @@ function Editor(props: {
         {item.pin > 0 && <p className="boq-calc">
             البند مثبّت على يوم {item.pin + 1} من بداية المشروع.
             <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
+        </p>}
+        {item.cstr && <p className="boq-calc">
+            قيد من الملف: <b>{CSTR_AR[(item.cstrType || '').toUpperCase()] || 'قيد تاريخ'}</b> · {fmtFull(parseISO(item.cstr))}
+            {CSTR_SOFT.test((item.cstrType || '').toUpperCase()) ? ' — قيد مرن: بيحرّك التواريخ المتأخرة والفلوت بس، مش التواريخ المبكرة.' : ''}
+            {(item.cstrType || '').toUpperCase() === 'CS_ALAP' ? ' — بيتحفظ وبيتصدّر، ومش بيغيّر الجدولة.' : ''}
         </p>}
 
         <DepsEditor item={item} project={project} onChange={props.onChange} />
