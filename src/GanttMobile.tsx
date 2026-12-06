@@ -36,6 +36,32 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     const [nameW, setNameW] = useState(148);
     const [selId, setSelId] = useState<string | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
+    // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
+    const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
+    const skipClickRef = useRef(false);
+    const [dragging, setDragging] = useState(false);
+    const onDragDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const el = boxRef.current;
+        if (!el) return;
+        dragRef.current = { x: e.clientX, sl: el.scrollLeft, moved: false };
+        if (e.pointerType === 'mouse') { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { void err; } }
+    };
+    const onDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        const d = dragRef.current; const el = boxRef.current;
+        if (!d || !el) return;
+        const dx = e.clientX - d.x;
+        if (!d.moved && Math.abs(dx) > 6) { d.moved = true; setDragging(true); }
+        if (!d.moved) return;
+        el.scrollLeft = d.sl - dx;
+        setScrollLeft(el.scrollLeft);
+        if (e.pointerType !== 'mouse') e.preventDefault();
+    };
+    const onDragEnd = () => {
+        if (dragRef.current && dragRef.current.moved) skipClickRef.current = true;
+        dragRef.current = null;
+        setDragging(false);
+    };
     const items = schedule.items;
     const total = Math.max(1, schedule.total);
     // في وضع الملاءمة: كل أيام المشروع بالظبط في عرض الشريط المتاح
@@ -142,13 +168,18 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                 </div>
             </div>
             <div
-                className="gm-box"
+                className={`gm-box${dragging ? ' is-dragging' : ''}`}
                 ref={boxRef}
                 onScroll={(e) => { setScrollTop(e.currentTarget.scrollTop); setScrollLeft(e.currentTarget.scrollLeft); }}
+                onPointerDown={onDragDown}
+                onPointerMove={onDragMove}
+                onPointerUp={onDragEnd}
+                onPointerCancel={onDragEnd}
+                onPointerLeave={onDragEnd}
             >
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}`} style={{ height: ROW_H }} onClick={() => setSelId(it.id)}>
+                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}`} style={{ height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
                         <div className="gm-name" dir="rtl" title={it.name}><span className="gm-name-t">{it.name || 'بند بدون اسم'}</span></div>
                         <div className="gm-track" style={{ width: trackW }}>
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
