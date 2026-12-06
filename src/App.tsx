@@ -1,5 +1,7 @@
 declare const __BUILD__: string;
 import { kbProposals } from './linkkb';
+import { Recognition } from './Recognition';
+import { loadLearned } from './learn';
 import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
@@ -555,6 +557,8 @@ export function App() {
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
     // رسالة الاستيراد (نجاح أو فشل) لازم تظهر قدام المستخدم مش في آخر الصفحة
+    // تصنيفات المستخدم اليدوية (IndexedDB) بتتحمّل مرة واحدة وبتغلب القاموس في المقترحات والعدّاد
+    useEffect(() => { void loadLearned(); }, []);
     useEffect(() => { if (importNote && noteRef.current && typeof noteRef.current.scrollIntoView === 'function') noteRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [importNote]);
     const [mapSheets, setMapSheets] = useState<SheetData[] | null>(null);
     const [mapFileName, setMapFileName] = useState('');
@@ -3485,6 +3489,7 @@ export function App() {
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
             <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / بريمافيرا. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
+            {project.items.length > 0 && <Recognition names={project.items.map((it) => it.name)} rev={project} />}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
                     ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
@@ -4131,6 +4136,7 @@ export function App() {
                 <div className="boq-modal boq-imp" role="dialog" aria-label="استيراد الملف" onClick={(event) => event.stopPropagation()}>
                     <div className="boq-modal-head"><h2>استيراد الملف</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setPendingImport(null)}>×</button></div>
                     <p className="boq-map-help">الملف فيه {pendingImport.lines.length} بند، والمشروع الحالي «{current.name}» فيه {project.items.length} بند. تحب تعمل إيه؟</p>
+                    <Recognition names={pendingImport.lines.map((l) => l.split('\t')[0])} rev={pendingImport} compact />
                     {dup > 0 ? <p className="boq-note">{allDup ? 'الملف ده اتستورد قبل كده في المشروع ده (نفس البنود والكميات).' : `${arBand(dup)} من الملف موجودين في المشروع بنفس الاسم والكمية.`}</p> : null}
                     <div className="boq-imp-acts">
                         <button type="button" className="boq-btn is-primary" onClick={() => chooseImport('new')}>مشروع جديد باسم الملف (مقترح)</button>

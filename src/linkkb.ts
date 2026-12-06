@@ -5,6 +5,7 @@ import { autoSequence, wouldCycle } from './boq';
 export { activityCategory } from './kbcats';
 import { categoryFuzzy } from './kbfuzzy';
 import { activityCategory } from './kbcats';
+import { recognize } from './recognize';
 
 type Kb = { pairs: { from: string; to: string; projects: number; type: string; type_share: number }[]; projects_total?: number; activities_total?: number };
 const KB = kb as unknown as Kb;
@@ -34,7 +35,8 @@ for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) +
  * القيد: نفس القسم (sec) الأول، وبعده نفس ترتيب الفئة. بند واحد سابق لكل بند.
  */
 export function kbProposals(project: Project, catFn?: (n: string) => string | null): Project {
-    const cf = catFn || ((n: string) => activityCategory(n) || categoryFuzzy(n)?.cat || null);
+    // التصنيف: تصنيف المستخدم اليدوي الأول، وبعده القاموس، وبعده التقريب (نفس عدّاد الفهم بالظبط)
+    const cf = catFn || ((n: string) => recognize(n)?.cat || activityCategory(n) || categoryFuzzy(n)?.cat || null);
     const items = project.items;
     if (items.length < 2) return project;
     const cat = new Map<string, string | null>();
