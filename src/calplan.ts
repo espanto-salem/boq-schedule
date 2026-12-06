@@ -359,7 +359,8 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         const lsBase = dayOf(h.ls);
         const lsOff = h.zero && !item.msKind ? lsBase + 1 : lsBase;
         // LF = EF + TF: للنشاط العادي = LS + المدة؛ ولصفرية المدة نفس إزاحة LS عن ES مطبقة على يوم النهاية
-        const lfDay = h.zero ? Math.max(0, endDay + (lsOff - startDay)) : lastDay(ck.add(h.ls, h.durMin));
+        const lfShift = endDay + (lsOff - startDay);
+        const lfDay = h.zero ? (lfShift < 0 ? lfShift : Math.max(0, lfShift)) : lastDay(ck.add(h.ls, h.durMin));
         const lfOff = lfDay + 1;
         let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
         if (h.zero) {
