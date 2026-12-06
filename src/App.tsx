@@ -3627,10 +3627,9 @@ export function App() {
                     استورد من MS Project / بريمافيرا
                     <input type="file" accept=".xml,.xer" onChange={(event) => void onInterop(event)} />
                 </label>
-                {project.items.some((it) => !(it.sec || '').trim()) && <>
-                    <input ref={fillSecRef} type="file" accept=".xml,.xer" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" onChange={(event) => void onFillSections(event)} />
-                    <button type="button" className="boq-btn" aria-label="كمّل أقسام البنود من نفس ملف MS Project أو بريمافيرا" onClick={() => fillSecRef.current?.click()}>كمّل أقسام البنود من نفس الملف</button>
-                </>}
+                {/* الزر ظاهر دايماً: المشروع ممكن يكون قسمه ناقص في بنود مش كلها، والمستخدم لازم يقدر يكمّله في أي وقت */}
+                <input ref={fillSecRef} type="file" accept=".xml,.xer" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" onChange={(event) => void onFillSections(event)} />
+                <button type="button" className="boq-btn" aria-label="كمّل أقسام البنود من نفس ملف MS Project أو بريمافيرا" onClick={() => fillSecRef.current?.click()}>كمّل أقسام البنود من نفس الملف</button>
                 <label className="boq-btn boq-upload">
                     تحديث المقايسة (ارفع الملف المعدّل)
                     <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void onUpdateFile(event)} />

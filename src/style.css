@@ -2331,3 +2331,14 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
 }
 /* 4) أسماء الأقسام الطويلة: تلف بدل ما تتقطع */
 .boq-deptag { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+/* إصلاح 1450-ب: السايدبار تحت المحتوى ما ياخدش عرض المحتوى (align-self:start كان بيخليه max-content) */
+@media (max-width: 860px) {
+    .boq-side { align-self: stretch; width: 100%; max-width: 100%; box-sizing: border-box; height: auto; }
+    .boq-app { overflow-x: clip; }
+}
+/* أهداف اللمس: 34px بالظبط كان بيطلع 33px بسبب line-height، فبنفرضه */
+@media (max-width: 1024px) {
+    .boq-chip, .boq-chips button, .boq-chips2 span, .boq-sorttog button, .boq-pill, .boq-btn { min-height: 34px !important; }
+    .boq-chips2 span { display: inline-flex; align-items: center; }
+    .boq-sorttog button { display: inline-flex; align-items: center; }
+}
