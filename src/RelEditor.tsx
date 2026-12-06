@@ -55,7 +55,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             {queue && queue.total > 1 ? <p className="boq-muted" style={{ margin: '2px 0 8px' }}>بند {queue.index + 1} من {queue.total} — اللي محتاج ربط بعد التعديل اللي عملته.</p> : null}
             <p className="boq-muted" style={{ margin: '2px 0 10px' }}>عدّل سوابق البند ولواحقه هنا بس. اللي مش هتحفظه مش هيتغير، وأي علاقة تخص بند تاني مش بتتلمس من هنا.</p>
 
-            <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>السوابق (pred) — {preds.length}</h3>
+            <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>السوابق — {preds.length}</h3>
             {preds.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p> : null}
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>

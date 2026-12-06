@@ -204,7 +204,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const crit = items.filter((it) => it.critical);
         let y = stats([
             ['مدة المشروع', durLabel(schedule), true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
-            ['ذروة العمالة', `${an.peakWorkers} عامل`], ['إجمالي التكلفة', an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'], [`المخطط لحد ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
+            ['ذروة العمالة', `${an.peakWorkers} عامل`], ['إجمالي التكلفة', an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'], [`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
         ], TOP);
         if (hasEst) { note('بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
         font(true, 11); T(pdf, 'أهم بنود المسار الحرج', W - MX, y + 6);
@@ -319,7 +319,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 T(pdf, sOf(it), MX + nameW + durW + dtW / 2, y0 + 1.4, 'center');
                 T(pdf, eOf(it), MX + nameW + durW + dtW + dtW / 2, y0 + 1.4, 'center');
                 if (it.milestone) {
-                    // المايلستون بيترسم معيّن أخضر على تاريخ بدايته زي المرجع
+                    // المعلم بيترسم معيّن أخضر على تاريخ بدايته زي المرجع
                     const cx = xOf(it.es); const cy = y0 - 0.4; const rr = 2.1;
                     pdf.setFillColor(MS_GREEN);
                     pdf.triangle(cx, cy - rr, cx - rr, cy, cx + rr, cy, 'F');
@@ -370,7 +370,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 });
             });
             pdf.setLineWidth(0.2);
-            note('الأحمر: مسار حرج · كل لون: مرحلة من مراحل المشروع · المعيّن الأخضر: مايلستون · المتقطع الأحمر: اليوم · الأسهم: علاقات التبعية · الأسماء مختصرة والكامل في جدول البنود', yEnd + 6);
+            note('الأحمر: مسار حرج · كل لون: مرحلة من مراحل المشروع · المعيّن الأخضر: معلم · المتقطع الأحمر: اليوم · الأسهم: علاقات التبعية · الأسماء مختصرة والكامل في جدول البنود', yEnd + 6);
         });
     }
     if (sections.includes('critical')) {
@@ -388,7 +388,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     }
     if (sections.includes('scurve')) {
         progress('بيرسم منحنى S…'); newPage('منحنى S');
-        const y = stats([[`المخطط لحد ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['SPI', an.plannedNow > 0 ? an.spi.toFixed(2) : '-'], ['بنود متأخرة', an.late]], TOP);
+        const y = stats([[`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['SPI', an.plannedNow > 0 ? an.spi.toFixed(2) : '-'], ['بنود متأخرة', an.late]], TOP);
         const x0 = MX + 14; const w = W - MX - x0; const h = 100; const y0 = y + 8; const n = an.cum.length;
         pdf.setDrawColor(LINE); pdf.line(x0, y0 + h, x0 + w, y0 + h); pdf.line(x0, y0, x0, y0 + h);
         font(false, 8, MUTE); T(pdf, '100%', x0 - 1, y0 + 2); T(pdf, '0%', x0 - 1, y0 + h);

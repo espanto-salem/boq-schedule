@@ -15,7 +15,7 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // دكة الأرضيات/فرشة البلاط (خرسانة عادية أسفل تشطيب الأرضيات أو عزل دورات المياه) بعد الردم الداخلي والمباني — مش خرسانة نظافة مع الأساسات
     if (/دك(ة|ه)\s+خرسان|فرشة\s+(من\s+)?خرسان/.test(head) && !/قواعد|أساس|اساس|لبشة|لبشه/.test(head)) return { st: 7, rule: 'STX-57' };
     // الخرسانة الإنشائية تتحدد من عنوان البند (أول 130 حرف) مش من كلمات الوصف الطويل زي «تكسير المكعبات» أو «الاختبارات»
-    if (/خرساني?ة\s+(عادية|نظافة)|خرسانه عاديه/.test(head) && !/أرصفة|ارصفة|بردورات|بردورة|إنترلوك|انترلوك|ميول|مسلحة|مسلحه/.test(head)) return { st: 2, rule: 'STX-01' };
+    if (/خرساني?ة\s+(عادية|نظافة)|خرسانه عاديه/.test(head) && !/أرصفة|ارصفة|بردورات|بردورة|إنترلوك|إنترلوك|ميول|مسلحة|مسلحه/.test(head)) return { st: 2, rule: 'STX-01' };
     if (/خرسانة مسلحة|خرسانة مسلحه/.test(head) && /غرف(ة)? تفتيش|مانهول|بيارة/.test(head)) return { st: 5, rule: 'STX-02' };
     if (/خرسانة مسلحة|خرسانة مسلحه/.test(head) && /قواعد|لبشة|لبشه|ميد|سملات|أساسات|اساسات/.test(head)) return { st: 4, rule: 'STX-03' };
     if (/خرسانة مسلحة|خرسانة مسلحه/.test(head) && /أعمدة|اعمدة|عمود/.test(head)) return { st: 5, rule: 'STX-04' };
@@ -93,7 +93,7 @@ export function stageWithRule(name: string): { st: number; rule: string } | null
     // خرسانة ميول السطح (سكريد الميول) بتتعمل على سقف المبنى بعد الهيكل — مش خرسانة نظافة في أول المشروع
     if (/ميول (ال)?[أاإ]?سطح/.test(both)) return { st: 8, rule: 'STX-47' };
     // خرسانة الأرصفة والبردورات أعمال خارجية مع طبقات الرصف في آخر المشروع — مش خرسانة نظافة
-    if (/أرصفة|ارصفة|بردورات|بردورة|إنترلوك|انترلوك/.test(both) && !/خرسانة مسلحة|قواعد|أساس|اساس/.test(both)) return { st: 7, rule: 'STX-48' };
+    if (/أرصفة|ارصفة|بردورات|بردورة|إنترلوك|إنترلوك/.test(both) && !/خرسانة مسلحة|قواعد|أساس|اساس/.test(both)) return { st: 7, rule: 'STX-48' };
     // دكت أو قطاع من المباني/الطوب مباني حتى لو وصفه فيه «فرشة من الخرسانة العادية»
     if (/مباني|مبانى|طوب|بلوك/.test(head) && /دكت|غرف(ة)?|حوائط|حوايط|سور|أسوار|اسوار/.test(head)) return { st: 7, rule: 'STX-49' };
     if (/خرسانة عادية|خرسانة نظافة|خرسانه عاديه/.test(text)) return { st: 2, rule: 'STX-50' };
@@ -540,7 +540,7 @@ export function auditLinks(project: Project): LinkIssue[] {
     if (cycIds.length) {
         const loop = findCyclePath(items, cycIds);
         const nameOf = (id: string) => { const it = items.find((x) => x.id === id); return it ? `«${clip(it.name)}»` : id; };
-        issues.push({ kind: 'cycle', ids: loop, text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من وضع الربط` });
+        issues.push({ kind: 'cycle', ids: loop, text: `اعتمادية دائرية (حلقة مقفولة): ${loop.map(nameOf).join(' ← ')} — الحلقة بتعطّل الجدول كله ولازم تتفك من تعديل العلاقات` });
     }
     // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
     auditSequencing(items).filter((v) => v.kind === 'link').slice(0, 15).forEach((v) => {
@@ -548,11 +548,11 @@ export function auditLinks(project: Project): LinkIssue[] {
     });
     // 3) بند بيبدأ من أول يوم من غير أي سابق وهو مش من مرحلة البداية
     orphanReport(project).noPred.slice(0, 15).forEach((it) => {
-        issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من وضع الربط` });
+        issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من تعديل العلاقات` });
     });
     // 4) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
     items.filter((it) => strictStage(it.name) === null).slice(0, 15).forEach((it) => {
-        issues.push({ kind: 'unclassified', ids: [it.id], text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبياً — راجع مكانه في التسلسل` });
+        issues.push({ kind: 'unclassified', ids: [it.id], text: `«${clip(it.name)}» وصفه مش مطابق لقاعدة معروفة، فاتحطّ تقريبيًا — راجع مكانه في التسلسل` });
     });
     return issues;
 }
@@ -709,7 +709,7 @@ export function applyCrossRules(project: Project): Project {
     if (roof) items.forEach((it) => { if (isLamp(it) && /بالمظل|المظل/.test((it.name || '').slice(0, 120)) && !it.preds.some((q) => q.id === roof.id) && !reach(roof.id, it.id) ) it.preds.push({ id: roof.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'كشافات المظلة بتركب بعد تغطية سقف المظلة', conf: 'high' as const, status: 'proposed' as const }); });
     // بلاطات الحوش (ترابيع) بعد طبقة الأساس
     const baseCourse = items.filter((it) => /طبقة أساس|دقشوم/.test(head(it).slice(0, 40)));
-    items.filter((it) => /ترابيع|أسفلت|اسفلت|إنترلوك|انترلوك/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم|تكسير|هدم|إزالة|ازالة|فك|اختبار/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الرصف والترابيع بعد طبقة الأساس/الدقشوم', conf: 'high' as const, status: 'proposed' as const }); }));
+    items.filter((it) => /ترابيع|أسفلت|اسفلت|إنترلوك|إنترلوك/.test(head(it).slice(0, 70)) && !/طبقة أساس|دقشوم|تكسير|هدم|إزالة|ازالة|فك|اختبار/.test(head(it).slice(0, 70))).forEach((pv) => baseCourse.forEach((bc) => { if (!pv.preds.some((q) => q.id === bc.id) && !reach(bc.id, pv.id)) pv.preds.push({ id: bc.id, type: 'FS', lag: 0, src: 'rules' as const, reason: 'الرصف والترابيع بعد طبقة الأساس/الدقشوم', conf: 'high' as const, status: 'proposed' as const }); }));
     // الهدم قبل الحفر، والحفر قبل الإحلال
     const demo = items.filter((it) => /تكسير|هدم|فك\s*و?\s*(إزالة|ازالة)|إزالة|ازالة/.test(head(it).slice(0, 40)) && !/اختبار/.test(head(it).slice(0, 40)));
     const dig = items.filter((it) => /^.{0,25}حفر/.test(head(it)));

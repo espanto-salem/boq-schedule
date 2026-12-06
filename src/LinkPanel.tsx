@@ -116,8 +116,8 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         const okP = sugg.p.filter((id) => { const o = byId.get(id); return o && allowed(items, id, item.id) && !illogicalLink(o, me, ctx) && (stages.get(id) ?? 0) <= (stages.get(item.id) ?? 99); });
         const okS = sugg.s.filter((id) => { const o = byId.get(id); return o && allowed(items, item.id, id) && !illogicalLink(me, o, ctx) && (stages.get(id) ?? 99) >= (stages.get(item.id) ?? 0); });
         let cur = items; let n = 0;
-        okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
-        okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
+        okP.forEach((id) => { if (!preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من تعديل العلاقات', status: 'accepted' as const }]) } : x)); n += 1; } });
+        okS.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من تعديل العلاقات', status: 'accepted' as const }]) } : x)); n += 1; } });
         if (!n) {
             // لو النظام ما اقترحش حاجة صالحة: القواعد، وبعدها أقرب جار قبل وبعد في ترتيب المقايسة
             const rs = ruleSuggest();
@@ -127,12 +127,12 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
                 if (at > 0) pp = [items[at - 1].id];
                 if (at >= 0 && at < items.length - 1) ss = [items[at + 1].id];
             }
-            pp.forEach((id) => { if (allowed(cur, id, item.id) && !(byId.get(item.id) as Item).preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
-            ss.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من وضع الربط', status: 'accepted' as const }]) } : x)); n += 1; } });
+            pp.forEach((id) => { if (allowed(cur, id, item.id) && !(byId.get(item.id) as Item).preds.some((p) => p.id === id)) { cur = cur.map((x) => (x.id === item.id ? { ...x, preds: x.preds.concat([{ id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من تعديل العلاقات', status: 'accepted' as const }]) } : x)); n += 1; } });
+            ss.forEach((id) => { if (allowed(cur, item.id, id) && !(byId.get(id) as Item).preds.some((p) => p.id === item.id)) { cur = cur.map((x) => (x.id === id ? { ...x, preds: x.preds.concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'ربط يدوي من تعديل العلاقات', status: 'accepted' as const }]) } : x)); n += 1; } });
             if (n) by = 'القواعد (ترتيب البنود في المقايسة)';
         }
         if (n) setItems(cur);
-        setAiNote(n ? `اتضاف ${n} رابط باقتراح ${by}. مفيش حلقات مقفولة، ولو مش عاجبك الرابط امسحه بالعلامة ×.` : `مفيش روابط جديدة مناسبة اتلقت (${by}).`);
+        setAiNote(n ? `اتضافت ${n} علاقة باقتراح ${by}. مفيش حلقات مقفولة، ولو مش عاجبك العلاقة امسحها بالعلامة ×.` : `مفيش علاقات جديدة مناسبة اتلقت (${by}).`);
         setAiBusy(false);
     };
 
@@ -146,7 +146,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
             <select className="boq-lpsel" value={p.type} aria-label="نوع العلاقة" onChange={(e) => patchLink(to, from, { type: e.target.value as LinkType })}>
                 {(Object.keys(LINK_LABEL) as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}
             </select>
-            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق بالأيام Lag" title={TERM_TIP.Lag} onChange={(e) => patchLink(to, from, { lag: Math.round(Number(e.target.value) || 0) })} />
+            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق الزمني (Lag) بالأيام" title={TERM_TIP.Lag} onChange={(e) => patchLink(to, from, { lag: Math.round(Number(e.target.value) || 0) })} />
             <button type="button" className="boq-lpdel" aria-label="امسح الرابط" onClick={() => dropLink(to, from)}>×</button>
         </div>;
     };
@@ -158,7 +158,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         </div>
         <div className="boq-lpcols">
             <div className="boq-lpcol">
-                <h4 title={TERM_TIP.Pred}>بيبدأ بعد، السوابق Pred ({preds.length})</h4>
+                <h4 title={TERM_TIP.Pred}>بيبدأ بعد، السوابق ({preds.length})</h4>
                 {preds.length === 0 && <span className="boq-muted">مفيش سوابق.</span>}
                 {preds.map((p) => row(byId.get(p.id) as Item, 'pred'))}
                 <button type="button" className="boq-btn" onClick={() => open('pred')}>ضيف سوابق</button>

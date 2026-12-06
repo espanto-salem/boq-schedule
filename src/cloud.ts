@@ -34,7 +34,7 @@ export function onUser(cb: (u: User | null) => void) {
     });
 }
 
-// سجل متابعة للوحة الإدارة: الإيميل وآخر نشاط وعدد المشاريع السحابية — من غير أي محتوى مقايسات
+// سجل متابعة للوحة الإدارة: البريد الإلكتروني وآخر نشاط وعدد المشاريع السحابية — من غير أي محتوى مقايسات
 const metaLast: Record<string, number> = {};
 export async function syncMeta(u: User) {
     const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string }>;
@@ -288,7 +288,7 @@ async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' |
 }
 // كتابات وقراءات قاعدة البيانات العامة: على الشبكات اللي بتحجب ويب سوكت الـ SDK بيعلّق للأبد — فبعد ثانية ونص من غير رد بنبدأ REST موازي
 // (نفس الدومين المسموح في CSP) وأول واحد يخلص يكسب، ولو الاتنين فشلوا بنرمي خطأ واضح. في سقف نهائي 25 ثانية عشان مفيش تعليق صامت تاني.
-function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجل دخول'); return user; }
+function dbUser(u: User | null): User { const user = u || auth.currentUser; if (!user) throw new Error('مش مسجّل الدخول'); return user; }
 // لو REST كسب مرة في الجلسة دي يبقى الـSDK (ويب سوكت) محجوب أو بطيء: نبدأ REST على طول بدل ما نستنى ثانية ونص كل مرة
 let restWins = 0;
 async function hedged<T>(sdk: Promise<T>, startRest: () => Promise<T>, capMs = 25000): Promise<T> {

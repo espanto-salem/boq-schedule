@@ -30,7 +30,7 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: string
             const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), build: __BUILD__, data }, null, 1)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = url; link.download = `gadwal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            link.href = url; link.download = `جدول-نسخة-احتياطية-${new Date().toISOString().slice(0, 10)}.json`;
             document.body.appendChild(link); link.click(); link.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 2000);
         } catch (e) { void e; }
@@ -76,7 +76,7 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: string
             {dead ? <p style={{ margin: '0 0 12px', color: '#8a4b00' }}>جرّبنا نعيد التحميل مرتين والمشكلة رجعت، فبنعرض عليك المخارج الآمنة. بياناتك محفوظة في نسخة الاحتياطي اللي نزّلتها.</p> : null}
             <details style={{ fontSize: 12, color: '#555' }}>
                 <summary>تفاصيل تقنية للدعم</summary>
-                <p style={{ margin: '6px 0' }}>رقم البناء: {String(__BUILD__)}</p>
+                <p style={{ margin: '6px 0' }}>إصدار النسخة: {String(__BUILD__)}</p>
                 <pre style={{ whiteSpace: 'pre-wrap', direction: 'ltr', textAlign: 'left', fontSize: 11, maxHeight: 220, overflow: 'auto', background: '#f5f5f5', padding: 8, borderRadius: 8 }}>{this.state.err + '\n' + this.state.stack}</pre>
             </details>
         </div>;

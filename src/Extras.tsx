@@ -86,7 +86,7 @@ export function CashTerms({ project, update, an }: { project: Project; update: (
         <div className="boq-sub">شروط الدفع والمستخلصات</div>
         <div className="boq-pair">
             <Field label="دفعة مقدمة %" value={c.advance} max={100} sug={{ value: 10, basis: 'دفعة مقدمة شائعة 10 إلى 20% من قيمة العقد، حسب شروط العقد' }} onChange={(v) => set('advance', v)} hint="بتستلمها في الشهر الأول وتتخصم بالتساوي من كل مستخلص" />
-            <Field label="استقطاع ضمان أعمال %" value={c.retention} max={100} sug={{ value: 5, basis: 'استقطاع ضمان أعمال شائع 5% من كل مستخلص' }} onChange={(v) => set('retention', v)} hint="بيتخصم من كل مستخلص ويتفرج عنه في آخر شهر" />
+            <Field label="استقطاع ضمان أعمال %" value={c.retention} max={100} sug={{ value: 5, basis: 'استقطاع ضمان أعمال شائع 5% من كل مستخلص' }} onChange={(v) => set('retention', v)} hint="بيتخصم من كل مستخلص ويتحرّر عنه في آخر شهر" />
             <Field label="ضريبة / قيمة مضافة %" value={c.tax} max={100} sug={{ value: 14, basis: 'ضريبة القيمة المضافة في مصر 14%' }} onChange={(v) => set('tax', v)} hint="بتتضاف على قيمة كل مستخلص" />
         </div>
         {(c.advance || c.retention || c.tax) && n ? <>
@@ -117,7 +117,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
             <div className={`boq-stat ${eac && eac > bac ? 'is-bad' : ''}`}><span>الفرق المتوقع VAC</span><b>{eac ? money(bac - eac) : '-'}</b></div>
         </div>
         {bac > 0 ? <>
-            <div className="boq-charttitle">منحنى القيمة تراكمياً (بالجنيه)</div>
+            <div className="boq-charttitle">منحنى القيمة تراكميًا (بالجنيه)</div>
             <div className="boq-legend2">
                 <span><i style={{ background: '#5c76ad' }} />المخطط PV</span>
                 <span><i style={{ background: '#2f9e6b' }} />المكتسب EV</span>

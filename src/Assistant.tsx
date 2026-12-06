@@ -57,10 +57,10 @@ function SignInGate({ onSignIn }: { onSignIn: () => void }) {
         <h1 className="boq-h1">سلاحك السري</h1>
         <div className="boq-upgrade">
             <span className="boq-upgrade-badge">للمسجلين بس — أنت داخل كضيف دلوقتي</span>
-            <h3>سجل دخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
+            <h3>سجّل الدخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
             <p>ميزات «سلاحك السري» الأربعة — اسأل جدولك، عدّل الجدول بأمر نصي، رادار المخاطر المصري، تقرير الاستشاري بضغطة — للحسابات المسجلة: تجرب كل ميزة مرة مجانًا، وبريميوم يفتحها بلا حدود.</p>
-            <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجل دخول / اعمل حساب مجاني</button>
-            <small>التسجيل مجاني — إيميل وباسورد بس، وشغلك الحالي على الجهاز مش بيضيع.</small>
+            <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجّل الدخول / أنشئ حساب مجاني</button>
+            <small>التسجيل مجاني — بريد إلكتروني وكلمة سر بس، وشغلك الحالي على الجهاز مش بيضيع.</small>
         </div>
     </section>;
 }
@@ -688,7 +688,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
         ];
         if (issues.length) {
             lines.push('', `إنتاجيات غير واقعية (${issues.length}):`);
-            issues.forEach((is) => lines.push(`- «${is.item.name}»: المدة ${is.item.dur} يوم بفريق ${is.item.crew || 1} = مفترض ${is.implied.toFixed(1)} ${is.item.unit}/يوم للفريق، والمعدل القياسي ${is.bench} (النطاق المقبول حتى ${(is.bench * 1.25).toFixed(1)}) — ${is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}`));
+            issues.forEach((is) => lines.push(`- «${is.item.name}»: المدة ${is.item.dur} يوم بفريق ${is.item.crew || 1} = مفترض ${is.implied.toFixed(1)} ${is.item.unit}/يوم للفريق، والمعدل القياسي ${is.bench} (النطاق المقبول حتى ${(is.bench * 1.25).toFixed(1)}) — ${is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 أطقم — أقل مدة منطقية ${is.minDur} يوم`}`));
         }
         if (aiText) lines.push('', `خلاصة النظام:\n${aiText}`);
         return lines.join('\n');
@@ -728,7 +728,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
                 })}
                 {!rows.length ? <div className="boq-cmdop"><span>مفيش بنود بتبدأ خلال 3 أسابيع من تاريخ المتابعة — حدّث تاريخ المتابعة لو المشروع متقدم.</span></div> : null}
                 {issues.length ? <div className="boq-cmdop boq-ready-issues"><span><b className="boq-risk-tag is-mid">إنتاجيات غير واقعية ({issues.length})</b>
-                    {issues.slice(0, 6).map((is) => <small key={is.item.id} style={{ display: 'block', marginTop: 4 }}>«{is.item.name}»: المدة {is.item.dur} يوم بفريق {is.item.crew || 1} = مفترض {is.implied.toFixed(1)} {is.item.unit}/يوم للفريق، والمعدل القياسي {is.bench} {is.item.unit}/يوم (النطاق المقبول حتى {(is.bench * 1.25).toFixed(1)}) — {is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 فرق — أقل مدة منطقية ${is.minDur} يوم`}. الفرق الإضافية مش دايمًا الحل والمدة مش بتتغير لوحدها.</small>)}
+                    {issues.slice(0, 6).map((is) => <small key={is.item.id} style={{ display: 'block', marginTop: 4 }}>«{is.item.name}»: المدة {is.item.dur} يوم بفريق {is.item.crew || 1} = مفترض {is.implied.toFixed(1)} {is.item.unit}/يوم للفريق، والمعدل القياسي {is.bench} {is.item.unit}/يوم (النطاق المقبول حتى {(is.bench * 1.25).toFixed(1)}) — {is.needCrews <= 6 ? `ممكن تحتاج حوالي ${is.needCrews} فرق لو المكان يستحمل، أو راجع المدة` : `مش واقعي حتى بـ 6 أطقم — أقل مدة منطقية ${is.minDur} يوم`}. الفرق الإضافية مش دايمًا الحل والمدة مش بتتغير لوحدها.</small>)}
                 </span></div> : null}
                 {busy ? <div className="boq-cmdop"><span>بسترتّب الأولويات…</span></div> : null}
                 {aiText ? <div className="boq-cmdop boq-risk-ai"><span><b className="boq-risk-tag is-ai">خلاصة النظام</b>{aiText}</span></div> : null}

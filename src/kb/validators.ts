@@ -17,7 +17,7 @@ export const VALIDATION_RULES: ValidationRule[] = [
     { id: 'VAL-03', v: 1, name: 'كل علاقة تشير لنشاط موجود', type: 'hard', src: SRC_USER, status: 'active', severity: 'error', reason: 'علاقة لمعرف مش موجود = بيانات تالفة، لازم تتشال' },
     { id: 'VAL-04', v: 1, name: 'منع الأنشطة المفتوحة', type: 'hard', src: SRC_PMI, status: 'active', severity: 'warning', reason: 'أي نشاط بدون سابق أو بدون لاحق (ما عدا بداية ونهاية المشروع) لازم يتراجع' },
     { id: 'VAL-05', v: 1, name: 'تقليل علاقات SF', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'SF نادرة ومربكة للمهندس؛ أي SF لازم يتبرر أو تتحول لـ FS/SS' },
-    { id: 'VAL-06', v: 1, name: 'منع Lag طويل بدون تفسير', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'Lag أطول من ٣٠ يوم على علاقة واحدة معناه إن فيه نشاط ناقص في النص (انتظار اعتماد/توريد) مش تأخير' },
+    { id: 'VAL-06', v: 1, name: 'منع Lag طويل بدون تفسير', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'Lag أطول من 30 يوم على علاقة واحدة معناه إن فيه نشاط ناقص في النص (انتظار اعتماد/توريد) مش تأخير' },
     { id: 'VAL-07', v: 1, name: 'الـ Lead (Lag سالب) بمبرر', type: 'hard', src: SRC_AACE, status: 'active', severity: 'warning', reason: 'Lag سالب بدون تفسير تنفيذي موثق = خطأ في الشبكة' },
     { id: 'VAL-08', v: 1, name: 'منع العلاقات المكررة أو المتناقضة', type: 'hard', src: SRC_USER, status: 'active', severity: 'error', reason: 'نفس الزوج بنوعين مختلفين (FS وSS) أو مكرر مرتين = شبكة غلط' },
     { id: 'VAL-09', v: 1, name: 'عدم ربط مناطق مختلفة بدون شرط', type: 'hard', src: SRC_USER, status: 'active', severity: 'warning', reason: 'ربط نشاط في منطقة بنشاط في منطقة تانية لازم يكون له شرط مكاني واضح (انتقال فرقة)' },

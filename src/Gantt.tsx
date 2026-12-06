@@ -66,7 +66,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [showCode, setShowCode] = useState(true);
     const [showDeps, setShowDeps] = useState(true);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
-    // معالم البنود (نقطة التوريد الحرجة، المايلستون، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
+    // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
     const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
     const showMarks = showMarksRaw === true;
     const [showBaseRaw, setShowBaseRaw] = useLocalState('boq.gbase.v1', false);
@@ -107,7 +107,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const dayMode = zoom === 'day';
     const monthMode = zoom === 'month';
     // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
-    // هامش بداية صغير (يومين-٤ أيام) — كان بيوصل أسبوعين فراغ قبل بداية المشروع على المشاريع الطويلة
+    // هامش بداية صغير (يومين-4 أيام) — كان بيوصل أسبوعين فراغ قبل بداية المشروع على المشاريع الطويلة
     const padB = Math.max(2, Math.min(4, Math.round(total * 0.02)));
     // هامش النهاية أوسع من البداية عشان آخر بند يبان كامل ومفيش «قطع» عند حرف التشارت
     const padA = padB + Math.max(6, Math.round(total * 0.04));
@@ -656,7 +656,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 {showDeps && relTotal > 25 && !narrow ? <button type="button" className={`boq-gtool${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} onClick={() => setAllArrowsRaw(!allArrows)} title="بدل ما كل الأسهم تتزاحم، الافتراضي إنها تعرض الأسهم المؤثرة على المدة بس. اضغط البند علشان تشوف أسهمه.">كل الأسهم</button> : null}
 
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
-                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المايلستون (Milestone)، وخط السماحية الحرة (Free Float)">معالم الجدول</button>
+                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المعلم (Milestone)، وخط السماحية الحرة (الفلوت الحر) (Free Float)">معالم الجدول</button>
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
                 <button type="button" className={`boq-gtool${arrowsOpen ? ' is-on' : ''}`} aria-expanded={arrowsOpen} onClick={() => setArrowsOpen(!arrowsOpen)}>شكل الأسهم {arrowsOpen ? '▴' : '▾'}</button>
@@ -765,7 +765,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                         if (next !== row.item.dur) onDuration(row.item.id, next); else event.currentTarget.value = `${row.item.dur}`;
                                     }}
                                 />
-                                {onMilestone ? <button type="button" className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المايلستون' : 'تحويل البند لمايلستون'} title={row.item.milestone ? 'إلغاء المايلستون (يرجع شريط عادي)' : 'تحويل البند لمايلستون ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
+                                {onMilestone ? <button type="button" className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
                                 <button type="button" className="boq-ghide" aria-label="إخفاء البند من الرسم" title="إخفاء البند من الرسم" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
                             </div>
                             <div
@@ -775,7 +775,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
                                 {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
-                                {showMarks && row.item.milestone ? <span className="boq-mile is-user" style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · مايلستون — ${dstr(row.item.es)}`} /> : null}
+                                {showMarks && row.item.milestone ? <span className="boq-mile is-user" style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · معلم — ${dstr(row.item.es)}`} /> : null}
                                 {showMarks && !row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
                                 {showMarks && !row.item.milestone && row.item.ff > 0 && <span
                                     className="boq-float"
@@ -875,9 +875,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <div className="boq-legend">
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
-            <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة</span>
+            <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة (الفلوت الحر)</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
-            <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />مايلستون</span>
+            <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />معلم</span>
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — دوس على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
@@ -889,7 +889,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (دوس «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
                 {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
             </p>) : null}
-        <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'وضع الربط: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
+        <p className={`boq-hint${blockMsg ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
         </>}
     </div>;
 }

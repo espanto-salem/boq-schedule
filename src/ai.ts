@@ -201,7 +201,7 @@ export interface AiRun { items: Item[]; relations: number; model: string; okItem
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // البنود المتكررة بنفس الاسم والوحدة (طوابق/مناطق) بتتبعت مرة واحدة، والنتيجة بتتنسخ على التكرارات.
-const keyOfFn = (item: Item) => `${item.name.replace(/\s+(الدور|دور|طابق|الطابق|منطقة|المنطقة|مبنى|المبنى|بلوك|عمارة|zone|floor|block)\s*\S*$/i, '').replace(/[\s\-–(]*[\d٠-٩]+\)?$/, '').replace(/\s+/g, ' ').trim()}|${item.unit}`;
+const keyOfFn = (item: Item) => `${item.name.replace(/\s+(الدور|دور|طابق|الطابق|منطقة|المنطقة|مبنى|المبنى|بلوك|عمارة|zone|floor|block)\s*\S*$/i, '').replace(/[\s\-–(]*[\d0-9]+\)?$/, '').replace(/\s+/g, ' ').trim()}|${item.unit}`;
 export async function aiEstimateAll(items: Item[], onProgress: (done: number, total: number, waitSeconds: number) => void, cancel?: () => boolean): Promise<AiRun> {
     if (!ensureAiConsent()) throw new Error('no-consent');
     const keyOf = keyOfFn;

@@ -74,7 +74,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('open-finish', openFinish, 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
         issue('long-lag', longLags, 'علاقات بتأخير أكتر من 5 أيام عمل: التأخير الطويل بيخفي منطق حقيقي المفروض يبقى بند'),
-        issue('high-float', highFloat, `بنود بعوم عالي (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
+        issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
@@ -97,7 +97,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
             case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');
             case 'long-lag': return one(n, 'علاقة واحدة بتأخير أكتر من 5 أيام عمل', '# علاقات بتأخير أكتر من 5 أيام عمل', 'علاقتين بتأخير أكتر من 5 أيام عمل', '# علاقة بتأخير أكتر من 5 أيام عمل');
-            case 'high-float': return one(n, `بند واحد بعوم أكتر من ${highFloatLimit} يوم`, `# بنود بعوم أكتر من ${highFloatLimit} يوم`, `بندين بعوم أكتر من ${highFloatLimit} يوم`, `# بند بعوم أكتر من ${highFloatLimit} يوم`);
+            case 'high-float': return one(n, `بند واحد بسماحية أكتر من ${highFloatLimit} يوم`, `# بنود بسماحية أكتر من ${highFloatLimit} يوم`, `بندين بسماحية أكتر من ${highFloatLimit} يوم`, `# بند بسماحية أكتر من ${highFloatLimit} يوم`);
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
         }

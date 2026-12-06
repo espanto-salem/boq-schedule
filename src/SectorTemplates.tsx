@@ -48,7 +48,7 @@ export function SectorTemplates(props: { onApply?: (t: TemplateLike) => void }) 
             .catch(() => setErr('مش قادر أحمّل القوالب دلوقتي.'));
     };
     return <details className="boq-details" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) load(); }}>
-        <summary>قوالب القطاعات (11) — تصفح مرجعي</summary>
+        <summary>قوالب القطاعات (11)</summary>
         <p className="boq-muted" style={{ fontSize: 13 }}>القالب نقطة بداية تتعدل عليها، مش بيلمس أي جدول موجود، ومش بيتطبق على مشروع مستورد من XER أو MS Project. كل قالب جاي من مشاريع منفذة بعددها، ودرجة الثقة بتقولك تعتمد عليه قد إيه.</p>
         {err && <p className="boq-warn">{err}</p>}
         {!pack && !err && <p className="boq-muted">بيحمّل القوالب…</p>}

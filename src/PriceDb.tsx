@@ -69,7 +69,7 @@ export function mergeIntoDb(db: DbEntry[], items: { name: string; unit: string; 
     return { list, added, updated };
 }
 
-/** ٣ مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / النظام (تقدير). */
+/** 3 مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / النظام (تقدير). */
 export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: number, src: 'file' | 'db' | 'ai') => void }) {
     const [ai, setAi] = useState<number | null | 'busy' | 'fail'>(null);
     const db = allDb(loadDb());
@@ -128,7 +128,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
     const exportCsv = () => {
         const esc = (x: string) => `"${String(x).replace(/"/g, '""')}"`;
         const csv = '\uFEFF' + ['البند,الوحدة,السعر,التاريخ'].concat(db.map((e) => [esc(e.name), esc(e.unit), e.rate, e.date].join(','))).join('\n');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'price-database.csv'; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'قاعدة-أسعار.csv'; a.click();
     };
     return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({db.length} بند)</summary>
         <p className="boq-muted">القاعدة دي مشتركة لكل مشاريعك على الجهاز ده، ومحفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). صدّر نسخة CSV لو عايز تحتفظ بيها.</p>

@@ -50,7 +50,7 @@ function crewMoves(project: Project, moves: [number, number][], critList: Item[]
     return { project: { ...project, items }, changed };
 }
 
-// فواصل النظام: أيام فاصلة على روابط FS بين فئات مختلفة، بحد أقصى 5 أيام للرابط
+// فواصل النظام: أيام فاصلة على روابط FS بين فئات مختلفة، بحد أقصى 5 أيام للعلاقة
 function lagMoves(project: Project, moves: [number, number][], critList: Item[]): { project: Project; changed: Set<string> } {
     const byIdAll = new Map(project.items.map((x) => [x.id, x] as [string, Item]));
     const lagById = new Map(moves.map(([idx, days]) => [critList[idx - 1] ? critList[idx - 1].id : '', Math.min(3, Math.max(1, days))] as [string, number]));
@@ -207,11 +207,11 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {d} يوم</b>);
-    const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>من غير تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
+    const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
     const liveSch = compute(project);
 
     return <div className="boq-prop">
-        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
+        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات من نموذج ذكاء اصطناعي على بنودك، دوس «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
 
@@ -235,7 +235,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
                     <b>{o.title}{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
                     <span className="boq-propnum">{o.days} يوم عمل</span><span>{fmtDelta(o.delta)}</span>
                     <span>النهاية: {fmtDate(o.end)}</span>
-                    <span>تكلفة الأطقم الزيادة: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
+                    <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>
                     <span><span>الأثر الصافي: {fmtCost(o.costDelta)}</span></span>
                     <span>اتعدّل: {o.changed} بند</span>

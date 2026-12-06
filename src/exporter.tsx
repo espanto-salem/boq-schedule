@@ -17,7 +17,7 @@ export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
     { id: 'gantt', label: 'مخطط جانت', hint: 'الرسم الزمني للبنود' },
     { id: 'critical', label: 'المسار الحرج', hint: 'البنود اللي بتحدد نهاية المشروع' },
     { id: 'resources', label: 'العمالة والمعدات', hint: 'التوزيع اليومي والذروة' },
-    { id: 'scurve', label: 'منحنى S', hint: 'التقدم المخطط تراكمياً' },
+    { id: 'scurve', label: 'منحنى S', hint: 'التقدم المخطط تراكميًا' },
     { id: 'prices', label: 'الأسعار وتكلفة البنود', hint: 'سعر الوحدة والإجمالي ومصدر السعر' },
     { id: 'cashflow', label: 'التدفق النقدي الشهري', hint: 'الصرف الشهري والتراكمي' },
     { id: 'progress', label: 'المتابعة: الفعلي مقابل المخطط', hint: 'نسب الإنجاز والبنود المتأخرة' },
@@ -159,7 +159,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             ['ذروة العمالة (عامل)', an.peakWorkers],
             ['إجمالي عامل/يوم', Math.round(an.manDays)],
             ['إجمالي التكلفة (ج.م)', Math.round(an.totalCost)],
-            [`المخطط لحد ${an.statusDate} (%)`, +an.plannedNow.toFixed(1)],
+            [`المخطط حتى ${an.statusDate} (%)`, +an.plannedNow.toFixed(1)],
             ['الفعلي (%)', +an.actualNow.toFixed(1)],
             ['مؤشر الأداء SPI', an.plannedNow > 0 ? +an.spi.toFixed(2) : '—'],
             ['الإجازات الأسبوعية', project.weekend.map((d) => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d]).join(' و ')],
@@ -173,7 +173,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     if (has('table')) {
         progress('بيجهّز الجدول التفصيلي…');
         const ws = wb.addWorksheet('الجدول الزمني', { views: view({ state: 'frozen', ySplit: 1, xSplit: 0 }) });
-        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'الوحدة', width: 9 }, { header: 'الكمية', width: 11 }, { header: 'المدة (يوم) Dur', width: 10 }, { header: 'البداية Start', width: 12 }, { header: 'النهاية Finish', width: 12 }, { header: 'أبكر بداية ES', width: 7 }, { header: 'أبكر نهاية EF', width: 7 }, { header: 'أخر بداية LS', width: 7 }, { header: 'أخر نهاية LF', width: 7 }, { header: 'السماحية الكلية TF', width: 7 }, { header: 'السماحية الحرة FF', width: 7 }, { header: 'حرج Critical', width: 7 }, { header: 'السوابق Pred', width: 26 }];
+        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'الوحدة', width: 9 }, { header: 'الكمية', width: 11 }, { header: 'المدة (يوم)', width: 10 }, { header: 'البداية', width: 12 }, { header: 'النهاية', width: 12 }, { header: 'أبكر بداية ES', width: 7 }, { header: 'أبكر نهاية EF', width: 7 }, { header: 'أخر بداية LS', width: 7 }, { header: 'أخر نهاية LF', width: 7 }, { header: 'السماحية الكلية TF', width: 7 }, { header: 'السماحية الحرة (الفلوت الحر) FF', width: 7 }, { header: 'حرج Critical', width: 7 }, { header: 'السوابق', width: 26 }];
         const codeOf = new Map(schedule.items.map((item) => [item.id, item.code || item.name] as [string, string]));
         items.forEach((item) => ws.addRow([item.code, item.name, item.unit, item.qty, item.dur, startOf(item, c), endOf(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff, item.critical ? 'نعم' : 'لا', (item.preds || []).map((p) => `${codeOf.get(p.id) || ''} ${p.type}${p.lag ? `+${p.lag}` : ''}`).join('، ')]));
         head(ws, 1);
@@ -224,7 +224,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
     if (has('critical')) {
         progress('بيجهّز المسار الحرج…');
         const ws = wb.addWorksheet('المسار الحرج', { views: view({ state: 'frozen', ySplit: 1 }) });
-        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'المدة (يوم) Dur', width: 11 }, { header: 'البداية Start', width: 12 }, { header: 'النهاية Finish', width: 12 }];
+        ws.columns = [{ header: 'الرمز', width: 9 }, { header: 'البند', width: 46 }, { header: 'المدة (يوم)', width: 11 }, { header: 'البداية', width: 12 }, { header: 'النهاية', width: 12 }];
         items.filter((item) => item.critical).forEach((item) => ws.addRow([item.code, item.name, item.dur, startOf(item, c), endOf(item, c)]));
         head(ws, 1);
         body(ws, 2, ws.rowCount, { zebra: true });
@@ -362,19 +362,19 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label="البنود الحرجة" value={schedule.criticalIds.length} tone="red" />
                     <Stat label="ذروة العمالة" value={`${an.peakWorkers} عامل`} />
                     <Stat label="إجمالي التكلفة" value={an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'} />
-                    <Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
+                    <Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
                     <Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} />
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
-                <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
+                <Tbl cols={['الرمز', 'البند', 'المدة (يوم)', 'البداية', 'النهاية']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
             </>,
         });
     }
     if (has('table')) {
         chunk(items, ROWS).forEach((part, i, all) => pages.push({
             title: `الجدول الزمني التفصيلي (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة Dur', 'البداية Start', 'النهاية Finish', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF', 'السماحية الكلية TF', 'السماحية الحرة FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOfP(item, c), endOfP(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
+            body: <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'المدة (يوم)', 'البداية', 'النهاية', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF', 'السماحية الكلية TF', 'السماحية الحرة (الفلوت الحر) FF']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.dur, startOfP(item, c), endOfP(item, c), item.es, item.ef, item.ls, item.lf, item.tf, item.ff])} cls={(k) => (part[k].critical ? 'is-crit' : '')} />,
         }));
     }
     if (has('gantt')) {
@@ -388,7 +388,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         const crit = items.filter((item) => item.critical);
         chunk(crit, ROWS).forEach((part, i, all) => pages.push({
             title: `المسار الحرج (${i + 1}/${all.length})`,
-            body: <Tbl cols={['الرمز', 'البند', 'المدة Dur', 'البداية Start', 'النهاية Finish']} rows={part.map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} cls={() => 'is-crit'} />,
+            body: <Tbl cols={['الرمز', 'البند', 'المدة (يوم)', 'البداية', 'النهاية']} rows={part.map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} cls={() => 'is-crit'} />,
         }));
     }
     if (has('resources')) {
@@ -408,7 +408,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                 {schedule.cycle ? <>
                     <div className="boq-pcap">منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات من «مراجعة العلاقات» والمنحنى هيرجع.</div>
                 </> : <>
-                    <div className="boq-pgrid is-4"><Stat label={`المخطط لحد ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
+                    <div className="boq-pgrid is-4"><Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
                     <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
                     <div className="boq-pcap">الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.</div>
                 </>}

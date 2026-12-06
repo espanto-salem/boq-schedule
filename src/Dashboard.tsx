@@ -20,8 +20,8 @@ const NO_SEC = 'من غير قسم';
 
 const short = (value: number): string => {
     if (!Number.isFinite(value)) return '0';
-    if (Math.abs(value) >= 1e6) return `${+(value / 1e6).toFixed(1)}M`;
-    if (Math.abs(value) >= 1e3) return `${+(value / 1e3).toFixed(1)}K`;
+    if (Math.abs(value) >= 1e6) return `${+(value / 1e6).toFixed(1)} مليون`;
+    if (Math.abs(value) >= 1e3) return `${+(value / 1e3).toFixed(1)} ألف`;
     return `${+value.toFixed(1)}`;
 };
 
@@ -298,7 +298,7 @@ body { margin: 0; padding: 0; }
             {inc.crit ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>المسار الحرج</b><span>{cyc ? 'متوقف' : 'حسب أقسام المقايسة'}</span></div>
                 {cyc ? <p className="boq-dash-empty">مفيش مسار حرج محسوب: في الجدول حلقة مقفولة في العلاقات، فطول المسار ده رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والمسار هيرجع لوحده.</p>
-                    : critTotal === 0 ? <p className="boq-dash-empty">مفيش أنشطة حرجة في الفلتر الحالي.</p>
+                    : critTotal === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة في الفلتر الحالي.</p>
                     : <div className="boq-dash-donut-wrap">
                         <svg viewBox="0 0 120 120" className="boq-dash-donut" role="img" aria-label="المسار الحرج">
                             {(() => {

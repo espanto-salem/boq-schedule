@@ -54,7 +54,7 @@ export interface Item {
     extraCost?: number;
     pay?: 'advance' | 'delivery';
     inclRebar?: boolean;
-    /** المهندس حدد البند كمعلم (مايلستون) — بيترسم معيّن أخضر على الجانت بدل الشريط */
+    /** المهندس حدد البند كمعلم (معلم) — بيترسم معيّن أخضر على الجانت بدل الشريط */
     milestone?: boolean;
 }
 export interface WhatIf { id: string; days: number }
@@ -110,12 +110,12 @@ export const TERM_TIP: Record<string, string> = {
     ES: 'Early Start: أبكر بداية', EF: 'Early Finish: أبكر نهاية', LS: 'Late Start: أخر بداية', LF: 'Late Finish: أخر نهاية',
     CP: 'Critical Path: المسار الحرج — البنود اللي أي تأخير فيها بيأخر نهاية المشروع',
     Normal: 'Normal: بند عادي — عنده سماحية، تأخيره في حدودها مش بيأثر على نهاية المشروع',
-    Milestone: 'Milestone: مايلستون — نقطة محورية في الجدول',
+    Milestone: 'Milestone: معلم — نقطة محورية في الجدول',
     CPM: 'CPM: طريقة المسار الحرج — حساب تواريخ البنود من العلاقات والمدد',
     SPI: 'SPI: كفاءة الجدول — الفعلي ÷ المخطط، وأقل من 1 معناها متأخر عن الخطة',
     CPI: 'CPI: كفاءة التكلفة — قيمة الشغل ÷ التكلفة الفعلية، وأقل من 1 معناها بتصرف أكتر من الشغل',
     EVM: 'EVM: إدارة القيمة المكتسبة — بتقارن قيمة الشغل اللي اتعمل بالتكلفة الفعلية',
-    TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',
+    TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة (الفلوت الحر)', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',
 };
 export const LINK_LABEL: Record<LinkType, string> = {
     FS: 'نهاية ← بداية (FS)',
@@ -185,7 +185,7 @@ export const NORMS: Norm[] = [
     { id: 'g8', trade: 'plumbing', name: 'صناديق وطفايات مكافحة الحريق', unit: 'عدد', prod: 8, crew: 2 },
     { id: 'g9', trade: 'electrical', name: 'كشافات إنارة المحطة ليد', unit: 'عدد', prod: 10, crew: 2 },
     { id: 'g10', trade: 'civil', name: 'تكسير وإزالة أرضيات خرسانية', unit: 'م2', prod: 60, crew: 3 },
-    { id: 'g11', trade: 'civil', name: 'ترابيع خرسانية انترلوك', unit: 'م2', prod: 60, crew: 3 },
+    { id: 'g11', trade: 'civil', name: 'ترابيع خرسانية إنترلوك', unit: 'م2', prod: 60, crew: 3 },
 ];
 
 // Stage numbers follow the usual site sequence: 1 excavation … 14 handover.
@@ -628,6 +628,8 @@ export function durText(project: Project, schedule: { total: number; calTotal?: 
     const w = Math.round(schedule.total);
     if (!(w > 0)) return '0 يوم عمل';
     const cal = Math.round(schedule.calTotal || calendarDays(project.start, w, project.weekend || []));
+    // تقويم من غير راحة أسبوعية (7 أيام، زي مشاريع مستوردة بتقويمها): أيام العمل = أيام التقويم فعلًا، والجملة لازم تقول السبب
+    if (!(project.weekend || []).length) return `${w} يوم عمل · تقويم 7 أيام (مفيش راحة أسبوعية)`;
     return cal > 0 ? `${w} يوم عمل · ${cal} يوم تقويمي` : `${w} يوم عمل`;
 }
 
@@ -894,8 +896,8 @@ function csvCell(value: string): string {
 
 export function csvFor(schedule: Schedule, project: Project): string {
     const rows: string[] = [[
-        'الرمز', 'البند', 'النشاط', 'الوحدة', 'الكمية', 'المدة Dur', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF',
-        'السماحية الكلية', 'السماحية الحرة', 'حرج Critical', 'البداية Start', 'النهاية Finish', 'السوابق Pred',
+        'الرمز', 'البند', 'النشاط', 'الوحدة', 'الكمية', 'المدة (يوم)', 'أبكر بداية ES', 'أبكر نهاية EF', 'أخر بداية LS', 'أخر نهاية LF',
+        'السماحية الكلية', 'السماحية الحرة (الفلوت الحر)', 'حرج Critical', 'البداية', 'النهاية', 'السوابق',
     ].join(',')];
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     schedule.items.forEach((item) => {

@@ -99,7 +99,7 @@ export function AdminPanel({ user }: { user: User }) {
                 {err ? <p className="boq-note">{err}</p> : null}
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
                 {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
-                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>الإيميل</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                {list.length ? <div className="boq-table-wrap"><table className="boq-table"><thead><tr><th>البريد الإلكتروني</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
                     <tbody>{list.map(([uid, r]) => <tr key={uid}><td dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td>{r.names || '-'}</td><td>{prem[uid] ? <b className="boq-cmdok">مدى الحياة</b> : 'مجاني'}</td><td>{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
@@ -115,7 +115,7 @@ export function AdminPanel({ user }: { user: User }) {
                 </div>
                 <Caption>«فعّل بريميوم» بيفتح كل ميزات «سلاحك السري» للحساب ده مدى الحياة من غير حدود — التفعيل اليدوي ده هو بوابة الاشتراك الحالية لحد ما يتربط الدفع.</Caption>
                 <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
-                <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. الباسوردات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
+                <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمة السرات مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>
         </section>
     </>;
