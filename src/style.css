@@ -63,7 +63,7 @@ body { background: var(--ds-page); }
     z-index: 3;
 }
 .boq-glabel.is-item { cursor: pointer; }
-.boq-gnum { min-width: 20px; text-align: center; color: var(--ds-ink-4, #9a9497); font-size: 10px; flex: none; }
+.boq-gnum { min-width: 22px; text-align: center; color: var(--ds-ink-4, #9a9497); font-size: 12px; flex: none; }
 .boq-gnum.is-wbs { min-width: 30px; text-align: start; font-weight: 600; color: var(--ds-ink-3); }
 .boq-gchip { width: 10px; height: 10px; border-radius: 3px; flex: none; margin-inline-end: 2px; }
 .boq-gms { flex: none; min-width: 22px; height: 100%; border: 0; background: transparent; color: var(--ds-ink-4, #9a9497); font-size: 11px; cursor: pointer; }
@@ -72,7 +72,7 @@ body { background: var(--ds-page); }
 .boq-mile.is-user { background: #2e9e5b; transform: translateY(-50%) rotate(45deg); margin-left: -5px; box-shadow: 0 1px 4px rgba(46, 158, 91, 0.5); }
 .boq-key.is-ms { width: 9px; height: 9px; transform: rotate(45deg); background: #1d7a4d; border-radius: 1px; }
 .boq-today-tag { position: absolute; top: 2px; right: 3px; background: var(--ds-red); color: #fff; font-size: 13px; font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 4px; pointer-events: none; }
-.boq-glabel.is-head { align-items: center; font-size: 10px; font-weight: 700; color: var(--ds-ink-3); }
+.boq-glabel.is-head { align-items: center; font-size: 12px; font-weight: 700; color: var(--ds-ink-3); }
 /* جدول الجانت كجدول حقيقي: صف العناوين مفصول بخط من فوق ومن تحت، وخطوط بين الأعمدة والصفوف */
 .boq-gantt .boq-glabel { gap: 0; border-bottom: 1px solid var(--ds-hairline); }
 .boq-glabel > span, .boq-glabel > button, .boq-glabel > input { align-self: stretch; border-inline-end: 1px solid rgba(127, 127, 127, 0.45); }
@@ -82,12 +82,12 @@ body { background: var(--ds-page); }
 .boq-glabel > *:last-child { border-inline-end: 0; }
 .boq-gcode { min-width: 26px; justify-content: center; }
 .boq-gantt .boq-ghead .boq-glabel { border-top: 1.5px solid var(--ds-ink-4, #9a9497); border-bottom: 1.5px solid var(--ds-ink-4, #9a9497); height: 24px; }
-.boq-gdur-h { flex: none; width: 42px; text-align: center; font-size: 10px; }
+.boq-gdur-h { flex: none; width: 44px; text-align: center; font-size: 12px; }
 .boq-gdur { flex: none; width: 42px; min-height: 24px; padding: 1px 2px; border: 1px solid var(--ds-hairline); border-radius: 6px; font: inherit; font-size: 11px; text-align: center; background: rgba(127, 127, 127, 0.08); color: inherit; }
 .boq-gdur:focus { outline: none; border-color: var(--ds-blue); box-shadow: 0 0 0 2px rgba(92, 118, 173, 0.25); background: rgba(127, 127, 127, 0.14); }
 .boq-export-msg.is-warn { background: #f7f3e6; color: #7a5b12; }
 .boq-export-msg.is-warn .boq-modal-acts { margin-top: 8px; }
-.boq-glabel.is-group { font-size: 11.5px; font-weight: 600; color: var(--ds-ink); background: var(--ds-raised); }
+.boq-glabel.is-group { font-size: 12px; font-weight: 600; color: var(--ds-ink); background: var(--ds-raised); }
 .boq-glabel.is-open .boq-gname { color: var(--ds-ink); font-weight: 600; }
 .boq-gcode { font-size: 9.5px; color: var(--ds-ink-3); flex: 0 0 auto; }
 .boq-gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -309,10 +309,10 @@ body { background: var(--ds-page); }
 
 @media (max-width: 600px) {
     .boq-gantt { --boq-name: 172px; --boq-row: 34px; padding: 8px 6px 6px; }
-    .boq-glabel { font-size: 11px; padding-inline-end: 4px; }
+    .boq-glabel { font-size: 12px; padding-inline-end: 4px; }
     .boq-gantt .boq-gnum.is-wbs { min-width: 20px; font-size: 9.5px; }
     .boq-gantt .boq-gdur-h { width: 30px; font-size: 9px; }
-    .boq-gantt .boq-gname { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip; word-break: normal; overflow-wrap: break-word; line-height: 1.2; font-size: 11px; }
+    .boq-gantt .boq-gname { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip; word-break: normal; overflow-wrap: break-word; line-height: 1.2; font-size: 12px; }
     .boq-gantt .boq-glabel.is-item .boq-gname { font-size: 11px; }
     .boq-glabel.is-group { font-size: 10.5px; }
     .boq-tick { font-size: 13px; }
