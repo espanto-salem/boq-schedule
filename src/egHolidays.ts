@@ -9,6 +9,8 @@ const LAST_YEAR = 2060;
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const range = (iso: string, n: number) => Array.from({ length: n }, (_, i) => addDays(iso, i));
+// من يوم ليوم شامل الطرفين
+const spanTo = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; };
 const iso = (y: number, m: number, d: number) => `${y}-${`${m}`.padStart(2, '0')}-${`${d}`.padStart(2, '0')}`;
 
 // ---------- تحويل هجري ← ميلادي (الخوارزمية الحسابية المعروفة، دقة ±يوم) ----------
@@ -92,7 +94,9 @@ export const EG_HOLIDAYS: EgHoliday[] = YEARS.flatMap((y): EgHoliday[] => {
     const adhaList = kn ? [kn.adha] : mv.adha;
     const hijriList = kn ? [kn.hijri] : mv.hijri;
     const mawlidList = kn ? [kn.mawlid] : mv.mawlid;
-    ramadanList.forEach((d, i) => list.push({ id: `ramadan-${y}${i ? `-${i}` : ''}`, name: `شهر رمضان ${y} (ساعات عمل أقل، مش إجازة رسمية)`, dates: range(d, 30), approx: true, optional: true, note: APPROX_NOTE }));
+    // رمضان بينتهي قبل العيد بيوم على الأقل: 29 يوم، أو لآخر يوم قبل عيد الفطر لو التاريخ معلن
+    const ramadanDays = (start: string) => (kn && kn.fitr > start ? spanTo(start, addDays(kn.fitr, -1)) : range(start, 29));
+    ramadanList.forEach((d, i) => list.push({ id: `ramadan-${y}${i ? `-${i}` : ''}`, name: `شهر رمضان ${y} (ساعات عمل أقل، مش إجازة رسمية)`, dates: ramadanDays(d), approx: true, optional: true, note: APPROX_NOTE }));
     fitrList.forEach((d, i) => list.push({ id: `fitr-${y}${i ? `-${i}` : ''}`, name: `عيد الفطر ${y} (3 أيام)`, dates: range(d, 3), approx: true, note: APPROX_NOTE }));
     adhaList.forEach((d, i) => list.push({ id: `adha-${y}${i ? `-${i}` : ''}`, name: `عيد الأضحى ${y} (وقفة عرفات و3 أيام)`, dates: range(d, 4), approx: true, note: APPROX_NOTE }));
     hijriList.forEach((d, i) => list.push({ id: `hijri-${y}${i ? `-${i}` : ''}`, name: `رأس السنة الهجرية ${y}`, dates: [d], approx: true, note: APPROX_NOTE }));

@@ -626,7 +626,8 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     .boq-tabbar button > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .boq-tabbar button i { font-style: normal; font-size: 19px; line-height: 1; }
     .boq-tabbar button.is-on { color: var(--ds-ink); font-weight: 600; background: var(--ds-raised); }
-    .boq-tabbar button.is-on i { color: #e36d42; }
+    .boq-tabbar button.is-on i { color: var(--ds-accent); }
+    .boq-tabbar button.is-on.is-primary i, .boq-tabbar button.is-on[aria-expanded="true"] i { color: var(--ds-ink); }
 }
 .boq-lib-add{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 2fr auto;gap:8px;margin:10px 0;align-items:center}
 input.boq-mini,select.boq-mini{width:84px}
