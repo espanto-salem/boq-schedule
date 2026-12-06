@@ -7,7 +7,7 @@ import { KB_TOTALS } from './linkkb';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
-const SRC_LABEL: Record<string, string> = { rules: 'قواعد هندسية', kb: 'قاعدة التسلسل', ai: 'تلقائي', user: 'المهندس' };
+const SRC_LABEL: Record<string, string> = { file: 'من الملف', kb: 'قاعدة التسلسل', rules: 'قواعد المرحلة', ai: 'مدقق النظام', user: 'المهندس' };
 const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
 const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
 
@@ -48,7 +48,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         project.items.forEach((item) => (item.preds || []).forEach((pred) => out.push({ item, pred, predItem: byId.get(pred.id) })));
         return out;
     }, [project.items, byId]);
-    const statusOf = (r: RelRow) => r.pred.status ?? (r.pred.src === 'user' ? 'accepted' : 'proposed');
+    // الرابط الجاي من الملف أو من المهندس مالوش status — ده رابط حقيقي معتمد، مش مقترح
+    const statusOf = (r: RelRow) => r.pred.status ?? 'accepted';
     // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
     const isProposal = (st: string) => st === 'proposed' || st === 'suggested';
     const proposed = rows.filter((r) => isProposal(statusOf(r)));
@@ -115,6 +116,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         }));
         const entries: FeedbackEntry[] = acceptedTargets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
         aiList.forEach((m) => {
+            const actNow = items.map((it) => ({ ...it, preds: (it.preds || []).filter((p) => p.status !== 'suggested') }));
+            if (wouldCycle(actNow, m.from, m.to)) { skipped += 1; return; }
             items = items.map((it) => it.id !== m.to ? it : {
                 ...it,
                 preds: it.preds.some((p) => p.id === m.from)
@@ -198,7 +201,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 <span className="boq-muted"> — {row.pred.type}{row.pred.lag ? `+${row.pred.lag}` : ''}</span>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
-                                <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'rules']}</span>
+                                <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'file']}</span>
                                 {row.pred.conf && <span className="boq-deptag">{CONF_LABEL[row.pred.conf]}</span>}
                                 {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
                                 <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>

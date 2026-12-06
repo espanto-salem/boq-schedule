@@ -58,6 +58,9 @@ export function kbProposals(project: Project, catFn?: (n: string) => string | nu
                 const other = seq[j];
                 if (!pairs.has(`${other.c}>${cur.c}`)) continue;
                 if (sameSec && (other.it.sec || '') !== (cur.it.sec || '')) continue;
+                // ما نقترحش علاقة موجودة أصلاً، ولا نعكس اتجاه رابط موجود (ده اللي كان بيعكس روابط الملف)
+                if ((cur.it.preds || []).some((p) => p.id === other.it.id)) continue;
+                if ((other.it.preds || []).some((p) => p.id === cur.it.id)) continue;
                 best = other.it;
             }
             return best;

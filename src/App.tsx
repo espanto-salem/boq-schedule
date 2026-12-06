@@ -6,7 +6,7 @@ import { humanCode } from './human';
 import Dashboard from './Dashboard';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
-import { breakCycles, enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
+import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
 import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays, packIsOn } from './egHolidays';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // M-1: شاشة «سلاحك السري» هي الأثقل ومش أول شاشة — بتتحمّل عند الطلب
@@ -966,7 +966,9 @@ export function App() {
         userEditedRef.current = libRef.current.current;
         if (!keepScen) setScen(null);
         setAiPend(null);
-        let next = breakCycles(rawNext);
+        // ممنوع نلمس روابط الملف هنا: breakCycles كان بيمسح روابط أصلية من الملف من غير ما حد يطلب.
+        // منع الحلقات بقى عند توليد المقترح وعند الاعتماد، والجدول بيعرض تحذير لو فيه حلقة.
+        let next = rawNext;
         const prevProject = libRef.current.list.find((entry) => entry.id === libRef.current.current)?.project;
         if (prevProject) {
             const entry = logEntry(prevProject, next);
@@ -3530,7 +3532,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); const seen = new Set<string>(); let added = 0; const items = sug.items.map((it) => { const dedup = new Set<string>(); const preds = (it.preds || []).filter((p) => { const k = `${p.id}|${p.type}`; if (dedup.has(k)) { if (p.status === 'suggested') added -= 1; return false; } dedup.add(k); if (p.status === 'suggested') added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط من قاعدة التسلسل كمقترح، وعلاقاتك الموجودة زي ما هي. وهي مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); const seen = new Set<string>(); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => `${p.id}|${p.type}`)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = `${p.id}|${p.type}`; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط من قاعدة التسلسل كمقترح، وعلاقاتك الموجودة زي ما هي. وهي مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
