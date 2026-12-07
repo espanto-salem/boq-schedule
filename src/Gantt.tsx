@@ -909,7 +909,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname">{shortName(row.item.name, '', false)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
+                                <span className="boq-gname">{shortName(row.item.name, '', false, 40)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

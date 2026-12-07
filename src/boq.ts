@@ -88,7 +88,7 @@ export function shortUnit(unit: string): string {
     if (/عدد|قطعة/.test(u)) return 'عدد';
     return u.slice(0, 4);
 }
-export function shortName(name: string, unit: string, withUnit = true): string {
+export function shortName(name: string, unit: string, withUnit = true, maxWords = 7): string {
     // نشيل ذيل الوحدة («- بالمتر المكعب») وأفعال التوريد الافتتاحية، ونكثف الحشو الشائع، ونقفل بوحدة مختصرة
     let t = `${name || ''}`.replace(/\s+/g, ' ').trim();
     const tailParts = t.split(/\s[-–—]\s/);
@@ -102,7 +102,7 @@ export function shortName(name: string, unit: string, withUnit = true): string {
     t = t.replace(/في أي نوع من أنواع\s+(ال)?/g, 'بأي نوع ');
     t = t.replace(/\s{2,}/g, ' ').trim();
     const words = t.split(' ').filter(Boolean);
-    if (words.length > 7) t = `${words.slice(0, 6).join(' ')}…`;
+    if (words.length > maxWords) t = `${words.slice(0, Math.max(1, maxWords - 1)).join(' ')}…`;
     const su = withUnit ? shortUnit(unit) : '';
     if (su && !t.includes(su)) t = `${t} ${su}`;
     return t || `${name}`;

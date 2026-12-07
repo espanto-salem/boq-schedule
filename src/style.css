@@ -2537,7 +2537,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
 @media (min-width: 1200px) { html body .boq-gantt { --boq-name: 668px; } }
 
 /* 5) شريحة النسخة + زرار التحديث — ثابتة في كل التابات */
-.boq-verbar { position: fixed; z-index: 41; inset-inline-start: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 8px); display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--ds-hairline, #e3e8f2); border-radius: 999px; background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, .14); font-size: 11px; line-height: 1.6; }
+.boq-verbar { position: fixed; z-index: 41; inset-inline-end: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 8px); display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--ds-hairline, #e3e8f2); border-radius: 999px; background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, .14); font-size: 11px; line-height: 1.6; }
 html[data-boq-theme="dark"] .boq-verbar { background: #181a20; border-color: #33363f; }
 .boq-ver { font-size: 11px; color: var(--ds-ink-4, #9a9497); letter-spacing: .6px; font-variant-numeric: tabular-nums; }
 .boq-verupd { font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--ds-ink-3, #7b8397); cursor: pointer; padding: 2px 4px; border-radius: 6px; text-decoration: underline; }
@@ -2560,3 +2560,12 @@ body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 
 @media (max-width: 900px) {
   html body .boq-gantt .boq-ghead .boq-gact-h { width: 48px; font-size: 0; }
 }
+/* اسم أوسع على التابلت (768): سطرين واضحين، والجدول هو اللي يعمل تمرير أفقي لو احتاج */
+@media (max-width: 900px) {
+  html body .boq-gantt { --boq-name: 270px; }
+}
+/* عرض عمود الاسم النهائي: يكفي أطول اسم في المشروع العربي (324px) على الديسكتوب، وسطرين واضحين على 768 */
+@media (min-width: 861px) { html body .boq-gantt { --boq-name: 731px; } }
+@media (max-width: 900px) { html body .boq-gantt { --boq-name: 600px; } }
+/* على الموبايل/التابلت: الشريحة تطلع فوق شريط التنقل السفلي عشان ما تغطيش «المزيد» */
+@media (max-width: 900px) { .boq-verbar { inset-inline-end: auto; inset-inline-start: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 68px); } }
