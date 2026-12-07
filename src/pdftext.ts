@@ -244,6 +244,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             ['ذروة العمالة', `${an.peakWorkers} عامل`], ...costPairs(project), [`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
         ], TOP);
         if (hasEst) { note('بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
+        if (project.approval) { const ap = project.approval; const wd = new Date(ap.at); const wstr = isNaN(wd.getTime()) ? ap.at : `${String(wd.getDate()).padStart(2, '0')}/${String(wd.getMonth() + 1).padStart(2, '0')}/${wd.getFullYear()}`; font(true, 10, ap.reason ? RED : INK); T(pdf, ap.reason ? `معتمد بتجاوز: ${ap.by} · ${wstr} · الدرجة ${ap.score}/100 · السبب: ${ap.reason}` : `معتمد: ${ap.by} · ${wstr} · الدرجة ${ap.score}/100`, W - MX, y + 4); y += 8; }
         font(true, 11); T(pdf, 'أهم بنود المسار الحرج', W - MX, y + 6);
         table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 44 }, { h: 'المدة', w: 8, al: 'center' }, { h: 'البداية', w: 14, al: 'center' }, { h: 'النهاية', w: 14, al: 'center' }], crit.slice(0, 8).map((it) => [it.code, it.name, it.dur, sOf(it), eOf(it)]), y + 9);
     }
