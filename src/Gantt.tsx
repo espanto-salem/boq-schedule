@@ -84,7 +84,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         if (gNameW > 0) {
             const scEl = typeof document !== 'undefined' ? document.querySelector('.boq-gscroll') as HTMLElement | null : null;
             const avail = scEl && scEl.clientWidth > 0 ? scEl.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1200);
-            const nameCapPx = Math.max(200, Math.round(avail * 0.55));
+            const nameCapPx = Math.max(200, Math.round(avail * 0.40));
             style['--boq-name'] = `${Math.min(gNameW, nameCapPx)}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
@@ -219,7 +219,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
     // على الشاشات الضيقة بنبدأ مخفيين «الكود» و«الفائض» عشان الاسم يبقى مقروء — ويرجعوا من زرار «الأعمدة» عادي
-    const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', typeof window !== 'undefined' && window.innerWidth <= 900 ? ['code', 'tf'] : []);
+    const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', typeof window !== 'undefined' && window.innerWidth <= 1500 ? ['code', 'tf'] : []);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
     // عرض عمود الاسم: بيتظبط لوحده على أطول اسم لحد 480px، إلا لو المستخدم سحب العمود بنفسه
@@ -240,7 +240,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const bw = sc ? sc.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 900);
             // سقف: عمود الاسم مياكلش المسار — محور الأيام يفضل 320px على الشاشات الواسعة و200px على الضيقة
             const vw = typeof window !== 'undefined' ? window.innerWidth : bw;
-            const minAxis = Math.max(vw >= 1100 ? 320 : 200, Math.round(bw * 0.45));
+            const minAxis = Math.max(vw >= 1100 ? 320 : 200, Math.round(bw * 0.60));
             const cap = Math.max(320, bw - minAxis);
             // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
             const need = Math.min(300, widest) + fixedW + 6;
@@ -977,7 +977,10 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             <div className="boq-tgroup" role="group" aria-label="العرض والأعمدة">
                 <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس</button>
                 <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
-                <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
+                <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)} title="إظهار/إخفاء التواريخ المكتوبة على أشرطة الجانت">تواريخ الأشرطة</button>
+                {[['st', 'البداية'], ['en', 'النهاية'], ['tf', 'الفائض'], ['act', 'أدوات']].map(([k, label]) => (
+                    <button key={k} type="button" className={`boq-gtool${!hideCols.includes(k) ? ' is-on' : ''}`} aria-pressed={!hideCols.includes(k)} title={`إظهار/إخفاء عمود «${label}» — الاختيار بيتحفظ على جهازك`} onClick={() => toggleCol(k)}>{label}</button>
+                ))}
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => toggleCol('code')}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
                 {showDeps && !narrow ? <button type="button" className={`boq-gtool${allArrows && !critArrowsOnly ? ' is-on' : ''}`} aria-pressed={allArrows && !critArrowsOnly} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }} title="كل العلاقات مرسومة بأسهم (وضع اختياري — الأسهم مقفولة افتراضيًا)">كل الأسهم</button> : null}

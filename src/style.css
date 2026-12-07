@@ -2704,3 +2704,31 @@ html body .boq-gantt { overflow-x: visible !important; }
 
 /* صف السنة فوق الشهور مكرر (اسم الشهر مكتوب فيه السنة) وبيطوّل الهيدر من غير فايدة */
 html body .boq-gantt .boq-ghead .boq-axiswrap > *:not(.boq-months):not(.boq-ruler) { display: none !important; }
+
+/* عمود الاسم: سقف 40% من الحاوية (بيتطبق من الكود)، والاسم سطرين بالكتير، والصف 56px كحد أقصى */
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-glabel.is-item { max-height: 56px !important; overflow: hidden; }
+  html body .boq-gantt .boq-glabel.is-item .boq-gname {
+    display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important;
+    overflow: hidden !important; max-height: 2.9em; line-height: 1.45 !important;
+  }
+  html body .boq-gantt .boq-gbody > .boq-gtrack:not(.is-mile):not(.is-group) { max-height: 56px !important; }
+}
+/* شريط ملخص القسم الرمادي كان بيبان زي سكرول فاضي — بيتشال، وملخص القسم باين في صف المجموعة نفسه */
+html body .boq-gantt .boq-grollup { display: none !important; }
+
+/* الاسم ميقلش عن 95px مهما حصل — الأعمدة الثابتة هي اللي تتنازل */
+@media (min-width: 861px) { html body .boq-gantt .boq-glabel.is-item .boq-gname { min-width: 95px; } }
+
+html body .boq-gantt .boq-glabel > .boq-gcol.is-st,
+html body .boq-gantt .boq-glabel > .boq-gcol.is-en { width: 78px; min-width: 78px; padding: 0 10px; box-sizing: border-box; white-space: nowrap; overflow: visible; }
+html body .boq-gantt .boq-glabel > .boq-gcol.is-tf { width: 44px; min-width: 44px; background: transparent !important; border-radius: 0 !important; box-shadow: none !important; }
+html body .boq-gantt .boq-glabel > .boq-gcol.is-zero { color: var(--ds-ink-3, #5f6a80); font-weight: 600; background: transparent !important; }
+html body .boq-gantt .boq-glabel > .boq-gms,
+html body .boq-gantt .boq-glabel > .boq-ghide { width: 28px; min-width: 28px; display: flex; align-items: center; justify-content: center; }
+html body .boq-gantt .boq-gact-h { width: 56px !important; min-width: 56px !important; }
+html body .boq-gantt .boq-ghead .boq-months { height: 20px; }
+html body .boq-gantt .boq-ghead .boq-ruler { height: 18px; }
+html body .boq-gantt .boq-ghead .boq-month,
+html body .boq-gantt .boq-ghead .boq-rcell { font-size: 11px; line-height: 1; }
+html body .boq-gantt .boq-ghead .boq-glabel { min-height: 0 !important; height: 38px !important; align-items: center !important; }
