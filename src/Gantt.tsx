@@ -227,7 +227,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const vw = typeof window !== 'undefined' ? window.innerWidth : bw;
             const minAxis = vw >= 1100 ? 320 : 200;
             const cap = Math.max(320, bw - minAxis);
-            const need = Math.min(480, widest) + Math.max(0, labelW - cellW) + 6;
+            // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
+            const need = Math.min(300, widest) + Math.max(0, labelW - cellW) + 6;
             const target = Math.round(Math.min(cap, need));
             if (Math.abs(target - labelW) < 3) return;
             setGcolsSaved({ ...savedCols, name: Math.max(200, target) });
@@ -721,8 +722,12 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     };
 
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
-    const fitPx = Math.max(200, boxW - namePx);
-    const trackPx = Math.max(160, Math.round(Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0) * scale));
+    const availPx = Math.max(160, boxW - namePx);
+    const fitPx = Math.max(200, availPx);
+    const needPx = Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
+    const scaledPx = Math.round(needPx * scale);
+    // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
+    const trackPx = Math.max(160, boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
     const END_PAD = 96;
 
     const monthSegs: { label: string; from: number; to: number }[] = [];

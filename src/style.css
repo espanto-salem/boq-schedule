@@ -2584,5 +2584,9 @@ body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 
 
 /* صفوف الجانت: الاسم بيلتف سطرين فالصف بيكبر، والمسار بيتمدد معاه عشان البارايت تفضل متسنترة على الصف */
 html body .boq-gantt .boq-gbody > .boq-glabel.is-item { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; overflow: visible; }
-html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { display: block !important; white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; height: auto !important; max-height: none !important; line-height: 1.3 !important; padding-bottom: 1px; }
+/* خلية اسم البند في الجدول: مفيش line-clamp ولا أي قص — الاسم بيلتف على قد ما يحتاج والصف بيكبر */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { display: block !important; white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; height: auto !important; max-height: none !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; line-height: 1.3 !important; padding-bottom: 1px; }
 html body .boq-gantt .boq-gbody > .boq-gtrack { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; align-self: stretch; }
+
+/* عمود المسار مايتوسعش بسبب محتواه: عرضه هو اللي بيحدده الجدول، فمفيش سكرول أفقي زيادة على 1440 */
+html body .boq-gantt .boq-gbody > .boq-gtrack { min-width: 0 !important; }

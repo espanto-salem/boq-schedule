@@ -54,6 +54,19 @@ function fit(pdf: Pdf, text: string, w: number): string {
     while (t.length > 1 && pdf.getTextWidth(t + '…') > w) t = t.slice(0, -1);
     return t + '…';
 }
+
+/** لف نص على عرض معيّن من غير أي قص: بيرجع كل السطور اللي النص محتاجها */
+function wrapText(pdf: Pdf, text: string, w: number): string[] {
+    const words = `${text}`.split(/\s+/).filter(Boolean);
+    const lines: string[] = []; let cur = '';
+    words.forEach((word) => {
+        const trial = cur ? `${cur} ${word}` : word;
+        if (pdf.getTextWidth(mirror(trial)) <= w || !cur) cur = trial;
+        else { lines.push(cur); cur = word; }
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+}
 // الأقواس بتتلخبط في النص العربي المعكوس، فبنشيلها ونسيب المسافة (القراءة أوضح من قلب الأقواس)
 const mirror = (t: string) => (/[\u0600-\u06FF]/.test(t) ? t.replace(/\s*[()]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim() : t);
 const rtlParts = (t: string) => `${t}`.split(' · ');
@@ -161,6 +174,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         pdf.setTextColor(31, 42, 68);
     };
     const font = (bold: boolean, size: number, color = INK) => { pdf.setFont('PlexAr', bold ? 'bold' : 'normal'); pdf.setFontSize(size); pdf.setTextColor(color); };
+    const rowHOfLines = (n: number) => 3.6 + n * 4.3;
     const stats = (list: [string, string | number, boolean?][], y: number) => {
         const n = list.length; const cols = Math.min(n, 5); const gap = 4; const bw = (W - 2 * MX - gap * (cols - 1)) / cols; let yy = y;
         list.forEach(([label, value, red], i) => {
@@ -170,20 +184,29 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         });
         return y + Math.ceil(n / cols) * 24;
     };
-    const table = (cols: { h: string; w: number; al?: 'right' | 'center' }[], rows: (string | number)[][], y0: number, crit?: (i: number) => boolean, est?: (i: number) => boolean) => {
+    const table = (cols: { h: string; w: number; al?: 'right' | 'center' }[], rows: (string | number)[][], y0: number, crit?: (i: number) => boolean, est?: (i: number) => boolean, wrapCol?: number) => {
         const tw = W - 2 * MX; const sum = cols.reduce((a, b) => a + b.w, 0); const rh = 7.4;
         const xs: number[] = []; let acc = W - MX; cols.forEach((cl) => { const cw = (cl.w / sum) * tw; xs.push(acc); acc -= cw; });
         const cw = (i: number) => (cols[i].w / sum) * tw;
         pdf.setFillColor(31, 42, 68); pdf.rect(MX, y0, tw, rh, 'F'); font(true, 9, '#ffffff');
         cols.forEach((cl, i) => (cl.al === 'center' ? T(pdf, cl.h, xs[i] - cw(i) / 2, y0 + 5, 'center') : T(pdf, cl.h, xs[i] - 2, y0 + 5)));
+        let y = y0 + rh;
         rows.forEach((row, r) => {
-            const y = y0 + rh * (r + 1);
-            if (crit && crit(r)) { pdf.setFillColor(251, 227, 229); pdf.rect(MX, y, tw, rh, 'F'); } else if (est && est(r)) { pdf.setFillColor(255, 243, 196); pdf.rect(MX, y, tw, rh, 'F'); } else if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, y, tw, rh, 'F'); }
+            // الخط بيتظبط قبل قياس اللف، وإلا القياس يطلع على خط تاني والسطر يخرج برة العمود
             font(false, 9, INK);
-            row.forEach((cell, i) => { const t = fit(pdf, `${cell}`, cw(i) - 3); if (cols[i].al === 'center') T(pdf, t, xs[i] - cw(i) / 2, y + 5, 'center'); else T(pdf, t, xs[i] - 2, y + 5); });
-            pdf.setDrawColor(LINE); pdf.line(MX, y + rh, W - MX, y + rh);
+            const lines = wrapCol == null ? [] : wrapText(pdf, `${row[wrapCol]}`, cw(wrapCol) - 3);
+            const h = lines.length > 1 ? rowHOfLines(lines.length) : rh;
+            if (crit && crit(r)) { pdf.setFillColor(251, 227, 229); pdf.rect(MX, y, tw, h, 'F'); } else if (est && est(r)) { pdf.setFillColor(255, 243, 196); pdf.rect(MX, y, tw, h, 'F'); } else if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, y, tw, h, 'F'); }
+            font(false, 9, INK);
+            row.forEach((cell, i) => {
+                if (i === wrapCol) { lines.forEach((ln, li) => T(pdf, ln, xs[i] - 2, y + 5 + li * 4.3)); return; }
+                const t = fit(pdf, `${cell}`, cw(i) - 3);
+                if (cols[i].al === 'center') T(pdf, t, xs[i] - cw(i) / 2, y + h / 2 + 1.6, 'center'); else T(pdf, t, xs[i] - 2, y + h / 2 + 1.6);
+            });
+            pdf.setDrawColor(LINE); pdf.line(MX, y + h, W - MX, y + h);
+            y += h;
         });
-        return y0 + rh * (rows.length + 1);
+        return y;
     };
     const chunk = <X,>(l: X[], n: number): X[][] => { const o: X[][] = []; for (let i = 0; i < l.length; i += n) o.push(l.slice(i, i + n)); return o.length ? o : [[]]; };
     const note = (text: string, y: number, color = MUTE) => { font(false, 9, color); T(pdf, text, W - MX, y); };
@@ -211,11 +234,17 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 44 }, { h: 'المدة', w: 8, al: 'center' }, { h: 'البداية', w: 14, al: 'center' }, { h: 'النهاية', w: 14, al: 'center' }], crit.slice(0, 8).map((it) => [it.code, it.name, it.dur, sOf(it), eOf(it)]), y + 9);
     }
     if (sections.includes('table')) {
-        const parts = chunk(items, 19);
+        const cols = [{ h: 'الرمز', w: 7 }, { h: 'البند', w: 30 }, { h: 'الوحدة', w: 6 }, { h: 'الكمية', w: 8, al: 'center' as const }, { h: 'المدة', w: 6, al: 'center' as const }, { h: 'البداية', w: 11, al: 'center' as const }, { h: 'النهاية', w: 11, al: 'center' as const }, ...['ES', 'EF', 'LS', 'LF', 'TF', 'FF'].map((h) => ({ h, w: 5, al: 'center' as const }))];
+        // عمود البند بيلف الاسم كامل، والصفحات بتتقسم بحسب الارتفاع الفعلي مش عدد صفوف ثابت
+        const sumW = cols.reduce((a, b) => a + b.w, 0); const nameColW = (cols[1].w / sumW) * (W - 2 * MX);
+        font(false, 9, INK);
+        const hOf = (it: Computed) => { const n = wrapText(pdf, it.name, nameColW - 3).length; return n > 1 ? rowHOfLines(n) : 7.4; };
+        const parts: Computed[][] = []; let cur: Computed[] = []; let yy = TOP + 7.4;
+        items.forEach((it) => { const h = hOf(it); if (yy + h > BOT - 2 && cur.length) { parts.push(cur); cur = []; yy = TOP + 7.4; } cur.push(it); yy += h; });
+        if (cur.length || !parts.length) parts.push(cur);
         parts.forEach((part, i) => {
             progress('بيكتب الجدول الزمني…'); newPage(`الجدول الزمني التفصيلي (${i + 1}/${parts.length})`);
-            table([{ h: 'الرمز', w: 7 }, { h: 'البند', w: 30 }, { h: 'الوحدة', w: 6 }, { h: 'الكمية', w: 8, al: 'center' }, { h: 'المدة', w: 6, al: 'center' }, { h: 'البداية', w: 11, al: 'center' }, { h: 'النهاية', w: 11, al: 'center' }, ...['ES', 'EF', 'LS', 'LF', 'TF', 'FF'].map((h) => ({ h, w: 5, al: 'center' as const }))],
-                part.map((it) => [it.code, it.name, it.unit, it.qty, it.dur, sOf(it), eOf(it), it.es, it.ef, it.ls, it.lf, it.tf, it.ff]), TOP, (k) => !!part[k].critical);
+            table(cols, part.map((it) => [it.code, it.name, it.unit, it.qty, it.dur, sOf(it), eOf(it), it.es, it.ef, it.ls, it.lf, it.tf, it.ff]), TOP, (k) => !!part[k].critical, undefined, 1);
         });
     }
     if (sections.includes('gantt')) {
