@@ -13,7 +13,7 @@ interface Props {
 }
 
 const NODE_W = 152;
-const NODE_H = 78;
+const NODE_H = 96;
 const GAP_X = 54;
 const GAP_Y = 16;
 const PAD = 10;
@@ -76,6 +76,30 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
 
     const width = PAD * 2 + (maxLevel + 1) * NODE_W + maxLevel * GAP_X;
     const height = PAD * 2 + maxRows * NODE_H + (maxRows - 1) * GAP_Y;
+    // الكانفس بيتوسّع لو العقد أطول من المقاس النظري — قبل كده آخر صف كان بيتقطع من حد الكانفس
+    const [fit, setFit] = useState({ w: 0, h: 0 });
+    useEffect(() => {
+        const el = netRef.current;
+        if (!el) return;
+        const run = () => {
+            let maxR = 0;
+            let maxB = 0;
+            el.querySelectorAll<HTMLElement>('.boq-node').forEach((node) => {
+                const right = node.offsetLeft + node.offsetWidth;
+                const bottom = node.offsetTop + node.offsetHeight;
+                if (right > maxR) maxR = right;
+                if (bottom > maxB) maxB = bottom;
+            });
+            if (!maxR && !maxB) return;
+            const next = { w: Math.ceil(maxR + PAD), h: Math.ceil(maxB + PAD) };
+            setFit((prev) => (prev.w === next.w && prev.h === next.h ? prev : next));
+        };
+        run();
+        const timer = window.setTimeout(run, 180);
+        return () => window.clearTimeout(timer);
+    }, [width, height, scale, critOnly]);
+    const canvasW = Math.max(width, fit.w);
+    const canvasH = Math.max(height, fit.h);
 
     const position = new Map<string, { x: number; y: number }>();
     columnKeys.forEach((key) => {
@@ -193,9 +217,9 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
         </div>
         <div ref={wrapRef} className="boq-net-wrap" dir="ltr">
-            <div style={{ width: Math.ceil(width * scale), height: Math.ceil(height * scale), position: 'relative' }}>
-                <div ref={netRef} className={`boq-net${linkDrag ? ' is-linking' : ''}`} style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }} dir="ltr">
-                    <svg className="boq-net-edges" width={width} height={height} aria-hidden="true">
+            <div style={{ width: Math.ceil(canvasW * scale), height: Math.ceil(canvasH * scale), position: 'relative' }}>
+                <div ref={netRef} className={`boq-net${linkDrag ? ' is-linking' : ''}`} style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left' }} dir="ltr">
+                    <svg className="boq-net-edges" width={canvasW} height={canvasH} aria-hidden="true">
                         <defs>
                             <marker id="boq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
                                 <path d="M0,0 L8,4 L0,8 z" fill="rgba(77,53,51,0.45)" />
