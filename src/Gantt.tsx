@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { arDay, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
-import { ColDrag, useLocalState } from './ui';
+import { useLocalState } from './ui';
 
 import type { CalView } from './calplan';
 
@@ -33,6 +33,28 @@ function pct(value: number, total: number): number {
     return Math.max(0, Math.min(100, (value / total) * 100));
 }
 
+/** مقبض سحب على الحد بين عمودين في صف عناوين الجانت (منطقة لمس 6px، ومؤشر col-resize) */
+function ColGrip({ k, onDown, onMove, onUp, onFit }: {
+    k: string;
+    onDown: (event: React.PointerEvent<HTMLSpanElement>, key: string) => void;
+    onMove: (event: React.PointerEvent<HTMLSpanElement>) => void;
+    onUp: (commit: boolean) => void;
+    onFit: (event: React.MouseEvent<HTMLSpanElement>, key: string) => void;
+}) {
+    return <span
+        className="boq-colgrip"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`عرض عمود ${k}`}
+        title="اسحب الحد لتغيير عرض العمود، ودوس مرتين يظبط على أطول قيمة فيه"
+        onPointerDown={(event) => onDown(event, k)}
+        onPointerMove={onMove}
+        onPointerUp={() => onUp(true)}
+        onPointerCancel={() => onUp(false)}
+        onDoubleClick={(event) => onFit(event, k)}
+    />;
+}
+
 export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
@@ -40,11 +62,112 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
-    const [gNameRaw, setGNameSaved] = useLocalState('boq.gname.v1', 0);
-    const [gNameLive, setGNameLive] = useState<number | null>(null);
-    const nameCap = Math.max(240, Math.min(900, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.62)));
+    const [gNameRaw] = useLocalState('boq.gname.v1', 0);
+    const [gcolsRaw, setGcolsSaved] = useLocalState('boq.gcols.v1', {});
+    const [gcolsLive, setGcolsLive] = useState<Record<string, number> | null>(null);
+    const savedCols = (gcolsRaw && typeof gcolsRaw === 'object' ? gcolsRaw : {}) as Record<string, number>;
+    const gcols: Record<string, number> = { ...savedCols, ...(gcolsLive || {}) };
+    const nameCap = Math.max(400, Math.min(1500, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.95)));
     const gNameSavedW = typeof gNameRaw === 'number' ? Math.max(0, Math.min(nameCap, gNameRaw)) : 0;
-    const gNameW = gNameLive !== null ? gNameLive : gNameSavedW;
+    const gNameW = Math.max(0, Math.min(nameCap, gcols.name || gNameSavedW || 0));
+    const colStyle = (() => {
+        const style: Record<string, string> = {};
+        if (gNameW > 0) style['--boq-name'] = `${gNameW}px`;
+        ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
+        return style as React.CSSProperties;
+    })();
+    // أعمدة جدول الأنشطة: سحب الحد بين عمودين يغيّر عرض العمود، ودبل كليك يظبطه على أطول قيمة فيه
+    const colDrag = useRef<{ key: string; x: number; dir: number; cellW: number; labelW: number; nameW: number; off: number; minBox: number; maxBox: number } | null>(null);
+    const colFrame = useRef(0);
+    const colNext = useRef<Record<string, number>>({});
+    const colCommit = (next: Record<string, number>) => { setGcolsSaved({ ...savedCols, ...next }); setGcolsLive(null); };
+    const colOffset = (el: HTMLElement) => {
+        const cs = getComputedStyle(el);
+        const num = (v: string) => parseFloat(v) || 0;
+        return Math.round(num(cs.paddingInlineStart) + num(cs.paddingInlineEnd) + num(cs.borderInlineStartWidth) + num(cs.borderInlineEndWidth));
+    };
+    const colWidest = (key: string) => {
+        const sel = key === 'name' ? '.boq-gbody .boq-gname' : key === 'code' ? '.boq-gbody .boq-gcode' : key === 'dur' ? '.boq-gbody .boq-gdur' : `.boq-gbody .boq-gcol.is-${key}`;
+        const cells = Array.from(document.querySelectorAll(sel)) as HTMLElement[];
+        if (!cells.length) return 0;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;left:-9999px;top:0';
+        document.body.appendChild(probe);
+        let widest = 0;
+        cells.forEach((el) => {
+            const cs = getComputedStyle(el);
+            probe.style.font = cs.font;
+            probe.style.letterSpacing = cs.letterSpacing;
+            probe.textContent = (el instanceof HTMLInputElement ? el.value : el.textContent || '').trim();
+            widest = Math.max(widest, probe.getBoundingClientRect().width);
+        });
+        probe.remove();
+        return Math.ceil(widest);
+    };
+    const colDown = (event: React.PointerEvent<HTMLSpanElement>, key: string) => {
+        event.preventDefault(); event.stopPropagation();
+        const grip = event.currentTarget;
+        const cell = grip.previousElementSibling as HTMLElement | null;
+        const label = grip.closest('.boq-glabel') as HTMLElement | null;
+        if (!cell || !label) return;
+        const nameEl = label.querySelector('.boq-gname') as HTMLElement | null;
+        const cellW = Math.round(cell.getBoundingClientRect().width);
+        const labelW = Math.round(label.getBoundingClientRect().width);
+        const nameW = nameEl ? Math.round(nameEl.getBoundingClientRect().width) : 0;
+        const off = colOffset(cell);
+        // أعمدة العناوين بتترتب من اليمين للشمال جوه حاوية ltr: سحب الحد لليسار بيوسّع العمود
+        const dir = -1;
+        colDrag.current = { key, x: event.clientX, dir, cellW, labelW, nameW, off, minBox: 60, maxBox: key === 'name' ? 0 : Math.min(900, cellW + Math.max(0, nameW - 120)) };
+        colNext.current = { ...gcols };
+        try { grip.setPointerCapture(event.pointerId); } catch (e) { void e; }
+    };
+    const colMove = (event: React.PointerEvent<HTMLSpanElement>) => {
+        const drag = colDrag.current;
+        if (!drag) return;
+        const dx = (event.clientX - drag.x) * drag.dir;
+        const next: Record<string, number> = { ...colNext.current };
+        if (drag.key === 'name') {
+            const rest = drag.labelW - drag.nameW;
+            next.name = Math.round(Math.max(rest + 120, Math.min(rest + 900, drag.labelW + dx)));
+        } else {
+            const box = Math.round(Math.max(drag.minBox, Math.min(drag.maxBox, drag.cellW + dx)));
+            next[drag.key] = Math.max(24, box - drag.off);
+            next.name = Math.round(Math.max(120 + (drag.labelW - drag.nameW), drag.labelW + (box - drag.cellW)));
+        }
+        colNext.current = next;
+        if (!colFrame.current) colFrame.current = window.requestAnimationFrame(() => { colFrame.current = 0; setGcolsLive({ ...colNext.current }); });
+    };
+    const colUp = (commit: boolean) => {
+        if (!colDrag.current) return;
+        colDrag.current = null;
+        if (colFrame.current) { window.cancelAnimationFrame(colFrame.current); colFrame.current = 0; setGcolsLive({ ...colNext.current }); }
+        const next: Record<string, number> = {};
+        ['code', 'dur', 'st', 'en', 'tf', 'name'].forEach((k) => { const v = colNext.current[k]; if (typeof v === 'number' && v > 0) next[k] = v; });
+        if (commit) colCommit(next); else setGcolsLive(null);
+    };
+    const colFit = (event: React.MouseEvent<HTMLSpanElement>, key: string) => {
+        event.preventDefault(); event.stopPropagation();
+        const grip = event.currentTarget;
+        const cell = grip.previousElementSibling as HTMLElement | null;
+        const label = grip.closest('.boq-glabel') as HTMLElement | null;
+        if (!cell || !label) return;
+        const widest = colWidest(key);
+        if (!widest) return;
+        const labelW = Math.round(label.getBoundingClientRect().width);
+        const nameEl = label.querySelector('.boq-gname') as HTMLElement | null;
+        const nameW = nameEl ? Math.round(nameEl.getBoundingClientRect().width) : 0;
+        const off = colOffset(cell);
+        const next: Record<string, number> = { ...savedCols };
+        if (key === 'name') {
+            next.name = Math.round((labelW - nameW) + Math.max(120, Math.min(900, widest + 12)));
+        } else {
+            const box = Math.max(60, Math.min(900, widest + 14 + off));
+            const delta = box - Math.round(cell.getBoundingClientRect().width);
+            next[key] = Math.max(24, box - off);
+            next.name = Math.round(labelW + delta);
+        }
+        colCommit(next);
+    };
     useEffect(() => {
         const onChange = () => { if (!document.fullscreenElement) setFull(false); };
         document.addEventListener('fullscreenchange', onChange);
@@ -641,7 +764,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <button type="button" className={`boq-gtool${mview === 'list' ? ' is-on' : ''}`} aria-pressed={mview === 'list'} onClick={() => setMview('list')}>قائمة المهام</button>
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
-    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={gNameW > 0 ? ({ '--boq-name': `${gNameW}px` } as React.CSSProperties) : undefined}>
+    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -709,13 +832,17 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head">
                         <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
-                        {showCode ? <span className="boq-gcode">الكود</span> : null}
+                        {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         <span className="boq-gname">البند</span>
+                        <ColGrip k="name" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gdur-h">المدة</span>
+                        <ColGrip k="dur" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-st">البداية</span>
+                        <ColGrip k="st" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-en">النهاية</span>
+                        <ColGrip k="en" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-tf">الفائض</span>
-                        <ColDrag label="عرض عمود البند في الجانت" onDrag={(w) => setGNameLive(w)} onCommit={(w) => { setGNameSaved(w); setGNameLive(null); }} />
+                        <ColGrip k="tf" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                     </div>
                     {axis}
                 </div>

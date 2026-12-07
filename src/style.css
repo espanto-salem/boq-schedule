@@ -2486,3 +2486,17 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   html body .boq-libtable .boq-cellsug .boq-input.boq-mini { width: 42px; flex: 0 0 42px; }
   html body .boq-libtable .boq-cellsug > button { font-size: 9.5px !important; padding: 1px 4px !important; }
 }
+
+/* ---- أعمدة جدول الأنشطة: مقبض سحب على الحد بين كل عمودين، ودبل كليك يظبط على أطول قيمة ---- */
+.boq-glabel > .boq-colgrip { flex: none; width: 0; padding: 0; border: 0; align-self: stretch; position: relative; cursor: col-resize; touch-action: none; z-index: 4; }
+.boq-colgrip::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -3px; width: 6px; }
+.boq-colgrip::after { content: ''; position: absolute; inset-block: 3px; inset-inline-start: -0.5px; width: 1px; background: transparent; }
+.boq-colgrip:hover::after, .boq-colgrip:focus-visible::after { background: var(--ds-blue, #5c76ad); }
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-gcol.is-st { width: var(--boq-st, 52px); }
+  html body .boq-gantt .boq-gcol.is-en { width: var(--boq-en, 52px); }
+  html body .boq-gantt .boq-gcol.is-tf { width: var(--boq-tf, 40px); }
+  html body .boq-gantt .boq-gdur-h { width: var(--boq-dur, 52px); }
+  html body .boq-gantt .boq-gdur { width: var(--boq-dur, 42px); }
+  html body .boq-gantt .boq-gcode { flex: 0 0 auto; width: var(--boq-code, auto); min-width: var(--boq-code, 26px); }
+}
