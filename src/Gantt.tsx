@@ -63,6 +63,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
     const [gNameRaw] = useLocalState('boq.gname.v1', 0);
+    const [gNameManual, setGNameManual] = useLocalState('boq.gname.manual', false);
     const [gcolsRaw, setGcolsSaved] = useLocalState('boq.gcols.v1', {});
     const [gcolsLive, setGcolsLive] = useState<Record<string, number> | null>(null);
     const savedCols = (gcolsRaw && typeof gcolsRaw === 'object' ? gcolsRaw : {}) as Record<string, number>;
@@ -80,7 +81,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const colDrag = useRef<{ key: string; x: number; dir: number; cellW: number; labelW: number; nameW: number; off: number; minBox: number; maxBox: number } | null>(null);
     const colFrame = useRef(0);
     const colNext = useRef<Record<string, number>>({});
-    const colCommit = (next: Record<string, number>) => { setGcolsSaved({ ...savedCols, ...next }); setGcolsLive(null); };
+    const colCommit = (next: Record<string, number>) => { setGcolsSaved({ ...savedCols, ...next }); setGcolsLive(null); if (typeof next.name === 'number') setGNameManual(true); };
     const colOffset = (el: HTMLElement) => {
         const cs = getComputedStyle(el);
         const num = (v: string) => parseFloat(v) || 0;
@@ -208,6 +209,32 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', typeof window !== 'undefined' && window.innerWidth <= 900 ? ['code', 'tf'] : []);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
+    // عرض عمود الاسم: بيتظبط لوحده على أطول اسم لحد 480px، إلا لو المستخدم سحب العمود بنفسه
+    const nameSig = project.items.map((it) => it.name.length).join(',');
+    useEffect(() => {
+        if (gNameManual) return;
+        let timer = 0;
+        const run = () => {
+            const widest = colWidest('name');
+            const head = document.querySelector('.boq-ghead .boq-glabel') as HTMLElement | null;
+            const nameEl = document.querySelector('.boq-glabel.is-item .boq-gname') as HTMLElement | null;
+            const sc = document.querySelector('.boq-gscroll') as HTMLElement | null;
+            if (!widest || !head || !nameEl) return;
+            const labelW = Math.round(head.getBoundingClientRect().width);
+            const cellW = Math.round(nameEl.getBoundingClientRect().width);
+            const bw = sc ? sc.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 900);
+            // سقف: عمود الاسم مياكلش المسار كله — نسيب 200px على الأقل لمحور الأيام
+            const cap = Math.max(320, bw - 200);
+            const need = Math.min(480, widest) + Math.max(0, labelW - cellW) + 6;
+            const target = Math.round(Math.min(cap, need));
+            if (Math.abs(target - labelW) < 3) return;
+            setGcolsSaved({ ...savedCols, name: Math.max(200, target) });
+        };
+        const kick = () => { window.clearTimeout(timer); timer = window.setTimeout(run, 80); };
+        kick();
+        window.addEventListener('resize', kick);
+        return () => { window.clearTimeout(timer); window.removeEventListener('resize', kick); };
+    }, [nameSig, gNameManual, showCode, hideCols.join(','), gcolsRaw]);
     const [showDeps, setShowDeps] = useState(true);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
@@ -709,6 +736,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const rulerSegs: { label: string; from: number; to: number; key?: number }[] = [];
     for (let day = -padB; day < total + padA; day += 1) {
         const d = dateAt(day);
+        // مفيش خلايا محور بعد نهاية المشروع (كانت آخر الخلايا بتتكرر بنفس تاريخ النهاية)
+        if (day >= total) continue;
         if (dayMode) { rulerSegs.push({ label: String(d.getUTCDate()), from: day, to: day + 1 }); continue; }
         if (monthMode) {
             const last = rulerSegs[rulerSegs.length - 1];
@@ -753,6 +782,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     // عرض الشريط: على محور الأيام التقويمية بنستخدم طول البند بالأيام التقويمية (ef - es) عشان يطابق التواريخ المكتوبة
     const barDays = (it: { dur: number; es: number; ef: number }) => (view ? Math.max(1, it.ef - it.es) : it.dur);
     const dstr = (workIndex: number) => (workIndex < 0 ? fmtDate(dateBefore(project, workIndex)) : view && cal.length ? fmtDate(new Date(cal[Math.max(0, Math.min(workIndex, cal.length - 1))] + 'T00:00:00Z')) : fmtDate(dateFor(project.start, Math.max(0, Math.min(workIndex, total - 1)), project.weekend)));
+    const dstrT = (workIndex: number) => (tight ? dstr(workIndex).slice(0, 5) : dstr(workIndex));
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
@@ -764,6 +794,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [critArrowsOnly, setCritArrowsOnly] = useState(false);
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
+    // تابليت/موبايل: عمود التاريخ بياخد صيغة أقصر (يوم/شهر) عشان الهيدر والصفوف يبقوا بنفس العرض
+    const tight = boxW > 0 && boxW < 760;
     // على الموبايل: كل الأسهم مسموحة لو عددها قليل، وإلا بند واحد بالاختيار
     const showAll = allArrows && (!narrow || relTotal <= 25);
     const listMode = narrow;
@@ -940,8 +972,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                         if (next !== row.item.dur) onDuration(row.item.id, next); else event.currentTarget.value = `${row.item.dur}`;
                                     }}
                                 />
-                                <span className="boq-gcol is-st" title={`البداية المبكرة: ${dstr(row.item.es)}`}>{dstr(row.item.es)}</span>
-                                <span className="boq-gcol is-en" title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstr(row.item.ef - 1)}</span>
+                                <span className="boq-gcol is-st" title={`البداية المبكرة: ${dstr(row.item.es)}`}>{dstrT(row.item.es)}</span>
+                                <span className="boq-gcol is-en" title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstrT(row.item.ef - 1)}</span>
                                 <span className={`boq-gcol is-tf${row.item.tf > 0 ? '' : ' is-zero'}`} title={`الفائض الكلي (Total Float): ${row.item.tf} يوم`}>{row.item.tf}</span>
                                 {onMilestone ? <button type="button" className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
                                 <button type="button" className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>

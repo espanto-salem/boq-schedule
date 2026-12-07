@@ -2572,3 +2572,11 @@ body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 
 }
 /* على الموبايل/التابلت: الشريحة تطلع فوق شريط التنقل السفلي عشان ما تغطيش «المزيد» */
 @media (max-width: 900px) { .boq-verbar { inset-inline-end: auto; inset-inline-start: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 68px); } }
+/* تابليت: أعمدة التاريخ بعرض واحد في الهيدر والصفوف، والتاريخ صيغة مختصرة يوم/شهر */
+@media (max-width: 900px) {
+  html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gdur-h { width: 52px !important; flex: 0 0 52px !important; }
+  html body .boq-gantt .boq-gcol.is-st, html body .boq-gantt .boq-gcol.is-en { width: 46px !important; flex: 0 0 46px !important; }
+  html body .boq-gantt .boq-glabel.is-item .boq-gname { min-width: 128px; }
+}
+/* جانت الموبايل: الصف ياخد عرض محتواه عشان عمود الاسم (sticky) يفضل ثابت مع السحب الأفقي */
+.gm-row { width: max-content; min-width: 100%; }
