@@ -3214,7 +3214,7 @@ export function App() {
         })()}
 
         {cUser && cUser.uid === ADMIN_UID && <div className="boq-audit-act" style={{ marginTop: 8 }}>
-            <button type="button" className="boq-btn" onClick={() => void proposeProdRates(project.items)}>اقترح معدلات إنتاجية للبنود اللي مالهاش معدل (ذكاء اصطناعي)</button>
+            <button type="button" className="boq-btn" onClick={() => void proposeProdRates(project.items)}>اقترح معدلات إنتاجية للبنود اللي مالهاش معدل</button>
         </div>}
         {prodProps.length > 0 && cUser && cUser.uid === ADMIN_UID && <Callout title={`معدلات إنتاجية جديدة مقترحة (${prodProps.length})`} tone="info">
             البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. النظام قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
@@ -4245,7 +4245,7 @@ export function App() {
                     {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
                 </div>
                 <AiConsentRow />
-                <em className="boq-muted">التقدير والاقتراحات بالذكاء الاصطناعي مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تضغط بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+                <em className="boq-muted">التقدير والاقتراحات المحسوبة مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تضغط بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
             </details>
                         <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="فارق نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">
