@@ -2633,3 +2633,13 @@ html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcode { width: var(--boq-code
 html body .boq-gantt { --boq-st: 58px; --boq-en: 58px; }
 html body .boq-gantt .boq-gcol { overflow: hidden !important; white-space: nowrap !important; }
 html body .boq-gantt .boq-ghead .boq-glabel { z-index: 6; }
+
+/* شارة «اليوم» انتقلت لشريط التواريخ فوق — كانت بتركب على صف معلم بداية المشروع وتغطي التاريخ */
+html body .boq-gantt .boq-axiswrap { position: relative; }
+html body .boq-gantt .boq-today-tag.is-head { position: absolute; top: 1px; right: auto; transform: translateX(-50%); z-index: 7; font-size: 10px; font-weight: 700; line-height: 1; padding: 1px 4px; border-radius: 4px; background: var(--ds-red); color: #fff; pointer-events: none; }
+html body .boq-gantt .boq-mdate { background: var(--ds-bg1); padding: 0 2px; z-index: 3; }
+
+/* مقابض السحب صفر تأثير على التخطيط — الهيدر والصف يبقوا بنفس العرض بالحرف */
+/* خط النهارده يعدّي تحت تاريخ المعلم */
+html body .boq-gantt .boq-today { z-index: 1; }
+html body .boq-gantt .boq-today-tag.is-head { font-size: 9px !important; padding: 0 3px !important; top: 2px !important; }

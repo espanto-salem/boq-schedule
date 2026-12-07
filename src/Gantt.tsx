@@ -1077,7 +1077,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         className="boq-today"
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
-                    ><span className="boq-today-tag">اليوم</span></span>}
+                    />}
                     {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
