@@ -4000,7 +4000,7 @@ export function App() {
                 <Paragraph>طول ما في حلقة مقفولة في العلاقات، الجدول نفسه مش محسوب، فأي منحنى أو نسبة إنجاز هنا هتبقى رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» في صفحة الجدول، والمنحنى والمؤشرات هيرجعوا لوحدهم.</Paragraph>
             </Callout> : <>
             <div className="boq-mini">
-                <div className="boq-stat"><span>المخطط حتى {fmtDate(parseISO(an.statusDate))}</span><b>{progRecorded ? `${an.plannedNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
+                <div className="boq-stat"><span>المخطط حتى {fmtDate(parseISO(an.statusDate))}</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <div title={TERM_TIP.SPI} className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
                 <div className={`boq-stat ${an.late > 0 ? 'is-bad' : ''}`}><span>بنود متأخرة</span><b>{an.late}</b></div>
@@ -4137,12 +4137,12 @@ export function App() {
                     const row = byId.get(item.id);
                     return row ? { ...item, progress: itemPlanned(row, an.statusIdx) } : item;
                 }) })}>اضبط الفعلي = المخطط</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: 0 })) })}>صفّر الإنجاز</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: undefined })) })}>امسح الإنجاز المسجل</button>
             </div>
             {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
             <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.setTimeout(() => document.getElementById('boq-s-adv')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }}>مستشار التعافي: احسب أثر التأخير وشوف الحلول المقترحة</button></div>
             <div className="boq-mini">
-                <div className="boq-stat"><span>المخطط</span><b>{progRecorded ? `${an.plannedNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
+                <div className="boq-stat"><span>المخطط</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{progRecorded ? `${an.actualDur.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <p className="boq-note" style={{ flexBasis: '100%' }}>الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة بس، فقارن «المخطط» بـ«الفعلي (موزون بالتكلفة)».</p>

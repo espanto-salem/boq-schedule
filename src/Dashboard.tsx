@@ -61,7 +61,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const hasProgress = project.items.some((item) => (item.progress || 0) > 0);
     const hasPrices = project.items.some((item) => (item.rate || 0) > 0 || (item.extraCost || 0) > 0);
     const cyc = schedule.cycle;
-    const plannedNow = hasProgress && !cyc ? Math.round(an.plannedNow) : null;
+    // F09: الإنجاز المخطط دالة في الجدول وتاريخ المتابعة — مايستناش تقدم مسجل عشان يتحسب
+    const plannedNow = cyc || schedule.items.length === 0 ? null : Math.round(an.plannedNow);
     const actualNow = hasProgress && !cyc ? Math.round(an.actualNow) : null;
     const lateDays = hasProgress && !cyc && an.late > 0 ? Math.round(an.late) : hasProgress && !cyc ? 0 : null;
     // W-3: مشروع من غير بنود مالوش تاريخ نهاية ولا جودة ولا منحنى — ما نعرضش أرقام كأنها حقيقية
@@ -241,7 +242,7 @@ body { margin: 0; padding: 0; }
         </div> : null}
 
         {inc.kpi ? <p className="boq-muted boq-unitnote">المدد كلها بأيام عمل (من غير الإجازة الأسبوعية المحددة في إعدادات المشروع)، وتواريخ البداية والنهاية تقويمية.</p> : null}
-        {inc.kpi && onGoPage && (plannedNow == null || actualNow == null) ? <div className="boq-dash-cta"><span>الكروت الرمادية فاضية لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
+        {inc.kpi && onGoPage && actualNow == null ? <div className="boq-dash-cta"><span>كارت الإنجاز الفعلي فاضي لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
 
         <div className="boq-dash-card boq-quality">
             <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100`}</span></div>
