@@ -129,11 +129,11 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         const next: Record<string, number> = { ...colNext.current };
         if (drag.key === 'name') {
             const rest = drag.labelW - drag.nameW;
-            next.name = Math.round(Math.max(rest + 120, Math.min(rest + 900, drag.labelW + dx)));
+            next.name = Math.round(Math.max(rest + 160, Math.min(rest + 900, drag.labelW + dx)));
         } else {
             const box = Math.round(Math.max(drag.minBox, Math.min(drag.maxBox, drag.cellW + dx)));
             next[drag.key] = Math.max(24, box - drag.off);
-            next.name = Math.round(Math.max(120 + (drag.labelW - drag.nameW), drag.labelW + (box - drag.cellW)));
+            next.name = Math.round(Math.max(160 + (drag.labelW - drag.nameW), drag.labelW + (box - drag.cellW)));
         }
         colNext.current = next;
         if (!colFrame.current) colFrame.current = window.requestAnimationFrame(() => { colFrame.current = 0; setGcolsLive({ ...colNext.current }); });
