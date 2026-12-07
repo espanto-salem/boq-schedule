@@ -102,7 +102,8 @@ export function shortName(name: string, unit: string, withUnit = true, maxWords 
     t = t.replace(/في أي نوع من أنواع\s+(ال)?/g, 'بأي نوع ');
     t = t.replace(/\s{2,}/g, ' ').trim();
     const words = t.split(' ').filter(Boolean);
-    if (words.length > maxWords) t = `${words.slice(0, Math.max(1, maxWords - 1)).join(' ')}…`;
+    // maxWords <= 0 معناها الاسم كامل: مفيش قص بالكلمات في أي حاجة بتتعرض للمستخدم
+    if (maxWords > 0 && words.length > maxWords) t = `${words.slice(0, Math.max(1, maxWords - 1)).join(' ')}…`;
     const su = withUnit ? shortUnit(unit) : '';
     if (su && !t.includes(su)) t = `${t} ${su}`;
     return t || `${name}`;

@@ -244,17 +244,16 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
                 else { lines.push(cur); cur = word; }
             });
             if (cur) lines.push(cur);
-            const clipped = lines.slice(0, 2);
-            if (lines.length > 2) clipped[1] = fit(pdf, lines.slice(1).join(' '), w);
-            return clipped.map((ln) => (pdf.getTextWidth(mirror(ln)) > w ? fit(pdf, ln, w) : ln));
+            // مفيش قص: الاسم كامل على قد ما يحتاج سطور، وارتفاع الصف بيكبر معاه
+            return lines.map((ln) => (pdf.getTextWidth(mirror(ln)) > w ? fit(pdf, ln, w) : ln));
         };
-        const rowH = (lines: string[]) => (lines.length > 1 ? 11.5 : 7.6);
+        const rowH = (lines: string[]) => 7.6 + Math.max(0, lines.length - 1) * 3.9;
         const yTop = TOP + 13; const yBot = BOT - 2;
         type GRow = { kind: 'group'; label: string; w: string; color: string } | { kind: 'item'; it: Computed; lines: string[] };
         const allRows: GRow[] = [];
         groups2.forEach((group, gi) => {
             allRows.push({ kind: 'group', label: group.key, w: `${gi + 1}.`, color: pcol.get(`g:${group.key}`) || BLUE });
-            group.items.forEach((it) => allRows.push({ kind: 'item', it, lines: wrapName(`${wbs.get(it.id)} · ${it.code} · ${shortName(it.name, it.unit, false)}`, nameW - 2) }));
+            group.items.forEach((it) => allRows.push({ kind: 'item', it, lines: wrapName(`${wbs.get(it.id)} · ${it.code} · ${shortName(it.name, it.unit, false, 0)}`, nameW - 2) }));
         });
         const rowHOf = (row: GRow) => (row.kind === 'group' ? 7.2 : rowH(row.lines));
         const pages2: GRow[][] = [];

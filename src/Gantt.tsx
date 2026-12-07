@@ -223,8 +223,10 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const labelW = Math.round(head.getBoundingClientRect().width);
             const cellW = Math.round(nameEl.getBoundingClientRect().width);
             const bw = sc ? sc.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 900);
-            // سقف: عمود الاسم مياكلش المسار كله — نسيب 200px على الأقل لمحور الأيام
-            const cap = Math.max(320, bw - 200);
+            // سقف: عمود الاسم مياكلش المسار — محور الأيام يفضل 320px على الشاشات الواسعة و200px على الضيقة
+            const vw = typeof window !== 'undefined' ? window.innerWidth : bw;
+            const minAxis = vw >= 1100 ? 320 : 200;
+            const cap = Math.max(320, bw - minAxis);
             const need = Math.min(480, widest) + Math.max(0, labelW - cellW) + 6;
             const target = Math.round(Math.min(cap, need));
             if (Math.abs(target - labelW) < 3) return;
@@ -942,7 +944,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname">{shortName(row.item.name, '', false, 40)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
+                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
