@@ -161,10 +161,10 @@ export function DelayLog({ project, update }: { project: Project; update: (p: Pr
     const sum = (k?: DelayEntry['cls']) => list.filter((d) => !k || d.cls === k).reduce((s, d) => s + d.days, 0);
     return <>
         <div className="boq-sub">سجل التأخيرات</div>
-        <div className="boq-lib-add">
+        <div className="boq-lib-add boq-delay-add">
             <DateField label="تاريخ الحدث" value={date} onChange={(v) => v && setDate(v)} />
-            <input className="boq-input" placeholder="السبب (مثال: تأخر توريد الحديد)" value={text} onChange={(e) => setText(e.target.value)} />
-            <input className="boq-input" placeholder="المسؤول (مقاول / عميل / مورد)" value={party} onChange={(e) => setParty(e.target.value)} />
+            <input className="boq-input" placeholder="السبب" title="السبب (مثال: تأخر توريد الحديد)" aria-label="السبب" value={text} onChange={(e) => setText(e.target.value)} />
+            <input className="boq-input" placeholder="المسؤول" title="المسؤول (مقاول / عميل / مورد)" aria-label="المسؤول" value={party} onChange={(e) => setParty(e.target.value)} />
             <select value={cls} onChange={(e) => setCls(e.target.value as DelayEntry['cls'])} aria-label="تصنيف التأخير">{(Object.keys(CLS) as DelayEntry['cls'][]).map((k) => <option key={k} value={k}>{CLS[k]}</option>)}</select>
             <input className="boq-input" type="number" min={0} value={days} onChange={(e) => setDays(Math.max(0, Math.round(nv(e.target.value))))} aria-label="أيام التأخير" />
             <button type="button" className="boq-btn" title={!text.trim() ? 'اكتب وصف التأخير الأول' : days <= 0 ? 'اكتب عدد أيام التأخير (أكبر من صفر)' : ''} disabled={!text.trim() || days <= 0} onClick={() => { update({ ...project, delays: list.concat([{ id: Math.random().toString(36).slice(2, 9), date, text: text.trim(), party: party.trim(), cls, days }]) }); setText(''); setParty(''); }}>+ سجّل التأخير</button>

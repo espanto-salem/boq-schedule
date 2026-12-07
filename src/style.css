@@ -2860,3 +2860,22 @@ html body .boq-gantt .boq-ghead .boq-glabel { background: #F9FAFB !important; }
 /* عمود الأعمدة مقيّد: الاسم بيقصّر والشارت ياخد نصيبه (parent 14:51) */
 html body .boq-gantt .boq-glabel.is-item { max-width: 100% !important; overflow: hidden !important; }
 html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { min-width: 0 !important; flex: 1 1 auto !important; }
+/* قاعدة عامة: أي زرار فعله حقيقي يبان زرار خفيف مش نص مسطّر (parent 14:56) */
+html body .boq-btn.is-quiet {
+  padding: 4px 8px !important;
+  border-radius: 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-ink-2) !important;
+  cursor: pointer !important;
+  transition: background .12s ease;
+}
+html body .boq-btn.is-quiet:hover { background: #F3F4F6 !important; }
+html body .boq-btn.is-quiet:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 2px; }
+html[data-boq-theme="dark"] .boq-btn.is-quiet:hover { background: rgba(255,255,255,.12) !important; }
+html body .boq-side-export.is-quiet { padding: 12px !important; }
+/* سجل التأخيرات: صف بعروض صريحة، مفيش بلاسهولدر بيتقص (parent 14:59) */
+html body .boq-lib-add.boq-delay-add { display: grid !important; grid-template-columns: 150px minmax(220px, 1fr) 180px 140px 72px auto; gap: 8px; align-items: center; }
+html body .boq-delay-add > *, html body .boq-delay-add input, html body .boq-delay-add select { min-width: 0 !important; box-sizing: border-box; width: 100%; text-overflow: ellipsis; }
+html body .boq-delay-add > .boq-btn { width: auto !important; white-space: nowrap; }
