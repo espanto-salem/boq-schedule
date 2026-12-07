@@ -3228,3 +3228,7 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
     .boq-row.is-track { grid-template-columns: minmax(0, 1fr) 52px 140px 108px; }
     .boq-row.is-track .boq-tag { white-space: nowrap; justify-self: center; }
 }
+
+/* تضاد: نصوص جوه الشريط الجانبي الغامق كانت بلون حبر غامق (1.6:1 و1.76:1) */
+.boq-side-proj .boq-caption { color: #C7D4E4; }
+.boq-side-proj .boq-demolink { color: #9FC4EE; }
