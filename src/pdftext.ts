@@ -11,6 +11,8 @@ const INK = '#1f2a44'; const MUTE = '#5f6a80'; const RED = '#d62839'; const BLUE
 export const dmy = (iso: string): string => { const p = iso.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso; };
 const iso = (d: Date) => `${d.getUTCFullYear()}-${`${d.getUTCMonth() + 1}`.padStart(2, '0')}-${`${d.getUTCDate()}`.padStart(2, '0')}`;
 
+import logoPdf from './assets/logo-pdf.png';
+
 async function b64(url: string): Promise<string> {
     const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
     let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -151,6 +153,8 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     const { jsPDF } = await import('jspdf');
     installTextLayer(jsPDF);
     const [rb, bb] = await Promise.all([b64(regularUrl), b64(boldUrl)]);
+    let logoData: string | null = null;
+    try { logoData = 'data:image/png;base64,' + (await b64(logoPdf)); } catch (e) { void e; logoData = null; }
     const pdf: Pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
     pdf.addFileToVFS('plex-r.ttf', rb); pdf.addFont('plex-r.ttf', 'PlexAr', 'normal');
     pdf.addFileToVFS('plex-b.ttf', bb); pdf.addFont('plex-b.ttf', 'PlexAr', 'bold');
@@ -165,7 +169,9 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     const newPage = (title: string) => {
         if (!first) pdf.addPage('a4', 'landscape');
         first = false; heads.push(title);
+        const isFirstPage = first;
         pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 16, 'F');
+        if (isFirstPage && !withCover && logoData) { try { pdf.addImage(logoData, 'PNG', MX, 3.2, 24, 24 * 332 / 1200); } catch (e) { void e; } }
         pdf.setTextColor(255, 255, 255); pdf.setFont('PlexAr', 'bold'); pdf.setFontSize(14); T(pdf, title, W - MX, 10.5);
         pdf.setFont('PlexAr', 'normal'); pdf.setFontSize(9);
         // اسم المشروع وتاريخ الطباعة في خانتين منفصلتين على الشمال، والعنوان على اليمين، من غير تداخل
@@ -470,9 +476,8 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         pdf.setFillColor(243, 241, 236); pdf.rect(0, 0, W, H, 'F');
         pdf.setFillColor(31, 42, 68); pdf.rect(0, 0, W, 30, 'F');
         // مساحة الشعار: اسم التطبيق في مربع أبيض على اليمين
-        pdf.setFillColor(255, 255, 255); pdf.roundedRect(W - MX - 48, 6, 48, 18, 3, 3, 'F');
-        font(true, 13, INK); T(pdf, 'جدول', W - MX - 24, 14.5, 'center');
-        font(false, 6, MUTE); T(pdf, 'الكميات والبرنامج الزمني', W - MX - 24, 20, 'center');
+        if (logoData) { try { pdf.addImage(logoData, 'PNG', W - MX - 62, 5.5, 62, 62 * 332 / 1200); } catch (e) { void e; } }
+        else { pdf.setFillColor(255, 255, 255); pdf.roundedRect(W - MX - 48, 6, 48, 18, 3, 3, 'F'); font(true, 13, INK); T(pdf, 'جدول', W - MX - 24, 14.5, 'center'); }
         font(false, 9, '#ffffff'); T(pdf, `تاريخ التقرير: ${today}`, MX + 55, 17, 'left');
         font(true, 22, INK); T(pdf, 'تقرير المشروع', W / 2, 68, 'center');
         font(true, 15, INK); T(pdf, fit(pdf, c.name, W - 2 * MX), W / 2, 80, 'center');
