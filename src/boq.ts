@@ -964,7 +964,9 @@ const UNIT_ALIASES: { unit: string; words: string[] }[] = [
 export function normFor(name: string): Norm | null {
     let best: Norm | null = null;
     let score = 0;
-    const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2 && word !== 'أسفل' && word !== 'اسفل');
+    // كلمات حشو («اعمال/بند/توريد») كانت بتخلي «اعمال الحفر» مالوش نموذج فيقع على التقدير العام بالوحدة
+    const GENERIC = new Set(['اعمال', 'أعمال', 'إعمال', 'عمل', 'بند', 'بنود', 'توريد', 'جميع', 'كامل', 'كاملة']);
+    const words = name.split(/[\s,()/\\-]+/).map((word) => word.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((word) => word.length > 2 && word !== 'أسفل' && word !== 'اسفل' && !GENERIC.has(word));
     if (!words.length) return null;
     // معدلات موثقة من قاعدة المعرفة المنظمة src/kb/productivity.ts (مراجعة Noor، خبرة سوق مصر 2024-2026، حالتها «راجعها خبير»)
     {
@@ -988,7 +990,7 @@ export function normFor(name: string): Norm | null {
         }
     });
     if (score >= 2) return best;
-    if (score === 1 && words.length === 1 && words[0].length >= 4) return best;
+    if (score === 1 && words.length === 1 && words[0].length >= 3) return best;
     return null;
 }
 

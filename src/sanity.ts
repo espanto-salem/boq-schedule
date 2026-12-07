@@ -50,7 +50,8 @@ export function saneProd(item: Item): { item: Item; changed: boolean } {
 export interface Sug { value: number; basis: string; conf?: string; range?: string }
 const mid = (b: [number, number]) => Math.round(Math.sqrt(b[0] * b[1]) * 10) / 10;
 export function suggestProd(item: Item): Sug | null {
-    const toks = (item.name || '').split(/\s+/).filter((t) => t.length > 2);
+    const GEN = new Set(['اعمال', 'أعمال', 'إعمال', 'عمل', 'بند', 'بنود', 'توريد', 'جميع', 'كامل', 'كاملة']);
+    const toks = (item.name || '').split(/[\s,()/\\-]+/).map((t) => t.replace(/^(وال|فال|بال|كال|لل|ال|و)/, '')).filter((t) => t.length > 2 && !GEN.has(t));
     const hit = NORMS.filter((n) => n.unit === item.unit && n.trade === item.trade).map((n) => ({ n, sc: toks.filter((t) => n.name.includes(t)).length })).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc)[0];
     if (hit) return { value: hit.n.prod, basis: `معدل الإنتاجية المعتاد لـ«${hit.n.name}»: ${hit.n.prod} ${item.unit}/يوم للطقم (جدول الإنتاجية في التطبيق)`, conf: 'عالية — من جدول إنتاجية معتاد' };
     const b = prodBounds(item.name, item.unit);

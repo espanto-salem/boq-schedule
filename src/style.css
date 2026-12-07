@@ -2460,3 +2460,29 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
 .boq-libtable th:nth-child(5) { width: 138px; }
 .boq-cellsug > button { font-size: 10px !important; padding: 1px 5px !important; }
 .boq-libtable td[data-l="البند"] { min-width: 240px; }
+
+/* ---- صف السنة: «2011» كانت بتتقص لأن الخانة أضيق من الكلمة. النص يبان كامل فوق خانة السنة اللي بعدها ---- */
+.boq-years { direction: ltr; }
+.boq-year { overflow: visible; }
+.boq-year:first-child { justify-content: flex-start !important; padding-inline-start: 6px; z-index: 2; background: #eef1f6; }
+
+/* ---- بار ملخص المجموعة (P6): مثلثين واضحين تحت طرفي البار بدل الشكل المسطح ---- */
+.boq-gantt .boq-grollup { height: 9px !important; opacity: .92; background: var(--ds-ink-2); clip-path: none; }
+.boq-gantt .boq-grollup::before, .boq-gantt .boq-grollup::after { content: ''; position: absolute; top: 100%; width: 0; height: 0; border-top: 6px solid var(--ds-ink-2); }
+.boq-gantt .boq-grollup::before { left: 0; border-right: 7px solid transparent; }
+.boq-gantt .boq-grollup::after { right: 0; border-left: 7px solid transparent; }
+
+/* ---- جدول الإنتاجية على التابلت (701–900px): العرض المثبّت كان بيسحق عمود اسم البند لنص رأسي ---- */
+@media (max-width: 900px) and (min-width: 701px) {
+  html body .boq-libtable { table-layout: auto !important; }
+  html body .boq-libtable th:nth-child(1) { width: 46px; }
+  html body .boq-libtable th:nth-child(3) { width: 48px; }
+  html body .boq-libtable th:nth-child(6) { width: 64px; }
+  html body .boq-libtable th:nth-child(7) { width: 92px; }
+  html body .boq-libtable th:nth-child(2), html body .boq-libtable td[data-l="البند"] { min-width: 168px; }
+  html body .boq-libtable th, html body .boq-libtable td { padding: 4px 4px; }
+  html body .boq-libtable .boq-libname { font-size: 12px; }
+  html body .boq-libtable .boq-cellsug { gap: 3px; }
+  html body .boq-libtable .boq-cellsug .boq-input.boq-mini { width: 42px; flex: 0 0 42px; }
+  html body .boq-libtable .boq-cellsug > button { font-size: 9.5px !important; padding: 1px 4px !important; }
+}
