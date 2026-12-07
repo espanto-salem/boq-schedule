@@ -3222,3 +3222,9 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
 /* F08/F09: نصوص قسم الأسعار على خلفية الهبوط الغامقة — لازم تباين ≥4.5:1 (كانت 1.03 و1.88) */
 .boq-ob.is-landing .lp-price h2 { color: #F4F7FB; }
 .boq-ob.is-landing .lp-price-note { color: #D9E2EE; }
+
+/* F09: عمود الحالة 70px كان بيقطع «لم يُسجل بعد» عند حد الكونتينر — وسّعناه ومنعنا اللف */
+@media (min-width: 701px) {
+    .boq-row.is-track { grid-template-columns: minmax(0, 1fr) 52px 140px 108px; }
+    .boq-row.is-track .boq-tag { white-space: nowrap; justify-self: center; }
+}
