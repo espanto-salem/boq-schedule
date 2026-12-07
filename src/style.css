@@ -2683,3 +2683,24 @@ html body .boq-gantt .boq-glabel.is-item > .boq-gunit { font-size: 12px; }
 
 html body .boq-gantt .boq-glabel.is-item > .boq-colgrip::after { background: transparent; }
 html body .boq-gantt .boq-glabel.is-item > .boq-colgrip:hover::after { background: var(--ds-blue, #5c76ad); }
+
+/* ---- خلايا التواريخ: عرض كافي لـdd/mm/yyyy ومن غير قصّ ولا تصغير ---- */
+html body .boq-gantt .boq-glabel > .boq-gcol { flex: 0 0 auto; white-space: nowrap; overflow: visible; text-overflow: clip; }
+html body .boq-gantt .boq-glabel > .boq-gcol.is-st,
+html body .boq-gantt .boq-glabel > .boq-gcol.is-en { width: 74px; min-width: 74px; }
+@media (max-width: 860px) {
+  html body .boq-gantt .boq-glabel > .boq-gcol.is-st,
+  html body .boq-gantt .boq-glabel > .boq-gcol.is-en { width: 70px; min-width: 70px; font-size: 11px; }
+}
+
+/* ---- شريط تمرير أفقي واحد بس (اللي تحت) + هيدر أقصر + صفوف على قد المحتوى ---- */
+html body .boq-gantt { overflow-x: visible !important; }
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item,
+  html body .boq-gantt .boq-gbody > .boq-gtrack:not(.is-mile):not(.is-group) { height: auto !important; min-height: 40px !important; }
+}
+
+
+
+/* صف السنة فوق الشهور مكرر (اسم الشهر مكتوب فيه السنة) وبيطوّل الهيدر من غير فايدة */
+html body .boq-gantt .boq-ghead .boq-axiswrap > *:not(.boq-months):not(.boq-ruler) { display: none !important; }

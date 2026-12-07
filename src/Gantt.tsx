@@ -62,18 +62,31 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
-    const [gNameRaw] = useLocalState('boq.gname.v1', 0);
-    const [gNameManual, setGNameManual] = useLocalState('boq.gname.manual', false);
-    const [gcolsRaw, setGcolsSaved] = useLocalState('boq.gcols.v1', {});
+    const projKey = String((project && ((project as { id?: string }).id || (project as { name?: string }).name)) || 'default');
+    const [gNameRaw] = useLocalState(`boq.gcols.${projKey}.name.v1`, 0);
+    const [gNameManual, setGNameManual] = useLocalState(`boq.gcols.${projKey}.manual`, false);
+    const [gcolsRaw, setGcolsSaved] = useLocalState(`boq.gcols.${projKey}.v1`, {});
     const [gcolsLive, setGcolsLive] = useState<Record<string, number> | null>(null);
     const savedCols = (gcolsRaw && typeof gcolsRaw === 'object' ? gcolsRaw : {}) as Record<string, number>;
     const gcols: Record<string, number> = { ...savedCols, ...(gcolsLive || {}) };
+    useEffect(() => {
+        try {
+            const raw = window.localStorage.getItem(`boq.gcols.${projKey}.v1`);
+            setGcolsSaved(raw ? JSON.parse(raw) : {});
+        } catch (e) { void e; setGcolsSaved({}); }
+        setGcolsLive(null);
+    }, [projKey]);
     const nameCap = Math.max(400, Math.min(1500, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.95)));
     const gNameSavedW = typeof gNameRaw === 'number' ? Math.max(0, Math.min(nameCap, gNameRaw)) : 0;
     const gNameW = Math.max(0, Math.min(nameCap, gcols.name || gNameSavedW || 0));
     const colStyle = (() => {
         const style: Record<string, string> = {};
-        if (gNameW > 0) style['--boq-name'] = `${gNameW}px`;
+        if (gNameW > 0) {
+            const scEl = typeof document !== 'undefined' ? document.querySelector('.boq-gscroll') as HTMLElement | null : null;
+            const avail = scEl && scEl.clientWidth > 0 ? scEl.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1200);
+            const nameCapPx = Math.max(200, Math.round(avail * 0.55));
+            style['--boq-name'] = `${Math.min(gNameW, nameCapPx)}px`;
+        }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
         return style as React.CSSProperties;
     })();
@@ -227,7 +240,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const bw = sc ? sc.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 900);
             // سقف: عمود الاسم مياكلش المسار — محور الأيام يفضل 320px على الشاشات الواسعة و200px على الضيقة
             const vw = typeof window !== 'undefined' ? window.innerWidth : bw;
-            const minAxis = vw >= 1100 ? 320 : 200;
+            const minAxis = Math.max(vw >= 1100 ? 320 : 200, Math.round(bw * 0.45));
             const cap = Math.max(320, bw - minAxis);
             // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
             const need = Math.min(300, widest) + fixedW + 6;
@@ -1127,7 +1140,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                 /> : null}
                                 {!row.item.milestone && <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
-                                    style={{ left: `${X(row.item.es)}%`, width: `${Math.max(pct(barDays(row.item), span), 0.9)}%`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
+                                    style={{ left: `${X(row.item.es)}%`, width: `max(${Math.max(pct(barDays(row.item), span), 0.9)}%, 10px)`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
                                     onPointerDown={(event) => {
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
                                         event.stopPropagation(); event.preventDefault();
