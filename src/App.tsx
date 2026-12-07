@@ -563,7 +563,8 @@ export function App() {
     const setCols = (next: string[]) => { setItemCols(next); try { localStorage.setItem('boq-item-cols', JSON.stringify(next)); } catch (e) { void e; } };
     const nameW = typeof itName === 'number' ? itName : 0;
     const dtW = typeof dtName === 'number' ? dtName : 0;
-    const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(0,1fr)'} ${itemCols.length ? itemCols.map(() => 'minmax(64px,auto)').join(' ') : ''}`;
+    const COLW: Record<string, string> = { qty: '64px', dur: '96px', dates: '200px' };
+    const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(320px,1fr)'} ${itemCols.length ? itemCols.map((k) => COLW[k] || '96px').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
     const [confirmClear, setConfirmClear] = useState(false);

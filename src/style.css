@@ -2926,3 +2926,13 @@ html body .boq-switch.is-on .boq-switch-knob { background: #1d7a4d; }
 html body .boq-switch.is-on .boq-switch-knob::after { inset-inline-start: 18px; }
 html body .boq-switch b { font-weight: 700; }
 html body .boq-switch:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 2px; }
+
+/* جدول البنود: عمود الاسم سطر واحد 13px + صفوف 44px + أعمدة ثابتة العرض */
+html body .boq-icell.is-name b { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 20px; }
+html body .boq-irow.is-open .boq-icell.is-name b { -webkit-line-clamp: 1; }
+html body .boq-irow .boq-icell.is-name { flex-wrap: nowrap; overflow: hidden; }
+html body .boq-irow .boq-icell.is-name > * { flex: 0 0 auto; }
+html body .boq-irow .boq-icell.is-name > b { flex: 0 1 auto; min-width: 0; }
+html body .boq-irow:not(.is-head) { box-sizing: border-box; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+html body .boq-irow .boq-icell.is-name .boq-secchip { height: 22px; min-height: 22px; padding: 0 8px; font-size: 11px; }
+html body .boq-irow .boq-icell.is-name .boq-idel { width: 26px; height: 26px; min-height: 26px; }
