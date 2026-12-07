@@ -2618,8 +2618,8 @@ html body .boq-gantt .boq-gbody .boq-glabel > .boq-gms,
 html body .boq-gantt .boq-gbody .boq-glabel > .boq-ghide { box-sizing: border-box !important; padding: 0 !important; }
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h,
 html body .boq-gantt .boq-gbody .boq-glabel > .boq-gunit { flex: 0 0 38px !important; width: 38px !important; }
-html body .boq-gantt .boq-ghead .boq-glabel > .boq-gname,
 html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname { flex: 1 1 auto !important; width: auto !important; min-width: 0 !important; }
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gname { flex: 1 1 auto; width: auto; min-width: 0; }
 /* مقابض السحب في الهيدر كانت بتزوّد فراغين حوالين كل مقبض (gap+gap) وتزيح الأعمدة */
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: -1.5px !important; flex: 0 0 0 !important; width: 0 !important; }
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
@@ -2643,3 +2643,8 @@ html body .boq-gantt .boq-mdate { background: var(--ds-bg1); padding: 0 2px; z-i
 /* خط النهارده يعدّي تحت تاريخ المعلم */
 html body .boq-gantt .boq-today { z-index: 1; }
 html body .boq-gantt .boq-today-tag.is-head { font-size: 9px !important; padding: 0 3px !important; top: 2px !important; }
+
+/* الأشرطة والمعينات في نص الصف مهما كان ارتفاعه (الصف بقى 45px بعد التفاف الاسم) */
+html body .boq-gantt .boq-bar { top: 50% !important; transform: translateY(-50%) !important; }
+html body .boq-gantt .boq-mile.is-user { top: 50% !important; transform: translateY(-50%) rotate(45deg) !important; }
+html body .boq-gantt .boq-mile.is-start, html body .boq-gantt .boq-mile.is-end { top: 50% !important; }

@@ -240,6 +240,31 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         window.addEventListener('resize', kick);
         return () => { window.clearTimeout(timer); window.removeEventListener('resize', kick); };
     }, [nameSig, gNameManual, showCode, hideCols.join(','), gcolsRaw]);
+
+    // مصدر واحد لعرض الأعمدة: خلايا الهيدر بتاخد عرضها من خلية الصف المقابلة بعد الرسم
+    useEffect(() => {
+        const align = () => {
+            const head = document.querySelector('.boq-ghead .boq-glabel') as HTMLElement | null;
+            const row = document.querySelector('.boq-glabel.is-item') as HTMLElement | null;
+            if (!head || !row) return;
+            const pick = (el: HTMLElement) => [...el.children].filter((c) => !((c as HTMLElement).className || '').includes('colgrip')) as HTMLElement[];
+            const rk = pick(row);
+            const hk = pick(head);
+            const n = Math.min(rk.length, hk.length);
+            for (let i = 0; i < n; i += 1) {
+                if (hk[i].classList.contains('boq-gact-h')) break;
+                const w = Math.round(rk[i].getBoundingClientRect().width);
+                if (w > 0 && hk[i].dataset.w !== String(w)) {
+                    hk[i].dataset.w = String(w);
+                    hk[i].style.flex = `0 0 ${w}px`;
+                    hk[i].style.width = `${w}px`;
+                }
+            }
+        };
+        const timer = window.setTimeout(align, 120);
+        window.addEventListener('resize', align);
+        return () => { window.clearTimeout(timer); window.removeEventListener('resize', align); };
+    });
     const [showDeps, setShowDeps] = useState(true);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
