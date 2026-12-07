@@ -7,6 +7,13 @@ import { Caption, Group } from './ui';
 
 interface MetaRow { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }
 
+// D-24 (خصوصية): البريد الكامل مايتعرضش في القايمة — أول حرف + •••@الدومين، وزرار «إظهار» للمالك
+const maskEmail = (email: string) => {
+    const at = email.indexOf('@');
+    if (at < 1) return '•••';
+    return `${email.slice(0, 1)}•••${email.slice(at)}`;
+};
+
 const fmtDay = (ts?: number) => {
     if (!ts) return '-';
     const d = new Date(ts);
@@ -24,6 +31,7 @@ export function AdminPanel({ user }: { user: User }) {
     const [busy, setBusy] = useState('');
     const [pid, setPid] = useState('');
     const [ver, setVer] = useState('');
+    const [shownMail, setShownMail] = useState<Record<string, boolean>>({});
     const bundleVer = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
     useEffect(() => {
         let on = true;
@@ -100,7 +108,7 @@ export function AdminPanel({ user }: { user: User }) {
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
                 {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
                 {list.length ? <div className="boq-table-wrap"><table className="boq-table is-admin"><thead><tr><th>البريد الإلكتروني</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td className="is-last" dir="ltr">{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names"><span className="is-names-in">{r.names || '-'}</span></td><td className="is-prem">{prem[uid] || uid === ADMIN_UID ? <b className="boq-cmdok">بريميوم ✓</b> : 'مجاني'}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email ? (shownMail[uid] ? <>{r.email}{' '}<button type="button" className="boq-btn is-quiet" onClick={() => setShownMail((m) => ({ ...m, [uid]: false }))}>إخفاء</button></> : <>{maskEmail(r.email)}{' '}<button type="button" className="boq-btn is-quiet" aria-label="إظهار البريد الكامل" onClick={() => setShownMail((m) => ({ ...m, [uid]: true }))}>إظهار</button></>) : '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td className="is-last" dir="ltr">{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names"><span className="is-names-in">{r.names || '-'}</span></td><td className="is-prem">{prem[uid] || uid === ADMIN_UID ? <b className="boq-cmdok">بريميوم ✓</b> : 'مجاني'}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
                         {uid === ADMIN_UID ? null : <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>}
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>

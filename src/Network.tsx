@@ -100,6 +100,25 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
     }, [width, height, scale, critOnly]);
     const canvasW = Math.max(width, fit.w);
     const canvasH = Math.max(height, fit.h);
+    // F07: «ملاءمة الشاشة» — الشبكة كلها تبان جوه الإطار، مش مقطوعة من الجنب
+    const manualRef = useRef(false);
+    const fitToScreen = () => {
+        const wrap = wrapRef.current;
+        if (!wrap) return;
+        const w = Math.max(160, wrap.clientWidth - 6);
+        const h = Math.max(160, wrap.clientHeight - 6);
+        const byW = w / Math.max(1, canvasW);
+        const byH = h / Math.max(1, canvasH);
+        const z = Math.min(1, byW, byH > 0 ? byH : byW);
+        setScale(Math.max(0.2, Math.floor(z * 100) / 100));
+        wrap.scrollTop = 0;
+        wrap.scrollLeft = 0;
+    };
+    useEffect(() => {
+        if (manualRef.current) return;
+        fitToScreen();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [critOnly, full, canvasW, canvasH]);
 
     const position = new Map<string, { x: number; y: number }>();
     columnKeys.forEach((key) => {
@@ -209,10 +228,11 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
 
     return <div ref={rootRef} className={`boq-netroot${full ? ' is-full' : ''}${linkMode ? ' is-linkmode' : ''}`}>
         <div className="boq-gtools">
-            <button type="button" className="boq-gtool" aria-label="تكبير الشبكة" title="تكبير الشبكة" onClick={() => setScale((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
-            <button type="button" className="boq-gtool" aria-label="تصغير الشبكة" title="تصغير الشبكة" onClick={() => setScale((z) => Math.max(0.4, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
+            <button type="button" className="boq-gtool" aria-label="تكبير الشبكة" title="تكبير الشبكة" onClick={() => { manualRef.current = true; setScale((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100)); }}>تكبير +</button>
+            <button type="button" className="boq-gtool" aria-label="تصغير الشبكة" title="تصغير الشبكة" onClick={() => { manualRef.current = true; setScale((z) => Math.max(0.4, Math.round((z - 0.25) * 100) / 100)); }}>تصغير −</button>
             <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
-            <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
+            <button type="button" className="boq-gtool" onClick={() => { manualRef.current = false; fitToScreen(); }}>ملاءمة الشاشة</button>
+            <button type="button" className="boq-gtool" onClick={() => { manualRef.current = true; setScale(1); }}>المقياس الأصلي</button>
             <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
         </div>
