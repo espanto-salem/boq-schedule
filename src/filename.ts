@@ -28,8 +28,18 @@ export function translit(name: string): string {
 
 export function fileBase(name: string): string {
     const clean = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    // الحروف اللاتينية لو موجودة في الاسم هي الأساس
     const latin = clean.replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const base = /[\p{L}\p{N}]/u.test(clean) ? (latin || translit(clean)) : '';
-    const safe = base.replace(/[^A-Za-z0-9 -]+/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
-    return safe || translit(clean) || 'gadwal';
+    const safe = latin.replace(/[^A-Za-z0-9 -]+/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
+    if (safe.replace(/[^A-Za-z0-9]/g, '').length >= 3) {
+        if (safe.length <= 24) return safe;
+        const cut = safe.slice(0, 24);
+        const at = cut.lastIndexOf('-');
+        return (at > 8 ? cut.slice(0, at) : cut).replace(/-+$/, '');
+    }
+    // اسم عربي بالكامل: الترجمة الحرفية بتطلع كلام مش مفهوم (alakhasos-ghir-masara)،
+    // فبنستخدم project-<رقم ثابت من الاسم>: مقروء ومستقر وبيعطي نفس الملف لنفس المشروع
+    let h = 0;
+    for (const ch of Array.from(clean)) h = (h * 31 + (ch.codePointAt(0) || 0)) % 9000;
+    return `project-${1000 + h}`;
 }

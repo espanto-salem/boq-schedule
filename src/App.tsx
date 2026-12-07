@@ -4409,7 +4409,7 @@ export function App() {
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">1 · تصدير الجدول الزمني (يفتح في بريمافيرا أو MS Project)</span>
                     <div className="boq-modal-acts">
-                        <button type="button" className="boq-btn is-primary" title="XER — تجريبي: لو بريمافيرا رفضه، استخدم MS Project XML" onClick={() => exportChecked('xer')}>⬇ بريمافيرا (XER)</button>
+                        <button type="button" className="boq-btn is-primary" title="XER — افتحه من File ← Open في بريمافيرا" onClick={() => exportChecked('xer')}>⬇ بريمافيرا (XER)</button>
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     </div>
                     <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
