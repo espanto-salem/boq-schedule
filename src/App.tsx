@@ -4384,11 +4384,11 @@ export function App() {
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">1 · تصدير الجدول الزمني (يفتح في بريمافيرا أو MS Project)</span>
                     <div className="boq-modal-acts">
-                        <button type="button" className="boq-btn is-primary" onClick={() => exportChecked('xer')}>⬇ بريمافيرا (XER)</button>
+                        <button type="button" className="boq-btn is-primary" title="XER — تجريبي: لو بريمافيرا رفضه، استخدم MS Project XML" onClick={() => exportChecked('xer')}>⬇ بريمافيرا (XER)</button>
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     </div>
                     <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
-                    <p className="boq-note" style={{ fontSize: 12 }}>لو ظهرلك «Invalid command line parameter»: متفتحش الـ XER بدبل كليك.<br />افتح بريمافيرا ثم <bdi dir="ltr" style={{ unicodeBidi: 'isolate', whiteSpace: 'nowrap' }}>File → Open</bdi> واختار الملف: <bdi dir="ltr" style={{ unicodeBidi: 'isolate', whiteSpace: 'nowrap' }}>gadwal-masana-sonaj-2026-12-07.xer</bdi></p>
+                    
                 </div>
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">2 · الأقسام اللي هتظهر في التقرير</span>
