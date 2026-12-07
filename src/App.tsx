@@ -563,8 +563,8 @@ export function App() {
     const setCols = (next: string[]) => { setItemCols(next); try { localStorage.setItem('boq-item-cols', JSON.stringify(next)); } catch (e) { void e; } };
     const nameW = typeof itName === 'number' ? itName : 0;
     const dtW = typeof dtName === 'number' ? dtName : 0;
-    const COLW: Record<string, string> = { qty: '64px', dur: '96px', dates: '200px' };
-    const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(320px,1fr)'} ${itemCols.length ? itemCols.map((k) => COLW[k] || '96px').join(' ') : ''}`;
+    const COLW: Record<string, string> = { qty: '56px', dur: '88px', dates: '176px' };
+    const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(380px,1fr)'} ${itemCols.length ? itemCols.map((k) => COLW[k] || '96px').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
@@ -1828,9 +1828,12 @@ export function App() {
     };
     const addHoliday = () => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayInput)) return;
-        const list = (project.holidays || []).filter((day) => day !== holidayInput).concat([holidayInput]).sort();
+        const day = holidayInput;
+        const already = (project.holidays || []).includes(day);
+        const list = (project.holidays || []).filter((d) => d !== day).concat([day]).sort();
         update({ ...project, holidays: list });
         setHolidayInput('');
+        setToast(already ? `إجازة ${fmtDate(parseISO(day))} مضافة على المشروع بالفعل` : `اتضافت إجازة ${fmtDate(parseISO(day))}`);
     };
     const goTo = (id: string) => {
         const node = document.getElementById(id);
@@ -3820,11 +3823,11 @@ export function App() {
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
                         <span className="boq-icell is-name"><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
-                            {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
+                            {item.sec ? <em className="boq-secchip" title={item.sec}>{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
-                            <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em>
+                            <em className="boq-ichev" role="img" aria-label={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'} title={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}>⋯</em>
                             <button
                                 type="button"
                                 className={`boq-idel${delAsk === item.id ? ' is-ask' : ''}`}

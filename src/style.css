@@ -2936,3 +2936,18 @@ html body .boq-irow .boq-icell.is-name > b { flex: 0 1 auto; min-width: 0; }
 html body .boq-irow:not(.is-head) { box-sizing: border-box; min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
 html body .boq-irow .boq-icell.is-name .boq-secchip { height: 22px; min-height: 22px; padding: 0 8px; font-size: 11px; }
 html body .boq-irow .boq-icell.is-name .boq-idel { width: 26px; height: 26px; min-height: 26px; }
+/* جدول البنود — توزيع خلية الاسم: الاسم ياخد الباقي والشرائح flex:none (parent 15:21) */
+html body .boq-irow .boq-icell.is-name { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; }
+html body .boq-irow .boq-icell.is-name > b { flex: 1 1 auto; min-width: 0; }
+html body .boq-irow .boq-icell.is-name > .boq-secchip,
+html body .boq-irow .boq-icell.is-name > .boq-badge,
+html body .boq-irow .boq-icell.is-name > .boq-ichev,
+html body .boq-irow .boq-icell.is-name > .boq-idel { flex: 0 0 auto; }
+html body .boq-irow .boq-icell.is-name .boq-secchip { width: 40px; min-width: 40px; max-width: 40px; height: 22px; min-height: 22px; padding: 0; justify-content: center; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .boq-irow .boq-icell.is-name .boq-ichev { width: 28px; height: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; border-radius: 6px; border: 1px solid var(--ds-hairline, #e6eaf2); background: var(--ds-raised, #f9fafb); color: var(--ds-ink-2, #475569); cursor: pointer; }
+html body .boq-irow .boq-icell.is-name .boq-idel { width: 32px; height: 32px; min-height: 32px; }
+html body .boq-irow:not(.is-head) { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
+html body .boq-irow.is-crit { box-shadow: none !important; position: relative; }
+html body .boq-irow.is-crit::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 3px; background: var(--ds-red, #b42318); border-radius: 0 2px 2px 0; }
+html body .boq-irow .boq-icell.is-name { gap: 5px; }
+html body .boq-irow .boq-icell.is-name .boq-badge { padding: 1px 7px; }
