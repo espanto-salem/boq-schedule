@@ -278,7 +278,7 @@ export function DateField(props: { value: string; onChange: (iso: string) => voi
     useEffect(() => { setText(isoToDmy(props.value)); setBad(false); }, [props.value]);
     const commit = (t: string) => { if (!t.trim()) { setBad(false); props.onChange(''); return; } const iso = dmyToIso(t); if (iso) { setBad(false); props.onChange(iso); } else setBad(true); };
     return <span className="boq-datef">
-        <input type="text" inputMode="numeric" dir="ltr" className={bad ? 'is-bad' : ''} placeholder="يوم/شهر/سنة  مثال 15/03/2027" value={text} aria-label={props.label} onChange={(e) => { setText(e.target.value); const iso = dmyToIso(e.target.value); if (iso) { setBad(false); props.onChange(iso); } }} onBlur={(e) => commit(e.target.value)} />
+        <input type="text" inputMode="numeric" dir="ltr" className={bad ? 'is-bad' : ''} placeholder="15/03/2027" value={text} aria-label={props.label} onChange={(e) => { setText(e.target.value); const iso = dmyToIso(e.target.value); if (iso) { setBad(false); props.onChange(iso); } }} onBlur={(e) => commit(e.target.value)} />
         <button type="button" className="boq-cal-btn" aria-label={props.label + ' — فتح التقويم'} aria-expanded={open} onClick={() => setOpen(!open)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
         </button>
@@ -4224,7 +4224,7 @@ export function App() {
                 </div>
                 <div className="boq-chips2">
                     {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}<button type="button" aria-label="شيل الإجازة" onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
-                    {!(project.holidays || []).length && <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em>}
+                    {!(project.holidays || []).length ? <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em> : <em className="boq-muted">إجازات مضافة ({(project.holidays || []).length}) — دوس × عشان تشيل أي إجازة.</em>}
                 </div>
             </div>
             <details className="boq-field">

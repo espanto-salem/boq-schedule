@@ -2913,3 +2913,5 @@ html body .boq-dt-table .is-end { text-align: end; }
 html body .boq-dt-table.is-sticky th.is-sticky, html body .boq-dt-table.is-sticky td.is-sticky { position: sticky; right: 0; background: var(--ds-bg1, #fff); box-shadow: inset -1px 0 0 #E5E7EB; z-index: 2; }
 html body .boq-dt-table.is-sticky thead th.is-sticky { background: #F9FAFB; z-index: 3; }
 html body .boq-dt-empty { color: var(--ds-ink-3, #5f6a80); text-align: center !important; }
+/* الزرار المعطّل يبان معطّل (parent 15:02) */
+html body .boq-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
