@@ -265,7 +265,99 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         window.addEventListener('resize', align);
         return () => { window.clearTimeout(timer); window.removeEventListener('resize', align); };
     });
-    const [showDeps, setShowDeps] = useState(true);
+
+    // ارتفاع الصفوف مش ثابت (الاسم بيلتف)، فالأسهم بتتحسب من مكان كل صف الفعلي مش من رقم ثابت
+    const linksRef = useRef<SVGSVGElement | null>(null);
+    const [rowGeom, setRowGeom] = useState<{ rows: { top: number; h: number }[]; total: number }>({ rows: [], total: 0 });
+    useEffect(() => {
+        const measure = () => {
+            const body = document.querySelector('.boq-gbody') as HTMLElement | null;
+            if (!body) return;
+            const bt = body.getBoundingClientRect().top;
+            const kids = [...body.children].filter((c) => !!(c as HTMLElement).classList && (c as HTMLElement).classList.contains('boq-glabel')) as HTMLElement[];
+            const next = kids.map((k) => { const r = k.getBoundingClientRect(); return { top: Math.round(r.top - bt), h: Math.round(r.height) }; });
+            const total = Math.round(body.getBoundingClientRect().height);
+            body.setAttribute('data-rg', `${total}/${next.length}/${next[0] ? next[0].h : 0}`);
+            setRowGeom((prev) => {
+                if (prev.total === total && prev.rows.length === next.length && prev.rows.every((r, i) => r.top === next[i].top && r.h === next[i].h)) return prev;
+                return { rows: next, total };
+            });
+        };
+        const timer = window.setTimeout(measure, 120);
+        const timer2 = window.setTimeout(measure, 900);
+        window.addEventListener('resize', measure);
+        let ro: ResizeObserver | null = null;
+        const body = document.querySelector('.boq-gbody') as HTMLElement | null;
+        if (body && typeof ResizeObserver !== 'undefined') {
+            ro = new ResizeObserver(() => measure());
+            ro.observe(body);
+        }
+        return () => { window.clearTimeout(timer); window.clearTimeout(timer2); window.removeEventListener('resize', measure); if (ro) ro.disconnect(); };
+    });
+    const yPx = (v: number) => {
+        const i = Math.floor(v);
+        const g = rowGeom.rows[i];
+        if (!g) return v * rowPx;
+        return g.top + (v - i) * g.h;
+    };
+
+    // الأسهم بتترسم من هندسة الصفوف الحقيقية وقت الرسم (مفيش أرقام محسوبة مقدماً)
+    useEffect(() => {
+        let raf = 0;
+        const paint = () => {
+            const svg = linksRef.current;
+            if (!svg) return;
+            const body = svg.parentElement as HTMLElement | null;
+            if (!body) return;
+            const bb = body.getBoundingClientRect();
+            const w = Math.max(1, Math.round(svg.clientWidth || bb.width));
+            const labels = [...body.children].filter((c) => !!(c as HTMLElement).classList && (c as HTMLElement).classList.contains('boq-glabel')) as HTMLElement[];
+            const rects = labels.map((l) => { const r = l.getBoundingClientRect(); return { top: r.top - bb.top, h: r.height }; });
+            const py = (v: number) => {
+                const i = Math.floor(v);
+                const g = rects[i];
+                return g ? g.top + (v - i) * g.h : v * 26;
+            };
+            svg.setAttribute('viewBox', `0 0 ${w} ${Math.max(1, Math.round(bb.height))}`);
+            const yAt = (i: number, frac: number) => { const g = rects[i]; return g ? g.top + frac * g.h : py(i + frac); };
+            svg.querySelectorAll('polyline[data-arrow]').forEach((pl) => {
+                try {
+                    const a = JSON.parse(pl.getAttribute('data-arrow') || '{}') as { x1: number; x2: number; i1: number; i2: number; ov: [number, number][] | null };
+                    const x1p = (a.x1 / 100) * w;
+                    const x2p = (a.x2 / 100) * w;
+                    const yTop = yAt(a.i1, 0.72);
+                    const yMid = yAt(a.i2, 0.5);
+                    const route = a.ov && a.ov.length ? a.ov.map((pt) => `${(pt[0] / 100) * w},${py(pt[1])}`) : [`${x1p},${yTop}`, `${x1p},${yMid}`, `${x2p},${yMid}`];
+                    pl.setAttribute('points', route.join(' '));
+                } catch (e) { void e; }
+            });
+            svg.querySelectorAll('polygon[data-head]').forEach((pg) => {
+                try {
+                    const h = JSON.parse(pg.getAttribute('data-head') || '{}') as { x2: number; i2: number; ov: number };
+                    const x2p = (h.x2 / 100) * w;
+                    const y2p = yAt(h.i2, 0.5);
+                    pg.setAttribute('points', h.ov
+                        ? `${x2p},${y2p + 1} ${x2p - 4},${y2p - 6} ${x2p + 4},${y2p - 6}`
+                        : `${x2p},${y2p} ${x2p - 7},${y2p - 3.5} ${x2p - 7},${y2p + 3.5}`);
+                } catch (e) { void e; }
+            });
+        };
+        const kick = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { paint(); raf = requestAnimationFrame(paint); }); };
+        kick();
+        const t1 = window.setTimeout(kick, 250);
+        const t2 = window.setTimeout(kick, 1000);
+        const t3 = window.setTimeout(kick, 2500);
+        const root = rootRef.current;
+        let mo: MutationObserver | null = null;
+        let ro: ResizeObserver | null = null;
+        if (root && typeof MutationObserver !== 'undefined') { mo = new MutationObserver(kick); mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); }
+        if (root && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(kick); ro.observe(root); }
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) { document.fonts.ready.then(kick).catch(() => undefined); }
+        window.addEventListener('resize', kick);
+        return () => { cancelAnimationFrame(raf); window.clearTimeout(t1); window.clearTimeout(t2); window.clearTimeout(t3); if (mo) mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', kick); };
+    }, []);
+
+    const [showDeps, setShowDeps] = useState(false);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
     const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
@@ -824,7 +916,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [listCrit, setListCrit] = useState(true);
     const [listShown, setListShown] = useState(30);
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
-    const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
+    const allArrows = allArrowsRaw === null ? false : allArrowsRaw;
     const [critArrowsOnly, setCritArrowsOnly] = useState(false);
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
@@ -851,6 +943,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <button type="button" className={`boq-gtool${mview === 'list' ? ' is-on' : ''}`} aria-pressed={mview === 'list'} onClick={() => setMview('list')}>قائمة المهام</button>
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
+
     return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
@@ -874,8 +967,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
                 <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => toggleCol('code')}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
-                {showDeps && !narrow ? <button type="button" className={`boq-gtool${allArrows && !critArrowsOnly ? ' is-on' : ''}`} aria-pressed={allArrows && !critArrowsOnly} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }} title="كل العلاقات مرسومة بأسهم (ده الافتراضي)">كل الأسهم</button> : null}
-                {showDeps && !narrow ? <button type="button" className={`boq-gtool${critArrowsOnly ? ' is-on' : ''}`} aria-pressed={critArrowsOnly} onClick={() => { setCritArrowsOnly(!critArrowsOnly); }} title="وضع اختياري: أسهم المسار الحرج بس. الافتراضي إن كل الأسهم ظاهرة">الحرج بس</button> : null}
+                {showDeps && !narrow ? <button type="button" className={`boq-gtool${allArrows && !critArrowsOnly ? ' is-on' : ''}`} aria-pressed={allArrows && !critArrowsOnly} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }} title="كل العلاقات مرسومة بأسهم (وضع اختياري — الأسهم مقفولة افتراضيًا)">كل الأسهم</button> : null}
+                {showDeps && !narrow ? <button type="button" className={`boq-gtool${critArrowsOnly ? ' is-on' : ''}`} aria-pressed={critArrowsOnly} onClick={() => { setCritArrowsOnly(!critArrowsOnly); }} title="وضع اختياري: أسهم المسار الحرج بس">الحرج بس</button> : null}
 
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المعلم (Milestone)، وخط السماحية الحرة (الفلوت الحر) (Free Float)">معالم الجدول</button>
@@ -1103,7 +1196,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
-                    {showDeps && <svg className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
+                    {showDeps && <svg ref={linksRef} className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if ((linkFocus || narrow) && focusId && !near) return null;
@@ -1111,13 +1204,13 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             if (critArrowsOnly && !link.hot) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
-                            const y2 = link.y2 * rowPx;
+                            const y2 = yPx(link.y2);
                             const isCrit = link.hot;
                             const stroke = isCrit ? '#FF0000' : linkColor;
                             const strokeW = isCrit ? 1.6 : 1;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
-                            const pts = route.map((p) => `${(p[0] / 100) * w},${p[1] * rowPx}`).join(' ');
+                            const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');
                             const head = link.overlap
                                 ? ``
                                 : ``;
@@ -1125,6 +1218,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             return <g key={position} opacity={baseOpacity}>
                                 <polyline
                                     points={pts}
+                                    data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: link.overlap ? link.pts : null })}
                                     fill="none"
                                     stroke={stroke}
                                     strokeWidth={strokeW}
@@ -1132,9 +1226,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                     strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
                                 />
-                                {link.overlap
-                                    ? <polygon points={`${x2},${y2 + 1} ${x2 - 4},${y2 - 6} ${x2 + 4},${y2 - 6}`} fill={stroke} />
-                                    : <polygon points={`${x2},${y2} ${x2 - 7},${y2 - 3.5} ${x2 - 7},${y2 + 3.5}`} fill={stroke} />}
+                                <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: link.overlap ? 1 : 0 })} points="" fill={stroke} />
                             </g>;
                         })}
                     </svg>}

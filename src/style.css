@@ -2648,3 +2648,34 @@ html body .boq-gantt .boq-today-tag.is-head { font-size: 9px !important; padding
 html body .boq-gantt .boq-bar { top: 50% !important; transform: translateY(-50%) !important; }
 html body .boq-gantt .boq-mile.is-user { top: 50% !important; transform: translateY(-50%) rotate(45deg) !important; }
 html body .boq-gantt .boq-mile.is-start, html body .boq-gantt .boq-mile.is-end { top: 50% !important; }
+
+/* شريط أدوات الجدول: سطر واحد مضغوط بدل شريطين/تلاتة */
+html body .boq-gantt .boq-gtools { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+html body .boq-gantt .boq-gtools .boq-tgroup { flex-wrap: nowrap; flex: none; }
+html body .boq-gantt .boq-gtools .boq-gtool { min-height: 30px; padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+html body .boq-gantt .boq-gtools .boq-gzoom { font-size: 11px; padding: 2px 4px; }
+
+/* لوحة الإدارة: أعمدة مقروءة، إيميل في سطر واحد، ومنع لصق اللابلات */
+html body .boq-table.is-admin { width: 100%; border-collapse: collapse; margin-bottom: 44px; }
+html body .boq-table.is-admin th, html body .boq-table.is-admin td { padding: 8px 10px; white-space: nowrap; vertical-align: middle; border-bottom: 1px solid var(--ds-hairline); }
+html body .boq-table.is-admin th { font-size: 12.5px; color: var(--ds-ink-3); font-weight: 700; text-align: right; background: var(--ds-bg1); }
+html body .boq-table.is-admin td.is-email { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+html body .boq-table.is-admin td.is-names { white-space: normal; min-width: 220px; max-width: 430px; line-height: 1.55; }
+html body .boq-table.is-admin td.is-status, html body .boq-table.is-admin td.is-prem { white-space: nowrap; min-width: 86px; }
+html body .boq-table.is-admin .boq-tools { flex-wrap: nowrap; gap: 6px; }
+html body .boq-table.is-admin .boq-btn { white-space: nowrap; }
+html body .boq-table-wrap { overflow-x: auto; }
+
+/* ---- رأس الجانت: مفيش فراغ ميت تحت خلايا الهيدر، والمحور أرفع ---- */
+html body .boq-gantt .boq-ghead .boq-glabel { display: flex !important; flex-wrap: nowrap; align-items: center !important; justify-content: center !important; align-content: center !important; height: auto !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+html body .boq-gantt .boq-ghead .boq-glabel > span,
+html body .boq-gantt .boq-ghead .boq-glabel > button { align-self: center !important; }
+html body .boq-gantt .boq-ghead .boq-months { height: 20px; }
+html body .boq-gantt .boq-ghead .boq-ruler { height: 20px; }
+html body .boq-gantt .boq-ghead .boq-month,
+html body .boq-gantt .boq-ghead .boq-rcell { font-size: 12px; }
+
+/* ---- شريط القسم: أرفع وأهدى عشان ما ياخدش العين من البنود ---- */
+html body .boq-gantt .boq-grollup { height: 6px !important; opacity: .45 !important; background: var(--ds-ink-3) !important; border-radius: 3px; }
+html body .boq-gantt .boq-grollup::before,
+html body .boq-gantt .boq-grollup::after { border-top-width: 4px !important; border-top-color: var(--ds-ink-3) !important; }
