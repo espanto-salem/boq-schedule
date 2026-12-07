@@ -329,7 +329,7 @@ body { margin: 0; padding: 0; }
                     {attention.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>
                         <span className="boq-dash-attn-name">{row.item.code ? `${row.item.code} · ` : ''}{row.item.name}</span>
                         <span className="boq-dash-attn-tags">
-                            {!cyc && row.item.critical ? <i className="boq-badge">حرج</i> : null}
+                            {!cyc && row.item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {row.actual == null ? <span className="boq-dash-muted">الفعلي غير مسجل</span> : <span>{row.actual}%</span>}
                             {row.planned != null ? <span className="boq-dash-muted">مخطط {Math.round(row.planned)}%</span> : null}
                         </span>

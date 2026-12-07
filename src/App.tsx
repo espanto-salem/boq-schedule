@@ -3203,7 +3203,7 @@ export function App() {
         })()}
 
         {cUser && cUser.uid === ADMIN_UID && <div className="boq-audit-act" style={{ marginTop: 8 }}>
-            <button type="button" className="boq-btn is-quiet" onClick={() => void proposeProdRates(project.items)}>اقترح معدلات إنتاجية للبنود اللي مالهاش معدل (ذكاء اصطناعي)</button>
+            <button type="button" className="boq-btn" onClick={() => void proposeProdRates(project.items)}>اقترح معدلات إنتاجية للبنود اللي مالهاش معدل (ذكاء اصطناعي)</button>
         </div>}
         {prodProps.length > 0 && cUser && cUser.uid === ADMIN_UID && <Callout title={`معدلات إنتاجية جديدة مقترحة (${prodProps.length})`} tone="info">
             البنود دي دخلت المشروع ومفيش معدلات مسجلة ليها في المكتبة. النظام قدّر معدل كل بند ودقق إنه منطقي لوحدته — راجع القايمة كاملة واعتمد اللي يتضاف للمكتبة (مفيش معدل بيتبنّى من غير اعتمادك):
@@ -3747,9 +3747,9 @@ export function App() {
                         setOpenId(item.id);
                     }}
                 >بند فاضي</button>
-                <button type="button" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
-                <button type="button" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
+                <button type="button" title="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" aria-label="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
+                <button type="button" title="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" aria-label="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
+                <button type="button" title="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" aria-label="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" className="boq-btn is-quiet" onClick={() => { const sug = kbProposals(project); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
@@ -3820,7 +3820,7 @@ export function App() {
                     >
                         <span className="boq-icell is-name"><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip">{item.sec}</em> : null}
-                            {item.critical ? <i className="boq-badge">حرج</i> : null}
+                            {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
                             <em className="boq-ichev">{item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}</em>

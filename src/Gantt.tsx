@@ -82,7 +82,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const colStyle = (() => {
         const style: Record<string, string> = {};
         {
-            const nameW = Math.min(380, Math.max(200, gNameW > 0 ? gNameW : 240));
+            const nameW = Math.min(500, Math.max(260, gNameW > 0 ? gNameW : 340));
             style['--boq-name'] = `${nameW + 316}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
@@ -140,11 +140,11 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         const next: Record<string, number> = { ...colNext.current };
         if (drag.key === 'name') {
             const rest = drag.labelW - drag.nameW;
-            next.name = Math.round(Math.min(380, Math.max(200, drag.labelW + dx)));
+            next.name = Math.round(Math.min(500, Math.max(260, drag.labelW + dx)));
         } else {
             const box = Math.round(Math.max(drag.minBox, Math.min(drag.maxBox, drag.cellW + dx)));
             next[drag.key] = Math.max(24, box - drag.off);
-            next.name = Math.round(Math.min(380, Math.max(200, drag.labelW + (box - drag.cellW))));
+            next.name = Math.round(Math.min(500, Math.max(260, drag.labelW + (box - drag.cellW))));
         }
         colNext.current = next;
         if (!colFrame.current) colFrame.current = window.requestAnimationFrame(() => { colFrame.current = 0; setGcolsLive({ ...colNext.current }); });
@@ -189,7 +189,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         const off = colOffset(cell);
         const next: Record<string, number> = { ...savedCols };
         if (key === 'name') {
-            next.name = Math.round((labelW - nameW) + Math.max(120, Math.min(900, widest + 12)));
+            next.name = Math.round((labelW - nameW) + Math.max(120, Math.min(500, widest + 12)));
         } else {
             const box = Math.max(60, Math.min(900, widest + 14 + off));
             const delta = box - Math.round(cell.getBoundingClientRect().width);
@@ -212,7 +212,13 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         const el = rootRef.current;
         if (el) { try { const req = el.requestFullscreen() as unknown as Promise<void> | undefined; if (req && req.catch) req.catch(() => undefined); } catch (e) { void e; } }
         setFull(true);
+        window.setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { void e; } }, 60);
     };
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && full) { toggleFull(); } };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
     const [critOnly, setCritOnly] = useState(false);
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
@@ -243,9 +249,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const cap = Math.min(capMax, Math.max(320, bw - minAxis));
             // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
             const need = Math.min(300, widest) + fixedW + 6;
-            const target = 240;
+            const target = vw >= 1100 ? 340 : 260;
             if (Math.abs(target - labelW) < 3) return;
-            setGcolsSaved({ ...savedCols, name: Math.max(200, target) });
+            setGcolsSaved({ ...savedCols, name: Math.max(260, target) });
         };
         const kick = () => { window.clearTimeout(timer); timer = window.setTimeout(run, 80); };
         kick();
@@ -860,8 +866,15 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const needPx = Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
     const scaledPx = Math.round(needPx * scale);
     // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
-    const trackPx = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
+    const rawTrack = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
+    // الشارت أولوية: مايقلّش عن 45% من عرض الحاوية، واللّابل هو اللي بيسكرول لو الأعمدة كتير
+    const minChartPx = boxW > 0 ? Math.round(boxW * 0.45) : 0;
+    const trackPx = Math.max(rawTrack, minChartPx);
     const END_PAD = 96;
+    // الشارت أولوية: عمود الأعمدة ماياخدش أكتر من 55% من الحاوية، والاسم هو اللي بيقصّر
+    const labCap = boxW > 0 ? Math.round(boxW * 0.55) : 0;
+    const labPx = labCap > 0 && namePx > 0 ? Math.min(namePx, labCap) : 0;
+    const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
     let monthKey = -1;
@@ -1018,6 +1031,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                     <button type="button" role="menuitem" onClick={() => { setCollapsed([]); setOpenPanel(null); }}>فتح الكل</button>
                 </div> : null}
             </div>
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn${full ? ' is-on' : ''}`} aria-label="ملء الشاشة" aria-pressed={full} title="ملء الشاشة" onClick={toggleFull}>⛶</button>
+            </div>
         </div>
         {narrow && showDeps && relTotal > 0 ? <div className="boq-gpick-row"><span>أسهم بند:</span><select className="boq-gtool is-pick" aria-label="أسهم بند معيّن" title="على الموبايل: اختار بند تشوف أسهمه هو بس" value={focusId || ''} onChange={(event) => {
                     const id = event.target.value;
@@ -1034,8 +1050,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 </select></div> : null}
         {narrow ? <p className="boq-ghint">اسحب الرسم يمين وشمال تشوف باقي المدة، وزر «ملء الشاشة» بيدي الرسم الشاشة كلها.</p> : null}
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
-            <div className="boq-ginner" style={{ width: `calc(var(--boq-name) + ${trackPx}px)` }}>
-                <div className="boq-ghead" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx + END_PAD}px)` }}>
+            <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
+                <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head">
                         <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
                         {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
@@ -1054,7 +1070,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                     </div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridAutoRows: 'minmax(var(--boq-row, 30px), auto)' }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx}px)`, gridAutoRows: 'minmax(var(--boq-row, 30px), auto)' }}>
                     {noRows ? <>
                         <div className="boq-glabel"><span className="boq-gname">مفيش بنود</span></div>
                         <div className="boq-gtrack"><span className="boq-gnote">ضيف بنود الأول عشان يترسم الجانت.</span></div>

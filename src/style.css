@@ -2822,3 +2822,41 @@ html body .boq-gantt .boq-panel input[type="checkbox"] { width: 16px; height: 16
 html body .boq-gantt .boq-panel-row { display: flex; align-items: center; gap: 6px; }
 html body .boq-gantt .boq-swatch { width: 22px; min-width: 22px; height: 22px; min-height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); padding: 0; cursor: pointer; }
 html body .boq-gantt .boq-swatch.is-on { box-shadow: 0 0 0 2px var(--ds-blue, #5c76ad); }
+
+/* ---- «حرج» chip: red critical state (same box as the old green chip) ---- */
+.boq-badge.is-crit {
+  background: #FDE7E7 !important;
+  color: #B42318 !important;
+  border: 1px solid #F5B5B5 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 1px 9px;
+  border-radius: 99px;
+  line-height: 1.65;
+  vertical-align: middle;
+}
+.boq-badge.is-crit::before {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #D92D20;
+}
+html[data-boq-theme="dark"] .boq-badge.is-crit { background: #3B1614 !important; color: #FFB4AB !important; border-color: #7A2A24 !important; }
+html[data-boq-theme="dark"] .boq-badge.is-crit::before { background: #FF6B5E; }
+
+/* ---- شبكة واضحة للجدول: خطوط أعمدة وصفوف (parent 14:51) ---- */
+html body .boq-gantt .boq-glabel > span,
+html body .boq-gantt .boq-glabel > button { border-inline-end: 1px solid #E5E7EB !important; }
+html body .boq-gantt .boq-glabel.is-item { border-bottom: 1px solid #E5E7EB !important; }
+html body .boq-gantt .boq-gbody > .boq-gtrack:not(.is-mile):not(.is-group) { border-bottom: 1px solid #E5E7EB !important; }
+html body .boq-gantt .boq-ghead { background: #F9FAFB !important; border-bottom: 2px solid #E5E7EB !important; }
+html body .boq-gantt .boq-ghead .boq-glabel { background: #F9FAFB !important; }
+/* عمود الأعمدة مقيّد: الاسم بيقصّر والشارت ياخد نصيبه (parent 14:51) */
+html body .boq-gantt .boq-glabel.is-item { max-width: 100% !important; overflow: hidden !important; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { min-width: 0 !important; flex: 1 1 auto !important; }
