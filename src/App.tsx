@@ -54,6 +54,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
+import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl } from './pricing';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
 import lpGantt from './assets/lp-gantt.webp';
@@ -2923,6 +2924,18 @@ export function App() {
                 <p className="lp-sub">ارفع المقايسة، وجدول بيطلعلك الجدول الزمني بالمسار الحرج والتكلفة ومتابعة التنفيذ. بالعربي، ومن الموبايل كمان: الجدول بيتقرأ ويتسكرول، والتقرير بيتصدّر.</p>
                 <div className="lp-cta"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button><button type="button" className="lp-ghost" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button></div>
                 <figure className="lp-shot lp-hero-shot"><div className="lp-frame"><i /><i /><i /></div><img src={lpGantt} alt="الجدول الزمني والمسار الحرج" decoding="async" /></figure>
+            </section>
+            <section className="lp-price" id="boq-price" aria-labelledby="boq-price-h">
+                <h2 id="boq-price-h">الأسعار</h2>
+                <div className="lp-price-grid">
+                    <div className="lp-price-card"><b>{PRICE_MONTHLY_TXT}</b><span>تتجدد شهريًا</span></div>
+                    <div className="lp-price-card is-best"><b>{PRICE_YEARLY_TXT}</b><span>توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م عن الدفع الشهري</span></div>
+                </div>
+                <p className="lp-price-note">{TRIAL_TXT} — والاشتراك بيفتح كل ميزات «سلاحك السري» بلا حدود على حسابك.</p>
+                <div className="lp-cta">
+                    <a className="lp-start" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+                    <button type="button" className="lp-ghost" onClick={goLogin}>سجّل الدخول الأول</button>
+                </div>
             </section></>}
             {!landing && <aside className="boq-ob-side" aria-hidden="true">
             <div className="boq-ob-side-top"><span className="boq-logo-mark is-img"><img src={logoIcon} alt="" /></span><b>جدول</b></div>

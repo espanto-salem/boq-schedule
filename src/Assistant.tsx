@@ -1,4 +1,5 @@
 import { ensureAiConsent } from './ai';
+import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
@@ -14,6 +15,13 @@ export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready';
 export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
+
+/** F08: السعر معلن في كل مكان بيتكلم عن بريميوم — مفيش اشتراك من غير رقم */
+function PriceLine({ compact }: { compact?: boolean }) {
+    return <p className={compact ? 'boq-price-line is-compact' : 'boq-price-line'}>
+        <b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م) · {TRIAL_TXT}
+    </p>;
+}
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»' };
 
 /** أزرار ثابتة تحت أي نتيجة من «سلاحك السري»: «تمام» يخفي النتيجة، «انسخ» ينسخها، «طلّعها في تقرير» يصدّرها PDF مستقل */
@@ -47,8 +55,9 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
             <li>رادار المخاطر المصري قبل كل تعديل كبير</li>
             <li>تقرير الاستشاري الأسبوعي بضغطة</li>
         </ul>
-        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">تواصل مع المطور</a>
-        <small>البريميوم بيتفعّل على حسابك مدى الحياة بعد التواصل — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
+        <PriceLine />
+        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+        <small>الاشتراك بيتفعّل على حسابك بعد تأكيد الدفع على واتساب — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
     </div>;
 }
 
@@ -60,6 +69,7 @@ function SignInGate({ onSignIn }: { onSignIn: () => void }) {
             <h3>سجّل الدخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
             <p>ميزات «سلاحك السري» الأربعة — اسأل جدولك، عدّل الجدول بأمر نصي، رادار المخاطر المصري، تقرير الاستشاري بضغطة — للحسابات المسجلة: تجرب كل ميزة مرة مجانًا، وبريميوم يفتحها بلا حدود.</p>
             <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجّل الدخول / أنشئ حساب مجاني</button>
+            <PriceLine compact />
             <small>التسجيل مجاني — بريد إلكتروني وكلمة سر بس، وشغلك الحالي على الجهاز مش بيضيع.</small>
         </div>
     </section>;
@@ -859,6 +869,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
     }
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
+        {!premium ? <PriceLine compact /> : null}
         <p className="boq-note">مساعد فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيستخدم خدمة تحليل على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">
             {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy || chatLocked} onClick={() => void send(chip)}>{chip}</button>)}

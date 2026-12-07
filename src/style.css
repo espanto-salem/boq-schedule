@@ -3201,3 +3201,16 @@ html body .boq-kpi-value, html body .boq-dtwrap td, html body .boq-gantt .boq-gc
 html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
   font-variant-numeric: tabular-nums; font-feature-settings:"tnum";
 }
+
+/* F08: كارت الأسعار في صفحة الهبوط + سطر السعر في شاشات بريميوم */
+.lp-price { margin: 32px auto 8px; max-width: 760px; text-align: center; }
+.lp-price h2 { font-size: 22px; margin: 0 0 14px; color: var(--ds-ink-1, #062B58); }
+.lp-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.lp-price-card { border: 1.5px solid var(--ds-line, #d8dee8); border-radius: 14px; padding: 18px 16px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.lp-price-card b { font-size: 24px; color: var(--ds-ink-1, #062B58); }
+.lp-price-card span { font-size: 13px; color: var(--ds-ink-3, #5A6B80); }
+.lp-price-card.is-best { border-color: var(--ds-cta, #E8871E); box-shadow: 0 6px 18px rgba(232, 135, 30, .12); }
+.lp-price-note { margin: 14px 0 4px; font-size: 14px; color: var(--ds-ink-3, #5A6B80); line-height: 1.7; }
+.boq-price-line { margin: 4px 0 10px; font-size: 14px; color: var(--ds-ink-2, #2c3e55); line-height: 1.8; background: #fdf6ec; border: 1px solid #f0d9b8; border-radius: 10px; padding: 8px 12px; }
+.boq-price-line b { color: var(--ds-ink-1, #062B58); }
+.boq-price-line.is-compact { font-size: 13px; padding: 6px 10px; margin: 2px 0 8px; }
