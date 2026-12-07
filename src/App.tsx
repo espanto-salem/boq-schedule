@@ -3521,6 +3521,8 @@ export function App() {
                 const key = (id: string) => { const c = at.get(id); return c ? (lkSort === 'es' ? c.es : c.ef) : 0; };
                 return shown.slice().sort((a, b) => (key(a.to) - key(b.to)) || (key(a.from) - key(b.from)) || ((seq.get(a.to) || 0) - (seq.get(b.to) || 0)));
             })();
+            const relCap = 800;
+            const shownRows = order.slice(0, relCap);
             const itemsList = project.items.filter((it) => !q || nm(it.id).includes(q));
             return <>
         <Group label="مدير العلاقات" heading>
@@ -3559,10 +3561,10 @@ export function App() {
                         </tr>;
                     })}</tbody></table></div>
             </> : <>
-                <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${Math.min(shown.length, 150)} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
-                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links">
+                <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${shownRows.length} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
+                <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links rel-table">
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
-                    <tbody>{order.slice(0, 150).map((r) => <tr key={r.from + '>' + r.to}>
+                    <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>
                         <td data-l="السابق"><span className="boq-lkname" title={nm(r.from)}>{nm(r.from)}</span></td><td data-l="اللاحق"><span className="boq-lkname" title={nm(r.to)}>{nm(r.to)}</span></td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
