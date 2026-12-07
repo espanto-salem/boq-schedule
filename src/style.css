@@ -658,7 +658,7 @@ td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 .boq-ob-steps{display:flex;gap:8px;margin:6px 0 14px;font-size:13px;color:#8a8f9c;flex-wrap:wrap}
 .boq-ob-steps span{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--ds-raised);color:var(--ds-ink-2)}
 .boq-ob-steps i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#d8dde9;color:#33415c;font-size:13px}
-.boq-ob-steps .is-on{background:#c63f0a;color:#fff}.boq-ob-steps .is-on i{background:#a83408}.boq-ob-steps .is-done i{background:#2f9e6b}
+.boq-ob-steps .is-on{background:#AA611F;color:#fff}.boq-ob-steps .is-on i{background:#a83408}.boq-ob-steps .is-done i{background:#2f9e6b}
 .boq-ob-or{display:flex;align-items:center;gap:10px;color:var(--ds-ink-3);margin:14px 0}.boq-ob-or:before,.boq-ob-or:after{content:"";flex:1;height:1px;background:var(--ds-hairline)}
 .boq-ob-guest{width:100%;min-height:46px;border:2px solid var(--ds-accent);font-weight:600}
 .boq-ob-choices{display:grid;gap:12px;margin:14px 0}
@@ -1024,9 +1024,9 @@ html[data-boq-theme="dark"] .boq-itable { background: var(--ds-raised); color: v
 html[data-boq-theme="dark"] .boq-ai { border-color: var(--ds-line); }
 html[data-boq-theme="dark"] .boq-badge.is-est { color: #ffd98a; }
 html[data-boq-theme="dark"] .boq-btn { background: var(--ds-raised); color: var(--ds-ink); border-color: var(--ds-line); }
-html[data-boq-theme="dark"] .boq-btn.is-primary { background: #c63f0a; border-color: #c63f0a; color: #ffffff; }
-html[data-boq-theme="dark"] .boq-pill.is-on { background: #c63f0a; border-color: transparent; color: #ffffff; box-shadow: none; }
-html[data-boq-theme="dark"] .boq-sorttog button.is-on { background: #c63f0a; color: #ffffff; }
+html[data-boq-theme="dark"] .boq-btn.is-primary { background: var(--gdw-cta-gradient); border-color: transparent; color: var(--gdw-cta-text); }
+html[data-boq-theme="dark"] .boq-pill.is-on { background: #AA611F; border-color: transparent; color: #ffffff; box-shadow: none; }
+html[data-boq-theme="dark"] .boq-sorttog button.is-on { background: #AA611F; color: #ffffff; }
 html[data-boq-theme="dark"] .boq-pricebox { background: var(--ds-raised); border-color: var(--ds-line); }
 html[data-boq-theme="dark"] .boq-tag { background: rgba(127,192,174,.16); color: var(--ds-teal); }
 html[data-boq-theme="dark"] .boq-tag.is-idle { background: var(--ds-raised); color: var(--ds-ink-3); }
@@ -1038,8 +1038,8 @@ html[data-boq-theme="dark"] .boq-export-msg.is-warn { background: rgba(224,161,0
 html[data-boq-theme="dark"] .boq-irow { border-top-color: var(--ds-hairline); }
 html[data-boq-theme="dark"] .boq-editor { background: var(--ds-bg1); }
 
-html[data-boq-theme="dark"] .boq-menu button.is-on { background: #c63f0a; color: #ffffff; }
-html[data-boq-theme="dark"] .boq-tabbar button.is-on { background: #c63f0a; color: #ffffff; }
+html[data-boq-theme="dark"] .boq-menu button.is-on { background: #AA611F; color: #ffffff; }
+html[data-boq-theme="dark"] .boq-tabbar button.is-on { background: #AA611F; color: #ffffff; }
 /* أيقونة التاب الفعّال كانت بلون الأكسنت البرتقالي على خلفية برتقالية (2.2:1) — أبيض على #c63f0a = 5.1:1 */
 html[data-boq-theme="dark"] .boq-tabbar button.is-on i { color: #ffffff; }
 
@@ -1871,7 +1871,7 @@ html body .boq-ob.is-landing { display: grid; grid-template-columns: minmax(0, 1
 .lp-hero h1 { font-size: clamp(34px, 5.2vw, 58px); line-height: 1.25; margin: 0 0 16px; font-weight: 800; }
 .lp-sub { font-size: clamp(16px, 2vw, 19px); line-height: 1.8; color: #c9d2e0; max-width: 34em; margin: 0 0 24px; }
 .lp-cta { display: flex; gap: 12px; flex-wrap: wrap; }
-.lp-start { background: #e36d42; color: #fff; border: 0; border-radius: 12px; padding: 14px 40px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: transform .2s, background .2s, box-shadow .2s; box-shadow: 0 10px 30px -12px rgba(227,109,66,.8); }
+.lp-start { background: var(--gdw-cta-gradient); color: var(--gdw-cta-text); border: 0; border-radius: 12px; padding: 14px 40px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: transform .2s, background .2s, box-shadow .2s; box-shadow: 0 10px 30px -12px rgba(227,109,66,.8); }
 .lp-start:hover, .lp-start:focus-visible { background: #f07a4e; transform: translateY(-2px); }
 .lp-ghost { background: transparent; color: #eef1f6; border: 1px solid rgba(255,255,255,.3); border-radius: 12px; padding: 14px 24px; font: inherit; font-size: 16px; cursor: pointer; transition: background .2s, border-color .2s; }
 .lp-ghost:hover, .lp-ghost:focus-visible { background: rgba(255,255,255,.1); border-color: #e36d42; }
@@ -3072,3 +3072,132 @@ html body .boq-gantt { --boq-tf: 44px; }
 /* عناوين الأعمدة: حشو أفقي عشان «البند» و«المدة» ما يلزقوش في بعض */
 html body .boq-gantt .boq-glabel.is-head > span { padding: 0 6px !important; }
 html body .boq-gantt .boq-glabel.is-head > .boq-gname { justify-content: flex-start; text-align: right; }
+
+/* ============================================================
+   Gadwal Design System v1 — التوكنز (المرحلة أ: ألوان/خط/مسافات/أقطار/ظلال)
+   المصدر: gadwal_visual_identity v1 (ميوز). مفيش أي تغيير في المنطق هنا.
+   ============================================================ */
+:root {
+  /* Navy */
+  --gdw-navy-50:#EEF0F3; --gdw-navy-100:#DCE7F4; --gdw-navy-200:#B7CBE0;
+  --gdw-navy-300:#A8BCD4; --gdw-navy-400:#6486AC; --gdw-navy-500:#315E8E;
+  --gdw-navy-600:#10437A; --gdw-navy-700:#0B2C59; --gdw-navy-800:#062B58;
+  --gdw-navy-900:#031D3E;
+  /* Icy */
+  --gdw-icy-50:#F6F9FC; --gdw-icy-100:#F3F7FB; --gdw-icy-200:#DCE7F4;
+  --gdw-icy-300:#C5D4E6; --gdw-icy-400:#A8BCD4; --gdw-icy-500:#8EA5BF;
+  --gdw-icy-600:#6E88A6; --gdw-icy-700:#4C5F74; --gdw-icy-800:#374657;
+  --gdw-icy-900:#222C38;
+  /* Orange */
+  --gdw-orange-50:#FFF8EC; --gdw-orange-100:#FDEED3; --gdw-orange-200:#FBD596;
+  --gdw-orange-300:#F8B340; --gdw-orange-400:#F6A03A; --gdw-orange-500:#F48E34;
+  --gdw-orange-600:#CB7529; --gdw-orange-700:#AA611F; --gdw-orange-800:#814914;
+  --gdw-orange-900:#5F340A;
+  --gdw-orange-dark-300:#FFC15A; --gdw-orange-dark-500:#FFA53C;
+  /* Neutral */
+  --gdw-neutral-50:#F8F9FB; --gdw-neutral-100:#F1F3F6; --gdw-neutral-200:#E7E8EC;
+  --gdw-neutral-300:#D4D5DD; --gdw-neutral-400:#A5AEBE; --gdw-neutral-500:#8694A9;
+  --gdw-neutral-600:#6C7F98; --gdw-neutral-700:#485668; --gdw-neutral-800:#323D4B;
+  --gdw-neutral-900:#1C232D;
+  /* Semantic — light */
+  --gdw-success-text:#146C2E; --gdw-success-bg:#E7F6EC; --gdw-success-solid:#1B7A3D;
+  --gdw-warning-text:#7A4A00; --gdw-warning-bg:#FFF4DB; --gdw-warning-solid:#8A5A00;
+  --gdw-error-text:#B42318;   --gdw-error-bg:#FDECEA;   --gdw-error-solid:#C81E1E;
+  --gdw-info-text:#10437A;    --gdw-info-bg:#E8F0F8;    --gdw-info-solid:#10437A;
+  /* Surfaces — light */
+  --gdw-bg:#FFFFFF; --gdw-surface:#FFFFFF; --gdw-surface-2:#F1F3F6; --gdw-surface-3:#EEF0F3;
+  --gdw-border:#8694A9; --gdw-border-strong:#6C7F98; --gdw-divider:#D4D5DD;
+  --gdw-text-primary:#1C232D; --gdw-text-secondary:#323D4B; --gdw-text-muted:#485668;
+  --gdw-text-inverse:#FFFFFF; --gdw-text-accent:#10437A; --gdw-focus:#10437A;
+  --gdw-cta-gradient:linear-gradient(90deg,#F48E34,#F8B340);
+  --gdw-cta-text:#062B58;
+  /* Type */
+  --gdw-font-sans:"IBM Plex Sans Arabic","Segoe UI","Noto Kufi Arabic",Tahoma,Arial,sans-serif;
+  --gdw-font-mono:"IBM Plex Mono",ui-monospace,"Courier New",monospace;
+  --gdw-text-display:700 32px/40px var(--gdw-font-sans);
+  --gdw-text-h1:700 28px/36px var(--gdw-font-sans);
+  --gdw-text-h2:700 24px/32px var(--gdw-font-sans);
+  --gdw-text-h3:600 20px/28px var(--gdw-font-sans);
+  --gdw-text-h4:600 17px/26px var(--gdw-font-sans);
+  --gdw-text-body-lg:400 16px/26px var(--gdw-font-sans);
+  --gdw-text-body:400 15px/24px var(--gdw-font-sans);
+  --gdw-text-body-sm:400 14px/22px var(--gdw-font-sans);
+  --gdw-text-caption:500 12px/18px var(--gdw-font-sans);
+  --gdw-text-table:400 14px/22px var(--gdw-font-sans);
+  --gdw-text-table-head:600 12px/18px var(--gdw-font-sans);
+  --gdw-text-kpi-value:700 28px/32px var(--gdw-font-sans);
+  --gdw-text-button:600 15px/24px var(--gdw-font-sans);
+  --gdw-text-code:600 13px/20px var(--gdw-font-mono);
+  --gdw-text-micro:500 11px/16px var(--gdw-font-sans);
+  /* Space 4/8 */
+  --gdw-space-1:4px; --gdw-space-2:8px; --gdw-space-3:12px; --gdw-space-4:16px;
+  --gdw-space-5:20px; --gdw-space-6:24px; --gdw-space-8:32px; --gdw-space-10:40px;
+  --gdw-space-12:48px; --gdw-space-16:64px; --gdw-space-20:80px;
+  /* Radii */
+  --gdw-radius-xs:4px; --gdw-radius-sm:6px; --gdw-radius-md:8px; --gdw-radius-lg:12px;
+  --gdw-radius-xl:16px; --gdw-radius-full:999px; --gdw-radius-sheet:16px 16px 0 0;
+  /* Shadows */
+  --gdw-shadow-1:0 1px 2px rgba(3,29,62,.06), 0 1px 3px rgba(3,29,62,.08);
+  --gdw-shadow-2:0 2px 4px rgba(3,29,62,.06), 0 4px 12px rgba(3,29,62,.08);
+  --gdw-shadow-3:0 8px 24px rgba(3,29,62,.10), 0 2px 6px rgba(3,29,62,.06);
+}
+html[data-boq-theme="dark"], html[data-boq-theme="onyx"] {
+  --gdw-success-text:#7ED3A0; --gdw-success-bg:#0C2B1A;
+  --gdw-warning-text:#FFC15A; --gdw-warning-bg:#33230A;
+  --gdw-error-text:#FF9D94;   --gdw-error-bg:#3A1414;
+  --gdw-info-text:#A8BCD4;    --gdw-info-bg:#0B2C59;
+  --gdw-bg:#031D3E; --gdw-surface:#062B58; --gdw-surface-2:#0B2C59; --gdw-surface-3:#10437A;
+  --gdw-border:#6E88A6; --gdw-border-strong:#8EA5BF; --gdw-divider:#24466B;
+  --gdw-text-primary:#F2F6FB; --gdw-text-secondary:#A8BCD4; --gdw-text-muted:#8EA5BF;
+  --gdw-text-inverse:#031D3E; --gdw-text-accent:#FFC15A; --gdw-focus:#FFC15A;
+  --gdw-cta-gradient:linear-gradient(90deg,#FFA53C,#FFC15A);
+  --gdw-cta-text:#031D3E;
+  --gdw-shadow-1:0 1px 2px rgba(0,0,0,.4); --gdw-shadow-2:0 4px 12px rgba(0,0,0,.45);
+  --gdw-shadow-3:0 12px 28px rgba(0,0,0,.5);
+}
+
+/* ربط توكنز التطبيق القديمة بالنظام الجديد — الوضع الفاتح */
+html:root {
+  --ds-page:#F6F9FC; --ds-bg1:#FFFFFF; --ds-raised:#F1F3F6;
+  --ds-ink:#1C232D; --ds-ink-2:#323D4B; --ds-ink-3:#485668; --ds-ink-4:#5A6B80;
+  --ds-line:#D4D5DD; --ds-hairline:#E7E8EC;
+  --ds-accent:#AA611F; --ds-blue:#10437A; --ds-teal:#315E8E;
+  --ds-green:#146C2E; --ds-green-soft:#E7F6EC; --ds-red:#B42318;
+  --ds-foreground-1:#1C232D; --ds-foreground-2:#323D4B; --ds-foreground-3:#485668;
+  --ds-side-bg:linear-gradient(180deg,#062B58,#0B2C59 70%,#031D3E);
+  --ds-side-ink:#F2F6FB; --ds-side-muted:#A8BCD4;
+  --ds-side-card:rgba(255,255,255,.06); --ds-side-card-line:rgba(168,188,212,.22);
+  --ds-side-item:rgba(255,255,255,.04); --ds-side-item-hover:rgba(255,255,255,.10);
+  --ds-side-input-bg:rgba(255,255,255,.08); --ds-side-input-ink:#F2F6FB; --ds-side-input-line:rgba(168,188,212,.35);
+  --ds-font-body:var(--gdw-font-sans); --ds-font-display:var(--gdw-font-sans);
+}
+/* الوضع الغامق */
+html[data-boq-theme="dark"], html[data-boq-theme="onyx"] {
+  --ds-page:#031D3E; --ds-bg1:#062B58; --ds-raised:#0B2C59;
+  --ds-ink:#F2F6FB; --ds-ink-2:#A8BCD4; --ds-ink-3:#8EA5BF; --ds-ink-4:#6E88A6;
+  --ds-line:#24466B; --ds-hairline:#10437A;
+  --ds-accent:#AA611F; --ds-blue:#A8BCD4; --ds-teal:#8EA5BF;
+  --ds-green:#7ED3A0; --ds-green-soft:#0C2B1A; --ds-red:#FF9D94;
+  --ds-foreground-1:#F2F6FB; --ds-foreground-2:#A8BCD4; --ds-foreground-3:#8EA5BF;
+  --ds-side-bg:linear-gradient(180deg,#031D3E,#062B58 70%,#0B2C59);
+  --ds-side-ink:#F2F6FB; --ds-side-muted:#A8BCD4;
+}
+/* زر CTA: تدرج برتقالي + نص كحلي — ممنوع نص أبيض على برتقالي */
+html body .boq-btn.is-primary,
+html body .boq-btn.is-accent,
+html body .boq-cta,
+html body .boq-lp-cta {
+  background: var(--gdw-cta-gradient) !important;
+  border-color: transparent !important;
+  color: var(--gdw-cta-text) !important;
+  font: var(--gdw-text-button) !important;
+  font-weight: 700 !important;
+  border-radius: var(--gdw-radius-md) !important;
+  box-shadow: var(--gdw-shadow-2) !important;
+}
+html body .boq-btn.is-primary:disabled, html body .boq-btn.is-accent:disabled { opacity:.55 !important; }
+/* أرقام جدولية في الجداول والـKPI (قاعدة §5.3) */
+html body .boq-kpi-value, html body .boq-dtwrap td, html body .boq-gantt .boq-gcol,
+html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
+  font-variant-numeric: tabular-nums; font-feature-settings:"tnum";
+}
