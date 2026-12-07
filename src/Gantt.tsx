@@ -221,14 +221,16 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const sc = document.querySelector('.boq-gscroll') as HTMLElement | null;
             if (!widest || !head || !nameEl) return;
             const labelW = Math.round(head.getBoundingClientRect().width);
+            const nameCell = head.querySelector('.boq-gname') as HTMLElement | null;
             const cellW = Math.round(nameEl.getBoundingClientRect().width);
+            const fixedW = Math.round([...head.children].filter((c) => c !== nameCell).reduce((a, c) => a + Math.max(0, (c as HTMLElement).getBoundingClientRect().width), 0));
             const bw = sc ? sc.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 900);
             // سقف: عمود الاسم مياكلش المسار — محور الأيام يفضل 320px على الشاشات الواسعة و200px على الضيقة
             const vw = typeof window !== 'undefined' ? window.innerWidth : bw;
             const minAxis = vw >= 1100 ? 320 : 200;
             const cap = Math.max(320, bw - minAxis);
             // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
-            const need = Math.min(300, widest) + Math.max(0, labelW - cellW) + 6;
+            const need = Math.min(300, widest) + fixedW + 6;
             const target = Math.round(Math.min(cap, need));
             if (Math.abs(target - labelW) < 3) return;
             setGcolsSaved({ ...savedCols, name: Math.max(200, target) });

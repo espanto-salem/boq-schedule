@@ -2619,7 +2619,7 @@ html body .boq-gantt .boq-gbody .boq-glabel > .boq-ghide { box-sizing: border-bo
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h,
 html body .boq-gantt .boq-gbody .boq-glabel > .boq-gunit { flex: 0 0 38px !important; width: 38px !important; }
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gname,
-html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname { flex: 0 0 var(--boq-name, 300px) !important; width: var(--boq-name, 300px) !important; }
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname { flex: 1 1 auto !important; width: auto !important; min-width: 0 !important; }
 /* مقابض السحب في الهيدر كانت بتزوّد فراغين حوالين كل مقبض (gap+gap) وتزيح الأعمدة */
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: -1.5px !important; flex: 0 0 0 !important; width: 0 !important; }
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
@@ -2628,3 +2628,8 @@ html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcode { width: var(--boq-code
 @media (max-width: 1100px) {
   html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: 0px !important; }
 }
+
+/* عمود العناوين عرضه واحد للهيدر والصفوف: الاسم مرن والباقي ثابت. والتواريخ ممنوع تتراكب */
+html body .boq-gantt { --boq-st: 58px; --boq-en: 58px; }
+html body .boq-gantt .boq-gcol { overflow: hidden !important; white-space: nowrap !important; }
+html body .boq-gantt .boq-ghead .boq-glabel { z-index: 6; }

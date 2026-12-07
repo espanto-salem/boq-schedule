@@ -493,7 +493,7 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
     { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${arDay(item.dur)}` },
-    { key: 'dates', label: 'من ← إلى', render: (item, project) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{fmtDate(itemStart(project, item))}</bdi><span> ← </span><bdi>{fmtDate(itemFinish(project, item))}</bdi></span> },
+    { key: 'dates', label: 'من / إلى', render: (item, project) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{fmtDate(itemStart(project, item))}</bdi><span> – </span><bdi>{fmtDate(itemFinish(project, item))}</bdi></span> },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
     { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${fmtDate(itemLateStart(project, item))} / ${fmtDate(itemLateFinish(project, item))}` },
