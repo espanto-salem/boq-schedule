@@ -906,6 +906,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         <span className="boq-gname">البند</span>
                         <ColGrip k="name" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
+                        <span className="boq-gunit-h" title="وحدة القياس">الوحدة</span>
                         <span className="boq-gdur-h">المدة</span>
                         <ColGrip k="dur" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-st">البداية</span>
@@ -918,7 +919,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                     </div>
                     {axis}
                 </div>
-                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridTemplateRows: `repeat(${rows.length + (noRows ? 0 : MILE_ROWS)}, var(--boq-row, 30px))` }}>
+                <div className="boq-gbody" style={{ gridTemplateColumns: `var(--boq-name) ${trackPx}px`, width: `calc(var(--boq-name) + ${trackPx}px)`, gridAutoRows: 'minmax(var(--boq-row, 30px), auto)' }}>
                     {noRows ? <>
                         <div className="boq-glabel"><span className="boq-gname">مفيش بنود</span></div>
                         <div className="boq-gtrack"><span className="boq-gnote">ضيف بنود الأول عشان يترسم الجانت.</span></div>
@@ -949,7 +950,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{row.item.unit ? <span className="boq-gunit">{row.item.unit}</span> : null}
+                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span><span className="boq-gunit">{row.item.unit || ''}</span>
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

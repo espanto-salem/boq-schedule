@@ -919,7 +919,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .boq-month { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-inline-start: 1px solid var(--ds-line, #cfd6e6); font-size: 13px; font-weight: 700; color: var(--ds-ink); white-space: nowrap; overflow: hidden; box-sizing: border-box; }
 .boq-gdates { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ds-ink-2); white-space: nowrap; padding: 0 6px; pointer-events: none; direction: ltr; opacity: 0; transition: opacity .12s ease; }
 .boq-gtrack:hover .boq-gdates { opacity: 1; }
-.boq-gunit { font-size: 11px; color: var(--ds-ink-3); margin-inline-start: 4px; flex: 0 0 auto; }
+.boq-gunit { font-size: 11px; color: var(--ds-ink-3); }
+/* عمود الوحدة موجود في الهيدر والصفوف بنفس العرض بالظبط، فالأعمدة اللي بعده بتتراصف */
+html body .boq-gantt .boq-glabel > .boq-gunit, html body .boq-gantt .boq-glabel > .boq-gunit-h {
+    flex: 0 0 38px !important; width: 38px !important; min-width: 38px !important; max-width: 38px !important;
+    margin: 0 !important; padding: 0 2px !important; text-align: center; overflow: hidden; white-space: nowrap;
+    display: flex; align-items: center; justify-content: center; font-size: 11px;
+}
 .boq-gtrack { position: relative; }
 
 .boq-ruler { height: 22px; border-bottom: 1px solid var(--ds-line, #cfd6e6); background: var(--ds-bg1); }
@@ -2498,7 +2504,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   html body .boq-gantt .boq-gcol.is-en { width: var(--boq-en, 52px); }
   html body .boq-gantt .boq-gcol.is-tf { width: var(--boq-tf, 40px); }
   html body .boq-gantt .boq-gdur-h { width: var(--boq-dur, 52px); }
-  html body .boq-gantt .boq-gdur { width: var(--boq-dur, 42px); }
+  html body .boq-gantt .boq-gdur { width: var(--boq-dur, 52px); }
   html body .boq-gantt .boq-gcode { flex: 0 0 auto; width: var(--boq-code, auto); min-width: var(--boq-code, 26px); }
 }
 
@@ -2583,10 +2589,38 @@ body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 
 .gm-row { width: max-content; min-width: 100%; }
 
 /* صفوف الجانت: الاسم بيلتف سطرين فالصف بيكبر، والمسار بيتمدد معاه عشان البارايت تفضل متسنترة على الصف */
-html body .boq-gantt .boq-gbody > .boq-glabel.is-item { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; overflow: visible; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; overflow: visible !important; }
 /* خلية اسم البند في الجدول: مفيش line-clamp ولا أي قص — الاسم بيلتف على قد ما يحتاج والصف بيكبر */
-html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { display: block !important; white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; height: auto !important; max-height: none !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; line-height: 1.3 !important; padding-bottom: 1px; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname { display: block !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; height: auto !important; max-height: none !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; line-height: 1.6 !important; padding-bottom: 1px; }
 html body .boq-gantt .boq-gbody > .boq-gtrack { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; align-self: stretch; }
 
 /* عمود المسار مايتوسعش بسبب محتواه: عرضه هو اللي بيحدده الجدول، فمفيش سكرول أفقي زيادة على 1440 */
 html body .boq-gantt .boq-gbody > .boq-gtrack { min-width: 0 !important; }
+
+/* خلية «المدة» في الهيدر بنفس حشو خلية الصف بالظبط، عشان الأعمدة تتطابق */
+html body .boq-gantt .boq-glabel > .boq-gdur-h { padding: 0 2px !important; }
+
+/* تطابق أعمدة الهيدر مع الصفوف: نفس الصندوق بالحرف */
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gnum,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcode,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gname,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gdur-h,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcol,
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gact-h,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gnum,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcode,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gunit,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gdur,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcol,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gms,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-ghide { box-sizing: border-box !important; padding: 0 !important; }
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gunit { flex: 0 0 38px !important; width: 38px !important; }
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gname,
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname { flex: 0 0 var(--boq-name, 300px) !important; width: var(--boq-name, 300px) !important; }
+/* مقابض السحب في الهيدر كانت بتزوّد فراغين حوالين كل مقبض (gap+gap) وتزيح الأعمدة */
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: -1.5px !important; flex: 0 0 0 !important; width: 0 !important; }
+html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
+html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
