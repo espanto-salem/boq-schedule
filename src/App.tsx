@@ -641,6 +641,9 @@ export function App() {
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
     const [su, setSu] = useState({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' });
+    // تسليم أقدم من نهاية الجدول: مايتحفظش غير بتأكيد صريح
+    const [dlPending, setDlPending] = useState<string | null>(null);
+    const [dlTick, setDlTick] = useState(0);
     const [libRaw, setLibRaw] = useLocalState('boq.prodlib.v1', []);
     const prodLib: ProdEntry[] = Array.isArray(libRaw) ? (libRaw as ProdEntry[]) : [];
     const prodLibRef = useRef<ProdEntry[]>(prodLib);
@@ -4206,7 +4209,11 @@ export function App() {
                 </label>
                 <label className="boq-field">
                     <span>تاريخ التسليم (اختياري)</span>
-                    <DateField label="ميعاد التسليم" value={project.deadline || ''} onChange={(v) => update({ ...project, deadline: v })} />
+                    <DateField key={dlTick} label="ميعاد التسليم" value={project.deadline || ''} onChange={(v) => {
+                        const finishISO = fmtISO(end);
+                        if (v && project.items.length > 0 && v < finishISO) { setDlPending(v); return; }
+                        setDlPending(null); update({ ...project, deadline: v });
+                    }} />
                 </label>
                 <div className="boq-field">
                     <span>راحة أسبوعية</span>
@@ -4225,6 +4232,17 @@ export function App() {
                     </div>
                 </div>
             </div>
+            {dlPending && (() => {
+                const gap = Math.round((Date.parse(fmtISO(end)) - Date.parse(dlPending)) / 86400000);
+                return <div className="boq-callout is-warning" role="alert">
+                    <p className="boq-callout-t">ميعاد التسليم اللي اخترته قبل نهاية الجدول</p>
+                    <p className="boq-note is-err">التسليم {fmtFull(parseISO(dlPending))} والنهاية المحسوبة {fmtFull(end)} — يعني الجدول متأخر <b>{gap}</b> يوم تقويمي. مفيش حفظ تلقائي: لازم تأكيد صريح.</p>
+                    <div className="boq-tools">
+                        <button type="button" className="boq-btn is-primary" onClick={() => { update({ ...project, deadline: dlPending }); setDlPending(null); setToast('اتحفظ ميعاد التسليم — الجدول متأخر عنه، والاعتماد هيطلب قرار موثق.'); }}>أيوه، احفظ التسليم قبل النهاية</button>
+                        <button type="button" className="boq-btn" onClick={() => { setDlPending(null); setDlTick((t) => t + 1); }}>إلغاء</button>
+                    </div>
+                </div>;
+            })()}
             <div className="boq-field boq-egcal">
                 <span>تقويم الإجازات المصري (رسمي)</span>
                 <div className="boq-tools">
