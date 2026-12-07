@@ -2879,3 +2879,21 @@ html body .boq-side-export.is-quiet { padding: 12px !important; }
 html body .boq-lib-add.boq-delay-add { display: grid !important; grid-template-columns: 150px minmax(220px, 1fr) 180px 140px 72px auto; gap: 8px; align-items: center; }
 html body .boq-delay-add > *, html body .boq-delay-add input, html body .boq-delay-add select { min-width: 0 !important; box-sizing: border-box; width: 100%; text-overflow: ellipsis; }
 html body .boq-delay-add > .boq-btn { width: auto !important; white-space: nowrap; }
+/* الشريط الجانبي المطوي في صفحة الجدول: عمود أيقونات 56px (قرار مصطفى 14:56) */
+html body .boq-app.is-rail { grid-template-columns: 56px minmax(0, 1fr) !important; }
+html body .boq-side.is-rail { width: 56px !important; padding: 10px 6px !important; gap: 10px !important; align-items: center; }
+html body .boq-side.is-rail .boq-logo > div,
+html body .boq-side.is-rail .boq-side-proj,
+html body .boq-side.is-rail .boq-side-export,
+html body .boq-side.is-rail .boq-menu-cap,
+html body .boq-side.is-rail .boq-username,
+html body .boq-side.is-rail .boq-usercaret { display: none !important; }
+html body .boq-side.is-rail .boq-menu { width: 100%; align-items: center; }
+html body .boq-side.is-rail .boq-menu button { justify-content: center; padding: 9px 0; width: 100%; }
+html body .boq-side.is-rail .boq-menu button span { display: none !important; }
+html body .boq-side.is-rail .boq-usermenu.is-side,
+html body .boq-side.is-rail .boq-userchip { justify-content: center; }
+html body .boq-side.is-rail .boq-logo { justify-content: center; }
+html body .boq-railbtn { align-self: flex-start; margin-top: -6px; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #fff; cursor: pointer; font-size: 15px; line-height: 1; display: grid; place-items: center; }
+html body .boq-railbtn:hover { background: rgba(255,255,255,.22); }
+html body .boq-side.is-rail .boq-railbtn { align-self: center; }
