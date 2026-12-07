@@ -608,6 +608,10 @@ export function App() {
     const auditFpRef = useRef('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
+    const [railRaw, setRailRaw] = useLocalState('boq.side.rail.v1', false);
+    const railPref = railRaw === true;
+    const railOn = railPref && page === 'schedule';
+    const setRail = (next: boolean) => setRailRaw(next);
     const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'light'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'light'; } });
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
@@ -2982,8 +2986,9 @@ export function App() {
         </>}{cloudDeleteDialog}</div>;
     }
 
-    return <div className="boq-app" dir="rtl" lang="ar">
-        <aside className="boq-side">
+    return <div className={`boq-app${railOn ? ' is-rail' : ''}`} dir="rtl" lang="ar">
+        <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
+            <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
             <div className="boq-usermenu is-side">
                 {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>

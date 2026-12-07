@@ -2951,3 +2951,4 @@ html body .boq-irow.is-crit { box-shadow: none !important; position: relative; }
 html body .boq-irow.is-crit::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 3px; background: var(--ds-red, #b42318); border-radius: 0 2px 2px 0; }
 html body .boq-irow .boq-icell.is-name { gap: 5px; }
 html body .boq-irow .boq-icell.is-name .boq-badge { padding: 1px 7px; }
+html body .boq-side.is-rail { box-sizing: border-box; }
