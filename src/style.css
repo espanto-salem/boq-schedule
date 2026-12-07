@@ -2732,3 +2732,14 @@ html body .boq-gantt .boq-ghead .boq-ruler { height: 18px; }
 html body .boq-gantt .boq-ghead .boq-month,
 html body .boq-gantt .boq-ghead .boq-rcell { font-size: 11px; line-height: 1; }
 html body .boq-gantt .boq-ghead .boq-glabel { min-height: 0 !important; height: 38px !important; align-items: center !important; }
+
+/* الاسم: سطرين + ellipsis، ممنوع قطع كلمة. الوحدة 56 والمدة 64 ثابتين */
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-glabel.is-item .boq-gname {
+    display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important;
+    overflow: hidden !important; text-overflow: ellipsis !important; overflow-wrap: normal !important; word-break: normal !important;
+    max-height: 2.9em;
+  }
+  html body .boq-gantt .boq-glabel > .boq-gunit { width: 56px; min-width: 56px; flex: 0 0 56px; }
+  html body .boq-gantt .boq-glabel > .boq-gdur { width: 64px; min-width: 64px; flex: 0 0 64px; }
+}
