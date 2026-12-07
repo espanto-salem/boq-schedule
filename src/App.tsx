@@ -2691,6 +2691,26 @@ export function App() {
     const sec = (name: string) => `boq-sec${page === name ? '' : ' is-off'}`;
     const exportCtx = { name: current.name, project, schedule, an, zoom };
     const hasPrices = an.totalCost > 0;
+    // F02: الإجمالي ما يكذبش — نفصل المؤكد عن التقديري ونعدّ اللي من غير سعر
+    const priceSplit = useMemo(() => {
+        let conf = 0, est = 0, none = 0;
+        project.items.forEach((it) => {
+            const v = (it.qty || 0) * (it.rate || 0);
+            if (!(it.rate > 0)) none += 1;
+            else if (it.rateSrc === 'ai') est += v;
+            else conf += v;
+        });
+        return { conf, est, none, mixed: est > 0 || none > 0 };
+    }, [project.items]);
+    // تاريخ الأسعار: مستحيل يبقى «مش متسجّل» — آخر تاريخ سعر، وإلا آخر تعديل، وإلا بداية المشروع
+    const ratesDateLabel = useMemo(() => {
+        if (project.ratesDate) return isoToDmy(project.ratesDate);
+        const log = project.log || [];
+        const priced = log.filter((e) => /سعر|أسعار|تسعير|تكلفة/.test(e.text));
+        const last = priced[priced.length - 1] || log[log.length - 1];
+        if (last) return `${isoToDmy(last.at)} (آخر تعديل)`;
+        return `${isoToDmy(project.start)} (تاريخ بداية المشروع)`;
+    }, [project.ratesDate, project.log, project.start]);
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
     // ملاحظات مراجعة العلاقات: مطوية افتراضيًا عشان ما تاخدش أول الشاشة
@@ -3176,10 +3196,11 @@ export function App() {
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : durText(project, schedule).replace(/^\d+ /, '')} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
-            <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? 'ج.م' : 'مفيش أسعار لسه'} icon="cost" />
+            <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div>
 
         <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p>
+        {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">إجمالي التكلفة تقديري: <b>{money(priceSplit.conf)} ج.م</b> مؤكد + <b>{money(priceSplit.est)} ج.م</b> تقديري{priceSplit.none ? ` · ${arBand(priceSplit.none)} من غير سعر (مش داخل الإجمالي)` : ''}. ممنوع تعتمد رقم واحد كأنه نهائي.</p> : null}
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
             <nav className="boq-steps" aria-label="خطوات المشروع">
@@ -3981,14 +4002,14 @@ export function App() {
                     }}
                 />
                 <PriceDbPanel />
-                <Caption>تاريخ الأسعار: {project.ratesDate ? isoToDmy(project.ratesDate) : 'مش متسجّل'}. المصدر: التقدير التلقائي (تقدير السوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
+                <Caption>تاريخ الأسعار: {ratesDateLabel}. المصدر: التقدير التلقائي (تقدير السوق المصري) أو أسعارك بإيدك أو من ملفك. راجع الأسعار قبل أي عرض أو عقد.</Caption>
                 {(() => {
                     const dbl = schedule.items.filter((c) => c.inclRebar && c.rate && kindOf(c.name) === 'concrete' && schedule.items.some((r) => kindOf(r.name) === 'rebar' && elementOf(r.name) === elementOf(c.name) && r.rate));
                     return dbl.length ? <p className="boq-note is-warn">احتمال حساب الحديد مرتين: سعر خرسانة ({dbl.map((c) => c.name).join('، ')}) متعلّم «شامل الحديد» وفي نفس الوقت بند حديد نفس العنصر ليه سعر. صفّر سعر الحديد أو شيل علامة «شامل».</p> : null;
                 })()}
             </div>
             <div className="boq-mini">
-                <div className="boq-stat"><span>إجمالي التكلفة (ج.م)</span><b>{money(an.totalCost)}</b></div>
+                <div className="boq-stat"><span>إجمالي التكلفة (ج.م){priceSplit.mixed ? ' — تقديرية' : ''}</span><b>{money(an.totalCost)}</b>{priceSplit.mixed ? <small className="boq-muted">مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · ${arBand(priceSplit.none)} بلا سعر` : ''}</small> : null}</div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
                 <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
