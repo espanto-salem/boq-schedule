@@ -4031,6 +4031,26 @@ export function App() {
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
             </div>
             {(() => {
+                // F10: التدفق الشهري كامل (شهر/مبلغ/تراكمي) + تحذير تركيز لو شهر واحد فوق 50%
+                const months = an.months;
+                if (!months.length || !(an.totalCost > 0)) return null;
+                const sum = months.reduce((acc, m) => acc + m.cost, 0);
+                if (!(sum > 0)) return null;
+                const top = months.slice().sort((a, b) => b.cost - a.cost)[0];
+                const pct = (top.cost / sum) * 100;
+                return <>
+                    {pct > 50 ? <p className="boq-note is-warn" role="alert">الصرف مركّز في شهر واحد: <b>{top.label}</b> لوحده فيه <b>{pct.toFixed(1)}%</b> من التكلفة ({money(top.cost)} من {money(sum)} ج.م). راجع توزيع البنود على الشهور قبل ما تعتمد التدفق النقدي.</p> : null}
+                    <div className="boq-sub">التدفق النقدي الشهري</div>
+                    <div className="boq-table-wrap"><table className="boq-table is-cash">
+                        <thead><tr><th>الشهر</th><th>الصرف (ج.م)</th><th>التراكمي (ج.م)</th></tr></thead>
+                        <tbody>
+                            {months.map((m) => <tr key={m.key}><td className="is-month">{m.label}</td><td dir="ltr">{money(m.cost)}</td><td dir="ltr">{money(m.cum)}</td></tr>)}
+                            <tr><td><b>الإجمالي</b></td><td dir="ltr"><b>{money(sum)}</b></td><td dir="ltr"><b>{money(months[months.length - 1].cum)}</b></td></tr>
+                        </tbody>
+                    </table></div>
+                </>;
+            })()}
+            {(() => {
                 const ranked = schedule.items.map((it) => ({ it, cost: costOf(it) })).filter((r) => r.cost > 0).sort((a, b) => b.cost - a.cost);
                 const total = ranked.reduce((sum, r) => sum + r.cost, 0);
                 if (!total) return null;

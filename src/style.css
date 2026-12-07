@@ -3214,3 +3214,11 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
 .boq-price-line { margin: 4px 0 10px; font-size: 14px; color: var(--ds-ink-2, #2c3e55); line-height: 1.8; background: #fdf6ec; border: 1px solid #f0d9b8; border-radius: 10px; padding: 8px 12px; }
 .boq-price-line b { color: var(--ds-ink-1, #062B58); }
 .boq-price-line.is-compact { font-size: 13px; padding: 6px 10px; margin: 2px 0 8px; }
+
+/* F10: اسم الشهر ما يتقصّش في كارت «أعلى شهر صرف» */
+.boq-stat small.boq-muted { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.45; }
+.boq-table.is-cash td.is-month { white-space: nowrap; }
+
+/* F08/F09: نصوص قسم الأسعار على خلفية الهبوط الغامقة — لازم تباين ≥4.5:1 (كانت 1.03 و1.88) */
+.boq-ob.is-landing .lp-price h2 { color: #F4F7FB; }
+.boq-ob.is-landing .lp-price-note { color: #D9E2EE; }
