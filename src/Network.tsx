@@ -13,7 +13,7 @@ interface Props {
 }
 
 const NODE_W = 152;
-const NODE_H = 58;
+const NODE_H = 78;
 const GAP_X = 54;
 const GAP_Y = 16;
 const PAD = 10;
@@ -251,8 +251,8 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                             title={`${item.name} — ${item.dur} يوم · سماحية ${item.tf}`}
                         >
                             <span className="boq-node-top"><b>{item.code}</b><em>{item.dur} يوم</em></span>
-                            <span className="boq-node-name">{item.name}</span>
-                            <span className="boq-node-foot">{fmtDate(start)} → {fmtDate(end)} · TF {item.tf}</span>
+                            <span className="boq-node-foot">{fmtDate(start)} → {fmtDate(end)}</span>
+                            <span className="boq-node-name" title={item.name}>{item.name}</span>
                         </button>;
                     })}
                 </div>

@@ -369,7 +369,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         return () => { cancelAnimationFrame(raf); window.clearTimeout(t1); window.clearTimeout(t2); window.clearTimeout(t3); if (mo) mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', kick); };
     }, []);
 
-    const [showDeps, setShowDeps] = useState(false);
+    const [showDeps, setShowDeps] = useState(true);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
     const [showMarksRaw, setShowMarksRaw] = useLocalState('boq.gmarks.v1', false);
@@ -515,6 +515,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             relTotal += 1;
             const source = byId.get(pred.id);
             if (!source) { relMissing += 1; return; }
+            // أسهم من/إلى صفوف الملخص (بداية المشروع، الأقسام، المعالم) مش بتترسم خالص — على مستوى المصدر
+            if (source.milestone || item.milestone) { relHidden += 1; return; }
             const from = index.get(pred.id);
             const to = index.get(item.id);
             if (from === undefined || to === undefined) { relHidden += 1; return; }
@@ -858,7 +860,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const needPx = Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
     const scaledPx = Math.round(needPx * scale);
     // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
-    const trackPx = Math.max(160, boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
+    const trackPx = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
     const END_PAD = 96;
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
@@ -924,11 +926,12 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
 
     const allTrades = groups.map((group) => group.trade as string);
     const [arrowsOpen, setArrowsOpen] = useState(false);
+    const [openPanel, setOpenPanel] = useState<string | null>(null);
     const [mview, setMview] = useState<'list' | 'chart'>('list');
     const [listCrit, setListCrit] = useState(true);
     const [listShown, setListShown] = useState(30);
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
-    const allArrows = allArrowsRaw === null ? false : allArrowsRaw;
+    const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
     const [critArrowsOnly, setCritArrowsOnly] = useState(false);
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
@@ -962,61 +965,58 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
         </div> : null}
         {viewToggle}{listMode ? listView : <>
-        <div className="boq-gtools">
-            <div className="boq-tgroup" role="group" aria-label="تكبير المقياس">
-                <button type="button" className="boq-gtool" aria-label="تكبير الجانت" title="تكبير الجانت" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>تكبير +</button>
-                <button type="button" className="boq-gtool" aria-label="تصغير الجانت" title="تصغير الجانت" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>تصغير −</button>
-                <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
-                <button type="button" className="boq-gtool" onClick={() => setScale(1)}>المقياس الأصلي</button>
+        <div className="boq-gtools" role="toolbar" aria-label="أدوات الجانت">
+            <div className="boq-tgroup">
+                <button type="button" className="boq-icobtn" aria-label="تكبير المقياس" title="تكبير المقياس" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>＋</button>
+                <button type="button" className="boq-icobtn" aria-label="تصغير المقياس" title="تصغير المقياس" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>－</button>
+                <span className="boq-gzoom" title={`المقياس الحالي ×${scale.toFixed(2).replace(/\.00$/, '')}`}>×{scale.toFixed(2).replace(/\.00$/, '')}</span>
             </div>
-            <div className="boq-tgroup" role="group" aria-label="طي وفتح الأقسام">
-                <button type="button" className="boq-gtool" onClick={() => setCollapsed(allTrades)}>طيّ الكل</button>
-                <button type="button" className="boq-gtool" onClick={() => setCollapsed([])}>فتح الكل</button>
-            </div>
-            <div className="boq-tgroup" role="group" aria-label="العرض والأعمدة">
-                <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس</button>
-                <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
-                <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)} title="إظهار/إخفاء التواريخ المكتوبة على أشرطة الجانت">تواريخ الأشرطة</button>
-                {[['st', 'البداية'], ['en', 'النهاية'], ['tf', 'الفائض'], ['act', 'أدوات']].map(([k, label]) => (
-                    <button key={k} type="button" className={`boq-gtool${!hideCols.includes(k) ? ' is-on' : ''}`} aria-pressed={!hideCols.includes(k)} title={`إظهار/إخفاء عمود «${label}» — الاختيار بيتحفظ على جهازك`} onClick={() => toggleCol(k)}>{label}</button>
-                ))}
-                <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => toggleCol('code')}>عمود الكود</button>
-                <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
-                {showDeps && !narrow ? <button type="button" className={`boq-gtool${allArrows && !critArrowsOnly ? ' is-on' : ''}`} aria-pressed={allArrows && !critArrowsOnly} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }} title="كل العلاقات مرسومة بأسهم (وضع اختياري — الأسهم مقفولة افتراضيًا)">كل الأسهم</button> : null}
-                {showDeps && !narrow ? <button type="button" className={`boq-gtool${critArrowsOnly ? ' is-on' : ''}`} aria-pressed={critArrowsOnly} onClick={() => { setCritArrowsOnly(!critArrowsOnly); }} title="وضع اختياري: أسهم المسار الحرج بس">الحرج بس</button> : null}
-
-                {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
-                <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المعلم (Milestone)، وخط السماحية الحرة (الفلوت الحر) (Free Float)">معالم الجدول</button>
-                <button type="button" className={`boq-gtool${colsOpen ? ' is-on' : ''}`} aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)} title="اختار الأعمدة اللي تظهر في جدول الأنشطة — الاختيار بيتحفظ على جهازك">الأعمدة {colsOpen ? '▴' : '▾'}</button>
-                {colsOpen ? <div className="boq-colmenu" role="group" aria-label="أعمدة جدول الأنشطة">
-                    <b className="boq-colmenu-h">أعمدة جدول الأنشطة</b>
-                    {COL_ITEMS.map((c) => <label key={c.k} className="boq-colmenu-row">
-                        <input type="checkbox" checked={!hideCols.includes(c.k)} onChange={() => toggleCol(c.k)} />
-                        <span>{c.label}</span>
-                        <em>{c.note}</em>
-                    </label>)}
-                    <small className="boq-colmenu-f">عمود واحد على الأقل لازم يفضل ظاهر. العرض اللي ظبطته بالسحب بيتحفظ كمان.</small>
-                    <button type="button" className="boq-gtool boq-colmenu-x" onClick={() => setColsOpen(false)}>تم</button>
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn${openPanel === 'view' ? ' is-on' : ''}`} aria-label="العرض" aria-expanded={openPanel === 'view'} title="العرض: المقياس، شريط الشهور، تواريخ الأشرطة" onClick={() => setOpenPanel(openPanel === 'view' ? null : 'view')}>▤</button>
+                {openPanel === 'view' ? <div className="boq-panel" role="menu" aria-label="العرض">
+                    <button type="button" role="menuitem" onClick={() => { setScale(1); setOpenPanel(null); }}>المقياس الأصلي</button>
+                    <button type="button" role="menuitem" className={showMonths ? 'is-on' : ''} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>{showMonths ? '✓ ' : ''}شريط الشهور</button>
+                    <button type="button" role="menuitem" className={showDates ? 'is-on' : ''} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>{showDates ? '✓ ' : ''}تواريخ الأشرطة</button>
                 </div> : null}
             </div>
-            <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
-                <button type="button" className={`boq-gtool${arrowsOpen ? ' is-on' : ''}`} aria-expanded={arrowsOpen} onClick={() => setArrowsOpen(!arrowsOpen)}>شكل الأسهم {arrowsOpen ? '▴' : '▾'}</button>
-                {arrowsOpen && <>
-                <span className="boq-gzoom">لون الأسهم</span>
-                {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
-                    <button key={pair[0]} type="button" className={`boq-gtool is-swatch${linkColor === pair[0] ? ' is-on' : ''}`} aria-label={`لون الأسهم ${pair[1]}`} title={`لون الأسهم: ${pair[1]}`} onClick={() => setLinkColorRaw(pair[0])} style={{ background: pair[0], width: 26, minWidth: 26 }} />
-                ))}
-                <input className="boq-gtool" type="color" value={linkColor} onChange={(event) => setLinkColorRaw(event.target.value)} aria-label="لون مخصص للأسهم" title="لون مخصص للأسهم" style={{ width: 36, padding: 2 }} />
-                <button type="button" className={`boq-gtool${linkW <= 1.6 ? ' is-on' : ''}`} aria-pressed={linkW <= 1.6} onClick={() => setLinkWidthRaw(1.6)} title="خط الأسهم أرفع">أخفف الخط</button>
-                <button type="button" className={`boq-gtool${linkW > 1.6 && linkW < 3.4 ? ' is-on' : ''}`} aria-pressed={linkW > 1.6 && linkW < 3.4} onClick={() => setLinkWidthRaw(2.4)} title="سماكة الخط العادية">عادي</button>
-                <button type="button" className={`boq-gtool${linkW >= 3.4 ? ' is-on' : ''}`} aria-pressed={linkW >= 3.4} onClick={() => setLinkWidthRaw(3.6)} title="خط الأسهم أتقل">أتقل الخط</button>
-                <button type="button" className={`boq-gtool${linkHot ? ' is-on' : ''}`} aria-pressed={linkHot} onClick={() => setLinkHotRaw(!linkHot)} title="تلوين أسهم المسار الحرج بالأحمر">ميّز الحرج</button>
-                <button type="button" className={`boq-gtool${linkFocus ? ' is-on' : ''}`} aria-pressed={linkFocus} onClick={() => setLinkFocusRaw(!linkFocus)} title="يعرض أسهم البند المحدد بس — أنضف للمراجعة">أسهم البند المحدد بس</button>
-                </>}
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn${openPanel === 'arrows' ? ' is-on' : ''}`} aria-label="الأسهم" aria-expanded={openPanel === 'arrows'} title="الأسهم: إظهار العلاقات، كل الأسهم، الحرج بس، اللون" onClick={() => setOpenPanel(openPanel === 'arrows' ? null : 'arrows')}>↗</button>
+                {openPanel === 'arrows' ? <div className="boq-panel" role="menu" aria-label="الأسهم">
+                    <button type="button" role="menuitem" aria-pressed={showDeps} className={showDeps ? 'is-on' : ''} onClick={() => setShowDeps(!showDeps)}>{showDeps ? '✓ ' : ''}أسهم العلاقات</button>
+                    <button type="button" role="menuitem" aria-pressed={allArrows && !critArrowsOnly} className={allArrows && !critArrowsOnly ? 'is-on' : ''} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }}>{allArrows && !critArrowsOnly ? '✓ ' : ''}كل الأسهم</button>
+                    <button type="button" role="menuitem" aria-pressed={critArrowsOnly} className={critArrowsOnly ? 'is-on' : ''} onClick={() => setCritArrowsOnly(!critArrowsOnly)}>{critArrowsOnly ? '✓ ' : ''}الحرج بس</button>
+                    <button type="button" role="menuitem" aria-pressed={linkHot} className={linkHot ? 'is-on' : ''} onClick={() => setLinkHotRaw(!linkHot)}>{linkHot ? '✓ ' : ''}ميّز الحرج بلون</button>
+                    <button type="button" role="menuitem" aria-pressed={linkFocus} className={linkFocus ? 'is-on' : ''} onClick={() => setLinkFocusRaw(!linkFocus)}>{linkFocus ? '✓ ' : ''}أسهم البند المحدد بس</button>
+                    <span className="boq-panel-h">لون الأسهم</span>
+                    <div className="boq-panel-row">
+                        {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
+                            <button key={pair[0]} type="button" className={`boq-swatch${linkColor === pair[0] ? ' is-on' : ''}`} aria-label={`لون الأسهم ${pair[1]}`} title={`لون الأسهم: ${pair[1]}`} onClick={() => setLinkColorRaw(pair[0])} style={{ background: pair[0] }} />
+                        ))}
+                        <input type="color" value={linkColor} onChange={(event) => setLinkColorRaw(event.target.value)} aria-label="لون مخصص للأسهم" title="لون مخصص للأسهم" />
+                    </div>
+                </div> : null}
             </div>
-            <div className="boq-tgroup" role="group" aria-label="الشاشة والمخفي">
-                <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
-                {hidden.length > 0 ? <button type="button" className="boq-gtool" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn${openPanel === 'cols' ? ' is-on' : ''}`} aria-label="الأعمدة" aria-expanded={openPanel === 'cols'} title="الأعمدة: إظهار/إخفاء أعمدة الجدول" onClick={() => setOpenPanel(openPanel === 'cols' ? null : 'cols')}>☰</button>
+                {openPanel === 'cols' ? <div className="boq-panel" role="menu" aria-label="الأعمدة">
+                    <span className="boq-panel-h">أعمدة جدول الأنشطة</span>
+                    {COL_ITEMS.map((c) => (
+                        <label key={c.k} className="boq-panel-row" title={c.note}>
+                            <input type="checkbox" checked={!hideCols.includes(c.k)} onChange={() => toggleCol(c.k)} />
+                            <span>{c.label}</span>
+                        </label>
+                    ))}
+                </div> : null}
+            </div>
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn${openPanel === 'table' ? ' is-on' : ''}`} aria-label="الجدول" aria-expanded={openPanel === 'table'} title="الجدول: المعالم، المسار الحرج، طي وفتح الأقسام" onClick={() => setOpenPanel(openPanel === 'table' ? null : 'table')}>▦</button>
+                {openPanel === 'table' ? <div className="boq-panel" role="menu" aria-label="الجدول">
+                    <button type="button" role="menuitem" aria-pressed={showMarks} className={showMarks ? 'is-on' : ''} onClick={() => setShowMarksRaw(!showMarks)}>{showMarks ? '✓ ' : ''}معالم الجدول</button>
+                    <button type="button" role="menuitem" aria-pressed={critOnly} className={critOnly ? 'is-on' : ''} onClick={() => setCritOnly(!critOnly)}>{critOnly ? '✓ ' : ''}المسار الحرج بس</button>
+                    {baselinePlan ? <button type="button" role="menuitem" aria-pressed={showBase} className={showBase ? 'is-on' : ''} onClick={() => setShowBaseRaw(!showBase)}>{showBase ? '✓ ' : ''}خط الأساس</button> : null}
+                    <button type="button" role="menuitem" onClick={() => { setCollapsed(allTrades); setOpenPanel(null); }}>طي الكل</button>
+                    <button type="button" role="menuitem" onClick={() => { setCollapsed([]); setOpenPanel(null); }}>فتح الكل</button>
+                </div> : null}
             </div>
         </div>
         {narrow && showDeps && relTotal > 0 ? <div className="boq-gpick-row"><span>أسهم بند:</span><select className="boq-gtool is-pick" aria-label="أسهم بند معيّن" title="على الموبايل: اختار بند تشوف أسهمه هو بس" value={focusId || ''} onChange={(event) => {

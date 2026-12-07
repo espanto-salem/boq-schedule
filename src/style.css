@@ -2755,3 +2755,70 @@ html body .boq-gantt .boq-glabel > .boq-ghide { width: 22px; min-width: 22px; }
 html body .boq-gantt .boq-gact-h { width: 44px !important; min-width: 44px !important; }
 html body .boq-gantt.is-h-unit .boq-gunit, html body .boq-gantt.is-h-unit .boq-gunit-h { display: none !important; }
 html body .boq-gantt .boq-glabel.is-item { width: var(--boq-name); }
+
+/* ===== جولة: اسم سطر واحد + صف 40px + شريط أدوات 28px + جدول بخطوط واضحة ===== */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname {
+  display: block !important; white-space: nowrap !important; overflow: hidden !important;
+  text-overflow: ellipsis !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important;
+  line-height: 1.5 !important; height: 1.5em !important; max-height: 1.5em !important; word-break: normal !important;
+}
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item,
+  html body .boq-gantt .boq-gbody > .boq-gtrack:not(.is-mile):not(.is-group) { height: 40px !important; min-height: 40px !important; max-height: 40px !important; }
+}
+/* شريط الأدوات: 28px، خط 11px، وممنوع سكرول أفقي — يلتف لسطر تاني */
+html body .boq-gantt .boq-gtools { flex-wrap: wrap !important; overflow-x: visible !important; overflow-y: visible !important; gap: 6px !important; padding-bottom: 0 !important; }
+html body .boq-gantt .boq-gtools .boq-tgroup { flex-wrap: wrap !important; flex: 0 1 auto !important; gap: 6px !important; }
+html body .boq-gantt .boq-gtools .boq-gtool { min-height: 28px !important; height: 28px; padding: 2px 8px !important; font-size: 11px !important; border-radius: 8px; }
+html body .boq-gantt .boq-gtools .boq-gzoom { font-size: 11px !important; }
+/* الجدول: خطوط صفوف واضحة + فواصل أعمدة خفيفة */
+html body .boq-gantt .boq-glabel.is-item { border-bottom: 1px solid rgba(90, 100, 120, 0.22) !important; }
+html body .boq-gantt .boq-glabel.is-item > span,
+html body .boq-gantt .boq-glabel.is-item > button { border-inline-end: 1px solid rgba(90, 100, 120, 0.16) !important; }
+html body .boq-gantt .boq-ghead .boq-glabel { height: 38px !important; }
+/* مقبض السحب: ظاهر على حد كل عمود في الهيدر */
+html body .boq-gantt .boq-ghead .boq-colgrip::after { width: 2px !important; background: rgba(70, 80, 100, 0.45) !important; border-radius: 2px; }
+html body .boq-gantt .boq-ghead .boq-colgrip:hover::after { background: var(--ds-blue, #5c76ad) !important; width: 3px !important; }
+
+/* أسهم العلاقات: أفتح شوية عشان المشاريع الكبيرة */
+html body .boq-gantt .boq-links { opacity: 0.72; }
+
+/* صناديق AON: ٣ صفوف جوه الحدود، الاسم سطر واحد بـellipsis ومش بيتقصّ */
+html body .boq-net .boq-node { padding: 8px; gap: 2px; overflow: visible; height: auto; min-height: 76px; justify-content: center; }
+html body .boq-net .boq-node-top { font-size: 11.5px; }
+html body .boq-net .boq-node-foot { font-size: 11.5px; }
+html body .boq-net .boq-node-name {
+  font-size: 12px !important; font-weight: 600; line-height: 1.25; display: block !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+  -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; max-height: none !important;
+}
+html body .boq-net .boq-node > * { flex: 0 0 auto !important; }
+html body .boq-gantt .boq-ghead .boq-months { height: 18px; }
+html body .boq-gantt .boq-ghead .boq-ruler { height: 16px; }
+html body .boq-gantt .boq-ghead .boq-glabel { height: 34px !important; }
+
+/* ===== شريط أدوات أيقونات: 28×28، تولتيب، دروب داون، بدون سكرول ===== */
+html body .boq-gantt .boq-gtools { height: 40px !important; max-height: 40px; flex-wrap: nowrap !important; overflow: visible !important; gap: 8px !important; align-items: center; }
+html body .boq-gantt .boq-gtools .boq-tgroup { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 4px; flex-wrap: nowrap !important; }
+html body .boq-gantt .boq-icobtn {
+  width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; line-height: 1; border: 1px solid var(--ds-hairline, #e3e8f2); border-radius: 8px; background: transparent;
+  color: var(--ds-ink-2, #46506a); cursor: pointer;
+}
+html body .boq-gantt .boq-icobtn:hover { background: var(--ds-raised, #f4f6fb); }
+html body .boq-gantt .boq-icobtn.is-on { background: var(--ds-ink, #1f2a44); color: #fff; border-color: var(--ds-ink, #1f2a44); }
+html body .boq-gantt .boq-panel {
+  position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 60; min-width: 200px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--ds-bg1, #fff);
+  border: 1px solid var(--ds-line, #cfd6e6); border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+}
+html body .boq-gantt .boq-panel-h { font-size: 11px; color: var(--ds-ink-4, #5b6575); padding: 4px 6px 2px; }
+html body .boq-gantt .boq-panel > button,
+html body .boq-gantt .boq-panel > label { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 6px; border: 0; border-radius: 8px; background: transparent; font-size: 12px; color: var(--ds-ink, #1f2a44); text-align: start; cursor: pointer; }
+html body .boq-gantt .boq-panel > button:hover,
+html body .boq-gantt .boq-panel > label:hover { background: var(--ds-raised, #f4f6fb); }
+html body .boq-gantt .boq-panel > button.is-on { font-weight: 600; }
+html body .boq-gantt .boq-panel input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; }
+html body .boq-gantt .boq-panel-row { display: flex; align-items: center; gap: 6px; }
+html body .boq-gantt .boq-swatch { width: 22px; min-width: 22px; height: 22px; min-height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); padding: 0; cursor: pointer; }
+html body .boq-gantt .boq-swatch.is-on { box-shadow: 0 0 0 2px var(--ds-blue, #5c76ad); }
