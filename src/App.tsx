@@ -4379,6 +4379,7 @@ export function App() {
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     </div>
                     <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
+                    <p className="boq-note">لو ظهرلك «Invalid command line parameter» وانت بتفتح الملف: متعملش دبل كليك على الـ XER. افتح بريمافيرا الأول، وبعدين <b>File → Open</b> واختار الملف من مكانه. اسم الملف لاتيني دايمًا (مثال: gadwal-masana-sonaj-2026-12-07.xer).</p>
                 </div>
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">2 · الأقسام اللي هتظهر في التقرير</span>
