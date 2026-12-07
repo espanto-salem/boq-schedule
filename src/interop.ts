@@ -400,6 +400,14 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
             items.map((item, i) => [i + 1, taskId.get(item.id) as number, 1, xTrades.indexOf(item.trade) + 1, (item.crew || 1) * item.dur * DAY_H, (item.crew || 1) * item.dur * DAY_H, Math.round(costOf(item)), Math.round(costOf(item) * Math.max(0, Math.min(100, Number(item.progress) || 0)) / 100), xerDate(startOf(item), '08:00'), xerDate(finishOf(item), '17:00')])),
         '%E',
     ];
+    // قرار المنتج 3: الرقمين المؤكد والتقديري مسجلين جوّه الملف نفسه (WBS memo — بتظهر في بريمافيرا)،
+    // وممنوع رقم واحد يبان كأنه نهائي
+    const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) none += 1; else if (it.rateSrc === 'ai') est += v; else conf += v; }); return { conf, est, none }; })();
+    const xNum = (v: number) => Math.round(v).toLocaleString('en-US');
+    out.push(
+        T('MEMOTYPE', ['memo_type_id', 'seq_num', 'eps_flag', 'proj_flag', 'wbs_flag', 'task_flag', 'memo_type'], [[1, 2600, 'N', 'Y', 'Y', 'N', 'Cost Breakdown']]),
+        T('WBSMEMO', ['wbs_memo_id', 'proj_id', 'memo_type_id', 'wbs_id', 'wbs_memo'], [[1, 1, 1, 1, `<HTML><BODY><P>التكلفة المؤكدة: ${xNum(xSplit.conf)} EGP</P><P>التكلفة التقديرية: ${xNum(xSplit.est)} EGP</P>${xSplit.none ? `<P>${xSplit.none} بند بلا سعر (مش داخل الإجمالي)</P>` : ''}</BODY></HTML>`]]),
+    );
     return out.join('\n') + '\n';
 }
 

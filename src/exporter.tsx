@@ -9,7 +9,7 @@ import { Gantt } from './Gantt';
 import { dynImport, markAppReady } from './dynload';
 import { fileBase } from './filename';
 
-export interface Ctx { name: string; project: Project; schedule: Schedule; an: Analysis; zoom?: 'week' | 'day' | 'month'; /** تكلفة فيها تقديري من غير موافقة: الإجمالي مايتطبعش في التقرير */ noCost?: boolean }
+export interface Ctx { name: string; project: Project; schedule: Schedule; an: Analysis; zoom?: 'week' | 'day' | 'month' }
 export type SectionId = 'summary' | 'table' | 'gantt' | 'critical' | 'resources' | 'scurve' | 'prices' | 'cashflow' | 'progress';
 export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
     { id: 'summary', label: 'ملخص المشروع والمؤشرات', hint: 'المدة والنهاية والمسار الحرج والتكلفة' },

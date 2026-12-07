@@ -851,8 +851,6 @@ export function App() {
         return () => window.removeEventListener('boq:newversion', onNew);
     }, []);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
-    // F02: موافقة صريحة على تصدير تكلفة فيها تقديري — من غيرها قسم التكلفة مابيخرجش
-    const [estOk, setEstOk] = useState(false);
     const [orphanAsk, setOrphanAsk] = useState<{ kind: 'xlsx' | 'pdf'; ids: string[] } | null>(null);
     const [dupAsk, setDupAsk] = useState<{ name: string; id: string; project: Project; clamped: boolean; notes: string } | null>(null);
     const [exportAfterLink, setExportAfterLink] = useState<'xlsx' | 'pdf' | null>(null);
@@ -2185,7 +2183,6 @@ export function App() {
     useEffect(() => { setGanttAll(false); }, [lib.current]);
 
     const exportChecked = (kind: 'xml' | 'xer') => {
-        if (costBlocked) { setExportNote('الملف فيه تكلفة تقديرية، فمش هيتنزّل قبل موافقتك: راجع الأسعار، أو علّم «أوافق على تصدير تكلفة تقديرية» فوق لو موافق تنزّل الملف بالأرقام دي.'); return; }
         if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
         const text = kind === 'xml' ? exportMspdi(project, current.name) : exportXer(project, current.name);
         const v = validateExport(kind, text, project);
@@ -2704,8 +2701,7 @@ export function App() {
         });
         return { conf, est, none, mixed: est > 0 || none > 0 };
     }, [project.items]);
-    const costBlocked = priceSplit.mixed && !estOk;
-    const exportCtx = { name: current.name, project, schedule, an, zoom, noCost: costBlocked };
+    const exportCtx = { name: current.name, project, schedule, an, zoom };
     // تاريخ الأسعار: مستحيل يبقى «مش متسجّل» — آخر تاريخ سعر، وإلا آخر تعديل، وإلا بداية المشروع
     const ratesDateLabel = useMemo(() => {
         if (project.ratesDate) return isoToDmy(project.ratesDate);
@@ -2822,11 +2818,8 @@ export function App() {
 
     const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
-        // تكلفة فيها تقديري: قسم التكلفة والتدفق النقدي مايخرجوش إلا بموافقة صريحة
-        const secs = costBlocked ? picked.filter((id) => id !== 'prices' && id !== 'cashflow') : picked;
-        if (!secs.length) { setExportMsg({ kind: 'err', text: 'الملف فيه تكلفة تقديرية. راجع الأسعار، أو علّم «أوافق على تصدير تكلفة تقديرية» عشان تصدّر قسم التكلفة كمان.' }); return; }
         // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات التلقائي الأول
-        if (!force && (secs.includes('table') || secs.includes('gantt'))) {
+        if (!force && (picked.includes('table') || picked.includes('gantt'))) {
             const hasSucc = new Set<string>();
             project.items.forEach((item) => item.preds.forEach((p) => hasSucc.add(p.id)));
             const orphans = project.items.filter((item) => item.preds.length === 0 && !hasSucc.has(item.id));
@@ -2838,8 +2831,8 @@ export function App() {
         try {
             const progress = (text: string) => setExportMsg({ kind: 'busy', text });
             const result = kind === 'xlsx'
-                ? await exportXlsx(exportCtx, secs, progress)
-                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, secs, progress, pdfCover, previewOnly));
+                ? await exportXlsx(exportCtx, picked, progress)
+                : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress, pdfCover, previewOnly));
             setExportMsg(null);
             setToast(`تم التنزيل: ${result.filename} (${Math.max(1, Math.round(result.bytes / 1024)).toLocaleString('en-US')} ك.ب)`);
             setExportOpen(false);
@@ -3931,7 +3924,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} />}
+        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />
@@ -4419,7 +4412,6 @@ export function App() {
                         <button type="button" className="boq-btn" onClick={() => exportChecked('xml')}>⬇ MS Project (XML)</button>
                     </div>
                     <p className="boq-p">الملف بيتنزّل بكل البنود والعلاقات والتواريخ عشان تكمّل عليه في برنامج إدارة المشاريع.</p>
-                    {priceSplit.mixed ? <label className="boq-check"><input type="checkbox" checked={estOk} onChange={(event) => setEstOk(event.target.checked)} /><span>أوافق على تصدير تكلفة تقديرية (مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · ${arBand(priceSplit.none)} بلا سعر` : ''}) — من غير الموافقة دي قسم التكلفة مايخرجش في الملف ولا في التقرير</span></label> : null}
                     
                 </div>
                 <div className="boq-export-sec">

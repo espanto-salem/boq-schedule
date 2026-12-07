@@ -14,6 +14,7 @@ type Props = {
     title?: string;
     onOpenItem?: (id: string) => void;
     onGoPage?: (page: string) => void;
+    onApprove?: (a: { at: string; score: number; by: string; reason?: string }) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -67,6 +68,14 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const noItems = schedule.items.length === 0;
     const end = schedule.cycle || noItems ? null : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     const quality = useMemo(() => scheduleQuality(schedule, project), [schedule, project]);
+    // F04: بوابة الاعتماد — العتبة 90، والتجاوز بالاسم والسبب ومسجّل مع المشروع
+    const QUALITY_GATE = 90;
+    const [approver, setApprover] = useState('');
+    const [ovReason, setOvReason] = useState('');
+    const approved = project.approval;
+    const belowGate = quality.score < QUALITY_GATE;
+    const canApprove = approver.trim().length >= 3;
+    const canOverride = canApprove && ovReason.trim().length >= 15;
 
     const curve = useMemo(() => {
         const total = Math.max(1, schedule.total);
@@ -235,6 +244,14 @@ body { margin: 0; padding: 0; }
             {!noItems && quality.issues.length ? <ul className="boq-issues">
                 {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
             </ul> : null}
+            {onApprove ? <div className="boq-approve">
+                {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(approved.at)} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}</p> : <div className="boq-approve-form">
+                    {belowGate ? <p className="boq-note is-warn">الدرجة {quality.score} أقل من العتبة {QUALITY_GATE}، فالاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
+                    <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
+                    {belowGate ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
+                    <button type="button" className="boq-btn is-primary" disabled={belowGate ? !canOverride : !canApprove} title={belowGate ? (canOverride ? 'اعتماد مع تجاوز مسجّل' : 'اكتب الاسم وسبب التجاوز') : 'اعتماد الجدول'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(belowGate ? { reason: ovReason.trim() } : {}) })}>{belowGate ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
+                </div>}
+            </div> : null}
         </div>
 
         <div className="boq-dash-row">
