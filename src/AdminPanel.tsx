@@ -11,7 +11,7 @@ const fmtDay = (ts?: number) => {
     if (!ts) return '-';
     const d = new Date(ts);
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${pad(d.getFullYear())} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 // لوحة الإدارة: متاحة لحساب مالك الموقع بس، والصلاحية متفرضة كمان من قواعد قاعدة البيانات نفسها
@@ -100,8 +100,8 @@ export function AdminPanel({ user }: { user: User }) {
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
                 {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
                 {list.length ? <div className="boq-table-wrap"><table className="boq-table is-admin"><thead><tr><th>البريد الإلكتروني</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td>{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names">{r.names || '-'}</td><td className="is-prem">{prem[uid] ? <b className="boq-cmdok">مدى الحياة</b> : 'مجاني'}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
-                        <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>
+                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email || '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td className="is-last" dir="ltr">{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names"><span className="is-names-in">{r.names || '-'}</span></td><td className="is-prem">{prem[uid] || uid === ADMIN_UID ? <b className="boq-cmdok">بريميوم ✓</b> : 'مجاني'}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                        {uid === ADMIN_UID ? null : <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>}
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>
                     </div></td></tr>)}</tbody></table></div> : null}
