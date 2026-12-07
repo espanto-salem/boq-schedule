@@ -610,7 +610,7 @@ export function App() {
     const [page, setPage] = useState('schedule');
     const [railRaw, setRailRaw] = useLocalState('boq.side.rail.v1', false);
     const railPref = railRaw === true;
-    const railOn = railPref && page === 'schedule';
+    const railOn = railPref && (page === 'schedule' || page === 'items');
     const setRail = (next: boolean) => setRailRaw(next);
     const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'light'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'light'; } });
     useEffect(() => {

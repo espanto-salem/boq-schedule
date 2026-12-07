@@ -2952,3 +2952,9 @@ html body .boq-irow.is-crit::before { content: ""; position: absolute; inset-inl
 html body .boq-irow .boq-icell.is-name { gap: 5px; }
 html body .boq-irow .boq-icell.is-name .boq-badge { padding: 1px 7px; }
 html body .boq-side.is-rail { box-sizing: border-box; }
+/* الجانت: عمود الاسم أوسع + أعمدة تواريخ ثابتة بدون تراكب (parent 15:29) */
+@media (min-width: 700px) {
+  html body .boq-gantt { --boq-name: 320px; }
+  html body .boq-tr { grid-template-columns: 30px minmax(320px, 1fr) 52px 96px 96px 96px 96px 40px 40px; }
+}
+html body .boq-tr > span:not(.is-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
