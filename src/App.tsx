@@ -170,6 +170,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         feedback: Array.isArray(project.feedback) ? project.feedback : undefined,
         baselinePlan: project.baselinePlan && typeof project.baselinePlan === 'object' && project.baselinePlan.items && typeof project.baselinePlan.items === 'object' ? project.baselinePlan : undefined,
         log: Array.isArray(project.log) ? project.log : undefined,
+        approval: project.approval && typeof project.approval === 'object' && typeof project.approval.at === 'string' ? { at: project.approval.at, score: clampN(project.approval.score, 0, 100, 0), by: String(project.approval.by || '').slice(0, 80), ...(project.approval.reason ? { reason: String(project.approval.reason).slice(0, 400) } : {}) } : undefined,
         readiness: project.readiness && typeof project.readiness === 'object' ? project.readiness : undefined,
         auditStamp: typeof project.auditStamp === 'string' ? project.auditStamp : undefined,
         items: project.items.map((raw, rawIdx) => {
