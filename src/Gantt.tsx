@@ -876,6 +876,21 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const labPx = labCap > 0 && namePx > 0 ? Math.min(namePx, labCap) : 0;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
+    // شبكة أعمدة واحدة للهيدر وصفوف البنود: نفس القالب بالحرف، والمخفي بيبقى 0px عشان الترقيم مايتزحش
+    const colOn = (k: string) => !hideCols.includes(k);
+    const labGrid = [
+        colOn('wbs') ? '28px' : '0px',
+        showCode ? 'var(--boq-code, 26px)' : '0px',
+        'minmax(95px, 1fr)',
+        colOn('unit') ? '56px' : '0px',
+        colOn('dur') ? 'var(--boq-dur, 60px)' : '0px',
+        colOn('st') ? 'var(--boq-st, 74px)' : '0px',
+        colOn('en') ? 'var(--boq-en, 74px)' : '0px',
+        colOn('tf') ? 'var(--boq-tf, 36px)' : '0px',
+        colOn('act') ? '22px' : '0px',
+        colOn('act') ? '22px' : '0px',
+    ].join(' ');
+
     const monthSegs: { label: string; from: number; to: number }[] = [];
     let monthKey = -1;
     for (let day = -padB; day < total + padA; day += 1) {
@@ -1052,7 +1067,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
-                    <div ref={nameRef} className="boq-glabel is-head">
+                    <div ref={nameRef} className="boq-glabel is-head" style={{ gridTemplateColumns: labGrid }}>
                         <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
                         {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         <span className="boq-gname">البند</span>
@@ -1095,6 +1110,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         : <React.Fragment key={row.item.id}>
                             <div
                                 data-row-id={row.item.id}
+                                style={{ gridTemplateColumns: labGrid }}
                                 className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}

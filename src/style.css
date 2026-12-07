@@ -3006,3 +3006,66 @@ html body .boq-table.is-admin td:nth-child(8) .boq-btn { padding: 2px 6px !impor
 /* عقد AON: الاسم سطرين كحد أقصى + التواريخ سطر واحد صغير (parent 20:49) */
 html body .boq-net .boq-node-name { display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; font-size: 11.5px !important; line-height: 1.25; max-height: 2.5em; }
 html body .boq-net .boq-node-foot { font-size: 10px !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== جدول الجانت: قالب أعمدة واحد للهيدر وصفوف البنود (بدل flex متفرّق) ===== */
+html body .boq-gantt .boq-glabel.is-head,
+html body .boq-gantt .boq-glabel.is-item {
+  display: grid !important;
+  column-gap: 0 !important;
+  gap: 0 !important;
+  align-items: center;
+  padding-inline-end: 0 !important;
+  position: relative;
+}
+html body .boq-gantt .boq-glabel.is-head > *,
+html body .boq-gantt .boq-glabel.is-item > * {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box;
+  justify-self: stretch;
+  overflow: hidden;
+}
+html body .boq-gantt .boq-glabel.is-head > .boq-gnum,
+html body .boq-gantt .boq-glabel.is-item > .boq-gnum { grid-column: 1; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcode,
+html body .boq-gantt .boq-glabel.is-item > .boq-gcode { grid-column: 2; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gname,
+html body .boq-gantt .boq-glabel.is-item > .boq-gname { grid-column: 3; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gunit-h,
+html body .boq-gantt .boq-glabel.is-item > .boq-gunit { grid-column: 4; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gdur-h,
+html body .boq-gantt .boq-glabel.is-item > .boq-gdur { grid-column: 5; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-st,
+html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-st { grid-column: 6; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-en,
+html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-en { grid-column: 7; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf,
+html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-tf { grid-column: 8; }
+html body .boq-gantt .boq-glabel.is-item > .boq-gms { grid-column: 9; }
+html body .boq-gantt .boq-glabel.is-item > .boq-ghide { grid-column: 10; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gact-h { grid-column: 9 / span 2; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip {
+  width: 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; grid-row: 1; align-self: stretch; justify-self: end;
+  position: relative; z-index: 7;
+}
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-code { grid-column: 2; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-name { grid-column: 3; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-dur { grid-column: 5; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-st { grid-column: 6; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-en { grid-column: 7; }
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-tf { grid-column: 8; }
+html body .boq-gantt .boq-glabel.is-item > .boq-gname { align-self: stretch; display: flex; align-items: center; }
+html body .boq-gantt .boq-glabel.is-item > .boq-gcol,
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol { justify-content: center; }
+/* أعمدة التواريخ 74px (التاريخ «06/12/2026» محتاج 62px + حشو) — 58px كان بيقصّه */
+html body .boq-gantt { --boq-st: 74px; --boq-en: 74px; }
+html body .boq-gantt .boq-glabel.is-head { height: auto !important; min-height: 30px !important; }
+html body .boq-gantt .boq-glabel.is-head > * { line-height: 1.1 !important; white-space: nowrap; }
+html body .boq-gantt .boq-glabel.is-item > .boq-gcol { font-size: 10.5px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: clip !important; }
+/* أزرار الأدوات في الصف: من غير هوامش، كل زر في خانته 22px */
+html body .boq-gantt .boq-glabel.is-item > .boq-gms,
+html body .boq-gantt .boq-glabel.is-item > .boq-ghide { margin: 0 !important; padding: 0 !important; justify-self: stretch; }
+/* عمود الفائض 44px: «101 يوم» كان بيتقص في 36px */
+html body .boq-gantt { --boq-tf: 44px; }
