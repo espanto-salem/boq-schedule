@@ -12,7 +12,7 @@ interface Props {
     onLink?: (from: string, to: string) => void;
 }
 
-const NODE_W = 152;
+const NODE_W = 172;
 const NODE_H = 96;
 const GAP_X = 54;
 const GAP_Y = 16;
