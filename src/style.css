@@ -3069,3 +3069,6 @@ html body .boq-gantt .boq-glabel.is-item > .boq-gms,
 html body .boq-gantt .boq-glabel.is-item > .boq-ghide { margin: 0 !important; padding: 0 !important; justify-self: stretch; }
 /* عمود الفائض 44px: «101 يوم» كان بيتقص في 36px */
 html body .boq-gantt { --boq-tf: 44px; }
+/* عناوين الأعمدة: حشو أفقي عشان «البند» و«المدة» ما يلزقوش في بعض */
+html body .boq-gantt .boq-glabel.is-head > span { padding: 0 6px !important; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gname { justify-content: flex-start; text-align: right; }
