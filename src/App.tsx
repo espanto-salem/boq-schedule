@@ -172,6 +172,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         baselinePlan: project.baselinePlan && typeof project.baselinePlan === 'object' && project.baselinePlan.items && typeof project.baselinePlan.items === 'object' ? project.baselinePlan : undefined,
         log: Array.isArray(project.log) ? project.log : undefined,
         approval: project.approval && typeof project.approval === 'object' && typeof project.approval.at === 'string' ? { at: project.approval.at, score: clampN(project.approval.score, 0, 100, 0), by: String(project.approval.by || '').slice(0, 80), ...(project.approval.reason ? { reason: String(project.approval.reason).slice(0, 400) } : {}), ...(project.approval.delayPlan ? { delayPlan: String(project.approval.delayPlan).slice(0, 400) } : {}) } : undefined,
+        importedAsIs: project.importedAsIs === true ? true : undefined,
         readiness: project.readiness && typeof project.readiness === 'object' ? project.readiness : undefined,
         auditStamp: typeof project.auditStamp === 'string' ? project.auditStamp : undefined,
         items: project.items.map((raw, rawIdx) => {
@@ -1787,6 +1788,21 @@ export function App() {
         }
         return dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     }, [project.start, project.weekend, schedule.total, schedule.calBaseISO, schedule.calTotal]);
+    // الاستيراد: مقارنة المحسوب بأرقام الملف بند بند — مفيش بانر لو صفر فرق
+    const importDiff = useMemo(() => {
+        const out: { id: string; code: string; name: string; fileStart: string; fileEnd?: string; calcStart: string; calcEnd: string }[] = [];
+        const byId2 = new Map(schedule.items.map((x) => [x.id, x] as [string, Computed]));
+        project.items.forEach((it) => {
+            if (!it.fileStart) return;
+            const c = byId2.get(it.id);
+            if (!c) return;
+            const cs = dateFor(project.start, Math.max(0, c.es), project.weekend).toISOString().slice(0, 10);
+            const ce = dateFor(project.start, Math.max(c.es, c.ef - 1), project.weekend).toISOString().slice(0, 10);
+            if (cs !== it.fileStart || (it.fileEnd && ce !== it.fileEnd)) out.push({ id: it.id, code: it.code || '', name: it.name, fileStart: it.fileStart, fileEnd: it.fileEnd, calcStart: cs, calcEnd: ce });
+        });
+        return out;
+    }, [project.items, project.start, project.weekend, schedule.items]);
+    const [importDiffOpen, setImportDiffOpen] = useState(false);
     const todayIndex = useMemo(() => {
         const todayIso = todayISO();
         if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayIso + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
@@ -3391,6 +3407,17 @@ export function App() {
             {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />}
         </section>}
 
+        {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${arBand(importDiff.length)}`} tone="warning">
+            الأرقام دي محسوبة من التطبيق بعد إعادة حساب CPM، ومش مطابقة لتواريخ الملف اللي استوردته. لو الملف هو المرجع، رجّع أرقامه.
+            <div className="boq-tools">
+                <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
+                <button type="button" className="boq-btn is-primary" onClick={() => { update({ ...project, items: project.items.map((it) => { const d = importDiff.find((x) => x.id === it.id); return d ? { ...it, pin: Math.max(0, workIndexFor(project.start, d.fileStart, project.weekend)) } : it; }) }); setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)} بند.`); }}>رجّع أرقام الملف</button>
+            </div>
+            {importDiffOpen ? <div className="boq-table-wrap"><table className="boq-table is-cash">
+                <thead><tr><th>البند</th><th>من الملف</th><th>بعد الحساب</th></tr></thead>
+                <tbody>{importDiff.slice(0, 40).map((d) => <tr key={d.id}><td className="is-month">{d.code ? d.code + ' · ' : ''}{d.name.slice(0, 40)}</td><td dir="ltr">{d.fileStart}{d.fileEnd ? ` → ${d.fileEnd}` : ''}</td><td dir="ltr">{d.calcStart} → {d.calcEnd}</td></tr>)}</tbody>
+            </table></div> : null}
+        </Callout>}
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
         <Group label="الجدول الزمني" heading>
             {winW >= 700 && <div className="boq-tools">

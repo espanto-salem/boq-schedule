@@ -114,7 +114,7 @@ export function exportMspdi(project: Project, name: string): string {
 }
 
 // ---------------- helpers for import ----------------
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -124,7 +124,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
         const hasPreds = row.preds.some((p) => ids.has(p.key));
         const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
         return {
-            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '',
+            id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '', ...(row.startISO ? { fileStart: row.startISO } : {}), ...(row.endISO ? { fileEnd: row.endISO } : {}),
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
@@ -133,7 +133,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     });
     const miles = rows.filter((row) => row.milestone).length;
     if (miles) notes.push(`فيه ${miles} معلم (مدة صفر) اتقرا مدته صفر زي ما هو في الملف.`);
-    return { project: { ...project, items }, name, notes };
+    return { project: { ...project, items, importedAsIs: true }, name, notes };
 }
 
 function hoursToDays(hours: number, dayH: number): number {
