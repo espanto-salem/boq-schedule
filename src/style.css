@@ -2624,3 +2624,7 @@ html body .boq-gantt .boq-gbody .boq-glabel > .boq-gname { flex: 0 0 var(--boq-n
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: -1.5px !important; flex: 0 0 0 !important; width: 0 !important; }
 html body .boq-gantt .boq-ghead .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
 html body .boq-gantt .boq-gbody .boq-glabel > .boq-gcode { width: var(--boq-code, 26px) !important; min-width: 0 !important; overflow: hidden; }
+/* على الشاشات الأضيق فراغ الهيدر أكبر، فمقبض السحب لازم يتعوّض أكتر */
+@media (max-width: 1100px) {
+  html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { margin-inline: 0px !important; }
+}
