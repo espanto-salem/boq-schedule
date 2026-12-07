@@ -204,7 +204,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [critOnly, setCritOnly] = useState(false);
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
-    const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', []);
+    // على الشاشات الضيقة بنبدأ مخفيين «الكود» و«الفائض» عشان الاسم يبقى مقروء — ويرجعوا من زرار «الأعمدة» عادي
+    const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', typeof window !== 'undefined' && window.innerWidth <= 900 ? ['code', 'tf'] : []);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
     const [showDeps, setShowDeps] = useState(true);

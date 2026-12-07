@@ -2566,6 +2566,9 @@ body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 
 }
 /* عرض عمود الاسم النهائي: يكفي أطول اسم في المشروع العربي (324px) على الديسكتوب، وسطرين واضحين على 768 */
 @media (min-width: 861px) { html body .boq-gantt { --boq-name: 745px; } }
-@media (max-width: 900px) { html body .boq-gantt { --boq-name: 300px; } }
+@media (max-width: 900px) {
+  html body .boq-gantt { --boq-name: 372px; }
+  html body .boq-gantt .boq-glabel.is-item .boq-gname { flex: 1 1 auto; min-width: 140px; }
+}
 /* على الموبايل/التابلت: الشريحة تطلع فوق شريط التنقل السفلي عشان ما تغطيش «المزيد» */
 @media (max-width: 900px) { .boq-verbar { inset-inline-end: auto; inset-inline-start: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 68px); } }
