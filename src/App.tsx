@@ -3629,13 +3629,17 @@ export function App() {
             <Paragraph>كل بند وإنتاجيته جاية منين. غيّر الرقم هنا مباشرة وهيتحفظ في مكتبتك.</Paragraph>
             <div className="boq-tools" style={{ marginBottom: 6 }}><button type="button" className="boq-btn is-quiet" aria-pressed={libExpand} onClick={() => setLibExpand(!libExpand)}>{libExpand ? 'اختصر الأسماء' : 'عرض الكل'}</button></div>
             <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
-                <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
+                <thead><tr><th>الكود</th><th>البند</th><th>الوحدة</th><th>الإنتاجية</th><th>الأطقم</th><th>المدة</th><th>المصدر</th></tr></thead>
                 <tbody>{prodPageList.map((it) => {
                     const src = it.prodSrc === 'lib' ? { t: 'مكتبتك', c: 'is-lib' } : it.prodSrc === 'user' ? { t: 'تعديلك', c: 'is-user' } : it.prodSrc === 'est' ? { t: 'تقدير مبدئي', c: 'is-est' } : { t: 'قواعد هندسية', c: 'is-auto' };
                     return <tr key={it.id}>
-                        <td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
-                        <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /><SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
-                        <td data-l="الأطقم"><span className="boq-cellsug"><DNum className="boq-input boq-mini" value={it.crew} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /><SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} /></span></td>
+                        <td data-l="الكود" className="boq-codecell">{it.code || '—'}</td><td data-l="البند"><span className="boq-libname" title={it.name}>{it.name}</span></td><td data-l="الوحدة">{it.unit}</td>
+                        <td data-l="الإنتاجية"><span className="boq-cellsug"><DNum className="boq-input boq-mini" step={0.5} value={it.prod} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} />{it.prod > 0 && it.prod < 1 ? <em className="boq-cellhint" title={`${it.prod} ${it.unit} في اليوم — يعني وحدة واحدة كل ${Math.round(1 / it.prod)} يوم`}>وحدة كل {Math.round(1 / it.prod)} يوم</em> : null}<SugBtn pop get={() => suggestProd(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, prod: v })} /></span></td>
+                        <td data-l="الأطقم"><span className="boq-cellsug">{(() => { const sg = suggestCrew(it); const shown = it.crew || (sg ? sg.value : 0); return <>
+                            <DNum className="boq-input boq-mini" value={shown} onCommit={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} />
+                            {!it.crew && sg ? <em className="boq-cellhint" title={`اقتراح تلقائي: ${sg.basis}`}>اقتراح</em> : null}
+                            <SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} />
+                        </>; })()}</span></td>
                         <td data-l="المدة">{arDay(it.dur)}</td>
                         <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
                     </tr>;

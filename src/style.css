@@ -2365,3 +2365,98 @@ body.boq-offbar-on .boq-main, body.boq-offbar-on .boq-page, body.boq-offbar-on m
 body.boq-offbar-on .boq-side { height: calc(100vh - var(--boq-offbar-h, 0px)); padding-bottom: calc(20px + var(--boq-offbar-h, 0px)); }
 body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq-offbar-h, 0px) + 10px); }
 .boq-offlinebar.is-back { background: #166e4b; }
+
+/* ===== شكل الجانت على طريقة P6 (ديسكتوب بس — الموبايل زي ما هو) ===== */
+.boq-gcol { display: none; }
+@media (min-width: 861px) {
+  html body .boq-gantt { --boq-row: 22px; --boq-name: 520px; }
+  html body .boq-gantt .boq-glabel, html body .boq-gantt .boq-gtrack { height: 22px; }
+  html body .boq-gantt .boq-glabel > button, html body .boq-gantt .boq-glabel > input { min-height: 0; height: 18px; padding: 0 2px; font-size: 11px; }
+  .boq-gantt .boq-glabel { font-size: 11.5px; gap: 3px; padding-inline-end: 2px; }
+  .boq-gcol { display: flex; align-items: center; justify-content: center; flex: none; width: 64px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ds-ink-2); }
+  .boq-gcol.is-tf { width: 46px; }
+  .boq-gcol.is-zero { color: var(--ds-red); font-weight: 700; }
+  .boq-ghead .boq-gcol { color: var(--ds-ink-3); font-weight: 700; }
+  .boq-gantt .boq-bar { height: 10px; border-radius: 3px; }
+  .boq-gantt .boq-bar em { font-size: 9px; }
+  .boq-gantt .boq-basebar { height: 2px; bottom: 0; border-radius: 1px; }
+  .boq-gantt .boq-grollup { height: 6px; opacity: .8; }
+  .boq-gantt .boq-gtrack { background-color: #fff; }
+  .boq-gantt .boq-glabel.is-sel, .boq-gantt .boq-gtrack.is-sel { background-color: rgba(29,78,216,.10); }
+  .boq-gantt .boq-glabel.is-group { background: #eaf6ea; font-weight: 700; color: #14532d; }
+  .boq-gantt .boq-gtrack.is-group { background-color: #f4faf4; }
+  .boq-gantt .boq-today { border-left: 3px solid #d62839 !important; opacity: 1 !important; }
+  .boq-gantt .boq-glabel, .boq-gantt .boq-gtrack { border-bottom: 1px solid #e6e9ef; }
+}
+
+/* ===== عناصر P6: صف 26px، شريط نشاط رفيع، طفو وتقدم في سطور تحت الشريط، معلم 9×9 ===== */
+@media (min-width: 861px) {
+  html body .boq-gantt { --boq-row: 26px; --boq-name: 560px; }
+  html body .boq-gantt .boq-glabel, html body .boq-gantt .boq-gtrack { height: 26px !important; min-height: 0 !important; }
+  html body .boq-gantt .boq-glabel button, html body .boq-gantt .boq-glabel input { min-height: 0 !important; height: 18px !important; }
+  html body .boq-gantt .boq-bar { height: 10px; top: 4px; transform: none; border-radius: 3px; }
+  html body .boq-gantt .boq-gprog { position: absolute; top: 19px; height: 5px; border-radius: 2px; background: #1d4ed8; pointer-events: none; }
+  html body .boq-gantt .boq-gprog.is-critical { background: #d62839; }
+  html body .boq-gantt .boq-float { top: 15px; transform: none; height: 3px; background: #FF80FF; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+  html body .boq-gantt .boq-mile.is-user { width: 9px; height: 9px; background: #111; border: 1px solid #111; top: 8px; }
+  html body .boq-gantt .boq-mile.is-user.is-crit { background: #FF0000; border-color: #FF0000; }
+  html body .boq-gantt .boq-basebar { bottom: 1px; height: 2px; }
+  html body .boq-gantt .boq-grollup { height: 6px; }
+}
+
+/* اسم النشاط سطر واحد مع قصّ بنقاط، وأعمدة التواريخ أضيق */
+@media (min-width: 861px) {
+  html body .boq-gantt { --boq-name: 620px; }
+  html body .boq-gantt .boq-gname { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; display: block !important; line-height: 26px !important; -webkit-line-clamp: unset !important; }
+  html body .boq-gantt .boq-gcol { width: 58px; }
+  html body .boq-gantt .boq-gcol.is-tf { width: 44px; }
+}
+
+/* صف السنة/الربع فوق صف الشهور (شكل P6) */
+.boq-years { position: relative; height: 25px; background: #eef1f6; border-bottom: 1px solid #cfd6e4; }
+.boq-year { position: absolute; top: 0; height: 25px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ds-ink-2); border-inline-start: 1px solid #cfd6e4; white-space: nowrap; overflow: hidden; }
+@media (min-width: 861px) {
+  html body .boq-gantt { --boq-name: 540px; }
+  html body .boq-gantt .boq-float { top: 15px; height: 3px; background: #FF80FF; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+  html body .boq-gantt .boq-gprog { top: 20px; height: 6px; }
+  html body .boq-gantt .boq-mile.is-user { width: 9px; height: 9px; background: #111; border: 1px solid #111; }
+  html body .boq-gantt .boq-mile.is-user.is-crit { background: #FF0000; border-color: #FF0000; }
+}
+
+/* ===== جدول الإنتاجية: كود + حدود حقيقية + شيبس ما تتداخلش ===== */
+.boq-libtable { table-layout: fixed; width: 100%; border-collapse: collapse; }
+.boq-libtable th, .boq-libtable td { border: 1px solid #d7dce6; padding: 5px 6px; vertical-align: middle; }
+.boq-libtable thead th { background: #f3f5fa; font-size: 12px; }
+.boq-libtable th:nth-child(1) { width: 58px; }
+.boq-libtable th:nth-child(3) { width: 62px; }
+.boq-libtable th:nth-child(4) { width: 178px; }
+.boq-libtable th:nth-child(5) { width: 168px; }
+.boq-libtable th:nth-child(6) { width: 78px; }
+.boq-libtable th:nth-child(7) { width: 118px; }
+.boq-libtable .boq-codecell { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ds-ink-2); white-space: nowrap; }
+.boq-libtable .boq-libname { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.boq-cellsug { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }
+.boq-cellsug .boq-input.boq-mini { width: 58px; flex: 0 0 58px; min-width: 0; }
+.boq-cellsug > button { flex: none; font-size: 11px; padding: 2px 6px; white-space: nowrap; }
+.boq-cellhint { font-style: normal; font-size: 10.5px; color: var(--ds-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1024px) {
+  .boq-libtable th:nth-child(4) { width: 150px; }
+  .boq-libtable th:nth-child(5) { width: 140px; }
+  .boq-cellsug .boq-input.boq-mini { width: 48px; flex: 0 0 48px; }
+}
+
+/* اسم البند ياخد أكبر مساحة، والتواريخ تضيق، وأول سنة في صف السنة تبان كاملة */
+@media (min-width: 861px) {
+  html body .boq-gantt { --boq-name: 620px; }
+  html body .boq-gantt .boq-gcol { width: 52px; font-size: 10.5px; }
+  html body .boq-gantt .boq-gcol.is-tf { width: 40px; }
+}
+.boq-year:first-child { justify-content: flex-start !important; padding-inline-start: 6px; }
+
+/* الجدول ياخد العرض كله والاسم ياخد أكبر نصيب، والشيبس تبقى أصغر */
+.boq-libtable { width: 100% !important; }
+.boq-libtable th:nth-child(2) { width: auto; }
+.boq-libtable th:nth-child(4) { width: 150px; }
+.boq-libtable th:nth-child(5) { width: 138px; }
+.boq-cellsug > button { font-size: 10px !important; padding: 1px 5px !important; }
+.boq-libtable td[data-l="البند"] { min-width: 240px; }
