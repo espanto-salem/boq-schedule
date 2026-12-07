@@ -4194,7 +4194,7 @@ export function App() {
             <div className="boq-field boq-egcal">
                 <span>تقويم الإجازات المصري (رسمي)</span>
                 <div className="boq-tools">
-                    <button type="button" className={`boq-pill${project.holidayPack && project.holidayPack.on ? ' is-on' : ''}`} aria-pressed={!!(project.holidayPack && project.holidayPack.on)} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !packIsOn(project) } })}>{packIsOn(project) ? 'مفعّل على المشروع ده' : 'متعطّل على المشروع ده'}</button>
+                    <button type="button" role="switch" aria-checked={packIsOn(project)} aria-label="استخدام التقويم المصري الرسمي" className={`boq-switch${packIsOn(project) ? ' is-on' : ''}`} title={packIsOn(project) ? 'التقويم المصري الرسمي محسوب على المشروع ده' : 'التقويم المصري الرسمي مش محسوب على المشروع ده'} onClick={() => update({ ...project, holidayPack: { ...(project.holidayPack || defaultPack()), on: !packIsOn(project) } })}><span className="boq-switch-knob" aria-hidden /><span className="boq-switch-lbl">استخدام التقويم المصري الرسمي</span><b>{packIsOn(project) ? 'مفعّل' : 'متعطّل'}</b></button>
                 </div>
                 {holImpact ? (() => { const dayMs = 86400000; const dd2 = Math.round((parseISO(holImpact.to.end).getTime() - parseISO(holImpact.from.end).getTime()) / dayMs); return <p className="boq-note">{holImpact.packOn
                     ? (dd2 > 0 ? `التقويم المصري أخّر نهاية المشروع ${arDay(dd2)} تقويمي (بسبب الإجازات اللي وقعت جوّه المدة): من ${fmtFull(parseISO(holImpact.from.end))} لـ ${fmtFull(parseISO(holImpact.to.end))}. ${holImpact.to.total === holImpact.from.total ? `أيام العمل ثابتة (${holImpact.to.total} يوم) والتواريخ هي اللي اتزحزحت.` : `أيام العمل كمان اتغيرت: بقت ${arDay(holImpact.to.total)} بدل ${holImpact.from.total} (${holImpact.to.total > holImpact.from.total ? '+' : ''}${holImpact.to.total - holImpact.from.total})، لأن فيه مدد مربوطة بتواريخ (تأخيرات أو بدايات مثبتة) فالإجازات بتزحزحها.`}` : (Number(String(project.start).slice(0, 4)) < HOLIDAY_COVERAGE.from ? `التقويم المصري في التطبيق مغطّي من ${HOLIDAY_COVERAGE.from}، والمشروع ده قبلها، فالإجازات الرسمية مش محسوبة عليه.` : 'مفيش إجازة من التقويم المصري جوّه مدة المشروع، فالتواريخ ما اتغيرتش.'))
@@ -4211,7 +4211,7 @@ export function App() {
                             const on = h.optional ? pk.opt.includes(h.id) : !pk.off.includes(h.id);
                             const toggle = () => update({ ...project, holidayPack: h.optional ? { ...pk, opt: on ? pk.opt.filter((x) => x !== h.id) : pk.opt.concat([h.id]) } : { ...pk, off: on ? pk.off.concat([h.id]) : pk.off.filter((x) => x !== h.id) } });
                             const first = fmtDate(parseISO(h.dates[0])); const last = fmtDate(parseISO(h.dates[h.dates.length - 1]));
-                            return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}</button>;
+                            return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{on ? '✓ ' : ''}{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}</button>;
                         })}
                     </div>
                 </> : null}

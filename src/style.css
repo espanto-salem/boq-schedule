@@ -2915,3 +2915,14 @@ html body .boq-dt-table.is-sticky thead th.is-sticky { background: #F9FAFB; z-in
 html body .boq-dt-empty { color: var(--ds-ink-3, #5f6a80); text-align: center !important; }
 /* الزرار المعطّل يبان معطّل (parent 15:02) */
 html body .boq-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+/* إجازات المشروع: الشريحة المختارة بعلامة ✓ وخلفية، والتقويم الرسمي كـ switch (parent 15:02) */
+html body .boq-pill.is-on { background: var(--ds-accent, #e0674a) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; }
+html body .boq-pill.is-on::before { content: ""; }
+html body .boq-switch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ds-line, #e6eaf2); background: var(--ds-bg1, #fff); color: var(--ds-ink-2, #334155); cursor: pointer; font: inherit; font-size: 13px; }
+html body .boq-switch .boq-switch-knob { width: 34px; height: 18px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s ease; flex: 0 0 auto; }
+html body .boq-switch .boq-switch-knob::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s ease; }
+html body .boq-switch.is-on { border-color: #1d7a4d; color: #14532d; }
+html body .boq-switch.is-on .boq-switch-knob { background: #1d7a4d; }
+html body .boq-switch.is-on .boq-switch-knob::after { inset-inline-start: 18px; }
+html body .boq-switch b { font-weight: 700; }
+html body .boq-switch:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 2px; }
