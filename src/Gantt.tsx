@@ -81,11 +81,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const gNameW = Math.max(0, Math.min(nameCap, gcols.name || gNameSavedW || 0));
     const colStyle = (() => {
         const style: Record<string, string> = {};
-        if (gNameW > 0) {
-            const scEl = typeof document !== 'undefined' ? document.querySelector('.boq-gscroll') as HTMLElement | null : null;
-            const avail = scEl && scEl.clientWidth > 0 ? scEl.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1200);
-            const nameCapPx = Math.min(424, Math.max(260, Math.round(avail * 0.40)));
-            style['--boq-name'] = `${Math.min(gNameW, nameCapPx)}px`;
+        {
+            const nameW = Math.min(380, Math.max(200, gNameW > 0 ? gNameW : 240));
+            style['--boq-name'] = `${nameW + 316}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
         return style as React.CSSProperties;
@@ -142,11 +140,11 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         const next: Record<string, number> = { ...colNext.current };
         if (drag.key === 'name') {
             const rest = drag.labelW - drag.nameW;
-            next.name = Math.round(Math.max(rest + 160, Math.min(rest + 900, drag.labelW + dx)));
+            next.name = Math.round(Math.min(380, Math.max(200, drag.labelW + dx)));
         } else {
             const box = Math.round(Math.max(drag.minBox, Math.min(drag.maxBox, drag.cellW + dx)));
             next[drag.key] = Math.max(24, box - drag.off);
-            next.name = Math.round(Math.max(160 + (drag.labelW - drag.nameW), drag.labelW + (box - drag.cellW)));
+            next.name = Math.round(Math.min(380, Math.max(200, drag.labelW + (box - drag.cellW))));
         }
         colNext.current = next;
         if (!colFrame.current) colFrame.current = window.requestAnimationFrame(() => { colFrame.current = 0; setGcolsLive({ ...colNext.current }); });
@@ -219,7 +217,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
     // على الشاشات الضيقة بنبدأ مخفيين «الكود» و«الفائض» عشان الاسم يبقى مقروء — ويرجعوا من زرار «الأعمدة» عادي
-    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, typeof window !== 'undefined' && window.innerWidth <= 1500 ? ['code'] : []);
+    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, ['code', 'unit']);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
     // عرض عمود الاسم: بيتظبط لوحده على أطول اسم لحد 480px، إلا لو المستخدم سحب العمود بنفسه
@@ -245,7 +243,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             const cap = Math.min(capMax, Math.max(320, bw - minAxis));
             // الاسم بيلتف، فمش لازم عمود الاسم يشيل أطول اسم على سطر واحد — سقفه 300px والمحور ياخد الباقي
             const need = Math.min(300, widest) + fixedW + 6;
-            const target = Math.round(Math.min(cap, Math.max(need, 260)));
+            const target = 240;
             if (Math.abs(target - labelW) < 3) return;
             setGcolsSaved({ ...savedCols, name: Math.max(200, target) });
         };

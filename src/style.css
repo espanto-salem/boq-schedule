@@ -2743,3 +2743,15 @@ html body .boq-gantt .boq-ghead .boq-glabel { min-height: 0 !important; height: 
   html body .boq-gantt .boq-glabel > .boq-gunit { width: 56px; min-width: 56px; flex: 0 0 56px; }
   html body .boq-gantt .boq-glabel > .boq-gdur { width: 64px; min-width: 64px; flex: 0 0 64px; }
 }
+
+/* أعمدة الجدول: أرقام نهائية — # 28، المدة 60، البداية/النهاية 74، الفائض 36، أدوات 44 */
+html body .boq-gantt .boq-glabel > .boq-gnum.is-wbs { width: 28px; min-width: 28px; flex: 0 0 28px; }
+html body .boq-gantt .boq-glabel > .boq-gdur { width: 60px; min-width: 60px; flex: 0 0 60px; }
+html body .boq-gantt .boq-glabel > .boq-gcol.is-st,
+html body .boq-gantt .boq-glabel > .boq-gcol.is-en { width: 74px; min-width: 74px; padding: 0 8px; box-sizing: border-box; }
+html body .boq-gantt .boq-glabel > .boq-gcol.is-tf { width: 36px; min-width: 36px; }
+html body .boq-gantt .boq-glabel > .boq-gms,
+html body .boq-gantt .boq-glabel > .boq-ghide { width: 22px; min-width: 22px; }
+html body .boq-gantt .boq-gact-h { width: 44px !important; min-width: 44px !important; }
+html body .boq-gantt.is-h-unit .boq-gunit, html body .boq-gantt.is-h-unit .boq-gunit-h { display: none !important; }
+html body .boq-gantt .boq-glabel.is-item { width: var(--boq-name); }
