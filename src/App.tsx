@@ -134,11 +134,19 @@ function withLinks(project: Project, itemId: string): Project {
     return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds } : item)) };
 }
 
-function normalize(project: Project | null, onClamp?: (notes: string[]) => void): Project | null {
+function normalize(project: Project | null, onClamp?: (notes: string[]) => void, enforce = false): Project | null {
     if (!project || !Array.isArray(project.items)) return null;
     const notes: string[] = [];
+    // قرار: التطبيق بيقترح والمستخدم بيقرر — قيمة محفوظة ممنوع تتغير بصمت.
+    // خارج المدى => بتتسجل في sanityFlags وتفضل زي ما هي؛ التصحيح بيحصل بزر صريح (enforce=true).
+    const flags: { label: string; value: number; lo: number; hi: number; used?: number }[] = [];
     const clampN = (raw: unknown, lo: number, hi: number, fb: number, label = ''): number => {
-        const orig = Number(raw) || fb;
+        const said0 = Number(raw);
+        const orig = said0 || fb;
+        if (!enforce) {
+            if (Number.isFinite(said0) && (said0 < lo || said0 > hi || said0 !== orig)) flags.push({ label: label || 'قيمة', value: said0, lo, hi, ...(said0 !== orig ? { used: orig } : {}) });
+            return orig;
+        }
         const n = Math.min(hi, Math.max(lo, orig));
         const said = raw === undefined || raw === null || raw === '' ? String(n) : String(raw);
         if (n !== orig || String(n) !== said) notes.push(`${label || 'قيمة'}: «${said}» ← ${n}`);
@@ -200,6 +208,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
             prod: clampN(item.prod, 0.0001, 1e6, 20, `إنتاجية «${String(item.name || '').slice(0, 24)}»`),
             preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0, `تأخير علاقة «${String(item.name || '').slice(0, 24)}»`) })) : [],
         })),
+        ...(flags.length ? { sanityFlags: flags } : {}),
     };
     // معرفات مكررة (ملف تالف) بتكسر الروابط والجداول — بنفردها بصمت
     {
@@ -223,7 +232,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void)
         });
         return kept.length === (item.preds || []).length ? item : { ...item, preds: kept };
     });
-    if (notes.length && onClamp) onClamp(notes);
+    if ((notes.length || flags.length) && onClamp) onClamp(notes);
     return out;
 }
 
@@ -882,17 +891,15 @@ export function App() {
         if (fromLib) {
             libRef.current = fromLib;
             setLibState(fromLib);
-            if (wasClamped) setLibStored(fromLib);
         } else {
             const legacy = normalize(stored as Project | null, markClamped);
             if (legacy && legacy.items.length > 0) {
                 const first: Lib = { current: 'p1', list: [{ id: 'p1', name: 'مشروعي', project: legacy }] };
                 libRef.current = first;
                 setLibState(first);
-                if (wasClamped) setLibStored(first);
             }
         }
-        if (wasClamped) setToast('لقينا أرقام أكبر من الحدود الواقعية في مشروع محفوظ وظبطناها تلقائياً. راجع الكميات والمدد.');
+        if (wasClamped) setToast('فيه قيم خارج المدى المتوقع في مشروع محفوظ — سيبتها زي ما هي. راجعها من تاب المتابعة.');
         if (fromLib || (stored && (stored as Project).items)) setChosenFlag(true);
         setLoaded(true);
     }, [ready, libStored, stored, loaded]);
@@ -4129,6 +4136,26 @@ export function App() {
         {page === 'progress' && <section className="boq-sec" id="boq-s8">
         <Group label="المتابعة: الفعلي مقابل المخطط" heading>
             <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء. البند اللي لسه ما اتسجّلش ليه إنجاز بيظهر «لم يُسجَّل بعد» ومش بيتحسب متأخر.</Paragraph>
+            {project.sanityFlags && project.sanityFlags.length ? <div className="boq-callout is-warn">
+                <b>{`فيه ${arBand(project.sanityFlags.length)} قيمة خارج المدى المتوقع — سيبتها زي ما إنت كاتبها.`}</b>
+                <ul className="boq-flaglist">{project.sanityFlags.slice(0, 8).map((f, i) => <li key={i}>{`${f.label}: ${f.value} (المتوقع ${f.lo}–${f.hi})${f.used !== undefined && f.used !== f.value ? ` — الحساب استخدم ${f.used}` : ''}`}</li>)}</ul>
+                <button type="button" className="boq-btn" onClick={() => {
+                    const cl = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+                    update({ ...project,
+                        rulesV: cl(project.rulesV || 0, 0, 999),
+                        capacity: cl(project.capacity || 0, 0, 10000),
+                        curing: project.curing == null ? project.curing : cl(project.curing, 0, 365),
+                        cash: project.cash ? { advance: cl(project.cash.advance, 0, 100), retention: cl(project.cash.retention, 0, 100), tax: cl(project.cash.tax, 0, 100) } : project.cash,
+                        delays: project.delays ? project.delays.map((d) => ({ ...d, days: cl(d.days, 0, 3650) })) : project.delays,
+                        items: project.items.map((it) => ({ ...it,
+                            pin: cl(it.pin, 0, 20000), manual: cl(it.manual, 0, 3650), qty: cl(it.qty, 0, 1e7),
+                            rate: cl(it.rate || 0, 0, 1e9), crew: cl(it.crew || 1, 1, 500), prod: cl(it.prod || 20, 0.0001, 1e6),
+                            preds: (it.preds || []).map((q) => ({ ...q, lag: cl(q.lag, -3650, 3650) })),
+                        })),
+                        sanityFlags: undefined });
+                    setToast('اتطبّقت الحدود المقترحة على القيم اللي وافقت عليها.');
+                }}>طبّق الحدود المقترحة</button>
+            </div> : null}
             <div className="boq-tools">
                 <label className="boq-field"><span>تاريخ المتابعة</span>
                     <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
