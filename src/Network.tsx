@@ -110,7 +110,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         const byW = w / Math.max(1, canvasW);
         const byH = h / Math.max(1, canvasH);
         const z = Math.min(1, byW, byH > 0 ? byH : byW);
-        setScale(Math.max(0.2, Math.floor(z * 100) / 100));
+        setScale(Math.max(0.02, Math.floor(z * 100) / 100));
         wrap.scrollTop = 0;
         wrap.scrollLeft = 0;
     };
