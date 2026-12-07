@@ -3407,7 +3407,7 @@ export function App() {
             {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />}
         </section>}
 
-        {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${arBand(importDiff.length)}`} tone="warning">
+        {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${importDiff.length} بند`} tone="warning">
             الأرقام دي محسوبة من التطبيق بعد إعادة حساب CPM، ومش مطابقة لتواريخ الملف اللي استوردته. لو الملف هو المرجع، رجّع أرقامه.
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
