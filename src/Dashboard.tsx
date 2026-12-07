@@ -37,7 +37,7 @@ const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
 
-export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage }: Props) {
+export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove }: Props) {
     const [sec, setSec] = useState<string>('all');
     const [asTable, setAsTable] = useState(false);
     const [printOpen, setPrintOpen] = useState(false);
