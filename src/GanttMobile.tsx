@@ -145,7 +145,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
         lastRight[row] = x + w;
         shownTicks.push({ idx: t.idx, label, row });
     });
-    const rangeTxt = cal.length ? `من ${fmtDate(new Date(`${cal[0]}T00:00:00Z`))} لـ ${fmtDate(new Date(`${cal[cal.length - 1]}T00:00:00Z`))}` : '';
+    const rangeTxt = cal.length ? `من ${fmtDate(new Date(`${cal[0]}T00:00:00Z`))} إلى ${fmtDate(new Date(`${cal[cal.length - 1]}T00:00:00Z`))}` : '';
     const monthLines = ticks.filter((t, i) => i > 0).map((t) => t.idx);
     const sel = selId ? byId.get(selId) || null : null;
     const dateOf = (i: number) => { if (view && cal.length) return fmtDate(new Date(cal[Math.max(0, Math.min(i, cal.length - 1))] + 'T00:00:00Z')); const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
