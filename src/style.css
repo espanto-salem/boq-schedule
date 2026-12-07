@@ -2500,3 +2500,63 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   html body .boq-gantt .boq-gdur { width: var(--boq-dur, 42px); }
   html body .boq-gantt .boq-gcode { flex: 0 0 auto; width: var(--boq-code, auto); min-width: var(--boq-code, 26px); }
 }
+
+/* ===== batch: قصّ شريط التواريخ + اختيار الأعمدة + عرض اسم أوسع ===== */
+
+/* 1) رأس جدول الأنشطة يمتد بطول صف المحور كله، فيمنع شريط التواريخ من الرسم فوق أعمدة الجدول عند أي تمرير أفقي */
+.boq-gantt .boq-ghead { align-items: stretch; }
+.boq-gantt .boq-ghead .boq-glabel { height: auto; min-height: 24px; align-self: stretch; align-items: flex-start; z-index: 4; box-shadow: 1px 0 0 var(--ds-ink-4, #9a9497); }
+.boq-gantt .boq-ghead .boq-glabel > span,
+.boq-gantt .boq-ghead .boq-glabel > button { align-self: flex-start; height: 24px; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { align-self: stretch; height: auto; }
+.boq-gantt .boq-ghead .boq-axiswrap { z-index: 1; }
+.boq-gantt .boq-ghead .boq-gact-h { flex: none; width: 48px; box-sizing: border-box; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--ds-ink-4, #9a9497); border-inline-end: 1px solid rgba(127, 127, 127, 0.45); }
+
+/* 2) أعمدة اختيارية: العمود المخفي يختفي من الهيدر والصفوف، والمسار والبارات والسهام تفضل على تواريخها */
+.boq-gantt.is-h-wbs .boq-gnum { display: none; }
+.boq-gantt.is-h-dur .boq-gcol.is-dur, .boq-gantt.is-h-dur .boq-colgrip.is-grip-dur,
+.boq-gantt.is-h-st .boq-gcol.is-st, .boq-gantt.is-h-st .boq-colgrip.is-grip-st,
+.boq-gantt.is-h-en .boq-gcol.is-en, .boq-gantt.is-h-en .boq-colgrip.is-grip-en,
+.boq-gantt.is-h-tf .boq-gcol.is-tf, .boq-gantt.is-h-tf .boq-colgrip.is-grip-tf,
+.boq-gantt.is-h-act .boq-gms, .boq-gantt.is-h-act .boq-ghide, .boq-gantt.is-h-act .boq-gact-h { display: none; }
+
+/* 3) قائمة اختيار الأعمدة */
+.boq-gantt .boq-tgroup { position: relative; }
+.boq-colmenu { position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-start: 0; width: 270px; padding: 8px; border: 1px solid var(--ds-line, #cfd6e6); border-radius: 12px; background: var(--ds-bg1, #fff); box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18); text-align: start; }
+.boq-colmenu-h { display: block; font-size: 12px; color: var(--ds-ink-2); padding: 2px 4px 6px; }
+.boq-colmenu-row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 4px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.boq-colmenu-row:hover { background: var(--ds-raised, #f4f6fb); }
+.boq-colmenu-row input { width: 18px; height: 18px; flex: none; }
+.boq-colmenu-row span { font-weight: 600; }
+.boq-colmenu-row em { font-style: normal; font-size: 11px; color: var(--ds-ink-4, #9a9497); margin-inline-start: auto; text-align: end; }
+.boq-colmenu-f { display: block; font-size: 10.5px; color: var(--ds-ink-4, #9a9497); padding: 4px; line-height: 1.5; }
+.boq-colmenu-x { width: 100%; margin-top: 4px; justify-content: center; text-align: center; }
+
+/* 4) عرض عمود الاسم الافتراضي أوسع عشان الأسماء العربية الطويلة تبان كاملة */
+@media (min-width: 861px) { html body .boq-gantt { --boq-name: 660px; } }
+@media (min-width: 1200px) { html body .boq-gantt { --boq-name: 668px; } }
+
+/* 5) شريحة النسخة + زرار التحديث — ثابتة في كل التابات */
+.boq-verbar { position: fixed; z-index: 41; inset-inline-start: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 8px); display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--ds-hairline, #e3e8f2); border-radius: 999px; background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, .14); font-size: 11px; line-height: 1.6; }
+html[data-boq-theme="dark"] .boq-verbar { background: #181a20; border-color: #33363f; }
+.boq-ver { font-size: 11px; color: var(--ds-ink-4, #9a9497); letter-spacing: .6px; font-variant-numeric: tabular-nums; }
+.boq-verupd { font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--ds-ink-3, #7b8397); cursor: pointer; padding: 2px 4px; border-radius: 6px; text-decoration: underline; }
+.boq-verupd:hover { background: var(--ds-raised, #f4f6fb); }
+.boq-verupd.is-new { color: #b45309; font-weight: 700; }
+.boq-verupd.is-new::after { content: ' ●'; font-size: 8px; vertical-align: middle; }
+body:has(.boq-offlinebar) .boq-verbar { bottom: calc(var(--boq-tabbar-h, 0px) + 66px); }
+@media print { .boq-verbar { display: none; } }
+/* عمود المدة اسمه boq-gdur / boq-gdur-h مش boq-gcol */
+.boq-gantt.is-h-dur .boq-gdur, .boq-gantt.is-h-dur .boq-gdur-h, .boq-gantt.is-h-dur .boq-colgrip.is-grip-dur { display: none; }
+/* نفس القاعدة بخصوصية أعلى: خلية رأس الجدول تاخد طول صف المحور كله (عشان شريط التواريخ مايرسمش فوق الأعمدة) */
+@media (min-width: 861px) {
+  html body .boq-gantt .boq-ghead .boq-glabel { height: auto !important; min-height: 24px; align-self: stretch; align-items: flex-start; z-index: 4; }
+  html body .boq-gantt .boq-ghead .boq-glabel > span,
+  html body .boq-gantt .boq-ghead .boq-glabel > button { align-self: flex-start; height: 24px; }
+  html body .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { align-self: stretch; height: auto; }
+  html body .boq-gantt .boq-ghead .boq-axiswrap { z-index: 1; }
+}
+/* على الشاشات الضيقة: خلية «أدوات» تبقى مساحة الأزرار بس من غير كلمة، عشان ما تاخدش من عمود الاسم */
+@media (max-width: 900px) {
+  html body .boq-gantt .boq-ghead .boq-gact-h { width: 48px; font-size: 0; }
+}

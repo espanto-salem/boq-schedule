@@ -529,6 +529,19 @@ function AiConsentRow() {
     </div>;
 }
 
+// تحديث حقيقي: يشيل الـservice worker ويمسح الكاشات وينزّل آخر نسخة — ده مسار الريلود الوحيد اللي المستخدم بيكلكه
+async function hardUpdate(): Promise<void> {
+    try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+    } catch (e) { void e; }
+    try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch (e) { void e; }
+    window.location.replace(window.location.pathname + '?u=' + Date.now() + window.location.hash);
+}
+
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
@@ -4418,6 +4431,13 @@ export function App() {
         </div>, document.body)}
         {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
+        </div>, document.body)}
+        {createPortal(<div className="boq-verbar">
+            <span className="boq-ver" dir="ltr" title={`نسخة التطبيق: ${__BUILD__}`}>{String(__BUILD__).slice(-6)}</span>
+            <button type="button" className={`boq-verupd${newVer ? ' is-new' : ''}`} title="تحديث حقيقي: يمسح نسخة الكاش القديمة وينزّل آخر نسخة من السيرفر" onClick={() => {
+                if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return;
+                void hardUpdate();
+            }}>تحديث</button>
         </div>, document.body)}
         {screenPrint && createPortal(<div className="boq-printview is-screen" dir="rtl">
             <div className="boq-printview-bar">

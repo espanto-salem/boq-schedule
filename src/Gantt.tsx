@@ -42,7 +42,7 @@ function ColGrip({ k, onDown, onMove, onUp, onFit }: {
     onFit: (event: React.MouseEvent<HTMLSpanElement>, key: string) => void;
 }) {
     return <span
-        className="boq-colgrip"
+        className={`boq-colgrip is-grip-${k}`}
         role="separator"
         aria-orientation="vertical"
         aria-label={`عرض عمود ${k}`}
@@ -137,6 +137,24 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         colNext.current = next;
         if (!colFrame.current) colFrame.current = window.requestAnimationFrame(() => { colFrame.current = 0; setGcolsLive({ ...colNext.current }); });
     };
+    // اختيار الأعمدة: أي عمود في جدول الأنشطة يتشال، والمسار والبارات والسهام تفضل على تواريخها
+    const [colsOpen, setColsOpen] = useState(false);
+    const COL_ITEMS: { k: string; label: string; note: string }[] = [
+        { k: 'wbs', label: '#', note: 'رقم البند' },
+        { k: 'code', label: 'الكود', note: 'كود البند (WBS Code)' },
+        { k: 'dur', label: 'المدة', note: 'مدة البند بالأيام' },
+        { k: 'st', label: 'البداية', note: 'البداية المبكرة (Early Start)' },
+        { k: 'en', label: 'النهاية', note: 'النهاية المبكرة (Early Finish)' },
+        { k: 'tf', label: 'الفائض', note: 'الفائض الكلي (Total Float)' },
+        { k: 'act', label: 'أدوات الصف', note: '◆ معلم و × إخفاء' },
+    ];
+    const toggleCol = (k: string) => {
+        const hiddenNow = hideCols.includes(k);
+        if (!hiddenNow && hideCols.length >= COL_ITEMS.length - 1) return; // لازم يفضل عمود واحد على الأقل
+        // مش بنغيّر عرض عمود الاسم بنفسنا: عمود الاسم بيمد نفسه مكان العمود اللي اتشال،
+        // فحدّ المسار مايتحركش والبارات والأسهم تفضل على تواريخها، وعرض السحب اللي ظبطه المستخدم يفضل زي ما هو
+        setHideCols(hiddenNow ? hideCols.filter((x) => x !== k) : hideCols.concat(k));
+    };
     const colUp = (commit: boolean) => {
         if (!colDrag.current) return;
         colDrag.current = null;
@@ -186,7 +204,9 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const [critOnly, setCritOnly] = useState(false);
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
-    const [showCode, setShowCode] = useState(true);
+    const [hideColsRaw, setHideCols] = useLocalState('boq.gchide.v1', []);
+    const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
+    const showCode = !hideCols.includes('code');
     const [showDeps, setShowDeps] = useState(true);
     const [allArrowsRaw, setAllArrowsRaw] = useState<boolean | null>(null);
     // معالم البنود (نقطة التوريد الحرجة، المعلم، وخط الـFree Float) مخفية افتراضيًا — زر «معالم الجدول» بيظهرها
@@ -764,7 +784,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
         <button type="button" className={`boq-gtool${mview === 'list' ? ' is-on' : ''}`} aria-pressed={mview === 'list'} onClick={() => setMview('list')}>قائمة المهام</button>
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
-    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -785,13 +805,24 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                 <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)} title={TERM_TIP.CP}>المسار الحرج بس</button>
                 <button type="button" className={`boq-gtool${showMonths ? ' is-on' : ''}`} aria-pressed={showMonths} onClick={() => setShowMonths(!showMonths)}>شريط الشهور</button>
                 <button type="button" className={`boq-gtool${showDates ? ' is-on' : ''}`} aria-pressed={showDates} onClick={() => setShowDates(!showDates)}>تواريخ البداية والنهاية</button>
-                <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>عمود الكود</button>
+                <button type="button" className={`boq-gtool${showCode ? ' is-on' : ''}`} aria-pressed={showCode} onClick={() => toggleCol('code')}>عمود الكود</button>
                 <button type="button" className={`boq-gtool${showDeps ? ' is-on' : ''}`} aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)} title="إظهار أو إخفاء أسهم علاقات التبعية بين البنود">أسهم العلاقات</button>
                 {showDeps && !narrow ? <button type="button" className={`boq-gtool${allArrows && !critArrowsOnly ? ' is-on' : ''}`} aria-pressed={allArrows && !critArrowsOnly} onClick={() => { setAllArrowsRaw(true); setCritArrowsOnly(false); }} title="كل العلاقات مرسومة بأسهم (ده الافتراضي)">كل الأسهم</button> : null}
                 {showDeps && !narrow ? <button type="button" className={`boq-gtool${critArrowsOnly ? ' is-on' : ''}`} aria-pressed={critArrowsOnly} onClick={() => { setCritArrowsOnly(!critArrowsOnly); }} title="وضع اختياري: أسهم المسار الحرج بس. الافتراضي إن كل الأسهم ظاهرة">الحرج بس</button> : null}
 
                 {baselinePlan ? <button type="button" className={`boq-gtool${showBase ? ' is-on' : ''}`} aria-pressed={showBase} onClick={() => setShowBaseRaw(!showBase)} title="إظهار شريط رفيع تحت كل بند بيمثّل موقعه في الخطة الأصلية (خط الأساس)">خط الأساس</button> : null}
                 <button type="button" className={`boq-gtool${showMarks ? ' is-on' : ''}`} aria-pressed={showMarks} onClick={() => setShowMarksRaw(!showMarks)} title="إظهار أو إخفاء معالم البنود: نقطة التوريد الحرجة، المعلم (Milestone)، وخط السماحية الحرة (الفلوت الحر) (Free Float)">معالم الجدول</button>
+                <button type="button" className={`boq-gtool${colsOpen ? ' is-on' : ''}`} aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)} title="اختار الأعمدة اللي تظهر في جدول الأنشطة — الاختيار بيتحفظ على جهازك">الأعمدة {colsOpen ? '▴' : '▾'}</button>
+                {colsOpen ? <div className="boq-colmenu" role="group" aria-label="أعمدة جدول الأنشطة">
+                    <b className="boq-colmenu-h">أعمدة جدول الأنشطة</b>
+                    {COL_ITEMS.map((c) => <label key={c.k} className="boq-colmenu-row">
+                        <input type="checkbox" checked={!hideCols.includes(c.k)} onChange={() => toggleCol(c.k)} />
+                        <span>{c.label}</span>
+                        <em>{c.note}</em>
+                    </label>)}
+                    <small className="boq-colmenu-f">عمود واحد على الأقل لازم يفضل ظاهر. العرض اللي ظبطته بالسحب بيتحفظ كمان.</small>
+                    <button type="button" className="boq-gtool boq-colmenu-x" onClick={() => setColsOpen(false)}>تم</button>
+                </div> : null}
             </div>
             <div className="boq-tgroup" role="group" aria-label="شكل أسهم العلاقات">
                 <button type="button" className={`boq-gtool${arrowsOpen ? ' is-on' : ''}`} aria-expanded={arrowsOpen} onClick={() => setArrowsOpen(!arrowsOpen)}>شكل الأسهم {arrowsOpen ? '▴' : '▾'}</button>
@@ -843,6 +874,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         <ColGrip k="en" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-tf">الفائض</span>
                         <ColGrip k="tf" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
+                        <span className="boq-gact-h" title="أدوات الصف: ◆ تحويل البند لمعلم، × إخفاء من الجدول">أدوات</span>
                     </div>
                     {axis}
                 </div>
