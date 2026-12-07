@@ -2666,15 +2666,6 @@ html body .boq-table.is-admin .boq-tools { flex-wrap: nowrap; gap: 6px; }
 html body .boq-table.is-admin .boq-btn { white-space: nowrap; }
 html body .boq-table-wrap { overflow-x: auto; }
 
-/* ---- رأس الجانت: مفيش فراغ ميت تحت خلايا الهيدر، والمحور أرفع ---- */
-html body .boq-gantt .boq-ghead .boq-glabel { display: flex !important; flex-wrap: nowrap; align-items: center !important; justify-content: center !important; align-content: center !important; height: auto !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-html body .boq-gantt .boq-ghead .boq-glabel > span,
-html body .boq-gantt .boq-ghead .boq-glabel > button { align-self: center !important; }
-html body .boq-gantt .boq-ghead .boq-months { height: 20px; }
-html body .boq-gantt .boq-ghead .boq-ruler { height: 20px; }
-html body .boq-gantt .boq-ghead .boq-month,
-html body .boq-gantt .boq-ghead .boq-rcell { font-size: 12px; }
-
 /* ---- شريط القسم: أرفع وأهدى عشان ما ياخدش العين من البنود ---- */
 html body .boq-gantt .boq-grollup { height: 6px !important; opacity: .45 !important; background: var(--ds-ink-3) !important; border-radius: 3px; }
 html body .boq-gantt .boq-grollup::before,

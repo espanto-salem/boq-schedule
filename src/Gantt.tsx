@@ -1196,7 +1196,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
-                    {showDeps && <svg ref={linksRef} className="boq-links" viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
+                    {showDeps && <svg ref={linksRef} className="boq-links" style={{ position: 'absolute', top: 0, insetInlineStart: 0, width: `${Math.max(1, trackPx)}px`, height: `${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}px` }} viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if ((linkFocus || narrow) && focusId && !near) return null;
