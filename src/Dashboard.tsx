@@ -76,6 +76,12 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const belowGate = quality.score < QUALITY_GATE;
     const canApprove = approver.trim().length >= 3;
     const canOverride = canApprove && ovReason.trim().length >= 15;
+    // F05/قرار 4: أي تأخير عن تاريخ التسليم بيمنع الاعتماد لحد قرار موثق (خطة ضغط أو تمديد)
+    const finishISO = schedule.cycle || !project.items.length ? '' : dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend).toISOString().slice(0, 10);
+    const delayDays = project.deadline && finishISO ? Math.round((Date.parse(finishISO) - Date.parse(project.deadline)) / 86400000) : 0;
+    const lateBlock = delayDays > 0;
+    const [delayPlan, setDelayPlan] = useState('');
+    const canApproveNow = (belowGate ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {
         const total = Math.max(1, schedule.total);
@@ -245,11 +251,12 @@ body { margin: 0; padding: 0; }
                 {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
             </ul> : null}
             {onApprove ? <div className="boq-approve">
-                {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}</p> : <div className="boq-approve-form">
+                {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
                     {belowGate ? <p className="boq-note is-warn">الدرجة {quality.score} أقل من العتبة {QUALITY_GATE}، فالاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
                     {belowGate ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
-                    <button type="button" className="boq-btn is-primary" disabled={belowGate ? !canOverride : !canApprove} title={belowGate ? (canOverride ? 'اعتماد مع تجاوز مسجّل' : 'اكتب الاسم وسبب التجاوز') : 'اعتماد الجدول'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(belowGate ? { reason: ovReason.trim() } : {}) })}>{belowGate ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
+                    {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
+                    <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={!canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : belowGate ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(belowGate ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : belowGate ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
                 </div>}
             </div> : null}
         </div>
