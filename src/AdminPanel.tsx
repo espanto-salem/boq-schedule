@@ -40,10 +40,14 @@ export function AdminPanel({ user }: { user: User }) {
     useEffect(() => {
         let on = true;
         listMetaUsers(user)
-            .then((r) => { if (on) setRows(r); })
+            .then((r) => {
+                if (!on) return;
+                setRows(r);
+                const uids = Object.keys(r);
+                listBlocked(user, uids).then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
+                listPremium(user, uids).then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
+            })
             .catch((e) => { if (on) setErr(`مقدرتش أقرا بيانات المتابعة: ${humanCode(String((e as Error).message || e))}`); });
-        listBlocked(user).then((b) => { if (on) setBlockedSet(b); }).catch(() => undefined);
-        listPremium(user).then((p) => { if (on) setPremSet(p); }).catch(() => undefined);
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);

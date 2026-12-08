@@ -239,7 +239,13 @@ export async function renameRemote(u: User, id: string, name: string) {
 
 // حظر حساب من لوحة الإدارة: علامة في قاعدة البيانات، والتطبيق بيوقف لها كل مزامنة سحابية للحساب ده
 export async function setBlocked(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/blocked/${uid}`, on ? true : null); }
-export async function listBlocked(u: User): Promise<Record<string, boolean>> { return ((await adminGet(u, 'boq/blocked')) || {}) as Record<string, boolean>; }
+// القواعد بتسمح بالقراءة لكل uid لوحده (boq/blocked/<uid>) ومش للعقدة كلها، فالقراءة الكلية كانت بترجع فاضية وتعرض كل الحسابات «شغالة/مجانية».
+async function perUid<T>(u: User, base: string, uids: string[]): Promise<Record<string, T>> {
+    const out: Record<string, T> = {};
+    await Promise.all(uids.map(async (uid) => { try { const v = await adminGet(u, `${base}/${uid}`); if (v !== null && v !== undefined) out[uid] = v as T; } catch (e) { void e; } }));
+    return out;
+}
+export async function listBlocked(u: User, uids: string[]): Promise<Record<string, boolean>> { return perUid<boolean>(u, 'boq/blocked', uids); }
 export function watchBlocked(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/blocked/${u.uid}`);
     onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
@@ -278,7 +284,7 @@ export async function setPremiumPlan(u: User, uid: string, plan: PremiumPlan | n
 }
 /** توافق قديم: true = بريميوم بلا تاريخ انتهاء، false/null = إلغاء */
 export async function setPremium(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/premium/${uid}`, on ? true : null); }
-export async function listPremium(u: User): Promise<Record<string, unknown>> { return ((await adminGet(u, 'boq/premium')) || {}) as Record<string, unknown>; }
+export async function listPremium(u: User, uids: string[]): Promise<Record<string, unknown>> { return perUid<unknown>(u, 'boq/premium', uids); }
 export async function loadPremiumFlag(u: User): Promise<boolean> { return premiumActive(await loadPremiumValue(u)); }
 export function watchPremium(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/premium/${u.uid}`);
