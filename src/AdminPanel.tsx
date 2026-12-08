@@ -47,7 +47,7 @@ export function AdminPanel({ user }: { user: User }) {
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j: { v?: string }) => { if (on && j.v) setVer(j.v); }).catch(() => undefined);
         return () => { on = false; };
     }, []);
-    const explain = (e: unknown) => `العملية ماتمّتش: ${humanCode(String((e as Error).message || e))}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من Firebase Console ← Realtime Database ← Rules.`;
+    const explain = (e: unknown) => `العملية ماتمّتش: ${humanCode(String((e as Error).message || e))}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من صلاحيات قاعدة البيانات نفسها.`;
     const blockUser = async (uid: string, email: string, on: boolean) => {
         if (on && !window.confirm(`حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).`)) return;
         setBusy(uid); setActMsg('');
