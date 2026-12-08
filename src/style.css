@@ -3534,3 +3534,6 @@ html body .boq-vz-col.is-on .boq-vz-bar { background: #14201b !important; }
 @media (min-width: 701px) and (max-width: 1100px) {
   html body .boq-dash-attn-row { grid-template-columns: minmax(0, 1fr) auto auto 240px; }
 }
+/* الحركة لازم تنتهي على الارتفاع الحقيقي (var) مش على صفر */
+@keyframes vzGrowH { from { height: 0; } to { height: var(--vzh, 100%); } }
+@keyframes vzGrowW { from { width: 0; } to { width: var(--vzh, 100%); } }
