@@ -3027,6 +3027,7 @@ html body .boq-gantt .boq-glabel.is-item > * {
   overflow: hidden;
 }
 /* رأس الأعمدة: كل عنوان في خانته بعرضها الحقيقي (كانت خانات بعرض صفر فالكتابة كانت بتتراكب على حدود الأعمدة) */
+html body .boq-gantt .boq-glabel.is-head > * { grid-row: 1 !important; }
 html body .boq-gantt .boq-glabel.is-head > .boq-colgrip { position: relative; z-index: 7; }
 html body .boq-gantt .boq-glabel.is-item > .boq-gname { align-self: stretch; display: flex; align-items: center; }
 html body .boq-gantt .boq-glabel.is-item > .boq-gcol,
