@@ -102,7 +102,8 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
     const canvasH = Math.max(height, fit.h);
     // F07: «ملاءمة الشاشة» — الشبكة كلها تبان جوه الإطار، مش مقطوعة من الجنب
     const manualRef = useRef(false);
-    const fitToScreen = () => {
+    // في الفتح الأول بنرفع الأرضية لـ0.55 عشان أسماء العقد تبان مقروءة (0.36 كانت بتخليها شريط رمادي)
+    const fitToScreen = (readable = true) => {
         const wrap = wrapRef.current;
         if (!wrap) return;
         const w = Math.max(160, wrap.clientWidth - 6);
@@ -110,13 +111,13 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         const byW = w / Math.max(1, canvasW);
         const byH = h / Math.max(1, canvasH);
         const z = Math.min(1, byW, byH > 0 ? byH : byW);
-        setScale(Math.max(0.02, Math.floor(z * 100) / 100));
+        setScale(Math.max(readable ? 0.55 : 0.02, Math.floor(z * 100) / 100));
         wrap.scrollTop = 0;
         wrap.scrollLeft = 0;
     };
     useEffect(() => {
         if (manualRef.current) return;
-        fitToScreen();
+        fitToScreen(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [critOnly, full, canvasW, canvasH]);
     // الملاءمة بتعيد الحساب لما الكونتينر يتغير مقاسه (تصغير/تكبير النافذة أو شاشة تانية)
@@ -245,7 +246,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             <button type="button" className="boq-gtool" aria-label="تكبير الشبكة" title="تكبير الشبكة" onClick={() => { manualRef.current = true; setScale((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100)); }}>تكبير +</button>
             <button type="button" className="boq-gtool" aria-label="تصغير الشبكة" title="تصغير الشبكة" onClick={() => { manualRef.current = true; setScale((z) => Math.max(0.4, Math.round((z - 0.25) * 100) / 100)); }}>تصغير −</button>
             <span className="boq-gzoom">مقياس ×{scale.toFixed(2).replace(/\.00$/, '')}</span>
-            <button type="button" className="boq-gtool" onClick={() => { manualRef.current = false; fitToScreen(); }}>ملاءمة الشاشة</button>
+            <button type="button" className="boq-gtool" onClick={() => { manualRef.current = false; fitToScreen(false); }}>ملاءمة الشاشة</button>
             <button type="button" className="boq-gtool" onClick={() => { manualRef.current = true; setScale(1); }}>المقياس الأصلي</button>
             <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
