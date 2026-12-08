@@ -3292,3 +3292,9 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
 
 /* موبايل: طرف محور الشهور بيتلاشى بدل ما يبان كلمة مقطوعة («رائر» من «فبراير») */
 .gm-head-track { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7px, #000 calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 7px, #000 calc(100% - 7px), transparent 100%); }
+
+/* محاذاة اسم البند على نفس محور الشريط: الخانة كانت grid والاسم ملزوق فوق فكان أعلى من الشريط بـ10px */
+.boq-gantt .boq-glabel.is-item > .boq-gname,
+.boq-gantt .boq-glabel.is-item > .boq-gms,
+.boq-gantt .boq-glabel.is-item > .boq-ghide { align-self: center; }
+.boq-gantt .boq-gbody .boq-gname { align-self: center !important; margin-block: auto !important; align-content: center; }
