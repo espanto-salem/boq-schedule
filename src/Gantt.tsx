@@ -34,14 +34,16 @@ function pct(value: number, total: number): number {
 }
 
 /** مقبض سحب على الحد بين عمودين في صف عناوين الجانت (منطقة لمس 6px، ومؤشر col-resize) */
-function ColGrip({ k, onDown, onMove, onUp, onFit }: {
+function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     k: string;
+    col: number;
     onDown: (event: React.PointerEvent<HTMLSpanElement>, key: string) => void;
     onMove: (event: React.PointerEvent<HTMLSpanElement>) => void;
     onUp: (commit: boolean) => void;
     onFit: (event: React.MouseEvent<HTMLSpanElement>, key: string) => void;
 }) {
     return <span
+        style={{ gridColumn: col }}
         className={`boq-colgrip is-grip-${k}`}
         role="separator"
         aria-orientation="vertical"
@@ -872,30 +874,24 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const trackPx = Math.max(rawTrack, minChartPx);
     const END_PAD = 96;
     // الشارت أولوية: عمود الأعمدة ماياخدش أكتر من 55% من الحاوية، والاسم هو اللي بيقصّر
+    // مصدر واحد للأعمدة: قايمة واحدة بيستخدمها الرأس وصفوف الجسم، وعمود بيتشال بيتشال من الاتنين.
+    const colOn = (k: string) => !hideCols.includes(k);
+    const COL_W: Record<string, string> = { wbs: '28px', code: 'var(--boq-code, 26px)', name: 'minmax(95px, 1fr)', unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_PX: Record<string, number> = { wbs: 28, code: 26, name: 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
+    const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * 0.55) : 0;
-    // مصدر واحد للعروض: اللابل لازم يستوعب مجموع الأعمدة الثابتة + 95px للبند،
-    // وإلا الخلايا بتطلع بره صندوقه ومحاذاتها مع صفوف الجسم بتضيع.
-    const labFixed = 28 + (showCode ? 26 : 0) + (!hideCols.includes('unit') ? 56 : 0) + (!hideCols.includes('dur') ? 60 : 0)
-        + (!hideCols.includes('st') ? 74 : 0) + (!hideCols.includes('en') ? 74 : 0) + (!hideCols.includes('tf') ? 44 : 0)
-        + (!hideCols.includes('act') ? 44 : 0);
-    const labMin = labFixed + 95;
+    const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
+    // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
+    let labCols = wantedCols.slice();
+    for (const drop of ['tf', 'en', 'st']) {
+        if (labCap > 0 && sumPx(labCols) > labCap) labCols = labCols.filter((key) => key !== drop);
+    }
+    const colVis = (k: string) => labCols.includes(k);
+    const colIdx = (k: string) => labCols.indexOf(k) + 1;
+    const labGrid = labCols.map((key) => COL_W[key]).join(' ');
+    const labMin = sumPx(labCols);
     const labPx = labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
-
-    // شبكة أعمدة واحدة للهيدر وصفوف البنود: نفس القالب بالحرف، والمخفي بيبقى 0px عشان الترقيم مايتزحش
-    const colOn = (k: string) => !hideCols.includes(k);
-    const labGrid = [
-        colOn('wbs') ? '28px' : '0px',
-        showCode ? 'var(--boq-code, 26px)' : '0px',
-        'minmax(95px, 1fr)',
-        colOn('unit') ? '56px' : '0px',
-        colOn('dur') ? 'var(--boq-dur, 60px)' : '0px',
-        colOn('st') ? 'var(--boq-st, 74px)' : '0px',
-        colOn('en') ? 'var(--boq-en, 74px)' : '0px',
-        colOn('tf') ? 'var(--boq-tf, 36px)' : '0px',
-        colOn('act') ? '22px' : '0px',
-        colOn('act') ? '22px' : '0px',
-    ].join(' ');
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
     let monthKey = -1;
@@ -1074,21 +1070,18 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head" style={{ gridTemplateColumns: labGrid }}>
-                        <span className="boq-gnum is-wbs" title="رقم البند التسلسلي (WBS)">#</span>
-                        {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
-                        <span className="boq-gname">البند</span>
-                        <ColGrip k="name" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        {colOn('unit') ? <span className="boq-gunit-h" title="وحدة القياس">الوحدة</span> : null}
-                        <span className="boq-gdur-h" style={{ justifyContent: 'center', width: 'auto' }}>المدة</span>
-                        <ColGrip k="dur" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gcol is-st">البداية</span>
-                        <ColGrip k="st" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gcol is-en">النهاية</span>
-                        <ColGrip k="en" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gcol is-tf">الفائض</span>
-                        <ColGrip k="tf" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gact-h" style={{ gridColumn: 9 }} title="تحويل البند لمعلم ◆">◆</span>
-                        <span className="boq-gact-h" style={{ gridColumn: 10 }} title="إخفاء من الجدول ×">×</span>
+                        <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span>
+                        {showCode && colVis('code') ? <React.Fragment><span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>الكود</span><ColGrip k="code" col={colIdx('code')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
+                        <span className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
+                        <ColGrip k="name" col={colIdx('name')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
+                        {colVis('unit') ? <span className="boq-gunit-h" style={{ gridColumn: colIdx('unit') }} title="وحدة القياس">الوحدة</span> : null}
+                        <span className="boq-gdur-h" style={{ gridColumn: colIdx('dur'), justifyContent: 'center', width: 'auto' }}>المدة</span>
+                        <ColGrip k="dur" col={colIdx('dur')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
+                        {colVis('st') ? <React.Fragment><span className="boq-gcol is-st" style={{ gridColumn: colIdx('st') }}>البداية</span><ColGrip k="st" col={colIdx('st')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
+                        {colVis('en') ? <React.Fragment><span className="boq-gcol is-en" style={{ gridColumn: colIdx('en') }}>النهاية</span><ColGrip k="en" col={colIdx('en')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
+                        {colVis('tf') ? <React.Fragment><span className="boq-gcol is-tf" style={{ gridColumn: colIdx('tf') }}>الفائض</span><ColGrip k="tf" col={colIdx('tf')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
+                        {colVis('act') ? <span className="boq-gact-h" style={{ gridColumn: colIdx('act') }} title="تحويل البند لمعلم ◆">◆</span> : null}
+                        {colVis('act2') ? <span className="boq-gact-h" style={{ gridColumn: colIdx('act2') }} title="إخفاء من الجدول ×">×</span> : null}
                     </div>
                     {axis}
                 </div>
@@ -1122,12 +1115,13 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
-                                <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
-                                {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{colOn('unit') ? <span className="boq-gunit">{row.item.unit || ''}</span> : null}
+                                <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span>
+                                {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
+                                    style={{ gridColumn: colIdx('dur') }}
                                     type="number"
                                     min={0}
                                     max={3650}
@@ -1154,11 +1148,11 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                                         if (next !== row.item.dur) onDuration(row.item.id, next); else event.currentTarget.value = `${row.item.dur}`;
                                     }}
                                 />
-                                <span className="boq-gcol is-st" title={`البداية المبكرة: ${dstr(row.item.es)}`}>{dstrT(row.item.es)}</span>
-                                <span className="boq-gcol is-en" title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstrT(row.item.ef - 1)}</span>
-                                <span className={`boq-gcol is-tf${row.item.tf > 0 ? '' : ' is-zero'}`} title={`الفائض الكلي (Total Float): ${row.item.tf} يوم`}>{row.item.tf}</span>
-                                {onMilestone ? <button type="button" className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
-                                <button type="button" className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button>
+                                {colVis('st') ? <span className="boq-gcol is-st" style={{ gridColumn: colIdx('st') }} title={`البداية المبكرة: ${dstr(row.item.es)}`}>{dstrT(row.item.es)}</span> : null}
+                                {colVis('en') ? <span className="boq-gcol is-en" style={{ gridColumn: colIdx('en') }} title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstrT(row.item.ef - 1)}</span> : null}
+                                {colVis('tf') ? <span className={`boq-gcol is-tf${row.item.tf > 0 ? '' : ' is-zero'}`} style={{ gridColumn: colIdx('tf') }} title={`الفائض الكلي (Total Float): ${row.item.tf} يوم`}>{row.item.tf}</span> : null}
+                                {onMilestone && colVis('act') ? <button type="button" style={{ gridColumn: colIdx('act') }} className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
+                                {colVis('act2') ? <button type="button" style={{ gridColumn: colIdx('act2') }} className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button> : null}
                             </div>
                             <div
                                 data-row-id={row.item.id}

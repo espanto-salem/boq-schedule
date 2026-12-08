@@ -3026,36 +3026,8 @@ html body .boq-gantt .boq-glabel.is-item > * {
   justify-self: stretch;
   overflow: hidden;
 }
-html body .boq-gantt .boq-glabel.is-head > .boq-gnum,
-html body .boq-gantt .boq-glabel.is-item > .boq-gnum { grid-column: 1; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gcode,
-html body .boq-gantt .boq-glabel.is-item > .boq-gcode { grid-column: 2; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gname,
-html body .boq-gantt .boq-glabel.is-item > .boq-gname { grid-column: 3; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gunit-h,
-html body .boq-gantt .boq-glabel.is-item > .boq-gunit { grid-column: 4; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gdur-h,
-html body .boq-gantt .boq-glabel.is-item > .boq-gdur { grid-column: 5; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-st,
-html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-st { grid-column: 6; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-en,
-html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-en { grid-column: 7; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf,
-html body .boq-gantt .boq-glabel.is-item > .boq-gcol.is-tf { grid-column: 8; }
-html body .boq-gantt .boq-glabel.is-item > .boq-gms { grid-column: 9; }
-html body .boq-gantt .boq-glabel.is-item > .boq-ghide { grid-column: 10; }
-html body .boq-gantt .boq-glabel.is-head > .boq-gact-h { grid-column: 9 / span 2; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip {
-  width: 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 0 !important; grid-row: 1; align-self: stretch; justify-self: end;
-  position: relative; z-index: 7;
-}
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-code { grid-column: 2; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-name { grid-column: 3; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-dur { grid-column: 5; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-st { grid-column: 6; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-en { grid-column: 7; }
-html body .boq-gantt .boq-glabel.is-head > .boq-colgrip.is-grip-tf { grid-column: 8; }
+/* رأس الأعمدة: كل عنوان في خانته بعرضها الحقيقي (كانت خانات بعرض صفر فالكتابة كانت بتتراكب على حدود الأعمدة) */
+html body .boq-gantt .boq-glabel.is-head > .boq-colgrip { position: relative; z-index: 7; }
 html body .boq-gantt .boq-glabel.is-item > .boq-gname { align-self: stretch; display: flex; align-items: center; }
 html body .boq-gantt .boq-glabel.is-item > .boq-gcol,
 html body .boq-gantt .boq-glabel.is-head > .boq-gcol { justify-content: center; }
@@ -3296,19 +3268,4 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
 @media (max-width: 1200px) { .boq-gantt .boq-ghead .boq-glabel { font-size: 9.5px; letter-spacing: 0; } }
 
 /* ---- رأس الجانت: ربط كل خلية بعمودها الصريح (كان الـgrips بتزحزح الخلايا فوق بعض) ---- */
-.boq-gantt .boq-ghead .boq-glabel > .boq-gnum.is-wbs { grid-column: 1; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gcode { grid-column: 2; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gname { grid-column: 3; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h { grid-column: 4; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gdur-h { grid-column: 5; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-st { grid-column: 6; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-en { grid-column: 7; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-tf { grid-column: 8; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-gact-h { grid-column: 9; }
 .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { width: 0; justify-self: end; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-code { grid-column: 2; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-name { grid-column: 3; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-dur { grid-column: 5; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-st { grid-column: 6; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-en { grid-column: 7; }
-.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-tf { grid-column: 8; }
