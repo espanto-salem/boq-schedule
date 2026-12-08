@@ -55,6 +55,7 @@ import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl } from './pricing';
+import { trialState, trialLeftTxt, type TrialState } from './trial';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
 import lpGantt from './assets/lp-gantt.webp';
@@ -730,6 +731,17 @@ export function App() {
     const [cBlocked, setCBlocked] = useState(false);
     const cloudOn = cUser !== null && !cBlocked;
     const [cPremium, setCPremium] = useState(false);
+    // تجربة 14 يوم: العدّاد بيتحدث كل دقيقة من غير أي إعادة تحميل للصفحة
+    const [trial, setTrial] = useState<TrialState>(() => trialState());
+    useEffect(() => {
+        const tick = () => setTrial((prev) => {
+            const next = trialState();
+            return next.daysLeft === prev.daysLeft && next.phase === prev.phase ? prev : next;
+        });
+        const id = window.setInterval(tick, 60000);
+        return () => window.clearInterval(id);
+    }, []);
+    const trialOn = trial.phase !== 'expired';
     const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
     const [aiUsageErr, setAiUsageErr] = useState(false);
     const [aiUsageCode, setAiUsageCode] = useState('');
@@ -2430,7 +2442,7 @@ export function App() {
             if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
             fileImported.current.add(id); freshIds.current.delete(id);
             commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
-            setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${r.notes.join(' ')}`);
+            setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${r.notes.join(' ')}`);
             setInteropMsg('');
         } catch (error) {
             setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
@@ -2478,7 +2490,7 @@ export function App() {
         }
     };
 
-    const dupNote = (nm: string, d: { project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${nm}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم كانت أكبر من الحدود الواقعية فاتظبطت تلقائياً، راجع الكميات والمدد.' : ''} ${d.notes}`;
+    const dupNote = (nm: string, d: { project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${nm}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${d.notes}`;
     const dupUpdate = () => {
         const d = dupAsk; if (!d) return;
         setDupAsk(null);
@@ -2901,10 +2913,11 @@ export function App() {
         setPriceProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
         setPriceNote('بيسأل النظام المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
         try {
+            let clampedRates = 0;
             const result = await aiEstimatePrices(targets, (done, total, wait) => { setPriceProg({ done, total }); setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`); });
             const latest = projectRef.current;
-            update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); return price ? { ...item, rate: saneRate(item.name, item.unit, price).value, rateSrc: 'ai' as const } : item; }) });
-            setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${arBand(result.ok)}${result.failed ? ` (و${arBand(result.failed)} ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من تقدير السوق مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.`);
+            update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); if (!price) return item; const checked = saneRate(item.name, item.unit, price); if (checked.clamped) clampedRates += 1; return { ...item, rate: checked.value, rateSrc: 'ai' as const }; }) });
+            setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${arBand(result.ok)}${result.failed ? ` (و${arBand(result.failed)} ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من تقدير السوق مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.` + (clampedRates ? ` ملاحظة: ${arBand(clampedRates)} سعر طلع برّه حدود السوق فاتحصر على أقرب حد — شوفه قبل ما تعتمد.` : ''));
         } catch (error) {
             setPriceNote(String((error as Error)?.message) === 'no-consent' ? AI_NO_CONSENT_MSG : 'خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
         } finally {
@@ -3051,6 +3064,11 @@ export function App() {
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
+            <div className={`boq-trial is-${trial.phase}`} role="status">
+                <b>{trialLeftTxt(trial)}</b>
+                <small>{trial.phase === 'expired' ? 'ميزات «سلاحك السري» مقفولة، وكل بياناتك موجودة ومقروءة.' : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.' : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
+                {trial.phase !== 'active' ? <a className="boq-btn" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a> : null}
+            </div>
             <div className="boq-usermenu is-side">
                 {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
                 <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
@@ -3215,6 +3233,10 @@ export function App() {
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
+            {trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
+                <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
+                <a className="boq-btn is-primary" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+            </div> : null}
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
             <div className="boq-tools">
@@ -3675,7 +3697,14 @@ export function App() {
         })()}
         </section>}
 
-        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        {page === 'ai' && !trialOn && !cPremium ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
+            <span className="boq-upgrade-badge">التجربة خلصت</span>
+            <h3>ميزات «سلاحك السري» اتقفلت بعد 14 يوم تجربة</h3>
+            <p>مشاريعك وبياناتك كلها موجودة ومقروءة زي ما هي — الجدول والتكلفة والتقارير شغالين. اللي اتقفل هو ميزات بريميوم بس.</p>
+            <p><b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م)</p>
+            <a className="boq-btn boq-upgrade-cta" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+        </div></section> : null}
+        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
