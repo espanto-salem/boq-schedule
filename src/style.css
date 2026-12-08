@@ -3580,3 +3580,11 @@ html body .boq-quality .boq-field textarea { height: auto; min-height: 62px; }
 /* كارت الأعداد: الأرقام على عمود واحد متساوي */
 html body .boq-counts-grid { justify-items: center; text-align: center; }
 html body .boq-counts-grid b { font-variant-numeric: tabular-nums; }
+
+/* الموبايل: اسم البند ياخد عرض الخلية كله في سطر لوحده، والأدوات تنزل تحته.
+   قبل كده كان بيقعد ١٢١px جنب الشيب والبادج والأدوات، فالاسم الطويل كان بيلف كلمة كل سطر
+   وصف ٩٠٠ حرف كان بيطلع ٩٠٠px. الاسم ما بيتقصّش ولا بيتقصّر — بس بياخد عرضه الحقيقي. */
+@media (max-width: 700px) {
+  html body .boq-irow .boq-icell.is-name { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+  html body .boq-irow .boq-icell.is-name > b { flex: 1 1 100%; min-width: 0; }
+}
