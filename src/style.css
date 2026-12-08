@@ -3465,3 +3465,5 @@ html body .boq-dash .boq-row-b { grid-template-columns: minmax(0, 1fr) minmax(0,
 @media (max-width: 700px) {
   html body .boq-dash .boq-row-a, html body .boq-dash .boq-row-b { grid-template-columns: minmax(0, 1fr) !important; }
 }
+/* كروت الصف الأول بنفس الارتفاع زي الريفيرنس */
+html body .boq-dash .boq-row-a { align-items: stretch !important; }
