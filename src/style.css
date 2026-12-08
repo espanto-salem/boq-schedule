@@ -3289,3 +3289,6 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
   html body .boq-kpis .boq-kpi-note { max-width: none; white-space: normal; overflow: visible; }
   html body .boq-kpihint { display: none !important; }
 }
+
+/* موبايل: طرف محور الشهور بيتلاشى بدل ما يبان كلمة مقطوعة («رائر» من «فبراير») */
+.gm-head-track { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7px, #000 calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 7px, #000 calc(100% - 7px), transparent 100%); }

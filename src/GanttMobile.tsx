@@ -166,7 +166,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                 <div className="gm-head-track">
                     <div className="gm-head-inner" style={{ width: trackW, transform: `translateX(${-scrollLeft}px)` }}>
                         {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
-                        {shownTicks.map((t) => <span key={t.idx} className={`gm-tick is-r${t.row}`} style={{ left: Math.min(t.idx * dayW, Math.max(0, trackW - estW(t.label))) }}>{t.label}</span>)}
+                        {shownTicks.filter((t) => { const x = t.idx * dayW - scrollLeft; return x >= -2 && x + estW(t.label) <= trackView - 2; }).map((t) => <span key={t.idx} className={`gm-tick is-r${t.row}`} style={{ left: Math.min(t.idx * dayW, Math.max(0, trackW - estW(t.label))) }}>{t.label}</span>)}
                     </div>
                 </div>
             </div>
