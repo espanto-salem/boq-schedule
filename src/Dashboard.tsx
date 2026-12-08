@@ -174,7 +174,6 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     }, [costBySection, totalCost, critBySection]);
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
     const critCost = useMemo(() => critItems.reduce((sum, item) => sum + costOf(item), 0), [critItems]);
-    const critDays = useMemo(() => critItems.reduce((sum, item) => sum + Math.max(1, item.dur), 0), [critItems]);
     const critShown = useCount(hasPrices ? critCost : 0);
     const legendRows = useMemo(() => costBySection.slice(0, 3).map(([name, cost], i) => ({
         name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
@@ -329,7 +328,7 @@ body { margin: 0; padding: 0; }
                 <span className="boq-vz-dbadge">جدول</span>
                 <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
-                <p className="boq-vz-dnote">{hasPrices ? 'تكلفة البنود على المسار الحرج' : 'بنود على المسار الحرج'} · مجموع مددها {critDays} يوم عمل (البنود متوازية، فمجموعها أكبر من طول المسار {Math.round(schedule.total)})</p>
+                <p className="boq-vz-dnote">{critItems.length} بند على المسار الحرج</p>
                 <div className="boq-vz-dbtns">
                     {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
                     {onGoPage ? <button type="button" className="boq-vz-ghost" onClick={() => onGoPage('schedule')}>الخطة</button> : null}
@@ -446,7 +445,7 @@ body { margin: 0; padding: 0; }
                                 });
                             })()}
                             <text x="60" y="58" textAnchor="middle" className="boq-dash-donut-value">{Math.round(critTotal)}</text>
-                            <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">طول المسار (يوم)</text>
+                            <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">مدة المشروع (يوم)</text>
                         </svg>
                         <ul className="boq-dash-legend-list">
                             {critBySection.map(([name, days], index) => <li key={name}><i style={{ background: palette[index % palette.length] }} />{name}<span>{Math.round((days * critScale / critTotal) * 100)}%</span></li>)}

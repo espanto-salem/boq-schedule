@@ -3504,7 +3504,7 @@ html body .boq-dash-attn-row .boq-task-meta { flex: 0 1 auto; min-width: 0; over
 /* النسبة فوق العمود (زي الريفيرنس) والعمود بلون قسمه */
 html body .boq-vz-pct { position: static; inset-inline: auto; bottom: auto; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--ds-ink-2, #334155); order: -1; }
 html body .boq-vz-col.is-on .boq-vz-pct { color: #14201b; }
-html body .boq-vz-track { height: 148px; }
+@media (min-width: 701px) { html body .boq-vz-track { height: 148px; } }
 html body .boq-vz-bar { padding: 0; }
 /* العمود الغامق: التسمية بيضاء على غامق */
 html body .boq-vz-col.is-on .boq-vz-cname { color: #14201b; font-weight: 700; }
@@ -3524,7 +3524,7 @@ html body .boq-attn-tl { flex: 0 0 360px; width: 360px; min-width: 360px; }
 html body .boq-dash-attn-name { flex: 1 1 auto; max-width: none; }
 @media (max-width: 1100px) { html body .boq-attn-tl { flex: 0 0 240px; width: 240px; min-width: 240px; } }
 @media (prefers-reduced-motion: reduce) { html body .boq-vz.is-skel .boq-vz-card > * { visibility: visible; } html body .boq-vz.is-skel .boq-vz-card::after { display: none; } }
-html body .boq-vz-pct { order: 0; }
+@media (min-width: 701px) { html body .boq-vz-pct { order: 0; } }
 /* العمود الأكبر هو اللي بيغمق زي الريفيرنس */
 html body .boq-vz-col.is-on .boq-vz-bar { background: #14201b !important; }
 @media (min-width: 701px) {
@@ -3537,3 +3537,11 @@ html body .boq-vz-col.is-on .boq-vz-bar { background: #14201b !important; }
 /* الحركة لازم تنتهي على الارتفاع الحقيقي (var) مش على صفر */
 @keyframes vzGrowH { from { height: 0; } to { height: var(--vzh, 100%); } }
 @keyframes vzGrowW { from { width: 0; } to { width: var(--vzh, 100%); } }
+
+/* موبايل: صفوف قصيرة 44-48px بدل البلوكات الطويلة — التعبئة من اليمين والنسبة فوق الشريط */
+@media (max-width: 700px) {
+  html body .boq-vz-cols { gap: 8px; }
+  html body .boq-vz-col { padding: 3px 0; gap: 6px 10px; }
+  html body .boq-vz-track { height: 14px; border-radius: 7px; }
+  html body .boq-vz-bar { border-radius: 7px; }
+}
