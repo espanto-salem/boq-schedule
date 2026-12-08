@@ -3447,3 +3447,21 @@ html body .boq-vz-pctm { display: none; }
   html body .boq-vz-bar { height: 100% !important; width: var(--vzh, 100%); border-radius: 6px; padding: 0; }
   html body .boq-vz-pct { display: none; }
 }
+/* صف تاني بشكل Vela: خط مرجعي متقطّع + نقط على المنحنى + كارت أعداد */
+html body .boq-dash-linear { fill: none; stroke: #9aa9b6; stroke-width: 1.4; stroke-dasharray: 5 5; opacity: .75; }
+html body .boq-dash-cdot { fill: #1f6f5c; }
+html body .boq-dash-key.is-linear { background: repeating-linear-gradient(90deg, #9aa9b6 0 4px, transparent 4px 7px); }
+html body .boq-counts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 4px; }
+html body .boq-counts-grid > div { display: flex; flex-direction: column; gap: 2px; }
+html body .boq-counts-grid b { font-size: 26px; font-weight: 800; color: var(--ds-ink, #14201b); line-height: 1.1; }
+html body .boq-counts-grid span { font-size: 12px; color: var(--ds-ink-3, #5f6a80); }
+/* صف تاني: تلات كروت في الصف الأول (منحنى + تكلفة + أعداد) زي Vela */
+html body .boq-dash .boq-row-a { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr) !important; align-items: start; }
+html body .boq-dash .boq-row-b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: start; }
+@media (max-width: 1100px) {
+  html body .boq-dash .boq-row-a { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  html body .boq-dash .boq-row-a .boq-counts { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  html body .boq-dash .boq-row-a, html body .boq-dash .boq-row-b { grid-template-columns: minmax(0, 1fr) !important; }
+}

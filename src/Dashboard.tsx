@@ -330,7 +330,7 @@ body { margin: 0; padding: 0; }
             </div> : null}
         </div>
 
-        <div className="boq-dash-row">
+        <div className="boq-dash-row boq-row-a">
             {inc.curve ? (cyc || noItems ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
                 <p className="boq-dash-empty">{noItems ? 'مفيش منحنى لسه: ضيف بنود ومددها، وبعدها المنحنى هيترسم لوحده.' : <>مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</>}</p>
@@ -343,7 +343,9 @@ body { margin: 0; padding: 0; }
                         <line x1="30" y1={128 - (value / 100) * 112} x2="312" y2={128 - (value / 100) * 112} className="boq-dash-grid" />
                         <text x="28" y={132 - (value / 100) * 112} className="boq-dash-tick" textAnchor="end">{value}</text>
                     </g>)}
+                    <polyline className="boq-dash-linear" points="34,128 312,16" />
                     <polyline className="boq-dash-planned" points={curve.map((point) => `${34 + point.x * 278},${128 - (point.y / 100) * 112}`).join(' ')} />
+                    {curve.filter((_, i) => i % Math.max(1, Math.round(curve.length / 6)) === 0).map((point) => <circle key={`d${point.x}`} cx={34 + point.x * 278} cy={128 - (point.y / 100) * 112} r="2.6" className="boq-dash-cdot" />)}
                     {actualNow != null && an.statusIdx >= 0 ? <g>
                         <line x1={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y1="10" x2={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y2="128" className="boq-dash-statusline" />
                         <circle cx={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} cy={128 - (actualNow / 100) * 112} r="4.5" className="boq-dash-actualdot" />
@@ -352,6 +354,7 @@ body { margin: 0; padding: 0; }
                 </svg>
                 <div className="boq-dash-legend">
                     <span><i className="boq-dash-key is-planned" />المخطط</span>
+                    <span><i className="boq-dash-key is-linear" />خط مرجعي خطي</span>
                     <span>{actualNow == null ? <em className="boq-dash-muted">الفعلي: غير مسجل</em> : <><i className="boq-dash-key is-actual" />الفعلي</>}</span>
                 </div>
             </div>) : null}
@@ -370,9 +373,19 @@ body { margin: 0; padding: 0; }
                             </div>)}
                         </div>}
             </div> : null}
+
+            <div className="boq-dash-card boq-counts">
+                <div className="boq-dash-card-head"><b>أعداد المشروع</b><span>{sec === 'all' ? 'كل الأقسام' : sec}</span></div>
+                <div className="boq-counts-grid">
+                    <div><b>{schedule.items.length}</b><span>بند في الجدول</span></div>
+                    <div><b>{sections.length}</b><span>قسم في المقايسة</span></div>
+                    <div><b>{critItems.length}</b><span>بند على المسار الحرج</span></div>
+                    <div><b>{Math.round(schedule.total)}</b><span>يوم عمل</span></div>
+                </div>
+            </div>
         </div>
 
-        <div className="boq-dash-row">
+        <div className="boq-dash-row boq-row-b">
             {inc.labor ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>العمالة حسب التخصص</b><span>يوم عمل = عمال البند × مدته</span></div>
                 {laborByTrade.length === 0 ? <p className="boq-dash-empty">مفيش بنود في الفلتر الحالي.</p>
