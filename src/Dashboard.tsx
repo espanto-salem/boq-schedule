@@ -171,7 +171,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         const head = costBySection.slice(0, 5);
         const rest = costBySection.slice(5);
         const rows: [string, number][] = rest.length
-            ? [...head, [`باقي ${rest.length} أقسام`, rest.reduce((acc, r) => acc + r[1], 0)] as [string, number]]
+            ? [...head, [`باقي ${rest.length === 1 ? 'قسم' : `${rest.length} أقسام`}`, rest.reduce((acc, r) => acc + r[1], 0)] as [string, number]]
             : head;
         const max = Math.max(1, ...rows.map((r) => r[1]));
         return rows.map(([name, cost], i) => ({
