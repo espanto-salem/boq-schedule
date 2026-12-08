@@ -2170,6 +2170,13 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-name { position: sticky; left: 0; z-index: 3; width: 136px; min-width: 136px; height: 100%; display: flex; align-items: center; padding: 0 6px; font-size: 13px; background: var(--card, #fff); border-inline-end: 1px solid var(--line, #e2e8f0); overflow: hidden; }
 /* لينك تعديل الاسم جوه السايدبار الغامق: لون فاتح وإلا مش بيتقري */
 html body .boq-side-proj .boq-linkbtn { color: #c9d5ea; text-decoration: underline; text-underline-offset: 3px; }
+/* أزرار السايدبار اللي كانت بتطلع بخلفية بيضاء ونص فاتح (مشروع جديد / خيارات المشروع) */
+html body .boq-side .boq-sidenew, html body .boq-side .boq-projtoggle, html body .boq-side .boq-sidelib, html body .boq-side .boq-sidecloud {
+    background: rgba(255,255,255,.10); color: #eaf1fa; border-color: rgba(255,255,255,.26);
+}
+html body .boq-side .boq-sidenew:hover, html body .boq-side .boq-projtoggle:hover, html body .boq-side .boq-sidelib:hover, html body .boq-side .boq-sidecloud:hover {
+    background: rgba(255,255,255,.18); color: #ffffff;
+}
 html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-head-name, .gm-name { box-sizing: border-box; width: 152px; min-width: 152px; }
 /* على الموبايل عمود الاسم بياكل نص الشاشة ويسيب الشريط 144px: بينزل 104 ويسيب 192px للتواريخ */
