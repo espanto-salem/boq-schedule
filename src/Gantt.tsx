@@ -12,6 +12,8 @@ interface Props {
     project: Project;
     openId: string | null;
     zoom: 'week' | 'day' | 'month';
+    /** ملاءمة المسار لعرض الحاوية (للطباعة): كل المشروع في العرض المتاح بدل سكرول */
+    fit?: boolean;
     todayIndex: number;
     onPick: (id: string) => void;
     onPin: (id: string, pin: number) => void;
@@ -57,7 +59,7 @@ function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     />;
 }
 
-export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -865,7 +867,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
     const availPx = Math.max(160, boxW - namePx);
     const fitPx = Math.max(200, availPx);
-    const needPx = Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
+    const needPx = fit && boxW > 0 ? fitPx : Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
     const scaledPx = Math.round(needPx * scale);
     // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
     const rawTrack = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);

@@ -381,7 +381,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         const byTrade = TRADE_ORDER.flatMap((trade) => items.filter((item) => item.trade === trade));
         chunk(byTrade, 14).forEach((part, i, all) => pages.push({
             title: `مخطط جانت (${i + 1}/${all.length})`,
-            body: <div className="boq-pgantt"><Gantt schedule={{ ...schedule, items: part }} project={project} openId={null} zoom={c.zoom || 'week'} todayIndex={-1} onPick={() => undefined} onPin={() => undefined} onDuration={() => undefined} /><div className="boq-pcap">الأحمر: مسار حرج · الأزرق: بند عادي</div></div>,
+            body: <div className="boq-pgantt"><Gantt schedule={{ ...schedule, items: part }} project={project} openId={null} fit zoom={c.zoom || 'week'} todayIndex={-1} onPick={() => undefined} onPin={() => undefined} onDuration={() => undefined} /><div className="boq-pcap">الأحمر: مسار حرج · الأزرق: بند عادي</div></div>,
         }));
     }
     if (has('critical')) {
