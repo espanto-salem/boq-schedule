@@ -196,6 +196,8 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     };
     const table = (cols: { h: string; w: number; al?: 'right' | 'center' }[], rows: (string | number)[][], y0: number, crit?: (i: number) => boolean, est?: (i: number) => boolean, wrapCol?: number) => {
         const tw = W - 2 * MX; const sum = cols.reduce((a, b) => a + b.w, 0); const rh = 7.4;
+        // عمود البند بيتلف بدل ما يتقص بـ«…» — اسم البند لازم يتقري كامل في التقرير
+        const wc = wrapCol == null ? cols.findIndex((c) => c.h === 'البند') : wrapCol;
         const xs: number[] = []; let acc = W - MX; cols.forEach((cl) => { const cw = (cl.w / sum) * tw; xs.push(acc); acc -= cw; });
         const cw = (i: number) => (cols[i].w / sum) * tw;
         pdf.setFillColor(31, 42, 68); pdf.rect(MX, y0, tw, rh, 'F'); font(true, 9, '#ffffff');
@@ -204,12 +206,12 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         rows.forEach((row, r) => {
             // الخط بيتظبط قبل قياس اللف، وإلا القياس يطلع على خط تاني والسطر يخرج برة العمود
             font(false, 9, INK);
-            const lines = wrapCol == null ? [] : wrapText(pdf, `${row[wrapCol]}`, cw(wrapCol) - 3);
+            const lines = wc < 0 ? [] : wrapText(pdf, `${row[wc]}`, cw(wc) - 3);
             const h = lines.length > 1 ? rowHOfLines(lines.length) : rh;
             if (crit && crit(r)) { pdf.setFillColor(251, 227, 229); pdf.rect(MX, y, tw, h, 'F'); } else if (est && est(r)) { pdf.setFillColor(255, 243, 196); pdf.rect(MX, y, tw, h, 'F'); } else if (r % 2) { pdf.setFillColor(247, 245, 240); pdf.rect(MX, y, tw, h, 'F'); }
             font(false, 9, INK);
             row.forEach((cell, i) => {
-                if (i === wrapCol) { lines.forEach((ln, li) => T(pdf, ln, xs[i] - 2, y + 5 + li * 4.3)); return; }
+                if (i === wc) { lines.forEach((ln, li) => T(pdf, ln, xs[i] - 2, y + 5 + li * 4.3)); return; }
                 const t = fit(pdf, `${cell}`, cw(i) - 3);
                 if (cols[i].al === 'center') T(pdf, t, xs[i] - cw(i) / 2, y + h / 2 + 1.6, 'center'); else T(pdf, t, xs[i] - 2, y + h / 2 + 1.6);
             });
