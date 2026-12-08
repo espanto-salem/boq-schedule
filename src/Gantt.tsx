@@ -873,7 +873,13 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
     const END_PAD = 96;
     // الشارت أولوية: عمود الأعمدة ماياخدش أكتر من 55% من الحاوية، والاسم هو اللي بيقصّر
     const labCap = boxW > 0 ? Math.round(boxW * 0.55) : 0;
-    const labPx = labCap > 0 && namePx > 0 ? Math.min(namePx, labCap) : 0;
+    // مصدر واحد للعروض: اللابل لازم يستوعب مجموع الأعمدة الثابتة + 95px للبند،
+    // وإلا الخلايا بتطلع بره صندوقه ومحاذاتها مع صفوف الجسم بتضيع.
+    const labFixed = 28 + (showCode ? 26 : 0) + (!hideCols.includes('unit') ? 56 : 0) + (!hideCols.includes('dur') ? 60 : 0)
+        + (!hideCols.includes('st') ? 74 : 0) + (!hideCols.includes('en') ? 74 : 0) + (!hideCols.includes('tf') ? 44 : 0)
+        + (!hideCols.includes('act') ? 44 : 0);
+    const labMin = labFixed + 95;
+    const labPx = labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
     // شبكة أعمدة واحدة للهيدر وصفوف البنود: نفس القالب بالحرف، والمخفي بيبقى 0px عشان الترقيم مايتزحش
@@ -1072,8 +1078,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         {showCode ? <React.Fragment><span className="boq-gcode">الكود</span><ColGrip k="code" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         <span className="boq-gname">البند</span>
                         <ColGrip k="name" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gunit-h" title="وحدة القياس">الوحدة</span>
-                        <span className="boq-gdur-h">المدة</span>
+                        {colOn('unit') ? <span className="boq-gunit-h" title="وحدة القياس">الوحدة</span> : null}
+                        <span className="boq-gdur-h" style={{ justifyContent: 'center', width: 'auto' }}>المدة</span>
                         <ColGrip k="dur" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-st">البداية</span>
                         <ColGrip k="st" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
@@ -1081,7 +1087,8 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                         <ColGrip k="en" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         <span className="boq-gcol is-tf">الفائض</span>
                         <ColGrip k="tf" onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
-                        <span className="boq-gact-h" title="أدوات الصف: ◆ تحويل البند لمعلم، × إخفاء من الجدول">أدوات</span>
+                        <span className="boq-gact-h" style={{ gridColumn: 9 }} title="تحويل البند لمعلم ◆">◆</span>
+                        <span className="boq-gact-h" style={{ gridColumn: 10 }} title="إخفاء من الجدول ×">×</span>
                     </div>
                     {axis}
                 </div>
@@ -1117,7 +1124,7 @@ export function Gantt({ schedule, project, view, openId, zoom, todayIndex, onPic
                             >
                                 <span className="boq-gnum is-wbs">{wbs.get(row.item.id)}</span>
                                 {showCode ? <span className="boq-gcode">{row.item.code}</span> : null}
-                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span><span className="boq-gunit">{row.item.unit || ''}</span>
+                                <span className="boq-gname" title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{colOn('unit') ? <span className="boq-gunit">{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
