@@ -3280,3 +3280,12 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
 
 /* ---- رأس الجانت: ربط كل خلية بعمودها الصريح (كان الـgrips بتزحزح الخلايا فوق بعض) ---- */
 .boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { width: 0; justify-self: end; }
+
+/* موبايل صغير (≤480): المؤشرات كلها في شبكة 2×2 بدل شريط سحب — الشريط كان بيقص الكارت التاني ويخفي «بنود حرجة» */
+@media (max-width: 480px) {
+  html body .boq-kpis { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto !important; overflow: visible !important; gap: 8px; padding-bottom: 0; }
+  html body .boq-kpis .boq-kpi { min-width: 0 !important; flex: none !important; padding: 10px; }
+  html body .boq-kpis .boq-kpi-value { font-size: 19px; }
+  html body .boq-kpis .boq-kpi-note { max-width: none; white-space: normal; overflow: visible; }
+  html body .boq-kpihint { display: none !important; }
+}
