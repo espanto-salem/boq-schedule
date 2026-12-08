@@ -146,10 +146,11 @@ const SEC_TITLE: Record<SectionId, string> = { summary: 'ملخص المشروع
 
 // قرار المنتج 3: المؤكد والتقديري بيتطبعوا جنب بعض دايماً — ممنوع رقم واحد يبان نهائي
 function costPairs(project: Project): [string, string][] {
-    let conf = 0; let est = 0;
-    project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) return; if (it.rateSrc === 'ai') est += v; else conf += v; });
-    if (!est) return [['إجمالي التكلفة', conf > 0 ? `${money(conf)} ج.م` : 'لا يوجد أسعار']];
-    return [['التكلفة المؤكدة', `${money(conf)} ج.م`], ['التكلفة التقديرية', `${money(est)} ج.م`]];
+    let conf = 0; let est = 0; let none = 0;
+    project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) { none += 1; return; } if (it.rateSrc === 'ai') est += v; else conf += v; });
+    const label = none > 0 ? `إجمالي البنود المسعّرة (${none} بند من غير سعر)` : 'إجمالي التكلفة';
+    if (!est) return [[label, conf > 0 ? `${money(conf)} ج.م` : 'لا يوجد أسعار']];
+    return [['التكلفة المؤكدة', `${money(conf)} ج.م`], ['التكلفة التقديرية', `${money(est)} ج.م`], ...(none > 0 ? [[`بنود من غير سعر`, `${none} بند`] as [string, string]] : [])];
 }
 
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean, withCover = false): Promise<{ blob: Blob; pages: number }> {
@@ -453,13 +454,14 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
             progress('بيكتب الأسعار…'); newPage(`الأسعار وتكلفة البنود (${i + 1}/${parts.length})`);
             const yEnd = table([{ h: 'الرمز', w: 7 }, { h: 'البند', w: 34 }, { h: 'الوحدة', w: 7 }, { h: 'الكمية', w: 9, al: 'center' }, { h: 'سعر الوحدة (ج.م)', w: 13, al: 'center' }, { h: 'الإجمالي (ج.م)', w: 13, al: 'center' }, { h: 'مصدر السعر', w: 16 }],
                 part.map((it) => [it.code, it.name, it.unit, it.qty, it.rate ? money(it.rate) : '-', it.rate ? money(costOf(it)) : '-', srcLabel(it)]), TOP, undefined, (k) => part[k].rateSrc === 'ai');
-            if (i === parts.length - 1) { font(true, 11); T(pdf, `إجمالي التكلفة: ${money(an.totalCost)} ج.م`, W - MX, yEnd + 8); if (hasEst) note('الصفوف الصفراء أسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعة.', yEnd + 14, RED); }
+            if (i === parts.length - 1) { const none = c.project.items.filter((it) => !(it.rate > 0)).length; font(true, 11); T(pdf, `${none > 0 ? `إجمالي البنود المسعّرة: ${money(an.totalCost)} ج.م (${none} بند من غير سعر)` : `إجمالي التكلفة: ${money(an.totalCost)} ج.م`}`, W - MX, yEnd + 8); if (hasEst) note('الصفوف الصفراء أسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعة.', yEnd + 14, RED); }
         });
     }
     if (sections.includes('cashflow')) {
         progress('بيكتب التدفق النقدي…'); newPage('التدفق النقدي الشهري');
         if (an.totalCost > 0) {
-            const y = stats([['إجمالي التكلفة', `${money(an.totalCost)} ج.م`], ['متوسط الصرف الشهري', money(an.totalCost / Math.max(1, an.months.length))], ['أعلى شهر', money(Math.max(...an.months.map((r) => r.cost)))]], TOP);
+            const noneN = c.project.items.filter((it) => !(it.rate > 0)).length;
+            const y = stats([[noneN > 0 ? `إجمالي البنود المسعّرة (${noneN} من غير سعر)` : 'إجمالي التكلفة', `${money(an.totalCost)} ج.م`], ['متوسط الصرف الشهري', money(an.totalCost / Math.max(1, an.months.length))], ['أعلى شهر', money(Math.max(...an.months.map((r) => r.cost)))]], TOP);
             bars(an.months.map((r) => r.cost), y + 8, 100, '#73a89a', 'التدفق (الأحمر: التراكمي)', an.months.map((r) => r.cum), an.months.length > 1 ? [an.months[0].label, an.months[an.months.length - 1].label] : [an.months[0].label]);
             const parts = chunk(an.months, 14);
             parts.forEach((part, i) => { newPage(`جدول التدفق النقدي (${i + 1}/${parts.length})`); table([{ h: 'الشهر', w: 12 }, { h: 'صرف الشهر (ج.م)', w: 14, al: 'center' }, { h: 'التراكمي (ج.م)', w: 14, al: 'center' }, { h: 'نسبة التراكمي', w: 10, al: 'center' }], part.map((r) => [r.label, money(r.cost), money(r.cum), `${Math.round((r.cum / an.totalCost) * 100)}%`]), TOP); });

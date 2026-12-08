@@ -315,7 +315,7 @@ body { margin: 0; padding: 0; }
             </div>
 
             <div className="boq-vz-card boq-vz-total">
-                <div className="boq-vz-head"><b>إجمالي التكلفة</b><span className="boq-vz-hint">{project.items.length} بند</span></div>
+                <div className="boq-vz-head"><b>{project.items.some((it) => !(it.rate > 0)) ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'}</b><span className="boq-vz-hint">{project.items.length} بند{project.items.some((it) => !(it.rate > 0)) ? ` · ${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : ''}</span></div>
                 <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalShown) : 'غير مسجل'}</b>
                 {hasPrices ? <span className="boq-vz-unit">ج.م · تقديرية من المقايسة</span> : null}
                 <span className={`boq-vz-chip${hasPrices ? '' : ' is-muted'}`}>{hasPrices ? `${legendRows.length} أقسام · ${critItems.length} على المسار الحرج` : 'البنود من غير أسعار'}</span>

@@ -155,7 +155,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             ['البنود الحرجة', schedule.criticalIds.length],
             ['ذروة العمالة (عامل)', an.peakWorkers],
             ['إجمالي عامل/يوم', Math.round(an.manDays)],
-            ['إجمالي التكلفة (ج.م)', Math.round(an.totalCost)],
+            [project.items.some((it) => !(it.rate > 0)) ? `إجمالي البنود المسعّرة (ج.م) — ${project.items.filter((it) => !(it.rate > 0)).length} بند من غير سعر` : 'إجمالي التكلفة (ج.م)', Math.round(an.totalCost)],
             [`المخطط حتى ${an.statusDate} (%)`, +an.plannedNow.toFixed(1)],
             ['الفعلي (%)', progressRecorded(project) ? +an.actualNow.toFixed(1) : 'غير مسجل'],
             ['مؤشر الأداء SPI', progressRecorded(project) && an.plannedNow > 0 ? +an.spi.toFixed(2) : '—'],
