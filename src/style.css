@@ -3294,3 +3294,21 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
 /* ---- رأس الجانت: منع تراكب نصوص الأعمدة عند العروض الضيقة (مقيس: «البند» و«المدة» كانوا فوق بعض على 980) ---- */
 .boq-gantt .boq-ghead .boq-glabel > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1200px) { .boq-gantt .boq-ghead .boq-glabel { font-size: 9.5px; letter-spacing: 0; } }
+
+/* ---- رأس الجانت: ربط كل خلية بعمودها الصريح (كان الـgrips بتزحزح الخلايا فوق بعض) ---- */
+.boq-gantt .boq-ghead .boq-glabel > .boq-gnum.is-wbs { grid-column: 1; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gcode { grid-column: 2; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gname { grid-column: 3; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gunit-h { grid-column: 4; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gdur-h { grid-column: 5; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-st { grid-column: 6; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-en { grid-column: 7; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gcol.is-tf { grid-column: 8; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-gact-h { grid-column: 9; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip { width: 0; justify-self: end; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-code { grid-column: 2; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-name { grid-column: 3; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-dur { grid-column: 5; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-st { grid-column: 6; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-en { grid-column: 7; }
+.boq-gantt .boq-ghead .boq-glabel > .boq-colgrip.is-grip-tf { grid-column: 8; }
