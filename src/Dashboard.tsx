@@ -200,6 +200,16 @@ body { margin: 0; padding: 0; }
             </div>
         </div>
 
+        {/* سطر حالة واحد تحت العنوان: الحالة في سطر بدل ما تتجمع من ست كروت */}
+        <p className="boq-dash-status">
+            {noItems ? 'مفيش بنود لسه — ابدأ من تاب البنود عشان الأرقام تتحسب.' : <>
+                {schedule.cycle ? 'الجدول فيه حلقة دائرية محتاجة فك' : `${schedule.total} يوم عمل`}
+                <span className="boq-dash-status-dot" aria-hidden="true">·</span> بينتهي {end ? fmtDate(end) : '—'}
+                <span className="boq-dash-status-dot" aria-hidden="true">·</span> الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : `${plannedNow}%`}
+                <span className="boq-dash-status-dot" aria-hidden="true">·</span> {lateDays == null ? 'التأخير غير متاح' : lateDays > 0 ? `متأخر ${lateDays} يوم عن الخطة` : 'مطابق للخطة'}
+            </>}
+        </p>
+
         {printOpen ? <div className="boq-dash-printpanel">
             <div className="boq-dash-printrow">
                 <span className="boq-dash-filter-label">مقاس الورق</span>

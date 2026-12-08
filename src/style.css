@@ -3345,3 +3345,19 @@ html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf { font-size: 10.5px !
 html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf { padding-inline-start: 14px !important; padding-inline-end: 0 !important; font-size: 10px !important; }
 /* عمود «الفائض» كان 44px فالنص كان لازق في خط المقبض — بنوسّعه لـ 60px في الهيدر والصفوف مع بعض */
 html body .boq-gantt { --boq-tf: 60px !important; }
+
+/* ===== داشبورد (التحليل) — خطوة 1: سطر حالة + كروت المؤشرات على نفس سطح التطبيق ===== */
+.boq-dash-status { margin: 4px 0 12px; font-size: 13.5px; color: var(--ds-ink-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.boq-dash-status-dot { color: var(--ds-ink-4); }
+.boq-dash-kpi { position: relative; padding: 14px 16px 12px; border-radius: 24px !important; border-color: transparent !important; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 28px -20px rgba(16,24,40,.20) !important; }
+.boq-dash-kpi::after { content: '↗'; position: absolute; inset-inline-end: 12px; top: 10px; font-size: 13px; line-height: 1; color: var(--ds-ink-3); opacity: .6; }
+.boq-dash-kpi-label { font-size: 12px; }
+.boq-dash-kpi-value { font-size: 30px; letter-spacing: -.01em; }
+@media (max-width: 768px) {
+  .boq-dash-kpi { padding: 12px 13px 10px; }
+  .boq-dash-kpi-value { font-size: 24px; }
+  .boq-dash-status { font-size: 12.5px; gap: 6px; }
+}
+@media print { .boq-dash-kpi::after { content: none; } .boq-dash-kpi { box-shadow: none !important; } }
+/* سطر الحالة كان بيتوسّط لأن الأب flex بيوسّط عناصره — بنمده بعرض المحتوى */
+.boq-dash-status { align-self: stretch; justify-content: flex-start; text-align: start; }
