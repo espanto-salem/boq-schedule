@@ -2969,7 +2969,12 @@ export function App() {
     // الدخول الصريح لازم يفتح شاشة الدخول حتى لو فيه مشاريع محفوظة على الجهاز (كانت بتتخطى لشاشة «تحب تبدأ إزاي؟»)
     const guestOn = guestFlag || (hasLocalLib && !forceAuth);
     const goAuth = () => { setForceAuth(true); setGuestFlag(false); setChosenFlag(false); setSetupOpen(false); setLibOpen(false); };
-    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestOn && hasHint) ? 'loading' : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    // الجلسة لسه بتتأكد (cUser === undefined): مفيش أي واجهة ضيف ولا شاشة دخول قبل ما النتيجة تبان
+    // شبكة أمان: لو Firebase ما ردّش خلال ٦ ثواني منعرضش «لحظة…» للأبد
+    const [authWaitOver, setAuthWaitOver] = useState(false);
+    useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 6000); return () => window.clearTimeout(t); }, []);
+    const authPending = cUser === undefined && !authWaitOver;
+    const stage = setupOpen ? 'setup' : (authPending && !guestFlag) ? 'loading' : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
             <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
@@ -3120,10 +3125,10 @@ export function App() {
                 </> : null}
             </div>}
             <div className="boq-usermenu is-side">
-                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
+                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : (prof.name || 'ضيف')); return <>
                 <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
                     <span className="boq-useravatar" aria-hidden>{uname.trim().slice(0, 1)}</span>
-                    <span className="boq-username">مرحبا، {uname}</span>
+                    <span className="boq-username">{authPending ? 'بنأكد جلستك…' : `مرحبا، ${uname}`}</span>
                     <span className="boq-usercaret" aria-hidden>▾</span>
                 </button>
                 {userMenu && <>
