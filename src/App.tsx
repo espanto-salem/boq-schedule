@@ -2974,7 +2974,8 @@ export function App() {
     const [authWaitOver, setAuthWaitOver] = useState(false);
     useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 6000); return () => window.clearTimeout(t); }, []);
     const authPending = cUser === undefined && !authWaitOver;
-    const stage = setupOpen ? 'setup' : (authPending && !guestFlag) ? 'loading' : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
+    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
             <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
@@ -3034,6 +3035,11 @@ export function App() {
         </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
+            {stage === 'stalled' && <>
+                <h1 className="boq-ob-h">مش قادر أتأكد من جلستك</h1>
+                <p className="boq-p">النت وصلت متأخر. مشروعك وبياناتك مش معروضة لحد ما نتأكد من الحساب.</p>
+                <button type="button" className="boq-btn is-primary" onClick={() => { window.location.reload(); }}>حاول تاني</button>
+            </>}
             {stage === 'auth' && <>
                 {steps(1)}
                 <h1 className="boq-ob-h">تسجيل الدخول</h1>
