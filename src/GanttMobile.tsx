@@ -69,7 +69,8 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     // «ملاءمة»: لو الشريط الكامل بيدخل في الصندوق بيوم معقول، بنملّي الصندوق بيه (مفيش سحب ولا شهر مقطوع).
     // لو المشروع أطول من كده، بنكبر اليوم لحد ما الشهر يبان (~40px) ونسيب السحب الأفقي.
     const fitDayW = trackView / (total + 1);
-    const dayW = zoom === 'fit' ? (fitDayW >= 0.7 ? fitDayW : Math.max(1.3, fitDayW)) : ZOOMS[zoom];
+    // ملاءمة بحد أدنى 4px/يوم: الشريط كله بيدخل لما المشروع قصير، ولو طويل بنكبر لحد ما الشرايط تبقى قابلة للمس ويظهر السحب الأفقي
+    const dayW = zoom === 'fit' ? Math.max(4, fitDayW) : ZOOMS[zoom];
     const trackW = Math.ceil((total + 1) * dayW);
     const weekend = (project.weekend && project.weekend.length ? project.weekend : [5, 6]) as number[];
 
