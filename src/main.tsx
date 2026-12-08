@@ -91,7 +91,34 @@ declare const __BUILD__: string;
 // النسخة الجديدة بتوصل من الشبكة الأول (network-first للصفحة) — مفيش ريلود تلقائي ومفيش نسخة قديمة عالقة.
 try {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('/sw.js?v=' + __BUILD__, { updateViaCache: 'none' }).catch(() => undefined);
+        // التعديلات توصل لوحدها — بس مش تحت إيده: مفيش reload وهو بيكتب أو لسه بيتفاعل
+        try {
+            let pending = false;
+            let lastTouch = Date.now();
+            const bump = () => { lastTouch = Date.now(); };
+            ['keydown', 'pointerdown', 'focusin', 'input'].forEach((t) => document.addEventListener(t, bump, true));
+            const typing = () => {
+                const el = document.activeElement as HTMLElement | null;
+                return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable === true);
+            };
+            if (!sessionStorage.getItem('boq.sw.reloaded')) {
+                navigator.serviceWorker.addEventListener('controllerchange', () => { pending = true; });
+            } else {
+                sessionStorage.removeItem('boq.sw.reloaded');
+            }
+            setInterval(() => {
+                if (!pending || typing() || Date.now() - lastTouch < 20000) return;
+                if (typeof hasPendingEdits === 'function' && hasPendingEdits()) return;
+                pending = false;
+                try { sessionStorage.setItem('boq.sw.reloaded', '1'); } catch (e) { /* ignore */ }
+                location.reload();
+            }, 5000);
+        } catch (e) { /* التخزين مقفول — بنكمل من غير reload تلقائي */ }
+        navigator.serviceWorker.register('/sw.js?v=' + __BUILD__, { updateViaCache: 'none' }).then((reg) => {
+            const check = () => { void reg.update().catch(() => undefined); };
+            setInterval(check, 60000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+        }).catch(() => undefined);
     }
 } catch (e) { /* ignore */ }
 // تعديلات لسه ممكن تضيع: التطبيق بيعلّم الوقت ده كل ما المشروع أو المكتبة يتغيروا
