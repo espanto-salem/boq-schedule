@@ -3327,3 +3327,11 @@ html[data-boq-theme="light"], html:not([data-boq-theme]) { --ds-page: #e9f4ee; -
 .boq-gantt .boq-gbody .boq-gdur,
 .boq-gantt .boq-gbody .boq-gcol,
 .boq-gantt .boq-gbody .boq-gnum { align-self: center !important; margin-block: auto !important; }
+/* عناوين أعمدة الجدول الزمني: خط 10.5px وحشو صفر كانوا بيخلّوا الليبلات لازقة في بعض */
+.boq-gantt .boq-glabel.is-head .boq-gcol,
+.boq-gantt .boq-glabel.is-head .boq-gdur-h { font-size: 11.5px; padding-inline: 4px; }
+/* «البند» و«#» كانوا لازقين في خط الفصل بين الأعمدة (حشو صفر) — بنبعدهم شوية جوّه الخانة */
+.boq-gantt .boq-glabel.is-head .boq-gname,
+.boq-gantt .boq-glabel.is-head .boq-gnum { padding-inline: 8px; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gname,
+html body .boq-gantt .boq-glabel.is-head > .boq-gnum { padding-inline: 8px !important; }
