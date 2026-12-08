@@ -52,7 +52,7 @@ export function CapacityPanel({ project, update }: { project: Project; update: (
     return <>
         <div className="boq-sub">سعة الموقع</div>
         <div className="boq-pair">
-            <Field label="أقصى عدد عمال في اليوم (سعة الموقع)" value={cap} onChange={(v) => { setMsg(''); update({ ...project, capacity: Math.max(0, Math.round(v)) }); }} hint="0 = من غير حد" />
+            <Field label="أقصى عدد عمال في اليوم (سعة الموقع)" value={project.capacity || ''} onChange={(v) => { setMsg(''); update({ ...project, capacity: Math.max(0, Math.round(v)) }); }} hint="سيبه فاضي = من غير حد" />
             <div><SugBtn get={() => peak > 0 ? ({ value: Math.max(1, Math.round(peak * 0.8)), basis: `80% من ذروة العمالة الحالية (${peak}) كسعة واقعية، والتسوية هتحاول تنزّل الزحمة عليها` }) : null} apply={(v) => { setMsg(''); update({ ...project, capacity: v }); }} /></div>
         </div>
         {cap > 0 && over > 0 ? <div className="boq-note is-warn" role="alert">

@@ -4077,7 +4077,7 @@ export function App() {
                 <div className="boq-stat"><span>ذروة العمالة</span><b>{an.peakWorkers} عامل</b></div>
                 <div className="boq-stat"><span>يوم الذروة</span><b>{fmtDate(dateFor(project.start, an.peakDay, project.weekend))}</b></div>
                 <div className="boq-stat"><span>إجمالي أيام العمل (عامل/يوم)</span><b>{money(an.manDays)}</b></div>
-                <div className="boq-stat"><span>ذروة المعدات</span><b>{an.peakEquip || 'لسه مفيش بيانات معدات (ضيفها من محرر البند)'}</b></div>
+                <div className="boq-stat" title="بيتحسب من بيانات المعدات في محرر البند"><span>ذروة المعدات</span><b>{an.peakEquip || 'غير مسجل'}</b></div>
             </div>
             <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />عمال لكل يوم</span></div>
             <BarChart values={bucketed(an.workers)} ticks={dayTicks(1, bucket)} color="#5c76ad" label="رسم توزيع العمالة" />

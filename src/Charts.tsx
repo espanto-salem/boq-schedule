@@ -82,7 +82,7 @@ export function BarChart(props: {
 // Planned S-curve (cumulative %) with the actual point at the status date.
 export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number; hasActual?: boolean }) {
     const [box, W] = useWidth();
-    const PAD = { l: 44, r: 12, t: 16, b: 30 };
+    const PAD = { l: W < 420 ? 52 : 44, r: 12, t: 16, b: 30 };
     const n = Math.max(2, props.cum.length + 1); // الصفر + نقطة نهاية كل فترة: مفيش قفزة رأسية في أول المنحنى
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;

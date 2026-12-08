@@ -3554,3 +3554,14 @@ html body .boq-dash-status > span + span::before { content: "·"; color: var(--d
 html body .boq-quality .boq-field input, html body .boq-quality .boq-field textarea { flex: 0 0 auto; }
 html body .boq-quality .boq-field input { height: 42px; }
 html body .boq-quality .boq-field textarea { height: auto; min-height: 62px; }
+/* الموبايل: الميني تايم لاين بيرجع كسطر كامل تحت الصف بدل ما يختفي */
+@media (max-width: 700px) {
+  html body .boq-dash-attn-row { display: grid !important; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 4px 8px; }
+  html body .boq-dash-attn-name { grid-column: 1; grid-row: 1; min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html body .boq-attn-tl { grid-column: 2; grid-row: 1; display: block; width: 100%; min-width: 0; height: 8px; margin: 0; }
+  html body .boq-task-meta { grid-column: 1; grid-row: 2; min-width: 0; }
+  html body .boq-dash-attn-tags { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+/* كارت الأعداد: الأرقام على عمود واحد متساوي */
+html body .boq-counts-grid { justify-items: center; text-align: center; }
+html body .boq-counts-grid b { font-variant-numeric: tabular-nums; }
