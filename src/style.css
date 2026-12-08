@@ -3272,3 +3272,25 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
 html body .boq-lktable .boq-lkname { line-height: 1.45; }
 html body .boq-lktable .boq-lkmore { margin-top: 2px; font-size: 12px; padding: 2px 8px; min-height: 0; }
 html body .boq-lktable .boq-lkname.is-open { -webkit-line-clamp: unset !important; display: block !important; }
+
+/* ---- تباين بانل اليمين (بلاغ مصطفى 13:19): النصوص كانت 4% أبيض على كحلي ---- */
+html:root { --ds-side-item: #DCE6F4; --ds-side-muted: #BCCDE3; }
+.boq-side .boq-menu button:not(.is-on) { color: #DCE6F4; }
+.boq-side .boq-menu button:not(.is-on) i { opacity: 1; }
+.boq-side .boq-menu-cap { color: #BCCDE3; }
+.boq-side .boq-side-proj label { color: #C9D6E8; }
+.boq-side .boq-btn:not(.is-primary):not(.is-danger) { color: #EAF1FA; }
+.boq-side .boq-side-note, .boq-side small { color: #C9D6E8; }
+
+/* ---- تثبيت عمود أسماء البنود في الجانت (بلاغ مصطفى 13:20) ---- */
+.boq-gantt .boq-glabel { position: sticky; left: 0; z-index: 4; background: var(--ds-bg1); }
+.boq-gantt .boq-ghead .boq-glabel { z-index: 6; background: var(--ds-bg1); }
+.boq-gantt .boq-gbody .boq-glabel.is-group { background: var(--ds-group-a, #f4eee9); }
+
+/* ---- تثبيت فعلي لعمود الأسماء (القياس أثبت إن is-group/is-mile بس هما اللي بيلزقوا) ---- */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item { position: sticky; left: 0; inset-inline-start: 0; z-index: 4; background: var(--ds-bg1); }
+html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset-inline-start: 0; z-index: 7; background: var(--ds-bg1); }
+
+/* ---- رأس الجانت: منع تراكب نصوص الأعمدة عند العروض الضيقة (مقيس: «البند» و«المدة» كانوا فوق بعض على 980) ---- */
+.boq-gantt .boq-ghead .boq-glabel > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1200px) { .boq-gantt .boq-ghead .boq-glabel { font-size: 9.5px; letter-spacing: 0; } }

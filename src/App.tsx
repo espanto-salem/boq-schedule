@@ -3082,10 +3082,8 @@ export function App() {
                     : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.'
                     : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
                 {!premiumOn ? <>
-                    <small className="boq-trial-price">{`${PRICE_MONTHLY_TXT} أو ${PRICE_YEARLY_TXT} — شهري 30 يوم، سنوي 365 يوم`}</small>
                     <div className="boq-trial-cta">
-                        <a className="boq-btn" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
-                        <a className="boq-btn" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+                        <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
                     </div>
                 </> : null}
             </div>}
@@ -3256,8 +3254,7 @@ export function App() {
             {!isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
                 <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
                 <div className="boq-trial-cta">
-                    <a className="boq-btn is-primary" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
-                    <a className="boq-btn" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+                    <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
                 </div>
             </div> : null}
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
