@@ -333,7 +333,8 @@ body { margin: 0; padding: 0; }
                 <span className="boq-vz-dbadge">جدول</span>
                 <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
-                <p className="boq-vz-dnote">{critItems.length} بند على المسار الحرج</p>
+                <p className="boq-vz-dnote">{critItems.length} بند على أطول مسار حرج</p>
+                {(() => { const zero = schedule.items.filter((it) => it.critical).length; const extra = zero - critItems.length; return extra > 0 ? <p className="boq-vz-dnote">وفيه {extra} حرجة على مسارات موازية</p> : null; })()}
                 <div className="boq-vz-dbtns">
                     {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
                     {onGoPage ? <button type="button" className="boq-vz-ghost" onClick={() => onGoPage('schedule')}>الخطة</button> : null}
