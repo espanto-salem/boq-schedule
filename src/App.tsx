@@ -3280,7 +3280,7 @@ export function App() {
             <nav className="boq-menu" aria-label="الأقسام">
                 {nav.map((entry, i) => (<React.Fragment key={entry.id}>
                     {(i === 0 || nav[i - 1].grp !== entry.grp) ? <span className="boq-menu-cap">{entry.grp}</span> : null}
-                    <button type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
+                    <button type="button" title={entry.label} aria-label={entry.label} className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
                 </React.Fragment>))}
             </nav>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
