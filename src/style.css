@@ -3470,3 +3470,34 @@ html body .boq-dash .boq-row-a { align-items: stretch !important; }
 html body .boq-dash .boq-row-b { align-items: stretch !important; }
 html body .boq-counts-grid { align-content: start; }
 html body .boq-counts-grid b { font-size: 28px; }
+/* حركة الدخول: كارت بيطلع، عمود بيطول، رقم بيعدّ — كله بيتقفل مع prefers-reduced-motion */
+@keyframes vzRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes vzGrowH { from { height: 0; } }
+@keyframes vzGrowW { from { width: 0; } }
+html body .boq-vz-card { animation: vzRise .35s cubic-bezier(.2,.7,.2,1) both; }
+html body .boq-vz-card:nth-child(1) { animation-delay: 0ms; }
+html body .boq-vz-card:nth-child(2) { animation-delay: 60ms; }
+html body .boq-vz-card:nth-child(3) { animation-delay: 120ms; }
+html body .boq-vz-bar { animation: vzGrowH .55s cubic-bezier(.2,.7,.2,1) both; }
+html body .boq-vz-col:nth-child(1) .boq-vz-bar { animation-delay: 120ms; }
+html body .boq-vz-col:nth-child(2) .boq-vz-bar { animation-delay: 250ms; }
+html body .boq-vz-col:nth-child(3) .boq-vz-bar { animation-delay: 380ms; }
+html body .boq-vz-col:nth-child(4) .boq-vz-bar { animation-delay: 510ms; }
+html body .boq-vz-col:nth-child(5) .boq-vz-bar { animation-delay: 640ms; }
+@media (max-width: 700px) {
+  html body .boq-vz-bar { animation-name: vzGrowW; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .boq-vz-card, html body .boq-vz-bar { animation: none !important; }
+}
+/* صف البند: شريط زمني مصغّر بيملا العرض بدل الفراغ الميت */
+html body .boq-dash-attn-row { justify-content: flex-start; gap: 12px; }
+html body .boq-dash-attn-name { flex: 0 1 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .boq-task-meta { flex: 0 0 auto; }
+html body .boq-dash-attn-tags { flex: 0 0 auto; }
+html body .boq-attn-tl { position: relative; flex: 1 1 auto; min-width: 80px; height: 10px; border-radius: 5px; background: #edf2ee; overflow: hidden; margin-inline-start: 4px; }
+html body .boq-attn-tl > i { position: absolute; top: 0; bottom: 0; border-radius: 5px; display: block; }
+@media (max-width: 700px) { html body .boq-attn-tl { display: none; } }
+html body .boq-dash-attn-row { flex-wrap: nowrap !important; }
+html body .boq-dash-attn-row .boq-task-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+@media (min-width: 701px) { html body .boq-dash-attn-row { flex-direction: row !important; align-items: center !important; } }

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
@@ -18,6 +18,26 @@ type Props = {
 };
 
 const NO_SEC = 'من غير قسم';
+// عدّاد بسيط: 1 ثانية، ease-out — وبيبقى ثابت على الرقم لو المستخدم طالب حركة أقل
+const REDUCED = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function useCount(target: number, ms = 1000): number {
+    const [value, setValue] = useState(REDUCED ? target : 0);
+    useEffect(() => {
+        if (REDUCED || !Number.isFinite(target)) { setValue(target); return; }
+        let raf = 0;
+        const start = performance.now();
+        const tick = (now: number) => {
+            const p = Math.min(1, (now - start) / ms);
+            const eased = 1 - Math.pow(1 - p, 3);
+            setValue(target * eased);
+            if (p < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(raf);
+    }, [target, ms]);
+    return value;
+}
+
 
 const short = (value: number): string => {
     if (!Number.isFinite(value)) return '0';
@@ -135,6 +155,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     // ── شريط النظرة العامة (شكل Vela): مخروط الأقسام + التكلفة + كارت غامق ──
     // كل رقم من محرك الجدول/التكلفة نفسه: مفيش رقم مزوّر ولا نسبة مخترعة
     const totalCost = an.totalCost || 0;
+    const totalShown = useCount(hasPrices ? totalCost : 0);
+
     const funnelCols = useMemo(() => {
         const rows = costBySection.slice(0, 5);
         const max = Math.max(1, ...rows.map((r) => r[1]));
@@ -149,6 +171,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
     const critCost = useMemo(() => critItems.reduce((sum, item) => sum + costOf(item), 0), [critItems]);
     const critDays = useMemo(() => critItems.reduce((sum, item) => sum + Math.max(1, item.dur), 0), [critItems]);
+    const critShown = useCount(hasPrices ? critCost : 0);
     const legendRows = useMemo(() => costBySection.slice(0, 3).map(([name, cost], i) => ({
         name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
     })), [costBySection, totalCost]);
@@ -284,7 +307,7 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-total">
                 <div className="boq-vz-head"><b>إجمالي التكلفة</b><span className="boq-vz-hint">{project.items.length} بند</span></div>
-                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalCost) : 'غير مسجل'}</b>
+                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalShown) : 'غير مسجل'}</b>
                 {hasPrices ? <span className="boq-vz-unit">ج.م · تقديرية من المقايسة</span> : null}
                 <span className={`boq-vz-chip${hasPrices ? '' : ' is-muted'}`}>{hasPrices ? `${legendRows.length} أقسام · ${critItems.length} على المسار الحرج` : 'البنود من غير أسعار'}</span>
                 {hasPrices && legendRows.length ? <>
@@ -299,7 +322,7 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-dark">
                 <span className="boq-vz-dbadge">جدول</span>
-                <b className="boq-vz-dbig">{hasPrices ? money(critCost) : `${critItems.length} بند`}</b>
+                <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
                 <p className="boq-vz-dnote">{hasPrices ? 'تكلفة البنود على المسار الحرج' : 'بنود على المسار الحرج'} · {critDays} يوم عمل</p>
                 <div className="boq-vz-dbtns">
@@ -332,10 +355,10 @@ body { margin: 0; padding: 0; }
 
         <div className="boq-dash-row boq-row-a">
             {inc.curve ? (cyc || noItems ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
+                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل خط مرجعي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
                 <p className="boq-dash-empty">{noItems ? 'مفيش منحنى لسه: ضيف بنود ومددها، وبعدها المنحنى هيترسم لوحده.' : <>مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</>}</p>
             </div> : <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل الفعلي</b><span>% من الشغل التراكمي</span></div>
+                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل خط مرجعي</b><span>% من الشغل التراكمي</span></div>
                 <svg className="boq-dash-svg" viewBox="0 0 320 150" role="img" aria-label="منحنى S">
                     <line x1="34" y1="10" x2="34" y2="128" className="boq-dash-axis" />
                     <line x1="34" y1="128" x2="312" y2="128" className="boq-dash-axis" />
@@ -445,6 +468,7 @@ body { margin: 0; padding: 0; }
                             {row.actual == null ? <span className="boq-dash-muted">الفعلي غير مسجل</span> : <span>{row.actual}%</span>}
                             {row.planned != null ? <span className="boq-dash-muted">مخطط {Math.round(row.planned)}%</span> : null}
                         </span>
+                        <span className="boq-attn-tl" aria-hidden="true"><i style={{ insetInlineStart: `${(row.item.es / Math.max(1, schedule.total)) * 100}%`, width: `${Math.max(1.5, (row.item.dur / Math.max(1, schedule.total)) * 100)}%`, background: palette[Math.max(0, sections.indexOf(sectionOf(row.item))) % palette.length] }} /></span>
                     </button>)}
                 </div>}
         </div> : null}
