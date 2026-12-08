@@ -3335,3 +3335,13 @@ html[data-boq-theme="light"], html:not([data-boq-theme]) { --ds-page: #e9f4ee; -
 .boq-gantt .boq-glabel.is-head .boq-gnum { padding-inline: 8px; }
 html body .boq-gantt .boq-glabel.is-head > .boq-gname,
 html body .boq-gantt .boq-glabel.is-head > .boq-gnum { padding-inline: 8px !important; }
+/* مقابض تغيير عرض الأعمدة (.boq-colgrip) بترسم خط 2px عند حدود العمود، والنص كان لازق فيه
+   (البند 6px، الفائض 4px). بنبعد النص عن الحد بمقدار ثابت في كل عناوين الجدول. */
+html body .boq-gantt .boq-glabel.is-head > .boq-gname,
+html body .boq-gantt .boq-glabel.is-head > .boq-gnum,
+html body .boq-gantt .boq-glabel.is-head > .boq-gdur-h,
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol { padding-inline-start: 14px !important; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf { font-size: 10.5px !important; }
+html body .boq-gantt .boq-glabel.is-head > .boq-gcol.is-tf { padding-inline-start: 14px !important; padding-inline-end: 0 !important; font-size: 10px !important; }
+/* عمود «الفائض» كان 44px فالنص كان لازق في خط المقبض — بنوسّعه لـ 60px في الهيدر والصفوف مع بعض */
+html body .boq-gantt { --boq-tf: 60px !important; }
