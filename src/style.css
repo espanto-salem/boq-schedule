@@ -2168,6 +2168,9 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-row { direction: ltr; display: flex; align-items: center; cursor: pointer; }
 .gm-row.is-sel { background: rgba(37, 99, 235, .08); }
 .gm-name { position: sticky; left: 0; z-index: 3; width: 136px; min-width: 136px; height: 100%; display: flex; align-items: center; padding: 0 6px; font-size: 13px; background: var(--card, #fff); border-inline-end: 1px solid var(--line, #e2e8f0); overflow: hidden; }
+/* لينك تعديل الاسم جوه السايدبار الغامق: لون فاتح وإلا مش بيتقري */
+html body .boq-side-proj .boq-linkbtn { color: #c9d5ea; text-decoration: underline; text-underline-offset: 3px; }
+html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-head-name, .gm-name { box-sizing: border-box; width: 152px; min-width: 152px; }
 /* على الموبايل عمود الاسم بياكل نص الشاشة ويسيب الشريط 144px: بينزل 104 ويسيب 192px للتواريخ */
 @media (max-width: 430px) { .gm-head-name, .gm-name { width: 104px; min-width: 104px; } }
