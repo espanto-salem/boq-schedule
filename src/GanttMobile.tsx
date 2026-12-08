@@ -33,7 +33,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     const [scrollLeft, setScrollLeft] = useState(0);
     const [boxH, setBoxH] = useState(420);
     const [boxW, setBoxW] = useState(360);
-    const [nameW, setNameW] = useState(152);
+    const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 104 : 152));
     const [selId, setSelId] = useState<string | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
