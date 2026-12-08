@@ -2773,7 +2773,7 @@ export function App() {
     const [aiDoneNote, setAiDoneNote] = useState('');
     const aiDoneTimer = useRef(0);
     const [priceProg, setPriceProg] = useState<{ done: number; total: number } | null>(null);
-    const [rulesOpen, setRulesOpen] = useState(false);
+    const [rulesOpen, setRulesOpen] = useState(true);
     const [reviewOpen, setReviewOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
     useEffect(() => {
@@ -3276,7 +3276,7 @@ export function App() {
             </div>
         </header>
 
-        <div className="boq-kpis">
+        <div className={`boq-kpis is-page-${page}`}>
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : durText(project, schedule).replace(/^\d+ /, '')} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
@@ -3472,7 +3472,7 @@ export function App() {
         </Callout>}
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
         <Group label="الجدول الزمني" heading>
-            {winW >= 700 && <div className="boq-tools">
+            <div className="boq-tools">
                 <div className="boq-pills">
                     <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
                     <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
@@ -3482,7 +3482,7 @@ export function App() {
                     <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوعي</button>
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}
-            </div>}
+            </div>
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ تعديل العلاقات مفعّل (اضغط للإيقاف)' : 'تعديل العلاقات'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
@@ -3506,7 +3506,7 @@ export function App() {
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} startClipped={startClipped} />
             </Callout>}
-            {winW < 768
+            {winW < 768 && view !== 'net'
                 ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
@@ -3681,7 +3681,7 @@ export function App() {
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links rel-table">
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>
-                        <td data-l="السابق"><span className="boq-lkname" title={nm(r.from)}>{nm(r.from)}</span></td><td data-l="اللاحق"><span className="boq-lkname" title={nm(r.to)}>{nm(r.to)}</span></td>
+                        <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
                         <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'تلقائي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>

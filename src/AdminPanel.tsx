@@ -71,7 +71,7 @@ export function AdminPanel({ user }: { user: User }) {
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     const wipeUser = async (uid: string, email: string) => {
-        if (!window.confirm(`مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع. حساب الدخول نفسه بيتمسح من Firebase Console ← Authentication.`)) return;
+        if (!window.confirm(`مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع.`)) return;
         if (!window.confirm('تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟')) return;
         setBusy(uid); setActMsg('');
         try {
@@ -79,7 +79,7 @@ export function AdminPanel({ user }: { user: User }) {
             setRows((r) => { if (!r) return r; const n = { ...r }; delete n[uid]; return n; });
             setBlockedSet((b) => { const n = { ...b }; delete n[uid]; return n; });
             setPremSet((p) => { const n = { ...p }; delete n[uid]; return n; });
-            setActMsg(`اتمسحت بيانات ${email} من قاعدة البيانات. لو عايز تمسح حساب دخوله كمان: Firebase Console ← Authentication ← Users ← ⋮ ← Delete.`);
+            setActMsg(`اتمسحت بيانات ${email} من قاعدة البيانات.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     if (user.uid !== ADMIN_UID) return null;
@@ -155,7 +155,6 @@ export function AdminPanel({ user }: { user: User }) {
                     <em>لو حطيت تاريخ، التفعيل الجاي بينتهي فيه بالظبط (مفيد لترحيل مشترك قديم، أو لاختبار إن الحساب بيرجع لحالة ما بعد التجربة بعد الانتهاء). «مدّد» بيتجاهله.</em>
                 </div>
                 <Caption>«فعّل بريميوم» بيسجّل الاشتراك بمدة (30 يوم للشهري، 365 للسنوي) بعد تأكيد الدفع على واتساب. «ألغِ» بيرجّع الحساب فورًا لحالة ما بعد التجربة.</Caption>
-                <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمات السر مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>
         </section>

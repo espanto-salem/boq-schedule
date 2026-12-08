@@ -3253,3 +3253,22 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
 .lp-price-cta .lp-start.is-alt { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
 .boq-trialbar .boq-trial-cta { margin-top: 0; }
 .boq-trialbar .boq-btn { font-size: 12.5px; padding: 6px 10px; }
+
+/* --- موبايل (مراجعة 08/12): هيدر سطر واحد + بار سفلي بس + AON في أدوات الجدول --- */
+@media (max-width: 860px) {
+  .boq-steps { display: none !important; }
+  .boq-stepmini { display: block; text-align: center; font-size: 13px; color: var(--ds-ink-2); padding: 2px 0; }
+  .boq-kpis { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 8px; margin: 2px 0 4px; padding-bottom: 2px; scrollbar-width: none; }
+  .boq-kpis::-webkit-scrollbar { display: none; }
+  .boq-kpis .boq-kpi { flex: 0 0 auto; min-width: 116px; }
+  .boq-kpis .boq-kpi-value { font-size: 17px; }
+  .boq-kpis .boq-kpi-note { font-size: 12px; max-width: 148px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .boq-kpis.is-page-items, .boq-kpis.is-page-analysis { display: none !important; }
+  .boq-kpihint { display: none; }
+  .boq-tools { flex-wrap: wrap; }
+  .boq-tools .boq-pills { flex-wrap: wrap; }
+}
+/* جدول العلاقات: اسم البند سطرين + «عرض الكل» (مراجعة 08/12) */
+html body .boq-lktable .boq-lkname { line-height: 1.45; }
+html body .boq-lktable .boq-lkmore { margin-top: 2px; font-size: 12px; padding: 2px 8px; min-height: 0; }
+html body .boq-lktable .boq-lkname.is-open { -webkit-line-clamp: unset !important; display: block !important; }
