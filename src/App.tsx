@@ -2780,6 +2780,19 @@ export function App() {
         });
         return { conf, est, none, mixed: est > 0 || none > 0 };
     }, [project.items]);
+    // الأيام اللي التقويم بيخصمها فعلاً من المدة: إجازات رسمية واقعى في يوم شغل جوه فترة المشروع
+    const holDeduct = useMemo(() => {
+        const ws = new Set((project.weekend || []).map((d) => Number(d)));
+        const endISO = fmtISO(end);
+        const nameOf = new Map<string, { name: string; approx: boolean }>();
+        EG_HOLIDAYS.forEach((h) => h.dates.forEach((d) => nameOf.set(d, { name: h.name, approx: h.approx })));
+        const rows = effectiveHolidays(project)
+            .filter((d) => d >= project.start && d <= endISO)
+            .filter((d) => !ws.has(new Date(`${d}T00:00:00Z`).getUTCDay()))
+            .sort()
+            .map((d) => { const n = nameOf.get(d); return { d, label: n ? n.name : 'إجازة مضافة', approx: !!(n && n.approx) }; });
+        return { hit: rows };
+    }, [project, end]);
     const exportCtx = { name: current.name, project, schedule, an, zoom };
     // تاريخ الأسعار: مستحيل يبقى «مش متسجّل» — آخر تاريخ سعر، وإلا آخر تعديل، وإلا بداية المشروع
     const ratesDateLabel = useMemo(() => {
@@ -3323,6 +3336,10 @@ export function App() {
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} بند من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
 
+        {project.items.length > 0 && holDeduct.hit.length > 0 ? <details className="boq-note boq-holn">
+            <summary>المدة مطروح منها {arBand(holDeduct.hit.length)} يوم إجازة رسمية — شوف الأيام</summary>
+            <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
+        </details> : null}
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
         {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">إجمالي التكلفة تقديري: <b>{money(priceSplit.conf)} ج.م</b> مؤكد + <b>{money(priceSplit.est)} ج.م</b> تقديري{priceSplit.none ? ` · ${arBand(priceSplit.none)} من غير سعر (مش داخل الإجمالي)` : ''}. ممنوع تعتمد رقم واحد كأنه نهائي.</p> : null}
 
@@ -3879,7 +3896,7 @@ export function App() {
             })()}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
-                    ['ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0],
+                    [project.items.length === 0 ? 'ارفع المقاييسة أو ابدأ بالبنود' : (project.items.some((it) => !(it.rate > 0)) || project.items.some((it) => !((it.stage || '') + '').trim())) ? `كمّل البنود: ${[project.items.filter((it) => !(it.rate > 0)).length ? `${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : '', project.items.filter((it) => !((it.stage || '') + '').trim()).length ? `${project.items.filter((it) => !((it.stage || '') + '').trim()).length} من غير قسم` : ''].filter(Boolean).join(' و ')}` : 'ارفع المقاييسة أو ابدأ بالبنود', project.items.length > 0 && project.items.every((it) => it.rate > 0) && project.items.every((it) => ((it.stage || '') + '').trim())],
                     ['راجع العلاقات بين البنود', project.items.some((it) => (it.preds || []).some((x) => x.status !== 'proposed')) && !(linkAudit && linkAudit.length > 0)],
                     ['شوف الجدول والمسار الحرج', stepIdx > 3 || page === 'progress' || page === 'schedule'],
                     ['سجّل الإنجاز الفعلي في المتابعة', project.items.some((it) => it.progress != null)],
