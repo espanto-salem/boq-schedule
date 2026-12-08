@@ -3361,3 +3361,7 @@ html body .boq-gantt { --boq-tf: 60px !important; }
 @media print { .boq-dash-kpi::after { content: none; } .boq-dash-kpi { box-shadow: none !important; } }
 /* سطر الحالة كان بيتوسّط لأن الأب flex بيوسّط عناصره — بنمده بعرض المحتوى */
 .boq-dash-status { align-self: stretch; justify-content: flex-start; text-align: start; }
+/* خط صغير (sparkline) جوّه كارت المؤشر — من سلسلة حقيقية من الجدول */
+.boq-kpi-spark { display: block; width: 100%; height: 20px; margin: 3px 0 2px; }
+.boq-kpi-spark polyline { fill: none; stroke: var(--ds-teal); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+@media (max-width: 768px) { .boq-kpi-spark { height: 16px; margin: 2px 0 1px; } }

@@ -179,10 +179,20 @@ body { margin: 0; padding: 0; }
         }, 400);
     };
 
-    const kpi = (label: string, value: string, note: string, tone?: 'plain' | 'critical' | 'muted', tip?: string) => (
+    // خط صغير جوّه كارت المؤشر: بيرسم سلسلة حقيقية من الجدول المحسوب، ومش بيرسم حاجة لو مفيش سلسلة
+    const spark = (vals: number[]) => {
+        const v = (vals || []).filter((n) => Number.isFinite(n));
+        if (v.length < 2) return null;
+        const max = Math.max(...v), min = Math.min(...v, 0);
+        const span = max - min || 1;
+        const pts = v.map((n, i) => `${((i / (v.length - 1)) * 96 + 2).toFixed(1)},${(22 - ((n - min) / span) * 20).toFixed(1)}`).join(' ');
+        return <svg className="boq-kpi-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points={pts} /></svg>;
+    };
+    const kpi = (label: string, value: string, note: string, tone?: 'plain' | 'critical' | 'muted', tip?: string, sparkVals?: number[]) => (
         <div title={tip} className={`boq-dash-kpi${tone === 'critical' ? ' is-critical' : ''}${tone === 'muted' ? ' is-muted' : ''}`} key={label}>
             <span className="boq-dash-kpi-label">{label}</span>
             <b className="boq-dash-kpi-value">{value}</b>
+            {spark(sparkVals || [])}
             <span className="boq-dash-kpi-note">{note}</span>
         </div>
     );
@@ -245,8 +255,8 @@ body { margin: 0; padding: 0; }
         {inc.kpi ? <div className="boq-dash-kpis">
             {kpi('مدة المشروع', schedule.cycle ? '—' : `${schedule.total}`, schedule.cycle ? 'فيه حلقة دائرية' : durText(project, schedule).replace(/^\d+ /, ''))}
             {kpi('تاريخ الانتهاء', end ? fmtDate(end) : '—', end ? 'ميلادي' : 'مش محسوب')}
-            {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted')}
-            {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'مفيش تقدم مسجل') : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain')}
+            {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted', undefined, hasPrices ? an.months.map((m) => m.cum) : [])}
+            {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'مفيش تقدم مسجل') : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain', undefined, an.statusIdx > 0 ? an.cum.slice(0, an.statusIdx + 1) : [])}
             {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'سجّل نسب الإنجاز من تاب المتابعة') : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain', TERM_TIP.SPI)}
             {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'بيحتاج تقدم مسجل') : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
         </div> : null}
