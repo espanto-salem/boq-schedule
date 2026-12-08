@@ -146,8 +146,10 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
             return { item, planned, actual, gap };
         })
         .filter((row) => row.item.critical || row.gap > 5)
-        .sort((a, b) => b.gap - a.gap || (b.item.critical ? 1 : 0) - (a.item.critical ? 1 : 0))
-        .slice(0, 5), [filtered, hasProgress, an.statusIdx]);
+        .sort((a, b) => b.gap - a.gap || (b.item.critical ? 1 : 0) - (a.item.critical ? 1 : 0)), [filtered, hasProgress, an.statusIdx]);
+    // بنعرض أول ٥ وبنسيب عدد الباقي ظاهر — قائمة بتقص في صمت ممنوعة
+    const attentionShown = useMemo(() => attention.slice(0, 5), [attention]);
+    const attentionRest = attention.length - attentionShown.length;
 
     const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
     // لون واحد لكل قسم في كل كروت الصفحة: نفس ترتيب المخروط (تكلفة من الأكبر)
@@ -186,9 +188,22 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
     const critCost = useMemo(() => critItems.reduce((sum, item) => sum + costOf(item), 0), [critItems]);
     const critShown = useCount(hasPrices ? critCost : 0);
-    const legendRows = useMemo(() => costBySection.slice(0, 3).map(([name, cost], i) => ({
-        name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
-    })), [costBySection, totalCost]);
+    const legendRows = useMemo(() => {
+        const head = costBySection.slice(0, 3).map(([name, cost], i) => ({
+            name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
+        }));
+        // الليجند كان بيقف عند ٣ أقسام والشريحة بتقول ٦: بنلم الباقي في سطر واحد
+        const rest = costBySection.slice(3);
+        if (rest.length) {
+            head.push({
+                name: rest.length === 1 ? 'وقسم تاني' : `و${rest.length} أقسام تانية`,
+                cost: rest.reduce((acc, r) => acc + r[1], 0),
+                color: '#94a3b8',
+                pct: totalCost > 0 ? Math.round((rest.reduce((acc, r) => acc + r[1], 0) / totalCost) * 100) : 0,
+            });
+        }
+        return head;
+    }, [costBySection, totalCost]);
 
 
     // مستند طباعة مستقل: HTML كامل جوه iframe — مفيش أي اعتماد على تنسيقات الشاشة
@@ -472,7 +487,7 @@ body { margin: 0; padding: 0; }
             {cyc ? <p className="boq-dash-empty">مفيش بنود حرجة محسوبة: في الجدول حلقة مقفولة في العلاقات، فتصنيف «حرج» هنا رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والتصنيف هيرجع لوحده.</p>
                 : attention.length === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة أو متأخرة في الفلتر الحالي.</p>
                 : <div className="boq-dash-attn">
-                    {attention.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>
+                    {attentionShown.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>
                         <span className="boq-dash-attn-name">{row.item.code ? `${row.item.code} · ` : ''}{row.item.name}</span>
                         <span className="boq-task-meta">
                             <span className="boq-task-chip">{sectionOf(row.item) || 'بدون قسم'}</span>
@@ -487,6 +502,7 @@ body { margin: 0; padding: 0; }
                         </span>
                         <span className="boq-attn-tl" aria-hidden="true"><i style={{ insetInlineStart: `${(row.item.es / Math.max(1, schedule.total)) * 100}%`, width: `${Math.max(1.5, (row.item.dur / Math.max(1, schedule.total)) * 100)}%`, background: palette[Math.max(0, sections.indexOf(sectionOf(row.item))) % palette.length] }} /></span>
                     </button>)}
+                    {attentionRest > 0 ? <p className="boq-dash-muted">وفيه {attentionRest} بند تاني محتاج انتباه — شوف صفحة المتابعة.</p> : null}
                 </div>}
         </div> : null}
         {preview ? <div className="boq-printpreview" role="dialog" aria-label="معاينة الطباعة">
