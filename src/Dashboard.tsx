@@ -276,7 +276,8 @@ body { margin: 0; padding: 0; }
                     {funnelCols.map((col) => <div role="listitem" key={col.name} className={`boq-vz-col${col.active ? ' is-on' : ''}`} title={`${col.name} — ${hasPrices ? `${money(col.cost)} ج.م` : 'من غير سعر'} (${col.pct}%)`}>
                         <span className="boq-vz-cname">{col.name}</span>
                         <b className="boq-vz-cval">{hasPrices ? money(col.cost) : '—'}</b>
-                        <div className="boq-vz-track"><div className="boq-vz-bar" style={{ height: `${Math.max(18, col.h)}%` }}><span className="boq-vz-pct">{col.pct}%</span></div></div>
+                        <span className="boq-vz-pctm">{col.pct}%</span>
+                        <div className="boq-vz-track"><div className="boq-vz-bar" style={{ ['--vzh' as string]: `${Math.max(18, col.h)}%` } as React.CSSProperties}><span className="boq-vz-pct">{col.pct}%</span></div></div>
                     </div>)}
                 </div>}
             </div>
