@@ -2943,6 +2943,8 @@ html body .boq-switch:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad)
 /* جدول البنود: عمود الاسم سطر واحد 13px + صفوف 44px + أعمدة ثابتة العرض */
 html body .boq-icell.is-name b { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 20px; }
 html body .boq-irow.is-open .boq-icell.is-name b { -webkit-line-clamp: 1; }
+/* على الموبايل اسم البند بيتقص عند سطرين وبيتقطع في نص الكلمة: بنسيبه يلف كامل */
+@media (max-width: 430px) { html body .boq-icell.is-name b { -webkit-line-clamp: unset; display: block; overflow: visible; } }
 html body .boq-irow .boq-icell.is-name { flex-wrap: nowrap; overflow: hidden; }
 html body .boq-irow .boq-icell.is-name > * { flex: 0 0 auto; }
 html body .boq-irow .boq-icell.is-name > b { flex: 0 1 auto; min-width: 0; }
