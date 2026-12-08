@@ -3322,3 +3322,8 @@ html[data-boq-theme="light"], html:not([data-boq-theme]) { --ds-page: #e9f4ee; -
 .boq-nav button.is-on i, .boq-tabbar button.is-on i { color: #fff !important; }
 /* السهم والظل مش جزء من الورقة المطبوعة */
 @media print { .boq-kpi::after { content: none; } .boq-sec, .boq-kpi, .boq-gantt { box-shadow: none !important; } }
+/* شرايح المدة وخلايا التواريخ في الجدول الزمني كانت ملزوقة في قمة الخانة (align-self: stretch من قاعدة الليبل)
+   فكانت بتطلع 11px فوق نص البند. بنوسطها مع صفها. */
+.boq-gantt .boq-gbody .boq-gdur,
+.boq-gantt .boq-gbody .boq-gcol,
+.boq-gantt .boq-gbody .boq-gnum { align-self: center !important; margin-block: auto !important; }
