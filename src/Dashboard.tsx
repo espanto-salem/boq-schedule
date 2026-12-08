@@ -132,6 +132,27 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const critTotal = path.days > 0 ? path.days : critRaw;
     const critScale = critRaw > 0 ? critTotal / critRaw : 1; // نسب الأقسام بتتوزع على طول المسار الفعلي فمجموعها 100%
     const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
+    // ── شريط النظرة العامة (شكل Vela): مخروط الأقسام + التكلفة + كارت غامق ──
+    // كل رقم من محرك الجدول/التكلفة نفسه: مفيش رقم مزوّر ولا نسبة مخترعة
+    const totalCost = an.totalCost || 0;
+    const funnelCols = useMemo(() => {
+        const rows = costBySection.slice(0, 5);
+        const max = Math.max(1, ...rows.map((r) => r[1]));
+        const critTop = critBySection.length ? critBySection[0][0] : '';
+        return rows.map(([name, cost]) => ({
+            name, cost,
+            pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
+            h: Math.round((cost / max) * 100),
+            active: name === critTop,
+        }));
+    }, [costBySection, totalCost, critBySection]);
+    const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
+    const critCost = useMemo(() => critItems.reduce((sum, item) => sum + costOf(item), 0), [critItems]);
+    const critDays = useMemo(() => critItems.reduce((sum, item) => sum + Math.max(1, item.dur), 0), [critItems]);
+    const legendRows = useMemo(() => costBySection.slice(0, 3).map(([name, cost], i) => ({
+        name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
+    })), [costBySection, totalCost]);
+
 
     // مستند طباعة مستقل: HTML كامل جوه iframe — مفيش أي اعتماد على تنسيقات الشاشة
     // الطباعة بنفس شكل الشاشة: بناخد نسخة من كارت الداشبورد الحقيقي ونحطها في إطار الطباعة
@@ -190,15 +211,6 @@ body { margin: 0; padding: 0; }
         const pts = v.map((n, i) => `${((i / (v.length - 1)) * 96 + 2).toFixed(1)},${(22 - ((n - min) / span) * 20).toFixed(1)}`).join(' ');
         return <svg className="boq-kpi-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points={pts} /></svg>;
     };
-    const kpi = (label: string, value: string, note: string, tone?: 'plain' | 'critical' | 'muted', tip?: string, sparkVals?: number[]) => (
-        <div title={tip} className={`boq-dash-kpi${tone === 'critical' ? ' is-critical' : ''}${tone === 'muted' ? ' is-muted' : ''}`} key={label}>
-            <span className="boq-dash-kpi-label">{label}</span>
-            <b className="boq-dash-kpi-value">{value}</b>
-            {spark(sparkVals || [])}
-            <span className="boq-dash-kpi-note">{note}</span>
-        </div>
-    );
-
     return <section className="boq-sec boq-dash" id="boq-s-dash">
         <div className="boq-dash-head">
             <div>
@@ -254,13 +266,46 @@ body { margin: 0; padding: 0; }
             <span>{sec === 'all' ? 'كل الأقسام' : sec} · {new Date().toLocaleDateString('ar-EG')}</span>
         </div>
 
-        {inc.kpi ? <div className="boq-dash-kpis">
-            {kpi('مدة المشروع', schedule.cycle ? '—' : `${schedule.total}`, schedule.cycle ? 'فيه حلقة دائرية' : durText(project, schedule).replace(/^\d+ /, ''))}
-            {kpi('تاريخ الانتهاء', end ? fmtDate(end) : '—', end ? 'ميلادي' : 'مش محسوب')}
-            {kpi('التكلفة الإجمالية', hasPrices ? money(an.totalCost) : 'غير مسجل', hasPrices ? 'ج.م · تقديرية' : 'البنود من غير أسعار', hasPrices ? 'plain' : 'muted', undefined, hasPrices ? an.months.map((m) => m.cum) : [])}
-            {kpi('الإنجاز المخطط', plannedNow == null ? 'غير مسجل' : `${plannedNow}%`, plannedNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'مفيش تقدم مسجل') : `لحد ${an.statusDate}`, plannedNow == null ? 'muted' : 'plain', undefined, an.statusIdx > 0 ? an.cum.slice(0, an.statusIdx + 1) : [])}
-            {kpi('الإنجاز الفعلي', actualNow == null ? 'غير مسجل' : `${actualNow}%`, actualNow == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'سجّل نسب الإنجاز من تاب المتابعة') : `SPI ${an.spi.toFixed(2)}`, actualNow == null ? 'muted' : 'plain', TERM_TIP.SPI)}
-            {kpi('تأخير متوقع', lateDays == null ? 'غير متاح' : `${lateDays} يوم`, lateDays == null ? (cyc ? 'الجدول فيه حلقة مقفولة' : 'بيحتاج تقدم مسجل') : lateDays > 0 ? 'متأخر عن الخطة' : 'مطابق للخطة', lateDays == null ? 'muted' : lateDays > 0 ? 'critical' : 'plain')}
+        {inc.kpi ? <div className="boq-vz">
+            <div className="boq-vz-card boq-vz-funnel">
+                <div className="boq-vz-head">
+                    <b>توزيع التكلفة على الأقسام</b>
+                    <span className="boq-vz-hint">{hasPrices ? 'من أسعار المقايسة' : 'البنود من غير أسعار'}</span>
+                </div>
+                {noItems || !funnelCols.length ? <p className="boq-dash-empty">{noItems ? 'مفيش بنود لسه — ضيف بنود المقايسة عشان التوزيع يتحسب.' : 'مفيش أقسام في المقايسة.'}</p> : <div className="boq-vz-cols" role="list">
+                    {funnelCols.map((col) => <div role="listitem" key={col.name} className={`boq-vz-col${col.active ? ' is-on' : ''}`} title={`${col.name} — ${hasPrices ? `${money(col.cost)} ج.م` : 'من غير سعر'} (${col.pct}%)`}>
+                        <span className="boq-vz-cname">{col.name}</span>
+                        <b className="boq-vz-cval">{hasPrices ? money(col.cost) : '—'}</b>
+                        <div className="boq-vz-track"><div className="boq-vz-bar" style={{ height: `${Math.max(6, col.h)}%` }}><span className="boq-vz-pct">{col.pct}%</span></div></div>
+                    </div>)}
+                </div>}
+            </div>
+
+            <div className="boq-vz-card boq-vz-total">
+                <div className="boq-vz-head"><b>إجمالي التكلفة</b><span className="boq-vz-hint">{project.items.length} بند</span></div>
+                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalCost) : 'غير مسجل'}</b>
+                {hasPrices ? <span className="boq-vz-unit">ج.م · تقديرية من المقايسة</span> : null}
+                <span className={`boq-vz-chip${hasPrices ? '' : ' is-muted'}`}>{hasPrices ? `${legendRows.length} أقسام · ${critItems.length} على المسار الحرج` : 'البنود من غير أسعار'}</span>
+                {hasPrices && legendRows.length ? <>
+                    <div className="boq-vz-stack" aria-hidden="true">
+                        {legendRows.map((row) => <span key={row.name} style={{ width: `${Math.max(4, row.pct)}%`, background: row.color }} />)}
+                    </div>
+                    <ul className="boq-vz-legend">
+                        {legendRows.map((row) => <li key={row.name}><span className="boq-vz-dot" style={{ background: row.color }} />{row.name}<b>{row.pct}%</b><span className="boq-vz-amt">{money(row.cost)}</span></li>)}
+                    </ul>
+                </> : null}
+            </div>
+
+            <div className="boq-vz-card boq-vz-dark">
+                <span className="boq-vz-dbadge">جدول</span>
+                <b className="boq-vz-dbig">{hasPrices ? money(critCost) : `${critItems.length} بند`}</b>
+                {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
+                <p className="boq-vz-dnote">{hasPrices ? 'تكلفة البنود على المسار الحرج' : 'بنود على المسار الحرج'} · {critDays} يوم عمل</p>
+                <div className="boq-vz-dbtns">
+                    {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
+                    {onGoPage ? <button type="button" className="boq-vz-ghost" onClick={() => onGoPage('schedule')}>الخطة</button> : null}
+                </div>
+            </div>
         </div> : null}
 
         {inc.kpi ? <p className="boq-muted boq-unitnote">المدد كلها بأيام عمل (من غير الإجازة الأسبوعية المحددة في إعدادات المشروع)، وتواريخ البداية والنهاية تقويمية.</p> : null}
