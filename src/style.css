@@ -3468,3 +3468,5 @@ html body .boq-dash .boq-row-b { grid-template-columns: minmax(0, 1fr) minmax(0,
 /* كروت الصف الأول بنفس الارتفاع زي الريفيرنس */
 html body .boq-dash .boq-row-a { align-items: stretch !important; }
 html body .boq-dash .boq-row-b { align-items: stretch !important; }
+html body .boq-counts-grid { align-content: start; }
+html body .boq-counts-grid b { font-size: 28px; }
