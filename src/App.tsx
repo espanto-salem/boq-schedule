@@ -813,7 +813,36 @@ export function App() {
         return (printable.length ? printable : visible)
             .map((el) => {
                 const clone = el.cloneNode(true) as HTMLElement;
-                clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
+                // الحقول كانت بتتشال كلها من نسخة الطباعة، فشاشة «إعدادات المشروع» كانت بتطبع العناوين بس
+                // والصناديق فاضية (مفيش تاريخ بداية ولا تسليم ولا راحة). بنبدّل كل حقل بقيمته الحالية كنص.
+                const srcFields = Array.from(el.querySelectorAll('input, select, textarea')) as HTMLElement[];
+                const clFields = Array.from(clone.querySelectorAll('input, select, textarea')) as HTMLElement[];
+                srcFields.forEach((sf, i) => {
+                    const cf = clFields[i];
+                    if (!cf) return;
+                    let txt = '';
+                    if (sf.tagName.toLowerCase() === 'select') {
+                        const s = sf as HTMLSelectElement;
+                        txt = ((s.selectedOptions && s.selectedOptions[0] && s.selectedOptions[0].textContent) || s.value || '').trim();
+                    } else {
+                        const inp = sf as HTMLInputElement;
+                        txt = inp.type === 'checkbox' || inp.type === 'radio' ? (inp.checked ? '✓' : '') : String(inp.value || '').trim();
+                    }
+                    if (!txt) { cf.remove(); return; }
+                    const sp = document.createElement('span');
+                    sp.className = 'boq-printval';
+                    sp.textContent = txt;
+                    cf.replaceWith(sp);
+                });
+                // الاختيارات (راحة أسبوعية، مظهر، مفاتيح) أزرار — بنعلّم المختار منها ونشيل الباقي
+                clone.querySelectorAll('.boq-pill.is-on, .boq-theme-opt.is-on, [aria-pressed="true"], [aria-checked="true"]').forEach((node) => {
+                    const sp = document.createElement('span');
+                    sp.className = 'boq-printpick';
+                    sp.textContent = '✓ ' + (node.textContent || '').replace(/\s+/g, ' ').trim();
+                    node.replaceWith(sp);
+                });
+                clone.querySelectorAll('.boq-pill, .boq-theme-opt, .boq-printpanel, .boq-filterchips, .boq-muted, .boq-sorttog').forEach((node) => node.remove());
+                clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-dash-tools, .boq-aibar, .boq-itemtools, .boq-divbar, .boq-dash-printrow').forEach((node) => node.remove());
                 clone.querySelectorAll('[aria-expanded]').forEach((node) => node.removeAttribute('aria-expanded'));
                 // الجانت أعرض من صفحة A4: بنحسب تصغير يناسب عرض الورقة عشان ما يتقصّش أفقياً في الطباعة
                 const srcG = el.querySelector('.boq-gantt') as HTMLElement | null;
