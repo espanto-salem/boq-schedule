@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { PLAN_LABEL, premiumDoc, premiumActive, premiumDaysLeft, type PremiumDoc } from './pricing';
 import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
 import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 
@@ -245,22 +246,43 @@ export function watchBlocked(u: User, cb: (on: boolean) => void) {
     return () => safeOff(r);
 }
 
-// بريميوم مدى الحياة: علامة لكل حساب بتتفعل يدوياً من لوحة الإدارة، وبتفتح ميزات «سلاحك السري» من غير حدود
-export async function setPremium(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/premium/${uid}`, on ? true : null); }
-export async function listPremium(u: User): Promise<Record<string, boolean>> { return ((await adminGet(u, 'boq/premium')) || {}) as Record<string, boolean>; }
-// قراءة علامة بريميوم لحساب معين بنفس علاج العداد (timeout + REST) — الـ watcher لوحده ممكن يعلّق على شبكات بتحجب الويب سوكت
-export async function loadPremiumFlag(u: User): Promise<boolean> {
+// بريميوم بخطة ومدة: كل تفعيل بيسجل الخطة وتاريخ البداية وتاريخ الانتهاء.
+// القيمة في boq/premium/<uid> بقت { plan, startedAt, expiresAt } — و`true` القديمة بتتقرا كـ«بلا تاريخ انتهاء» لحد ما المالك يحدد خطة.
+export type PremiumPlan = 'monthly' | 'yearly';
+export const PLAN_DAYS: Record<PremiumPlan, number> = { monthly: 30, yearly: 365 };
+export { PLAN_LABEL, premiumDoc, premiumActive, premiumDaysLeft };
+export type { PremiumDoc };
+
+export async function loadPremiumValue(u: User, uid = u.uid): Promise<unknown> {
     try {
-        const s = await withTimeout(get(ref(db, `boq/premium/${u.uid}`)), 8000);
-        return s.exists() && s.val() === true;
+        const s = await withTimeout(get(ref(db, `boq/premium/${uid}`)), 8000);
+        return s.exists() ? s.val() : null;
     } catch (e) {
-        const j = await restCall(u, `boq/premium/${u.uid}`, 'GET').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
-        return j === true;
+        const j = await restCall(u, `boq/premium/${uid}`, 'GET').catch((e2) => { throw new Error((e2 as Error).message || (e as Error).message || 'unknown'); });
+        return j ?? null;
     }
 }
+export async function setPremiumPlan(u: User, uid: string, plan: PremiumPlan | null, extend = false, until?: string) {
+    if (!plan) { await adminWrite(u, `boq/premium/${uid}`, null); return; }
+    let base = Date.now();
+    if (extend) {
+        const cur = await loadPremiumValue(u, uid).catch(() => null);
+        const d = premiumDoc(cur);
+        if (d && Date.parse(d.expiresAt) > base) base = Date.parse(d.expiresAt);
+    }
+    // until: تاريخ انتهاء صريح (ترحيل مشترك قديم أو اختبار مسار الانتهاء) — بيتسجل زي ما هو
+    const expiresAt = until && Number.isFinite(Date.parse(until))
+        ? new Date(until).toISOString()
+        : new Date(base + PLAN_DAYS[plan] * 86400000).toISOString();
+    await adminWrite(u, `boq/premium/${uid}`, { plan, startedAt: new Date().toISOString(), expiresAt });
+}
+/** توافق قديم: true = بريميوم بلا تاريخ انتهاء، false/null = إلغاء */
+export async function setPremium(u: User, uid: string, on: boolean) { await adminWrite(u, `boq/premium/${uid}`, on ? true : null); }
+export async function listPremium(u: User): Promise<Record<string, unknown>> { return ((await adminGet(u, 'boq/premium')) || {}) as Record<string, unknown>; }
+export async function loadPremiumFlag(u: User): Promise<boolean> { return premiumActive(await loadPremiumValue(u)); }
 export function watchPremium(u: User, cb: (on: boolean) => void) {
     const r = ref(db, `boq/premium/${u.uid}`);
-    onValue(r, (s) => cb(s.exists() && s.val() === true), () => cb(false));
+    onValue(r, (s) => cb(premiumActive(s.exists() ? s.val() : null)), () => cb(false));
     return () => safeOff(r);
 }
 

@@ -119,6 +119,20 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         fitToScreen();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [critOnly, full, canvasW, canvasH]);
+    // الملاءمة بتعيد الحساب لما الكونتينر يتغير مقاسه (تصغير/تكبير النافذة أو شاشة تانية)
+    useEffect(() => {
+        const wrap = wrapRef.current;
+        if (!wrap || typeof ResizeObserver === 'undefined') return undefined;
+        let timer = 0;
+        const ro = new ResizeObserver(() => {
+            if (manualRef.current) return;
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => fitToScreen(), 120);
+        });
+        ro.observe(wrap);
+        return () => { window.clearTimeout(timer); ro.disconnect(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [canvasW, canvasH]);
 
     const position = new Map<string, { x: number; y: number }>();
     columnKeys.forEach((key) => {

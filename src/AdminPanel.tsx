@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { humanCode } from './human';
-import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremium, wipeUserData, fetchRemote, deleteRemote, type User } from './cloud';
+import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremiumPlan, loadPremiumValue, premiumDoc, premiumActive, premiumDaysLeft, PLAN_LABEL, wipeUserData, fetchRemote, deleteRemote, type User, type PremiumPlan } from './cloud';
 
 declare const __BUILD__: string;
 import { Caption, Group } from './ui';
@@ -25,7 +25,11 @@ const fmtDay = (ts?: number) => {
 export function AdminPanel({ user }: { user: User }) {
     const [rows, setRows] = useState<Record<string, MetaRow> | null>(null);
     const [blocked, setBlockedSet] = useState<Record<string, boolean>>({});
-    const [prem, setPremSet] = useState<Record<string, boolean>>({});
+    const [prem, setPremSet] = useState<Record<string, unknown>>({});
+    // الخطة اللي التفعيل الجاي هياخدها — كل تفعيل بيسجل مدة وتاريخ انتهاء
+    const [plan, setPlan] = useState<PremiumPlan>('monthly');
+    // تاريخ انتهاء مخصص (اختياري): لترحيل مشترك قديم أو لتجربة مسار الانتهاء
+    const [until, setUntil] = useState('');
     const [err, setErr] = useState('');
     const [actMsg, setActMsg] = useState('');
     const [busy, setBusy] = useState('');
@@ -53,14 +57,17 @@ export function AdminPanel({ user }: { user: User }) {
             setActMsg(on ? `اتحظر ${email}: المزامنة السحابية متوقفة عنه.` : `اتفك حظر ${email}.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
-    const premiumUser = async (uid: string, email: string, on: boolean) => {
-        if (on && !window.confirm(`تفعيل بريميوم مدى الحياة لـ ${email}؟ هتتفتح له كل ميزات «سلاحك السري» من غير حدود.`)) return;
-        if (!on && !window.confirm(`إلغاء بريميوم ${email}؟ هيرجع للحد المجاني (محاولة واحدة لكل ميزة).`)) return;
+    const premiumUser = async (uid: string, email: string, act: PremiumPlan | null, extend: boolean) => {
+        const label = act ? PLAN_LABEL[act] : '';
+        if (act && !window.confirm(`${extend ? 'تمديد' : 'تفعيل'} بريميوم ${label} لـ ${email}؟ هيتسجل تاريخ انتهاء.`)) return;
+        if (!act && !window.confirm(`إلغاء بريميوم ${email}؟ هيرجع لحالة ما بعد التجربة (الميزات مقفولة وبياناته مقروءة).`)) return;
         setBusy(uid); setActMsg('');
         try {
-            await setPremium(user, uid, on);
-            setPremSet((p) => { const n = { ...p }; if (on) n[uid] = true; else delete n[uid]; return n; });
-            setActMsg(on ? `اتفعل بريميوم مدى الحياة لـ ${email}.` : `اتلغى بريميوم ${email}.`);
+            await setPremiumPlan(user, uid, act, extend, extend ? undefined : (until || undefined));
+            const v = await loadPremiumValue(user, uid).catch(() => null);
+            setPremSet((p) => ({ ...p, [uid]: v }));
+            const d = premiumDoc(v);
+            setActMsg(act ? `اتفعّل بريميوم ${email} — ${label}${d ? `، بينتهي ${new Date(d.expiresAt).toLocaleDateString('ar-EG')}` : ''}.` : `اتلغى بريميوم ${email} — رجع لحالة ما بعد التجربة.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     const wipeUser = async (uid: string, email: string) => {
@@ -108,8 +115,18 @@ export function AdminPanel({ user }: { user: User }) {
                 {rows && !list.length ? <p className="boq-note">لسه مفيش حسابات استخدمت التزامن السحابي.</p> : null}
                 {actMsg ? <p className="boq-export-msg is-ok" role="status">{actMsg}</p> : null}
                 {list.length ? <div className="boq-table-wrap"><table className="boq-table is-admin"><thead><tr><th>البريد الإلكتروني</th><th>موثّق</th><th>آخر نشاط</th><th>مشاريع</th><th>أسماء المشاريع</th><th>بريميوم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email ? (shownMail[uid] ? <>{r.email}{' '}<button type="button" className="boq-btn is-quiet" onClick={() => setShownMail((m) => ({ ...m, [uid]: false }))}>إخفاء</button></> : <>{maskEmail(r.email)}{' '}<button type="button" className="boq-btn is-quiet" aria-label="إظهار البريد الكامل" onClick={() => setShownMail((m) => ({ ...m, [uid]: true }))}>إظهار</button></>) : '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td className="is-last" dir="ltr">{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names"><span className="is-names-in">{r.names || '-'}</span></td><td className="is-prem">{prem[uid] || uid === ADMIN_UID ? <b className="boq-cmdok">بريميوم ✓</b> : 'مجاني'}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
-                        {uid === ADMIN_UID ? null : <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, !prem[uid])}>{prem[uid] ? 'ألغِ بريميوم' : 'فعّل بريميوم'}</button>}
+                    <tbody>{list.map(([uid, r]) => <tr key={uid}><td className="is-email" dir="ltr">{r.email ? (shownMail[uid] ? <>{r.email}{' '}<button type="button" className="boq-btn is-quiet" onClick={() => setShownMail((m) => ({ ...m, [uid]: false }))}>إخفاء</button></> : <>{maskEmail(r.email)}{' '}<button type="button" className="boq-btn is-quiet" aria-label="إظهار البريد الكامل" onClick={() => setShownMail((m) => ({ ...m, [uid]: true }))}>إظهار</button></>) : '-'}</td><td>{r.verified ? 'أيوه' : 'لأ'}</td><td className="is-last" dir="ltr">{fmtDay(r.lastSeen)}</td><td>{r.projects ?? 0}</td><td className="is-names"><span className="is-names-in">{r.names || '-'}</span></td><td className="is-prem">{uid === ADMIN_UID ? <b className="boq-cmdok">المالك ✓</b> : (() => {
+                            const v = prem[uid];
+                            if (!premiumActive(v)) return 'مجاني';
+                            const d = premiumDoc(v);
+                            const left = premiumDaysLeft(v);
+                            return <b className="boq-cmdok">{d ? `بريميوم ✓ · باقي ${left} يوم` : 'بريميوم ✓'}<small dir="ltr">{d ? new Date(d.expiresAt).toLocaleDateString('ar-EG') : 'بلا تاريخ انتهاء'}</small></b>;
+                        })()}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
+                        {uid === ADMIN_UID ? null : <>
+                            <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, plan, false)}>{premiumActive(prem[uid]) ? 'غيّر الخطة' : 'فعّل بريميوم'}</button>
+                            {premiumActive(prem[uid]) ? <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, plan, true)}>مدّد</button> : null}
+                            {premiumActive(prem[uid]) ? <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, null, false)}>ألغِ</button> : null}
+                        </>}
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void blockUser(uid, r.email || uid, !blocked[uid])}>{blocked[uid] ? 'فك الحظر' : 'احظر'}</button>
                         <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void wipeUser(uid, r.email || uid)}>امسح بياناته</button>
                     </div></td></tr>)}</tbody></table></div> : null}
@@ -121,7 +138,23 @@ export function AdminPanel({ user }: { user: User }) {
                     </div>
                     <em>بيمسح مستند المشروع وفهرسه نهائيًا، وبيتأكد بعد المسح إنه راح فعلًا. النسخ المحلية على الأجهزة مش بتتأثر.</em>
                 </div>
-                <Caption>«فعّل بريميوم» بيفتح كل ميزات «سلاحك السري» للحساب ده من غير حدود. الاشتراك بيتباع على واتساب (299 ج.م شهريًا / 2,400 ج.م سنويًا)، والزرار ده بيثبّت حالة الحساب بعد تأكيد الدفع.</Caption>
+                <div className="boq-field">
+                    <span>الخطة عند التفعيل</span>
+                    <div className="boq-tools">
+                        <select className="boq-input" value={plan} onChange={(e) => setPlan(e.target.value === 'yearly' ? 'yearly' : 'monthly')} aria-label="خطة بريميوم">
+                            <option value="monthly">شهري · 30 يوم — 299 ج.م</option>
+                            <option value="yearly">سنوي · 365 يوم — 2,400 ج.م</option>
+                        </select>
+                    </div>
+                    <em>كل تفعيل بيسجل الخطة وتاريخ البداية وتاريخ الانتهاء. «مدّد» بيضيف المدة على آخر تاريخ انتهاء لو الحساب لسه نشط. عند الانتهاء الحساب بيرجع لحالة ما بعد التجربة: الميزات مقفولة والبيانات مقروءة.</em>
+                    <span>تاريخ انتهاء مخصص (اختياري)</span>
+                    <div className="boq-tools">
+                        <input className="boq-input" type="date" dir="ltr" value={until} onChange={(e) => setUntil(e.target.value)} aria-label="تاريخ انتهاء مخصص للاشتراك" />
+                        {until ? <button type="button" className="boq-btn is-quiet" onClick={() => setUntil('')}>امسح التاريخ</button> : null}
+                    </div>
+                    <em>لو حطيت تاريخ، التفعيل الجاي بينتهي فيه بالظبط (مفيد لترحيل مشترك قديم، أو لاختبار إن الحساب بيرجع لحالة ما بعد التجربة بعد الانتهاء). «مدّد» بيتجاهله.</em>
+                </div>
+                <Caption>«فعّل بريميوم» بيسجّل الاشتراك بمدة (30 يوم للشهري، 365 للسنوي) بعد تأكيد الدفع على واتساب. «ألغِ» بيرجّع الحساب فورًا لحالة ما بعد التجربة.</Caption>
                 <Caption>الحظر من هنا بيوقف الحفظ والمزامنة السحابية للحساب من التطبيق نفسه (شغله المحلي على جهازه مش بيتأثر). «امسح بياناته» بيمسح مشاريعه السحابية وفهرسه نهائياً من قاعدة البيانات. تعطيل أو مسح حساب الدخول نفسه مش متاح من أي تطبيق ويب في النسخة المجانية — بيتم من Firebase Console ← Authentication ← Users (مجاني برضه): من هناك تقدر تعطّل الحساب (Disable) أو تمسحه (Delete).</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمات السر مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>

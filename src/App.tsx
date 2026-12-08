@@ -54,7 +54,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
-import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl } from './pricing';
+import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl, waPlanUrl, PLAN_BTN, PLAN_TXT, PLAN_LABEL, premiumDoc, premiumDaysLeft, premiumActive } from './pricing';
 import { trialState, trialLeftTxt, type TrialState } from './trial';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
@@ -731,6 +731,8 @@ export function App() {
     const [cBlocked, setCBlocked] = useState(false);
     const cloudOn = cUser !== null && !cBlocked;
     const [cPremium, setCPremium] = useState(false);
+    // وثيقة بريميوم الخام: بتحمل الخطة وتاريخ الانتهاء عشان نعرض «باقي كام يوم»
+    const [premVal, setPremVal] = useState<unknown>(null);
     // تجربة 14 يوم: العدّاد بيتحدث كل دقيقة من غير أي إعادة تحميل للصفحة
     const [trial, setTrial] = useState<TrialState>(() => trialState());
     useEffect(() => {
@@ -741,7 +743,12 @@ export function App() {
         const id = window.setInterval(tick, 60000);
         return () => window.clearInterval(id);
     }, []);
-    const trialOn = trial.phase !== 'expired';
+    // حساب المالك/الإدارة معفى تمامًا من التجربة: مفيش عدّاد ولا بانر ولا قفل
+    const isOwner = !!cUser && cUser.uid === ADMIN_UID;
+    const premiumOn = cPremium || isOwner;
+    const premLeft = premiumDaysLeft(premVal);
+    const premUntil = premiumDoc(premVal);
+    const trialOn = trial.phase !== 'expired' || isOwner;
     const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
     const [aiUsageErr, setAiUsageErr] = useState(false);
     const [aiUsageCode, setAiUsageCode] = useState('');
@@ -1352,10 +1359,10 @@ export function App() {
     }, [cm, cUser]);
     // حالة بريميوم مدى الحياة من لوحة الإدارة: بتفتح ميزات «سلاحك السري» من غير حدود — وحساب مالك الموقع دايمًا بريميوم
     useEffect(() => {
-        if (!cm || !cUser) { setCPremium(false); return undefined; }
-        if (cUser.uid === ADMIN_UID) setCPremium(true);
-        cm.loadPremiumFlag(cUser).then((on) => setCPremium((prev) => prev || on)).catch(() => undefined);
-        return cm.watchPremium(cUser, (on) => setCPremium(on || cUser.uid === ADMIN_UID));
+        if (!cm || !cUser) { setCPremium(false); setPremVal(null); return undefined; }
+        if (cUser.uid === ADMIN_UID) { setCPremium(true); setPremVal(true); }
+        cm.loadPremiumValue(cUser).then((v) => { setPremVal(v); setCPremium((prev) => prev || premiumActive(v)); }).catch(() => undefined);
+        return cm.watchPremium(cUser, (on) => { setCPremium(on || cUser.uid === ADMIN_UID); });
     }, [cm, cUser]);
     // عداد المحاولات المجانية لـ«سلاحك السري»: سحابي لكل حساب — القواعد بتمنع التصفير أو المسح من جهاز المستخدم
     useEffect(() => {
@@ -2969,7 +2976,10 @@ export function App() {
                 </div>
                 <p className="lp-price-note">{TRIAL_TXT} — والاشتراك بيفتح كل ميزات «سلاحك السري» بلا حدود على حسابك.</p>
                 <div className="lp-cta">
-                    <a className="lp-start" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+                    <div className="lp-price-cta">
+                        <a className="lp-start" href={waPlanUrl('monthly')} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
+                        <a className="lp-start is-alt" href={waPlanUrl('yearly')} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+                    </div>
                     <button type="button" className="lp-ghost" onClick={goLogin}>سجّل الدخول الأول</button>
                 </div>
             </section></>}
@@ -2983,7 +2993,7 @@ export function App() {
                     <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
                 </ul>
             </div>
-            <p className="boq-ob-side-foot">مجاني بالكامل — بدون بطاقة</p>
+            <p className="boq-ob-side-foot">14 يوم تجربة كاملة — بدون بطاقة</p>
         </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
@@ -3064,11 +3074,21 @@ export function App() {
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
-            <div className={`boq-trial is-${trial.phase}`} role="status">
-                <b>{trialLeftTxt(trial)}</b>
-                <small>{trial.phase === 'expired' ? 'ميزات «سلاحك السري» مقفولة، وكل بياناتك موجودة ومقروءة.' : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.' : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
-                {trial.phase !== 'active' ? <a className="boq-btn" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a> : null}
-            </div>
+            {isOwner ? null : <div className={`boq-trial is-${premiumOn ? 'paid' : trial.phase}`} role="status">
+                <b>{premiumOn ? (premLeft != null ? `بريميوم نشط — باقي ${premLeft} ${premLeft === 1 ? 'يوم' : 'أيام'}` : 'بريميوم نشط') : trialLeftTxt(trial)}</b>
+                <small>{premiumOn
+                    ? (premUntil ? `ينتهي في ${fmtDate(parseISO(premUntil.expiresAt.slice(0, 10)))} · ${PLAN_LABEL[premUntil.plan]}` : 'بلا تاريخ انتهاء')
+                    : trial.phase === 'expired' ? 'ميزات «سلاحك السري» مقفولة، وكل بياناتك موجودة ومقروءة.'
+                    : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.'
+                    : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
+                {!premiumOn ? <>
+                    <small className="boq-trial-price">{`${PRICE_MONTHLY_TXT} أو ${PRICE_YEARLY_TXT} — شهري 30 يوم، سنوي 365 يوم`}</small>
+                    <div className="boq-trial-cta">
+                        <a className="boq-btn" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
+                        <a className="boq-btn" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+                    </div>
+                </> : null}
+            </div>}
             <div className="boq-usermenu is-side">
                 {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (prof.name || 'ضيف'); return <>
                 <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
@@ -3233,9 +3253,12 @@ export function App() {
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
         </aside>
         <main className="boq-main">
-            {trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
+            {!isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
                 <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
-                <a className="boq-btn is-primary" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+                <div className="boq-trial-cta">
+                    <a className="boq-btn is-primary" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
+                    <a className="boq-btn" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+                </div>
             </div> : null}
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
@@ -3697,14 +3720,17 @@ export function App() {
         })()}
         </section>}
 
-        {page === 'ai' && !trialOn && !cPremium ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
+        {page === 'ai' && !trialOn && !premiumOn ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
             <span className="boq-upgrade-badge">التجربة خلصت</span>
             <h3>ميزات «سلاحك السري» اتقفلت بعد 14 يوم تجربة</h3>
             <p>مشاريعك وبياناتك كلها موجودة ومقروءة زي ما هي — الجدول والتكلفة والتقارير شغالين. اللي اتقفل هو ميزات بريميوم بس.</p>
             <p><b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م)</p>
-            <a className="boq-btn boq-upgrade-cta" href={waUrl()} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+            <div className="boq-trial-cta">
+                <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
+                <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
+            </div>
         </div></section> : null}
-        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={cPremium || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
