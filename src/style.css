@@ -786,6 +786,16 @@ html[data-boq-theme] .boq-printview:not(.is-screen) .boq-printview-in .boq-pg-th
 @media print {
     .boq-screenprint { width: auto; padding: 0; border-radius: 0; box-shadow: none; background: var(--ds-bg1) !important; }
     .boq-screenprint .boq-gantt { zoom: var(--boq-pz, .82); }
+    /* الطباعة: صف الجدول والكارت ميتقسمش على صفحتين */
+    .boq-printview .boq-screenprint tr,
+    .boq-printview .boq-screenprint .boq-grow,
+    .boq-printview .boq-screenprint .boq-gantt-row,
+    .boq-printview .boq-screenprint .boq-sec,
+    .boq-printview .boq-printpage tr,
+    .boq-printview .boq-printpage .boq-pg-body > * { break-inside: avoid; page-break-inside: avoid; }
+    .boq-printview .boq-screenprint thead,
+    .boq-printview .boq-printpage thead { display: table-header-group; }
+    .boq-printview .boq-screenprint .boq-gantt-head { break-after: avoid; page-break-after: avoid; }
     .boq-screenprint .boq-gscroll { max-height: none !important; height: auto !important; }
     .boq-screenprint .boq-sec { break-inside: auto; }
     .boq-screenprint .boq-table-wrap, .boq-screenprint .boq-gantt { overflow: visible !important; max-height: none !important; }
