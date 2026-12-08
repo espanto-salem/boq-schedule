@@ -828,7 +828,11 @@ export function App() {
                         const inp = sf as HTMLInputElement;
                         txt = inp.type === 'checkbox' || inp.type === 'radio' ? (inp.checked ? '✓' : '') : String(inp.value || '').trim();
                     }
-                    if (!txt) { cf.remove(); return; }
+                    if (!txt) {
+                        // حقل فاضي جوّه «حقل» معلّم: نكتب «—» عشان يبان إنه فاضي، مش يختفي ويبان إننا سقطناه
+                        if (!sf.closest('.boq-field')) { cf.remove(); return; }
+                        txt = '—';
+                    }
                     const sp = document.createElement('span');
                     sp.className = 'boq-printval';
                     sp.textContent = txt;
