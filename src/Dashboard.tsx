@@ -2,6 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality } from './quality';
+// نسب صحيحة بتجمع ١٠٠ بالظبط: بنقرّب لتحت وبنوزّع الباقي على أكبر كسور (أكبر باقي)
+const pctSplit = (vals: number[], total: number): number[] => {
+    if (total <= 0) return vals.map(() => 0);
+    const raw = vals.map((v) => (v / total) * 100);
+    const base = raw.map((v) => Math.floor(v));
+    let rem = 100 - base.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => [v - Math.floor(v), i] as [number, number]).sort((a, b) => b[0] - a[0]);
+    for (let k = 0; k < order.length && rem > 0; k += 1) { base[order[k][1]] += 1; rem -= 1; }
+    if (rem < 0) base[raw.indexOf(Math.max(...raw))] += rem;
+    return base;
+};
+
 
 // داشبورد: كل الأرقام محسوبة من محرك الجدول والتكلفة الموجود — من غير أي نداء تلقائي.
 // قاعدة مهمة: أي حاجة «فعلية» مش مسجلة بتتعرض «غير مسجل» — مش صفر، ومش مستنتجة من تاريخ اليوم.
@@ -173,12 +185,13 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         const head = costBySection.slice(0, 5);
         const rest = costBySection.slice(5);
         const rows: [string, number][] = rest.length
-            ? [...head, [`باقي ${rest.length === 1 ? 'قسم' : `${rest.length} أقسام`}`, rest.reduce((acc, r) => acc + r[1], 0)] as [string, number]]
+            ? [...head, ['باقي الأقسام', rest.reduce((acc, r) => acc + r[1], 0)] as [string, number]]
             : head;
         const max = Math.max(1, ...rows.map((r) => r[1]));
+        const pcts = pctSplit(rows.map((r) => r[1]), totalCost);
         return rows.map(([name, cost], i) => ({
             name, cost,
-            pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
+            pct: pcts[i],
             h: Math.round((cost / max) * 100),
             // العمود الغامق هو الأكبر (زي الريفيرنس)، ولونه من بالِت الأقسام نفسه
             active: i === 0,
@@ -190,7 +203,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const critShown = useCount(hasPrices ? critCost : 0);
     const legendRows = useMemo(() => {
         const head = costBySection.slice(0, 3).map(([name, cost], i) => ({
-            name, cost, color: palette[i % palette.length], pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
+            name, cost, color: palette[i % palette.length], pct: 0,
         }));
         // الليجند كان بيقف عند ٣ أقسام والشريحة بتقول ٦: بنلم الباقي في سطر واحد
         const rest = costBySection.slice(3);
@@ -199,9 +212,11 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
                 name: rest.length === 1 ? 'وقسم تاني' : `و${rest.length} أقسام تانية`,
                 cost: rest.reduce((acc, r) => acc + r[1], 0),
                 color: '#94a3b8',
-                pct: totalCost > 0 ? Math.round((rest.reduce((acc, r) => acc + r[1], 0) / totalCost) * 100) : 0,
+                pct: 0,
             });
         }
+        const pcts = pctSplit(head.map((r) => r.cost), totalCost);
+        head.forEach((r, i) => { r.pct = pcts[i]; });
         return head;
     }, [costBySection, totalCost]);
 
