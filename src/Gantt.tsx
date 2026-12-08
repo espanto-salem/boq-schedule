@@ -878,10 +878,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     // الشارت أولوية: عمود الأعمدة ماياخدش أكتر من 55% من الحاوية، والاسم هو اللي بيقصّر
     // مصدر واحد للأعمدة: قايمة واحدة بيستخدمها الرأس وصفوف الجسم، وعمود بيتشال بيتشال من الاتنين.
     const colOn = (k: string) => !hideCols.includes(k);
-    const COL_W: Record<string, string> = { wbs: '28px', code: 'var(--boq-code, 26px)', name: 'minmax(95px, 1fr)', unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
-    const COL_PX: Record<string, number> = { wbs: 28, code: 26, name: 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
+    const COL_W: Record<string, string> = { wbs: '28px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(190px, 1fr)' : 'minmax(95px, 1fr)', unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_PX: Record<string, number> = { wbs: 28, code: 26, name: fit ? 190 : 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
     const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
-    const labCap = boxW > 0 ? Math.round(boxW * 0.55) : 0;
+    const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : 0.55)) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
     let labCols = wantedCols.slice();
