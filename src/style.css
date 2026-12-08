@@ -2150,8 +2150,6 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-root { direction: ltr; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; overflow: hidden; margin: 8px 0; background: var(--card, #fff); }
 .gm-zooms { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line, #e2e8f0); }
 .gm-count { margin-inline-end: auto; font-size: 13px; color: var(--muted, #64748b); }
-/* «ملاءمة» كانت بتتقري «ملعمة» على الموبايل: الهمزة في IBM Plex بتبقى لازقة في الألف عند 13px. Cairo بيوضّحها */
-.gm-zooms .boq-pill { font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif; }
 .gm-head { direction: ltr; display: flex; align-items: stretch; border-bottom: 1px solid var(--line, #e2e8f0); background: var(--soft, #f8fafc); }
 .gm-head-name { width: 136px; min-width: 136px; font-size: 13px; font-weight: 700; padding: 6px 8px; color: var(--muted, #475569); }
 .gm-legend { display: flex; align-items: center; gap: 6px; padding: 6px 10px 7px; font-size: 13px; color: var(--muted, #64748b); border-bottom: 1px solid var(--line, #e2e8f0); }
