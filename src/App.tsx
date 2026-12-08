@@ -3309,14 +3309,14 @@ export function App() {
             </div>
         </header>
 
-        <div className={`boq-kpis is-page-${page}`}>
+        {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${Math.round(schedule.total)}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : durText(project, schedule).replace(/^\d+ /, '')} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label="إجمالي التكلفة" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
-        </div>
+        </div> : null}
 
-        <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p>
+        {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
         {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">إجمالي التكلفة تقديري: <b>{money(priceSplit.conf)} ج.م</b> مؤكد + <b>{money(priceSplit.est)} ج.م</b> تقديري{priceSplit.none ? ` · ${arBand(priceSplit.none)} من غير سعر (مش داخل الإجمالي)` : ''}. ممنوع تعتمد رقم واحد كأنه نهائي.</p> : null}
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
