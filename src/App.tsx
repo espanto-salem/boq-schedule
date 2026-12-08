@@ -3897,6 +3897,7 @@ export function App() {
                     {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                 </select>
                 <button type="button" className="boq-btn" onClick={quickAdd} disabled={!qName.trim()}>+ إضافة بند</button>
+                {!qName.trim() ? <span className="boq-quickhint" role="status">اكتب اسم البند الأول عشان الزرار يشتغل</span> : null}
             </div>
             <p className="boq-muted" style={{ margin: '6px 0 10px' }}>
                 أسماء الأعمدة المدعومة: {SUPPORTED_COLS.map((c) => `${c.label} (${c.hint})`).join(' · ')}. المسافات وحالة الحرف والتشكيل مش بتفرق.
