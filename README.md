@@ -1,7 +1,7 @@
 # من المقايسة للجدول — دليل إدارة الموقع
 
 تطبيق ويب بيحوّل مقايسة البنود (BOQ) لجدول زمني بطريقة المسار الحرج (CPM)، بالعربي ومن اليمين للشمال.
-الموقع شغال على: https://boq-schedule.web.app
+الموقع شغال على: https://gadwal.web.app
 
 ## الموقع مبني على إيه وفين البيانات؟
 
@@ -9,7 +9,7 @@
 
 | الحاجة | مكانها | ملاحظات |
 |---|---|---|
-| الموقع نفسه (الملفات) | Firebase Hosting — موقع `boq-schedule` | مجاني، وHTTPS جاهز |
+| الموقع نفسه (الملفات) | Firebase Hosting — موقع `gadwal` | مجاني، وHTTPS جاهز |
 | حسابات المستخدمين (إيميل + باسورد) | Firebase Authentication | الباسورد متخزّن **مشفّر (SCRYPT)** عند Google — محدش يقدر يشوفه، ولا أنت ولا إحنا |
 | المشاريع اللي المستخدم اختار يزامنها | Firebase Realtime Database | بيانات كل مستخدم مقفولة عليه بقواعد الأمان |
 | الشغل من غير تسجيل | على جهاز المستخدم نفسه (متصفحه) | مفيش حاجة بتتبعت لأي سيرفر |
@@ -74,7 +74,7 @@ git push        # أول ما يرفع، الموقع بيتحدث تلقائي
 | `devops/firebase.json` | إعدادات الاستضافة وهيدرز الأمان |
 | `devops/rtdb-rules.json` | قواعد أمان قاعدة البيانات |
 
-**النشر اليدوي (لو عايز ترفع بنفسك من غير GitHub):** نزّل أداة Firebase (`npm i -g firebase-tools`)، سجّل دخول بحساب جوجل المالك (`firebase login`)، وبعدين من فولدر المشروع: `cp devops/firebase.json firebase.json && firebase deploy --only hosting:boq-schedule --project mira-39d2d`.
+**النشر اليدوي (لو عايز ترفع بنفسك من غير GitHub):** نزّل أداة Firebase (`npm i -g firebase-tools`)، سجّل دخول بحساب جوجل المالك (`firebase login`)، وبعدين من فولدر المشروع: `cp devops/firebase.json firebase.json && firebase deploy --only hosting:gadwal --project mira-39d2d`.
 
 ## لو حصلت مشكلة
 

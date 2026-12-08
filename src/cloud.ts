@@ -52,7 +52,7 @@ export function touchMeta(u: User) {
 export async function listMetaUsers(u: User): Promise<Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>> {
     return ((await adminGet(u, 'boq/meta/users')) || {}) as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>;
 }
-const verifyMail = (u: User) => { auth.languageCode = 'ar'; return sendEmailVerification(u, { url: 'https://boq-schedule.web.app' }); };
+const verifyMail = (u: User) => { auth.languageCode = 'ar'; return sendEmailVerification(u, { url: 'https://gadwal.web.app' }); };
 export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await verifyMail(c.user); } catch (e) { void e; } return c.user; }
 export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
 export const logout = () => signOut(auth);
