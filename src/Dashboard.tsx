@@ -179,6 +179,8 @@ body { margin: 0; padding: 0; }
         }, 400);
     };
 
+    // تاريخ مختصر (يوم/شهر) لسطر الميتا في كارت البند
+    const ddmm = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
     // خط صغير جوّه كارت المؤشر: بيرسم سلسلة حقيقية من الجدول المحسوب، ومش بيرسم حاجة لو مفيش سلسلة
     const spark = (vals: number[]) => {
         const v = (vals || []).filter((n) => Number.isFinite(n));
@@ -373,6 +375,12 @@ body { margin: 0; padding: 0; }
                 : <div className="boq-dash-attn">
                     {attention.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>
                         <span className="boq-dash-attn-name">{row.item.code ? `${row.item.code} · ` : ''}{row.item.name}</span>
+                        <span className="boq-task-meta">
+                            <span className="boq-task-chip">{sectionOf(row.item) || 'بدون قسم'}</span>
+                            <i className="boq-task-dot" aria-hidden="true" style={{ background: palette[Math.max(0, sections.indexOf(sectionOf(row.item))) % palette.length] }} />
+                            <span className="boq-task-date">{ddmm(dateFor(project.start, row.item.es, project.weekend))} — {ddmm(dateFor(project.start, Math.max(row.item.es, row.item.ef - 1), project.weekend))}</span>
+                            <span className="boq-task-dur">{row.item.dur} يوم</span>
+                        </span>
                         <span className="boq-dash-attn-tags">
                             {!cyc && row.item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {row.actual == null ? <span className="boq-dash-muted">الفعلي غير مسجل</span> : <span>{row.actual}%</span>}

@@ -3365,3 +3365,14 @@ html body .boq-gantt { --boq-tf: 60px !important; }
 .boq-kpi-spark { display: block; width: 100%; height: 40px; margin: 4px 0 3px; }
 .boq-kpi-spark polyline { fill: none; stroke: var(--ds-teal); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 @media (max-width: 768px) { .boq-kpi-spark { height: 32px; margin: 3px 0 2px; } }
+/* كارت البند في «البنود المحتاجة عينك»: شيبس نوع + نقطة لون القسم + التواريخ + المدة */
+.boq-dash-attn-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--ds-hairline); background: var(--ds-bg1); box-shadow: 0 1px 2px rgba(16,24,40,.04); text-align: start; }
+.boq-dash-attn-row:hover { border-color: var(--ds-blue); box-shadow: 0 6px 18px -12px rgba(16,24,40,.35); }
+.boq-task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--ds-ink-3); }
+.boq-task-chip { padding: 2px 9px; border-radius: 999px; background: var(--ds-raised); color: var(--ds-ink-2); font-weight: 600; }
+.boq-task-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.boq-task-date { font-variant-numeric: tabular-nums; }
+.boq-task-dur { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--ds-hairline); font-variant-numeric: tabular-nums; }
+/* سطر الحالة (حرج/الفعلي) كان بيتصفّ يسار في كارت البند — بنخليه يبدأ من اليمين زي باقي السطور */
+.boq-dash-attn-row .boq-dash-attn-tags { justify-content: flex-start; gap: 8px; }
+.boq-dash-attn-row { gap: 4px; }
