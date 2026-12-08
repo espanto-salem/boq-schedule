@@ -805,9 +805,12 @@ export function App() {
     const buildScreenClones = (): HTMLElement[] => {
         if (typeof document === 'undefined') return [];
         const skip = new Set(['boq-s-theme', 'boq-s-cloud', 'boq-s9', 'boq-s10']);
-        return Array.from(document.querySelectorAll('section.boq-sec'))
-            .filter((el) => !skip.has(el.id))
-            .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0)
+        const visible = Array.from(document.querySelectorAll('section.boq-sec'))
+            .filter((el) => el.offsetParent !== null || el.getBoundingClientRect().height > 0);
+        const printable = visible.filter((el) => !skip.has(el.id));
+        // شاشة زي «إعدادات المشروع» كل أقسامها في قايمة الاستثناء، وكانت بتطلع ورقة فاضية —
+        // لو مفيش قسم قابل للطباعة، بنطبع اللي على الشاشة بدل ورقة بيضا.
+        return (printable.length ? printable : visible)
             .map((el) => {
                 const clone = el.cloneNode(true) as HTMLElement;
                 clone.querySelectorAll('button, select, input, textarea, .boq-tools, .boq-pill, .boq-dash-tools, .boq-printpanel, .boq-aibar, .boq-itemtools, .boq-sorttog, .boq-divbar, .boq-muted, .boq-filterchips, .boq-dash-printrow').forEach((node) => node.remove());
