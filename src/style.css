@@ -3303,3 +3303,22 @@ html body .boq-gantt .boq-ghead > .boq-glabel { position: sticky; left: 0; inset
 /* قيمة الحقل في نسخة الطباعة: الحقل نفسه بيتشال، فقيمته بتتنقل كنص في صندوق بسيط */
 .boq-printval { display: inline-block; min-width: 58px; padding: 1px 8px; border: 1px solid #0003; border-radius: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .boq-printpick { border: 0; padding: 0; min-width: 0; font-weight: 700; }
+
+/* ===== الطبقة الشكلية (Grovia + Pulso) — خطوة 1: الأسطح والكروت وكارت المؤشر وناف الحبة ===== */
+/* 1) الثيم الفاتح: خلفية نعناعية وحدود أهدى */
+html[data-boq-theme="light"], html:not([data-boq-theme]) { --ds-page: #e9f4ee; --ds-raised: #eff7f1; --ds-hairline: #dfe9e2; }
+/* 2) الكروت: حواف أكبر وظل أخف */
+.boq-sec, .boq-kpi, .boq-gantt { border-radius: 24px !important; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 28px -20px rgba(16,24,40,.20) !important; }
+/* 3) كارت المؤشر: رقم كبير وليبل رمادي صغير وسهم في الكورنر */
+.boq-kpi { position: relative; }
+.boq-kpi::after { content: '↗'; position: absolute; inset-inline-end: 12px; top: 10px; font-size: 13px; line-height: 1; color: var(--ds-ink-3); opacity: .6; }
+@media (min-width: 769px) {
+  .boq-kpi { padding: 14px 16px 12px; }
+  .boq-kpi-label { font-size: 12px; color: var(--ds-ink-3); }
+  .boq-kpi-value { font-size: 32px; font-weight: 600; letter-spacing: -.01em; }
+}
+/* 4) ناف الحبة: العنصر المفعّل أسود ممتلئ ونصه أبيض */
+.boq-nav button.is-on, .boq-tabbar button.is-on { background: #101418 !important; color: #fff !important; border-color: #101418 !important; }
+.boq-nav button.is-on i, .boq-tabbar button.is-on i { color: #fff !important; }
+/* السهم والظل مش جزء من الورقة المطبوعة */
+@media print { .boq-kpi::after { content: none; } .boq-sec, .boq-kpi, .boq-gantt { box-shadow: none !important; } }
