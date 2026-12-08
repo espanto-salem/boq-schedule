@@ -3337,7 +3337,7 @@ export function App() {
         </div> : null}
 
         {project.items.length > 0 && holDeduct.hit.length > 0 ? <details className="boq-note boq-holn">
-            <summary>المدة مطروح منها {arBand(holDeduct.hit.length)} يوم إجازة رسمية — شوف الأيام</summary>
+            <summary>المدة مطروح منها {holDeduct.hit.length} يوم إجازة رسمية — شوف الأيام</summary>
             <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
         </details> : null}
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
@@ -4172,7 +4172,7 @@ export function App() {
                 })()}
             </div>
             <div className="boq-mini">
-                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (ج.م) — ${arBand(priceSplit.none)} بند من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{priceSplit.mixed ? <small className="boq-muted">مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · ${arBand(priceSplit.none)} بلا سعر` : ''}</small> : null}</div>
+                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (ج.م) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{priceSplit.mixed ? <small className="boq-muted">مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · ${arBand(priceSplit.none)} بلا سعر` : ''}</small> : null}</div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
                 <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
