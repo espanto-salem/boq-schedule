@@ -3501,3 +3501,36 @@ html body .boq-attn-tl > i { position: absolute; top: 0; bottom: 0; border-radiu
 html body .boq-dash-attn-row { flex-wrap: nowrap !important; }
 html body .boq-dash-attn-row .boq-task-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 @media (min-width: 701px) { html body .boq-dash-attn-row { flex-direction: row !important; align-items: center !important; } }
+/* النسبة فوق العمود (زي الريفيرنس) والعمود بلون قسمه */
+html body .boq-vz-pct { position: static; inset-inline: auto; bottom: auto; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--ds-ink-2, #334155); order: -1; }
+html body .boq-vz-col.is-on .boq-vz-pct { color: #14201b; }
+html body .boq-vz-track { height: 148px; }
+html body .boq-vz-bar { padding: 0; }
+/* العمود الغامق: التسمية بيضاء على غامق */
+html body .boq-vz-col.is-on .boq-vz-cname { color: #14201b; font-weight: 700; }
+/* السكلتون: 600ms دخول، مربعات رمادية في مكان المحتوى */
+html body .boq-vz.is-skel .boq-vz-card > * { visibility: hidden; }
+html body .boq-vz.is-skel .boq-vz-card { position: relative; }
+html body .boq-vz.is-skel .boq-vz-card::after { content: ""; position: absolute; inset: 18px 20px; border-radius: 16px; background: repeating-linear-gradient(90deg, #eef2ee 0 22%, #e6ece7 22% 24%, #eef2ee 24% 100%); }
+/* نفس الإيقاع بتاع الريفيرنس: 900ms لكل عمود و160ms بين الأعمدة */
+html body .boq-vz-bar { animation-duration: .9s; }
+html body .boq-vz-col:nth-child(1) .boq-vz-bar { animation-delay: 160ms; }
+html body .boq-vz-col:nth-child(2) .boq-vz-bar { animation-delay: 320ms; }
+html body .boq-vz-col:nth-child(3) .boq-vz-bar { animation-delay: 480ms; }
+html body .boq-vz-col:nth-child(4) .boq-vz-bar { animation-delay: 640ms; }
+html body .boq-vz-col:nth-child(5) .boq-vz-bar { animation-delay: 800ms; }
+/* شريط البند: عمود ثابت العرض عشان كل الصفوف بنفس مقياس اليوم */
+html body .boq-attn-tl { flex: 0 0 360px; width: 360px; min-width: 360px; }
+html body .boq-dash-attn-name { flex: 1 1 auto; max-width: none; }
+@media (max-width: 1100px) { html body .boq-attn-tl { flex: 0 0 240px; width: 240px; min-width: 240px; } }
+@media (prefers-reduced-motion: reduce) { html body .boq-vz.is-skel .boq-vz-card > * { visibility: visible; } html body .boq-vz.is-skel .boq-vz-card::after { display: none; } }
+html body .boq-vz-pct { order: 0; }
+/* العمود الأكبر هو اللي بيغمق زي الريفيرنس */
+html body .boq-vz-col.is-on .boq-vz-bar { background: #14201b !important; }
+@media (min-width: 701px) {
+  html body .boq-dash-attn-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto 360px; align-items: center; gap: 12px; }
+  html body .boq-dash-attn-row .boq-attn-tl { width: 100%; min-width: 0; flex: none; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  html body .boq-dash-attn-row { grid-template-columns: minmax(0, 1fr) auto auto 240px; }
+}

@@ -59,6 +59,9 @@ type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolea
 
 export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove }: Props) {
     const [sec, setSec] = useState<string>('all');
+    // دخول السكلتون: 600ms بس، والأرقام محسوبة بالفعل — مش استنظار وهمي
+    const [skel, setSkel] = useState(!REDUCED);
+    useEffect(() => { if (!skel) return; const t = window.setTimeout(() => setSkel(false), 600); return () => window.clearTimeout(t); }, [skel]);
     const [asTable, setAsTable] = useState(false);
     const [printOpen, setPrintOpen] = useState(false);
     const [paper, setPaper] = useState<'A4' | 'A3'>('A4');
@@ -160,12 +163,13 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const funnelCols = useMemo(() => {
         const rows = costBySection.slice(0, 5);
         const max = Math.max(1, ...rows.map((r) => r[1]));
-        const critTop = critBySection.length ? critBySection[0][0] : '';
-        return rows.map(([name, cost]) => ({
+        return rows.map(([name, cost], i) => ({
             name, cost,
             pct: totalCost > 0 ? Math.round((cost / totalCost) * 100) : 0,
             h: Math.round((cost / max) * 100),
-            active: name === critTop,
+            // العمود الغامق هو الأكبر (زي الريفيرنس)، ولونه من بالِت الأقسام نفسه
+            active: i === 0,
+            color: palette[i % palette.length],
         }));
     }, [costBySection, totalCost, critBySection]);
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
@@ -289,7 +293,7 @@ body { margin: 0; padding: 0; }
             <span>{sec === 'all' ? 'كل الأقسام' : sec} · {new Date().toLocaleDateString('ar-EG')}</span>
         </div>
 
-        {inc.kpi ? <div className="boq-vz">
+        {inc.kpi ? <div className={`boq-vz${skel ? ' is-skel' : ''}`}>
             <div className="boq-vz-card boq-vz-funnel">
                 <div className="boq-vz-head">
                     <b>توزيع التكلفة على الأقسام</b>
@@ -300,7 +304,8 @@ body { margin: 0; padding: 0; }
                         <span className="boq-vz-cname">{col.name}</span>
                         <b className="boq-vz-cval">{hasPrices ? money(col.cost) : '—'}</b>
                         <span className="boq-vz-pctm">{col.pct}%</span>
-                        <div className="boq-vz-track"><div className="boq-vz-bar" style={{ ['--vzh' as string]: `${Math.max(18, col.h)}%` } as React.CSSProperties}><span className="boq-vz-pct">{col.pct}%</span></div></div>
+                        <span className="boq-vz-pct">{col.pct}%</span>
+                        <div className="boq-vz-track"><div className="boq-vz-bar" style={{ ['--vzh' as string]: `${Math.max(4, col.h)}%`, background: col.color } as React.CSSProperties} /></div>
                     </div>)}
                 </div>}
             </div>
@@ -324,7 +329,7 @@ body { margin: 0; padding: 0; }
                 <span className="boq-vz-dbadge">جدول</span>
                 <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
-                <p className="boq-vz-dnote">{hasPrices ? 'تكلفة البنود على المسار الحرج' : 'بنود على المسار الحرج'} · {critDays} يوم عمل</p>
+                <p className="boq-vz-dnote">{hasPrices ? 'تكلفة البنود على المسار الحرج' : 'بنود على المسار الحرج'} · مجموع مددها {critDays} يوم عمل (البنود متوازية، فمجموعها أكبر من طول المسار {Math.round(schedule.total)})</p>
                 <div className="boq-vz-dbtns">
                     {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
                     {onGoPage ? <button type="button" className="boq-vz-ghost" onClick={() => onGoPage('schedule')}>الخطة</button> : null}
