@@ -610,6 +610,7 @@ export function App() {
     // الصف اللي بيتفتح دلوقتي من المكتبة — عشان الزرار يبان «بيفتح…» والشاشة تتغير بوضوح
     const [libOpening, setLibOpening] = useState('');
     const [userMenu, setUserMenu] = useState(false);
+    const [renOpen, setRenOpen] = useState(false);
     const [needVerify, setNeedVerify] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
@@ -3181,7 +3182,9 @@ export function App() {
                 <select value={current.id} onChange={(event) => switchTo(event.target.value)} aria-label="اختار المشروع">
                     {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
-                <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" />
+                {renOpen
+                    ? <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" autoFocus onBlur={() => setRenOpen(false)} />
+                    : <button type="button" className="boq-linkbtn" onClick={() => setRenOpen(true)}>تغيير اسم المشروع</button>}
                 <div className="boq-side-row">
                     <button type="button" className="boq-btn is-primary boq-sidesave" disabled={cBusy} onClick={saveNow}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : 'حفظ'}</button>
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
