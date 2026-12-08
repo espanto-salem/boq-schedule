@@ -80,7 +80,7 @@ export function BarChart(props: {
 }
 
 // Planned S-curve (cumulative %) with the actual point at the status date.
-export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number }) {
+export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number; hasActual?: boolean }) {
     const [box, W] = useWidth();
     const PAD = { l: 44, r: 12, t: 16, b: 30 };
     const n = Math.max(2, props.cum.length + 1); // الصفر + نقطة نهاية كل فترة: مفيش قفزة رأسية في أول المنحنى
@@ -92,6 +92,8 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
     const area = `${pts.join(' ')} ${x(n - 1)},${y(0)}`;
     const si = Math.max(0, Math.min(n - 1, props.statusIdx));
     const showStatus = props.statusIdx >= 0 && props.statusIdx <= n;
+    // مفيش إنجاز فعلي مسجّل = مفيش خط فعلي: الصفر مش قراءة أداء
+    const showActual = props.hasActual !== false;
     return <div ref={box} className="boq-chartbox"><svg className="boq-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="منحنى S" direction="ltr">
         <defs>
             <linearGradient id="boq-s-fill" x1="0" y1="0" x2="0" y2="1">
@@ -107,9 +109,9 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
         <polyline fill="none" stroke="#5c76ad" strokeWidth="2.6" strokeLinejoin="round" points={pts.join(' ')} />
         {showStatus && <g>
             <line x1={x(si)} x2={x(si)} y1={PAD.t} y2={PAD.t + ih} stroke="#e36d42" strokeDasharray="4 4" />
-            <line x1={x(0)} y1={y(0)} x2={x(si)} y2={y(props.actual)} stroke="#d62839" strokeWidth="2.2" strokeDasharray="5 3" />
+            {showActual && <line x1={x(0)} y1={y(0)} x2={x(si)} y2={y(props.actual)} stroke="#d62839" strokeWidth="2.2" strokeDasharray="5 3" />}
             <circle cx={x(si)} cy={y(props.planned)} r="5" fill="#5c76ad" stroke="#fff" strokeWidth="2" />
-            <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />
+            {showActual && <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />}
         </g>}
         {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;

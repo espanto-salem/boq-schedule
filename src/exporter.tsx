@@ -44,6 +44,9 @@ const endOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, Math.ma
 const sortedItems = (c: Ctx) => c.schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
 const hasEstimates = (c: Ctx) => c.schedule.items.some((item) => item.rateSrc === 'ai');
 
+// نفس قاعدة التحليل: أي رقم فعلي مش مسجّل بيتعرض «غير مسجل» — مش صفر
+const progressRecorded = (p: Project) => p.items.some((it) => (it.progress || 0) > 0);
+
 function chartData(an: Analysis, project: Project) {
     const bucket = Math.max(1, Math.ceil(an.total / 70));
     const bucketed = (values: number[]) => { const out: number[] = []; for (let i = 0; i < values.length; i += bucket) out.push(Math.max(...values.slice(i, i + bucket))); return out; };
@@ -160,8 +163,8 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             ['إجمالي عامل/يوم', Math.round(an.manDays)],
             ['إجمالي التكلفة (ج.م)', Math.round(an.totalCost)],
             [`المخطط حتى ${an.statusDate} (%)`, +an.plannedNow.toFixed(1)],
-            ['الفعلي (%)', +an.actualNow.toFixed(1)],
-            ['مؤشر الأداء SPI', an.plannedNow > 0 ? +an.spi.toFixed(2) : '—'],
+            ['الفعلي (%)', progressRecorded(project) ? +an.actualNow.toFixed(1) : 'غير مسجل'],
+            ['مؤشر الأداء SPI', progressRecorded(project) && an.plannedNow > 0 ? +an.spi.toFixed(2) : '—'],
             ['الإجازات الأسبوعية', project.weekend.map((d) => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d]).join(' و ')],
             ['إجازات رسمية مضافة (شاملة التقويم المصري المفعّل)', effectiveHolidays(project).length],
         ];
@@ -258,7 +261,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             head(ws, 1);
             body(ws, 2, ws.rowCount, { zebra: true });
             progress('بيرسم منحنى S…');
-            await addImage(ws, <div className="boq-xl-chart"><SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} /></div>, 4, 1, 640);
+            await addImage(ws, <div className="boq-xl-chart"><SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} hasActual={progressRecorded(project)} /></div>, 4, 1, 640);
         }
     }
 
@@ -363,7 +366,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label="ذروة العمالة" value={`${an.peakWorkers} عامل`} />
                     <Stat label="إجمالي التكلفة" value={an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'} />
                     <Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
-                    <Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} />
+                    <Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} />
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
@@ -408,8 +411,8 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                 {schedule.cycle ? <>
                     <div className="boq-pcap">منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات من «مراجعة العلاقات» والمنحنى هيرجع.</div>
                 </> : <>
-                    <div className="boq-pgrid is-4"><Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="SPI" value={an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
-                    <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
+                    <div className="boq-pgrid is-4"><Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} /><Stat label="SPI" value={progressRecorded(project) && an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
+                    <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} hasActual={progressRecorded(project)} />
                     <div className="boq-pcap">الوزن بالتكلفة لو فيه أسعار، وإلا بالمدة.</div>
                 </>}
             </>,
@@ -443,7 +446,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         chunk(items, ROWS).forEach((part, i, all) => pages.push({
             title: `المتابعة: الفعلي مقابل المخطط (${i + 1}/${all.length})`,
             body: <>
-                {i === 0 && <div className="boq-pgrid is-4"><Stat label="تاريخ المتابعة" value={dmyISO(an.statusDate)} /><Stat label="المخطط" value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={`${an.actualNow.toFixed(1)}%`} /><Stat label="بنود متأخرة" value={an.late} /></div>}
+                {i === 0 && <div className="boq-pgrid is-4"><Stat label="تاريخ المتابعة" value={dmyISO(an.statusDate)} /><Stat label="المخطط" value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} /><Stat label="بنود متأخرة" value={an.late} /></div>}
                 <Tbl cols={['الرمز', 'البند', 'المخطط %', 'الفعلي %', 'الحالة']} rows={part.map((item) => [item.code, item.name, Math.round(itemPlanned(item, an.statusIdx)), item.progress || 0, statusOf(item, an)])} cls={(k) => (statusOf(part[k], an).startsWith('متأخر') ? 'is-crit' : '')} />
             </>,
         }));

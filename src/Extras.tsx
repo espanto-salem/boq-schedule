@@ -103,6 +103,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
     const items = project.items;
     const { bac, pv, ev, ac, cpi, spi, eac } = evmOf(project, an);
     const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
+    const rec = project.items.some((it) => (it.progress || 0) > 0);
     return <>
         <div className="boq-sub" title={TERM_TIP.EVM}>التكلفة الفعلية وقيمة الإنجاز (EVM)</div>
         <p className="boq-muted">اكتب التكلفة الفعلية المصروفة لكل بند (ج.م). المؤشرات بتتحسب على البنود اللي ليها تكلفة فعلية بس.</p>
@@ -140,7 +141,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
             <div className="boq-charttitle">الميزانية مقابل المصروف والمتوقع</div>
             <BarChart values={[bac, ac, eac]} ticks={[{ i: 0, label: 'BAC الميزانية' }, { i: 1, label: 'AC المصروف' }, { i: 2, label: 'EAC المتوقع' }]} color="#73a89a" label="مقارنة الميزانية بالمصروف والمتوقع" />
         </> : null}
-        <p className="boq-note">SPI و CPI مع بعض: {cpi ? (!spi ? (cpi < 1 ? 'بتصرف أكتر من المخطط (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).' : 'التكلفة تمام (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).') : cpi < 1 && spi < 1 ? 'متأخر وبيصرف أكتر من المخطط.' : cpi < 1 ? 'ماشي في الجدول بس بتصرف أكتر من المخطط.' : spi < 1 ? 'التكلفة مظبوطة بس الجدول متأخر.' : 'الجدول والتكلفة تمام.') : 'اكتب نسبة إنجاز وتكلفة فعلية علشان تظهر القراءة.'} الإنجاز موزون بالتكلفة ({an.actualNow.toFixed(1)}%) وبالمدة ({an.actualDur.toFixed(1)}%).</p>
+        <p className="boq-note">SPI و CPI مع بعض: {cpi ? (!spi ? (cpi < 1 ? 'بتصرف أكتر من المخطط (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).' : 'التكلفة تمام (SPI هيظهر لما تاريخ المتابعة يعدّي بداية المشروع).') : cpi < 1 && spi < 1 ? 'متأخر وبيصرف أكتر من المخطط.' : cpi < 1 ? 'ماشي في الجدول بس بتصرف أكتر من المخطط.' : spi < 1 ? 'التكلفة مظبوطة بس الجدول متأخر.' : 'الجدول والتكلفة تمام.') : 'اكتب نسبة إنجاز وتكلفة فعلية علشان تظهر القراءة.'} الإنجاز {rec ? `موزون بالتكلفة (${an.actualNow.toFixed(1)}%) وبالمدة (${an.actualDur.toFixed(1)}%)` : 'لسه مش مسجّل — سجّل نسبة إنجاز للبنود علشان القراءة تتحسب'}.</p>
         <details className="boq-details boq-actualbox"><summary>تكلفة فعلية لكل بند</summary>
             <div className="boq-rows boq-scroll">
                 {items.map((it) => <div className="boq-row" key={it.id}>

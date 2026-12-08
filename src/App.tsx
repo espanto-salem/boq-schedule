@@ -4098,12 +4098,12 @@ export function App() {
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط حتى {fmtDate(parseISO(an.statusDate))}</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
-                <div title={TERM_TIP.SPI} className={`boq-stat ${an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
+                <div title={TERM_TIP.SPI} className={`boq-stat ${progRecorded && an.plannedNow > 0 ? (an.spi >= 0.95 ? 'is-good' : 'is-bad') : ''}`}><span>مؤشر الأداء (SPI)</span><b>{progRecorded && an.plannedNow > 0 ? an.spi.toFixed(2) : '—'}</b></div>
                 <div className={`boq-stat ${an.late > 0 ? 'is-bad' : ''}`}><span>بنود متأخرة</span><b>{an.late}</b></div>
             </div>
             <Caption>الوزن بالتكلفة معناه إن البند الغالي بياخد وزن أكبر في النسبة (الأدق ماليًا). الوزن بالمدة بيعدّ كل يوم شغل بنفس الوزن (الأقرب للجدول). الفرق بينهم طبيعي لو البنود الغالية غير الطويلة.</Caption>
-            <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />المخطط</span><span><i style={{ background: '#d62839' }} />الفعلي (من قسم المتابعة)</span></div>
-            <SCurve cum={an.cum} ticks={scurveTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} />
+            <div className="boq-legend2"><span><i style={{ background: '#5c76ad' }} />المخطط</span><span>{progRecorded ? <><i style={{ background: '#d62839' }} />الفعلي (من قسم المتابعة)</> : 'الفعلي: غير مسجل — سجّله من قسم المتابعة'}</span></div>
+            <SCurve cum={an.cum} ticks={scurveTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} hasActual={progRecorded} />
             </>}
         </Group>
         </section>}
@@ -4262,7 +4262,7 @@ export function App() {
                 <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{progRecorded ? `${an.actualDur.toFixed(1)}%` : 'غير مسجل'}</b></div>
                 <p className="boq-note" style={{ flexBasis: '100%' }}>الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة بس، فقارن «المخطط» بـ«الفعلي (موزون بالتكلفة)».</p>
-                <div className={`boq-stat ${an.plannedNow > 0 && an.actualNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{an.actualNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
+                <div className={`boq-stat ${progRecorded && an.plannedNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{progRecorded && an.plannedNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
             </div>
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-track is-head"><span>البند</span><span>مخطط</span><span>فعلي %</span><span>الحالة</span></div>
