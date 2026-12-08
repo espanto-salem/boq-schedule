@@ -1,6 +1,6 @@
 // تصدير PDF بنص حقيقي (قابل للتحديد والبحث) بخط IBM Plex Sans Arabic، من غير صور.
 import { durLabel, dateFor, ganttGroups, phaseColorOf, shortName, wbsOf, TRADE_LABEL, type Computed, type Project } from './boq';
-import { costOf, itemPlanned, money } from './analysis';
+import { costOf, itemPlanned, itemStatus, money } from './analysis';
 import type { Ctx, SectionId } from './exporter';
 import regularUrl from './fonts/plex-arabic-regular.ttf';
 import boldUrl from './fonts/plex-arabic-bold.ttf';
@@ -42,12 +42,7 @@ const installTextLayer = (jsPDF: any) => {
         return orig.call(this, data, filters);
     };
 };
-const statusOf = (item: Computed, c: Ctx) => {
-    const planned = itemPlanned(item, c.an.statusIdx); const actual = item.progress || 0;
-    if (planned <= 0 && actual <= 0) return 'لسه';
-    if (planned - actual > 5) return `متأخر ${Math.round(planned - actual)}%`;
-    return actual - planned > 5 ? 'قدّام' : 'ماشي';
-};
+const statusOf = (item: Computed, c: Ctx) => itemStatus(itemPlanned(item, c.an.statusIdx), item.progress).text;
 const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 
 function fit(pdf: Pdf, text: string, w: number): string {

@@ -34,7 +34,7 @@ import {
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
-import { analyse, costOf, itemPlanned, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
+import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
@@ -1929,12 +1929,8 @@ export function App() {
         if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     const trackLabel = (item: Computed) => {
-        const planned = itemPlanned(item, an.statusIdx);
-        const actual = item.progress || 0;
-        if (planned <= 0 && actual <= 0) return { text: 'لسه', cls: 'is-idle' };
-        if (item.progress == null && planned > 0) return { text: 'لم يُسجَّل بعد', cls: 'is-idle' };
-        if (planned - actual > 5) return { text: `متأخر ${Math.round(planned - actual)}%`, cls: 'is-late' };
-        return { text: actual - planned > 5 ? 'قدّام' : 'ماشي', cls: '' };
+        const st = itemStatus(itemPlanned(item, an.statusIdx), item.progress);
+        return { text: st.text, cls: st.late ? 'is-late' : st.key === 'idle' || st.key === 'unrecorded' ? 'is-idle' : '' };
     };
 
     const pick = (id: string) => setOpenId((current) => (current === id ? null : id));
@@ -4271,7 +4267,7 @@ export function App() {
                     return <div className="boq-row is-track" key={item.id}>
                         <span className="boq-rn">{item.name}<small>{item.code}</small></span>
                         <span>{Math.round(itemPlanned(item, an.statusIdx))}%</span>
-                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" placeholder="0" aria-label={`إنجاز ${item.name}`} blankZero value={Math.round((item.progress || 0) * 10) / 10} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
+                        <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" aria-label={`إنجاز ${item.name}`} blankZero value={Math.round((item.progress || 0) * 10) / 10} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
                         <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
                     </div>;
                 })}

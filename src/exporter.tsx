@@ -3,7 +3,7 @@ import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
-import { costOf, itemPlanned, money, workersOf, type Analysis } from './analysis';
+import { costOf, itemPlanned, itemStatus, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
 import { dynImport, markAppReady } from './dynload';
@@ -23,13 +23,7 @@ export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
     { id: 'progress', label: 'المتابعة: الفعلي مقابل المخطط', hint: 'نسب الإنجاز والبنود المتأخرة' },
 ];
 
-const statusOf = (item: Computed, an: Analysis) => {
-    const planned = itemPlanned(item, an.statusIdx);
-    const actual = item.progress || 0;
-    if (planned <= 0 && actual <= 0) return 'لسه';
-    if (planned - actual > 5) return `متأخر ${Math.round(planned - actual)}%`;
-    return actual - planned > 5 ? 'قدّام' : 'ماشي';
-};
+const statusOf = (item: Computed, an: Analysis) => itemStatus(itemPlanned(item, an.statusIdx), item.progress).text;
 const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 // تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
 const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;

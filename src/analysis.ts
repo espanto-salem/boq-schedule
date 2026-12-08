@@ -11,6 +11,17 @@ export function costOf(item: { qty: number; rate?: number; extraCost?: number })
     return Math.max(0, (item.qty || 0) * (item.rate || 0) + (item.extraCost || 0));
 }
 
+/** حالة بند واحد — مصدر واحد للشاشة والتصدير والـPDF.
+ *  البند اللي ملوش إنجاز مسجّل (null أو صفر) ما ينفعش يظهر «متأخر» في أي مكان. */
+export function itemStatus(planned: number, progress: number | null | undefined): { key: 'idle' | 'unrecorded' | 'late' | 'ahead' | 'ontime'; text: string; late: boolean } {
+    const actual = progress == null ? 0 : progress;
+    if (progress == null || actual <= 0) {
+        return planned > 0 ? { key: 'unrecorded', text: 'لم يُسجَّل بعد', late: false } : { key: 'idle', text: 'لسه', late: false };
+    }
+    if (planned - actual > 5) return { key: 'late', text: `متأخر ${Math.round(planned - actual)}%`, late: true };
+    return actual - planned > 5 ? { key: 'ahead', text: 'قدّام', late: false } : { key: 'ontime', text: 'ماشي', late: false };
+}
+
 export function itemPlanned(item: Computed, idx: number): number {
     if (idx < 0) return 0;
     return Math.max(0, Math.min(1, (idx + 1 - item.es) / Math.max(1, item.dur))) * 100;
