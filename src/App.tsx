@@ -1594,7 +1594,7 @@ export function App() {
         return () => { cancelled = true; window.clearTimeout(h as number); offs.forEach((f) => f()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
-    const openShared = async (cid: string) => {
+    const openShared = async (cid: string, alsoOpen = true) => {
         if (!cm || !cUser) return;
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
         if (existing) { openEntry(existing.id); return true; }
@@ -1622,9 +1622,18 @@ export function App() {
         if (!np) { cErr('بيانات المشروع تالفة.'); return false; }
         revRef.current[cid] = r.updatedAt; lastSent.current[cid] = JSON.stringify(np); setAckId(cid);
         const id = uid();
+        const entry = { id, name: r.name, project: np, cloudId: cid, role };
+        const roleTxt = role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك';
+        if (!alsoOpen) {
+            // «نزّل على الجهاز»: بينزل المشروع في المكتبة من غير ما يقلب الصفحة اللي واقف عليها
+            commit({ current: libRef.current.current, list: libRef.current.list.concat([entry]) }, true);
+            setCMsg(`اتنزّل «${r.name}» على جهازك (${roleTxt}) — تفتحه من مكتبة المشاريع.`);
+            setToast(`تنزيل: ${r.name}`);
+            return true;
+        }
         setOpenId(null);
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: r.name, project: np, cloudId: cid, role }]) }, true);
-        setCMsg(`اتفتح «${r.name}» (${role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك'}).`);
+        commit({ current: id, list: libRef.current.list.concat([entry]) }, true);
+        setCMsg(`اتفتح «${r.name}» (${roleTxt}).`);
         setPage('items');
         window.scrollTo({ top: 0 });
         setToast(`فتح: ${r.name}`);
@@ -1685,7 +1694,8 @@ export function App() {
                     {cRowErr === r.id ? <em className="boq-export-msg is-err" role="alert">مقدرناش نجيب المشروع من السحابة — جرّب تاني <button type="button" className="boq-linkbtn" onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>حاول تاني</button></em> : null}
                 </span>
                 <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
-                <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : local ? 'افتح' : 'نزّل على الجهاز'}</button>
+                <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
+                {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }}>نزّل على الجهاز</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
                 {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
             </div>
