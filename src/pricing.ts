@@ -4,6 +4,6 @@ export const PRICE_MONTHLY_TXT = `${PRICE.monthly} ج.م شهريًا`;
 export const PRICE_YEARLY_TXT = `${PRICE.yearly.toLocaleString('en-US')} ج.م سنويًا`;
 /** الوفر السنوي مقابل الدفع الشهري */
 export const PRICE_SAVE = PRICE.monthly * 12 - PRICE.yearly;
-/** محاولة مجانية واحدة لكل ميزة — ده اللي التطبيق بيعمله فعلاً */
-export const TRIAL_TXT = 'محاولة مجانية واحدة لكل ميزة قبل الاشتراك';
+/** قرار مصطفى المعتمد: 14 يوم تجربة كاملة (مش «محاولة واحدة لكل ميزة» — دي بقت جوّه التجربة) */
+export const TRIAL_TXT = '14 يوم تجربة كاملة لكل ميزات «سلاحك السري»';
 export const waUrl = (msg = 'أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»') => `https://wa.me/201022311617?text=${encodeURIComponent(msg)}`;
