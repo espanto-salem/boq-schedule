@@ -75,7 +75,7 @@ export function BarChart(props: {
         {props.values.map((v, i) => <rect key={i} x={x(i) - bw / 2} y={y(v)} width={bw} height={Math.max(0, PAD.t + ih - y(v))} rx={Math.min(4, bw / 2)} fill={`url(#g-${props.color.replace(/[^a-z0-9]/gi, '')})`} />)}
         {props.line && <polyline fill="none" stroke={props.lineColor || '#d62839'} strokeWidth="2.2" strokeLinejoin="round" points={props.line.map((v, i) => `${x(i)},${yl(v)}`).join(' ')} />}
         {props.line && grid.map((g) => <text key={`r${g}`} x={W - PAD.r + 6} y={PAD.t + ih - g * ih + 4} textAnchor="start" fontSize="11" fill={props.lineColor || '#d62839'}>{short(lineMax * g)}</text>)}
-        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor={t.i >= n - 1 ? 'end' : t.i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor={x(t.i) > W - PAD.r - 34 ? 'end' : x(t.i) < PAD.l + 34 ? 'start' : 'middle'} fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
 
@@ -113,7 +113,7 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
             <circle cx={x(si)} cy={y(props.planned)} r="5" fill="#5c76ad" stroke="#fff" strokeWidth="2" />
             {showActual && <circle cx={x(si)} cy={y(props.actual)} r="5.5" fill="#d62839" stroke="#fff" strokeWidth="2" />}
         </g>}
-        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor={t.i >= n - 1 ? 'end' : t.i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor={x(t.i) > W - PAD.r - 34 ? 'end' : x(t.i) < PAD.l + 34 ? 'start' : 'middle'} fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
 
