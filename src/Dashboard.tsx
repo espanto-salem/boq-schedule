@@ -149,12 +149,17 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         .sort((a, b) => b.gap - a.gap || (b.item.critical ? 1 : 0) - (a.item.critical ? 1 : 0))
         .slice(0, 5), [filtered, hasProgress, an.statusIdx]);
 
+    const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
+    // لون واحد لكل قسم في كل كروت الصفحة: نفس ترتيب المخروط (تكلفة من الأكبر)
+    const colorOf = useMemo(() => {
+        const map = new Map(costBySection.map(([name], i) => [name, palette[i % palette.length]] as [string, string]));
+        return (name: string) => map.get(name) || palette[0];
+    }, [costBySection]);
     const maxCost = Math.max(1, ...costBySection.map((row) => row[1]));
     const maxLabor = Math.max(1, ...laborByTrade.map((row) => row.manDays));
     const critRaw = critBySection.reduce((sum, row) => sum + row[1], 0);
     const critTotal = path.days > 0 ? path.days : critRaw;
     const critScale = critRaw > 0 ? critTotal / critRaw : 1; // نسب الأقسام بتتوزع على طول المسار الفعلي فمجموعها 100%
-    const palette = ['#c2412d', '#d98324', '#2a6f62', '#3b6ea5', '#7a5ba6', '#8a6d3b', '#4a7a8c'];
     // ── شريط النظرة العامة (شكل Vela): مخروط الأقسام + التكلفة + كارت غامق ──
     // كل رقم من محرك الجدول/التكلفة نفسه: مفيش رقم مزوّر ولا نسبة مخترعة
     const totalCost = an.totalCost || 0;
@@ -253,10 +258,10 @@ body { margin: 0; padding: 0; }
         {/* سطر حالة واحد تحت العنوان: الحالة في سطر بدل ما تتجمع من ست كروت */}
         <p className="boq-dash-status">
             {noItems ? 'مفيش بنود لسه — ابدأ من تاب البنود عشان الأرقام تتحسب.' : <>
-                {schedule.cycle ? 'الجدول فيه حلقة دائرية محتاجة فك' : `${schedule.total} يوم عمل`}
-                <span className="boq-dash-status-dot" aria-hidden="true">·</span> بينتهي {end ? fmtDate(end) : '—'}
-                <span className="boq-dash-status-dot" aria-hidden="true">·</span> الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : `${plannedNow}%`}
-                <span className="boq-dash-status-dot" aria-hidden="true">·</span> {lateDays == null ? 'التأخير غير متاح' : lateDays > 0 ? `متأخر ${lateDays} يوم عن الخطة` : 'مطابق للخطة'}
+                <span>{schedule.cycle ? 'الجدول فيه حلقة دائرية محتاجة فك' : `${schedule.total} يوم عمل`}</span>
+                <span>بينتهي {end ? fmtDate(end) : '—'}</span>
+                <span>الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : <bdi dir="ltr">{`${plannedNow}%`}</bdi>}</span>
+                <span>{lateDays == null ? 'التأخير غير متاح' : lateDays > 0 ? `متأخر ${lateDays} يوم عن الخطة` : 'مطابق للخطة'}</span>
             </>}
         </p>
 
@@ -395,8 +400,8 @@ body { margin: 0; padding: 0; }
                         : <div className="boq-dash-bars">
                             {costBySection.map(([name, value]) => <div className="boq-dash-bar" key={name}>
                                 <span className="boq-dash-bar-label" title={name}>{name}</span>
-                                <span className="boq-dash-bar-track"><i style={{ width: `${(value / maxCost) * 100}%` }} /></span>
-                                <span className="boq-dash-bar-value">{short(value)}</span>
+                                <span className="boq-dash-bar-track"><i style={{ width: `${(value / maxCost) * 100}%`, background: colorOf(name) }} /></span>
+                                <span className="boq-dash-bar-value">{money(value)}</span>
                             </div>)}
                         </div>}
             </div> : null}
@@ -422,7 +427,7 @@ body { margin: 0; padding: 0; }
                         : <div className="boq-dash-bars">
                             {laborByTrade.map((row) => <div className="boq-dash-bar" key={row.trade}>
                                 <span className="boq-dash-bar-label">{row.label}</span>
-                                <span className="boq-dash-bar-track"><i className="is-alt" style={{ width: `${(row.manDays / maxLabor) * 100}%` }} /></span>
+                                <span className="boq-dash-bar-track"><i className="is-alt" style={{ width: `${(row.manDays / maxLabor) * 100}%`, background: colorOf(row.label) }} /></span>
                                 <span className="boq-dash-bar-value">{Math.round(row.manDays)}</span>
                             </div>)}
                         </div>}
@@ -438,17 +443,18 @@ body { margin: 0; padding: 0; }
                                 let offset = 0;
                                 return critBySection.map(([name, days], index) => {
                                     const dash = (days * critScale / critTotal) * 100;
-                                    const circle = <circle key={name} cx="60" cy="60" r="46" fill="none" stroke={palette[index % palette.length]} strokeWidth="16"
+                                    const circle = <circle key={name} cx="60" cy="60" r="46" fill="none" stroke={colorOf(name)} strokeWidth="16"
                                         strokeDasharray={`${dash} ${100 - dash}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)" />;
                                     offset += dash;
                                     return circle;
                                 });
                             })()}
-                            <text x="60" y="58" textAnchor="middle" className="boq-dash-donut-value">{Math.round(critTotal)}</text>
-                            <text x="60" y="74" textAnchor="middle" className="boq-dash-donut-label">مدة المشروع (يوم)</text>
+                            <text x="60" y="56" textAnchor="middle" className="boq-dash-donut-value">{Math.round(critTotal)}</text>
+                            <text x="60" y="70" textAnchor="middle" className="boq-dash-donut-label">مدة المشروع</text>
+                            <text x="60" y="82" textAnchor="middle" className="boq-dash-donut-label">(يوم)</text>
                         </svg>
                         <ul className="boq-dash-legend-list">
-                            {critBySection.map(([name, days], index) => <li key={name}><i style={{ background: palette[index % palette.length] }} />{name}<span>{Math.round((days * critScale / critTotal) * 100)}%</span></li>)}
+                            {critBySection.map(([name, days]) => <li key={name}><i style={{ background: colorOf(name) }} />{name}<span>{Math.round((days * critScale / critTotal) * 100)}%</span></li>)}
                         </ul>
                     </div>}
             </div> : null}
@@ -463,7 +469,7 @@ body { margin: 0; padding: 0; }
                         <span className="boq-dash-attn-name">{row.item.code ? `${row.item.code} · ` : ''}{row.item.name}</span>
                         <span className="boq-task-meta">
                             <span className="boq-task-chip">{sectionOf(row.item) || 'بدون قسم'}</span>
-                            <i className="boq-task-dot" aria-hidden="true" style={{ background: palette[Math.max(0, sections.indexOf(sectionOf(row.item))) % palette.length] }} />
+                            <i className="boq-task-dot" aria-hidden="true" style={{ background: colorOf(sectionOf(row.item)) }} />
                             <span className="boq-task-date">{ddmm(dateFor(project.start, row.item.es, project.weekend))} — {ddmm(dateFor(project.start, Math.max(row.item.es, row.item.ef - 1), project.weekend))}</span>
                             <span className="boq-task-dur">{row.item.dur} يوم</span>
                         </span>

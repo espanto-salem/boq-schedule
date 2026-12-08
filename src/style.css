@@ -3545,3 +3545,12 @@ html body .boq-vz-col.is-on .boq-vz-bar { background: #14201b !important; }
   html body .boq-vz-track { height: 14px; border-radius: 7px; }
   html body .boq-vz-bar { border-radius: 7px; }
 }
+
+/* سطر الحالة: النقطة فاصل جوّه العنصر نفسه، فمش بتنزل لوحدها أول السطر */
+html body .boq-dash-status > span + span::before { content: "·"; color: var(--ds-ink-4, #94a3b8); margin-inline-end: 6px; }
+/* الموبايل: ملاحظات الجودة بتتكسر كاملة بدل ما تتقص جوّه صندوق 240px */
+@media (max-width: 700px) { html body .boq-issues { max-height: none; overflow: visible; } }
+/* الموبايل/الديسكتوب: خانة اسم المعتمد ما تاخدش 160px طول من flex-basis بتاع .boq-input */
+html body .boq-quality .boq-field input, html body .boq-quality .boq-field textarea { flex: 0 0 auto; }
+html body .boq-quality .boq-field input { height: 42px; }
+html body .boq-quality .boq-field textarea { height: auto; min-height: 62px; }
