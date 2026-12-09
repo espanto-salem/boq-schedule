@@ -415,6 +415,7 @@ function Editor(props: {
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
+            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? 'من قاعدة أسعارك' : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة" max={100} />
         </div>
 
@@ -626,7 +627,7 @@ export function App() {
     const [autoAudit, setAutoAudit] = useState<Awaited<ReturnType<typeof aiAuditRelations>> | null>(null);
     const [autoAuditState, setAutoAuditState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
     const auditFpRef = useRef('');
-    useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, 6000); return () => clearTimeout(t); }, [toast]);
+    useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, undo ? 20000 : 6000); return () => clearTimeout(t); }, [toast]);
     const [page, setPage] = useState('schedule');
     const [railRaw, setRailRaw] = useLocalState('boq.side.rail.v1', false);
     const railPref = railRaw === true;
@@ -4059,7 +4060,7 @@ export function App() {
                     <button type="button" className="boq-btn is-primary" onClick={() => setAiCmp(null)}>تمام، كمّل تلقائيًا</button>
                 </div>
             </div> : null}
-            <span className="boq-muted">«اقترح العلاقات بس» بيبني السوابق من مراحل البنود فوراً، وبيستبدل أي علاقات عملتها بإيدك، وبعدها النظام بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
+            <span className="boq-muted">«اقترح العلاقات بس» بيضيف السوابق من مراحل البنود كمقترحات بس، وعلاقاتك اللي عملتها بإيدك بتفضل زي ما هي، وبعدها النظام بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
             {(() => { void aiLogTick; const log = readAiLog(current.id); return log.length ? <details className="boq-details"><summary>سجل تغييرات النظام على المشروع ده ({log.length})</summary><ul className="boq-issues">{log.map((e, i) => <li key={i}><b>{fmtLogAt(e.at)}</b> — {e.text}</li>)}</ul></details> : null; })()}
 
             <div className="boq-itemtools">
@@ -4191,6 +4192,7 @@ export function App() {
             {schedule.cycle ? <Callout title="منحنى S متوقف — الجدول فيه حلقة مقفولة" tone="warning">
                 <Paragraph>طول ما في حلقة مقفولة في العلاقات، الجدول نفسه مش محسوب، فأي منحنى أو نسبة إنجاز هنا هتبقى رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» في صفحة الجدول، والمنحنى والمؤشرات هيرجعوا لوحدهم.</Paragraph>
             </Callout> : <>
+            {!project.baselinePlan ? <p className="boq-note is-warn" role="status">مفيش خط أساس مثبّت: «المخطط» هنا من الخطة الحالية اللي بتتغير مع أي تعديل، فمش انحراف رسمي. ثبّت خط الأساس من الإعدادات.</p> : null}
             <div className="boq-mini">
                 <div className="boq-stat"><span>المخطط حتى {fmtDate(parseISO(an.statusDate))}</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
                 <div className="boq-stat"><span>الفعلي</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
@@ -4568,7 +4570,8 @@ export function App() {
                 <span className="boq-ver boq-ver-set">إصدار النسخة: <b>{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</b></span>
                 {confirmClear
                     ? <>
-                        <button type="button" className="boq-btn is-danger" onClick={() => { update(emptyProject()); setOpenId(null); setConfirmClear(false); }}>أيوه، امسح الكل</button>
+                        <span className="boq-note is-warn" role="alert">هتتمسح {arBand(project.items.length)} من مشروع «{current?.name || project.name || 'من غير اسم'}»{project.items.length ? ' وعلاقاتها ومتابعتها' : ''}. تقدر تتراجع بعدها لمدة ثواني.</span>
+                        <button type="button" className="boq-btn is-danger" onClick={() => { const back = project; update(emptyProject()); setOpenId(null); setConfirmClear(false); setToast(`اتمسح ${arBand(back.items.length)}`); setUndo(() => () => { projectRef.current = back; update(back); setToast('رجّعنا المشروع زي ما كان'); }); }}>أيوه، امسح الكل</button>
                         <button type="button" className="boq-btn" onClick={() => setConfirmClear(false)}>لا</button>
                     </>
                     : <button type="button" className="boq-btn is-quiet" onClick={() => setConfirmClear(true)}>امسح كل البنود</button>}

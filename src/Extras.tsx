@@ -107,6 +107,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
     return <>
         <div className="boq-sub" title={TERM_TIP.EVM}>التكلفة الفعلية وقيمة الإنجاز (EVM)</div>
         <p className="boq-muted">اكتب التكلفة الفعلية المصروفة لكل بند (ج.م). المؤشرات بتتحسب على البنود اللي ليها تكلفة فعلية بس.</p>
+        {!project.baselinePlan ? <p className="boq-note is-warn" role="status">مفيش خط أساس مثبّت: المؤشرات دي مقارنة بالخطة الحالية اللي بتتغير مع أي تعديل، فمتعتمدش عليها كانحراف رسمي. ثبّت خط الأساس من «ثبّت الخطة الحالية كخط أساس» في الإعدادات.</p> : null}
         <div className="boq-mini boq-evm">
             <div className="boq-stat"><span>الميزانية BAC</span><b>{money(bac)}</b></div>
             <div className="boq-stat"><span>القيمة المخططة PV</span><b>{money(pv)}</b></div>
