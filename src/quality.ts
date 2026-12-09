@@ -112,3 +112,28 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         : `في الجدول ${joinAr(issues.map(phrase))}، من أصل ${items.length} بند.${why}`;
     return { score, issues, total: items.length, summary };
 }
+
+// حالة الاعتماد: بتتحسب من نفس قائمة الملاحظات، ومعادلة الدرجة نفسها ما اتغيرتش.
+// الأرقام ثابتة ومعلنة: مدة مستحيلة = أكتر من ABSURD_DAYS_PER_ITEM (120) يوم عمل للبند بعد 3 بنود فأكتر،
+// وحد المراجعة = REVIEW_SHARE (10%) من البنود، والتأخير الطويل = أكتر من 5 أيام عمل.
+export const REVIEW_SHARE = 0.1;
+export type ApprovalKey = 'invalid' | 'review' | 'prelim' | 'ok';
+export interface ApprovalState { key: ApprovalKey; label: string; reasons: string[]; hardBlock: boolean; needsOverride: boolean }
+export function approvalState(report: QualityReport, gate: number): ApprovalState {
+    const n = Math.max(1, report.total);
+    const cnt = (kind: QualityKind) => report.issues.find((i) => i.kind === kind)?.count || 0;
+    const pct = (c: number) => Math.round((c / n) * 100);
+    const hard: string[] = [];
+    if (cnt('cycle')) hard.push(`${cnt('cycle')} حلقة دائرية في العلاقات`);
+    if (cnt('reversed')) hard.push(`${cnt('reversed')} علاقة معكوسة`);
+    if (cnt('absurd-duration')) hard.push(`المدة الكلية أكتر من ${ABSURD_DAYS_PER_ITEM} يوم عمل للبند`);
+    if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
+    const rev: string[] = [];
+    if (cnt('no-logic')) rev.push(`${cnt('no-logic')} بند معزول من غير سابق ولا لاحق`);
+    const openEnds = cnt('open-start') + cnt('open-finish');
+    if (openEnds / n >= REVIEW_SHARE) rev.push(`${openEnds} طرف مفتوح (${pct(openEnds)}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
+    if (cnt('long-lag') / n >= REVIEW_SHARE) rev.push(`${cnt('long-lag')} بند بعلاقة تأخير أكتر من 5 أيام (${pct(cnt('long-lag'))}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
+    if (rev.length) return { key: 'review', label: 'يحتاج مراجعة', reasons: rev, hardBlock: false, needsOverride: true };
+    if (report.score < gate) return { key: 'review', label: 'يحتاج مراجعة', reasons: [`الدرجة ${report.score} أقل من ${gate}`], hardBlock: false, needsOverride: true };
+    return report.issues.length ? { key: 'prelim', label: 'صالح مبدئيًا', reasons: [report.summary], hardBlock: false, needsOverride: false } : { key: 'ok', label: 'صالح للاعتماد', reasons: [], hardBlock: false, needsOverride: false };
+}

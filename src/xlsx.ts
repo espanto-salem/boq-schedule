@@ -431,8 +431,8 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         const prodV = parseNum(get(row, cols.prod));
         const stageV = Math.round(parseNum(get(row, cols.stage)));
         const rowTags = [
-            ...(crewV > 0 ? [`#crew=${crewV}`] : []),
-            ...(prodV > 0 ? [`#prod=${prodV}`] : []),
+            ...(crewV > 0 ? [`#crew=${crewV}`] : cols.crew >= 0 && String(get(row, cols.crew)).trim() !== '' && crewV === 0 ? ['#crew=0'] : []),
+            ...(prodV > 0 ? [`#prod=${prodV}`] : cols.prod >= 0 && String(get(row, cols.prod)).trim() !== '' && prodV === 0 ? ['#prod=0'] : []),
             ...(stageV > 0 ? [`#stage=${stageV}`] : []),
         ];
         if (!name) { if (qty > 0 || parseNum(get(row, cols.rate)) > 0) skip(r, 'من غير وصف', row.filter(Boolean).join(' · ')); continue; }
@@ -507,11 +507,11 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()), skipped };
 }
 
-export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; skipped: (SkippedRow & { sheet: string })[]; }
+export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; dateCols: string[]; skipped: (SkippedRow & { sheet: string })[]; }
 
 // استيراد تلقائي لكل الشيتات اللي فيها بنود
 export function autoImport(sheets: SheetData[]): ImportSummary {
-    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [], skipped: [] };
+    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [], dateCols: [], skipped: [] };
     const run = (wantAuto: boolean) => sheets.forEach((sheet) => {
         const plan = detectPlan(sheet.rows);
         if (!plan || plan.auto !== wantAuto) return;
@@ -523,6 +523,7 @@ export function autoImport(sheets: SheetData[]): ImportSummary {
                 if (!name || name.length > 34) return;
                 if (parseNum(cell) === parseNum(cell)) return;
                 if (headCls(cell)) return;
+                if (/تاريخ|بدايه|بداية|نهايه|نهاية|\bstart\b|\bfinish\b|\bdate\b|\bend\b/i.test(name)) { if (!out.dateCols.includes(name)) out.dateCols.push(name); return; }
                 if (!out.unknown.includes(name)) out.unknown.push(name);
             });
         }

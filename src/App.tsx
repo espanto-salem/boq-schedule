@@ -504,6 +504,7 @@ const GANTT_MAX_ROWS = 600;
 const BIG_DEFER = 600;
 // أعمدة الملف اللي مش عارفينها من آخر استيراد ملف — بتتعرض في شاشة المراجعة
 let lastImportUnknown: string[] = [];
+let lastImportDateCols: string[] = [];
 let lastImportSkipped: { row: number; why: string; text: string; sheet: string }[] = [];
 const EMPTY_SCHEDULE = { items: [], total: 0, cycle: false, cycleIds: [], criticalIds: [] } as unknown as ReturnType<typeof compute>;
 
@@ -590,7 +591,7 @@ export function App() {
     const [confirmClear, setConfirmClear] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -2448,7 +2449,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, mode, skipped: fromPaste ? [] : lastImportSkipped });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, mode, skipped: fromPaste ? [] : lastImportSkipped });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -2718,6 +2719,7 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             lastImportUnknown = auto.unknown || [];
+            lastImportDateCols = auto.dateCols || [];
             lastImportSkipped = auto.skipped || [];
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
             if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
@@ -2774,6 +2776,7 @@ export function App() {
             const sheets = await readXlsxSheets(await file.arrayBuffer());
             const auto = autoImport(sheets);
             lastImportUnknown = auto.unknown || [];
+            lastImportDateCols = auto.dateCols || [];
             lastImportSkipped = auto.skipped || [];
             if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
             const parsed = parseBOQ(auto.lines.join('\n'));
@@ -3319,6 +3322,11 @@ export function App() {
                                 <li>من غير سعر: <b>{arBand(importReview.items.filter((it) => !(it.rate > 0)).length)}</b> (مش هيتدخلوا في التكلفة لحد ما تسعّرهم)</li>
                                 <li>من غير كمية واضحة: <b>{arBand(importReview.items.filter((it) => !(it.qty > 0)).length)}</b></li>
                                 {importReview.unknown.length ? <li>أعمدة في الملف التطبيق مش عارفها: {importReview.unknown.slice(0, 6).map((name) => `«${name}»`).join('، ')}{importReview.unknown.length > 6 ? ` و${importReview.unknown.length - 6} تاني` : ''} — العمود اللي مش متعرف عليه بيتقرا كنص ومش بيدخل الحساب.</li> : null}
+                                {importReview.dateCols && importReview.dateCols.length ? <li>أعمدة تواريخ اتجاهلت ({importReview.dateCols.slice(0, 4).join('، ')}): تواريخ المقايسة مش بتتقرا من الملف، والتواريخ بتتحسب من المدد والعلاقات والتقويم.</li> : null}
+                                {(() => { const z = importReview.items.filter((it) => !(it.qty > 0)).length; return z ? <li className="is-bad"><b>{arBand(z)}</b> من غير كمية هيتضافوا بكمية صفر، فمدتهم وتكلفتهم هتبقى صفر لحد ما تكتب الكمية.</li> : null; })()}
+                                {(() => { const z = importReview.items.filter((it) => it.unit === 'عدد' && /مقطوع/.test(it.name)).length; return z ? <li><b>{arBand(z)}</b> بند مقطوعية وحدتها اتسجلت «عدد» (مفيش وحدة مقطوعية منفصلة): السعر والكمية زي ما في الملف، بس راجع إن الكمية 1 والسعر هو إجمالي المقطوعية.</li> : null; })()}
+                                {importReview.zeroProd ? <li><b>{arBand(importReview.zeroProd)}</b> إنتاجيتهم صفر في الملف، فاتحط معدل افتراضي للوحدة بدلها. راجعها.</li> : null}
+                                {importReview.zeroCrew ? <li><b>{arBand(importReview.zeroCrew)}</b> عدد أطقمهم صفر في الملف، فاتحط طاقم تقديري بدله. راجعه.</li> : null}
                                 {importReview.skipped.length ? <li>صفوف مااتضافتش: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
@@ -3335,7 +3343,7 @@ export function App() {
                                 </>;
                             })()}
                             <div className="boq-modal-acts">
-                                <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>استورد البنود دي</button>
+                                <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>{(() => { const z = importReview.items.filter((it) => !(it.qty > 0)).length; return z ? `استورد البنود دي (${arBand(z)} منها بكمية صفر)` : 'استورد البنود دي'; })()}</button>
                                 <button type="button" className="boq-btn" onClick={() => setImportReview(null)}>تراجع</button>
                             </div>
                         </div>
@@ -4672,7 +4680,7 @@ export function App() {
             </>, document.body)}
         </nav>
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
-        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
+        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
             const dup = pendingImport.lines.filter((l) => { const f = l.split('\t'); return names.has(`${f[0]}|${Number(f[1])}`); }).length;

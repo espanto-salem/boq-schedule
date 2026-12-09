@@ -121,16 +121,41 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
     const items: Item[] = rows.map((row) => {
         const trade = guessTrade(row.name) || 'civil';
-        const hasPreds = row.preds.some((p) => ids.has(p.key));
+        const hasPreds = row.preds.some((p) => ids.has(p.key) && p.key !== row.key);
         const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
         return {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '', ...(row.startISO ? { fileStart: row.startISO } : {}), ...(row.endISO ? { fileEnd: row.endISO } : {}),
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
-            preds: row.preds.filter((p) => ids.has(p.key)).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.cstrType ? { cstrType: row.cstrType } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
+            preds: row.preds.filter((p) => ids.has(p.key) && p.key !== row.key).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.cstrType ? { cstrType: row.cstrType } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
         };
     });
+    // أمانة الاستيراد: أي علاقة اتشالت أو اتغيّرت لازم تتقال بالعدد
+    let selfRel = 0; let missingRel = 0;
+    rows.forEach((row) => row.preds.forEach((p) => { if (p.key === row.key) selfRel += 1; else if (!ids.has(p.key)) missingRel += 1; }));
+    if (selfRel) notes.push(`${selfRel} علاقة بند بيشاور على نفسه اتشالت من الاستيراد.`);
+    if (missingRel) notes.push(`${missingRel} علاقة بتشاور على بند مش موجود في الملف اتشالت من الاستيراد.`);
+    {
+        // حلقة دائرية: الاستيراد بيحصل زي ما هو، بس بنقول البنود المشتركة
+        const indeg = new Map<string, number>(); const succ = new Map<string, string[]>();
+        items.forEach((it) => { indeg.set(it.id, it.preds.length); it.preds.forEach((p) => succ.set(p.id, (succ.get(p.id) || []).concat([it.id]))); });
+        const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
+        let seen = 0;
+        while (queue.length) { const id = queue.shift() as string; seen += 1; (succ.get(id) || []).forEach((n) => { indeg.set(n, (indeg.get(n) || 0) - 1); if (indeg.get(n) === 0) queue.push(n); }); }
+        if (seen < items.length) {
+            let rest = items.filter((it) => (indeg.get(it.id) || 0) > 0 && it.preds.length);
+            for (let guard = 0; guard < items.length; guard += 1) {
+                const ids2 = new Set(rest.map((it) => it.id));
+                const hasSucc = new Set<string>(); rest.forEach((it) => it.preds.forEach((p) => { if (ids2.has(p.id)) hasSucc.add(p.id); }));
+                const next = rest.filter((it) => hasSucc.has(it.id));
+                if (next.length === rest.length) break;
+                rest = next;
+            }
+            const stuck = rest;
+            notes.unshift(`تنبيه: العلاقات في الملف فيها حلقة دائرية (بنود بتستنى بعضها). الجدول مش هيتحسب لحد ما تتصلح. أمثلة: ${stuck.slice(0, 4).map((it) => `«${(it.code ? it.code + ' ' : '') + it.name}»`.slice(0, 50)).join('، ')}${stuck.length > 4 ? ` و${stuck.length - 4} تانيين` : ''}.`);
+        }
+    }
     const miles = rows.filter((row) => row.milestone).length;
     if (miles) notes.push(`فيه ${miles} معلم (مدة صفر) اتقرا مدته صفر زي ما هو في الملف.`);
     return { project: { ...project, items, importedAsIs: true }, name, notes };
@@ -513,6 +538,7 @@ export function importXer(text: string): Imported {
         if (c > 0) taskCost.set(id, Math.max(taskCost.get(id) || 0, c));
     });
     let lagMixed = 0;
+    if (taskT.rows.length > 1 && !(tables.get('TASKPRED')?.rows || []).length) notes.push('الملف مفيهوش جدول علاقات (TASKPRED) أو فاضي: اتستوردت البنود من غير أي علاقة بينها، وكل بند اتثبّت على تاريخ بدايته. راجع العلاقات قبل ما تعتمد.');
     (tables.get('TASKPRED')?.rows || []).forEach((p) => {
         const hp = taskHrs.get(p.pred_task_id), hs = taskHrs.get(p.task_id);
         let lagH = dayH;
@@ -651,6 +677,7 @@ export function applySectionMerge(project: Project): { project: Project; merges:
 }
 
 export function importProjectFile(filename: string, text: string): Imported {
+    if (!text || !text.trim()) throw new Error('الملف فاضي (0 بايت أو من غير محتوى)، فمفيش حاجة تتستورد.');
     if (/\.xer$/i.test(filename) || text.startsWith('ERMHDR')) return importXer(text);
     return importMspdi(text);
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
-import { scheduleQuality } from './quality';
+import { scheduleQuality, approvalState } from './quality';
 // نسب صحيحة بتجمع ١٠٠ بالظبط: بنقرّب لتحت وبنوزّع الباقي على أكبر كسور (أكبر باقي)
 const pctSplit = (vals: number[], total: number): number[] => {
     if (total <= 0) return vals.map(() => 0);
@@ -110,6 +110,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const [ovReason, setOvReason] = useState('');
     const approved = project.approval;
     const belowGate = quality.score < QUALITY_GATE;
+    const astate = approvalState(quality, QUALITY_GATE);
+    const needOv = belowGate || astate.needsOverride;
     const canApprove = approver.trim().length >= 3;
     const canOverride = canApprove && ovReason.trim().length >= 15;
     // F05/قرار 4: أي تأخير عن تاريخ التسليم بيمنع الاعتماد لحد قرار موثق (خطة ضغط أو تمديد)
@@ -117,7 +119,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const delayDays = project.deadline && finishISO ? Math.round((Date.parse(finishISO) - Date.parse(project.deadline)) / 86400000) : 0;
     const lateBlock = delayDays > 0;
     const [delayPlan, setDelayPlan] = useState('');
-    const canApproveNow = (belowGate ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
+    const canApproveNow = !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {
         const total = Math.max(1, schedule.total);
@@ -382,7 +384,7 @@ body { margin: 0; padding: 0; }
         {inc.kpi && onGoPage && actualNow == null ? <div className="boq-dash-cta"><span>كارت الإنجاز الفعلي فاضي لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
 
         <div className="boq-dash-card boq-quality">
-            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100`}</span></div>
+            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100 · ${astate.label}`}</span></div>
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {!noItems && quality.issues.length ? <ul className="boq-issues">
@@ -390,11 +392,11 @@ body { margin: 0; padding: 0; }
             </ul> : null}
             {onApprove ? <div className="boq-approve">
                 {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
-                    {belowGate ? <p className="boq-note is-warn">الدرجة {quality.score} أقل من العتبة {QUALITY_GATE}، فالاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
+                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {quality.score} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
-                    {belowGate ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
+                    {needOv ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
                     {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
-                    <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={!canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : belowGate ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(belowGate ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : belowGate ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={!canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : needOv ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(needOv ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : needOv ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
                 </div>}
             </div> : null}
         </div>
