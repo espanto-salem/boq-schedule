@@ -4444,9 +4444,10 @@ export function App() {
             </div>
             <div className="boq-mini">
                 <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (مش نهائي) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{(priceSplit.mixed || priceSplit.none > 0) ? <small className="boq-muted">منها مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.unk > 0 ? ` (منها ${money(priceSplit.unk)} بسعر من غير مصدر)` : ''}{priceSplit.none ? ` · و${arBand(priceSplit.none)} بلا سعر مش داخل الرقم` : ''}</small> : null}</div>
-                <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
-                <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
-                <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
+                <div className="boq-stat"><span>{`متوسط الصرف الشهري${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{an.months.length ? `${money(an.totalCost / an.months.length)} ج.م` : '0'}</b>{priceSplit.none ? <small className="boq-muted">من المسعّر بس</small> : null}</div>
+                <div className="boq-stat"><span>{`أعلى شهر صرف${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{an.months.length && an.totalCost > 0 ? `${money(Math.max(...an.months.map((row) => row.cost)))} ج.م` : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}{priceSplit.none ? ' · من المسعّر بس' : ''}</small> : null}</div>
+                <div className="boq-stat"><span>{`تكلفة يوم العمل${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{schedule.total ? `${money(an.totalCost / schedule.total)} ج.م` : '0'}</b>{priceSplit.none ? <small className="boq-muted">من المسعّر بس</small> : null}</div>
+                {priceSplit.none ? <p className="boq-note" style={{ flexBasis: '100%' }}>{`التلات أرقام اللي فوق محسوبة من التكلفة المسعّرة بس: ${arBand(priceSplit.none)} من ${schedule.items.length} بند من غير سعر ومش داخل الحساب، فالمتوسط وأعلى شهر وتكلفة يوم العمل أقل من الحقيقة — مش رقم نهائي.`}</p> : null}
             </div>
             {(() => {
                 // F10: التدفق الشهري كامل (شهر/مبلغ/تراكمي) + تحذير تركيز لو شهر واحد فوق 50%

@@ -134,7 +134,7 @@ function boqUnpack(b64: string): Record<string, unknown> | undefined {
         return Object.keys(out).length ? out : undefined;
     } catch (e) { void e; return undefined; }
 }
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; ord?: number; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; ord?: number; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string; progress?: number; actStart?: string; actEnd?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -151,6 +151,10 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
             stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
             preds: row.preds.filter((p) => ids.has(p.key) && p.key !== row.key).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.cstrType ? { cstrType: row.cstrType } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
+            // الإنجاز المسجّل في الملف بيرجع زي ما هو — استيراد بيمسح الإنجاز معناه ضياع شغل المستخدم
+            ...(row.progress !== undefined ? { progress: row.progress } : {}),
+            ...(row.actStart ? { actStart: row.actStart } : {}),
+            ...(row.actEnd ? { actEnd: row.actEnd } : {}),
         };
         if (row.boq) { restored += 1; const merged = { ...base, ...(row.boq as Partial<Item>) } as unknown as Record<string, unknown>; BOQ_KEYS.forEach((k) => { if (!(k in (row.boq as object))) delete merged[k]; }); return merged as unknown as Item; }
         return base;
@@ -436,7 +440,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
                     remain_drtn_hr_cnt: Math.round(hrsOf(item) * (1 - pct / 100)), act_work_qty: Math.round(hrsOf(item) * (pct / 100)),
                     remain_work_qty: Math.round(hrsOf(item) * (1 - pct / 100)), target_work_qty: hrsOf(item), target_drtn_hr_cnt: hrsOf(item),
                     target_equip_qty: 0, act_equip_qty: 0, remain_equip_qty: 0,
-                    cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
+                    cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: item.actStart ? xerDate(new Date(item.actStart + 'T00:00:00Z'), '08:00') : pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: item.actEnd ? xerDate(new Date(item.actEnd + 'T00:00:00Z'), '17:00') : pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
                     // ع-3: لو الفلوت سالب، LS الحقيقي قبل بداية المشروع — بنستخدم lateStartISO المحسوب بدقة بدل ما يتقص عند البداية
                     late_start_date: xerDate(item.lateStartISO ? new Date(item.lateStartISO + 'T00:00:00Z') : dateFor(project.start, item.ls, project.weekend), '08:00'),
                     late_end_date: xerDate(item.lateEndISO ? new Date(item.lateEndISO + 'T00:00:00Z') : dateFor(project.start, Math.max(item.ls, item.lf - 1), project.weekend), '17:00'),
@@ -614,7 +618,7 @@ export function importXer(text: string): Imported {
         const cdate = String(r.cstr_date || '').slice(0, 10);
         // كل أنواع القيود (بداية ونهاية) بتتحفظ — قبل كده كان بيتجاهل MFO/MEOB/SNLT/FNLT تمامًا والقيد يضيع في التصدير
         const cstr = cdate && /^CS_/i.test(ctype) ? cdate : '';
-        rows.push({ boq: (() => { const v = udfBoq.get(r.task_id); const m = v ? /g=boq:([A-Za-z0-9+/=]+)/.exec(v) : null; return m ? boqUnpack(m[1]) : undefined; })(), key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, cost: taskCost.get(r.task_id) || 0, sec: wbsCanon.get(wbsName.get(r.wbs_id) || '') || '', msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
+        rows.push({ boq: (() => { const v = udfBoq.get(r.task_id); const m = v ? /g=boq:([A-Za-z0-9+/=]+)/.exec(v) : null; return m ? boqUnpack(m[1]) : undefined; })(), key: r.task_id, name: r.task_name || r.task_code || `مهمة ${r.task_id}`, days: hoursToDays(hours, calH), startISO: start, preds: preds.get(r.task_id) || [], milestone: mile || hours === 0, code: r.task_code, cal: String(r.clndr_id || ''), hrs: hours, cstr, cstrOn: !!cstr && /^CS_(MSO|MANDSTART)$/i.test(ctype), cstrType: /^CS_/.test(ctype) ? ctype : undefined, progress: (() => { const pct = Number(r.phys_complete_pct); return Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : undefined; })(), actStart: (r.act_start_date || '').slice(0, 10) || undefined, actEnd: (r.act_end_date || '').slice(0, 10) || undefined, cost: taskCost.get(r.task_id) || 0, sec: wbsCanon.get(wbsName.get(r.wbs_id) || '') || '', msKind: /FinMile/i.test(r.task_type || '') ? 'F' : /Mile/i.test(r.task_type || '') ? 'S' : undefined });
     });
     // D17: التقاويم بساعات جزئية بتتحسب بمحرك الساعات (hourcal.ts) فمفيش تنبيه فرق مطلوب
     notes.push('التواريخ اتحسبت من جديد بالعلاقات والتقويم (CPM)، ومهام من غير سوابق اتثبّتت على تاريخ بدايتها.');

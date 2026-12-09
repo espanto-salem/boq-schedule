@@ -51,6 +51,9 @@ export interface Item {
     libRef?: { sec: string; ref: string; date: string; name: string };
     prodSrc?: 'lib' | 'user' | 'est' | 'rules';
     progress?: number;
+    /** تاريخ بداية/نهاية فعلية زي ما اتسجلت في الملف المستورد — بتترجع زي ما هي عند التصدير */
+    actStart?: string;
+    actEnd?: string;
     workers?: number;
     equip?: number;
     extraCost?: number;

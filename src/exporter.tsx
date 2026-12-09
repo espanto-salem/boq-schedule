@@ -340,6 +340,8 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
 }
 
 export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body: React.ReactNode }[] {
+    // بنود من غير سعر: أي رقم تكلفة في التقرير لازم يقول إنه جزئي
+    const unpriced = c.project.items.filter((it) => costOf(it) <= 0).length;
     const { schedule, project, an } = c;
     const has = (id: SectionId) => sections.includes(id);
     const items = sortedItems(c);
@@ -427,7 +429,8 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         pages.push({
             title: 'التدفق النقدي الشهري',
             body: an.totalCost > 0
-                ? <><div className="boq-pgrid is-4"><Stat label="إجمالي التكلفة" value={`${money(an.totalCost)} ج.م`} /><Stat label="متوسط الصرف الشهري" value={money(an.totalCost / Math.max(1, an.months.length))} /><Stat label="أعلى شهر" value={money(Math.max(...an.months.map((row) => row.cost)))} /></div>
+                ? <><div className="boq-pgrid is-4"><Stat label="إجمالي التكلفة" value={`${money(an.totalCost)} ج.م`} /><Stat label={unpriced ? 'متوسط الصرف الشهري (جزئي)' : 'متوسط الصرف الشهري'} value={`${money(an.totalCost / Math.max(1, an.months.length))} ج.م`} /><Stat label={unpriced ? 'أعلى شهر (جزئي)' : 'أعلى شهر'} value={`${money(Math.max(...an.months.map((row) => row.cost)))} ج.م`} /></div>
+                    {unpriced ? <div className="boq-pwarn">{`الأرقام دي من التكلفة المسعّرة بس — ${unpriced} بند من غير سعر مش داخل الحساب، فالمتوسط وأعلى شهر أقل من الحقيقة.`}</div> : null}
                     <BarChart values={an.months.map((row) => row.cost)} ticks={cd.monthTicks} color="#73a89a" label="التدفق" line={an.months.map((row) => row.cum)} lineColor="#d62839" lineLabel="التراكمي" /></>
                 : <div className="boq-pwarn">مفيش أسعار في المشروع، فالتدفق النقدي مش متاح.</div>,
         });
