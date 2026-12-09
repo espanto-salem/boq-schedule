@@ -107,7 +107,7 @@ export function exportMspdi(project: Project, name: string): string {
         const o = outline.get(item.id) as { uid: number; on: string; lvl: number; firstOf?: string };
         let sumXml = '';
         if (o.firstOf) { const g = items.filter((x) => (x.sec || '').trim() === o.firstOf); const so = outline.get('sum:' + o.firstOf) as { uid: number; on: string }; const sMin = Math.min(...g.map((x) => startOf(x).getTime())); const sMax = Math.max(...g.map((x) => finishOf(x).getTime())); const esMin = Math.min(...g.map((x) => x.es)); const efMax = Math.max(...g.map((x) => x.ef)); sumXml = `<Task><UID>${so.uid}</UID><ID>${so.uid}</ID><Name>${esc(o.firstOf)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${so.on}</WBS><OutlineNumber>${so.on}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(new Date(sMin), '08:00:00')}</Start><Finish>${stamp(new Date(sMax), '17:00:00')}</Finish><Duration>PT${Math.max(0, efMax - esMin) * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>0</Milestone><Summary>1</Summary></Task>`; }
-        return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical>${xmlMoney(item, startOf(item))}<ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType><CalendarUID>${calUidOf(item)}</CalendarUID>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}${preds}${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=boq:${boqPack(project.items.find((x) => x.id === item.id) || item)}</Value></ExtendedAttribute>${xmlBaseline(item, startOf(item), finishOf(item))}</Task>`;
+        return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical>${xmlMoney(item, startOf(item))}<ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType><CalendarUID>${calUidOf(item)}</CalendarUID>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}${preds}${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=boq:${boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id))}</Value></ExtendedAttribute>${xmlBaseline(item, startOf(item), finishOf(item))}</Task>`;
     }).join('');
     const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CurrencyDigits>0</CurrencyDigits><CurrencySymbol>ج.م</CurrencySymbol><CurrencyCode>EGP</CurrencyCode><CurrencySymbolPosition>1</CurrencySymbolPosition><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
@@ -117,10 +117,11 @@ export function exportMspdi(project: Project, name: string): string {
 // ناقل بيانات المقايسة: الملف اللي بيطلّعه جدول بيشيل كمية/وحدة/سعر/إنتاجية/طاقم/ساعات/قسم/كود جوّاه،
 // فلما يتفتح تاني في جدول الحقول دي بترجع زي ما كانت. ملفات بريمافيرا وMS Project العادية مالهاش الناقل ومعاملتها زي ما هي.
 const BOQ_KEYS = ['code', 'trade', 'unit', 'qty', 'rate', 'rateSrc', 'fileRate', 'crew', 'prod', 'prodSrc', 'stage', 'manual', 'manualSet', 'pin', 'sec', 'sub', 'hrs', 'extraCost', 'cal'] as const;
-function boqPack(item: object): string {
+function boqPack(item: object, ord?: number): string {
     const src = item as Record<string, unknown>; const o: Record<string, unknown> = {};
     BOQ_KEYS.forEach((k) => { if (src[k] !== undefined && src[k] !== null) o[k] = src[k]; });
     o.manualSet = !!src.manualSet;
+    if (typeof ord === 'number') o.ord = ord;
     return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
 function boqUnpack(b64: string): Record<string, unknown> | undefined {
@@ -129,10 +130,11 @@ function boqUnpack(b64: string): Record<string, unknown> | undefined {
         if (!o || typeof o !== 'object') return undefined;
         const out: Record<string, unknown> = {};
         BOQ_KEYS.forEach((k) => { if (k in o) out[k] = (o as Record<string, unknown>)[k]; });
+        if (typeof (o as Record<string, unknown>).ord === 'number') out.ord = (o as Record<string, unknown>).ord;
         return Object.keys(out).length ? out : undefined;
     } catch (e) { void e; return undefined; }
 }
-function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
+function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; ord?: number; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
@@ -181,6 +183,13 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     const miles = rows.filter((row) => row.milestone).length;
     if (miles) notes.push(`فيه ${miles} معلم (مدة صفر) اتقرا مدته صفر زي ما هو في الملف.`);
     if (restored) notes.unshift(`الملف اتطلّع من جدول: رجّعت كمية ووحدة وسعر وإنتاجية وطاقم وساعات وقسم وكود ${arBand(restored)} من ${arBand(items.length)} زي ما كانوا.`);
+    // ترتيب البنود زي ما كان في المشروع الأصلي: الناقل بيشيل رقم كل بند، والاستيراد بيرتّب عليه
+    if (restored === items.length && items.length > 1 && rows.every((r) => r.boq && typeof (r.boq as { ord?: unknown }).ord === 'number')) {
+        const order = rows.map((r, i) => [(r.boq as { ord: number }).ord, i] as [number, number]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+        const sorted = order.map((i) => items[i]);
+        items.length = 0;
+        sorted.forEach((it) => items.push(it));
+    }
     const allRestored = restored === items.length && items.length > 0;
     // مشروع جدول ما كانش فيه تقاويم مخصصة: التقويم الافتراضي اللي كان في الملف بس بيتشال، والإجازات والراحة بترجع من الملف زي ما هي
     const dropCals = allRestored && !items.some((it) => it.cal);
@@ -447,7 +456,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
         T('TASKPRED', ['task_pred_id', 'task_id', 'pred_task_id', 'proj_id', 'pred_proj_id', 'pred_type', 'lag_hr_cnt', 'comments', 'float_path', 'aref', 'arls'],
             items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => [0, taskId.get(item.id) as number, taskId.get(p.id) as number, 1, 1, XER_PRED[p.type] || 'PR_FS', (typeof p.lagH === 'number' && Math.abs(p.lagH / hpdOf(item) - (p.lag || 0)) < 0.01 ? p.lagH : (p.lag || 0) * hpdOf(item)), '', '', '', ''])).map((row, i) => { row[0] = 5000 + i; return row; })),
         T('UDFTYPE', ['udf_type_id', 'table_name', 'udf_type_name', 'udf_type_label', 'logical_data_type', 'super_flag'], [[9001, 'TASK', 'gadwal_boq', 'Gadwal BOQ', 'FT_TEXT', 'N']]),
-        T('UDFVALUE', ['udf_type_id', 'fk_id', 'proj_id', 'udf_date', 'udf_number', 'udf_text', 'udf_code_id'], items.map((item) => [9001, taskId.get(item.id) as number, 1, '', '', 'g=boq:' + boqPack(project.items.find((x) => x.id === item.id) || item), ''])),
+        T('UDFVALUE', ['udf_type_id', 'fk_id', 'proj_id', 'udf_date', 'udf_number', 'udf_text', 'udf_code_id'], items.map((item) => [9001, taskId.get(item.id) as number, 1, '', '', 'g=boq:' + boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id)), ''])),
         T('SCHEDOPTIONS', ['schedoptions_id', 'proj_id', 'sched_calendar_on_relationship_lag'], [[1, 1, project.lagCal === 'pred' ? 'rcal_Predecessor' : project.lagCal === '24h' ? 'rcal_24Hour' : 'rcal_Successor']]),
         T('RSRC', ['rsrc_id', 'parent_rsrc_id', 'clndr_id', 'rsrc_name', 'rsrc_short_name', 'rsrc_type', 'active_flag', 'max_qty_per_hr'],
             xTrades.map((t, i) => [i + 1, '', 1, 'عمالة ' + (TRADE_LABEL[t] || t), 'R' + (i + 1), 'RT_Labor', 'Y', Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))])),

@@ -592,7 +592,7 @@ export function App() {
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[] } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; newProj?: { name: string }; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -968,6 +968,8 @@ export function App() {
     }, [ready, libStored, stored, loaded]);
 
     const freshIds = useRef<Set<string>>(new Set());
+    // مشروع جديد من ملف: ما بيتعملش غير لما المستخدم يأكد الاستيراد من شاشة المراجعة
+    const newProjRef = useRef<{ name: string } | null>(null);
     // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
     const fileImported = useRef<Set<string>>(new Set());
     const commit = (next: Lib, savedOpen = false) => {
@@ -2450,7 +2452,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, lump: parsed.lump, mode, skipped: fromPaste ? [] : lastImportSkipped });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, lump: parsed.lump, newProj: newProjRef.current || undefined, mode, skipped: fromPaste ? [] : lastImportSkipped });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -2484,7 +2486,7 @@ export function App() {
         setProdProps((cur) => cur.filter((x) => x !== pr));
     };
 
-    const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean }) => {
+    const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; newProj?: { name: string } }) => {
         setImportReview(null);
         const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
         const leftNote = leftOver.length
@@ -2500,7 +2502,13 @@ export function App() {
         const next = finalizeFreshProject(enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) })).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
-        update(next);
+        if (rev.newProj) {
+            const nid = uid();
+            newProjRef.current = null;
+            keepNoteFor.current = nid;
+            fileImported.current.add(nid); freshIds.current.delete(nid);
+            commit({ current: nid, list: libRef.current.list.concat([{ id: nid, name: rev.newProj.name, project: next }]) });
+        } else update(next);
         setLinkAudit(auditLinks(next)); setRelReview(true);
         // مفيش أي طلب للذكاء الاصطناعي هنا: الاستيراد بيخلص بالقواعد المحلية، وأي طلب خارجي بيبدأ من زرار المستخدم
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
@@ -2548,7 +2556,9 @@ export function App() {
             keepNoteFor.current = id;
             setOpenId(null);
             const warn = r.notes.filter((n) => /حلقة دائرية|اتشالت من الاستيراد|مفيهوش جدول علاقات/.test(n));
-            if (warn.length) { setInteropReview({ r, np, fileClamped, fileName: file.name, warn }); return; }
+            // فحص العلاقات بالمحرك نفسه قبل الفتح: الحلقة والروابط المعكوسة بتظهر هنا قبل أي استيراد
+            const audit = auditLinks(np).filter((e) => e.kind === 'cycle' || e.kind === 'reversed').slice(0, 6).map((e) => e.text);
+            if (warn.length || audit.length) { setInteropReview({ r, np, fileClamped, fileName: file.name, warn: warn.concat(audit) }); return; }
             finishInterop(r, np, fileClamped, file.name, id);
             setInteropMsg('');
         } catch (error) {
@@ -2713,7 +2723,8 @@ export function App() {
         const taken = new Set(libRef.current.list.map((entry) => entry.name));
         let name = rawName; let n = 2;
         while (taken.has(name)) { name = `${rawName} (${n})`; n += 1; }
-        commit({ current: id, list: libRef.current.list.concat([{ id, name, project: base }]) });
+        void id;
+        newProjRef.current = { name };
         setOpenId(null);
         runImport(text, pend.lead, base, false, 'new');
     };
@@ -3326,7 +3337,7 @@ export function App() {
                     {interopReview && createPortal(<div className="boq-modal-back" onClick={() => setInteropReview(null)}>
                         <div className="boq-modal" role="dialog" aria-label="راجع الملف قبل الفتح" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع الملف قبل ما يتفتح</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setInteropReview(null)}>×</button></div>
-                            <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: {arBand(interopReview.np.items.length)}. لقينا في الملف حاجات لازم تعرفها قبل ما يتفتح:</p>
+                            <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: <b>{arBand(interopReview.np.items.length)}</b> و<b>{arRel(interopReview.np.items.reduce((a, x) => a + (x.preds || []).length, 0))}</b> بينهم. حاجات لازم تعرفها قبل ما يتفتح:</p>
                             <ul className="boq-issues">{interopReview.warn.map((w, i) => <li key={i} className="is-bad">{w}</li>)}</ul>
                             <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>
                             <div className="boq-modal-acts">
@@ -3335,7 +3346,7 @@ export function App() {
                             </div>
                         </div>
                     </div>, document.body)}
-                    {importReview && createPortal(<div className="boq-modal-back" onClick={() => setImportReview(null)}>
+                    {importReview && createPortal(<div className="boq-modal-back" onClick={() => { newProjRef.current = null; setImportReview(null); }}>
                         <div className="boq-modal" role="dialog" aria-label="مراجعة الاستيراد قبل التنفيذ" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع قبل الاستيراد</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportReview(null)}>×</button></div>
                             <p className="boq-note">اتعرفنا على <b>{arBand(importReview.items.length)}</b> {importReview.mode === 'new' ? 'هيدخلوا مشروع جديد' : importReview.mode === 'replace' ? 'هيدخلوا بدل البنود الحالية' : importReview.mode === 'add' ? 'هيتضافوا للبنود الحالية' : 'هيدخلوا الجدول'}. راجع الأرقام دي الأول:</p>
@@ -3365,7 +3376,7 @@ export function App() {
                             })()}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => applyImport(importReview)}>{(() => { const z = importReview.items.filter((it) => !(it.qty > 0)).length; return z ? `استورد البنود دي (${arBand(z)} منها بكمية صفر)` : 'استورد البنود دي'; })()}</button>
-                                <button type="button" className="boq-btn" onClick={() => setImportReview(null)}>تراجع</button>
+                                <button type="button" className="boq-btn" onClick={() => { newProjRef.current = null; setImportReview(null); }}>تراجع</button>
                             </div>
                         </div>
                     </div>, document.body)}
