@@ -589,9 +589,10 @@ export function App() {
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
+    const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[] } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -2449,7 +2450,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, mode, skipped: fromPaste ? [] : lastImportSkipped });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, lump: parsed.lump, mode, skipped: fromPaste ? [] : lastImportSkipped });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -2521,6 +2522,18 @@ export function App() {
         setImportNote(`${lead}${addedCount > 0 ? `اتضافت ${arBand(addedCount)}` : 'ما اتضافش أي بند جديد'}. ${rated ? `الأسعار اتقرت من الملف لـ ${arBand(rated)} واتحسبت التكلفة تلقائياً. ` : ''}${divNote} المدد دي تقدير مبدئي من مكتبة الإنتاجية والقواعد الهندسية، وثابتة زي ما هي لحد ما تطلب تحسينها بنفسك بزر «قدّر تلقائيًا».${rated < parsedItems.length ? ' في بنود من غير سعر — التطبيق مش بيقدّر أسعار من نفسه؛ لو عايز تقديرها هتلاقي زر «قدّر الأسعار الناقصة تلقائيًا» في صفحة التكلفة.' : ''}${dbSeed.added ? ` أسعار الملف (${dbSeed.added} سعر) اتضافت لقاعدة بيانات الأسعار في المتصفح ده (بقت ${arBand(dbSeed.total)}) عشان تقدر تسعّر بيها أي مشروع تاني من «تسعير جماعي».` : ''}${leftNote}`);
     };
 
+    const finishInterop = (r: ReturnType<typeof importProjectFile>, np: Project, fileClamped: boolean, fileName: string, id: string) => {
+        keepNoteFor.current = id;
+        setOpenId(null);
+            const baseName = r.name || fileName;
+            // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
+            const dup = libRef.current.list.find((x) => x.name === baseName);
+            if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
+            fileImported.current.add(id); freshIds.current.delete(id);
+            commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
+            setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${r.notes.join(' ')}`);
+        setInteropMsg('');
+    };
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
@@ -2534,16 +2547,12 @@ export function App() {
             const id = uid();
             keepNoteFor.current = id;
             setOpenId(null);
-            const baseName = r.name || file.name;
-            // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
-            const dup = libRef.current.list.find((x) => x.name === baseName);
-            if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
-            fileImported.current.add(id); freshIds.current.delete(id);
-            commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
-            setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${r.notes.join(' ')}`);
+            const warn = r.notes.filter((n) => /حلقة دائرية|اتشالت من الاستيراد|مفيهوش جدول علاقات/.test(n));
+            if (warn.length) { setInteropReview({ r, np, fileClamped, fileName: file.name, warn }); return; }
+            finishInterop(r, np, fileClamped, file.name, id);
             setInteropMsg('');
         } catch (error) {
-            setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
+            { const m = `مقدرتش أقرا الملف: ${String((error as Error).message || error)}`; setImportNote(m); setToast(m); }
         }
     };
     // ترحيل المشاريع القديمة: قبل ما نقرا شجرة الـWBS، القسم كان فاضي في كل بند مستورد.
@@ -2584,7 +2593,7 @@ export function App() {
             setImportNote(`اتكمّل قسم ${arBand(filled)} من الملف (اتطابقوا بالكود أو بالاسم). ${already ? `${arBand(already)} كان قسمهم موجود. ` : ''}${missed ? `${arBand(missed)} مالقيتلهمش قسم في الملف. ` : ''}مفيش أي تغيير في العلاقات ولا الأسعار ولا المدد.`);
             setInteropMsg('');
         } catch (error) {
-            setImportNote(`مقدرتش أقرا الملف: ${String((error as Error).message || error)}`);
+            { const m = `مقدرتش أقرا الملف: ${String((error as Error).message || error)}`; setImportNote(m); setToast(m); }
         }
     };
 
@@ -2725,7 +2734,7 @@ export function App() {
             if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرأ الملف${auto.sheets.length > 1 ? ` (${auto.sheets.length} أوراق)` : ''}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}.${auto.skipped.length ? ` ${arRow(auto.skipped.length)} مش بنود مااتضافوش — شوفهم في تقرير الاستيراد.` : ''} `, file.name);
         } catch (error) {
-            setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.');
+            { setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.'); setToast('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx (مش xls القديم)، أو حوّله لـ xlsx الأول وجرّب تاني.'); }
         }
     };
 
@@ -2797,7 +2806,7 @@ export function App() {
             setMergePreview({ ...diff, fileName: file.name });
             setImportNote('');
         } catch (error) {
-            setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.');
+            { setImportNote('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.'); setToast('مقدرتش أقرا الملف. اتأكد إنه Excel بامتداد xlsx.'); }
         }
     };
 
@@ -3314,6 +3323,18 @@ export function App() {
                             </div>
                         </div>
                     </div>, document.body)}
+                    {interopReview && createPortal(<div className="boq-modal-back" onClick={() => setInteropReview(null)}>
+                        <div className="boq-modal" role="dialog" aria-label="راجع الملف قبل الفتح" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>راجع الملف قبل ما يتفتح</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setInteropReview(null)}>×</button></div>
+                            <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: {arBand(interopReview.np.items.length)}. لقينا في الملف حاجات لازم تعرفها قبل ما يتفتح:</p>
+                            <ul className="boq-issues">{interopReview.warn.map((w, i) => <li key={i} className="is-bad">{w}</li>)}</ul>
+                            <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>
+                            <div className="boq-modal-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => { const v = interopReview; setInteropReview(null); finishInterop(v.r, v.np, v.fileClamped, v.fileName, uid()); }}>افتح الملف زي ما هو</button>
+                                <button type="button" className="boq-btn" onClick={() => setInteropReview(null)}>مش دلوقتي</button>
+                            </div>
+                        </div>
+                    </div>, document.body)}
                     {importReview && createPortal(<div className="boq-modal-back" onClick={() => setImportReview(null)}>
                         <div className="boq-modal" role="dialog" aria-label="مراجعة الاستيراد قبل التنفيذ" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع قبل الاستيراد</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportReview(null)}>×</button></div>
@@ -3323,10 +3344,10 @@ export function App() {
                                 <li>من غير كمية واضحة: <b>{arBand(importReview.items.filter((it) => !(it.qty > 0)).length)}</b></li>
                                 {importReview.unknown.length ? <li>أعمدة في الملف التطبيق مش عارفها: {importReview.unknown.slice(0, 6).map((name) => `«${name}»`).join('، ')}{importReview.unknown.length > 6 ? ` و${importReview.unknown.length - 6} تاني` : ''} — العمود اللي مش متعرف عليه بيتقرا كنص ومش بيدخل الحساب.</li> : null}
                                 {importReview.dateCols && importReview.dateCols.length ? <li>أعمدة تواريخ اتجاهلت ({importReview.dateCols.slice(0, 4).join('، ')}): تواريخ المقايسة مش بتتقرا من الملف، والتواريخ بتتحسب من المدد والعلاقات والتقويم.</li> : null}
-                                {(() => { const z = importReview.items.filter((it) => !(it.qty > 0)).length; return z ? <li className="is-bad"><b>{arBand(z)}</b> من غير كمية هيتضافوا بكمية صفر، فمدتهم وتكلفتهم هتبقى صفر لحد ما تكتب الكمية.</li> : null; })()}
-                                {(() => { const z = importReview.items.filter((it) => it.unit === 'عدد' && /مقطوع/.test(it.name)).length; return z ? <li><b>{arBand(z)}</b> بند مقطوعية وحدتها اتسجلت «عدد» (مفيش وحدة مقطوعية منفصلة): السعر والكمية زي ما في الملف، بس راجع إن الكمية 1 والسعر هو إجمالي المقطوعية.</li> : null; })()}
-                                {importReview.zeroProd ? <li><b>{arBand(importReview.zeroProd)}</b> إنتاجيتهم صفر في الملف، فاتحط معدل افتراضي للوحدة بدلها. راجعها.</li> : null}
-                                {importReview.zeroCrew ? <li><b>{arBand(importReview.zeroCrew)}</b> عدد أطقمهم صفر في الملف، فاتحط طاقم تقديري بدله. راجعه.</li> : null}
+                                {(() => { const z = importReview.items.filter((it) => !(it.qty > 0)).length; return z ? <li className="is-bad"><b>{arBand(z)}</b> من البنود من غير كمية، وهيتضافوا بكمية صفر، فمدتهم وتكلفتهم هتبقى صفر لحد ما تكتب الكمية.</li> : null; })()}
+                                {(() => { const z = Math.max(importReview.lump || 0, importReview.items.filter((it) => it.unit === 'عدد' && /مقطوع/.test(it.name)).length); return z ? <li className="is-bad"><b>{arBand(z)}</b> من البنود وحدتها مقطوعية (LS) واتسجلت «عدد»: مفيش وحدة مقطوعية منفصلة في التطبيق. السعر والكمية زي ما في الملف، بس راجع إن الكمية 1 والسعر هو إجمالي المقطوعية.</li> : null; })()}
+                                {importReview.zeroProd ? <li><b>{arBand(importReview.zeroProd)}</b> من البنود إنتاجيتها صفر في الملف، فاتحط معدل افتراضي للوحدة بدلها. راجعها.</li> : null}
+                                {importReview.zeroCrew ? <li><b>{arBand(importReview.zeroCrew)}</b> من البنود عدد أطقمها صفر في الملف، فاتحط طاقم تقديري بدله. راجعه.</li> : null}
                                 {importReview.skipped.length ? <li>صفوف مااتضافتش: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
@@ -3335,7 +3356,7 @@ export function App() {
                             {(() => {
                                 const check = validateImport(importReview.items);
                                 return <>
-                                    <p className="boq-note"><b>تقرير التحقق:</b> {check.summary}</p>
+                                    <p className="boq-note"><b>تقرير التحقق:</b> {!check.issues.length && (importReview.lump || importReview.zeroProd || importReview.zeroCrew || (importReview.dateCols && importReview.dateCols.length)) ? 'مفيش أخطاء تمنع الاستيراد، بس فيه ملاحظات فوق لازم تراجعها قبل ما تأكد.' : check.summary}</p>
                                     {check.issues.length ? <ul className="boq-issues">
                                         {check.issues.slice(0, 6).map((issue) => <li key={`${issue.index}-${issue.kind}`} className={issue.kind === 'missing-name' || issue.kind === 'missing-qty' ? 'is-bad' : ''}>{issue.text}</li>)}
                                         {check.issues.length > 6 ? <li>و{check.issues.length - 6} ملاحظة تانية — هتظهر في ملاحظات الاستيراد بعد التنفيذ.</li> : null}

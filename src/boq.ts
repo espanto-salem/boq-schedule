@@ -1017,7 +1017,7 @@ function estCrew(qty: number, unit: string, prod: number): number {
 export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[] }
 
 export function parseBOQ(text: string): ParseResult {
-    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string; zeroProd?: boolean; zeroCrew?: boolean }[] = [];
+    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string; zeroProd?: boolean; zeroCrew?: boolean; lump?: boolean }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
@@ -1051,6 +1051,7 @@ export function parseBOQ(text: string): ParseResult {
         let qtyBadTag = false;
         let crewTagV = 0;
         let zeroCrewSeen = false;
+        let lumpSeen = false;
         let zeroProdSeen = false;
         let prodTagV = 0;
         let stageTagV = 0;
@@ -1066,6 +1067,7 @@ export function parseBOQ(text: string): ParseResult {
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
             if (rateTag) { rate = Number(rateTag[1]); return; }
+            if (/^#lump=1$/.test(cell)) { lumpSeen = true; return; }
             const crewTag = /^#crew=([\d.]+)$/.exec(cell);
             if (crewTag) { crewTagV = Number(crewTag[1]); if (!(crewTagV > 0)) zeroCrewSeen = true; return; }
             const prodTag = /^#prod=([\d.]+)$/.exec(cell);
@@ -1094,7 +1096,7 @@ export function parseBOQ(text: string): ParseResult {
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         counter += 1;
-        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, qtyBad: qtyBadTag, zeroProd: zeroProdSeen, zeroCrew: zeroCrewSeen, item: {
+        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, qtyBad: qtyBadTag, zeroProd: zeroProdSeen, zeroCrew: zeroCrewSeen, lump: lumpSeen, item: {
             id: `p${Date.now().toString(36)}${counter}`,
             code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
             trade,
@@ -1122,6 +1124,7 @@ export function parseBOQ(text: string): ParseResult {
     let unmatched = 0;
     let zeroProd = 0;
     let zeroCrew = 0;
+    let lump = 0;
     drafts.forEach((draft) => {
         if (draft.veto) { unresolved.push(draft.raw); return; }
         const keep = draft.hasQty || (draft.item.rate || 0) > 0 || draft.qtyBad || (!blockHasQty && !looksProse(draft.item.name));
@@ -1134,9 +1137,10 @@ export function parseBOQ(text: string): ParseResult {
         items.push(draft.item);
         if (draft.zeroProd) zeroProd += 1;
         if (draft.zeroCrew) zeroCrew += 1;
+        if (draft.lump) lump += 1;
         if (draft.hadNorm) matched += 1; else unmatched += 1;
     });
-    return { items, matched, unmatched, unresolved, zeroProd, zeroCrew };
+    return { items, matched, unmatched, unresolved, zeroProd, zeroCrew, lump };
 }
 
 /** اضمن إن أكواد البنود الجديدة مبتتكررش مع الموجود (الاستيراد بيبدأ العد من 1 كل مرة) */

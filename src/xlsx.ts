@@ -491,6 +491,8 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         // الكيلو جرام بنحوّله لطن (الكمية ÷1000 والسعر ×1000) عشان الإجمالي ميتغيرش
         const outQty = isKg ? Math.round((qty / 1000) * 1e6) / 1e6 : qty;
         if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
+        const isLump = /^(بالمقطوعي[هة]|مقطوعي[هة]|مقطوع[هة]?|ls|l\.s|l\/s|lump\s*sum|lumpsum)$/i.test(unitKey(unitCell)) || /^\s*(بالمقطوعي[هة])/.test(squash(name));
+        if (isLump) rowTags.push('#lump=1');
         lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), ...(division ? [`#sec=${tag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
     }
