@@ -3,6 +3,7 @@ import { compute, dateFor, durationOf, durSplit, fmtDate, type Item, type Projec
 import { costOf, money } from './analysis';
 import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
+import { enforceLogic } from './logic';
 
 // افتراضات التقدير (بتتعرض للمستخدم): تكلفة تسريع الأطقم والمصاريف غير المباشرة لليوم
 const PREMIUM = 0.04;
@@ -172,10 +173,13 @@ export function Proposals({ project, base, appliedKey, onApply, onReset, onConve
     const options = useMemo((): Option[] => {
         if (baseSch.cycle || !ref.items.length || !fastReady) return [];
         const mk = (key: Option['key'], title: string, r: { project: Project; changed: Set<string> }, pros: string, cons: string): Option => {
-            const s = compute(r.project);
+            // الرقم اللي بيتكتب على الكارت لازم يكون رقم الجدول اللي هيتطبَّق فعلًا:
+            // التطبيق بيمرّ على enforceLogic، فلازم الكارت يمر عليه كمان وإلا يوعد برقم مش هيتحقق
+            const applied = enforceLogic(r.project).project;
+            const s = compute(applied);
             const premium = ref.items.reduce((sum, it) => (r.changed.has(it.id) && key !== 'safe' ? sum + costOf(it) * PREMIUM : sum), 0);
             const delta = s.total - baseSch.total;
-            return { key, title, project: r.project, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
+            return { key, title, project: applied, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
         const heuristic = (): Option[] => [
             mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),

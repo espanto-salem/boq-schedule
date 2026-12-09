@@ -1023,13 +1023,28 @@ export function App() {
     setHolidays(effectiveHolidays(project));
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
-    const [scen, setScen] = useState<{ key: string; base: Project } | null>(null);
+    const [scen, setScen] = useState<{ id: string; key: string; base: Project } | null>(null);
     // الجدول المرجعي لبدايل الجدول: بيتحفظ مرة واحدة عند فتح المشروع، ومش بيتغيّر بأي تعديل ولا تطبيق بديل.
     // قبل كده كان بيتخزّن جوه scen، وأي تحديث عادي بيمسح scen، فأول «طبّق» بعد كده كان بياخد الجدول المطبَّق
     // نفسه كمرجع — فبطاقة «الأصلي» كانت بتتغيّر بعد كل تطبيق والمقارنة تفقد معناها.
     const propBaseRef = useRef<{ id: string; base: Project } | null>(null);
     useEffect(() => {
-        if (!propBaseRef.current || propBaseRef.current.id !== current.id) {
+        // الجدول الأصلي بيتحفظ على الجهاز لكل مشروع: لازم يفضل موجود بعد إعادة التحميل،
+        // وإلا البديل المطبَّق كان بيبقى هو نفسه «الأصلي» ومفيش طريق رجوع.
+        try {
+            const raw = localStorage.getItem('boq.propbase.v1');
+            const saved = raw ? JSON.parse(raw) as { id: string; base: Project; key?: string | null } : null;
+            if (saved && saved.id === current.id && saved.base && Array.isArray(saved.base.items)) {
+                propBaseRef.current = saved;
+                // البديل المطبَّق لازم يفضل معروف بعد إعادة التحميل، وإلا الشاشة تقول «الأصلي»
+                // وأرقامها أرقام البديل، وزرار الرجوع يختفي.
+                setScen(saved.key ? { id: saved.id, key: saved.key, base: saved.base } : null);
+                return;
+            }
+            const entry = { id: current.id, base: project };
+            propBaseRef.current = entry;
+            localStorage.setItem('boq.propbase.v1', JSON.stringify(entry));
+        } catch {
             propBaseRef.current = { id: current.id, base: project };
         }
         // بنلتقط المشروع أول ما يفتح بس؛ التعديلات بعد كده مش من شأنها
@@ -3354,7 +3369,7 @@ export function App() {
         </header>
 
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `يوم · منها ${durSplit(project, schedule).work} يوم عمل`} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `يوم · منها ${durSplit(project, schedule).work}\u00A0يوم\u00A0عمل`} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
@@ -3622,9 +3637,9 @@ export function App() {
             <Proposals
                 project={project}
                 base={propBaseRef.current ? propBaseRef.current.base : null}
-                appliedKey={scen ? scen.key : null}
-                onApply={(key, next) => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen({ key, base: baseProject }); const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
-                onReset={() => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen(null); update(baseProject, true); }}
+                appliedKey={scen && scen.id === current.id ? scen.key : null}
+                onApply={(key, next) => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen({ id: current.id, key, base: baseProject }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
+                onReset={() => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen(null); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(baseProject, true); }}
                 onConvert={(next) => { setScen(null); update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
             />
         </Group>
