@@ -14,7 +14,10 @@ fs.writeFileSync('dist/index.html', `<!doctype html><html lang="ar" dir="rtl"><h
 fs.copyFileSync('src/assets/logo-mark-light.svg', 'dist/favicon.svg');
 fs.writeFileSync('dist/manifest.webmanifest', JSON.stringify({name:'جدول | من المقاييسة للجدول الزمني',short_name:'جدول',lang:'ar',dir:'rtl',start_url:'/',display:'standalone',background_color:'#ffffff',theme_color:'#12224a',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-maskable-1024.png',sizes:'1024x1024',type:'image/png',purpose:'maskable'}]}));
 for (const [src, dst] of [['src/assets/icon-32.png', 'icon-32.png'], ['src/assets/icon-180.png', 'icon-180.png'], ['src/assets/icon-192.png', 'icon-192.png'], ['src/assets/icon-512.png', 'icon-512.png'], ['src/assets/icon-1024.png', 'icon-1024.png'], ['src/assets/icon-maskable-1024.png', 'icon-maskable-1024.png']]) fs.copyFileSync(src, 'dist/' + dst);
-fs.writeFileSync('dist/version.json', JSON.stringify({ v: BUILD }));
+// بصمة النشر: وقت البناء + الـcommit اللي اتبنى منه. الوقت لوحده مش بيعرّف إيه اللي منشور،
+// فأي حد عايز يطابق اللي على الموقع بالكود لازم يلاقي الـsha هنا.
+const SHA = (process.env.GITHUB_SHA || process.env.GIT_SHA || '').slice(0, 12);
+fs.writeFileSync('dist/version.json', JSON.stringify(SHA ? { v: BUILD, sha: SHA } : { v: BUILD }));
 // service worker: التطبيق يفتح من غير نت (الملفات بتتخزن على الجهاز)، والنسخة الجديدة بتوصل أول ما النت يرجع
 const assetList = Object.keys(res.metafile.outputs).map((f) => f.replace(/^dist/, '')).filter((f) => !/\/main\.(js|css)$/.test(f));
 fs.writeFileSync('dist/sw.js', `const C='gadwal2-${BUILD}';

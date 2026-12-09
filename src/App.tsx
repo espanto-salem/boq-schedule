@@ -3512,7 +3512,7 @@ export function App() {
                                 </div>)}
                             </div>
                             {cUser ? <>
-                                <div className="boq-sub">مشاريع في حسابك — كل اللي في قائمتك ({cRows.length})</div>
+                                <div className="boq-sub">مشاريع في حسابك — كل اللي في قائمتك ({cRefBusy || !cloudProven ? '…' : cRows.length})</div>
                                 {cRefMsg ? <p className={`boq-export-msg ${cRefMsg.err ? 'is-err' : 'is-ok'}`} role={cRefMsg.err ? 'alert' : 'status'}>{cRefMsg.text}</p> : null}
                                 {cRows.length === 0 && !(cRefMsg && cRefMsg.err)
                                     ? <p className="boq-note">{cRefBusy || !cloudProven ? 'بنجيب فهرس حسابك من السحابة…' : <>{'حسابك لسه مفيهوش مشاريع على السحابة. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
