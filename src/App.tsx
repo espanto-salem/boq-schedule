@@ -3369,7 +3369,7 @@ export function App() {
         </header>
 
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `يوم · منها\u00A0${durSplit(project, schedule).work}\u00A0يوم\u00A0عمل`} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `يوم · منها ${durSplit(project, schedule).work}\u00A0يوم\u00A0عمل`} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
