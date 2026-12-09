@@ -244,7 +244,9 @@ def main():
             elif ty == 'SS': cands.append(add_work(cal, *shift(cal, ls[b], -lag), dur[tid]))
             elif ty == 'FF': cands.append(shift(cal, lf[b], -lag))
             else: cands.append(add_work(cal, *shift(cal, lf[b], -lag), dur[tid]))
-        f = end_of_work(cal, *(min(cands) if cands else fin))
+        # نهاية المشروع سقف لكل بند: بريمافيرا بترجّع النهاية المتأخرة للسقف لما القيد بيعدّيه
+        # (بند مالوش غير علاقة SS بلاحق متأخر كان بيطلع بعد نهاية المشروع)
+        f = end_of_work(cal, *min(min(cands) if cands else fin, fin))
         # قيد إجباري بيقفل الاتجاهين: بريمافيرا بتثبّت البداية المتأخرة كمان على تاريخ القيد
         ct = (byid[tid].get('cstr_type') or '').strip()
         cd = parse_dt(byid[tid].get('cstr_date'))
@@ -279,6 +281,19 @@ def main():
         bad.sort()
         for r in bad[:25]:
             print('  DIFF %s %s %s/%s · ساعات %.0f · تقويم %s' % (r[1], r[2], r[3], r[4], r[5], r[6]))
+
+    if '--trace' in sys.argv:
+        want = set(sys.argv[sys.argv.index('--trace') + 1].split(','))
+        for tid in dur:
+            if code[tid] not in want: continue
+            tk = byid[tid]
+            print('  TRACE %s cal %s dur_h %.0f | p6 ES %s EF %s LS %s LF %s | me ES %s EF %s LS %s LF %s | tf %.1f'
+                  % (code[tid], tk.get('clndr_id'), dur[tid], tk.get('early_start_date'), tk.get('early_end_date'),
+                     tk.get('late_start_date'), tk.get('late_end_date'), iso(es[tid]), iso(ef[tid]), iso(ls[tid]), iso(lf[tid]), tf[tid]))
+            for a, ty, lag in inc[tid]:
+                print('      in  %s %s lag %.0f | p6 EF of pred %s | my EF %s' % (code[a], ty, lag, byid[a].get('early_end_date'), iso(ef[a])))
+            for b, ty, lag in succ[tid]:
+                print('      out %s %s lag %.0f | p6 LS of succ %s | my LS %s' % (code[b], ty, lag, byid[b].get('late_start_date'), iso(ls[b])))
 
     if '--p6float' in sys.argv:
         bad = 0; rows = []
