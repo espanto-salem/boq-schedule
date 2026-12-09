@@ -1,0 +1,53 @@
+name: muqayes
+# موقع مُسعّر المقايسات: ملف واحد ثابت، من غير أي بناء.
+# ملف الوركفلو ده مابيعملش أي حاجة غير hosting للموقع بتاعه هو —
+# مفيش database، مفيش rules، ومفيش أي أمر يقدر يكتب على موقع gadwal.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'muqayes/**'
+      - 'firebase.muqayes.json'
+      - '.github/workflows/muqayes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: حُرّاس — ممنوع أي أمر قاعدة بيانات أو نشر على جدول
+        run: |
+          set -e
+          if grep -qi 'database' firebase.muqayes.json; then
+            echo 'FAIL: firebase.muqayes.json must not mention database'; exit 1
+          fi
+          if grep -qE '"site"[[:space:]]*:[[:space:]]*"gadwal"' firebase.muqayes.json; then
+            echo 'FAIL: config must not name the gadwal site'; exit 1
+          fi
+          if [ ! -f muqayes/index.html ]; then
+            echo 'FAIL: muqayes/index.html is missing'; exit 1
+          fi
+          DEPLOYS=$(grep -E '^[[:space:]]*run: npx -y firebase-tools@latest deploy' .github/workflows/muqayes.yml || true)
+          if [ -z "$DEPLOYS" ]; then
+            echo 'FAIL: no deploy step found'; exit 1
+          fi
+          if printf '%s' "$DEPLOYS" | grep -q 'database'; then
+            echo 'FAIL: a deploy step touches the database'; exit 1
+          fi
+          if printf '%s' "$DEPLOYS" | grep -qv 'only hosting'; then
+            echo 'FAIL: a deploy step is not hosting-only'; exit 1
+          fi
+          echo 'guards ok'
+
+      - name: إنشاء الموقع (مرة واحدة، والأمر آمن لو موجود)
+        run: npx -y firebase-tools@latest hosting:sites:create muqayes --project mira-39d2d --token "$FIREBASE_TOKEN" || echo "site muqayes already exists"
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+
+      - name: نشر الـhosting بس
+        run: npx -y firebase-tools@latest deploy --only hosting --config firebase.muqayes.json --project mira-39d2d --token "$FIREBASE_TOKEN"
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
