@@ -2886,15 +2886,15 @@ export function App() {
     const hasPrices = an.totalCost > 0;
     // F02: الإجمالي ما يكذبش — نفصل المؤكد عن التقديري ونعدّ اللي من غير سعر
     const priceSplit = useMemo(() => {
-        let conf = 0, est = 0, none = 0;
+        let conf = 0, est = 0, none = 0, unk = 0;
         project.items.forEach((it) => {
             const v = (it.qty || 0) * (it.rate || 0);
             if (!(it.rate > 0)) none += 1;
-            // «مؤكد» = سعر جه من ملفه أو كتبه بنفسه. سعر قاعدة الأسعار أو تقدير النظام = تقديري
-            else if (it.rateSrc === 'file' || it.rateSrc === undefined) conf += v;
-            else est += v;
+            // «مؤكد» = سعر جه من ملفه أو كتبه بنفسه. قاعدة الأسعار وتقدير النظام وسعر بلا مصدر = تقديري
+            else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v;
+            else { est += v; if (!it.rateSrc) unk += v; }
         });
-        return { conf, est, none, mixed: est > 0 || none > 0 };
+        return { conf, est, none, unk, mixed: est > 0 || none > 0 };
     }, [project.items]);
     // الأيام اللي التقويم بيخصمها فعلاً من المدة: إجازات رسمية واقعى في يوم شغل جوه فترة المشروع
     const holDeduct = useMemo(() => {
@@ -3375,7 +3375,14 @@ export function App() {
                             <div className="boq-modal-head"><h2>راجع الملف قبل ما يتفتح</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setInteropReview(null)}>×</button></div>
                             <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: <b>{arBand(interopReview.np.items.length)}</b> و<b>{arRel(interopReview.np.items.reduce((a, x) => a + (x.preds || []).length, 0))}</b> بينهم. {interopReview.clean ? 'ومحّرر الجدول فحص العلاقات ومفيش حلقة ولا رابط معكوس.' : 'حاجات لازم تعرفها قبل ما يتفتح:'}</p>
                             {interopReview.warn.length ? <ul className="boq-issues">{interopReview.warn.map((w, i) => <li key={i} className="is-bad">{w}</li>)}</ul> : <p className="boq-export-msg is-ok" role="status">الملف نضيف: مفيش حلقة دايرية ولا رابط معكوس ولا علاقة ضايعة.</p>}
-                            <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>
+                            {(() => {
+                                // لو الاسم متطابق مع مشروع موجود، التحذير بياخد مكان الطمأنة — مينفعش نقول «مفيش حاجة هتتغير» وبعدها نسأل عن استبدال
+                                const nm = interopReview.r.name || interopReview.fileName;
+                                const hit = lib.list.find((x) => normName(x.name) === normName(nm));
+                                return hit
+                                    ? <p className="boq-note is-warn" role="alert">عندك مشروع اسمه «{hit.name}»{hit.cloudId ? ' ومتزامن مع حسابك على السحابة' : ''} — لما تفتح الملف هنسألك: تحدّثه، ولا تفتح الملف كنسخة جديدة وتسيب القديم زي ما هو. مفيش حاجة هتتغير من غير سؤالك.</p>
+                                    : <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>;
+                            })()}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { const v = interopReview; setInteropReview(null); finishInterop(v.r, v.np, v.fileClamped, v.fileName, uid()); }}>افتح الملف زي ما هو</button>
                                 <button type="button" className="boq-btn" onClick={() => setInteropReview(null)}>مش دلوقتي</button>
@@ -4325,7 +4332,7 @@ export function App() {
                 })()}
             </div>
             <div className="boq-mini">
-                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (مش نهائي) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{(priceSplit.mixed || priceSplit.none > 0) ? <small className="boq-muted">منها مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · و${arBand(priceSplit.none)} بلا سعر مش داخل الرقم` : ''}</small> : null}</div>
+                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (مش نهائي) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{(priceSplit.mixed || priceSplit.none > 0) ? <small className="boq-muted">منها مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.unk > 0 ? ` (منها ${money(priceSplit.unk)} بسعر من غير مصدر)` : ''}{priceSplit.none ? ` · و${arBand(priceSplit.none)} بلا سعر مش داخل الرقم` : ''}</small> : null}</div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
                 <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
@@ -4388,7 +4395,7 @@ export function App() {
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
                 {schedule.items.map((item) => <div className="boq-row" key={item.id}>
                     <span className="boq-rn">{item.name}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'db' ? <em className="boq-est is-db">من قاعدة أسعارك</em> : null}</small></span>
-                    <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: undefined })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: undefined })} /></span>
+                    <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: 'manual' })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: 'manual' })} /></span>
                     <span>{money(costOf(item))}</span>
                     <div className="boq-rowx">
                         <label>شروط الدفع <select value={item.pay || ''} onChange={(e) => setItem(item.id, { pay: (e.target.value || undefined) as Item['pay'] })}><option value="">على التنفيذ</option><option value="advance">دفعة مقدمة 30%</option><option value="delivery">استلام مواد 50%</option></select></label>

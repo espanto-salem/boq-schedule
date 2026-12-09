@@ -45,7 +45,7 @@ export interface Item {
     pin: number;
     preds: Pred[];
     rate?: number;
-    rateSrc?: 'ai' | 'file' | 'db';
+    rateSrc?: 'ai' | 'file' | 'db' | 'manual';
     fileRate?: number;
     /** مرجع مكتبة الأسعار وقت تطبيق السعر: القطاع والمصدر والتاريخ — بيوصف السعر ومش بيغيّره */
     libRef?: { sec: string; ref: string; date: string; name: string };
@@ -1190,7 +1190,8 @@ function makeSample(): Project {
         { id: 'e4', code: 'E04', trade: 'electrical', name: 'نقاط الإنارة والمفاتيح', unit: 'عدد', qty: 190, crew: 2, prod: 12, stage: 13 },
     ];
     const SAMPLE_RATES: Record<string, number> = { 'م3': 2500, 'م2': 250, 'م.ط': 120, 'طن': 38000, 'عدد': 1800 };
-    const items: Item[] = raw.map((item) => ({ ...item, manual: 0, pin: 0, preds: [], rate: SAMPLE_RATES[item.unit] || 0 }));
+    // أسعار الديمو مكتوبة في المشروع نفسه (مش من ملف ولا من قاعدة أسعار) — بنوسمها «إدخالك أنت» عشان تتحسب مؤكدة
+    const items: Item[] = raw.map((item) => ({ ...item, manual: 0, pin: 0, preds: [], rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'manual' as const }));
     // enforceLogic بيتكلف هنا عشان الديمو يطلع بعلاقات منطقية من أول مرة (من غير روابط تأسيسات على العزل مثلاً)
     return enforceLogic(autoSequence({ start: '2026-12-06', weekend: [5, 6], items, whatIf: null })).project;
 }
