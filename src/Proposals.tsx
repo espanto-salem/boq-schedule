@@ -95,10 +95,11 @@ function safeBuffer(project: Project): { project: Project; changed: Set<string> 
  * بدائل الجدول. القاعدة: كل البدائل بتتحسب من **الجدول الرئيسي** (base) مش من البديل المطبَّق،
  * فالتبديل بينهم حر وبيتبدّل من غير ما الأرقام تتغيّر، والرجوع للرئيسي بيرجّع الجدول زي ما كان.
  */
-export function Proposals({ project, base, appliedKey, onApply, onReset, onConvert }: {
+export function Proposals({ project, base, appliedKey, baseReady = true, onApply, onReset, onConvert }: {
     project: Project;
     base: Project | null;
     appliedKey: string | null;
+    baseReady?: boolean;
     onApply: (key: string, next: Project) => void;
     onReset: () => void;
     onConvert: (next: Project) => void;
@@ -234,17 +235,17 @@ export function Proposals({ project, base, appliedKey, onApply, onReset, onConve
 
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
         <div className="boq-proplive" role="status">
-            <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : 'الجدول الرئيسي (الأصلي)'}</b></span>
+            <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : baseReady ? 'الجدول الرئيسي (الأصلي)' : '…'}</b></span>
             <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${durSplit(project, liveSch).cal} يوم`}</b>{liveSch.cycle ? null : <span> · منها {durSplit(project, liveSch).work} يوم عمل</span>}</span>
             <span>النهاية: <b>{fmtDate(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
         </div>
         <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>
 
         <div className="boq-propgrid">
-            <div className={`boq-propcard is-base${appliedKey ? '' : ' is-on'}`}><b>الجدول الرئيسي (الأصلي){appliedKey ? null : <span className="boq-proprec">مطبَّق</span>}</b>
-                <span className="boq-propnum">{arDay(baseSch.total)} عمل</span><span>النهاية: {fmtDate(baseEnd)}</span>
-                <span>إجمالي التكلفة: {money(baseCost)} ج.م</span>
-                {appliedKey ? <button type="button" className="boq-btn" onClick={onReset}>ارجع للجدول الرئيسي</button> : <span className="boq-muted">ده الجدول اللي شغال عليه.</span>}
+            <div className={`boq-propcard is-base${!baseReady ? '' : appliedKey ? '' : ' is-on'}`}><b>الجدول الرئيسي (الأصلي){!baseReady ? null : appliedKey ? null : <span className="boq-proprec">مطبَّق</span>}</b>
+                <span className="boq-propnum">{baseReady ? arDay(baseSch.total) : '…'} عمل</span><span>النهاية: {baseReady ? fmtDate(baseEnd) : '…'}</span>
+                <span>إجمالي التكلفة: {baseReady ? money(baseCost) : '…'} ج.م</span>
+                {!baseReady ? <span className="boq-muted">بنتأكد من الجدول المرجعي…</span> : appliedKey ? <button type="button" className="boq-btn" onClick={onReset}>ارجع للجدول الرئيسي</button> : <span className="boq-muted">ده الجدول اللي شغال عليه.</span>}
             </div>
             {options.map((o) => {
                 const isOn = appliedKey === o.key;

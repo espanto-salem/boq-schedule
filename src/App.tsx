@@ -1026,22 +1026,28 @@ export function App() {
     // حالة البدايل لكل مشروع: الجدول الأصلي + البديل المطبَّق. state (مش ref) عشان أول رسم بعد
     // إعادة تحميل الصفحة يقرا القيمة المحفوظة، والبديل المطبَّق يفضل معروف ومنسوب لمشروعه.
     const [propBase, setPropBase] = useState<{ id: string; base: Project; key: string | null } | null>(null);
+    // البطاقة ما ترسمش رقم «الأصلي» قبل ما المرجع يتحمّل من التخزين: وميض رقم غلط بيبان كأن البيانات ضاعت
+    const [propBaseReady, setPropBaseReady] = useState(false);
     // الجدول المرجعي لبدايل الجدول: بيتحفظ مرة واحدة عند فتح المشروع، ومش بيتغيّر بأي تعديل ولا تطبيق بديل.
     // قبل كده كان بيتخزّن جوه scen، وأي تحديث عادي بيمسح scen، فأول «طبّق» بعد كده كان بياخد الجدول المطبَّق
     // نفسه كمرجع — فبطاقة «الأصلي» كانت بتتغيّر بعد كل تطبيق والمقارنة تفقد معناها.
     useEffect(() => {
+        setPropBaseReady(false);
         try {
             const raw = localStorage.getItem('boq.propbase.v1');
             const saved = raw ? JSON.parse(raw) as { id: string; base: Project; key?: string | null } : null;
             if (saved && saved.id === current.id && saved.base && Array.isArray(saved.base.items)) {
                 setPropBase({ id: saved.id, base: saved.base, key: saved.key || null });
+                setPropBaseReady(true);
                 return;
             }
             const entry = { id: current.id, base: project, key: null as string | null };
             setPropBase(entry);
             localStorage.setItem('boq.propbase.v1', JSON.stringify(entry));
+            setPropBaseReady(true);
         } catch {
             setPropBase({ id: current.id, base: project, key: null });
+            setPropBaseReady(true);
         }
         // بنلتقط المشروع أول ما يفتح بس؛ التعديلات بعد كده مش من شأنها
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3635,6 +3641,7 @@ export function App() {
                 project={project}
                 base={propBase && propBase.id === current.id ? propBase.base : null}
                 appliedKey={propBase && propBase.id === current.id ? propBase.key : null}
+                baseReady={propBaseReady && !!propBase && propBase.id === current.id}
                 onApply={(key, next) => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
                 onReset={() => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key: null }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(baseProject, true); }}
                 onConvert={(next) => { setPropBase((prev) => (prev ? { ...prev, key: null } : prev)); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: project, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
