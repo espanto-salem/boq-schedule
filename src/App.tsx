@@ -2,7 +2,7 @@ declare const __BUILD__: string;
 import { kbProposals } from './linkkb';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
-import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit } from './boq';
+import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
@@ -3530,7 +3530,7 @@ export function App() {
         </header>
 
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal} يوم`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `منها ${durSplit(project, schedule).work} يوم عمل`} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).cal} يوم`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : durNote(project, schedule)} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
@@ -4486,13 +4486,24 @@ export function App() {
             </div>
             {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
             <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { setPage('analysis'); window.setTimeout(() => document.getElementById('boq-s-adv')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }}>مستشار التعافي: احسب أثر التأخير وشوف الحلول المقترحة</button></div>
-            <div className="boq-mini">
-                <div className="boq-stat"><span>المخطط</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
-                <div className="boq-stat"><span>الفعلي (موزون بالتكلفة)</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
-                <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{progRecorded ? `${an.actualDur.toFixed(1)}%` : 'غير مسجل'}</b></div>
-                <p className="boq-note" style={{ flexBasis: '100%' }}>الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة بس، فقارن «المخطط» بـ«الفعلي (موزون بالتكلفة)».</p>
-                <div className={`boq-stat ${progRecorded && an.plannedNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>الفرق</span><b dir="ltr">{progRecorded && an.plannedNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
-            </div>
+            {(() => {
+                const costPartial = an.byCost && an.costCoverage.priced < an.costCoverage.total;
+                const weightLabel = !an.byCost ? 'المخطط (موزون بالمدة)' : costPartial ? 'المخطط (موزون بالتكلفة — جزئي)' : 'المخطط (موزون بالتكلفة)';
+                const actualLabel = !an.byCost ? 'الفعلي (موزون بالمدة)' : costPartial ? 'الفعلي (موزون بالتكلفة — جزئي)' : 'الفعلي (موزون بالتكلفة)';
+                const diffLabel = !an.byCost ? 'الفرق (بالمدة)' : costPartial ? 'الفرق (بالتكلفة الجزئية)' : 'الفرق (بالتكلفة)';
+                const weightNote = !an.byCost
+                    ? 'مفيش بند مسعّر في المشروع، فمفيش وزن بالتكلفة — الأرقام فوق موزونة بالمدة: كل يوم شغل نفس الوزن.'
+                    : costPartial
+                        ? `التكلفة جزئية: ${an.costCoverage.priced} من ${an.costCoverage.total} بند مسعّر بس. الوزن بالتكلفة بيغطي المسعّر، والباقي مش داخل الوزن — ما تقراهوش كوزن كامل.`
+                        : 'الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة.';
+                return <div className="boq-mini">
+                    <div className="boq-stat"><span>{weightLabel}</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
+                    <div className="boq-stat"><span>{actualLabel}</span><b>{progRecorded ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}</b></div>
+                    {an.byCost ? <div className="boq-stat"><span>الفعلي (موزون بالمدة)</span><b>{progRecorded ? `${an.actualDur.toFixed(1)}%` : 'غير مسجل'}</b></div> : null}
+                    <p className="boq-note" style={{ flexBasis: '100%' }}>{weightNote}</p>
+                    <div className={`boq-stat ${progRecorded && an.plannedNow > 0 ? (an.actualNow >= an.plannedNow ? 'is-good' : 'is-bad') : ''}`}><span>{diffLabel}</span><b dir="ltr">{progRecorded && an.plannedNow > 0 ? `${an.actualNow - an.plannedNow > 0 ? '+' : ''}${(an.actualNow - an.plannedNow).toFixed(1)}%` : '—'}</b></div>
+                </div>;
+            })()}
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-track is-head"><span>البند</span><span>مخطط</span><span>فعلي %</span><span>الحالة</span></div>
                 {trackPageList.map((item) => {

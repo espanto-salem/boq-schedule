@@ -650,6 +650,14 @@ export function durSplit(project: Project, schedule: { total: number; calTotal?:
     return { cal, work };
 }
 
+/** وصف مدة المشروع بكلام مفهوم: لو كل أيام التقويم شغل، ما نقولش «منها X يوم عمل» كأن فيه أيام مش شغل */
+export function durNote(project: Project, schedule: { total: number; calTotal?: number }): string {
+    const { cal, work } = durSplit(project, schedule);
+    if (work <= 0) return 'مفيش مدة محسوبة';
+    if (cal <= work) return `${work} يوم عمل — كل يوم في التقويم يوم عمل`;
+    return `منها ${work} يوم عمل`;
+}
+
 export function durLabel(schedule: { total: number; calTotal?: number }): string {
     const w = Math.round(schedule.total);
     return schedule.calTotal && Math.round(schedule.calTotal) !== w ? `${w} يوم عمل · ${Math.round(schedule.calTotal)} يوم تقويمي` : `${w} يوم عمل`;

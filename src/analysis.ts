@@ -64,6 +64,8 @@ export interface Analysis {
     topMonths: { label: string; cost: number; pct: number; item: string }[];
     totalCost: number;
     byCost: boolean;
+    /** تغطية التكلفة: كام بند مسعّر من إجمالي البنود — الوزن بالتكلفة بيغطي المسعّر بس */
+    costCoverage: { priced: number; total: number };
     manDays: number;
     peakWorkers: number;
     peakDay: number;
@@ -111,6 +113,7 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     let totalCost = 0;
     schedule.items.forEach((item) => { totalCost += costOf(item); });
     const byCost = totalCost > 0;
+    const pricedCount = schedule.items.filter((item) => costOf(item) > 0).length;
     let weightSum = 0;
     const byDayItem: [number, string, number][] = [];
     const weight = (item: Computed) => (byCost ? costOf(item) : item.dur);
@@ -179,7 +182,7 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
         const best = Array.from(mp.entries()).sort((x, y) => y[1] - x[1])[0];
         return { label: m.label, cost: m.cost, pct: totalCost > 0 ? (m.cost / totalCost) * 100 : 0, item: best ? best[0] : '' };
     });
-    return { total, workers, equip, cost, cum, actualDur, topMonths, totalCost, byCost, manDays, peakWorkers, peakDay, peakEquip, statusIdx, plannedNow, actualNow, spi, late, months, statusDate };
+    return { costCoverage: { priced: pricedCount, total: schedule.items.length }, total, workers, equip, cost, cum, actualDur, topMonths, totalCost, byCost, manDays, peakWorkers, peakDay, peakEquip, statusIdx, plannedNow, actualNow, spi, late, months, statusDate };
 }
 
 export function money(value: number): string {

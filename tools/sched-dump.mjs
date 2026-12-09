@@ -3,7 +3,7 @@
 // الغرض: أي فرق في تقرير يتحوّل لصف واحد بعينه بدل لقطة شاشة.
 import fs from 'node:fs';
 import { importProjectFile, exportXer, validateExport } from '../src/interop.ts';
-import { compute } from '../src/boq.ts';
+import { compute, dateFor, fmtISO } from '../src/boq.ts';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -37,6 +37,8 @@ const rows = sch.items.map((it) => ({
     tf: it.tf,
     critical: !!it.critical,
     successors: (succ.get(it.id) || []).join(','),
+    startISO: fmtISO(dateFor(project.start, Math.max(0, it.es), project.weekend)),
+    endISO: fmtISO(dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend)),
 }));
 
 // تصدير ثم إعادة استيراد: الفرق بيتقاس على نفس الصفوف
@@ -71,7 +73,8 @@ if (asJson) {
     console.log(`# ${file}`);
     console.log(`بنود ${summary.imported.items} · علاقات ${summary.imported.relations} · مدة ${sch.total} يوم عمل · نهاية تقويمية ${sch.calTotal} · حرجة ${sch.criticalIds.length} · حلقة ${sch.cycle ? 'آه' : 'لأ'}`);
     console.log('الرمز\tالبند\tالمدة\tبداية مبكرة\tنهاية مبكرة\tبداية متأخرة\tنهاية متأخرة\tالعوم\tحرج\tاللاحقون');
-    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors].join('\t')));
+    console.log(`بداية المشروع\t${project.start}\tعطلة\t${(project.weekend || []).join(',')}\tتقاويم\t${(project.calendars || []).map((c) => `${c.id}:${c.name}:${(c.weekend || []).join('+')}:${c.hoursPerDay}`).join(' | ')}`);
+    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors, r.startISO, r.endISO].join('\t')));
     console.log(`تصدير: ${v.items} بند · ${v.links} رابط · ${v.ok ? 'سليم' : 'فيه مشاكل: ' + v.problems.join('; ')}`);
     console.log(`إعادة استيراد: ${summary.roundtrip.items} بند · ${summary.roundtrip.relations} رابط · فروق ${diffs.length}`);
     diffs.slice(0, 40).forEach((d) => console.log('  DIFF ' + d));
