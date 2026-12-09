@@ -2960,8 +2960,18 @@ export function App() {
         setExporting(true);
         setInteropMsg('');
         setExportMsg({ kind: 'busy', text: kind === 'xlsx' ? 'بيجهّز ملف Excel، ممكن ياخد لحد 15 ثانية…' : 'بيجهّز ملف PDF، ممكن ياخد دقيقة…' });
+        // حارس التوقف: لو التجهيز ماردّش خلال 25 ثانية، بنقولها للمستخدم ونرجّع الأزرار بدل ما يفضل مستني
+        let stallTimer = 0;
+        const armStall = () => {
+            if (stallTimer) window.clearTimeout(stallTimer);
+            stallTimer = window.setTimeout(() => {
+                setExportMsg({ kind: 'err', text: 'التجهيز واخد وقت أطول من المعتاد. الأزرار رجعت شغالة: جرّب «معاينة للطباعة» واحفظها PDF من المتصفح، أو قلّل الأقسام المختارة.' });
+                setExporting(false);
+            }, 25000);
+        };
         try {
-            const progress = (text: string) => setExportMsg({ kind: 'busy', text });
+            const progress = (text: string) => { setExportMsg({ kind: 'busy', text }); armStall(); };
+            armStall();
             const result = kind === 'xlsx'
                 ? await exportXlsx(exportCtx, picked, progress)
                 : (screenPdf ? await exportScreenPdf(exportCtx.name, liveSections(), progress, previewOnly) : await exportPdf(exportCtx, picked, progress, pdfCover, previewOnly));
@@ -2977,6 +2987,7 @@ export function App() {
                     : 'حصلت مشكلة أثناء تجهيز الملف. جرّب تقليل الأقسام، أو اضغط «معاينة للطباعة» واحفظها PDF من المتصفح.',
             });
         } finally {
+            if (stallTimer) window.clearTimeout(stallTimer);
             setExporting(false);
         }
     };
