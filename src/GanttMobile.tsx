@@ -38,6 +38,8 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
     const [boxW, setBoxW] = useState(360);
     const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 104 : 152));
     const [selId, setSelId] = useState<string | null>(null);
+    // صف مفتوح بالكامل: الاسم كامل والأرقام كلها، والقفل تاني بنفس السهم. عمود الاسم ما بيعرضش
+    const [openId, setOpenId] = useState<string | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
     const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
@@ -119,10 +121,13 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
 
     if (!items.length) return <div className="gm-empty">مفيش بنود في الجدول لسه. ضيف بنود الأول.</div>;
 
-    const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 6);
-    const last = Math.min(items.length, first + Math.ceil(boxH / ROW_H) + 12);
-    const topPad = first * ROW_H;
-    const botPad = Math.max(0, (items.length - last) * ROW_H);
+    // الافتراضي افتراضي (صفوف بارتفاع ثابت) بيخلي الرسم سريع؛ أول ما صف يتفتح بنرسم الكل
+    // لأن ارتفاع الصفوف بيبقى متفاوت وساعتها حسابات الـ virtual بتغلط
+    const virt = openId === null;
+    const first = virt ? Math.max(0, Math.floor(scrollTop / ROW_H) - 6) : 0;
+    const last = virt ? Math.min(items.length, first + Math.ceil(boxH / ROW_H) + 12) : items.length;
+    const topPad = virt ? first * ROW_H : 0;
+    const botPad = virt ? Math.max(0, (items.length - last) * ROW_H) : 0;
 
     // علامات المحور الزمني
     const ticks: { idx: number; label: string }[] = [];
@@ -185,11 +190,14 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
             >
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}`} style={{ height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
+                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}`} style={openId === it.id ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
                         <div className="gm-name" dir="rtl" title={it.name}>
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
                             {/* المدة والبداية/النهاية في الصف: الزيارة الميدانية تقرا الرقم من غير ما تفتح البند */}
                             <span className="gm-meta">{it.dur} يوم · {dmy(it.es)}–{dmy(Math.max(it.es, it.ef - 1))}</span>
+                            {openId === it.id ? <span className="gm-more">النهاية {endOf(it)}{it.critical ? ' · مسار حرج' : ''}</span> : null}
+                            {/* سهم صغير: بيفتح الصف كامل (اسم كامل + أرقام) وبيقفله تاني — من غير ما يوسّع العمود */}
+                            <button type="button" className="gm-chev" aria-expanded={openId === it.id} aria-label={openId === it.id ? 'اقفل تفاصيل الصف' : 'افتح تفاصيل الصف'} onClick={(e) => { e.stopPropagation(); setOpenId(openId === it.id ? null : it.id); }}>{openId === it.id ? '▴' : '▾'}</button>
                         </div>
                         <div className="gm-track" style={{ width: trackW }}>
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
