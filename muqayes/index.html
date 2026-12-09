@@ -141,9 +141,11 @@ p{margin:0}
 .cand:hover{background:var(--surface-2)}
 .cand.picked{background:var(--brand-soft)}
 .cand input{accent-color:var(--brand);width:15px;height:15px;flex:0 0 15px}
-.cand .cname{flex:1;min-width:0;font-size:13px;line-height:1.5}
+.cand .cname{flex:1;min-width:0;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cand .creasons{display:block;font-size:11px;color:var(--muted);margin-top:2px}
-.cand .crate{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;background:#f4f2ec;border-radius:8px;padding:3px 9px;color:var(--ink-2)}
+.cand .crate{display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;background:#f4f2ec;border-radius:8px;padding:3px 10px;color:var(--ink-2)}
+.cand .crate .cu{font-size:9.5px;color:var(--muted);letter-spacing:.02em}
+.cand .crate b{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
 .cand.picked .crate{background:#fff;color:var(--brand-ink)}
 .mrow-foot{display:flex;gap:8px;padding:10px 16px;background:var(--surface-2);align-items:center;flex-wrap:wrap}
 
@@ -217,6 +219,41 @@ p{margin:0}
   .toasts{inset-inline:14px;bottom:78px}
 }
 
+/* ---------- الشاشة الأولى ---------- */
+.hero{padding:34px 26px 26px;text-align:center;max-width:780px;margin:0 auto}
+.hero .hero-title{font-size:23px;line-height:1.45;letter-spacing:-.2px;margin:0 auto;max-width:24ch}
+.hero .hero-sub{color:var(--ink-2);font-size:14px;margin:12px auto 20px;max-width:52ch;line-height:1.75}
+.hero .hero-cta{font-size:15px;padding:13px 30px;border-radius:13px}
+.hero .drop-note{font-size:11.5px;color:var(--muted);margin-top:12px;letter-spacing:.02em}
+.needs{display:flex;gap:10px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line);text-align:right}
+.need{flex:1;display:flex;gap:10px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--line);border-radius:13px;padding:12px 13px}
+.need .n{flex:0 0 20px;width:20px;height:20px;border-radius:6px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--brand)}
+.need .nt{display:flex;flex-direction:column;gap:3px}
+.need b{font-size:13px}
+.need span{font-size:11.5px;color:var(--muted);line-height:1.6}
+
+/* ---------- شريط التقدم ---------- */
+.progress{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 22px;border-bottom:1px solid var(--line);background:var(--surface);font-size:12.5px;color:var(--ink-2)}
+.progress .segs{display:flex;gap:4px}
+.progress .seg{width:20px;height:4px;border-radius:3px;background:#e5e2d9}
+.progress .seg.on{background:var(--brand)}
+.progress .seg.cur{background:var(--brand);opacity:.45}
+.progress b{font-weight:700;color:var(--ink)}
+.progress .left{color:var(--muted);margin-inline-start:auto}
+
+@media (max-width:760px){
+  .hero{padding:24px 16px 20px}
+  .hero .hero-title{font-size:20px;max-width:22ch}
+  .hero .hero-sub{font-size:13px;margin-bottom:16px}
+  .hero .hero-cta{width:100%;font-size:15px;padding:14px 18px}
+  .needs{flex-direction:column;gap:8px;margin-top:16px;padding-top:16px}
+  .progress{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:3px;padding:8px 14px;font-size:11.5px}
+  .progress .segs{grid-row:1;grid-column:1;align-self:center}
+  .progress > span{grid-row:1;grid-column:2;text-align:right}
+  .progress .left{grid-row:2;grid-column:1 / -1;margin:0;text-align:right;line-height:1.5}
+  .progress .seg{width:14px}
+}
+
 </style>
 </head>
 <body>
@@ -260,18 +297,24 @@ p{margin:0}
       </div>
     </header>
 
+    <div class="progress" id="progress" aria-live="polite"></div>
+
     <div class="scroll" id="scroll">
 
       <!-- 1 -->
       <section class="screen" id="s-boq">
-        <div class="drop" id="dropBoq">
+        <div class="drop hero" id="dropBoq">
           <div class="drop-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3v5h5"/><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M9 13h6M9 17h4"/></svg>
           </div>
-          <h2>ارمي المقايسة هنا</h2>
-          <p>ملف Excel فيه بنود من غير أسعار. بيتقرا جوه المتصفح، مش بيطلع من جهازك.</p>
-          <button class="btn btn-primary" id="btnPickBoq">اختار ملف المقايسة</button>
-          <div class="drop-note">xlsx · xlsm · csv</div>
+          <h2 class="hero-title">مقايسة من غير أسعار… تتسعّر من قاعدتك انت</h2>
+          <p class="hero-sub">حمّل ملف المقايسة، والأبلكيشن يطابق كل بند بأقرب بند في قاعدة أسعارك، يعرض المطابقات عليك للاعتماد، وبعدين يكتب السعر في ملفك الأصلي مع مصدره وتاريخه. مفيش سعر من عندنا.</p>
+          <button class="btn btn-primary hero-cta" id="btnPickBoq">حمّل ملف المقايسة</button>
+          <div class="drop-note">xlsx · xlsm · csv — بيتقري جوه المتصفح، مش بيطلع من جهازك</div>
+          <div class="needs">
+            <div class="need"><span class="n">1</span><div class="nt"><b>ملف المقايسة</b><span>البنود والكميات — بأسعار أو من غيرها</span></div></div>
+            <div class="need"><span class="n">2</span><div class="nt"><b>قاعدة أسعارك</b><span>ملف مسعّر عندك، هنطلبه منك في الخطوة اللي بعدها</span></div></div>
+          </div>
           <input type="file" id="fileBoq" accept=".xlsx,.xlsm,.csv" hidden />
         </div>
         <div id="boqSummary" class="stack"></div>
@@ -1540,6 +1583,26 @@ root.BoqXlsx = API;
         if (S.screen === 'export') renderExport();
     }
 
+    const STEPS = [
+        { k: 'boq', n: 1, t: 'المقايسة' },
+        { k: 'db', n: 2, t: 'قاعدة الأسعار' },
+        { k: 'match', n: 3, t: 'المطابقة' },
+        { k: 'price', n: 4, t: 'التسعير' },
+        { k: 'export', n: 5, t: 'التصدير' }
+    ];
+    function stepDone(k, t, acc) {
+        return (k === 'boq' && !!S.proj) || (k === 'db' && S.base.versions.length > 0) || (k === 'match' && acc > 0) || (k === 'price' && t.priced > 0) || (k === 'export' && !!S.exportRes);
+    }
+    function renderProgress(t, acc) {
+        const el = $('progress');
+        if (!el) return;
+        const cur = STEPS.filter((x) => x.k === S.screen)[0] || STEPS[0];
+        const left = STEPS.filter((x) => x.n > cur.n && !stepDone(x.k, t, acc));
+        el.innerHTML = `<div class="segs">${STEPS.map((x) => `<span class="seg${x.n < cur.n && stepDone(x.k, t, acc) ? ' on' : ''}${x.n === cur.n ? ' cur' : ''}"></span>`).join('')}</div>
+            <span>الخطوة <b>${cur.n}</b> من 5 · <b>${cur.t}</b></span>
+            <span class="left">${left.length ? 'فاضل: ' + left.map((x) => x.t).join(' · ') : 'آخر خطوة — مفيش حاجة فاضلة'}</span>`;
+    }
+
     function renderChrome() {
         const chip = $('fileChip');
         if (!S.proj) {
@@ -1558,13 +1621,13 @@ root.BoqXlsx = API;
         $('bBoq').textContent = S.lines.length ? S.lines.length + ' بند' : '';
         $('bDb').textContent = S.base.versions.length ? S.base.versions.length + ' نسخة' : '';
         $('bMatch').textContent = S.lines.length ? (acc ? acc + ' معتمد' : cand + ' مرشح') : '';
-        $('bPrice').textContent = t.sum ? money(t.sum) : '';
+        $('bPrice').textContent = t.priced ? t.priced + ' مسعّر' : '';
         $('bExport').textContent = S.exportRes ? 'تم' : '';
         document.querySelectorAll('.step').forEach((b) => {
-            const k = b.dataset.screen;
-            const done = (k === 'boq' && !!S.proj) || (k === 'db' && S.base.versions.length) || (k === 'match' && acc > 0) || (k === 'price' && t.priced > 0) || (k === 'export' && !!S.exportRes);
+            const done = stepDone(b.dataset.screen, t, acc);
             b.classList.toggle('done', !!done && !b.classList.contains('active'));
         });
+        renderProgress(t, acc);
     }
 
     /* ---------------- 1) المقايسة ---------------- */
@@ -1684,9 +1747,9 @@ root.BoqXlsx = API;
                 ${cands.length ? cands.map((c, i) => `
                     <label class="cand ${ln.chosen === c.entry ? 'picked' : ''}">
                         <input type="radio" name="c-${ln.id}" ${ln.chosen === c.entry ? 'checked' : ''} data-pick="${ln.id}:${i}" />
-                        <span class="cname">${esc(c.entry.name.slice(0, 130))}${c.entry.name.length > 130 ? '…' : ''}
+                        <span class="cname">${esc(c.entry.name.slice(0, 220))}${c.entry.name.length > 220 ? '…' : ''}
                             <span class="creasons">${esc((c.reasons || []).join(' · '))}</span></span>
-                        <span class="crate">${money(c.entry.rate)}</span>
+                        <span class="crate"><span class="cu">سعر الوحدة</span><b>${money(c.entry.rate)}</b></span>
                     </label>`).join('') : '<div class="cand" style="cursor:default"><span class="cname hint">مفيش مرشح قريب في القاعدة — دوّر بإيدك أو اكتب سعر.</span></div>'}
             </div>
             <div class="mrow-foot">
@@ -1828,7 +1891,7 @@ root.BoqXlsx = API;
             <div class="kv"><span class="k">مسعّرة من القاعدة</span><span class="v">${acc}</span></div>
             ${man ? `<div class="kv"><span class="k">بسعر يدوي منك</span><span class="v">${man}</span></div>` : ''}
             <div class="kv"><span class="k">بدون سعر</span><span class="v">${t.unpriced}</span></div>
-            <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:10px"><b>الإجمالي</b><b class="v">${money(t.sum)} ج.م</b></div>
+            <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:10px"><b>الإجمالي التقديري</b><b class="v">${money(t.sum)} ج.م</b></div>
             ${t.unpriced ? `<div class="warnbox" style="margin-top:12px"><b>${t.unpriced} بند من ${t.count} هيتصدّر من غير سعر.</b> عمود السعر هيفضل فاضي قصادهم، وشيت «تفاصيل التسعير» هيسجّلهم «غير مسعّر» بسبب واضح، وفي آخر الشيت ملاحظة بالعدد. الإجمالي محسوب على المسعّر بس.</div>` : `<div class="okbox" style="margin-top:12px">كل البنود مسعّرة.</div>`}`;
 
         const noRateCol = S.lines.some((l) => l.cols.rate == null);
