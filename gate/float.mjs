@@ -16,7 +16,11 @@ for (const f of ['Project_Schedule', 'MDL4D', 'Expressway-Project']) {
     if (/WBS/i.test(r.task_type) || r.total_float_hr_cnt === '') continue; const a = by.get(r.task_code); if (!a) continue; n += 1;
     const p6 = Math.round(Number(r.total_float_hr_cnt) / calH.get(r.clndr_id)) || 0;
     if (a.tf !== Math.max(0, p6)) tfBad += 1;
-    if ((p6 <= 0) !== !!a.critical) critBad += 1;
+    // العلم الحرج في بريمافيرا هو driving_path_flag (المسار من غير القيود الإجبارية)،
+    // مش total_float_hr_cnt. الاتنين بيتفقوا في أغلب الملفات وبيختلفوا لما يكون فيه قيد إجباري:
+    // MDL4D عنده 54 بند بصفر فلوت مع القيود، و6 بس على المسار الحرج. القرار (2026-12-09): 6.
+    // متغيّرش السطر ده لـ total_float_hr_cnt تاني.
+    if ((String(r.driving_path_flag || '').toUpperCase() === 'Y') !== !!a.critical) critBad += 1;
   }
   if (tfBad || critBad) { console.log(`خلل: ${f} فلوت مختلف ${tfBad} وحرج مختلف ${critBad} من ${n}`); bad += 1; }
   else console.log(`${f}: ${n} بند فلوت وحرج مطابقين لبريمافيرا`);
