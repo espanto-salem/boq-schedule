@@ -9,10 +9,12 @@ export function useLocalState(key: string, initial: unknown): [unknown, (value: 
     });
     const pending = useRef<{ v: unknown } | null>(null);
     const timer = useRef<number>(0);
+    // فشل الحفظ على الجهاز (مساحة ممتلئة أو تخزين مقفول) لازم يتقال — مش يتسكت عنه
+    const [writeErr, setWriteErr] = useState(false);
     const flush = useCallback(() => {
         if (!pending.current) return;
         const v = pending.current.v; pending.current = null; window.clearTimeout(timer.current);
-        try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* ignore */ }
+        try { localStorage.setItem(key, JSON.stringify(v)); setWriteErr(false); } catch (e) { setWriteErr(true); }
     }, [key]);
     useEffect(() => {
         const h = () => flush();
@@ -26,7 +28,7 @@ export function useLocalState(key: string, initial: unknown): [unknown, (value: 
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(flush, 600);
     }, [flush]);
-    return [value, set, { ready: true, message: 'الشغل بيتحفظ على جهازك في المتصفح، ومحدش تاني بيشوفه.' }];
+    return [value, set, { ready: true, message: writeErr ? 'المتصفح رفض يحفظ على الجهاز (مساحة ممتلئة أو التخزين مقفول). آخر تغيير ظاهر على الشاشة بس ومش محفوظ — نزّل نسخة من المشروع قبل ما تقفل الصفحة.' : 'الشغل بيتحفظ على جهازك في المتصفح، ومحدش تاني بيشوفه.' }];
 }
 
 export function Group({ label, children }: { label: string; heading?: boolean; children?: React.ReactNode }) {

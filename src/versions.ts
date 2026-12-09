@@ -43,6 +43,23 @@ export function sweepVersions(keepIds: string[], store: Store | null = defaultSt
     return doomed.length;
 }
 
+
+/** معرّفات عندها سجل نسخ ومش موجودة في المكتبة — دي مشاريع ممكن تتسترجع من آخر لقطة */
+export function orphanVersionIds(keepIds: string[], store: Store | null = defaultStore()): string[] {
+    if (!store) return [];
+    const keep = new Set(keepIds);
+    const anyStore = store as unknown as { length?: number; key?: (index: number) => string | null };
+    if (typeof anyStore.length !== 'number' || typeof anyStore.key !== 'function') return [];
+    const out: string[] = [];
+    try {
+        for (let i = 0; i < anyStore.length; i += 1) {
+            const key = anyStore.key(i);
+            if (key && key.startsWith(VERSIONS_PREFIX) && !keep.has(key.slice(VERSIONS_PREFIX.length))) out.push(key.slice(VERSIONS_PREFIX.length));
+        }
+    } catch (e) { void e; }
+    return out;
+}
+
 export function clearVersions(projectId: string, store: Store | null = defaultStore()): void {
     if (!store || !projectId) return;
     try { store.removeItem?.(KEY(projectId)); } catch (e) { void e; }

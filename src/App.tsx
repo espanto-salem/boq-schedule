@@ -16,7 +16,7 @@ const Assistant = lazy(() => import('./Assistant').then((m) => ({ default: m.Ass
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM } from './quality';
-import { clearVersions, loadVersions, pushVersion, restoreVersion, sweepVersions } from './versions';
+import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
 import { applyWeekend } from './weekend';
 import { fileBase } from './filename';
@@ -495,7 +495,7 @@ function Editor(props: {
     </div>;
 }
 
-interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number }
+interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number; /** الصف ده اتحفظ على الجهاز بس مقدرناش نقراه — بنسيبه ظاهر وممنوع نكتب فوقه */ broken?: boolean }
 
 // سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
@@ -508,13 +508,21 @@ const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(p
 const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
 interface Lib { current: string; list: LibEntry[] }
 
+// أسماء الصفوف اللي مقدرناش نقراها في آخر تحميل — بتتعرض للمستخدم بالاسم، وممنوع الكتابة فوقها
+let libRepairNames: string[] = [];
 function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
     if (!value || !Array.isArray(value.list) || value.list.length === 0) return null;
-    const list = value.list
-        .map((entry) => ({ id: entry.id, name: entry.name || 'مشروع', project: normalize(entry.project, onClamp), cloudId: entry.cloudId, role: entry.role }))
-        .filter((entry): entry is LibEntry => !!entry.project && !!entry.id);
+    libRepairNames = [];
+    const list = value.list.map((entry) => {
+        const project = normalize(entry.project, onClamp);
+        if (project) return { id: entry.id, name: entry.name || 'مشروع', project, cloudId: entry.cloudId, role: entry.role } as LibEntry;
+        // صف مقروش غلط: بنسيبه في المكتبة باسمه، وبنمنع أي كتابة على التخزين طول ما هو موجود
+        libRepairNames.push(entry.name || 'مشروع بدون اسم');
+        return { id: entry.id, name: entry.name || 'مشروع بدون اسم', project: emptyProject(), cloudId: entry.cloudId, role: entry.role, broken: true } as LibEntry;
+    }).filter((entry): entry is LibEntry => !!entry.id);
     if (!list.length) return null;
-    return { current: list.some((entry) => entry.id === value.current) ? value.current : list[0].id, list };
+    const pick = list.find((entry) => !entry.broken) || list[0];
+    return { current: list.some((entry) => entry.id === value.current && !entry.broken) ? value.current : pick.id, list };
 }
 
 // سقف صفوف الجانت: فوق الرقم ده الرسم بيبطّأ الصفحة، فمبنرسمش تلقائيًا خالص — ملاحظة + زرار «ارسم الكل»
@@ -589,8 +597,12 @@ export function App() {
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
+    // المكتبة الحقيقية اتحمّلت؟ الكنس والحرس بيعتمدوا على ده — قبلها المكتبة فيها مشروع افتراضي واحد بس
+    const loadedRef = useRef(false);
+    useEffect(() => { loadedRef.current = loaded; }, [loaded]);
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
+    const [libRepair, setLibRepair] = useState<string[]>([]);
     const [openId, setOpenId] = useState<string | null>(null);
     const [delAsk, setDelAsk] = useState('');
     const [itemQ, setItemQ] = useState('');
@@ -977,8 +989,31 @@ export function App() {
             return;
         }
         if (fromLib) {
-            libRef.current = fromLib;
-            setLibState(fromLib);
+            // استرجاع: لو كتابة سابقة شالت مشاريع من المكتبة، سجلات النسخ بتاعتهم لسه على الجهاز — بنرجّعهم
+            let withRecovered = fromLib;
+            try {
+                const have = new Set(fromLib.list.map((entry) => entry.id));
+                const orphans = orphanVersionIds(Array.from(have));
+                const rows: LibEntry[] = [];
+                orphans.forEach((id) => {
+                    const snaps = loadVersions(id);
+                    const snap = snaps.length ? snaps[snaps.length - 1] : null;
+                    const proj = snap ? normalize(snap.project, markClamped) : null;
+                    if (!proj) return;
+                    const nm = ((proj as { name?: string }).name || '').trim();
+                    // لقطة من غير اسم = نسخة المشروع التجريبي أو بقايا، مش مشروع المستخدم
+                    if (!nm || nm === 'مشروع تجريبي') return;
+                    rows.push({ id, name: nm, project: proj });
+                });
+                if (rows.length) {
+                    withRecovered = { current: fromLib.current, list: fromLib.list.concat(rows) };
+                    setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => r.name).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
+                }
+            } catch (e) { void e; }
+            libRef.current = withRecovered;
+            setLibState(withRecovered);
+            if (withRecovered !== fromLib) { try { setLibStored(withRecovered); } catch (e) { void e; } }
+            if (libRepairNames.length) { setLibBroken(true); setLibRepair(libRepairNames.slice()); }
         } else {
             const legacy = normalize(stored as Project | null, markClamped);
             if (legacy && legacy.items.length > 0) {
@@ -997,7 +1032,17 @@ export function App() {
     const newProjRef = useRef<{ name: string } | null>(null);
     // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
     const fileImported = useRef<Set<string>>(new Set());
-    const commit = (next: Lib, savedOpen = false) => {
+    const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean }) => {
+        // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
+        try {
+            const deviceIds = new Set(libRef.current.list.filter((e) => !e.cloudId).map((e) => e.id));
+            const lost = Array.from(deviceIds).filter((id) => !next.list.some((e) => e.id === id));
+            if (lost.length && !(opts && opts.allowShrink)) {
+                const names = libRef.current.list.filter((e) => lost.includes(e.id)).map((e) => e.name || 'مشروع بدون اسم');
+                setToast(`وقفنا حفظ كان هيشيل ${lost.length} مشروع من على جهازك (${names.slice(0, 3).join(' · ')}${names.length > 3 ? ' …' : ''}). المشاريع زي ما هي، ولو عايز تشيل واحد امسحه بنفسك.`);
+                return;
+            }
+        } catch (e) { void e; }
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         // ثبات الهوية: صف السحابة بيفضل بمعرّفه المحلي الأول — صف تاني بنفس cloudId مينفعش يستبدله ويسيب المستخدم فاكر إن مشروعه اتغيّر
         try {
@@ -1444,17 +1489,18 @@ export function App() {
         }
         if (latest.list.length <= 1) {
             clearVersions(id);
-            commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) });
+            commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) }, false, { allowShrink: true });
             return;
         }
         const rest = latest.list.filter((x) => x.id !== id);
         clearVersions(id);
-        commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest });
+        commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest }, false, { allowShrink: true });
     };
     // كنس لمرة واحدة عند التحميل: سجلات نسخ لمشاريع مش موجودة في المكتبة خلاص
     useEffect(() => {
         // M-1: الكنس ده مش مستعجل — بنأجّله لبعد أول رسم عشان الفتح ما يتعلّقش
-        const run = () => { try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } };
+        // ممنوع الكنس قبل ما المكتبة الحقيقية تتحمّل: الكنس بمكتبة فيها صف واحد بس بيمسح سجلات نسخ كل المشاريع التانية
+        const run = () => { if (!loadedRef.current) return; try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } };
         const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
         const t = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 2500 }) : window.setTimeout(run, 800);
         return () => { window.clearTimeout(t as number); };
@@ -3375,7 +3421,7 @@ export function App() {
                             <div className="boq-liblist">
                                 {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                                    <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
+                                    <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
                                     {entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
@@ -3513,8 +3559,12 @@ export function App() {
                     <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
                 </div>
             </div> : null}
+        {libSaved && typeof libSaved.message === 'string' && /مش محفوظ/.test(libSaved.message) ? <Callout title="المتصفح مش بيحفظ على الجهاز دلوقتي" tone="warning">
+            <Paragraph>{libSaved.message}</Paragraph>
+        </Callout> : null}
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
+            {libRepair.length ? <Paragraph>{`الصفوف اللي مقدرناش نقراها: ${libRepair.join(' · ')}. سايبينها في المكتبة باسمها، ومش بنكتب على التخزين طول ما هي موجودة.`}</Paragraph> : null}
             <div className="boq-tools">
                 <button type="button" className="boq-btn is-primary" onClick={() => window.location.reload()}>حدّث الصفحة</button>
                 <button type="button" className="boq-btn" onClick={() => { try { const blob = new Blob([JSON.stringify(libStored)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'بيانات-جدول-الخام.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { void e; } }}>نزّل بياناتك الخام</button>
