@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { compute, dateFor, durationOf, fmtDate, type Item, type Project, arDay } from './boq';
+import { compute, dateFor, durationOf, durSplit, fmtDate, type Item, type Project, arDay } from './boq';
 import { costOf, money } from './analysis';
 import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
@@ -231,7 +231,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset, onConve
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
         <div className="boq-proplive" role="status">
             <span>الجدول المطبَّق دلوقتي: <b>{applied ? `بديل «${applied.title}»` : 'الجدول الرئيسي (الأصلي)'}</b></span>
-            <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${arDay(liveSch.total)} عمل`}</b></span>
+            <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${durSplit(project, liveSch).cal} يوم`}</b>{liveSch.cycle ? null : <span> · منها {durSplit(project, liveSch).work} يوم عمل</span>}</span>
             <span>النهاية: <b>{fmtDate(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
         </div>
         <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>

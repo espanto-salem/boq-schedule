@@ -1,5 +1,5 @@
 // تصدير PDF بنص حقيقي (قابل للتحديد والبحث) بخط IBM Plex Sans Arabic، من غير صور.
-import { durLabel, dateFor, ganttGroups, phaseColorOf, shortName, wbsOf, TRADE_LABEL, type Computed, type Project } from './boq';
+import { durLabel, durSplit, arDay, dateFor, ganttGroups, phaseColorOf, shortName, wbsOf, TRADE_LABEL, type Computed, type Project } from './boq';
 import { costOf, itemPlanned, itemStatus, money } from './analysis';
 import type { Ctx, SectionId } from './exporter';
 import regularUrl from './fonts/plex-arabic-regular.ttf';
@@ -238,7 +238,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         newPage('ملخص المشروع');
         const crit = items.filter((it) => it.critical);
         let y = stats([
-            ['مدة المشروع', durLabel(schedule), true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
+            ['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`, true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
             ['ذروة العمالة', `${an.peakWorkers} عامل`], ...costPairs(project), [`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
         ], TOP);
         if (hasEst) { note('بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
@@ -491,7 +491,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         font(true, 15, INK); T(pdf, fit(pdf, c.name, W - 2 * MX), W / 2, 80, 'center');
         const meta = [project.client, project.location].filter(Boolean).join(' · ');
         if (meta) { font(false, 10, MUTE); T(pdf, fit(pdf, meta, W - 2 * MX), W / 2, 89, 'center'); }
-        const yc = stats([['مدة المشروع', durLabel(schedule)], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ...costPairs(project)], 108);
+        const yc = stats([['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ...costPairs(project)], 108);
         font(true, 11, INK); T(pdf, 'أقسام التقرير', W - MX, yc + 8);
         font(false, 10, MUTE);
         { let x = W - MX; sections.forEach((s, i) => { const label = SEC_TITLE[s] || s; T(pdf, label, x, yc + 16); x -= pdf.getTextWidth(mirror(label)) + 2.5; if (i < sections.length - 1) { T(pdf, '·', x, yc + 16); x -= pdf.getTextWidth('·') + 2.5; } }); }

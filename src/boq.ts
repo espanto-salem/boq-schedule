@@ -637,6 +637,13 @@ export function durText(project: Project, schedule: { total: number; calTotal?: 
     return cal > 0 ? `${w} يوم عمل · ${cal} يوم تقويمي` : `${w} يوم عمل`;
 }
 
+/** رقمين صريحين للمدة: أيام التقويم (الرقم الكبير) وأيام العمل اللي جواها — مصدر واحد لكل شاشة وكل تصدير */
+export function durSplit(project: Project, schedule: { total: number; calTotal?: number }): { cal: number; work: number } {
+    const work = Math.round(schedule.total);
+    const cal = Math.max(work, Math.round(schedule.calTotal || calendarDays(project.start, work, project.weekend || [])));
+    return { cal, work };
+}
+
 export function durLabel(schedule: { total: number; calTotal?: number }): string {
     const w = Math.round(schedule.total);
     return schedule.calTotal && Math.round(schedule.calTotal) !== w ? `${w} يوم عمل · ${Math.round(schedule.calTotal)} يوم تقويمي` : `${w} يوم عمل`;

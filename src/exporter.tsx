@@ -2,7 +2,7 @@ import React from 'react';
 import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule } from './boq';
+import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule, durSplit } from './boq';
 import { costOf, itemPlanned, itemStatus, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
@@ -149,8 +149,8 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         const rows: [string, string | number][] = [
             ['تاريخ البداية', fmtISO(parseISO(project.start))],
             ['تاريخ الانتهاء', fmtISO(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))],
-            ['مدة المشروع (يوم عمل)', Math.round(schedule.total)],
-            ['مدة المشروع (يوم تقويمي)', Math.round(schedule.calTotal || calendarDays(project.start, Math.round(schedule.total), project.weekend || []))],
+            ['مدة المشروع (يوم)', durSplit(project, schedule).cal],
+            ['منها (يوم عمل)', durSplit(project, schedule).work],
             ['عدد البنود', schedule.items.length],
             ['البنود الحرجة', schedule.criticalIds.length],
             ['ذروة العمالة (عامل)', an.peakWorkers],
