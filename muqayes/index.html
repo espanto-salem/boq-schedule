@@ -1344,7 +1344,16 @@ root.BoqXlsx = API;
     /* ---------------- تخزين محلي ---------------- */
     const KEY = 'muqayes.v1';
     function saveBase() {
-        try { localStorage.setItem(KEY, JSON.stringify({ versions: S.base.versions, activeId: S.base.activeId, coef: S.coef })); } catch (e) { toast('مش قادر أحفظ في المتصفح: المساحة خلصت'); }
+        try {
+            localStorage.setItem(KEY, JSON.stringify({ versions: S.base.versions, activeId: S.base.activeId, coef: S.coef }));
+            return true;
+        } catch (e) {
+            const full = e && (e.name === 'QuotaExceededError' || e.code === 22);
+            toast(full
+                ? 'القاعدة مااتحفظتش: مساحة المتصفح خلصت. نزّل القاعدة كملف (JSON) وامسح نسخة قديمة، وبعد كده ارفعها تاني.'
+                : 'القاعدة مااتحفظتش في المتصفح. هتفضل شغالة في الصفحة دي بس، ولو قفلتها هتحتاج ترفعها تاني.', 9000);
+            return false;
+        }
     }
     function loadBase() {
         try {
@@ -1354,7 +1363,9 @@ root.BoqXlsx = API;
             S.base.versions = d.versions || [];
             S.base.activeId = d.activeId || (S.base.versions[0] && S.base.versions[0].id) || null;
             if (d.coef) S.coef = Object.assign({}, BB.DEFAULTS, d.coef);
-        } catch (e) { /* تجاهل */ }
+        } catch (e) {
+            toast('في حاجة في القاعدة المحفوظة على المتصفح مش مقروءة، فبدأت من غيرها. ارفع القاعدة تاني لو مش لاقيها.', 9000);
+        }
     }
     function activeVersion() {
         return S.base.versions.filter((v) => v.id === S.base.activeId)[0] || null;
@@ -2121,8 +2132,10 @@ root.BoqXlsx = API;
                 embedded: true
             });
             S.base.activeId = id;
-            saveBase();
-        } catch (e) { /* القاعدة المدمجة مش حرجة */ }
+            if (!saveBase()) S.base.embeddedUnsaved = true;
+        } catch (e) {
+            toast('القاعدة المدمجة مااتحمّلتش، ارفع قاعدة أسعارك من الملف يدويًا.', 9000);
+        }
     }
 
     function boot() {
