@@ -94,12 +94,13 @@ function safeBuffer(project: Project): { project: Project; changed: Set<string> 
  * بدائل الجدول. القاعدة: كل البدائل بتتحسب من **الجدول الرئيسي** (base) مش من البديل المطبَّق،
  * فالتبديل بينهم حر وبيتبدّل من غير ما الأرقام تتغيّر، والرجوع للرئيسي بيرجّع الجدول زي ما كان.
  */
-export function Proposals({ project, base, appliedKey, onApply, onReset }: {
+export function Proposals({ project, base, appliedKey, onApply, onReset, onConvert }: {
     project: Project;
     base: Project | null;
     appliedKey: string | null;
     onApply: (key: string, next: Project) => void;
     onReset: () => void;
+    onConvert: (next: Project) => void;
 }) {
     // الجدول المرجعي: الأصل المحفوظ وقت أول تطبيق، وإلا المشروع الحالي
     const ref = base || project;
@@ -108,6 +109,10 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
     const [bigRun, setBigRun] = useState(false);
     const baseSch = useMemo(() => (bigAuto && !bigRun ? ({ items: [], total: 0, cycle: false } as unknown as ReturnType<typeof compute>) : compute(ref)), [ref, bigAuto, bigRun]);
     const baseCost = useMemo(() => ref.items.reduce((s, it) => s + costOf(it), 0), [ref]);
+    // مشروع جاي من ملف: كل مدة فيه مثبتة يدويًا، فبدايل «زيادة الأطقم» مالهاش حاجة تعملها.
+    // بنقولها صريح وبنعرض تحويل المدد لمدد محسوبة بموافقة صريحة وبأرقام قبل/بعد.
+    const pinnedAll = ref.items.filter((it) => !it.milestone).length > 0 && ref.items.filter((it) => !it.milestone).every((it) => (it.manual || 0) > 0);
+    const convPreview = useMemo(() => (pinnedAll ? compute({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) }) : null), [pinnedAll, ref]);
 
     // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام النظام
     const critList = useMemo(() => (baseSch.cycle ? [] : baseSch.items.filter((x) => x.critical && !(x.manual > 0)).map((x) => ref.items.find((t) => t.id === x.id)).filter(Boolean) as Item[]), [baseSch, ref]);
@@ -214,6 +219,14 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
         {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات محسوبة على بنودك من خدمة خارجية، اضغط «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
+        {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
+            {' '}<button type="button" className="boq-btn" onClick={() => {
+                if (!convPreview) return;
+                const msg = `هيتم إلغاء تثبيت المدة في ${arDay(ref.items.length)} بند. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${arDay(baseSch.total)} لـ ${arDay(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
+                if (!window.confirm(msg)) return;
+                onConvert({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) });
+            }}>حوّل المدد لمدد محسوبة</button>
+        </p> : null}
 
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
         <div className="boq-proplive" role="status">
@@ -242,7 +255,7 @@ export function Proposals({ project, base, appliedKey, onApply, onReset }: {
                     <p><b>المميزات:</b> {o.pros}</p>
                     <p><b>العيوب:</b> {o.cons}</p>
                     {rec === o.key ? <p className="boq-propwhy">ليه مقترح: {why}</p> : null}
-                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => onApply(o.key, o.project)}>{isOn ? 'مطبَّق' : o.changed === 0 ? 'مفيش تغيير' : `طبّق «${o.title}»`}</button>
+                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => onApply(o.key, o.project)}>{isOn ? 'مطبَّق' : o.changed === 0 ? (pinnedAll ? 'مفيش تغيير — المدد مثبتة من الملف' : 'مفيش تغيير') : `طبّق «${o.title}»`}</button>
                 </div>;
             })}
         </div>

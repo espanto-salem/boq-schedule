@@ -1024,6 +1024,17 @@ export function App() {
 
     // بدائل الجدول: بنحفظ الجدول الرئيسي وقت أول تطبيق، فكل البدائل بتتحسب منه وتبديلها حر
     const [scen, setScen] = useState<{ key: string; base: Project } | null>(null);
+    // الجدول المرجعي لبدايل الجدول: بيتحفظ مرة واحدة عند فتح المشروع، ومش بيتغيّر بأي تعديل ولا تطبيق بديل.
+    // قبل كده كان بيتخزّن جوه scen، وأي تحديث عادي بيمسح scen، فأول «طبّق» بعد كده كان بياخد الجدول المطبَّق
+    // نفسه كمرجع — فبطاقة «الأصلي» كانت بتتغيّر بعد كل تطبيق والمقارنة تفقد معناها.
+    const propBaseRef = useRef<{ id: string; base: Project } | null>(null);
+    useEffect(() => {
+        if (!propBaseRef.current || propBaseRef.current.id !== current.id) {
+            propBaseRef.current = { id: current.id, base: project };
+        }
+        // بنلتقط المشروع أول ما يفتح بس؛ التعديلات بعد كده مش من شأنها
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
     // المدقق بيشتغل لوحده: أول ما مشروع يتفتح، بنراجع العلاقات بالقواعد ونصلّح أي مخالفة قبل ما المستخدم يشوفها
     const autoAuditRef = useRef<string>('');
     useEffect(() => {
@@ -3610,10 +3621,11 @@ export function App() {
         <Group label="بدايل للجدول (الأسرع / المتوازن / الأمان)" heading>
             <Proposals
                 project={project}
-                base={scen ? scen.base : null}
+                base={propBaseRef.current ? propBaseRef.current.base : null}
                 appliedKey={scen ? scen.key : null}
-                onApply={(key, next) => { const baseProject = scen ? scen.base : project; setScen({ key, base: baseProject }); const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
-                onReset={() => { if (!scen) return; const baseProject = scen.base; setScen(null); update(baseProject, true); }}
+                onApply={(key, next) => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen({ key, base: baseProject }); const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
+                onReset={() => { const baseProject = propBaseRef.current ? propBaseRef.current.base : project; setScen(null); update(baseProject, true); }}
+                onConvert={(next) => { setScen(null); update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
             />
         </Group>
         </section>}
