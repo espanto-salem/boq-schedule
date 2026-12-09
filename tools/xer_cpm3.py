@@ -235,32 +235,52 @@ def main():
         ef[tid] = add_work(cal, s[0], s[1], dur[tid])
 
     fin = max(ef.values())
-    ls, lf = {}, {}
-    for tid in reversed(order):
-        cal = cal_of[tid]
-        cands = []
-        for b, ty, lag in succ[tid]:
-            if ty == 'FS': cands.append(shift(cal, ls[b], -lag))
-            elif ty == 'SS': cands.append(add_work(cal, *shift(cal, ls[b], -lag), dur[tid]))
-            elif ty == 'FF': cands.append(shift(cal, lf[b], -lag))
-            else: cands.append(add_work(cal, *shift(cal, lf[b], -lag), dur[tid]))
-        # نهاية المشروع سقف لكل بند: بريمافيرا بترجّع النهاية المتأخرة للسقف لما القيد بيعدّيه
-        # (بند مالوش غير علاقة SS بلاحق متأخر كان بيطلع بعد نهاية المشروع)
-        f = end_of_work(cal, *min(min(cands) if cands else fin, fin))
-        # قيد إجباري بيقفل الاتجاهين: بريمافيرا بتثبّت البداية المتأخرة كمان على تاريخ القيد
-        ct = (byid[tid].get('cstr_type') or '').strip()
-        cd = parse_dt(byid[tid].get('cstr_date'))
-        if ct and cd:
-            if ct == 'CS_MSO': f = add_work(cal, *start_of_work(cal, *cd), dur[tid])
-            elif ct == 'CS_MSOF': f = end_of_work(cal, *cd)
-            elif ct == 'CS_SNLT': f = min(f, add_work(cal, *start_of_work(cal, *cd), dur[tid]))
-            elif ct == 'CS_FNLT': f = min(f, end_of_work(cal, *cd))
-        lf[tid] = f
-        ls[tid] = sub_work(cal, f[0], f[1], dur[tid])
+
+    def backward(pin):
+        ls, lf = {}, {}
+        for tid in reversed(order):
+            cal = cal_of[tid]
+            cands = []
+            for b, ty, lag in succ[tid]:
+                if ty == 'FS': cands.append(shift(cal, ls[b], -lag))
+                elif ty == 'SS': cands.append(add_work(cal, *shift(cal, ls[b], -lag), dur[tid]))
+                elif ty == 'FF': cands.append(shift(cal, lf[b], -lag))
+                else: cands.append(add_work(cal, *shift(cal, lf[b], -lag), dur[tid]))
+            # نهاية المشروع سقف لكل بند: بريمافيرا بترجّع النهاية المتأخرة للسقف لما القيد بيعدّيه
+            # (بند مالوش غير علاقة SS بلاحق متأخر كان بيطلع بعد نهاية المشروع)
+            f = end_of_work(cal, *min(min(cands) if cands else fin, fin))
+            # قيد إجباري بيقفل الاتجاهين: بريمافيرا بتثبّت البداية المتأخرة كمان على تاريخ القيد
+            ct = (byid[tid].get('cstr_type') or '').strip()
+            cd = parse_dt(byid[tid].get('cstr_date'))
+            if pin and ct and cd:
+                if ct == 'CS_MSO': f = add_work(cal, *start_of_work(cal, *cd), dur[tid])
+                elif ct == 'CS_MSOF': f = end_of_work(cal, *cd)
+                elif ct == 'CS_SNLT': f = min(f, add_work(cal, *start_of_work(cal, *cd), dur[tid]))
+                elif ct == 'CS_FNLT': f = min(f, end_of_work(cal, *cd))
+            lf[tid] = f
+            ls[tid] = sub_work(cal, f[0], f[1], dur[tid])
+        return ls, lf
+
+    # جولتين: (pin=True) بتحترم القيود الإجبارية، وعليها بيطلع total_float_hr_cnt بتاع بريمافيرا؛
+    # و(pin=False) من غير القيود، وعليها بيطلع driving_path_flag بتاع بريمافيرا.
+    # الدالة دي بتتقارن بالعلم بتاع بريمافيرا، فالمقارنة لازم تكون بالجولة من غير القيود.
+    ls, lf = backward(True)
+    ls_net, lf_net = backward(False)
     tf = {x: work_hours(cal_of[x], es[x], ls[x]) for x in dur}
     crit = {x for x in dur if tf[x] <= 1e-6}
+    tf_net = {x: work_hours(cal_of[x], es[x], ls_net[x]) for x in dur}
+    crit_net = {x for x in dur if tf_net[x] <= 1e-6}
 
     print('%s: بنود %d · علاقات %d · نهاية %s · حرجة %d' % (path, len(dur), len(links), iso(fin), len(crit)))
+
+    if '--emit' in sys.argv:
+        # تصدير صف لكل بند للتحليل: الساعات، ساعات اليوم، التقويم، القيد، وأنواع العلاقات الداخلة
+        for tid in order:
+            ins = ','.join(sorted({ty for _a, ty, _l in inc[tid]})) or '-'
+            print('E\t%s\t%.4f\t%.4f\t%s\t%s\t%s\t%s\t%.4f' % (code[tid], dur[tid], cal_of[tid].hpd,
+                  (byid[tid].get('clndr_id') or ''), (byid[tid].get('cstr_type') or '-') or '-', ins,
+                  (byid[tid].get('task_type') or '-'), tf[tid]))
+        return
 
     if '--dates' in sys.argv:
         cnt = {'ES': 0, 'EF': 0, 'LS': 0, 'LF': 0}; tot = dict.fromkeys(cnt, 0)
@@ -315,7 +335,9 @@ def main():
             p = line.rstrip('\n').split('\t')
             if len(p) >= 12 and p[2].replace('.', '').isdigit():
                 try:
-                    app[p[0]] = {'dur': float(p[2]), 'tf': float(p[7]), 'crit': p[8] == 'C', 'startISO': p[10], 'endISO': p[11]}
+                    hr = lambda i: (float(p[i]) if len(p) > i and p[i] not in ('', '-') else None)
+                    app[p[0]] = {'dur': float(p[2]), 'tf': float(p[7]), 'crit': p[8] == 'C', 'startISO': p[10], 'endISO': p[11],
+                                 'durH': hr(12), 'tfH': hr(13), 'tfNetH': hr(14)}
                 except (ValueError, IndexError):
                     pass
         bycode = {code[x]: x for x in dur}
@@ -323,13 +345,22 @@ def main():
         for c, a in app.items():
             tid = bycode.get(c)
             if tid is None: continue
-            d_tf = a['tf'] - tf[tid] / (cal_of[tid].hpd or 8.0); d_crit = (tid in crit) != a['crit']; d_dur = a['dur'] - dur[tid] / (cal_of[tid].hpd or 8.0)
+            # لو الدامب جاب الساعات، قارن بالساعات: الملف بيحفظ مدة بالساعات، والتطبيق بيعرض أيام مقرّبة لفوق،
+            # والمقارنة بالأيام المقرّبة بتولّد فروق وهمية على تقويم 9 ساعات (Expressway 59 صف).
+            hpd = cal_of[tid].hpd or 8.0
+            d_dur = (a['durH'] - dur[tid]) if a.get('durH') is not None else (a['dur'] - dur[tid] / hpd)
+            d_tf = (a['tfH'] - tf[tid]) if a.get('tfH') is not None else (a['tf'] - tf[tid] / hpd)
+            d_crit = (tid in crit_net) != a['crit']
             if abs(d_dur) > 0.01: sd += 1
             if abs(d_tf) > 0.01: sf += 1
             if d_crit: sc += 1
             if abs(d_tf) > 0.01 or d_crit or abs(d_dur) > 0.01:
                 bad += 1
-                rows.append((c, a['dur'], dur[tid] / cal_of[tid].hpd, a['tf'], tf[tid] / cal_of[tid].hpd, a['crit'], tid in crit, a['startISO'], iso(es[tid])))
+                rows.append((c, a['dur'], dur[tid] / cal_of[tid].hpd, a['tf'], tf[tid] / cal_of[tid].hpd, a['crit'], tid in crit_net, a['startISO'], iso(es[tid])))
+        # تواريخ البداية المبكرة: التطبيق بيعرض تاريخ البند اللي بيبدأ فيه فعلاً، والمرجع بيطلع نفس اليوم من الساعات
+        sds = sum(1 for c, a in app.items() if bycode.get(c) and a['startISO'] and a['startISO'] != iso(es[bycode[c]])[:10])
+        eds = sum(1 for c, a in app.items() if bycode.get(c) and a['endISO'] and a['endISO'] != iso(ef[bycode[c]])[:10])
+        print('  فروق بداية مبكرة %d · فروق نهاية مبكرة %d (تاريخ العرض)' % (sds, eds))
         print('  مقارنة %d بند · فروق %d' % (len(app), bad))
         print('  ملخص: فروق مدة %d · فروق عوم %d · فروق حرج %d' % (sd, sf, sc))
         for r in rows[:20]:

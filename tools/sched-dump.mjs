@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { importProjectFile, exportXer, validateExport } from '../src/interop.ts';
 import { compute, dateFor, fmtISO } from '../src/boq.ts';
+import { applyCalDates } from '../src/calplan.ts';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -16,7 +17,8 @@ if (!file) {
 const text = fs.readFileSync(file, 'utf8');
 const imp = importProjectFile(file.split('/').pop(), text);
 const project = imp.project;
-const sch = compute(project);
+// نفس المسار اللي الشاشة والتصدير بيمشوا فيه: محرك الأيام + طبقة التقويم لكل بند.
+const sch = applyCalDates(project, compute(project));
 
 const code = new Map(project.items.map((it) => [it.id, it.code || it.id]));
 const succ = new Map();
@@ -37,8 +39,13 @@ const rows = sch.items.map((it) => ({
     tf: it.tf,
     critical: !!it.critical,
     successors: (succ.get(it.id) || []).join(','),
-    startISO: fmtISO(dateFor(project.start, Math.max(0, it.es), project.weekend)),
-    endISO: fmtISO(dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend)),
+    // بالساعات زي الملف: المدة والعوم من محرك الساعات قبل تقريبهم لأيام
+    durH: typeof it.durMin === 'number' ? +(it.durMin / 60).toFixed(4) : '',
+    tfH: typeof it.tfMin === 'number' ? +(it.tfMin / 60).toFixed(4) : '',
+    tfNetH: typeof it.tfNetMin === 'number' ? +(it.tfNetMin / 60).toFixed(4) : '',
+    // التاريخ اللي الشاشة بتعرضه: طبقة التقويم بتحطه على البند، والحساب بالعطلة الأسبوعية لو مش موجود
+    startISO: it.startISO || fmtISO(dateFor(project.start, Math.max(0, it.es), project.weekend)),
+    endISO: it.endISO || fmtISO(dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend)),
 }));
 
 // تصدير ثم إعادة استيراد: الفرق بيتقاس على نفس الصفوف
@@ -74,7 +81,7 @@ if (asJson) {
     console.log(`بنود ${summary.imported.items} · علاقات ${summary.imported.relations} · مدة ${sch.total} يوم عمل · نهاية تقويمية ${sch.calTotal} · حرجة ${sch.criticalIds.length} · حلقة ${sch.cycle ? 'آه' : 'لأ'}`);
     console.log('الرمز\tالبند\tالمدة\tبداية مبكرة\tنهاية مبكرة\tبداية متأخرة\tنهاية متأخرة\tالعوم\tحرج\tاللاحقون');
     console.log(`بداية المشروع\t${project.start}\tعطلة\t${(project.weekend || []).join(',')}\tتقاويم\t${(project.calendars || []).map((c) => `${c.id}:${c.name}:${(c.weekend || []).join('+')}:${c.hoursPerDay}`).join(' | ')}`);
-    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors, r.startISO, r.endISO].join('\t')));
+    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors, r.startISO, r.endISO, r.durH, r.tfH, r.tfNetH].join('\t')));
     console.log(`تصدير: ${v.items} بند · ${v.links} رابط · ${v.ok ? 'سليم' : 'فيه مشاكل: ' + v.problems.join('; ')}`);
     console.log(`إعادة استيراد: ${summary.roundtrip.items} بند · ${summary.roundtrip.relations} رابط · فروق ${diffs.length}`);
     diffs.slice(0, 40).forEach((d) => console.log('  DIFF ' + d));
