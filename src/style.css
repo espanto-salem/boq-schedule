@@ -3588,3 +3588,10 @@ html body .boq-counts-grid b { font-variant-numeric: tabular-nums; }
   html body .boq-irow .boq-icell.is-name.is-longname { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
   html body .boq-irow .boq-icell.is-name.is-longname > b { flex: 1 1 100%; min-width: 0; }
 }
+
+/* جانت الموبايل: الصف بقى فيه المدة والتواريخ تحت الاسم، والاسم عمود أوسع شوية (من خط الزمن مش من ٤px/يوم) */
+.gm-name { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+.gm-name-t { -webkit-line-clamp: 2; }
+.gm-meta { font-size: 9.5px; line-height: 1.25; color: #64748b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html[data-boq-theme="dark"] .gm-meta, html[data-boq-theme="onyx"] .gm-meta { color: #94a3b8; }
+@media (max-width: 430px) { .gm-head-name, .gm-name { width: 128px; min-width: 128px; } }

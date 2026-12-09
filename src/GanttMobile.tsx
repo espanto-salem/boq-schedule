@@ -13,7 +13,7 @@ interface Props {
     todayIndex: number;
 }
 
-const ROW_H = 40;
+const ROW_H = 60;
 const NAME_W = 136;
 // «ملاءمة» هي الافتراضي: عرض اليوم بيتحسب من عرض الشاشة وعدد أيام المشروع، فكل الشهور بتبان من غير سكرول
 const ZOOMS = { fit: 0, week: 22, month: 7, year: 2.6 } as const;
@@ -27,7 +27,10 @@ function cut(name: string, n = 14): string {
     return t.length > n ? `${t.slice(0, n)}…` : t;
 }
 
+// تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
+const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
+    const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
@@ -183,7 +186,11 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
                     <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}`} style={{ height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
-                        <div className="gm-name" dir="rtl" title={it.name}><span className="gm-name-t">{it.name || 'بند بدون اسم'}</span></div>
+                        <div className="gm-name" dir="rtl" title={it.name}>
+                            <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
+                            {/* المدة والبداية/النهاية في الصف: الزيارة الميدانية تقرا الرقم من غير ما تفتح البند */}
+                            <span className="gm-meta">{it.dur} يوم · {dmy(it.es)}–{dmy(Math.max(it.es, it.ef - 1))}</span>
+                        </div>
                         <div className="gm-track" style={{ width: trackW }}>
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                             <div
