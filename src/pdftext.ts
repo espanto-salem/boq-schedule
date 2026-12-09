@@ -69,29 +69,12 @@ const mirror = (t: string) => (/[\u0600-\u06FF]/.test(t) ? t.replace(/\s*[()]\s*
 const rtlParts = (t: string) => `${t}`.split(' · ');
 // نص عربي فيه حروف لاتينية (زي «برج AI»): بنقسمه لأجزاء وبنرصها من اليمين لليسار بالترتيب المنطقي، كل جزء لوحده
 const mixedRuns = (t: string): string[] => t.split(/([A-Za-z0-9][A-Za-z0-9 .\-_/]*[A-Za-z0-9]|[A-Za-z0-9])/).filter((r) => r.trim() !== '');
-// كود البند زي «مد-3» أو «10-1» أو «40-2-1»: بيتطبع بترتيب التخزين من الشمال لليمين.
-// jsPDF بيعكس النص العربي فكان الرقم بيطلع الأول («3-مد») والقارئ ممكن يفهمه بند تاني.
-const CODE_RE = /^[\u0600-\u06FF]+[-\u2013\u2014][0-9]+([-\u2013\u2014][0-9]+)*$/;
-const drawCode = (pdf: Pdf, code: string, x: number, y: number, align: 'right' | 'left' | 'center') => {
-    const runs = code.match(/[\u0600-\u06FF]+|[0-9]+|[^0-9\u0600-\u06FF]+/g) || [code];
-    const widths = runs.map((r) => pdf.getTextWidth(r));
-    const total = widths.reduce((a, b) => a + b, 0);
-    let left = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
-    runs.forEach((r, i) => {
-        if (/[\u0600-\u06FF]/.test(r)) pdf.text(r, left + widths[i], y, { align: 'right', lang: 'ar' });
-        else pdf.text(r, left, y, { align: 'left' });
-        left += widths[i];
-    });
-};
 const T = (pdf: Pdf, text: string, x: number, y: number, align: 'right' | 'left' | 'center' = 'right') => {
     const raw = `${text}`;
-    const bare = raw.trim();
-    if (CODE_RE.test(bare)) { drawCode(pdf, bare, x, y, align); return; }
     const parts = rtlParts(raw);
     if (parts.length > 1) {
         let right = x;
         for (const part of parts) {
-            if (CODE_RE.test(part.trim())) { drawCode(pdf, part.trim(), right, y, 'right'); right -= pdf.getTextWidth(mirror(part)) + pdf.getTextWidth(' · '); continue; }
             pdf.text(mirror(part), right, y, { align: 'right', lang: 'ar' });
             right -= pdf.getTextWidth(mirror(part)) + pdf.getTextWidth(' · ');
         }

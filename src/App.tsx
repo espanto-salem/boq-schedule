@@ -4028,7 +4028,7 @@ export function App() {
                         onClick={() => pick(item.id)}
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
-                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name}>{item.code ? <span className="boq-code-ltr">{item.code}</span> : null}{item.code ? ' · ' : ''}{item.name}</b>
+                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip" title={item.sec}>{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
@@ -4306,7 +4306,7 @@ export function App() {
                 {trackPageList.map((item) => {
                     const tag = trackLabel(item);
                     return <div className="boq-row is-track" key={item.id}>
-                        <span className="boq-rn">{item.name}<small className="boq-code-ltr">{item.code}</small></span>
+                        <span className="boq-rn">{item.name}<small>{item.code}</small></span>
                         <span>{Math.round(itemPlanned(item, an.statusIdx))}%</span>
                         <span className="boq-cellsug"><DNum min={0} max={100} inputMode="numeric" aria-label={`إنجاز ${item.name}`} blankZero value={Math.round((item.progress || 0) * 10) / 10} onCommit={(v) => setItem(item.id, { progress: Math.max(0, Math.min(100, v)) })} /></span>
                         <span className={`boq-tag ${tag.cls}`}>{tag.text}</span>
