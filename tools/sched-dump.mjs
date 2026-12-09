@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { importProjectFile, exportXer, validateExport } from '../src/interop.ts';
 import { compute, dateFor, fmtISO } from '../src/boq.ts';
+import { applyCalDates } from '../src/calplan.ts';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -16,7 +17,8 @@ if (!file) {
 const text = fs.readFileSync(file, 'utf8');
 const imp = importProjectFile(file.split('/').pop(), text);
 const project = imp.project;
-const sch = compute(project);
+// نفس المسار اللي الشاشة والتصدير بيمشوا فيه: محرك الأيام + طبقة التقويم لكل بند.
+const sch = applyCalDates(project, compute(project));
 
 const code = new Map(project.items.map((it) => [it.id, it.code || it.id]));
 const succ = new Map();
