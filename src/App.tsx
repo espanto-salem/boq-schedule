@@ -2,7 +2,7 @@ declare const __BUILD__: string;
 import { kbProposals } from './linkkb';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
-import { durText, durLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
+import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 import Dashboard from './Dashboard';
@@ -540,7 +540,7 @@ const dd = (project: Project, i: number) => fmtDate(dateFor(project.start, Math.
 const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Computed, project: Project) => React.ReactNode }[] = [
     { key: 'trade', label: 'الفئة', render: (item) => TRADE_SHORT[item.trade] },
     { key: 'qty', label: 'الكمية', render: (item) => `${item.qty} ${item.unit}` },
-    { key: 'dur', label: 'المدة', tip: 'Dur', render: (item) => `${arDay(item.dur)}` },
+    { key: 'dur', label: 'المدة', tip: 'Dur', render: (item, project) => `${itemDurLabel(item, project)}` },
     { key: 'dates', label: 'من / إلى', render: (item, project) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{fmtDate(itemStart(project, item))}</bdi><span> – </span><bdi>{fmtDate(itemFinish(project, item))}</bdi></span> },
     { key: 'cost', label: 'التكلفة', render: (item) => (costOf(item) > 0 ? money(costOf(item)) : '-') },
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
@@ -4181,7 +4181,7 @@ export function App() {
                             {!it.crew && sg ? <em className="boq-cellhint" title={`اقتراح تلقائي: ${sg.basis}`}>اقتراح</em> : null}
                             <SugBtn pop get={() => suggestCrew(it)} apply={(v) => changeItem({ ...project.items.find((x) => x.id === it.id)!, crew: v })} />
                         </>; })()}</span></td>
-                        <td data-l="المدة">{arDay(it.dur)}</td>
+                        <td data-l="المدة">{itemDurLabel(it, project)}</td>
                         <td data-l="المصدر"><span className={`boq-src ${src.c}`}>{src.t}</span></td>
                     </tr>;
                 })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + prodChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
@@ -4401,7 +4401,7 @@ export function App() {
                 {dtPageList.map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
                     <span className="boq-seq">{rowNo + 1}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
-                    <span data-label="المدة (يوم)">{item.dur}</span>
+                    <span data-label="المدة">{itemDurLabel(item)}</span>
                     <span data-label="أبكر بداية ES">{fmtDate(itemStart(project, item))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
                     <span data-label="أبكر نهاية EF">{fmtDate(itemFinish(project, item))}<small className="boq-dayn"> (يوم {item.ef})</small></span>
                     <span data-label="أخر بداية LS">{fmtDate(itemLateStart(project, item))}<small className="boq-dayn">{item.ls >= 0 ? ` (يوم ${item.ls + 1})` : ''}</small></span>

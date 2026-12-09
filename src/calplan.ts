@@ -96,6 +96,11 @@ export interface CalItem extends Item {
     endISO: string;
     lateStartISO: string;
     lateEndISO: string;
+    /** دقايق محرك الساعات (بس للمشاريع اللي بتتقاس بالساعات) — للمقارنة مع بريمافيرا بالساعات مش بأيام مقرّبة */
+    durMin?: number; tfMin?: number; tfNetMin?: number; durHpd?: number;
+    /** لحظة البداية/النهاية اللي المحرك ماسكها بالدقيقة (ISO) */
+    esISO?: string; efISO?: string;
+    lsNetISO?: string; lfNetISO?: string; cstr?: string; cstrType?: string;
 }
 
 export interface CalPlan {
@@ -285,6 +290,7 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
         const c = byId.get(it.id);
         return c ? {
             ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO,
+            ...(typeof c.durMin === 'number' ? { durMin: c.durMin, tfMin: c.tfMin, tfNetMin: c.tfNetMin, durHpd: c.durHpd, lsNetISO: c.lsNetISO, lfNetISO: c.lfNetISO, esISO: c.esISO, efISO: c.efISO } : {}),
             es: wi(c.es), ef: wi(c.ef), ls: wi(c.ls), lf: wi(c.lf), tf: c.tf, ff: c.ff, critical: c.critical,
         } : it;
     });
@@ -385,16 +391,20 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         const lfDay = h.zero ? (lfShift < 0 ? lfShift : Math.max(0, lfShift)) : lastDay(ck.add(h.ls, h.durMin));
         const lfOff = lfDay + 1;
         let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
-        if (h.zero) {
-            const prevDay = Math.max(0, lastDay(ck.prev(h.es)));
-            if (item.msKind === 'F') { startISO = isoAt(base, prevDay); endISO = isoAt(base, prevDay); } else if (item.msKind === 'S') { endISO = startISO; } else { endISO = isoAt(base, Math.max(0, eOff - 1)); }
-        }
+        // البند صفري المدة بيبدأ وينتهي في نفس اللحظة، فالنهاية تتعرض على نفس يوم البداية —
+        // مش اليوم اللي قبله (كان بيطلع نهاية قبل البداية في 41 بند في Project_Schedule).
+        if (h.zero) { endISO = startISO; }
         const tfRaw = h.tfMin / 60 / hpd;
         return {
             ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),
             es: eOff, ef: fOff, ls: lsOff, lf: lfDay + 1, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
-            critical: h.tfMin <= 0 && r.total > 0,
+            critical: (typeof h.tfNetMin === 'number' ? h.tfNetMin : h.tfMin) <= 0 && r.total > 0,
             startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),
+            durMin: h.durMin, tfMin: h.tfMin, tfNetMin: h.tfNetMin, durHpd: hpd,
+            esISO: new Date(r.baseMs + Math.round(h.es) * 60000).toISOString().slice(0, 16).replace('T', ' '),
+            efISO: new Date(r.baseMs + Math.round(h.ef) * 60000).toISOString().slice(0, 16).replace('T', ' '),
+            lsNetISO: isoAt(base, dayOf(h.lsNetMin)), lfNetISO: isoAt(base, h.zero ? dayOf(h.lsNetMin) : lastDay(ck.add(h.lsNetMin, h.durMin))),
+            cstr: item.cstr, cstrType: item.cstrType,
         };
     });
     let total = 0;
