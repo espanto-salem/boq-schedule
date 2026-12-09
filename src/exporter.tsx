@@ -24,7 +24,7 @@ export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
 ];
 
 const statusOf = (item: Computed, an: Analysis) => itemStatus(itemPlanned(item, an.statusIdx), item.progress).text;
-const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+const srcLabel = (item: Computed) => (!item.rate ? '—' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'db' ? 'من قاعدة الأسعار' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 // تواريخ التقارير يوم/شهر/سنة زي الشاشة (بدل ISO) عشان المطبوع يطابق اللي شايفه المستخدم بالظبط
 const dmyf = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`;
 // تاريخ «النهارده» في رأس التقرير لازم يكون محلي، مش UTC

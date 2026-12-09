@@ -43,7 +43,7 @@ const installTextLayer = (jsPDF: any) => {
     };
 };
 const statusOf = (item: Computed, c: Ctx) => itemStatus(itemPlanned(item, c.an.statusIdx), item.progress).text;
-const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
+const srcLabel = (item: Computed) => (!item.rate ? '-' : item.rateSrc === 'ai' ? 'تقديري (تلقائي)' : item.rateSrc === 'db' ? 'من قاعدة الأسعار' : item.rateSrc === 'file' ? 'من الملف' : 'مُدخل');
 
 function fit(pdf: Pdf, text: string, w: number): string {
     let t = `${text}`;
@@ -147,7 +147,7 @@ const SEC_TITLE: Record<SectionId, string> = { summary: 'ملخص المشروع
 // قرار المنتج 3: المؤكد والتقديري بيتطبعوا جنب بعض دايماً — ممنوع رقم واحد يبان نهائي
 function costPairs(project: Project): [string, string][] {
     let conf = 0; let est = 0; let none = 0;
-    project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) { none += 1; return; } if (it.rateSrc === 'ai') est += v; else conf += v; });
+    project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) { none += 1; return; } if (it.rateSrc === 'file' || it.rateSrc === undefined) conf += v; else est += v; });
     const label = none > 0 ? `إجمالي البنود المسعّرة (${none} بند من غير سعر)` : 'إجمالي التكلفة';
     if (!est) return [[label, conf > 0 ? `${money(conf)} ج.م` : 'لا يوجد أسعار']];
     return [['التكلفة المؤكدة', `${money(conf)} ج.م`], ['التكلفة التقديرية', `${money(est)} ج.م`], ...(none > 0 ? [[`بنود من غير سعر`, `${none} بند`] as [string, string]] : [])];

@@ -466,7 +466,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     ];
     // قرار المنتج 3: الرقمين المؤكد والتقديري مسجلين جوّه الملف نفسه (WBS memo — بتظهر في بريمافيرا)،
     // وممنوع رقم واحد يبان كأنه نهائي
-    const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) none += 1; else if (it.rateSrc === 'ai') est += v; else conf += v; }); return { conf, est, none }; })();
+    const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) none += 1; else if (it.rateSrc === 'file' || it.rateSrc === undefined) conf += v; else est += v; }); return { conf, est, none }; })();
     const xNum = (v: number) => Math.round(v).toLocaleString('en-US');
     out.push(
         T('MEMOTYPE', ['memo_type_id', 'seq_num', 'eps_flag', 'proj_flag', 'wbs_flag', 'task_flag', 'memo_type'], [[1, 2600, 'N', 'Y', 'Y', 'N', 'Cost Breakdown']]),

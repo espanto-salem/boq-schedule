@@ -2890,8 +2890,9 @@ export function App() {
         project.items.forEach((it) => {
             const v = (it.qty || 0) * (it.rate || 0);
             if (!(it.rate > 0)) none += 1;
-            else if (it.rateSrc === 'ai') est += v;
-            else conf += v;
+            // «مؤكد» = سعر جه من ملفه أو كتبه بنفسه. سعر قاعدة الأسعار أو تقدير النظام = تقديري
+            else if (it.rateSrc === 'file' || it.rateSrc === undefined) conf += v;
+            else est += v;
         });
         return { conf, est, none, mixed: est > 0 || none > 0 };
     }, [project.items]);
@@ -4386,7 +4387,7 @@ export function App() {
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
                 {schedule.items.map((item) => <div className="boq-row" key={item.id}>
-                    <span className="boq-rn">{item.name}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : null}</small></span>
+                    <span className="boq-rn">{item.name}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'db' ? <em className="boq-est is-db">من قاعدة أسعارك</em> : null}</small></span>
                     <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: undefined })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: undefined })} /></span>
                     <span>{money(costOf(item))}</span>
                     <div className="boq-rowx">
