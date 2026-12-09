@@ -599,6 +599,10 @@ export function App() {
     const [loaded, setLoaded] = useState(false);
     // المكتبة الحقيقية اتحمّلت؟ الكنس والحرس بيعتمدوا على ده — قبلها المكتبة فيها مشروع افتراضي واحد بس
     const loadedRef = useRef(false);
+    // المستخدم خرج بنفسه؟ (عشان نعرف نفرّق بين خروج مقصود وجلسة اتقطعت)
+    const explicitOutRef = useRef(false);
+    // فرق ساعة الجهاز عن السيرفر — ساعة غلط بتخلّي تجديد الدخول يفشل نهائي وFirebase بيسجّل خروج
+    const clockSkewRef = useRef(0);
     useEffect(() => { loadedRef.current = loaded; }, [loaded]);
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
@@ -687,6 +691,7 @@ export function App() {
         setChosenFlag(false);
         setNeedVerify(false);
         setVerifyMsg('');
+        explicitOutRef.current = true;
         void (cm && cm.logout());
     };
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
@@ -988,14 +993,10 @@ export function App() {
             setLoaded(true);
             return;
         }
-        if (fromLib) {
-            // استرجاع: لو كتابة سابقة شالت مشاريع من المكتبة، سجلات النسخ بتاعتهم لسه على الجهاز — بنرجّعهم
-            let withRecovered = fromLib;
+        // استرجاع: أي سجل نسخة مش في المكتبة بيتحوّل صف كامل — قبل أي حذف، وقبل أي كتابة
+        const recoverRows = (haveIds: string[]): LibEntry[] => {
+            const rows: LibEntry[] = [];
             try {
-                const have = new Set(fromLib.list.map((entry) => entry.id));
-                const orphans = orphanVersionIds(Array.from(have));
-                const rows: LibEntry[] = [];
-                // اسم المشروع مش مخزّن جوّه المشروع نفسه — بنجيبه من آخر نسخة احتياطية للمكتبة لو موجودة
                 const backupNames = new Map<string, string>();
                 try {
                     const rawBak = localStorage.getItem('boq.backup.v1');
@@ -1004,30 +1005,44 @@ export function App() {
                     bakList.forEach((row: { id?: string; name?: string }) => { if (row && row.id && row.name) backupNames.set(row.id, row.name); });
                 } catch (e) { void e; }
                 const demoItems = JSON.stringify((SAMPLE.items || []).map((i) => i.name));
-                orphans.forEach((id) => {
+                orphanVersionIds(haveIds).forEach((id) => {
                     const snaps = loadVersions(id);
                     const snap = snaps.length ? snaps[snaps.length - 1] : null;
-                    if (!snap || snap.project == null) return; // مفيش لقطة نسترجعها — بنسيب السجل زي ما هو
+                    if (!snap || snap.project == null) return;
                     const proj = normalize(snap.project, markClamped);
                     if (!proj) return;
                     const items = proj.items || [];
                     const bakName = (backupNames.get(id) || '').trim();
-                    // ممنوع نتخطى حاجة فيها محتوى حقيقي: بس القشرة الفاضية، أو نسخة المشروع التجريبي اللي مالهاش اسم في النسخة الاحتياطية
                     const looksDemo = JSON.stringify(items.map((i) => i.name)) === demoItems;
                     if (!items.length) return;
                     if (looksDemo && (!bakName || bakName === 'مشروع تجريبي')) return;
                     const nm = ((proj as { name?: string }).name || '').trim() || bakName || 'مشروع مستعاد';
                     rows.push({ id, name: nm, project: proj });
                 });
-                if (rows.length) {
-                    withRecovered = { current: fromLib.current, list: fromLib.list.concat(rows) };
-                    setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
-                }
             } catch (e) { void e; }
+            return rows;
+        };
+        const announce = (rows: LibEntry[]) => {
+            if (!rows.length) return;
+            setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
+        };
+        if (fromLib) {
+            const rows = recoverRows(fromLib.list.map((entry) => entry.id));
+            const withRecovered = rows.length ? { current: fromLib.current, list: fromLib.list.concat(rows) } : fromLib;
+            announce(rows);
             libRef.current = withRecovered;
             setLibState(withRecovered);
             if (withRecovered !== fromLib) { try { setLibStored(withRecovered); } catch (e) { void e; } }
             if (libRepairNames.length) { setLibBroken(true); setLibRepair(libRepairNames.slice()); }
+        } else if (recoverRows([]).length) {
+            // المكتبة فاضية خالص بس فيه سجلات نسخ — بنبني المكتبة من اللي اترجع
+            const rows = recoverRows([]);
+            announce(rows);
+            const lib: Lib = { current: rows[0].id, list: rows };
+            libRef.current = lib;
+            setLibState(lib);
+            try { setLibStored(lib); } catch (e) { void e; }
+            setChosenFlag(true);
         } else {
             const legacy = normalize(stored as Project | null, markClamped);
             if (legacy && legacy.items.length > 0) {
@@ -1089,6 +1104,35 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.cloudId, ackId]);
 
+    // الجلسة اللي بتنتهي لوحدها (اتصال أو صلاحية دخول) لازم تتقال — مش تتغيّر الحالة في السكات
+    const prevUserRef = useRef<{ seen: boolean; wasUser: boolean }>({ seen: false, wasUser: false });
+    useEffect(() => {
+        if (cUser === undefined) return;
+        const prev = prevUserRef.current;
+        prevUserRef.current = { seen: true, wasUser: cUser !== null };
+        if (!prev.seen) return;
+        if (prev.wasUser && cUser === null && !explicitOutRef.current) {
+            // ليه الجلسة اتقطعت؟ بنقول السبب اللي نقدر نثبته بدل «حصلت مشكلة»
+            let hasAuthRecord = false;
+            try { for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i) || ''; if (k.indexOf('firebase:authUser:') === 0) { hasAuthRecord = true; break; } } } catch (e) { void e; }
+            const online = typeof navigator === 'undefined' || typeof navigator.onLine !== 'boolean' ? true : navigator.onLine;
+            const skewMin = Math.round(Math.abs(clockSkewRef.current) / 60000);
+            let why = '';
+            if (!hasAuthRecord) why = 'المتصفح مسح بيانات الدخول من الجهاز (مساحة تخزين أو تصفح خاص). سجّل الدخول تاني ومشاريع حسابك ترجع.';
+            else if (!online) why = 'النت قطع. سجّل الدخول تاني لما يرجع، ومشاريعك على الجهاز زي ما هي.';
+            else if (skewMin >= 5) why = `ساعة الجهاز مش مظبوطة (فارقة ${skewMin} دقيقة)، ودي بتخلّي الدخول ينتهي. ظبّط الساعة وسجّل الدخول تاني — مشاريعك على الجهاز زي ما هي.`;
+            else why = 'انتهت صلاحية الدخول (يمكن دخلت من جهاز تاني أو كلمة السر اتغيرت). مشاريعك على الجهاز زي ما هي، وسجّل الدخول تاني ومشاريع حسابك ترجع.';
+            try {
+                const raw = localStorage.getItem('boq.authlog.v1');
+                const prevLog = raw ? JSON.parse(raw) : [];
+                const entry = { at: Date.now(), why, online, skewMin, ua: (typeof navigator === 'undefined' ? '' : navigator.userAgent).slice(0, 140) };
+                localStorage.setItem('boq.authlog.v1', JSON.stringify((Array.isArray(prevLog) ? prevLog : []).concat([entry]).slice(-5)));
+            } catch (e) { void e; }
+            setToast(`الجلسة خلصت لوحدها: ${why}`);
+        }
+        if (cUser !== null) explicitOutRef.current = false;
+    }, [cUser]);
+
     // خصوصية: لما مفيش حساب مسجّل (بعد تسجيل الخروج أو ضيف)، أي مشروع سحابي كان متخزن على الجهاز لازم يتشال من الجهاز كله
     // (القايمة + سجل النسخ + سجل الملاحظات + النسخة الاحتياطية) — مشاريع الحساب تفضل في السحابة وترجع لما يسجّل دخول تاني.
     useEffect(() => {
@@ -1101,7 +1145,14 @@ export function App() {
             const doomed: string[] = [];
             for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i); if (k && k.includes(':') && ids.has(k.slice(k.lastIndexOf(':') + 1))) doomed.push(k); }
             doomed.forEach((k) => localStorage.removeItem(k));
-            localStorage.removeItem('boq.backup.v1');
+            // النسخة الاحتياطية: بنشيل منها المشاريع السحابية بس — مشاريع الجهاز بتفضل عشان اسمها يفضل موجود للاسترجاع
+            try {
+                const rawBak = localStorage.getItem('boq.backup.v1');
+                const bak = rawBak ? JSON.parse(rawBak) : null;
+                const bakList = bak && bak.lib && Array.isArray(bak.lib.list) ? bak.lib.list.filter((row: { cloudId?: string }) => !row.cloudId) : [];
+                if (bakList.length) localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: { current: bakList[0].id, list: bakList } }));
+                else localStorage.removeItem('boq.backup.v1');
+            } catch (e) { void e; }
         } catch (e) { void e; }
         const rest = libRef.current.list.filter((e) => !e.cloudId);
         if (rest.length) commit({ current: rest.some((e) => e.id === libRef.current.current) ? libRef.current.current : rest[0].id, list: rest });
@@ -1543,6 +1594,7 @@ export function App() {
         let settled = false;
         // M-1: السحابة مش شرط تفتح عشان نشتغل — لو اتأخرت أكتر من 8 ثواني بنقول للمستخدم بصراحة
         const slow = window.setTimeout(() => { if (on && !settled) setSyncNote('السحابة بتتأخر في الاتصال. شغلك على الجهاز شغال عادي، والمزامنة هتكمل لوحدها لما الاتصال يرجع.'); }, 8000);
+        fetch('/version.json?skew=' + Date.now(), { cache: 'no-store' }).then((r) => { const d = r.headers.get('date'); if (d) { const t = new Date(d).getTime(); if (isFinite(t)) clockSkewRef.current = Date.now() - t; } }).catch(() => undefined);
         import('./cloud').then((m) => { if (on) { settled = true; window.clearTimeout(slow); setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => { settled = true; window.clearTimeout(slow); setCUser(null); });
         return () => { on = false; window.clearTimeout(slow); };
     }, []);
