@@ -178,9 +178,12 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         }
         // المعلم (مدة صفر) بياخد لحظة نهاية سابقه زي ما هي: 16:00 تفضل 16:00،
         // مش أول ساعة شغل في اليوم اللي بعده (بريمافيرا بتحفظ نفس اللحظة).
+        // المعلم الحقيقي (TT_Mile) بياخد لحظة نهاية سابقه زي ما هي، حتى لو واقعة على حد اليوم —
+        // ده اللي بريمافيرا بتخزنه (MDL4D: C4110 عند 16:00). أما نشاط صفري المدة من نوع مهمة
+        // فبريمافيرا بتخلي بدايته أول لحظة شغل بعد الحد (Project_Schedule: 08:00 اليوم اللي بعده).
         const snapped = ck.next(Math.max(0, start));
         const hasPreds = (preds.get(id) || []).length > 0;
-        start = d === 0 && hasPreds ? (ck.prev(start + 1) === start ? start : snapped) : snapped;
+        start = d === 0 && hasPreds && it.msKind ? start : snapped;
         es.set(id, start);
         ef.set(id, d === 0 ? start : ck.add(start, d));
     });

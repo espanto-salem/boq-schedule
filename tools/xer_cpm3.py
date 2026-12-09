@@ -224,7 +224,9 @@ def main():
             else: cands.append(sub_work(cal, *shift(pc, es[a], lag), dur[tid]))
         # المعلم (مدة صفر) بياخد لحظة سابقه زي ما هي — بريمافيرا ما بتقدّمها لأول ساعة شغل في اليوم اللي بعده
         s0 = max(cands) if cands else base
-        s = s0 if (dur[tid] <= 0 and cands) else start_of_work(cal, *s0)
+        # المعلم بياخد لحظة سابقه لو جوه وقت شغل؛ لو على حد اليوم أو عطلة بيتقدّم لأول لحظة شغل
+        # المعلم الحقيقي بياخد لحظة سابقه زي ما هي؛ النشاط الصفري من نوع مهمة بيتقدّم لأول لحظة شغل
+        s = s0 if (dur[tid] <= 0 and cands and 'Mile' in (byid[tid].get('task_type') or '')) else start_of_work(cal, *s0)
         # قيود بريمافيرا: بداية/نهاية إجبارية أو «مش قبل» — من غيرها التواريخ تطلع بدري
         ct = (byid[tid].get('cstr_type') or '').strip()
         cd = parse_dt(byid[tid].get('cstr_date'))
@@ -373,11 +375,22 @@ def main():
         # البداية: اليوم اللي فيه لحظة البداية زي ما هي (بداية الشغل = نفس اليوم).
         # النهاية: اليوم اللي فيه آخر دقيقة شغل قبل الحد الفاصل.
         # المعالم (مدة صفر) بتتعرض على اليوم اللي فيها زي ما هي، وبتتحسب لوحدها.
+        # المقارنة بتتاخد من التواريخ المخزنة في الملف نفسه (early_start/early_end) لما تكون موجودة،
+        # لأنها هي اللي بريمافيرا عرضتها، والمحرك بيتحسب عليها في الجولات التانية.
         def start_day(tid):
-            return iso(es[tid])[:10]
+            return (byid[tid].get('early_start_date') or '')[:10] or iso(es[tid])[:10]
 
         def end_day(tid):
-            return iso(ef[tid])[:10] if dur[tid] <= 0 else day_of(tid, ef[tid])
+            p6e = (byid[tid].get('early_end_date') or '')[:10]
+            if p6e:
+                return p6e
+            if dur[tid] <= 0:
+                # المعلم بينتهي في لحظته. النشاط الصفري من نوع مهمة بريمافيرا بتخزنه ببداية أول
+                # لحظة شغل بعد الحد ونهاية على الحد نفسه، يعني اليوم اللي قبل بدايته.
+                if 'Mile' in (byid[tid].get('task_type') or ''):
+                    return iso(ef[tid])[:10]
+                return day_of(tid, es[tid])
+            return day_of(tid, ef[tid])
 
         def ms(tid):
             return dur[tid] <= 0
