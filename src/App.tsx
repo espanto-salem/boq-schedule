@@ -995,6 +995,14 @@ export function App() {
                 const have = new Set(fromLib.list.map((entry) => entry.id));
                 const orphans = orphanVersionIds(Array.from(have));
                 const rows: LibEntry[] = [];
+                // اسم المشروع مش مخزّن جوّه المشروع نفسه — بنجيبه من آخر نسخة احتياطية للمكتبة لو موجودة
+                const backupNames = new Map<string, string>();
+                try {
+                    const rawBak = localStorage.getItem('boq.backup.v1');
+                    const bak = rawBak ? JSON.parse(rawBak) : null;
+                    const bakList = bak && bak.lib && Array.isArray(bak.lib.list) ? bak.lib.list : [];
+                    bakList.forEach((row: { id?: string; name?: string }) => { if (row && row.id && row.name) backupNames.set(row.id, row.name); });
+                } catch (e) { void e; }
                 const demoItems = JSON.stringify((SAMPLE.items || []).map((i) => i.name));
                 orphans.forEach((id) => {
                     const snaps = loadVersions(id);
@@ -1003,14 +1011,17 @@ export function App() {
                     const proj = normalize(snap.project, markClamped);
                     if (!proj) return;
                     const items = proj.items || [];
-                    // قشرة المشروع التجريبي بس هي اللي بتتخطى — أي محتوى حقيقي بيترجع، ولو من غير اسم
-                    if (!items.length || JSON.stringify(items.map((i) => i.name)) === demoItems) return;
-                    const nm = ((proj as { name?: string }).name || '').trim() || `مشروع مستعاد من سجل النسخ (${items.length} بند)`;
+                    const bakName = (backupNames.get(id) || '').trim();
+                    // ممنوع نتخطى حاجة فيها محتوى حقيقي: بس القشرة الفاضية، أو نسخة المشروع التجريبي اللي مالهاش اسم في النسخة الاحتياطية
+                    const looksDemo = JSON.stringify(items.map((i) => i.name)) === demoItems;
+                    if (!items.length) return;
+                    if (looksDemo && (!bakName || bakName === 'مشروع تجريبي')) return;
+                    const nm = ((proj as { name?: string }).name || '').trim() || bakName || 'مشروع مستعاد';
                     rows.push({ id, name: nm, project: proj });
                 });
                 if (rows.length) {
                     withRecovered = { current: fromLib.current, list: fromLib.list.concat(rows) };
-                    setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => r.name).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
+                    setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
                 }
             } catch (e) { void e; }
             libRef.current = withRecovered;
@@ -1064,7 +1075,7 @@ export function App() {
         // سجل نسخ: لقطة للمشروع الحالي (بتمنع التكرار وبتعمل فاصل دقيقة بين اللقطات)
         try {
             const entry = next.list.find((row) => row.id === next.current);
-            if (entry) pushVersion(entry.id, entry.project);
+            if (entry) pushVersion(entry.id, { ...entry.project, name: entry.name || entry.project.name });
         } catch (e) { void e; }
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
@@ -3192,7 +3203,7 @@ export function App() {
         if (!targets.length) return;
         setPriceBusy(true);
         setPriceProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
-        setPriceNote('بيسأل النظام المجاني عن أسعار السوق المصري… (الخدمة المجانية بترد كل 45 ثانية تقريباً، فالمقايسات الكبيرة بتاخد كام دقيقة)');
+        setPriceNote('بيسأل النظام المجاني عن أسعار السوق المصري… الخدمة المجانية بترد كل 45 ثانية تقريباً، فأول سعر ممكن ياخد دقيقة أو أكتر — سيب الصفحة مفتوحة والشريط شغال.');
         try {
             let clampedRates = 0;
             const result = await aiEstimatePrices(targets, (done, total, wait) => { setPriceProg({ done, total }); setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`); });
@@ -4414,7 +4425,7 @@ export function App() {
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${arBand(missingRates)} من ${project.items.length} من غير سعر` : 'كل البنود مسعّرة'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتوسم «تقديري» وتقدر تعدّلها.' : 'عدّل أي سعر من الجدول تحت.'}</small></div>
                 <div className="boq-tools">
-                    {missingRates ? <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy} title={priceBusy || aiBusy ? 'التقدير شغال دلوقتي — استنى لما يخلص' : `بيقدّر سعر ${arBand(missingRates)} ناقص`} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${arBand(missingRates)} تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
+                    {missingRates ? <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy} title={priceBusy || aiBusy ? 'التقدير شغال دلوقتي — استنى لما يخلص' : `بيقدّر سعر ${arBand(missingRates)} ناقص`} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${arBand(missingRates)} تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». الخدمة المجانية بترد كل 45 ثانية تقريبًا، فأول سعر ممكن ياخد دقيقة أو أكتر — استنى والشريط بيفضل شغال. تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
                         : null}
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
