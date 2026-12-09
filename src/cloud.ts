@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { PLAN_LABEL, premiumDoc, premiumActive, premiumDaysLeft, type PremiumDoc } from './pricing';
-import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
 import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 
 const config = {
@@ -14,7 +14,9 @@ const app = initializeApp(config, 'boq');
 export const auth = getAuth(app);
 // حساب مالك الموقع: لوحة الإدارة وقراءة بيانات المتابعة مقصورة عليه
 export { ADMIN_UID } from './cloudids';
-setPersistence(auth, browserSessionPersistence).catch(() => undefined);
+// الجلسة بتفضل على الجهاز بعد قفل التاب أو المتصفح (browserLocalPersistence) —
+// sessionPersistence كانت بتطلّع المستخدم ضيف كل ما يقفل التاب، وده اللي كان بيحصل في التجربة
+setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 const db: Database = getDatabase(app);
 export const clientId = Math.random().toString(36).slice(2, 10);
 export type Role = 'owner' | 'editor' | 'viewer';
