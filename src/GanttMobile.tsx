@@ -197,6 +197,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                             <span className="gm-meta">{it.dur} يوم · {dmy(it.es)}–{dmy(Math.max(it.es, it.ef - 1))}</span>
                             {openId === it.id ? <span className="gm-more">النهاية {endOf(it)}{it.critical ? ' · مسار حرج' : ''}</span> : null}
                             {/* سهم صغير: بيفتح الصف كامل (اسم كامل + أرقام) وبيقفله تاني — من غير ما يوسّع العمود */}
+                            {openId === it.id ? <button type="button" className="gm-chev gm-chev-top" aria-label="اقفل تفاصيل الصف" onClick={(e) => { e.stopPropagation(); setOpenId(null); }}>▴</button> : null}
                             <button type="button" className="gm-chev" aria-expanded={openId === it.id} aria-label={openId === it.id ? 'اقفل تفاصيل الصف' : 'افتح تفاصيل الصف'} onClick={(e) => { e.stopPropagation(); setOpenId(openId === it.id ? null : it.id); }}>{openId === it.id ? '▴' : '▾'}</button>
                         </div>
                         <div className="gm-track" style={{ width: trackW }}>

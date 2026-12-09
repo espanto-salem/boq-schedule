@@ -3616,3 +3616,8 @@ html[data-boq-theme="dark"] .gm-meta, html[data-boq-theme="onyx"] .gm-meta { col
 .gm-more { font-size: 9.5px; line-height: 1.3; color: #475569; font-variant-numeric: tabular-nums; }
 html[data-boq-theme="dark"] .gm-more, html[data-boq-theme="onyx"] .gm-more { color: #cbd5e1; }
 .gm-name { padding-inline-end: 6px; padding-inline-start: 16px; }
+
+/* جانت الموبايل: منطقة لمس 40px للسهم، وسهم تاني فوق الصف المفتوح عشان يتقفل من غير سكرول */
+.gm-name .gm-chev { width: 22px; height: 40px; bottom: auto; top: 50%; transform: translateY(-50%); touch-action: manipulation; }
+.gm-row.is-open .gm-name .gm-chev { top: auto; bottom: 0; transform: none; }
+.gm-row.is-open .gm-name .gm-chev.gm-chev-top { top: 0; bottom: auto; }
