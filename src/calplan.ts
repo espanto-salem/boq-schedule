@@ -393,7 +393,7 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         return {
             ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),
             es: eOff, ef: fOff, ls: lsOff, lf: lfDay + 1, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
-            critical: h.tfMin <= 0 && r.total > 0,
+            critical: (typeof h.tfNetMin === 'number' ? h.tfNetMin : h.tfMin) <= 0 && r.total > 0,
             startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),
         };
     });

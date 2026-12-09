@@ -8,7 +8,7 @@ const DAY_MS = 86400000;
 export interface HCal { id: string; hoursPerDay: number; hrs: CalHours | null; weekend: number[]; holidays: Set<string> }
 export interface HItem {
     id: string; es: number; ef: number; ls: number; lf: number;
-    tfMin: number; ffMin: number; cal: HCal; durMin: number; zero: boolean;
+    tfMin: number; ffMin: number; cal: HCal; durMin: number; zero: boolean; tfNetMin: number;
 }
 
 function iso(baseMs: number, day: number): string { return new Date(baseMs + day * DAY_MS).toISOString().slice(0, 10); }
@@ -181,9 +181,10 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
     let total = 0;
     ef.forEach((v) => { total = Math.max(total, v); });
 
-    const ls = new Map<string, number>(), lf = new Map<string, number>();
     const succ = new Map<string, { id: string; type: string; lagMin: number }[]>();
     preds.forEach((list, key) => list.forEach((p) => { const a = succ.get(p.id) || []; a.push({ id: key, type: p.type, lagMin: p.lagMin }); succ.set(p.id, a); }));
+    const backward = (pin: boolean) => {
+        const ls = new Map<string, number>(), lf = new Map<string, number>();
     order.slice().reverse().forEach((id) => {
         const it = byId.get(id) as Item;
         const cal = calOfItem(it), ck = clockOf(cal);
@@ -202,30 +203,37 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         // ولو الحد الفاصل نفسه قبل بداية المشروع (فلوت سالب جاي من علاقة SS/FF) تفضل سالبة زي المهام العادية
         let lateS = d === 0 ? (finish < 0 ? finish : Math.max(0, ck.prev(finish))) : ck.sub(finish, d);
         let lateF = finish;
-        if (it.cstrOn && it.cstr) {
+        if (pin && it.cstrOn && it.cstr) {
             const cT = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
             if (lateS > cT) { lateS = cT; lateF = d === 0 ? cT : ck.add(cT, d); }
         }
         // نفس القيد على التواريخ المتأخرة: MFO يثبّت النهاية المتأخرة، والديدلاين يقصّها
         const ctypeB = (it.cstrType || '').toUpperCase();
-        if (it.cstr && /^CS_(MFO|MEOB|FNLT)$/.test(ctypeB)) {
+        if (pin && it.cstr && /^CS_(MFO|MEOB|FNLT)$/.test(ctypeB)) {
             const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
             // نهاية يوم القيد نفسه (من غير ما نسنبّ الساعة لأول فترات الشغل) عشان LF يتعرض على تاريخ القيد
             const cBb = Math.floor(cB / DAY_MIN) * DAY_MIN + DAY_MIN - 1;
             if (ctypeB === 'CS_MFO' || lateF > cBb) { lateF = cBb; lateS = d === 0 ? cB : ck.sub(cBb, d); }
-        } else if (it.cstr && ctypeB === 'CS_SNLT') {
+        } else if (pin && it.cstr && ctypeB === 'CS_SNLT') {
             const cB = ck.next(Math.max(0, Math.round((Date.parse(it.cstr + 'T00:00:00Z') - startMs) / DAY_MS)) * DAY_MIN);
             if (lateS > cB) { lateS = cB; lateF = d === 0 ? cB : ck.add(cB, d); }
         }
+        if (lateF > total) { lateF = total; lateS = d === 0 ? Math.max(0, ck.prev(total)) : ck.sub(total, d); }
         lf.set(id, lateF); ls.set(id, lateS);
     });
-
+        return { ls, lf };
+    };
+    const pinned = backward(true);
+    const net = backward(false);
+    const ls = pinned.ls, lf = pinned.lf;
     const out = new Map<string, HItem>();
     items.forEach((it) => {
         const cal = calOfItem(it), ck = clockOf(cal);
         const s = es.get(it.id) as number, l = ls.get(it.id) as number;
         const tfMin = l >= s ? ck.between(s, l) : -ck.between(l, s);
-        out.set(it.id, { id: it.id, es: s, ef: ef.get(it.id) as number, ls: l, lf: lf.get(it.id) as number, tfMin, ffMin: 0, cal, durMin: durMin.get(it.id) as number, zero: (durMin.get(it.id) as number) === 0 });
+        const ln = net.ls.get(it.id) as number;
+        const tfNetMin = ln >= s ? ck.between(s, ln) : -ck.between(ln, s);
+        out.set(it.id, { id: it.id, es: s, ef: ef.get(it.id) as number, ls: l, lf: lf.get(it.id) as number, tfMin, tfNetMin, ffMin: 0, cal, durMin: durMin.get(it.id) as number, zero: (durMin.get(it.id) as number) === 0 });
     });
     out.forEach((h, id) => {
         const ck = clockOf(h.cal);
