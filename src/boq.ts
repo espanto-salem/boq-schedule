@@ -47,6 +47,8 @@ export interface Item {
     rate?: number;
     rateSrc?: 'ai' | 'file' | 'db';
     fileRate?: number;
+    /** مرجع مكتبة الأسعار وقت تطبيق السعر: القطاع والمصدر والتاريخ — بيوصف السعر ومش بيغيّره */
+    libRef?: { sec: string; ref: string; date: string; name: string };
     prodSrc?: 'lib' | 'user' | 'est' | 'rules';
     progress?: number;
     workers?: number;

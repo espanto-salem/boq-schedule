@@ -6,14 +6,19 @@ import { saneRate } from './sanity';
 import { AiBar } from './ui';
 import { GLOBAL_PRICES } from './globalseed';
 
-export interface DbEntry { name: string; unit: string; rate: number; date: string; src?: 'file' | 'manual' | 'ai' }
+/** القطاعات اللي بنصنّف بيها السعر في المكتبة — التصنيف بيوصف السعر ومش بيغيّره */
+export const SECTORS = ['سكني', 'طرق', 'بنية تحتية', 'صناعي', 'مياه وصرف', 'عام'] as const;
+export type Sector = (typeof SECTORS)[number];
+export const DEF_SEC = 'عام';
+export interface DbEntry { name: string; unit: string; rate: number; date: string; src?: 'file' | 'manual' | 'ai'; sec?: string; ref?: string }
 const KEY = 'boq-pricedb-v1';
 
 export function loadDb(): DbEntry[] {
     try {
         const raw = localStorage.getItem(KEY);
         const v = raw ? JSON.parse(raw) : [];
-        return Array.isArray(v) ? v.filter((e) => e && typeof e.name === 'string' && Number(e.rate) > 0).map((e) => ({ name: String(e.name), unit: String(e.unit || ''), rate: Number(e.rate), date: String(e.date || ''), src: e.src === 'file' || e.src === 'ai' ? e.src : 'manual' })) : [];
+        // البنود القديمة (اتسجلت قبل ما نضيف القطاع والمصدر) بتتقرا «عام»، والمصدر «ملفك» لو جاية من ملف — مفيش سعر بيتغير
+        return Array.isArray(v) ? v.filter((e) => e && typeof e.name === 'string' && Number(e.rate) > 0).map((e) => ({ name: String(e.name), unit: String(e.unit || ''), rate: Number(e.rate), date: String(e.date || ''), src: e.src === 'file' || e.src === 'ai' ? e.src : 'manual', sec: (SECTORS as readonly string[]).includes(String(e.sec || '')) ? String(e.sec) : DEF_SEC, ref: String(e.ref || (e.src === 'file' ? 'ملفك' : '')) })) : [];
     } catch (e) { return []; }
 }
 export function saveDb(list: DbEntry[]): void { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { void e; } }
@@ -30,7 +35,8 @@ function unitKey(u: string): string { return String(u || '').replace(/[\s.]/g, '
 /** قاعدة الأسعار الفعّالة = القاعدة المحلية (الجهاز) فوق القاعدة العامة لكل المستخدمين (اتبنت من ملف محطة الفردوس) — المحلية بتكسب عند التعارض. */
 export function allDb(local: DbEntry[]): DbEntry[] {
     const keys = new Set(local.map((e) => `${e.name}|${unitKey(e.unit)}`));
-    return local.concat(GLOBAL_PRICES.filter((g) => !keys.has(`${g.name}|${unitKey(g.unit)}`)));
+    // القاعدة العامة مصدرها ملف محطة الفردوس — بنقول ده على السعر بدل ما يفضل مجهول المصدر
+    return local.concat(GLOBAL_PRICES.filter((g) => !keys.has(`${g.name}|${unitKey(g.unit)}`)).map((g) => ({ ...g, sec: g.sec || DEF_SEC, ref: g.ref || 'مقايسة محطة الفردوس' })));
 }
 
 export function matchDb(db: DbEntry[], name: string, unit: string): { entry: DbEntry; score: number } | null {
@@ -58,19 +64,21 @@ export function matchDb(db: DbEntry[], name: string, unit: string): { entry: DbE
     return best;
 }
 
-export function mergeIntoDb(db: DbEntry[], items: { name: string; unit: string; rate: number; src?: 'file' | 'manual' | 'ai' }[], date: string): { list: DbEntry[]; added: number; updated: number } {
+export function mergeIntoDb(db: DbEntry[], items: { name: string; unit: string; rate: number; src?: 'file' | 'manual' | 'ai'; sec?: string; ref?: string }[], date: string): { list: DbEntry[]; added: number; updated: number } {
     const list = db.slice(); let added = 0; let updated = 0;
     items.forEach((it) => {
         if (!(it.rate > 0)) return;
         const at = list.findIndex((e) => e.name === it.name && unitKey(e.unit) === unitKey(it.unit));
         const src = it.src || 'manual';
-        if (at >= 0) { if (list[at].rate !== it.rate || list[at].src !== src) { list[at] = { ...list[at], rate: it.rate, date, src }; updated += 1; } } else { list.push({ name: it.name, unit: it.unit, rate: it.rate, date, src }); added += 1; }
+        // القطاع والمصدر اللي المستخدم كتبهم مش بيتغيّروا لما السعر يتحدّث من ملف أو مشروع
+        if (at >= 0) { if (list[at].rate !== it.rate || list[at].src !== src) { list[at] = { ...list[at], rate: it.rate, date, src, sec: list[at].sec || it.sec || DEF_SEC, ref: list[at].ref || it.ref || '' }; updated += 1; } } else { list.push({ name: it.name, unit: it.unit, rate: it.rate, date, src, sec: it.sec || DEF_SEC, ref: it.ref || (src === 'file' ? 'ملفك' : '') }); added += 1; }
     });
     return { list, added, updated };
 }
 
 /** 3 مصادر جنب بعض لسعر البند: الملف / قاعدة البيانات / النظام (تقدير). */
-export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: number, src: 'file' | 'db' | 'ai') => void }) {
+export interface PriceMeta { sec: string; ref: string; date: string; name: string }
+export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: number, src: 'file' | 'db' | 'ai', meta?: PriceMeta) => void }) {
     const [ai, setAi] = useState<number | null | 'busy' | 'fail'>(null);
     const db = allDb(loadDb());
     const hit = matchDb(db, item.name, item.unit);
@@ -83,21 +91,21 @@ export function PriceSuggest({ item, onApply }: { item: Item; onApply: (rate: nu
             setAi(v && v > 0 ? v : 'fail');
         } catch (e) { setAi('fail'); }
     };
-    const row = (label: string, note: string, value: number | null, src: 'file' | 'db' | 'ai') => <div className={`boq-pscard is-${src}`} key={src}>
+    const row = (label: string, note: string, value: number | null, src: 'file' | 'db' | 'ai', meta?: PriceMeta) => <div className={`boq-pscard is-${src}`} key={src}>
         <div className="boq-psinfo">
             <b className="boq-psname">{label}</b>
             <small className="boq-psnote">{note}</small>
         </div>
         <div className="boq-psact">
             <span className={`boq-psprice${value ? '' : ' is-empty'}`}>{value ? `${money(value)} ج.م` : '—'}</span>
-            <button type="button" className="boq-btn boq-psapply" disabled={!value} onClick={() => value && onApply(value, src)}>طبّق</button>
+            <button type="button" className="boq-btn boq-psapply" disabled={!value} onClick={() => value && onApply(value, src, meta)}>طبّق</button>
         </div>
     </div>;
     return <div className="boq-ps" role="group" aria-label="أسعار مقترحة للبند">
         <b className="boq-pstitle">أسعار مقترحة (اختار مصدر)</b>
         <div className="boq-pslist">
         {row('من الملف', fileRate ? 'سعر المقايسة اللي اترفعت' : 'مفيش سعر من ملف لهذا البند', fileRate || null, 'file')}
-        {row('قاعدة بيانات الأسعار', hit ? `أقرب بند: ${hit.entry.name.slice(0, 50)} (تطابق ${Math.round(hit.score * 100)}%)` : db.length ? 'مفيش بند قريب كفاية في القاعدة' : 'القاعدة فاضية لسه', hit ? hit.entry.rate : null, 'db')}
+        {row('قاعدة بيانات الأسعار', hit ? `أقرب بند: ${hit.entry.name.slice(0, 44)} (تطابق ${Math.round(hit.score * 100)}%) · ${hit.entry.sec || DEF_SEC}${hit.entry.ref ? ` · ${hit.entry.ref}` : ''}` : db.length ? 'مفيش بند قريب كفاية في القاعدة' : 'القاعدة فاضية لسه', hit ? hit.entry.rate : null, 'db', hit ? { sec: hit.entry.sec || DEF_SEC, ref: hit.entry.ref || '', date: hit.entry.date || '', name: hit.entry.name } : undefined)}
         <div className="boq-pscard is-ai">
             <div className="boq-psinfo">
                 <b className="boq-psname">النظام</b>
@@ -122,21 +130,32 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
         return () => window.removeEventListener('boq-db-changed', sync);
     }, []);
     const [q, setQ] = useState('');
-    const [nn, setNn] = useState(''); const [nu, setNu] = useState('م2'); const [nr, setNr] = useState('');
+    const [fsec, setFsec] = useState('الكل');
+    const [nn, setNn] = useState(''); const [nu, setNu] = useState('م2'); const [nr, setNr] = useState(''); const [ns, setNs] = useState<string>(DEF_SEC); const [nf, setNf] = useState('');
     const commit = (list: DbEntry[]) => { setDb(list); saveDb(list); onChange && onChange(); };
-    const shown = db.map((e, i) => ({ e, i })).filter(({ e }) => !q.trim() || e.name.includes(q.trim())).slice(0, 200);
+    const shown = db.map((e, i) => ({ e, i })).filter(({ e }) => (fsec === 'الكل' || (e.sec || DEF_SEC) === fsec) && (!q.trim() || e.name.includes(q.trim()))).slice(0, 200);
+    const secCount = SECTORS.map((s) => [s, db.filter((e) => (e.sec || DEF_SEC) === s).length] as [string, number]).filter(([, n]) => n > 0);
     const exportCsv = () => {
         const esc = (x: string) => `"${String(x).replace(/"/g, '""')}"`;
-        const csv = '\uFEFF' + ['البند,الوحدة,السعر,التاريخ'].concat(db.map((e) => [esc(e.name), esc(e.unit), e.rate, e.date].join(','))).join('\n');
+        const csv = '\uFEFF' + ['البند,الوحدة,السعر,التاريخ,القطاع,المصدر'].concat(db.map((e) => [esc(e.name), esc(e.unit), e.rate, e.date, esc(e.sec || DEF_SEC), esc(e.ref || '')].join(','))).join('\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'قاعدة-أسعار.csv'; a.click();
     };
     return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({db.length} بند)</summary>
         <p className="boq-muted">القاعدة دي مشتركة لكل مشاريعك على الجهاز ده، ومحفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). صدّر نسخة CSV لو عايز تحتفظ بيها.</p>
-        <input className="boq-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في القاعدة…" aria-label="ابحث في قاعدة الأسعار" />
+        <div className="boq-pdbfilter">
+            <input className="boq-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في القاعدة…" aria-label="ابحث في قاعدة الأسعار" />
+            <select className="boq-input is-short" value={fsec} onChange={(e) => setFsec(e.target.value)} aria-label="فلتر القطاع">
+                <option value="الكل">كل القطاعات ({db.length})</option>
+                {SECTORS.map((s) => <option key={s} value={s}>{s} ({db.filter((e) => (e.sec || DEF_SEC) === s).length})</option>)}
+            </select>
+        </div>
+        {secCount.length > 1 ? <p className="boq-muted">القطاعات: {secCount.map(([s, n]) => `${s} ${n}`).join(' · ')}</p> : null}
         <div className="boq-pdb">
             {shown.map(({ e, i }) => <div className="boq-pdbrow" key={i}>
                 <span className="boq-pdbname">{e.name}<small>{e.unit}{e.date ? ` · ${e.date}` : ''} · {e.src === 'file' ? 'من ملف' : e.src === 'ai' ? 'تقدير تلقائي' : 'يدوي'}</small></span>
                 <input className="boq-pdbrate" type="number" min={0} value={e.rate} aria-label={`سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, rate: Math.max(0, Number(ev.target.value) || 0) } : x)))} />
+                <select className="boq-input boq-pdbsec" value={e.sec || DEF_SEC} aria-label={`قطاع ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, sec: ev.target.value } : x)))}>{SECTORS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+                <input className="boq-input boq-pdbref" value={e.ref || ''} placeholder="المصدر (مقايسة/مرجع)" aria-label={`مصدر سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, ref: ev.target.value } : x)))} />
                 <button type="button" className="boq-lpdel" aria-label="امسح من القاعدة" onClick={() => commit(db.filter((_, j) => j !== i))}>×</button>
             </div>)}
             {!db.length && <p className="boq-muted">القاعدة فاضية. أي مقايسة ترفعها وفيها أسعار بتتضاف هنا تلقائي، وتقدر تعدّل السعر أو تمسحه.</p>}
@@ -145,7 +164,9 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
             <input className="boq-input" value={nn} onChange={(e) => setNn(e.target.value)} placeholder="اسم بند جديد" aria-label="اسم البند" />
             <input className="boq-input is-short" value={nu} onChange={(e) => setNu(e.target.value)} placeholder="الوحدة" aria-label="الوحدة" />
             <input className="boq-input is-short" type="number" min={0} value={nr} onChange={(e) => setNr(e.target.value)} placeholder="السعر" aria-label="السعر" />
-            <button type="button" className="boq-btn" disabled={!nn.trim() || !(Number(nr) > 0)} onClick={() => { commit(mergeIntoDb(db, [{ name: nn.trim(), unit: nu.trim(), rate: Number(nr), src: 'manual' }], todayISO()).list); setNn(''); setNr(''); }}>أضف للقاعدة</button>
+            <select className="boq-input is-short" value={ns} onChange={(e) => setNs(e.target.value)} aria-label="قطاع البند الجديد">{SECTORS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+            <input className="boq-input is-short" value={nf} onChange={(e) => setNf(e.target.value)} placeholder="المصدر (مقايسة/مرجع)" aria-label="مصدر السعر" />
+            <button type="button" className="boq-btn" disabled={!nn.trim() || !(Number(nr) > 0)} onClick={() => { commit(mergeIntoDb(db, [{ name: nn.trim(), unit: nu.trim(), rate: Number(nr), src: 'manual', sec: ns, ref: nf.trim() }], todayISO()).list); setNn(''); setNr(''); setNf(''); }}>أضف للقاعدة</button>
             <button type="button" className="boq-btn" disabled={!db.length} onClick={exportCsv}>تصدير CSV</button>
         </div>
     </details>;
@@ -180,7 +201,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
             : 'قاعدة بيانات الأسعار فاضية في المتصفح ده (0 بند). أسعار المشروع الحالي محفوظة في بنوده — اضغط «املأ القاعدة من أسعار المشروع ده» وهتتحوّل لقاعدة مشتركة تسعّر بيها أي مشروع تاني.');
     };
     const fromDb = () => applyFromDb(db);
-    const projectRates = () => items.map((it) => ({ name: it.name, unit: it.unit, rate: (it.fileRate && it.fileRate > 0 ? it.fileRate : 0) || it.rate || 0, src: (it.fileRate && it.fileRate > 0 ? 'file' : it.rateSrc === 'ai' ? 'ai' : 'manual') as 'file' | 'manual' | 'ai' })).filter((row) => row.rate > 0);
+    const projectRates = () => items.map((it) => ({ name: it.name, unit: it.unit, rate: (it.fileRate && it.fileRate > 0 ? it.fileRate : 0) || it.rate || 0, src: (it.fileRate && it.fileRate > 0 ? 'file' : it.rateSrc === 'ai' ? 'ai' : 'manual') as 'file' | 'manual' | 'ai', sec: DEF_SEC, ref: it.libRef ? it.libRef.ref : 'أسعار مشروعك' })).filter((row) => row.rate > 0);
     const seedFromProject = () => {
         const rows = projectRates();
         if (!rows.length) { setPlan(null); setDone(''); setBusy('مفيش أسعار في المشروع الحالي تتضاف للقاعدة. سعّر بنود الأول أو ارفع ملف فيه أسعار.'); return; }

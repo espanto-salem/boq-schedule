@@ -411,11 +411,11 @@ function Editor(props: {
             <NumberField label="المرحلة" value={item.stage} onChange={(stage) => props.onStage(Math.max(1, Math.round(stage)))} hint="1 = أول بند" />
             <NumberField label="مدة يدوية" value={item.manual} onChange={(manual) => set({ manual })} hint="0 = تلقائي"  max={3650} />
             <NumberField label="سعر الوحدة (ج.م)" value={item.rate || 0} onChange={(rate) => set({ rate: Math.max(0, rate) })} hint="للتكلفة والتدفق النقدي"  suggest={() => suggestRate(item)} />
-            <PriceSuggest item={item} onApply={(rate, src) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src })} />
+            <PriceSuggest item={item} onApply={(rate, src, meta) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src, libRef: src === 'db' && meta ? meta : undefined })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
-            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? 'من قاعدة أسعارك' : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
+            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `من قاعدة أسعارك${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
             <details className="boq-details"><summary>تقسيم التكلفة: مواد / عمالة / معدات {splitOf(item).est ? <i className="boq-badge is-est" title="نسب استرشادية حسب التخصص — عدّلها">تقدير</i> : null}</summary>
                 {(() => {
                     const sp = splitOf(item);
@@ -608,7 +608,7 @@ export function App() {
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
-    const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[] } | null>(null);
+    const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
     const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; newProj?: { name: string }; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
@@ -1768,6 +1768,7 @@ export function App() {
                 <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
                 {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }}>نزّل على الجهاز</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
+                {local ? <button type="button" className="boq-btn is-quiet" onClick={() => { const latest = libRef.current; const rest = latest.list.filter((x) => x.id !== local.id); if (!rest.length) return; if (!window.confirm(`مسح نسخة «${r.name || 'مشروع بدون اسم'}» من الجهاز ده؟ المشروع في حسابك مش هيتأثر.`)) return; commit({ current: latest.current === local.id ? rest[0].id : latest.current, list: rest }); }}>مسح من الجهاز</button> : null}
                 {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
             </div>
         );
@@ -2577,7 +2578,9 @@ export function App() {
             const warn = r.notes.filter((n) => /حلقة دائرية|اتشالت من الاستيراد|مفيهوش جدول علاقات/.test(n));
             // فحص العلاقات بالمحرك نفسه قبل الفتح: الحلقة والروابط المعكوسة بتظهر هنا قبل أي استيراد
             const audit = auditLinks(np).filter((e) => e.kind === 'cycle' || e.kind === 'reversed').slice(0, 6).map((e) => e.text);
-            if (warn.length || audit.length) { setInteropReview({ r, np, fileClamped, fileName: file.name, warn: warn.concat(audit) }); return; }
+            // كل ملف بيمر على شاشة المراجعة، حتى النضيف: العدد والعلاقات وفحص المحرك قبل أي استيراد (مش مشروطة بوجود تحذيرات)
+            setInteropReview({ r, np, fileClamped, fileName: file.name, warn: warn.concat(audit), clean: !warn.length && !audit.length });
+            return;
             finishInterop(r, np, fileClamped, file.name, id);
             setInteropMsg('');
         } catch (error) {
@@ -3356,8 +3359,8 @@ export function App() {
                     {interopReview && createPortal(<div className="boq-modal-back" onClick={() => setInteropReview(null)}>
                         <div className="boq-modal" role="dialog" aria-label="راجع الملف قبل الفتح" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع الملف قبل ما يتفتح</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setInteropReview(null)}>×</button></div>
-                            <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: <b>{arBand(interopReview.np.items.length)}</b> و<b>{arRel(interopReview.np.items.reduce((a, x) => a + (x.preds || []).length, 0))}</b> بينهم. حاجات لازم تعرفها قبل ما يتفتح:</p>
-                            <ul className="boq-issues">{interopReview.warn.map((w, i) => <li key={i} className="is-bad">{w}</li>)}</ul>
+                            <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: <b>{arBand(interopReview.np.items.length)}</b> و<b>{arRel(interopReview.np.items.reduce((a, x) => a + (x.preds || []).length, 0))}</b> بينهم. {interopReview.clean ? 'ومحّرر الجدول فحص العلاقات ومفيش حلقة ولا رابط معكوس.' : 'حاجات لازم تعرفها قبل ما يتفتح:'}</p>
+                            {interopReview.warn.length ? <ul className="boq-issues">{interopReview.warn.map((w, i) => <li key={i} className="is-bad">{w}</li>)}</ul> : <p className="boq-export-msg is-ok" role="status">الملف نضيف: مفيش حلقة دايرية ولا رابط معكوس ولا علاقة ضايعة.</p>}
                             <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { const v = interopReview; setInteropReview(null); finishInterop(v.r, v.np, v.fileClamped, v.fileName, uid()); }}>افتح الملف زي ما هو</button>

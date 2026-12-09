@@ -3621,3 +3621,16 @@ html[data-boq-theme="dark"] .gm-more, html[data-boq-theme="onyx"] .gm-more { col
 .gm-name .gm-chev { width: 22px; height: 40px; bottom: auto; top: 50%; transform: translateY(-50%); touch-action: manipulation; }
 .gm-row.is-open .gm-name .gm-chev { top: auto; bottom: 0; transform: none; }
 .gm-row.is-open .gm-name .gm-chev.gm-chev-top { top: 0; bottom: auto; }
+
+/* قاعدة الأسعار: كل صف = الاسم | السعر | القطاع | المصدر | مسح — القطاع والمصدر بيوصفوا السعر مش بيغيّروه.
+   flex-wrap عشان الصف ينزل سطر تاني في العمود الضيق بدل ما الاسم يتقصّع */
+.boq-pdbfilter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.boq-pdbfilter .boq-input { flex: 1 1 220px; min-width: 160px; }
+.boq-pdbfilter select.boq-input { flex: 0 1 190px; }
+.boq-pdbrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--ds-hairline); }
+.boq-pdbrow .boq-pdbname { flex: 1 1 240px; min-width: 200px; font-size: 12px; line-height: 1.5; }
+.boq-pdbrow .boq-pdbname small { display: block; color: var(--ds-muted); font-size: 10px; }
+.boq-pdbrate { flex: 0 0 92px; }
+.boq-pdbsec { flex: 0 0 104px; font-size: 11px; padding-inline: 4px; }
+.boq-pdbref { flex: 1 1 140px; min-width: 120px; font-size: 11px; }
+.boq-pdbrow .boq-lpdel { flex: 0 0 24px; }
