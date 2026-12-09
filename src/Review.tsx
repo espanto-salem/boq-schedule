@@ -261,6 +261,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         );
                     })}
                 </div>
+                {log.length > 50 ? <p className="boq-muted" style={{ fontSize: 12, margin: '6px 0 0' }}>باقي {log.length - 50} ملاحظة مش ظاهرة هنا — السجل كامل محفوظ مع المشروع.</p> : null}
             </details>
         </div>
     );

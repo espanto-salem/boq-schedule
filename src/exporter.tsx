@@ -363,7 +363,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} />
                 </div>
                 {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
-                <h3 className="boq-ph3">أهم بنود المسار الحرج</h3>
+                <h3 className="boq-ph3">أهم بنود المسار الحرج{crit.length > 8 ? ` (أول 8 من ${crit.length})` : ` (${crit.length})`}</h3>
                 <Tbl cols={['الرمز', 'البند', 'المدة (يوم)', 'البداية', 'النهاية']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
             </>,
         });
