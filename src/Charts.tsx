@@ -156,3 +156,30 @@ export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: n
         {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
     </svg></div>;
 }
+
+/** المصروف على الأرض مقابل التحصيل من المستخلصات: خطين تراكميين، والمساحة بينهم هي الفلوس المحبوسة */
+export function PayCurve(props: { spend: number[]; collect: number[]; ticks: Tick[] }) {
+    const [box, W] = useWidth();
+    const PAD = { l: 48, r: 14, t: 16, b: 30 };
+    const n = Math.max(2, Math.max(props.spend.length, props.collect.length) + 1);
+    const iw = W - PAD.l - PAD.r;
+    const ih = H - PAD.t - PAD.b;
+    const top = tightMax(Math.max(props.spend[props.spend.length - 1] || 0, props.collect[props.collect.length - 1] || 0, 1));
+    const x = (i: number) => PAD.l + (iw * i) / (n - 1);
+    const y = (v: number) => PAD.t + ih - (v / top) * ih;
+    const pts = (arr: number[]) => [`${x(0)},${y(0)}`].concat(arr.map((v, i) => `${x(i + 1)},${y(v)}`));
+    const sp = pts(props.spend);
+    const co = pts(props.collect);
+    const gap = sp.concat(co.slice().reverse());
+    const grid = [0, 0.25, 0.5, 0.75, 1];
+    return <div ref={box} className="boq-chartbox"><svg className="boq-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="المصروف على الأرض مقابل اللي بتقبضه من المستخلصات" direction="ltr">
+        {grid.map((g) => <g key={g}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih - g * ih} y2={PAD.t + ih - g * ih} stroke="var(--ds-hairline)" />
+            <text x={PAD.l - 6} y={PAD.t + ih - g * ih + 4} textAnchor="end" fontSize="11" fill="var(--ds-ink-3)">{short(top * g)}</text>
+        </g>)}
+        <polygon points={gap.join(' ')} fill="#d62839" fillOpacity="0.10" />
+        <polyline fill="none" stroke="#d62839" strokeWidth="2.6" strokeLinejoin="round" points={sp.join(' ')} />
+        <polyline fill="none" stroke="#2f9e6b" strokeWidth="2.6" strokeLinejoin="round" points={co.join(' ')} />
+        {fitTicks(props.ticks, iw).map((t) => <text key={t.i} x={x(t.i)} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--ds-ink-3)">{t.label}</text>)}
+    </svg></div>;
+}

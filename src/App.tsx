@@ -177,7 +177,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         name: project.name,
         capacity: clampN(project.capacity, 0, 10000, 0),
         curing: project.curing === undefined || project.curing === null ? undefined : clampN(project.curing, 0, 365, 0),
-        cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0) } : project.cash,
+        cash: project.cash ? { advance: clampN(project.cash.advance, 0, 100, 0), retention: clampN(project.cash.retention, 0, 100, 0), tax: clampN(project.cash.tax, 0, 100, 0), payDays: clampN(project.cash.payDays, 0, 365, 30), ...(Array.isArray(project.cash.set) ? { set: project.cash.set.filter((k) => typeof k === 'string') } : {}) } : project.cash,
         delays: Array.isArray(project.delays) ? project.delays.map((d) => ({ ...d, days: clampN(d.days, 0, 3650, 0) })) : project.delays,
         // حقول ملك المستخدم: normalize كان بيبني المشروع من قايمة حقول ثابتة ويرمي دي،
         // فكان أي تحميل أو فتح من السحابة بيمسح خط الأساس وسجل الاعتماد وجاهزية التنفيذ وسجل التغييرات
@@ -4276,7 +4276,7 @@ export function App() {
                 return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={((project.calendars && project.calendars.length) ? project.items.length : project.items.filter((it) => it.startISO && it.endISO).length)} />;
             })()}
             <Paragraph>حط سعر الوحدة لكل بند بالجنيه. التكلفة بتتحسب = الكمية × السعر، وبتتوزع على أيام تنفيذ البند، فتقدر تشوف صرف كل شهر. الأسعار في المشروع النموذجي تجريبية للتجربة بس. ولو المقايسة اللي رفعتها فيها عمود سعر الوحدة، السعر بيتاخد منها تلقائيًا.</Paragraph>
-            {(() => { const sp = splitTotals(project.items); if (!(sp.total > 0)) return null; return <p className="boq-note">تقسيم التكلفة: مواد <b>{money(sp.m)}</b> · عمالة <b>{money(sp.l)}</b> · معدات <b>{money(sp.e)}</b> — من إجمالي {money(sp.total)} ج.م.{sp.est ? ` ${arBand(sp.est)} بنود بنسب استرشادية (تقدير) — عدّلها من تفاصيل البند.` : ' كل النسب متحددة.'}</p>; })()}
+            {(() => { const sp = splitTotals(project.items); if (!(sp.total > 0)) return null; return <p className="boq-note">تقسيم التكلفة: مواد <b>{money(sp.m)}</b> · عمالة <b>{money(sp.l)}</b> · معدات <b>{money(sp.e)}</b> — من إجمالي {money(sp.total)} ج.م.{sp.est ? ` ${arBand(sp.est)} بنسب استرشادية (تقدير) — عدّلها من تفاصيل البند.` : ' كل النسب متحددة.'}</p>; })()}
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${arBand(missingRates)} من ${project.items.length} من غير سعر` : 'كل البنود مسعّرة'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتوسم «تقديري» وتقدر تعدّلها.' : 'عدّل أي سعر من الجدول تحت.'}</small></div>
                 <div className="boq-tools">

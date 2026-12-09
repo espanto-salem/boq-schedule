@@ -1,14 +1,14 @@
 import { arBand, arRel } from './boq';
 import { useState } from 'react';
-import { EvmCurve, BarChart, type Tick } from './Charts';
+import { EvmCurve, BarChart, PayCurve, type Tick } from './Charts';
 import { compute, TERM_TIP, type Project, type DelayEntry } from './boq';
 import { DNum } from './ui';
 import { DateField } from './App';
 import { costOf, money, workersOf, evmOf, todayISO, type Analysis } from './analysis';
 
 const nv = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-const Field = ({ label, value, onChange, hint, step, max, sug }: { label: string; value: number; onChange: (v: number) => void; hint?: string; step?: number; max?: number; sug?: { value: number; basis: string } }) => <label className="boq-field">
-    <span>{label}</span>
+const Field = ({ label, value, onChange, hint, step, max, sug, est }: { label: string; value: number; onChange: (v: number) => void; hint?: string; step?: number; max?: number; sug?: { value: number; basis: string }; est?: boolean }) => <label className="boq-field">
+    <span>{label}{est ? <i className="boq-badge is-est" title="قيمة استرشادية من النظام — عدّلها لو شروط العقد عندك مختلفة">تقدير</i> : null}</span>
     <DNum inputMode="decimal" min={0} max={max} step={step || 1} value={value} onCommit={onChange} />
     {hint ? <em>{hint}</em> : null}
     {sug ? <SugBtn get={() => sug} apply={onChange} /> : null}
@@ -69,27 +69,57 @@ export function CapacityPanel({ project, update }: { project: Project; update: (
     </>;
 }
 
+export const CASH_DEF = { advance: 10, retention: 5, tax: 14, payDays: 30 };
 export function CashTerms({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
     const c = project.cash || { advance: 0, retention: 0, tax: 0 };
-    const set = (k: 'advance' | 'retention' | 'tax', v: number) => update({ ...project, cash: { ...c, [k]: Math.max(0, Math.min(100, v)) } });
+    const setKeys: string[] = Array.isArray(c.set) ? c.set : [];
+    const est = (k: string) => !setKeys.includes(k);
+    const v = (k: 'advance' | 'retention' | 'tax' | 'payDays') => (est(k) ? CASH_DEF[k] : typeof c[k] === 'number' ? (c[k] as number) : CASH_DEF[k]);
+    // أي تعديل من المستخدم بيثبّت القيمة (وبيشيل علامة «تقدير») — والحساب بيفضل على نفس الأرقام، مفيش أي مبلغ بيتغير
+    const put = (k: 'advance' | 'retention' | 'tax' | 'payDays', val: number) => update({ ...project, cash: { ...c, [k]: Math.max(0, Math.min(k === 'payDays' ? 365 : 100, val)), set: setKeys.includes(k) ? setKeys : setKeys.concat([k]) } });
+    const adv = v('advance'); const ret = v('retention'); const tax = v('tax'); const payDays = v('payDays');
     const n = an.months.length;
     const rows = an.months.map((m, i) => {
-        const adv = m.cost * c.advance / 100;
-        const ret = m.cost * c.retention / 100;
-        const tax = m.cost * c.tax / 100;
-        const release = i === n - 1 ? an.totalCost * c.retention / 100 : 0;
-        const first = i === 0 ? an.totalCost * c.advance / 100 : 0;
-        return { label: m.label, gross: m.cost, adv, ret, tax, net: m.cost - adv - ret + tax + release + first, note: [first ? 'شامل الدفعة المقدمة' : '', release ? 'شامل الإفراج عن الاستقطاع' : ''].filter(Boolean).join(' + ') };
+        const a = m.cost * adv / 100;
+        const r = m.cost * ret / 100;
+        const t = m.cost * tax / 100;
+        const release = i === n - 1 ? an.totalCost * ret / 100 : 0;
+        const first = i === 0 ? an.totalCost * adv / 100 : 0;
+        return { label: m.label, gross: m.cost, adv: a, ret: r, tax: t, net: m.cost - a - r + t + release + first, note: [first ? 'شامل الدفعة المقدمة' : '', release ? 'شامل الإفراج عن الاستقطاع' : ''].filter(Boolean).join(' + ') };
     });
+    // الفلوس اللي بتقبضها بتوصل بعد مدة السداد: بنزحزح التحصيل للأمام بعدد شهور، والفرق هو رأس المال الشغّال
+    const shift = Math.max(0, Math.round(payDays / 30));
+    const collect = new Array<number>(Math.max(1, n)).fill(0);
+    rows.forEach((r, i) => { const j = Math.min(Math.max(0, n - 1), i + shift); collect[j] += r.net; });
+    let cs = 0; let cc = 0;
+    const spend = an.months.map((m) => (cs += m.cost));
+    const coll = collect.map((x) => (cc += x));
+    const gaps = spend.map((s, i) => s - coll[i]);
+    const maxGap = Math.max(0, ...gaps);
+    const gapAt = gaps.indexOf(maxGap);
     const top = rows.slice().sort((a, b) => b.net - a.net).slice(0, 3);
+    const ticks: Tick[] = an.months.map((row, i) => ({ i, label: `${Number(row.key.slice(5))}/${row.key.slice(2, 4)}` })).filter((_, i, all) => all.length <= 8 || i % Math.ceil(all.length / 8) === 0);
     return <>
         <div className="boq-sub">شروط الدفع والمستخلصات</div>
+        <p className="boq-muted">أرقام «تقدير» تحت هي افتراضات النظام (دفعة مقدمة 10%، استقطاع 5%، ضريبة 14%، سداد بعد 30 يوم). عدّلها بشروط عقدك وهيتبقى المحسوب عليها — التعديل بيوصف تحصيلك، ومش بيغيّر أي سعر أو تكلفة في المشروع.</p>
         <div className="boq-pair">
-            <Field label="دفعة مقدمة %" value={c.advance} max={100} sug={{ value: 10, basis: 'دفعة مقدمة شائعة 10 إلى 20% من قيمة العقد، حسب شروط العقد' }} onChange={(v) => set('advance', v)} hint="بتستلمها في الشهر الأول وتتخصم بالتساوي من كل مستخلص" />
-            <Field label="استقطاع ضمان أعمال %" value={c.retention} max={100} sug={{ value: 5, basis: 'استقطاع ضمان أعمال شائع 5% من كل مستخلص' }} onChange={(v) => set('retention', v)} hint="بيتخصم من كل مستخلص ويتحرّر في آخر شهر" />
-            <Field label="ضريبة / قيمة مضافة %" value={c.tax} max={100} sug={{ value: 14, basis: 'ضريبة القيمة المضافة في مصر 14%' }} onChange={(v) => set('tax', v)} hint="بتتضاف على قيمة كل مستخلص" />
+            <Field label="دفعة مقدمة %" value={adv} est={est('advance')} max={100} onChange={(x) => put('advance', x)} hint="بتستلمها في الشهر الأول وتتخصم بالتساوي من كل مستخلص" />
+            <Field label="استقطاع ضمان أعمال %" value={ret} est={est('retention')} max={100} onChange={(x) => put('retention', x)} hint="بيتخصم من كل مستخلص ويتحرّر في آخر شهر" />
+            <Field label="ضريبة / قيمة مضافة %" value={tax} est={est('tax')} max={100} onChange={(x) => put('tax', x)} hint="بتتضاف على قيمة كل مستخلص" />
+            <Field label="السداد بعد (يوم)" value={payDays} est={est('payDays')} max={365} onChange={(x) => put('payDays', x)} hint="المدة من تقديم المستخلص لحد ما الفلوس توصلك" />
         </div>
-        {(c.advance || c.retention || c.tax) && n ? <>
+        {n ? <>
+            <div className="boq-charttitle">المصروف الفعلي على الأرض مقابل اللي بتقبضه من المستخلصات (بالجنيه، تراكمي)</div>
+            <div className="boq-legend2">
+                <span><i style={{ background: '#d62839' }} />المصروف الفعلي على الأرض</span>
+                <span><i style={{ background: '#2f9e6b' }} />اللي بتقبضه من المستخلصات</span>
+                <span><i style={{ background: 'rgba(214,40,57,0.25)' }} />الفرق (فلوسك المحبوسة)</span>
+            </div>
+            <PayCurve spend={spend} collect={coll} ticks={ticks} />
+            <p className="boq-note">{maxGap > 0
+                ? <>أكبر فرق تمويل: <b>{money(maxGap)} ج.م</b> في {an.months[Math.max(0, gapAt)] ? an.months[Math.max(0, gapAt)].label : 'آخر الشهر'} — الفلوس دي بتصرفها من جيبك قبل ما تقبضها من المستخلص.</>
+                : 'مفيش فرق تمويل في الشروط الحالية: اللي بتقبضه بيغطي المصروف طول المشروع.'}</p>
+            <p className="boq-muted">إجمالي المصروف {money(an.totalCost)} ج.م · إجمالي التحصيل الصافي {money(coll[coll.length - 1] || 0)} ج.م (شامل الضريبة اللي بتتورّد للمصلحة، مش فلوس بتفضل معاك). المصروف هنا توزيع تكلفة الخطة على الشهور — لو مسجّل تكلفة فعلية للبنود، الفعلي هو المرجع.</p>
             <div className="boq-scroll"><table className="boq-table2">
                 <thead><tr><th>الشهر</th><th>المستخلص</th><th>خصم الدفعة المقدمة</th><th>استقطاع</th><th>ضريبة</th><th>الصافي المتوقع</th></tr></thead>
                 <tbody>{rows.map((r) => <tr key={r.label}><td>{r.label}</td><td>{money(r.gross)}</td><td>{money(r.adv)}</td><td>{money(r.ret)}</td><td>{money(r.tax)}</td><td>{money(r.net)}{r.note ? <small> ({r.note})</small> : null}</td></tr>)}</tbody>
