@@ -2596,6 +2596,20 @@ export function App() {
             setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${r.notes.join(' ')}`);
         setInteropMsg('');
     };
+    // فحص أسماء السحابة قبل شاشة المراجعة: قراءة واحدة بسقف زمني قصير — الشاشة مينفعش تفضل «بتراجع» نص دقيقة
+    const checkCloudNames = async () => {
+        if (!cUser) { setCloudNames([]); setCloudCheck('ok'); return; }
+        setCloudNames(null); setCloudCheck('checking');
+        try {
+            const m = cm || await import('./cloud');
+            const rows = await Promise.race([
+                m.listNow(cUser),
+                new Promise<never>((_, rej) => { setTimeout(() => rej(new Error('timeout')), 6000); }),
+            ]);
+            setCloudNames(rows.map((r) => ({ id: r.id, name: r.name })));
+            setCloudCheck('ok');
+        } catch (e) { void e; setCloudCheck('failed'); }
+    };
     const onInterop = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
@@ -2614,18 +2628,7 @@ export function App() {
             const audit = auditLinks(np).filter((e) => e.kind === 'cycle' || e.kind === 'reversed').slice(0, 6).map((e) => e.text);
             // كل ملف بيمر على شاشة المراجعة، حتى النضيف: العدد والعلاقات وفحص المحرك قبل أي استيراد (مش مشروطة بوجود تحذيرات)
             // بنسأل السحابة نفسها قبل ما نعرض الشاشة: قايمة محلية ناقصة معناها طمأنة كذابة لو الاسم بيطابق مشروع في الحساب
-            setCloudNames(null);
-            if (cUser) {
-                setCloudCheck('checking');
-                void (async () => {
-                    try {
-                        const m = cm || await import('./cloud');
-                        const rows = await m.listNow(cUser);
-                        setCloudNames(rows.map((r) => ({ id: r.id, name: r.name })));
-                        setCloudCheck('ok');
-                    } catch (e) { void e; setCloudCheck('failed'); }
-                })();
-            } else setCloudCheck('ok');
+            void checkCloudNames();
             setInteropReview({ r, np, fileClamped, fileName: file.name, warn: warn.concat(audit), clean: !warn.length && !audit.length });
             return;
             finishInterop(r, np, fileClamped, file.name, id);
@@ -3407,7 +3410,7 @@ export function App() {
                             </div>
                         </div>
                     </div>, document.body)}
-                    {interopReview && createPortal(<div className="boq-modal-back" onClick={() => setInteropReview(null)}>
+                    {interopReview && createPortal(<div className="boq-modal-back">
                         <div className="boq-modal" role="dialog" aria-label="راجع الملف قبل الفتح" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>راجع الملف قبل ما يتفتح</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setInteropReview(null)}>×</button></div>
                             <p className="boq-note">«{interopReview.r.name || interopReview.fileName}»: <b>{arBand(interopReview.np.items.length)}</b> و<b>{arRel(interopReview.np.items.reduce((a, x) => a + (x.preds || []).length, 0))}</b> بينهم. {interopReview.clean ? 'ومحّرر الجدول فحص العلاقات ومفيش حلقة ولا رابط معكوس.' : 'حاجات لازم تعرفها قبل ما يتفتح:'}</p>
@@ -3421,7 +3424,7 @@ export function App() {
                                 const cloudHit = hit ? null : cloudAll.find((r) => normName(r.name || '') === normName(nm));
                                 if (hit) return <p className="boq-note is-warn" role="alert">عندك مشروع اسمه «{hit.name}»{hit.cloudId ? ' ومتزامن مع حسابك على السحابة' : ''} — لما تفتح الملف هنسألك: تحدّثه، ولا تفتح الملف كنسخة جديدة وتسيب القديم زي ما هو. مفيش حاجة هتتغير من غير سؤالك.</p>;
                                 if (cloudCheck === 'checking') return <p className="boq-note">بتراجع أسماء مشاريعك على السحابة قبل ما أفتح الملف…</p>;
-                                if (cloudCheck === 'failed') return <p className="boq-note is-warn" role="alert">مقدرناش نراجع قائمة مشاريعك على السحابة دلوقتي، فمش هأكدلك إن مفيش مشروع بنفس الاسم. لو فيه، الملف هيتفتح كنسخة على الجهاز ومشروعك في السحابة مش هيتغير — بس راجع مكتبة المشاريع بعد الفتح.</p>;
+                                if (cloudCheck === 'failed') return <p className="boq-note is-warn" role="alert">مقدرناش نراجع قائمة مشاريعك على السحابة دلوقتي، فمش هأكدلك إن مفيش مشروع بنفس الاسم. لو فيه، الملف هيتفتح كنسخة على الجهاز ومشروعك في السحابة مش هيتغير — بس راجع مكتبة المشاريع بعد الفتح. <button type="button" className="boq-linkbtn" onClick={() => void checkCloudNames()}>جرّب تاني</button></p>;
                                 if (cloudHit) return <p className="boq-note is-warn" role="alert">عندك مشروع في حسابك على السحابة اسمه «{cloudHit.name}» — الملف ده بنفس الاسم. لو فتحته هيتفتح كمشروع جديد على الجهاز ده، ومشروعك اللي في السحابة مش هيتغير من غير ما تفتحه وتحدّثه بنفسك.</p>;
                                 return <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>;
                             })()}
