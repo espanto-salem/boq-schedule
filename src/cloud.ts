@@ -225,6 +225,11 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
     }
     return () => { timers.forEach((t) => clearTimeout(t)); offs.forEach((f) => { try { f(); } catch (e) { void e; } }); };
 }
+export async function listNow(u: User): Promise<{ id: string; name: string; role: Role }[]> {
+    // قراءة واحدة مباشرة من الفهرس — للاستخدام لما محتاجين نعرف الأسماء دلوقتي مش لما الـ watcher يصحى
+    const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string; role: Role }>;
+    return Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role }));
+}
 export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
 export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); await syncMeta(u); }

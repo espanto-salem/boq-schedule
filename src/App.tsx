@@ -723,6 +723,12 @@ export function App() {
     const [cRefMsg, setCRefMsg] = useState<{ text: string; err: boolean } | null>(null);
     // هل السحابة ردّت فعلاً بعد الضغط؟ من غير كده الفشل بيتلبس على «الحساب فاضي»
     const cRefSeen = useRef(0);
+    // مراجعة الاستيراد بتحتاج أسماء مشاريع السحابة دلوقتي — مش لما الـ watcher يصحى
+    const [cloudNames, setCloudNames] = useState<{ id: string; name: string }[] | null>(null);
+    const [cloudCheck, setCloudCheck] = useState<'idle' | 'checking' | 'ok' | 'failed'>('idle');
+    const [cloudLoaded, setCloudLoaded] = useState(false);
+    // «الحساب فاضي» مش استنتاج من snapshot فاضي — لازم قراءة ناجحة تشهده
+    const [cloudProven, setCloudProven] = useState(false);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
@@ -1494,13 +1500,31 @@ export function App() {
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
     useEffect(() => {
         if (!cm || !cUser) { setCRows([]); return undefined; }
-        return cm.watchLists(cUser, (rows) => { cRefSeen.current += 1; setCRows(rows); });
+        return cm.watchLists(cUser, (rows) => { cRefSeen.current += 1; setCloudLoaded(true); if (rows.length) setCloudProven(true); setCRows(rows); });
+    }, [cm, cUser, cRefTick]);
+    // قراءة REST مستقلة: الـ SDK بيرمي snapshot فاضي قبل ما البيانات توصل، فالفراغ مش دليل — والقراءة دي كمان بتعيد المحاولة لوحدها
+    useEffect(() => {
+        if (!cm || !cUser) { setCloudProven(false); return undefined; }
+        let alive = true;
+        const timers = [0, 4000, 12000].map((ms) => setTimeout(() => {
+            void cm.listNow(cUser).then((rows) => {
+                if (!alive) return;
+                setCloudProven(true);
+                setCRows((prev) => {
+                    const seen = new Set(prev.map((r) => r.id));
+                    const add = rows.filter((r) => !seen.has(r.id)).map((r) => ({ id: r.id, name: r.name, role: r.role }));
+                    return add.length ? prev.concat(add) : prev;
+                });
+            }).catch(() => undefined);
+        }, ms));
+        return () => { alive = false; timers.forEach((t) => clearTimeout(t)); };
     }, [cm, cUser, cRefTick]);
     // بعد ما الفهرس يتقرا: رسالة صريحة بعدد المشاريع أو إن الحساب فاضي
     useEffect(() => {
         if (!cRefBusy) return;
         const t = setTimeout(() => {
-            if (!cRefSeen.current) setCRefMsg({ text: 'معرفناش نجيب قائمة مشاريعك من السحابة. جرّب «حدّث القائمة» تاني، ولو المشكلة فضلت كلّمنا.', err: true });
+            if (!cRefSeen.current && !cloudProven) setCRefMsg({ text: 'معرفناش نجيب قائمة مشاريعك من السحابة. جرّب «حدّث القائمة» تاني، ولو المشكلة فضلت كلّمنا.', err: true });
+            else if (!cloudProven) setCRefMsg({ text: 'لسه بجيب قائمة مشاريعك من السحابة… لو ما ظهرتش خلال ثواني، جرّب «حدّث القائمة».', err: false });
             else setCRefMsg(cRows.length ? { text: `قائمة مشاريعك اتحدّثت: عندك ${arProj(cRows.length)} في حسابك.`, err: false } : { text: 'حسابك لسه مفيهوش مشاريع على السحابة.', err: false });
             setCRefBusy(false);
         }, 2500);
@@ -2589,6 +2613,19 @@ export function App() {
             // فحص العلاقات بالمحرك نفسه قبل الفتح: الحلقة والروابط المعكوسة بتظهر هنا قبل أي استيراد
             const audit = auditLinks(np).filter((e) => e.kind === 'cycle' || e.kind === 'reversed').slice(0, 6).map((e) => e.text);
             // كل ملف بيمر على شاشة المراجعة، حتى النضيف: العدد والعلاقات وفحص المحرك قبل أي استيراد (مش مشروطة بوجود تحذيرات)
+            // بنسأل السحابة نفسها قبل ما نعرض الشاشة: قايمة محلية ناقصة معناها طمأنة كذابة لو الاسم بيطابق مشروع في الحساب
+            setCloudNames(null);
+            if (cUser) {
+                setCloudCheck('checking');
+                void (async () => {
+                    try {
+                        const m = cm || await import('./cloud');
+                        const rows = await m.listNow(cUser);
+                        setCloudNames(rows.map((r) => ({ id: r.id, name: r.name })));
+                        setCloudCheck('ok');
+                    } catch (e) { void e; setCloudCheck('failed'); }
+                })();
+            } else setCloudCheck('ok');
             setInteropReview({ r, np, fileClamped, fileName: file.name, warn: warn.concat(audit), clean: !warn.length && !audit.length });
             return;
             finishInterop(r, np, fileClamped, file.name, id);
@@ -3350,7 +3387,7 @@ export function App() {
                                 <div className="boq-sub">مشاريع في حسابك — كل اللي في قائمتك ({cRows.length})</div>
                                 {cRefMsg ? <p className={`boq-export-msg ${cRefMsg.err ? 'is-err' : 'is-ok'}`} role={cRefMsg.err ? 'alert' : 'status'}>{cRefMsg.text}</p> : null}
                                 {cRows.length === 0 && !(cRefMsg && cRefMsg.err)
-                                    ? <p className="boq-note">{cRefBusy ? 'بنجيب فهرس حسابك من السحابة…' : <>{'حسابك لسه مفيهوش مشاريع على السحابة. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
+                                    ? <p className="boq-note">{cRefBusy || !cloudProven ? 'بنجيب فهرس حسابك من السحابة…' : <>{'حسابك لسه مفيهوش مشاريع على السحابة. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
                                     : cRows.map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
@@ -3380,8 +3417,11 @@ export function App() {
                                 const nm = interopReview.r.name || interopReview.fileName;
                                 // المطابقة على الجهاز وعلى السحابة: مشروع موجود في السحابة بس لازم يتحسب، وإلا الملف اللي بيطابق مشروعه الحقيقي بياخد طمأنة كذابة
                                 const hit = lib.list.find((x) => normName(x.name) === normName(nm));
-                                const cloudHit = hit ? null : cRows.find((r) => normName(r.name || '') === normName(nm));
+                                const cloudAll = (cloudNames || []).concat(cRows.map((r) => ({ id: r.id, name: r.name })));
+                                const cloudHit = hit ? null : cloudAll.find((r) => normName(r.name || '') === normName(nm));
                                 if (hit) return <p className="boq-note is-warn" role="alert">عندك مشروع اسمه «{hit.name}»{hit.cloudId ? ' ومتزامن مع حسابك على السحابة' : ''} — لما تفتح الملف هنسألك: تحدّثه، ولا تفتح الملف كنسخة جديدة وتسيب القديم زي ما هو. مفيش حاجة هتتغير من غير سؤالك.</p>;
+                                if (cloudCheck === 'checking') return <p className="boq-note">بتراجع أسماء مشاريعك على السحابة قبل ما أفتح الملف…</p>;
+                                if (cloudCheck === 'failed') return <p className="boq-note is-warn" role="alert">مقدرناش نراجع قائمة مشاريعك على السحابة دلوقتي، فمش هأكدلك إن مفيش مشروع بنفس الاسم. لو فيه، الملف هيتفتح كنسخة على الجهاز ومشروعك في السحابة مش هيتغير — بس راجع مكتبة المشاريع بعد الفتح.</p>;
                                 if (cloudHit) return <p className="boq-note is-warn" role="alert">عندك مشروع في حسابك على السحابة اسمه «{cloudHit.name}» — الملف ده بنفس الاسم. لو فتحته هيتفتح كمشروع جديد على الجهاز ده، ومشروعك اللي في السحابة مش هيتغير من غير ما تفتحه وتحدّثه بنفسك.</p>;
                                 return <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>;
                             })()}
