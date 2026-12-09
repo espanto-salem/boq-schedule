@@ -154,6 +154,10 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         return n;
     };
     const out = {
+        // المرجع بيتخزن زي ما هو (من غير تعشيش) — normalize بيرجع يبني المشروع من قائمة حقول ثابتة
+        baseRef: project.baseRef && project.baseRef.base && Array.isArray(project.baseRef.base.items)
+            ? { key: project.baseRef.key ?? null, base: { ...project.baseRef.base, baseRef: null } }
+            : undefined,
         start: /^\d{4}-\d{2}-\d{2}$/.test(project.start || '') ? project.start : SAMPLE.start,
         weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
         whatIf: project.whatIf || null,
@@ -1034,6 +1038,13 @@ export function App() {
     useEffect(() => {
         setPropBaseReady(false);
         try {
+            // المرجع اللي جوه المشروع نفسه (بييجي مع نسخة السحابة) بيغلب أي حاجة على الجهاز
+            const inProject = project.baseRef && project.baseRef.base && Array.isArray(project.baseRef.base.items) ? project.baseRef : null;
+            if (inProject) {
+                setPropBase({ id: current.id, base: inProject.base, key: inProject.key ?? null });
+                setPropBaseReady(true);
+                return;
+            }
             const raw = localStorage.getItem('boq.propbase.v1');
             const saved = raw ? JSON.parse(raw) as { id: string; base: Project; key?: string | null } : null;
             if (saved && saved.base && Array.isArray(saved.base.items)) {
@@ -1055,9 +1066,9 @@ export function App() {
             setPropBase({ id: current.id, base: project, key: null });
             setPropBaseReady(true);
         }
-        // بنلتقط المشروع أول ما يفتح بس؛ التعديلات بعد كده مش من شأنها
+        // بنلتقط المشروع أول ما يفتح، وكمان أول ما المرجع اللي جوه المشروع يوصل (نسخة السحابة بتيجي بعد أول رسم)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [current.id]);
+    }, [current.id, project.baseRef?.key ?? null]);
     // المدقق بيشتغل لوحده: أول ما مشروع يتفتح، بنراجع العلاقات بالقواعد ونصلّح أي مخالفة قبل ما المستخدم يشوفها
     const autoAuditRef = useRef<string>('');
     useEffect(() => {
@@ -3659,8 +3670,8 @@ export function App() {
                 base={propBase && propBase.id === current.id ? propBase.base : null}
                 appliedKey={propBase && propBase.id === current.id ? propBase.key : null}
                 baseReady={propBaseReady}
-                onApply={(key, next) => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
-                onReset={() => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key: null }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(baseProject, true); }}
+                onApply={(key, next) => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } const fixed = enforceLogic(next); update({ ...fixed.project, baseRef: { key, base: { ...baseProject, baseRef: null } } }, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
+                onReset={() => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key: null }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update({ ...baseProject, baseRef: null }, true); }}
                 onConvert={(next) => { setPropBase((prev) => (prev ? { ...prev, key: null } : prev)); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: project, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
             />
         </Group>
