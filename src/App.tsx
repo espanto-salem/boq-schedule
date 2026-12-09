@@ -949,7 +949,7 @@ export function App() {
     }, []);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
     const [orphanAsk, setOrphanAsk] = useState<{ kind: 'xlsx' | 'pdf'; ids: string[] } | null>(null);
-    const [dupAsk, setDupAsk] = useState<{ name: string; id: string; project: Project; clamped: boolean; notes: string } | null>(null);
+    const [dupAsk, setDupAsk] = useState<{ name: string; id: string; project: Project; clamped: boolean; notes: string; cloud?: boolean } | null>(null);
     const [exportAfterLink, setExportAfterLink] = useState<'xlsx' | 'pdf' | null>(null);
     const [priceBusy, setPriceBusy] = useState(false);
     const [priceNote, setPriceNote] = useState('');
@@ -993,6 +993,15 @@ export function App() {
     const fileImported = useRef<Set<string>>(new Set());
     const commit = (next: Lib, savedOpen = false) => {
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
+        // ثبات الهوية: صف السحابة بيفضل بمعرّفه المحلي الأول — صف تاني بنفس cloudId مينفعش يستبدله ويسيب المستخدم فاكر إن مشروعه اتغيّر
+        try {
+            const seenCloud = new Set<string>();
+            const kept = next.list.filter((e) => { if (!e.cloudId) return true; if (seenCloud.has(e.cloudId)) return false; seenCloud.add(e.cloudId); return true; });
+            if (kept.length !== next.list.length) {
+                const stillThere = kept.some((e) => e.id === next.current);
+                next = { ...next, current: stillThere ? next.current : (kept[0] ? kept[0].id : next.current), list: kept };
+            }
+        } catch (e) { void e; }
         // كل حفظ بيسجّل وقته على المشروع الحالي — المكتبة بتعرضه بدل المعرّف الخام
         next = { ...next, list: next.list.map((e) => (e.id === next.current ? { ...e, savedAt: Date.now() } : e)) };
         libRef.current = next;
@@ -2555,8 +2564,9 @@ export function App() {
         setOpenId(null);
             const baseName = r.name || fileName;
             // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
-            const dup = libRef.current.list.find((x) => x.name === baseName);
-            if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' ') }); return; }
+            // المقارنة متسامحة: مسافات زيادة أو تشكيل أو تطويل في اسم الملف ميهربش من السؤال
+            const dup = libRef.current.list.find((x) => normName(x.name) === normName(baseName));
+            if (dup) { setDupAsk({ name: baseName, id: dup.id, project: np, clamped: fileClamped, notes: r.notes.join(' '), cloud: !!dup.cloudId }); return; }
             fileImported.current.add(id); freshIds.current.delete(id);
             commit({ current: id, list: libRef.current.list.concat([{ id, name: baseName, project: np }]) });
             setImportNote(`اتفتح «${baseName}» كمشروع جديد: ${np.items.length} نشاط.${fileClamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${r.notes.join(' ')}`);
@@ -2629,6 +2639,8 @@ export function App() {
         }
     };
 
+    // مقارنة أسماء المشاريع: مسافات وتشكيل وتطويل وحالة الحروف ميفرقوش
+    const normName = (s: string) => (s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
     const dupNote = (nm: string, d: { project: Project; clamped: boolean; notes: string }, verb: string) => `${verb} «${nm}»: ${d.project.items.length} نشاط.${d.clamped ? ' بعض القيم برّه المدى المتوقع وسيبتها زي ما هي — راجعها.' : ''} ${d.notes}`;
     const dupUpdate = () => {
         const d = dupAsk; if (!d) return;
@@ -3251,6 +3263,7 @@ export function App() {
                     : trial.phase === 'expired' ? 'ميزات «سلاحك السري» مقفولة، وكل بياناتك موجودة ومقروءة.'
                     : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.'
                     : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
+                {!premiumOn && trial.phase === 'active' ? <small className="boq-trial-after">لما التجربة تخلص: الميزات بتتقفل وكل بياناتك بتفضل موجودة ومقروءة. الاشتراك بيتم بالتواصل معانا على واتساب — مفيش خصم تلقائي ومفيش بطاقة.</small> : null}
                 {!premiumOn ? <>
                     <div className="boq-trial-cta">
                         <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
@@ -3573,9 +3586,10 @@ export function App() {
                 <div className="boq-modal-head"><h2>فيه مشروع بنفس الاسم</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDupAsk(null)}>×</button></div>
                 <p className="boq-p">عندك مشروع اسمه «{dupAsk.name}». تحب تحدّثه ببيانات الملف، ولا تفتح الملف كمشروع جديد وتسيب القديم زي ما هو؟</p>
                 <p className="boq-note">التحديث بيستبدل جدول «{dupAsk.name}» باللي في الملف ({dupAsk.project.items.length} نشاط). لو مش متأكد، افتحه كنسخة جديدة الأول.</p>
+                {dupAsk.cloud ? <p className="boq-note is-warn" role="alert">المشروع ده متزامن مع حسابك على السحابة: التحديث هيستبدل نسخة السحابة كمان، ومش هينفع ترجّع اللي كان قبل كده إلا من نسخة محفوظة. لو عايز تحتفظ بالأصل، افتح الملف كنسخة جديدة.</p> : null}
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" onClick={dupUpdate}>حدّث المشروع الموجود</button>
-                    <button type="button" className="boq-btn" onClick={dupCopy}>افتح كنسخة جديدة</button>
+                    <button type="button" className={`boq-btn${dupAsk.cloud ? '' : ' is-primary'}`} onClick={dupUpdate}>{dupAsk.cloud ? 'حدّث الموجود (هيغيّر نسخة السحابة)' : 'حدّث المشروع الموجود'}</button>
+                    <button type="button" className={`boq-btn${dupAsk.cloud ? ' is-primary' : ''}`} onClick={dupCopy}>افتح كنسخة جديدة</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setDupAsk(null)}>إلغاء</button>
                 </div>
             </div>

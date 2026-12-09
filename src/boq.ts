@@ -1172,7 +1172,7 @@ function makeSample(): Project {
         { id: 'c5', code: 'C05', trade: 'civil', name: 'خرسانة مسلحة الأعمدة', unit: 'م3', qty: 55, crew: 1, prod: 12, stage: 5 },
         { id: 'c6', code: 'C06', trade: 'civil', name: 'خرسانة مسلحة الأسقف والبلاطات', unit: 'م3', qty: 150, crew: 2, prod: 15, stage: 6 },
         { id: 'c7', code: 'C07', trade: 'civil', name: 'مباني الطوب للحوائط', unit: 'م2', qty: 1450, crew: 3, prod: 20, stage: 7 },
-        { id: 'c8', code: 'C08', trade: 'civil', name: 'عزل الأسطح والأساسات', unit: 'م2', qty: 520, crew: 2, prod: 60, stage: 8 },
+        { id: 'c8', code: 'C08', trade: 'civil', name: 'عزل الأساسات والقواعد', unit: 'م2', qty: 520, crew: 2, prod: 60, stage: 2 },
         { id: 'a1', code: 'A01', trade: 'arch', name: 'محارة الحوائط والأسقف', unit: 'م2', qty: 2600, crew: 3, prod: 30, stage: 9 },
         { id: 'a2', code: 'A02', trade: 'arch', name: 'بلاط الأرضيات', unit: 'م2', qty: 480, crew: 2, prod: 14, stage: 10 },
         { id: 'a3', code: 'A03', trade: 'arch', name: 'سيراميك حوائط الحمامات والمطابخ', unit: 'م2', qty: 260, crew: 2, prod: 12, stage: 10 },

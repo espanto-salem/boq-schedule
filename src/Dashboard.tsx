@@ -373,6 +373,7 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-dark">
                 <span className="boq-vz-dbadge">جدول</span>
+                {hasPrices ? <span className="boq-vz-dlabel">تكلفة البنود على المسار الحرج</span> : null}
                 <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
                 <p className="boq-vz-dnote">{critItems.length} بند على أطول مسار حرج</p>
