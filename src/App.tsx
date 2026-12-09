@@ -3475,7 +3475,7 @@ export function App() {
             <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
         </details> : null}
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
-        {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">إجمالي التكلفة تقديري: <b>{money(priceSplit.conf)} ج.م</b> مؤكد + <b>{money(priceSplit.est)} ج.م</b> تقديري{priceSplit.none ? ` · ${arBand(priceSplit.none)} من غير سعر (مش داخل الإجمالي)` : ''}. ممنوع تعتمد رقم واحد كأنه نهائي.</p> : null}
+        {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">الإجمالي المسعّر (مش نهائي): <b>{money(priceSplit.conf + priceSplit.est)} ج.م</b> = مؤكد <b>{money(priceSplit.conf)} ج.م</b> + تقديري <b>{money(priceSplit.est)} ج.م</b>{priceSplit.none ? ` · و${arBand(priceSplit.none)} من غير سعر مش داخل الإجمالي` : ''}. الرقم ده مش نهائي ومينفعش يتعتمد كأنه كذلك.</p> : null}
 
         {stepIdx >= 0 && <div className="boq-steps-wrap">
             <nav className="boq-steps" aria-label="خطوات المشروع">
@@ -4411,10 +4411,10 @@ export function App() {
                 <label className="boq-field"><span>تاريخ المتابعة</span>
                     <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
                 </label>
-                <button type="button" className="boq-btn" onClick={() => update({ ...project, items: project.items.map((item) => {
+                <button type="button" className="boq-btn" onClick={() => { if (!window.confirm('ده هيكتب «الإنجاز الفعلي» لكل بند مساوي للمخطط لحد تاريخ المتابعة — يعني هيتسجل إنجاز ما حدش أكده، وكل تقارير المتابعة هتطلع كأنها متابعة حقيقية. مفيد لتجربة أو لعرض، ومتستعملوش على مشروع شغال. نكمل؟')) return; update({ ...project, items: project.items.map((item) => {
                     const row = byId.get(item.id);
                     return row ? { ...item, progress: itemPlanned(row, an.statusIdx) } : item;
-                }) })}>اضبط الفعلي = المخطط</button>
+                }) }); }}>اضبط الفعلي = المخطط</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: undefined })) })}>امسح الإنجاز المسجل</button>
             </div>
             {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
