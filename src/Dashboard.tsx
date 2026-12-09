@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText } from './boq';
+import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality, approvalState } from './quality';
+import { planCloseout, FAR_GAP_SHARE } from './closeout';
 // نسب صحيحة بتجمع ١٠٠ بالظبط: بنقرّب لتحت وبنوزّع الباقي على أكبر كسور (أكبر باقي)
 const pctSplit = (vals: number[], total: number): number[] => {
     if (total <= 0) return vals.map(() => 0);
@@ -27,6 +28,7 @@ type Props = {
     onOpenItem?: (id: string) => void;
     onGoPage?: (page: string) => void;
     onApprove?: (a: { at: string; score: number; by: string; reason?: string }) => void;
+    onApplyCloseout?: (items: Item[]) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -69,7 +71,7 @@ const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
 
-export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove }: Props) {
+export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout }: Props) {
     const [sec, setSec] = useState<string>('all');
     // دخول السكلتون: 600ms بس، والأرقام محسوبة بالفعل — مش استنظار وهمي
     const [skel, setSkel] = useState(!REDUCED);
@@ -107,6 +109,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     // F04: بوابة الاعتماد — العتبة 90، والتجاوز بالاسم والسبب ومسجّل مع المشروع
     const QUALITY_GATE = 90;
     const [approver, setApprover] = useState('');
+    const [plan, setPlan] = useState<ReturnType<typeof planCloseout> | null>(null);
+    const [closeApplied, setCloseApplied] = useState<Item[] | null>(null);
     const [ovReason, setOvReason] = useState('');
     const approved = project.approval;
     const belowGate = quality.score < QUALITY_GATE;
@@ -400,6 +404,25 @@ body { margin: 0; padding: 0; }
                 </div>}
             </div> : null}
         </div>
+
+        {!noItems && onApplyCloseout ? <div className="boq-dash-card">
+            <div className="boq-dash-card-head"><b>إغلاق الأطراف المفتوحة</b><span>اقتراح للعرض — مش بيتطبق لوحده</span></div>
+            <details className="boq-qhelp" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !plan) setPlan(planCloseout(schedule, project, () => 'cl' + Math.random().toString(36).slice(2, 9))); }}>
+                <summary>اعرض الاقتراح</summary>
+                {plan ? <>
+                    <p className="boq-muted">المقترح: معلَم تسليم لكل تخصص فيه أطراف مفتوحة، وبعده «تسليم المشروع»، و{arBand(plan.open)} مفتوح يتوصل بمعلَم تخصصه بعلاقة FS بفارق صفر — {plan.newItems.length} معلَم و{plan.links} علاقة. مفيش أي تغيير على الجدول قبل ما تدوس «طبّق».</p>
+                    <div className="boq-scroll"><table className="boq-table2"><thead><tr><th>المعلَم</th><th>البنود المربوطة</th></tr></thead><tbody>
+                        {plan.byTrade.map((t) => <tr key={t.code}><td>{t.name}</td><td>{arBand(t.count)}</td></tr>)}
+                        <tr><td>{plan.handover.name}</td><td>{arBand(plan.byTrade.length)}</td></tr>
+                    </tbody></table></div>
+                    {plan.ends.some((e) => e.farGap) ? <p className="boq-note is-warn">فيه {arBand(plan.ends.filter((e) => e.farGap).length)} بيفضل له أكتر من {Math.round(FAR_GAP_SHARE * 100)}% من مدة المشروع قبل التسليم — دول ناقصهم تابع جوه الشغل نفسه، مش بس معلَم تسليم: {plan.ends.filter((e) => e.farGap).slice(0, 5).map((e) => e.code || e.name.slice(0, 20)).join('، ')}.</p> : null}
+                    <div className="boq-tools">
+                        <button type="button" className="boq-btn is-primary" onClick={() => { setCloseApplied(project.items); onApplyCloseout(project.items.concat(plan.newItems)); setPlan(null); }}>طبّق الاقتراح</button>
+                    </div>
+                </> : null}
+                {closeApplied ? <div className="boq-tools"><button type="button" className="boq-btn" onClick={() => { onApplyCloseout(closeApplied); setCloseApplied(null); setPlan(null); }}>ارجع زي ما كان</button><span className="boq-muted">طبّقت الاقتراح — ده بيرجّع البنود والعلاقات زي ما كانت قبل التطبيق بالظبط.</span></div> : null}
+            </details>
+        </div> : null}
 
         <div className="boq-dash-row boq-row-a">
             {inc.curve ? (cyc || noItems ? <div className="boq-dash-card">
