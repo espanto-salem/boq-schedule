@@ -9,6 +9,7 @@ on:
       - 'muqayes/**'
       - 'firebase.muqayes.json'
       - '.github/workflows/muqayes.yml'
+      - 'tools/**'
   workflow_dispatch:
 jobs:
   build-deploy:
