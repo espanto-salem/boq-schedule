@@ -241,10 +241,10 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
     return out;
 }
 
-function NumberField(props: { label: string; value: number; onChange: (value: number) => void; step?: number; hint?: string; max?: number; suggest?: () => { value: number; basis: string; conf?: string; range?: string } | null }) {
+function NumberField(props: { label: string; value: number; onChange: (value: number) => void; step?: number; hint?: string; max?: number; badge?: { text: string; est: boolean; tip?: string }; suggest?: () => { value: number; basis: string; conf?: string; range?: string } | null }) {
     const [sg, setSg] = useState<{ value: number; basis: string } | null | 'none'>(null);
     return <label className="boq-field">
-        <span>{props.label}{props.suggest ? <button type="button" className="boq-ai" onClick={(e) => { e.preventDefault(); setSg(props.suggest!() || 'none'); }}>اقتراح تلقائي</button> : null}</span>
+        <span>{props.label}{props.badge ? <i className={`boq-badge${props.badge.est ? ' is-est' : ''}`} title={props.badge.tip}>{props.badge.text}</i> : null}{props.suggest ? <button type="button" className="boq-ai" onClick={(e) => { e.preventDefault(); setSg(props.suggest!() || 'none'); }}>اقتراح تلقائي</button> : null}</span>
         <DNum inputMode="decimal" step={props.step || 1} min={0} max={props.max} value={props.value} onCommit={props.onChange} />
         {props.hint ? <em>{props.hint}</em> : null}
         {sg === 'none' ? <em className="boq-sug">مفيش أساس كافي لاقتراح قيمة هنا.</em> : sg ? <em className="boq-sug">المقترح: <b>{sg.value}</b>. الأساس: {sg.basis}.{sg.range ? ` النطاق المقبول: ${sg.range}.` : ''}{sg.conf ? ` الثقة: ${sg.conf}.` : ''} <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); props.onChange(sg.value); setSg(null); }}>طبّق</button> <button type="button" className="boq-linkbtn" onClick={(e) => { e.preventDefault(); setSg(null); }}>تجاهل</button></em> : null}
@@ -412,7 +412,7 @@ function Editor(props: {
             <NumberField label="مدة يدوية" value={item.manual} onChange={(manual) => set({ manual })} hint="0 = تلقائي"  max={3650} />
             <NumberField label="سعر الوحدة (ج.م)" value={item.rate || 0} onChange={(rate) => set({ rate: Math.max(0, rate) })} hint="للتكلفة والتدفق النقدي"  suggest={() => suggestRate(item)} />
             <PriceSuggest item={item} onApply={(rate, src, meta) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src, libRef: src === 'db' && meta ? meta : undefined })} />
-            <NumberField label="عمالة يومياً" value={item.workers || 0} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={`0 = تلقائي (${workersOf(item)})`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
+            <NumberField label="عمالة يومياً" value={item.workers || 0} badge={item.workers > 0 ? { text: 'محددة', est: false, tip: 'العدد اللي كتبته أنت هو المستخدم في العمالة والتكلفة' } : { text: 'تقدير', est: true, tip: `تقدير النظام: عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم — اكتب رقم لو عندك عدد مختلف` }} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={item.workers > 0 ? 'محددة: العدد اللي كتبته هو المستخدم' : `تقدير: الأطقم (${item.crew || 1}) × ${CREW_SIZE} = ${workersOf(item)} عامل — اكتب رقم لو مختلف`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
             <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `من قاعدة أسعارك${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
@@ -3990,7 +3990,7 @@ export function App() {
                 })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + prodChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
         </Group>
         <Group label="ملخص العمالة والتغطية" heading>
-            <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع.</Paragraph>
+            <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع. العمالة اليومية للبند = <b>عدد الأطقم × {CREW_SIZE}</b> (تقدير) إلا لو كتبت «عمالة يومياً» بنفسك في البند، ساعتها رقمك هو المستخدم. {(() => { const estN = schedule.items.filter((it) => !(it.workers > 0)).length; return <>{arBand(estN)} على تقدير الأطقم × {CREW_SIZE}، و{arBand(schedule.items.length - estN)} بعمالة محددة منك.</>; })()}</Paragraph>
             {(() => {
                 const byTrade = new Map<string, { items: number; days: number }>();
                 schedule.items.forEach((it) => {
