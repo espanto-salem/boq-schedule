@@ -358,9 +358,40 @@ def main():
                 bad += 1
                 rows.append((c, a['dur'], dur[tid] / cal_of[tid].hpd, a['tf'], tf[tid] / cal_of[tid].hpd, a['crit'], tid in crit_net, a['startISO'], iso(es[tid])))
         # تواريخ البداية المبكرة: التطبيق بيعرض تاريخ البند اللي بيبدأ فيه فعلاً، والمرجع بيطلع نفس اليوم من الساعات
-        sds = sum(1 for c, a in app.items() if bycode.get(c) and a['startISO'] and a['startISO'] != iso(es[bycode[c]])[:10])
-        eds = sum(1 for c, a in app.items() if bycode.get(c) and a['endISO'] and a['endISO'] != iso(ef[bycode[c]])[:10])
+        # اتفاقية العرض: النهاية تتعرض على اليوم اللي بتحصل فيه. النهاية في المرجع لحظة حد فاصل
+        # (بداية شغل اليوم اللي بعده)، فبنرجّع ساعة شغل واحدة عشان نقع جوه يوم النهاية نفسه.
+        # اتفاقية العرض: النهاية (وكذلك المعلم) تتعرض على اليوم اللي بتحصل فيه. المرجع بيحمل لحظة
+        # حد فاصل (بداية شغل اليوم اللي بعده)، فبنرجّع دقيقة شغل واحدة وناخد يومها.
+        EPS = 0.0167
+
+        def day_of(tid, t):
+            return iso(sub_work(cal_of[tid], t[0], t[1], EPS))[:10]
+
+        # البداية: اليوم اللي فيه لحظة البداية زي ما هي (بداية الشغل = نفس اليوم).
+        # النهاية: اليوم اللي فيه آخر دقيقة شغل قبل الحد الفاصل.
+        # المعالم (مدة صفر) بتتعرض على اليوم اللي فيها زي ما هي، وبتتحسب لوحدها.
+        def start_day(tid):
+            return iso(es[tid])[:10]
+
+        def end_day(tid):
+            return iso(ef[tid])[:10] if dur[tid] <= 0 else day_of(tid, ef[tid])
+
+        def ms(tid):
+            return dur[tid] <= 0
+        sds = sum(1 for c, a in app.items() if bycode.get(c) and not ms(bycode[c]) and a['startISO'] and a['startISO'] != start_day(bycode[c]))
+        eds = sum(1 for c, a in app.items() if bycode.get(c) and not ms(bycode[c]) and a['endISO'] and a['endISO'] != end_day(bycode[c]))
+        sms = sum(1 for c, a in app.items() if bycode.get(c) and ms(bycode[c]) and a['startISO'] and a['startISO'] != start_day(bycode[c]))
+        ems = sum(1 for c, a in app.items() if bycode.get(c) and ms(bycode[c]) and a['endISO'] and a['endISO'] != end_day(bycode[c]))
         print('  فروق بداية مبكرة %d · فروق نهاية مبكرة %d (تاريخ العرض)' % (sds, eds))
+        print('  معالم: فروق بداية %d · فروق نهاية %d (تمثيل لحظة المعلم عند حد اليوم)' % (sms, ems))
+        for c, a in app.items():
+            tid = bycode.get(c)
+            if tid and a['startISO'] and a['startISO'] != start_day(tid):
+                print('   START %s التطبيق %s / المرجع %s' % (c, a['startISO'], start_day(tid))); break
+        for c, a in app.items():
+            tid = bycode.get(c)
+            if tid and a['endISO'] and a['endISO'] != end_day(tid):
+                print('   END %s التطبيق %s / المرجع %s' % (c, a['endISO'], end_day(tid))); break
         print('  مقارنة %d بند · فروق %d' % (len(app), bad))
         print('  ملخص: فروق مدة %d · فروق عوم %d · فروق حرج %d' % (sd, sf, sc))
         for r in rows[:20]:

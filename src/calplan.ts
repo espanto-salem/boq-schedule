@@ -98,6 +98,7 @@ export interface CalItem extends Item {
     lateEndISO: string;
     /** دقايق محرك الساعات (بس للمشاريع اللي بتتقاس بالساعات) — للمقارنة مع بريمافيرا بالساعات مش بأيام مقرّبة */
     durMin?: number; tfMin?: number; tfNetMin?: number;
+    lsNetISO?: string; lfNetISO?: string; cstr?: string; cstrType?: string;
 }
 
 export interface CalPlan {
@@ -287,7 +288,7 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
         const c = byId.get(it.id);
         return c ? {
             ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO,
-            ...(typeof c.durMin === 'number' ? { durMin: c.durMin, tfMin: c.tfMin, tfNetMin: c.tfNetMin } : {}),
+            ...(typeof c.durMin === 'number' ? { durMin: c.durMin, tfMin: c.tfMin, tfNetMin: c.tfNetMin, lsNetISO: c.lsNetISO, lfNetISO: c.lfNetISO } : {}),
             es: wi(c.es), ef: wi(c.ef), ls: wi(c.ls), lf: wi(c.lf), tf: c.tf, ff: c.ff, critical: c.critical,
         } : it;
     });
@@ -399,6 +400,8 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
             critical: (typeof h.tfNetMin === 'number' ? h.tfNetMin : h.tfMin) <= 0 && r.total > 0,
             startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),
             durMin: h.durMin, tfMin: h.tfMin, tfNetMin: h.tfNetMin,
+            lsNetISO: isoAt(base, dayOf(h.lsNetMin)), lfNetISO: isoAt(base, h.zero ? dayOf(h.lsNetMin) : lastDay(ck.add(h.lsNetMin, h.durMin))),
+            cstr: item.cstr, cstrType: item.cstrType,
         };
     });
     let total = 0;

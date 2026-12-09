@@ -9,6 +9,8 @@ export interface HCal { id: string; hoursPerDay: number; hrs: CalHours | null; w
 export interface HItem {
     id: string; es: number; ef: number; ls: number; lf: number;
     tfMin: number; ffMin: number; cal: HCal; durMin: number; zero: boolean; tfNetMin: number;
+    /** البداية/النهاية المتأخرة من الجولة من غير القيود الإجبارية (دقايق) */
+    lsNetMin: number; lfNetMin: number;
 }
 
 function iso(baseMs: number, day: number): string { return new Date(baseMs + day * DAY_MS).toISOString().slice(0, 10); }
@@ -233,7 +235,7 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
         const tfMin = l >= s ? ck.between(s, l) : -ck.between(l, s);
         const ln = net.ls.get(it.id) as number;
         const tfNetMin = ln >= s ? ck.between(s, ln) : -ck.between(ln, s);
-        out.set(it.id, { id: it.id, es: s, ef: ef.get(it.id) as number, ls: l, lf: lf.get(it.id) as number, tfMin, tfNetMin, ffMin: 0, cal, durMin: durMin.get(it.id) as number, zero: (durMin.get(it.id) as number) === 0 });
+        out.set(it.id, { id: it.id, es: s, ef: ef.get(it.id) as number, ls: l, lf: lf.get(it.id) as number, tfMin, tfNetMin, ffMin: 0, cal, durMin: durMin.get(it.id) as number, zero: (durMin.get(it.id) as number) === 0, lsNetMin: ln, lfNetMin: net.lf.get(it.id) as number });
     });
     out.forEach((h, id) => {
         const ck = clockOf(h.cal);
