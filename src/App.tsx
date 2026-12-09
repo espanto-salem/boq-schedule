@@ -3378,10 +3378,12 @@ export function App() {
                             {(() => {
                                 // لو الاسم متطابق مع مشروع موجود، التحذير بياخد مكان الطمأنة — مينفعش نقول «مفيش حاجة هتتغير» وبعدها نسأل عن استبدال
                                 const nm = interopReview.r.name || interopReview.fileName;
+                                // المطابقة على الجهاز وعلى السحابة: مشروع موجود في السحابة بس لازم يتحسب، وإلا الملف اللي بيطابق مشروعه الحقيقي بياخد طمأنة كذابة
                                 const hit = lib.list.find((x) => normName(x.name) === normName(nm));
-                                return hit
-                                    ? <p className="boq-note is-warn" role="alert">عندك مشروع اسمه «{hit.name}»{hit.cloudId ? ' ومتزامن مع حسابك على السحابة' : ''} — لما تفتح الملف هنسألك: تحدّثه، ولا تفتح الملف كنسخة جديدة وتسيب القديم زي ما هو. مفيش حاجة هتتغير من غير سؤالك.</p>
-                                    : <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>;
+                                const cloudHit = hit ? null : cRows.find((r) => normName(r.name || '') === normName(nm));
+                                if (hit) return <p className="boq-note is-warn" role="alert">عندك مشروع اسمه «{hit.name}»{hit.cloudId ? ' ومتزامن مع حسابك على السحابة' : ''} — لما تفتح الملف هنسألك: تحدّثه، ولا تفتح الملف كنسخة جديدة وتسيب القديم زي ما هو. مفيش حاجة هتتغير من غير سؤالك.</p>;
+                                if (cloudHit) return <p className="boq-note is-warn" role="alert">عندك مشروع في حسابك على السحابة اسمه «{cloudHit.name}» — الملف ده بنفس الاسم. لو فتحته هيتفتح كمشروع جديد على الجهاز ده، ومشروعك اللي في السحابة مش هيتغير من غير ما تفتحه وتحدّثه بنفسك.</p>;
+                                return <p className="boq-muted">لو فتحته هيتفتح كمشروع جديد زي ما هو، ومفيش حاجة في مشاريعك الحالية هتتغير.</p>;
                             })()}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { const v = interopReview; setInteropReview(null); finishInterop(v.r, v.np, v.fileClamped, v.fileName, uid()); }}>افتح الملف زي ما هو</button>
