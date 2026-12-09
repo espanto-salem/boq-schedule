@@ -27,6 +27,26 @@ DAYSTART = re.compile(r'\(0\|\|([1-7])\(\)')
 TOKEN = re.compile(r'\(0\|\|([1-7])\(\)|\(0\|\|\d+\(s\|(\d\d):(\d\d)\|f\|(\d\d):(\d\d)\)\(\)\)')
 EXC = re.compile(r'\(0\|\|\d+\(d\|(\d+)\)\((.*?)\)\)', re.S)
 
+def parse_exceptions(raw):
+    """استثناءات التقويم: يوم معيّن بساعات شغل مخصوصة (أو صفر = إجازة).
+    البنية متداخلة الأقواس، فبنعدّ الأقواس بدل regex كسول كان بيقصّر المحتوى ويسجّل كل استثناء إجازة."""
+    out = {}
+    i = raw.find('(0||Exceptions()')
+    if i < 0: return out
+    seg = raw[i:]
+    for m in re.finditer(r'\(0\|\|\d+\(d\|(\d+)\)\(', seg):
+        start = m.end(); depth = 1; j = start
+        while j < len(seg) and depth > 0:
+            ch = seg[j]
+            if ch == '(': depth += 1
+            elif ch == ')': depth -= 1
+            j += 1
+        body = seg[start:j - 1]
+        wins = WIN.findall(body)
+        h = sum((int(fh) * 60 + int(fm) - (int(sh) * 60 + int(sm))) / 60.0 for sh, sm, fh, fm in wins)
+        out[int(m.group(1))] = h
+    return out
+
 def parse_cal(row):
     """أيام الشغل (بمقياس بايثون: 0=الاتنين) وساعات اليوم — مسح خطي على clndr_data."""
     data = row.get('clndr_data') or ''
@@ -45,14 +65,8 @@ def parse_cal(row):
     hours = max(per_day.values()) if per_day else 0.0
     # استثناءات التقويم: أيام معينة شغل/إجازة (بريمافيرا: رقم اليوم من 1899-12-30)
     exc = {}
-    raw = row.get('clndr_data') or ''
-    cut = raw.find('(0||Exceptions()')
-    if cut > 0:
-        for m in EXC.finditer(raw[cut:]):
-            ord_day = int(m.group(1))
-            wins = WIN.findall(m.group(2))
-            h = sum((int(fh) * 60 + int(fm) - (int(sh) * 60 + int(sm))) for sh, sm, fh, fm in wins) / 60.0
-            exc[date(1899, 12, 30).toordinal() + ord_day] = h
+    for ord_day, h in parse_exceptions(row.get('clndr_data') or '').items():
+        exc[date(1899, 12, 30).toordinal() + ord_day] = h
     if not work:  # تقويم 7/24 أو مقروش غلط: كل الأيام
         work = set(range(7)); hours = num(row.get('day_hr_cnt'), 24.0) or 24.0
     return work, (hours or num(row.get('day_hr_cnt'), 8.0) or 8.0), exc
@@ -178,35 +192,31 @@ def main():
 
     print('%s: بنود %d · علاقات %d · نهاية مستقلة %s · حرجة %d' % (path, len(n), len(links), iso(max(ef.values())), len(crit)))
 
-    if appfile:
-        app = {}
-        for line in open(appfile, encoding='utf-8'):
-            p = line.rstrip('\n').split('\t')
-            if len(p) >= 12 and p[2].replace('.', '').isdigit():
-                try:
-                    app[p[0]] = {'dur': float(p[2]), 'tf': float(p[7]), 'crit': p[8] == 'C',
-                                 'startISO': p[10], 'endISO': p[11]}
-                except (ValueError, IndexError):
-                    pass
-        bycode = {code[x]: x for x in n}
-        bad, rows = 0, []
-        sd = sf = sc = 0
-        for c, a in app.items():
-            tid = bycode.get(c)
-            if tid is None: continue
-            d_tf = a['tf'] - tf[tid]; d_crit = (tid in crit) != a['crit']; d_dur = a['dur'] - n[tid]
-            if abs(d_dur) > 0.01: sd += 1
-            if abs(d_tf) > 0.01: sf += 1
-            if d_crit: sc += 1
-            if abs(d_tf) > 0.01 or d_crit or abs(d_dur) > 0.01:
-                bad += 1
-                rows.append((c, a['dur'], n[tid], a['tf'], tf[tid], a['crit'], tid in crit,
-                             a['startISO'], iso(es[tid]), a['endISO'], iso(ef[tid])))
-        print('  مقارنة %d بند · فروق %d' % (len(app), bad))
-        print('  ملخص: فروق مدة %d · فروق عوم %d · فروق حرج %d' % (sd, sf, sc))
-        for r in rows[:20]:
-            print('  DIFF %s المدة %.0f/%.0f · العوم %.0f/%.0f · حرج %s/%s · بداية %s/%s · نهاية %s/%s'
-                  % (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]))
+    if '--dates' in sys.argv:
+        # مقارنة تواريخ بريمافيرا نفسها: بداية/نهاية مبكرة ومتأخرة لكل بند
+        def d0(v):
+            m = re.match(r'(\d{4})-(\d\d)-(\d\d)', v or '')
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).toordinal() if m else None
+        cnt = {'ES': 0, 'EF': 0, 'LS': 0, 'LF': 0}
+        tot = {'ES': 0, 'EF': 0, 'LS': 0, 'LF': 0}
+        early_bad, late_bad = [], []
+        for tk in tasks:
+            tid = tk['task_id']
+            for lbl, p6, me in (('ES', d0(tk.get('early_start_date')), es[tid]), ('EF', d0(tk.get('early_end_date')), ef[tid] - 1),
+                                ('LS', d0(tk.get('late_start_date')), ls[tid]), ('LF', d0(tk.get('late_end_date')), lf[tid] - 1)):
+                if p6 is None: continue
+                tot[lbl] += 1
+                if p6 != me:
+                    cnt[lbl] += 1
+                    row = (code[tid], tid, lbl, date.fromordinal(p6).isoformat(), date.fromordinal(me).isoformat(), n[tid], tk.get('clndr_id'), es[tid])
+                    (early_bad if lbl in ('ES', 'EF') else late_bad).append(row)
+        print('  فروق التواريخ: ES %d/%d · EF %d/%d · LS %d/%d · LF %d/%d' % (cnt['ES'], tot['ES'], cnt['EF'], tot['EF'], cnt['LS'], tot['LS'], cnt['LF'], tot['LF']))
+        early_bad.sort(key=lambda r: r[7])
+        for r in early_bad[:20]:
+            print('  EARLY %s %s %s/%s · مدة %d · تقويم %s' % (r[0], r[2], r[3], r[4], r[5], r[6]))
+        late_bad.sort(key=lambda r: r[3])
+        for r in late_bad[:12]:
+            print('  LATE %s %s %s/%s · مدة %d · تقويم %s' % (r[0], r[2], r[3], r[4], r[5], r[6]))
 
 if __name__ == '__main__':
     main()
