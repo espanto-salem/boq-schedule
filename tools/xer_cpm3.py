@@ -126,6 +126,17 @@ def shift(cal, m, lag):
     return sub_work(cal, m[0], m[1], -lag)
 
 
+def canon(cal, m):
+    """شكل قانوني للحظة: نهاية آخر شريحة في اليوم = بداية اليوم اللي بعده،
+    عشان مقارنة تواريخ بريمافيرا (اللي بتعرض 17:00) مع حسابنا (اللي بيعرض 07:00 تاني يوم)"""
+    d, h = m
+    ivs = cal.ivs(d)
+    if ivs:
+        if abs(h - ivs[-1][1]) < 1e-9: return (d + 1, 0.0)
+        if abs(h - ivs[0][0]) < 1e-9: return (d, 0.0)
+    return (d, h)
+
+
 def work_hours(cal, m1, m2):
     """ساعات الشغل بين لحظتين في تقويم معيّن."""
     d1, h1 = m1; d2, h2 = m2
@@ -165,6 +176,7 @@ def main():
     cals = {c['clndr_id']: Cal(c) for c in t.get('CALENDAR', [])}
     fallback = next(iter(cals.values()), None)
 
+    byid = {tk['task_id']: tk for tk in tasks}
     cal_of, dur, code = {}, {}, {}
     for tk in tasks:
         tid = tk['task_id']
@@ -211,6 +223,14 @@ def main():
             elif ty == 'FF': cands.append(sub_work(cal, *shift(pc, ef[a], lag), dur[tid]))
             else: cands.append(sub_work(cal, *shift(pc, es[a], lag), dur[tid]))
         s = start_of_work(cal, *(max(cands) if cands else base))
+        # قيود بريمافيرا: بداية/نهاية إجبارية أو «مش قبل» — من غيرها التواريخ تطلع بدري
+        ct = (byid[tid].get('cstr_type') or '').strip()
+        cd = parse_dt(byid[tid].get('cstr_date'))
+        if ct and cd:
+            if ct == 'CS_MSO': s = start_of_work(cal, *cd)
+            elif ct == 'CS_MSOF': s = start_of_work(cal, *sub_work(cal, cd[0], cd[1], dur[tid]))
+            elif ct == 'CS_SNET': s = max(s, start_of_work(cal, *cd))
+            elif ct == 'CS_FNET': s = max(s, start_of_work(cal, *sub_work(cal, cd[0], cd[1], dur[tid])))
         es[tid] = s
         ef[tid] = add_work(cal, s[0], s[1], dur[tid])
 
@@ -225,6 +245,14 @@ def main():
             elif ty == 'FF': cands.append(shift(cal, lf[b], -lag))
             else: cands.append(add_work(cal, *shift(cal, lf[b], -lag), dur[tid]))
         f = end_of_work(cal, *(min(cands) if cands else fin))
+        # قيد إجباري بيقفل الاتجاهين: بريمافيرا بتثبّت البداية المتأخرة كمان على تاريخ القيد
+        ct = (byid[tid].get('cstr_type') or '').strip()
+        cd = parse_dt(byid[tid].get('cstr_date'))
+        if ct and cd:
+            if ct == 'CS_MSO': f = add_work(cal, *start_of_work(cal, *cd), dur[tid])
+            elif ct == 'CS_MSOF': f = end_of_work(cal, *cd)
+            elif ct == 'CS_SNLT': f = min(f, add_work(cal, *start_of_work(cal, *cd), dur[tid]))
+            elif ct == 'CS_FNLT': f = min(f, end_of_work(cal, *cd))
         lf[tid] = f
         ls[tid] = sub_work(cal, f[0], f[1], dur[tid])
     tf = {x: work_hours(cal_of[x], es[x], ls[x]) for x in dur}
@@ -242,13 +270,29 @@ def main():
                 p6 = parse_dt(tk.get(key))
                 if p6 is None: continue
                 tot[lbl] += 1
-                if p6 != me:
+                _c = cal_of[tid]
+                same = (start_of_work(_c, *p6) == start_of_work(_c, *me)) if dur[tid] <= 0 else (canon(_c, p6) == canon(_c, me))
+                if not same:
                     cnt[lbl] += 1
                     bad.append((es[tid], code[tid], lbl, iso(p6), iso(me), dur[tid], tk.get('clndr_id')))
         print('  فروق: ES %d/%d · EF %d/%d · LS %d/%d · LF %d/%d' % (cnt['ES'], tot['ES'], cnt['EF'], tot['EF'], cnt['LS'], tot['LS'], cnt['LF'], tot['LF']))
         bad.sort()
         for r in bad[:25]:
             print('  DIFF %s %s %s/%s · ساعات %.0f · تقويم %s' % (r[1], r[2], r[3], r[4], r[5], r[6]))
+
+    if '--p6float' in sys.argv:
+        bad = 0; rows = []
+        for tk in tasks:
+            tid = tk['task_id']
+            v = tk.get('total_float_hr_cnt')
+            if v is None or v == '': continue
+            p6 = num(v, -1.0)
+            if p6 < 0: continue  # -1 = مفتوح
+            if abs(p6 - tf[tid]) > 0.01:
+                bad += 1; rows.append((code[tid], p6, round(tf[tid], 2), dur[tid], tk.get('cstr_type'), tk.get('clndr_id')))
+        print('  عوم مقابل بريمافيرا: فروق %d من %d' % (bad, len([1 for tk in tasks if (tk.get('total_float_hr_cnt') or '') not in ('',) and num(tk.get('total_float_hr_cnt'), -1) >= 0])))
+        for r in rows[:12]:
+            print('  TF %s بريمافيرا %.1f / عندي %.1f · ساعات %.0f · قيد %s · تقويم %s' % r)
 
     if appfile:
         app = {}
