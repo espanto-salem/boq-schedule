@@ -1036,6 +1036,8 @@ async function writePriced(opts) {
     const wb = await loadBook(file || buffer);
     const before = snapshot(wb);
     const addedCols = {};   // sheet -> {rate, amount}
+    const intended = {};                 // "sheet|row|col" -> نوع التغيير
+    const mark = (sheet, row, col, kind) => { intended[sheet + '|' + row + '|' + col] = kind; };
 
     // لو مفيش عمود سعر: نضيف عمودين في آخر الشيت بعد أعلى عمود مستخدم
     if (addColumns) {
@@ -1050,14 +1052,14 @@ async function writePriced(opts) {
             const hdr = ws.getCell(info.headerRow, rateCol);
             hdr.font = Object.assign({}, hdr.font, { bold: true });
             ws.getCell(info.headerRow, amtCol).font = Object.assign({}, ws.getCell(info.headerRow, amtCol).font, { bold: true });
+            mark(sheetName, info.headerRow, rateCol, 'addedcol');
+            mark(sheetName, info.headerRow, amtCol, 'addedcol');
             addedCols[sheetName] = { rateCol, amountCol: amtCol };
         });
     }
 
     let written = 0;
     const skipped = [];
-    const intended = {};                 // "sheet|row|col" -> نوع التغيير
-    const mark = (sheet, row, col, kind) => { intended[sheet + '|' + row + '|' + col] = kind; };
 
     // عنوان أو ملاحظة بتقول «بدون أسعار»: بنغيّرها باختيار المستخدم
     let titlesChanged = 0;
@@ -1217,7 +1219,8 @@ function compare(a, b, intended) {
         });
         rep.totalChanged += changed;
         const mergesOk = JSON.stringify((sa.merges || []).sort()) === JSON.stringify((sb.merges || []).sort());
-        const widthsOk = JSON.stringify(sa.widths || []) === JSON.stringify(sb.widths || []);
+        const wa = sa.widths || [], wb2 = sb.widths || [];
+        const widthsOk = JSON.stringify(wa) === JSON.stringify(wb2.slice(0, wa.length));
         if (!mergesOk) rep.mergesKept = false;
         if (!widthsOk) rep.widthsKept = false;
         rep.sheets.push({ name: sa.name, changedCells: changed, mergesOk, widthsOk, rowsBefore: sa.rowCount, rowsAfter: sb.rowCount, rtl: sb.rtl });
@@ -1855,7 +1858,7 @@ root.BoqXlsx = API;
             <div class="${ok ? 'okbox' : 'badbox'}">
                 <b>الملف اتنزّل: ${esc(r.outName)}</b><br>
                 ${r.written} بند اتكتب فيهم سعر · الشيتات زي ما هي: ${f.sameSheetNames && f.sameOrder ? 'أيوه' : 'لأ'}<br>
-                اللي اتغيّر: ${bk.rate || 0} سعر · ${bk.amount || 0} إجمالي · ${bk.title || 0} عنوان · ${bk.note || 0} ملاحظة${other ? ` · <b>${other} خانة تانية اتغيّرت!</b>` : ' · <b>مفيش أي خانة تانية اتغيّرت</b>'}
+                اللي اتغيّر: ${bk.rate || 0} سعر · ${bk.amount || 0} إجمالي${bk.addedcol ? ` · ${bk.addedcol} خانة عنوان لعمودين جداد` : ''} · ${bk.title || 0} عنوان · ${bk.note || 0} ملاحظة${other ? ` · <b>${other} خانة تانية اتغيّرت!</b>` : ' · <b>مفيش أي خانة تانية اتغيّرت</b>'}
             </div>
             <div class="divider"></div>
             <div class="kv"><span class="k">الدمج</span><span class="v">${f.mergesKept ? 'زي ما هو' : 'اتغيّر'}</span></div>
