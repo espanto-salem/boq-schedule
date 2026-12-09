@@ -1,48 +1,72 @@
 #!/usr/bin/env bash
 # بوابة مرجع الجدولة: بتفشل لو أي ملف من الثلاثة اتحرك عن الأرقام المعتمدة.
-# الاستخدام: ./tools/sched-gate.sh
+# الاستخدام: ./tools/sched-gate.sh            (على gate/samples)
+#            SAMPLES=/tmp/broken ./tools/sched-gate.sh   (لإثبات إن البوابة بتحمر فعلًا)
+#
+# ملاحظة معتمدة (2026-12-09): MDL4D حرجتها 6 مش 7. السبعة كانت تقريب يومي في المحرك القديم،
+# وبريمافيرا نفسها بتعلّم 6 (driving_path_flag). ممنوع أي حد «يصلّح» الرقم لـ7 تاني.
+#
+# قاعدة صارمة: أي مقارنة ما بترجعش أرقام = فشل باسم السبب، مش نجاح.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+SAMPLES="${SAMPLES:-gate/samples}"
 fail=0
 say() { printf '%s\n' "$1"; }
 
+REF="${REF:-tools/xer_cpm3.py}"
+
 build_dump() {
-    npx esbuild tools/sched-dump.mjs --bundle --platform=node --format=esm --outfile=/tmp/dump.mjs --log-level=error || return 1
+    if ! npx esbuild tools/sched-dump.mjs --bundle --platform=node --format=esm --outfile=/tmp/dump.mjs --log-level=error; then
+        say 'FAIL: esbuild للدامب فشل'; return 1
+    fi
+    local f
     for f in MDL4D Project_Schedule Expressway-Project; do
-        node /tmp/dump.mjs "gate/samples/$f.xer" > "/tmp/$f.2.txt" || return 1
+        if ! node /tmp/dump.mjs "$SAMPLES/$f.xer" > "/tmp/$f.2.txt" 2>"/tmp/$f.err"; then
+            say "FAIL $f: تشغيل الدامب فشل — $(head -1 "/tmp/$f.err" 2>/dev/null)"; return 1
+        fi
     done
 }
 
-check() { # ملف، رقم البنود، رقم العلاقات، حرج متوقع، فروق مرجع التقويم المتوقعة، فروق حرج متوقعة
-    local f=$1 items=$2 rels=$3 crit=$4 dref=$5 dcrit=$6
-    local head; head=$(head -2 "/tmp/$f.2.txt" | tr '\n' ' ')
+# رقم من نص: "بنود 62" -> 62
+field() { printf '%s' "$1" | grep -o "$2 [0-9]*" | head -1 | grep -o '[0-9]*$'; }
+
+die_named() { say "FAIL $1: $2"; fail=1; return 1; }
+
+check() { # ملف، بنود، علاقات، حرج متوقع
+    local f=$1 items=$2 rels=$3 crit=$4
+    local dump="/tmp/$f.2.txt"
+    if [ ! -s "$dump" ]; then die_named "$f" "الدامب فاضي — الأب رجع من غير جدول (شوف /tmp/$f.err)"; return; fi
+    local head; head=$(head -2 "$dump" | tr '\n' ' ')
     local got_items got_rels got_crit
-    got_items=$(printf '%s' "$head" | grep -o 'بنود [0-9]*' | head -1 | grep -o '[0-9]*')
-    got_rels=$(printf '%s' "$head" | grep -o 'علاقات [0-9]*' | head -1 | grep -o '[0-9]*')
-    got_crit=$(printf '%s' "$head" | grep -o 'حرجة [0-9]*' | head -1 | grep -o '[0-9]*')
+    got_items=$(field "$head" 'بنود'); got_rels=$(field "$head" 'علاقات'); got_crit=$(field "$head" 'حرجة')
+    if [ -z "$got_items" ] || [ -z "$got_rels" ] || [ -z "$got_crit" ]; then
+        die_named "$f" "مش لاقي (بنود/علاقات/حرجة) في سطر الدامب — الصيغة اتغيرت"; return
+    fi
     if [ "$got_items" != "$items" ] || [ "$got_rels" != "$rels" ] || [ "$got_crit" != "$crit" ]; then
-        say "FAIL $f: بنود $got_items/$items · علاقات $got_rels/$rels · حرج $got_crit/$crit"; fail=1; return
+        die_named "$f" "بنود $got_items/$items · علاقات $got_rels/$rels · حرج $got_crit/$crit"; return
     fi
-    local out; out=$(python3 tools/xer_cpm2.py "gate/samples/$f.xer" --app "/tmp/$f.2.txt" 2>&1)
-    local gd gc
-    gd=$(printf '%s' "$out" | grep -o 'فروق مدة [0-9]*' | head -1 | grep -o '[0-9]*$')
-    gc=$(printf '%s' "$out" | grep -o 'فروق حرج [0-9]*' | head -1 | grep -o '[0-9]*$')
-    if [ "${gd:-x}" != "$dref" ] || [ "${gc:-x}" != "$dcrit" ]; then
-        say "FAIL $f: فروق المدة $gd (متوقع $dref) · فروق الحرجة $gc (متوقع $dcrit)"; fail=1; return
+
+    local out; out=$(python3 "$REF" "$SAMPLES/$f.xer" --app "$dump" --p6float 2>&1)
+    local compared gd gf gc pf
+    compared=$(field "$out" 'مقارنة')
+    gd=$(field "$out" 'فروق مدة'); gf=$(field "$out" 'فروق عوم'); gc=$(field "$out" 'فروق حرج')
+    pf=$(field "$out" 'عوم مقابل بريمافيرا: فروق')
+    if [ -z "$compared" ] || [ -z "$gd" ] || [ -z "$gf" ] || [ -z "$gc" ] || [ -z "$pf" ]; then
+        die_named "$f" "المرجع ما رجّعش أرقام المقارنة (مدة/عوم/حرج/عوم بريمافيرا) — المقارنة نفسها فشلت"; return
     fi
-    say "PASS $f: بنود $got_items · علاقات $got_rels · حرجة $got_crit · فروق المدة $gd · فروق الحرجة $gc"
+    if [ "$compared" -lt "$items" ]; then
+        die_named "$f" "المرجع قارن $compared بند بس من $items — صفوف ناقصة في الدامب"; return
+    fi
+    if [ "$gd" != "0" ] || [ "$gf" != "0" ] || [ "$gc" != "0" ] || [ "$pf" != "0" ]; then
+        die_named "$f" "فروق مدة $gd · فروق عوم $gf · فروق حرج $gc · عوم مقابل بريمافيرا $pf (كلها لازم 0)"; return
+    fi
+    say "PASS $f: بنود $got_items · علاقات $got_rels · حرجة $got_crit · مدة $gd · عوم $gf · حرج $gc · عوم P6 $pf"
 }
 
-build_dump || { say "FAIL: بناء/تشغيل sched-dump"; exit 1; }
-# الحرجة والفروق دي أرقام معتمدة: أي حركة فيها معناها إن المحرك اتغير، والمرجع لازم يتظبط قبل الشحن
-check MDL4D 62 87 7 0 0
-check Project_Schedule 281 261 35 0 0
-check Expressway-Project 823 1094 33 0 0
+build_dump || exit 1
+check MDL4D 62 87 6
+check Project_Schedule 281 261 35
+check Expressway-Project 823 1094 33
 
-# عوم التطبيق مقابل عوم بريمافيرا المخزّن في الملف: Project_Schedule لازم يفضل 281/281
-ps=$(python3 tools/xer_float_ref.py 2>&1 | grep '^Project_Schedule')
-say "$ps"
-printf '%s' "$ps" | grep -q '281 من 281' || { say 'FAIL: Project_Schedule فقد مطابقة العوم مع بريمافيرا'; fail=1; }
-
-[ "$fail" -eq 0 ] && say 'GATE OK' || say 'GATE FAILED'
-exit "$fail"
+if [ "$fail" != "0" ]; then say 'GATE FAILED'; exit 1; fi
+say 'GATE PASSED'
