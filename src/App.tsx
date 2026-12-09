@@ -4310,7 +4310,7 @@ export function App() {
                 })()}
             </div>
             <div className="boq-mini">
-                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (ج.م) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{priceSplit.mixed ? <small className="boq-muted">مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · ${arBand(priceSplit.none)} بلا سعر` : ''}</small> : null}</div>
+                <div className="boq-stat"><span>{priceSplit.none > 0 ? `إجمالي البنود المسعّرة (مش نهائي) — ${arBand(priceSplit.none)} من غير سعر` : `إجمالي التكلفة (ج.م)${priceSplit.mixed ? ' — تقديرية' : ''}`}</span><b>{money(an.totalCost)}</b>{(priceSplit.mixed || priceSplit.none > 0) ? <small className="boq-muted">منها مؤكد {money(priceSplit.conf)} · تقديري {money(priceSplit.est)}{priceSplit.none ? ` · و${arBand(priceSplit.none)} بلا سعر مش داخل الرقم` : ''}</small> : null}</div>
                 <div className="boq-stat"><span>متوسط الصرف الشهري</span><b>{an.months.length ? money(an.totalCost / an.months.length) : '0'}</b></div>
                 <div className="boq-stat"><span>أعلى شهر صرف</span><b>{an.months.length && an.totalCost > 0 ? money(Math.max(...an.months.map((row) => row.cost))) : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}</small> : null}</div>
                 <div className="boq-stat"><span>تكلفة يوم العمل</span><b>{schedule.total ? money(an.totalCost / schedule.total) : '0'}</b></div>
