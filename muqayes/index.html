@@ -2110,9 +2110,18 @@ root.BoqXlsx = API;
             const b = window.__EMBED_BASE;
             const entries = (b.entries || b).map((e) => ({ name: e.name, unit: e.unit, rate: e.rate, date: e.date || '', ref: e.ref || b.name || '' }));
             const id = 'emb-' + Date.now();
-            S.base.versions.push({ id, name: b.name || 'قاعدة أسعار مدمجة', uploadedAt: new Date().toISOString(), entries, embedded: true });
+            S.base.versions.push({
+                id,
+                name: b.name || 'قاعدة أسعار مدمجة',
+                fileName: 'مدمجة داخل التطبيق',
+                uploadedAt: new Date().toISOString(),
+                uploadedBy: 'التطبيق',
+                count: entries.length,
+                entries,
+                embedded: true
+            });
             S.base.activeId = id;
-            save();
+            saveBase();
         } catch (e) { /* القاعدة المدمجة مش حرجة */ }
     }
 
