@@ -43,8 +43,10 @@ const rows = sch.items.map((it) => ({
     durH: typeof it.durMin === 'number' ? +(it.durMin / 60).toFixed(4) : '',
     tfH: typeof it.tfMin === 'number' ? +(it.tfMin / 60).toFixed(4) : '',
     tfNetH: typeof it.tfNetMin === 'number' ? +(it.tfNetMin / 60).toFixed(4) : '',
+    lsPinISO: it.lateStartISO || '', lfPinISO: it.lateEndISO || '',
     lsNetISO: it.lsNetISO || '', lfNetISO: it.lfNetISO || '',
     cstr: it.cstrType ? `${it.cstrType} ${it.cstr || ''}`.trim() : '-',
+    esISO: it.esISO || '', efISO: it.efISO || '',
     // التاريخ اللي الشاشة بتعرضه: طبقة التقويم بتحطه على البند، والحساب بالعطلة الأسبوعية لو مش موجود
     startISO: it.startISO || fmtISO(dateFor(project.start, Math.max(0, it.es), project.weekend)),
     endISO: it.endISO || fmtISO(dateFor(project.start, Math.max(it.es, it.ef - 1), project.weekend)),
@@ -83,7 +85,7 @@ if (asJson) {
     console.log(`بنود ${summary.imported.items} · علاقات ${summary.imported.relations} · مدة ${sch.total} يوم عمل · نهاية تقويمية ${sch.calTotal} · حرجة ${sch.criticalIds.length} · حلقة ${sch.cycle ? 'آه' : 'لأ'}`);
     console.log('الرمز\tالبند\tالمدة\tبداية مبكرة\tنهاية مبكرة\tبداية متأخرة\tنهاية متأخرة\tالعوم\tحرج\tاللاحقون');
     console.log(`بداية المشروع\t${project.start}\tعطلة\t${(project.weekend || []).join(',')}\tتقاويم\t${(project.calendars || []).map((c) => `${c.id}:${c.name}:${(c.weekend || []).join('+')}:${c.hoursPerDay}`).join(' | ')}`);
-    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors, r.startISO, r.endISO, r.durH, r.tfH, r.tfNetH, r.lsNetISO, r.lfNetISO, r.cstr].join('\t')));
+    rows.forEach((r) => console.log([r.code, r.name, r.dur, r.es, r.ef, r.ls, r.lf, r.tf, r.critical ? 'C' : '-', r.successors, r.startISO, r.endISO, r.durH, r.tfH, r.tfNetH, r.lsPinISO, r.lfPinISO, r.lsNetISO, r.lfNetISO, r.cstr, r.esISO, r.efISO].join('\t')));
     console.log(`تصدير: ${v.items} بند · ${v.links} رابط · ${v.ok ? 'سليم' : 'فيه مشاكل: ' + v.problems.join('; ')}`);
     console.log(`إعادة استيراد: ${summary.roundtrip.items} بند · ${summary.roundtrip.relations} رابط · فروق ${diffs.length}`);
     diffs.slice(0, 40).forEach((d) => console.log('  DIFF ' + d));

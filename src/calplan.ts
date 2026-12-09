@@ -97,7 +97,9 @@ export interface CalItem extends Item {
     lateStartISO: string;
     lateEndISO: string;
     /** دقايق محرك الساعات (بس للمشاريع اللي بتتقاس بالساعات) — للمقارنة مع بريمافيرا بالساعات مش بأيام مقرّبة */
-    durMin?: number; tfMin?: number; tfNetMin?: number;
+    durMin?: number; tfMin?: number; tfNetMin?: number; durHpd?: number;
+    /** لحظة البداية/النهاية اللي المحرك ماسكها بالدقيقة (ISO) */
+    esISO?: string; efISO?: string;
     lsNetISO?: string; lfNetISO?: string; cstr?: string; cstrType?: string;
 }
 
@@ -288,7 +290,7 @@ export function applyCalDates(project: Project, schedule: Schedule): Schedule {
         const c = byId.get(it.id);
         return c ? {
             ...it, startISO: c.startISO, endISO: c.endISO, lateStartISO: c.lateStartISO, lateEndISO: c.lateEndISO,
-            ...(typeof c.durMin === 'number' ? { durMin: c.durMin, tfMin: c.tfMin, tfNetMin: c.tfNetMin, lsNetISO: c.lsNetISO, lfNetISO: c.lfNetISO } : {}),
+            ...(typeof c.durMin === 'number' ? { durMin: c.durMin, tfMin: c.tfMin, tfNetMin: c.tfNetMin, durHpd: c.durHpd, lsNetISO: c.lsNetISO, lfNetISO: c.lfNetISO, esISO: c.esISO, efISO: c.efISO } : {}),
             es: wi(c.es), ef: wi(c.ef), ls: wi(c.ls), lf: wi(c.lf), tf: c.tf, ff: c.ff, critical: c.critical,
         } : it;
     });
@@ -399,7 +401,9 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
             es: eOff, ef: fOff, ls: lsOff, lf: lfDay + 1, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
             critical: (typeof h.tfNetMin === 'number' ? h.tfNetMin : h.tfMin) <= 0 && r.total > 0,
             startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),
-            durMin: h.durMin, tfMin: h.tfMin, tfNetMin: h.tfNetMin,
+            durMin: h.durMin, tfMin: h.tfMin, tfNetMin: h.tfNetMin, durHpd: hpd,
+            esISO: new Date(r.baseMs + Math.round(h.es) * 60000).toISOString().slice(0, 16).replace('T', ' '),
+            efISO: new Date(r.baseMs + Math.round(h.ef) * 60000).toISOString().slice(0, 16).replace('T', ' '),
             lsNetISO: isoAt(base, dayOf(h.lsNetMin)), lfNetISO: isoAt(base, h.zero ? dayOf(h.lsNetMin) : lastDay(ck.add(h.lsNetMin, h.durMin))),
             cstr: item.cstr, cstrType: item.cstrType,
         };

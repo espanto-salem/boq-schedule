@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
+import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, itemDurLabel, type Item } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality, approvalState } from './quality';
 import { planCloseout, FAR_GAP_SHARE } from './closeout';
@@ -534,7 +534,7 @@ body { margin: 0; padding: 0; }
                             <span className="boq-task-chip">{sectionOf(row.item) || 'بدون قسم'}</span>
                             <i className="boq-task-dot" aria-hidden="true" style={{ background: colorOf(sectionOf(row.item)) }} />
                             <span className="boq-task-date">{ddmm(dateFor(project.start, row.item.es, project.weekend))} — {ddmm(dateFor(project.start, Math.max(row.item.es, row.item.ef - 1), project.weekend))}</span>
-                            <span className="boq-task-dur">{row.item.dur} يوم</span>
+                            <span className="boq-task-dur">{itemDurLabel(row.item)}</span>
                         </span>
                         <span className="boq-dash-attn-tags">
                             {!cyc && row.item.critical ? <i className="boq-badge is-crit">حرج</i> : null}

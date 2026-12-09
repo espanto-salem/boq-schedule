@@ -1244,6 +1244,28 @@ export function arNoun(n: number, one: string, two: string, few: string, many: s
 }
 export const arBand = (n: number): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
 export const arDay = (n: number): string => arNoun(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
+
+/**
+ * المدة المعروضة: أيام كاملة لما تكون كاملة، وأيام + ساعات لما تبقى كسرية على تقويم البند.
+ * المدة الأصلية بالساعات ما بتتغيرش — ده عرض بس، عشان «4.44 يوم» ما يتقريش «5».
+ */
+export function itemDurLabel(it: { dur: number; durMin?: number; durHpd?: number; hrs?: number; cal?: string }, project?: { calendars?: { id: string; hoursPerDay?: number }[] }): string {
+    let hours: number | undefined;
+    let hpd = 0;
+    if (typeof it.durMin === 'number' && typeof it.durHpd === 'number' && it.durHpd > 0) {
+        hours = it.durMin / 60; hpd = it.durHpd;
+    } else if (typeof it.hrs === 'number' && project) {
+        const c = (project.calendars || []).find((x) => String(x.id) === String(it.cal || ''));
+        hpd = Number(c && c.hoursPerDay) || 8; hours = it.hrs;
+    }
+    if (hours === undefined || !hpd || !Number.isFinite(hours)) return arDay(it.dur);
+    const whole = Math.floor(hours / hpd + 1e-9);
+    const rem = Math.round((hours - whole * hpd) * 100) / 100;
+    if (Math.abs(rem) < 0.05) return arDay(whole);
+    const remTxt = Math.abs(rem - Math.round(rem)) < 0.05 ? `${Math.round(rem)}` : rem.toFixed(1);
+    if (whole === 0) return `${remTxt} س`;
+    return `${arDay(whole)} ${remTxt} س`;
+}
 export const arRel = (n: number): string => arNoun(n, 'علاقة واحدة', 'علاقتين', 'علاقات', 'علاقة');
 export const arProj = (n: number): string => arNoun(n, 'مشروع واحد', 'مشروعين', 'مشاريع', 'مشروع');
 export const arVal = (n: number): string => arNoun(n, 'قيمة واحدة', 'قيمتين', 'قيم', 'قيمة');
