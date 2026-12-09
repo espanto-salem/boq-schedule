@@ -1036,8 +1036,14 @@ export function App() {
         try {
             const raw = localStorage.getItem('boq.propbase.v1');
             const saved = raw ? JSON.parse(raw) as { id: string; base: Project; key?: string | null } : null;
-            if (saved && saved.id === current.id && saved.base && Array.isArray(saved.base.items)) {
-                setPropBase({ id: saved.id, base: saved.base, key: saved.key || null });
+            if (saved && saved.base && Array.isArray(saved.base.items)) {
+                if (saved.id === current.id) {
+                    setPropBase({ id: saved.id, base: saved.base, key: saved.key || null });
+                    setPropBaseReady(true);
+                    return;
+                }
+                // السجل بتاع مشروع تاني: ما بنكتبش فوقه أبدًا. مرجع مشروع حد ما بيتبدلش بنسخة مطبَّق عليها
+                setPropBase(null);
                 setPropBaseReady(true);
                 return;
             }
@@ -3652,7 +3658,7 @@ export function App() {
                 project={project}
                 base={propBase && propBase.id === current.id ? propBase.base : null}
                 appliedKey={propBase && propBase.id === current.id ? propBase.key : null}
-                baseReady={propBaseReady && !!propBase && propBase.id === current.id}
+                baseReady={propBaseReady}
                 onApply={(key, next) => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } const fixed = enforceLogic(next); update(fixed.project, true); setLinkAudit(auditLinks(fixed.project)); setImportNote(fixed.added || fixed.removed ? `طبّقنا البديل وراجعنا العلاقات تلقائيًا: اتعمل ${fixed.added} رابط واتشال ${fixed.removed} مخالف للقواعد.` : 'طبّقنا البديل وراجعنا العلاقات تلقائيًا: كلها سليمة.'); }}
                 onReset={() => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key: null }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(baseProject, true); }}
                 onConvert={(next) => { setPropBase((prev) => (prev ? { ...prev, key: null } : prev)); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: project, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
