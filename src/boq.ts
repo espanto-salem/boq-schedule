@@ -52,6 +52,8 @@ export interface Item {
     workers?: number;
     equip?: number;
     extraCost?: number;
+    /** تقسيم تكلفة البند مواد/عمالة/معدات بالنسبة المئوية — مجموعها 100، والتكلفة الكلية ما بتتغيرش */
+    split?: { m: number; l: number; e: number };
     pay?: 'advance' | 'delivery';
     inclRebar?: boolean;
     /** المهندس حدد البند كمعلم (معلم) — بيترسم معيّن أخضر على الجانت بدل الشريط */

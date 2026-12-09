@@ -2,6 +2,31 @@
 import { dateFor, fmtISO, workIndexFor, workdayCalendar, type Computed, type Project, type Schedule } from './boq';
 
 export const CREW_SIZE = 4;
+// تقسيم التكلفة مواد/عمالة/معدات: نسب استرشادية لكل تخصص، تُعدَّل لكل بند، ومجموعها 100% من تكلفة البند.
+// التكلفة الكلية للبند ما بتتغيرش — التقسيم بيوصّفها بس، وأي نسبة جاية من الجدول ده معلّمة «تقدير».
+export const SPLIT_BY_TRADE: Record<string, { m: number; l: number; e: number }> = {
+    civil: { m: 55, l: 30, e: 15 },
+    arch: { m: 62, l: 30, e: 8 },
+    plumbing: { m: 60, l: 32, e: 8 },
+    electrical: { m: 65, l: 25, e: 10 },
+    mech: { m: 58, l: 30, e: 12 },
+};
+export function splitOf(item: { split?: { m: number; l: number; e: number }; trade?: string }): { m: number; l: number; e: number; est: boolean } {
+    const own = item.split;
+    if (own && Number(own.m) + Number(own.l) + Number(own.e) > 0) return { m: Number(own.m) || 0, l: Number(own.l) || 0, e: Number(own.e) || 0, est: false };
+    const d = SPLIT_BY_TRADE[String(item.trade || 'civil')] || SPLIT_BY_TRADE.civil;
+    return { ...d, est: true };
+}
+export function splitTotals(items: { qty: number; rate?: number; extraCost?: number; trade?: string; split?: { m: number; l: number; e: number } }[]): { m: number; l: number; e: number; total: number; est: number; own: number } {
+    let m = 0; let l = 0; let e = 0; let total = 0; let est = 0; let own = 0;
+    items.forEach((it) => {
+        const c = costOf(it);
+        const sp = splitOf(it);
+        if (sp.est) est += 1; else own += 1;
+        m += c * sp.m / 100; l += c * sp.l / 100; e += c * sp.e / 100; total += c;
+    });
+    return { m, l, e, total, est, own };
+}
 
 export function workersOf(item: { workers?: number; crew: number }): number {
     return item.workers && item.workers > 0 ? item.workers : Math.max(1, item.crew || 1) * CREW_SIZE;

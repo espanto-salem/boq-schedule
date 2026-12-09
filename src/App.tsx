@@ -34,7 +34,7 @@ import {
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
-import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, CREW_SIZE } from './analysis';
+import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, CREW_SIZE, splitOf, splitTotals } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
@@ -416,6 +416,25 @@ function Editor(props: {
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
             <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? 'من قاعدة أسعارك' : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
+            <details className="boq-details"><summary>تقسيم التكلفة: مواد / عمالة / معدات {splitOf(item).est ? <i className="boq-badge is-est" title="نسب استرشادية حسب التخصص — عدّلها">تقدير</i> : null}</summary>
+                {(() => {
+                    const sp = splitOf(item);
+                    const put = (k: 'm' | 'l' | 'e', v: number) => {
+                        const val = Math.max(0, Math.min(100, Math.round(v)));
+                        const others = (['m', 'l', 'e'] as const).filter((x) => x !== k);
+                        const rest = 100 - val;
+                        const sum = sp[others[0]] + sp[others[1]];
+                        const a = sum > 0 ? Math.round((rest * sp[others[0]]) / sum) : Math.round(rest / 2);
+                        set({ split: { ...sp, [k]: val, [others[0]]: a, [others[1]]: rest - a } });
+                    };
+                    return <div>
+                        <NumberField label="مواد %" value={sp.m} onChange={(v) => put('m', v)} hint="نسبة من تكلفة البند" max={100} />
+                        <NumberField label="عمالة %" value={sp.l} onChange={(v) => put('l', v)} hint="نسبة من تكلفة البند" max={100} />
+                        <NumberField label="معدات %" value={sp.e} onChange={(v) => put('e', v)} hint="نسبة من تكلفة البند" max={100} />
+                        <p className="boq-muted">التقسيم بيوصّف تكلفة البند اللي هي {money(costOf(item))} ج.م — مش بيغيّرها. النسب الحالية {sp.est ? 'استرشادية حسب التخصص (تقدير)' : 'اللي كتبتها'}.</p>
+                    </div>;
+                })()}
+            </details>
             <NumberField label="نسبة الإنجاز %" value={item.progress || 0} onChange={(progress) => set({ progress: Math.max(0, Math.min(100, progress)) })} hint="للمتابعة" max={100} />
         </div>
 
@@ -4254,6 +4273,7 @@ export function App() {
                 return <Recognition names={project.items.map((it) => it.name)} rev={project} prodDoc={doc} prodEst={project.items.length - doc} fileDur={((project.calendars && project.calendars.length) ? project.items.length : project.items.filter((it) => it.startISO && it.endISO).length)} />;
             })()}
             <Paragraph>حط سعر الوحدة لكل بند بالجنيه. التكلفة بتتحسب = الكمية × السعر، وبتتوزع على أيام تنفيذ البند، فتقدر تشوف صرف كل شهر. الأسعار في المشروع النموذجي تجريبية للتجربة بس. ولو المقايسة اللي رفعتها فيها عمود سعر الوحدة، السعر بيتاخد منها تلقائيًا.</Paragraph>
+            {(() => { const sp = splitTotals(project.items); if (!(sp.total > 0)) return null; return <p className="boq-note">تقسيم التكلفة: مواد <b>{money(sp.m)}</b> · عمالة <b>{money(sp.l)}</b> · معدات <b>{money(sp.e)}</b> — من إجمالي {money(sp.total)} ج.م.{sp.est ? ` ${arBand(sp.est)} بنود بنسب استرشادية (تقدير) — عدّلها من تفاصيل البند.` : ' كل النسب متحددة.'}</p>; })()}
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${arBand(missingRates)} من ${project.items.length} من غير سعر` : 'كل البنود مسعّرة'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتوسم «تقديري» وتقدر تعدّلها.' : 'عدّل أي سعر من الجدول تحت.'}</small></div>
                 <div className="boq-tools">
