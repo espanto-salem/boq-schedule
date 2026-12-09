@@ -119,7 +119,7 @@ export function exportMspdi(project: Project, name: string): string {
 const BOQ_KEYS = ['code', 'trade', 'unit', 'qty', 'rate', 'rateSrc', 'fileRate', 'crew', 'prod', 'prodSrc', 'stage', 'manual', 'manualSet', 'pin', 'sec', 'sub', 'hrs', 'extraCost', 'cal'] as const;
 function boqPack(item: object): string {
     const src = item as Record<string, unknown>; const o: Record<string, unknown> = {};
-    BOQ_KEYS.forEach((k) => { if (src[k] !== undefined && src[k] !== null && src[k] !== '') o[k] = src[k]; });
+    BOQ_KEYS.forEach((k) => { if (src[k] !== undefined && src[k] !== null) o[k] = src[k]; });
     o.manualSet = !!src.manualSet;
     return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
@@ -129,7 +129,7 @@ function boqUnpack(b64: string): Record<string, unknown> | undefined {
         if (!o || typeof o !== 'object') return undefined;
         const out: Record<string, unknown> = {};
         BOQ_KEYS.forEach((k) => { if (k in o) out[k] = (o as Record<string, unknown>)[k]; });
-        return typeof out.qty === 'number' && typeof out.unit === 'string' ? out : undefined;
+        return Object.keys(out).length ? out : undefined;
     } catch (e) { void e; return undefined; }
 }
 function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
@@ -138,6 +138,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     const ids = new Map<string, string>();
     rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
     let restored = 0;
+    let boqBroken = 0;
     const items: Item[] = rows.map((row) => {
         const trade = guessTrade(row.name) || 'civil';
         const hasPreds = row.preds.some((p) => ids.has(p.key) && p.key !== row.key);
