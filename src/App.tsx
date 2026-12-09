@@ -3159,7 +3159,7 @@ export function App() {
                 </ul>
             </div>
             <p className="boq-ob-side-foot">14 يوم تجربة كاملة — بدون بطاقة</p>
-        </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
+                </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
             {stage === 'stalled' && <>
@@ -3438,6 +3438,7 @@ export function App() {
             </nav>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
+                    <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
         </aside>
         <main className="boq-main">
             {!isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">

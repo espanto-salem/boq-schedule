@@ -3634,3 +3634,6 @@ html[data-boq-theme="dark"] .gm-more, html[data-boq-theme="onyx"] .gm-more { col
 .boq-pdbsec { flex: 0 0 104px; font-size: 11px; padding-inline: 4px; }
 .boq-pdbref { flex: 1 1 140px; min-width: 120px; font-size: 11px; }
 .boq-pdbrow .boq-lpdel { flex: 0 0 24px; }
+
+/* رقم النسخة: سطر هادي في آخر القائمة الجانبية — عشان أي حد يفتح التطبيق يعرف هو على أي بناء */
+.boq-verline { margin-top: auto; padding: 8px 14px 10px; font-size: 11px; color: var(--ds-ink-3); opacity: 0.75; letter-spacing: 0.02em; direction: ltr; text-align: right; }
