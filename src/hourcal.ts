@@ -176,7 +176,11 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
             const cEndB = cT + DAY_MIN; // تاريخ القيد = آخر يوم شغل، فالحد الفاصل = اليوم اللي بعده
             if (ctypeE === 'CS_MFO' || (d > 0 ? ck.add(start, d) : start) > cEndB) start = d > 0 ? ck.sub(cEndB, d) : cT;
         }
-        start = ck.next(Math.max(0, start));
+        // المعلم (مدة صفر) بياخد لحظة نهاية سابقه زي ما هي: 16:00 تفضل 16:00،
+        // مش أول ساعة شغل في اليوم اللي بعده (بريمافيرا بتحفظ نفس اللحظة).
+        const snapped = ck.next(Math.max(0, start));
+        const hasPreds = (preds.get(id) || []).length > 0;
+        start = d === 0 && hasPreds ? (ck.prev(start + 1) === start ? start : snapped) : snapped;
         es.set(id, start);
         ef.set(id, d === 0 ? start : ck.add(start, d));
     });

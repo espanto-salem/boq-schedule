@@ -391,10 +391,9 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         const lfDay = h.zero ? (lfShift < 0 ? lfShift : Math.max(0, lfShift)) : lastDay(ck.add(h.ls, h.durMin));
         const lfOff = lfDay + 1;
         let startISO = isoAt(base, eOff), endISO = isoAt(base, Math.max(eOff, fOff - 1));
-        if (h.zero) {
-            const prevDay = Math.max(0, lastDay(ck.prev(h.es)));
-            if (item.msKind === 'F') { startISO = isoAt(base, prevDay); endISO = isoAt(base, prevDay); } else if (item.msKind === 'S') { endISO = startISO; } else { endISO = isoAt(base, Math.max(0, eOff - 1)); }
-        }
+        // البند صفري المدة بيبدأ وينتهي في نفس اللحظة، فالنهاية تتعرض على نفس يوم البداية —
+        // مش اليوم اللي قبله (كان بيطلع نهاية قبل البداية في 41 بند في Project_Schedule).
+        if (h.zero) { endISO = startISO; }
         const tfRaw = h.tfMin / 60 / hpd;
         return {
             ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),

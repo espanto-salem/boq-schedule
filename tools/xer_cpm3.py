@@ -222,7 +222,9 @@ def main():
             elif ty == 'SS': cands.append(shift(pc, es[a], lag))
             elif ty == 'FF': cands.append(sub_work(cal, *shift(pc, ef[a], lag), dur[tid]))
             else: cands.append(sub_work(cal, *shift(pc, es[a], lag), dur[tid]))
-        s = start_of_work(cal, *(max(cands) if cands else base))
+        # المعلم (مدة صفر) بياخد لحظة سابقه زي ما هي — بريمافيرا ما بتقدّمها لأول ساعة شغل في اليوم اللي بعده
+        s0 = max(cands) if cands else base
+        s = s0 if (dur[tid] <= 0 and cands) else start_of_work(cal, *s0)
         # قيود بريمافيرا: بداية/نهاية إجبارية أو «مش قبل» — من غيرها التواريخ تطلع بدري
         ct = (byid[tid].get('cstr_type') or '').strip()
         cd = parse_dt(byid[tid].get('cstr_date'))
@@ -337,7 +339,8 @@ def main():
                 try:
                     hr = lambda i: (float(p[i]) if len(p) > i and p[i] not in ('', '-') else None)
                     app[p[0]] = {'dur': float(p[2]), 'tf': float(p[7]), 'crit': p[8] == 'C', 'startISO': p[10], 'endISO': p[11],
-                                 'durH': hr(12), 'tfH': hr(13), 'tfNetH': hr(14)}
+                                 'durH': hr(12), 'tfH': hr(13), 'tfNetH': hr(14),
+                                 'esISO': (p[20] if len(p) > 20 and p[20] else None), 'efISO': (p[21] if len(p) > 21 and p[21] else None)}
                 except (ValueError, IndexError):
                     pass
         bycode = {code[x]: x for x in dur}
@@ -383,6 +386,16 @@ def main():
         sms = sum(1 for c, a in app.items() if bycode.get(c) and ms(bycode[c]) and a['startISO'] and a['startISO'] != start_day(bycode[c]))
         ems = sum(1 for c, a in app.items() if bycode.get(c) and ms(bycode[c]) and a['endISO'] and a['endISO'] != end_day(bycode[c]))
         print('  فروق بداية مبكرة %d · فروق نهاية مبكرة %d (تاريخ العرض)' % (sds, eds))
+        # اللحظة اللي المحرك ماسكها بالدقيقة مقابل لحظة المرجع — مش التاريخ المعروض
+        ins = 0; iex = []
+        for c, a in app.items():
+            tid = bycode.get(c)
+            if not tid or not a.get('esISO'): continue
+            if a['esISO'] != iso(es[tid]):
+                ins += 1
+                if len(iex) < 3: iex.append((c, a['esISO'], iso(es[tid])))
+        print('  فروق لحظة البداية %d (بالدقيقة)' % ins)
+        for e in iex: print('   INST %s التطبيق %s / المرجع %s' % e)
         print('  معالم: فروق بداية %d · فروق نهاية %d (تمثيل لحظة المعلم عند حد اليوم)' % (sms, ems))
         for c, a in app.items():
             tid = bycode.get(c)
