@@ -995,14 +995,17 @@ export function App() {
                 const have = new Set(fromLib.list.map((entry) => entry.id));
                 const orphans = orphanVersionIds(Array.from(have));
                 const rows: LibEntry[] = [];
+                const demoItems = JSON.stringify((SAMPLE.items || []).map((i) => i.name));
                 orphans.forEach((id) => {
                     const snaps = loadVersions(id);
                     const snap = snaps.length ? snaps[snaps.length - 1] : null;
-                    const proj = snap ? normalize(snap.project, markClamped) : null;
+                    if (!snap || snap.project == null) return; // مفيش لقطة نسترجعها — بنسيب السجل زي ما هو
+                    const proj = normalize(snap.project, markClamped);
                     if (!proj) return;
-                    const nm = ((proj as { name?: string }).name || '').trim();
-                    // لقطة من غير اسم = نسخة المشروع التجريبي أو بقايا، مش مشروع المستخدم
-                    if (!nm || nm === 'مشروع تجريبي') return;
+                    const items = proj.items || [];
+                    // قشرة المشروع التجريبي بس هي اللي بتتخطى — أي محتوى حقيقي بيترجع، ولو من غير اسم
+                    if (!items.length || JSON.stringify(items.map((i) => i.name)) === demoItems) return;
+                    const nm = ((proj as { name?: string }).name || '').trim() || `مشروع مستعاد من سجل النسخ (${items.length} بند)`;
                     rows.push({ id, name: nm, project: proj });
                 });
                 if (rows.length) {
@@ -1500,7 +1503,20 @@ export function App() {
     useEffect(() => {
         // M-1: الكنس ده مش مستعجل — بنأجّله لبعد أول رسم عشان الفتح ما يتعلّقش
         // ممنوع الكنس قبل ما المكتبة الحقيقية تتحمّل: الكنس بمكتبة فيها صف واحد بس بيمسح سجلات نسخ كل المشاريع التانية
-        const run = () => { if (!loadedRef.current) return; try { sweepVersions(libRef.current.list.map((x) => x.id)); } catch (e) { void e; } };
+        const run = () => {
+            if (!loadedRef.current) return;
+            try {
+                const ids = libRef.current.list.map((x) => x.id);
+                // سجل نسخ فيه محتوى حقيقي ممنوع يكون مرشح للكنس، حتى لو صفّه مش في المكتبة
+                const keepContent = orphanVersionIds(ids).filter((id) => {
+                    const snaps = loadVersions(id);
+                    const last = snaps.length ? snaps[snaps.length - 1] : null;
+                    const proj = last ? (last.project as { items?: unknown[] } | null) : null;
+                    return !!(proj && Array.isArray(proj.items) && proj.items.length > 0);
+                });
+                sweepVersions(ids.concat(keepContent));
+            } catch (e) { void e; }
+        };
         const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
         const t = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 2500 }) : window.setTimeout(run, 800);
         return () => { window.clearTimeout(t as number); };
