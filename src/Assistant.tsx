@@ -12,7 +12,7 @@ export { AI_TAB_LABEL } from './labels';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
-export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready';
+export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready' | 'film';
 export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
@@ -23,7 +23,7 @@ function PriceLine({ compact }: { compact?: boolean }) {
         <b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م) · {TRIAL_TXT}
     </p>;
 }
-const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»' };
+const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»', film: '«الفيلم»' };
 
 /** أزرار ثابتة تحت أي نتيجة من «سلاحك السري»: «تمام» يخفي النتيجة، «انسخ» ينسخها، «طلّعها في تقرير» يصدّرها PDF مستقل */
 function ResultActions({ text, pdfTitle, project, filename, onDismiss }: { text: string; pdfTitle: string; project: string; filename: string; onDismiss: () => void }) {
@@ -55,6 +55,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
             <li>عدّل الجدول بأمر نصي في أي وقت</li>
             <li>رادار المخاطر المصري قبل كل تعديل كبير</li>
             <li>تقرير الاستشاري الأسبوعي بضغطة</li>
+            <li>الفيلم المتحرك — مشروعك بيتبني على الشاشة، جاهز يتبعت للعميل</li>
         </ul>
         <PriceLine />
         <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">اشترك على واتساب</a>
@@ -828,6 +829,8 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${arBand(schedule.items.length)}، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
+    // الفيلم: محاولة واحدة مجانية لكل حساب — بعد ما يشغّله مرة، الكارت بيفضل مفتوح في نفس الزيارة وبعدها بوابة البريميوم
+    const [filmTried, setFilmTried] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
     const consume = onConsume;
     const locked = (feature: AiFeature) => !premium && ((usage && usage[feature]) || 0) >= AI_FREE_LIMIT;
@@ -904,11 +907,11 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
-        <div className="boq-toolcard">
+        {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">الفيلم</h2>
             <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه ٣ لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
-            <Film project={project} schedule={schedule} name={name} />
-        </div>
+            <Film project={project} schedule={schedule} name={name} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
+        </div>}
         <ReadyPanel project={project} schedule={schedule} an={an} name={name} onApply={onApply} locked={locked('ready')} onConsume={() => consume('ready')} />
         <CmdEditor project={project} onApply={onApply} name={name} locked={locked('cmd')} onConsume={() => consume('cmd')} />
         <RiskRadar project={project} schedule={schedule} an={an} name={name} locked={locked('radar')} onConsume={() => consume('radar')} />

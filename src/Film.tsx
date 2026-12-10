@@ -1,27 +1,64 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Project, Schedule } from './boq';
-import { filmPlan, momentAt } from './filmdata';
+import { activeAr, filmPlan, itemsAr, momentAt, remainingAr } from './filmdata';
 
-// ألوان من لغة التطبيق نفسها (كروت فاتحة، تركواز، برتقالي للتنبيه)
-const C = {
-    bg: '#f7f4ec', card: '#ffffff', ink: '#1f2a2e', muted: '#6b7c7a', line: '#e6e0d3',
-    teal: '#175e57', tealSoft: '#8fc0b6', accent: '#e8873a', danger: '#c0392b', ok: '#2f8f7b',
-};
 const W = 1280;
 const H = 720;
+const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", sans-serif';
 
-const arNum = (n: number) => n.toLocaleString('ar-EG');
+/** ألوان الفيلم من ثيم التطبيق نفسه (نفس متغيرات CSS) — الكانفس بيتقلب غامق/فاتح مع التطبيق */
+interface Palette { bg: string; card: string; ink: string; muted: string; line: string; bar: string; accent: string; dark: boolean }
+const lum = (hex: string) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+    if (!m) return 1;
+    const n = parseInt(m[1], 16);
+    return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+};
+function readPalette(): Palette {
+    if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
+        return { bg: '#e9f4ee', card: '#ffffff', ink: '#1c232d', muted: '#485668', line: '#dfe9e2', bar: '#10437A', accent: '#F48E34', dark: false };
+    }
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name: string, fallback: string) => (cs.getPropertyValue(name) || '').trim() || fallback;
+    const bg = v('--ds-page', '#f7f4ec');
+    const dark = lum(bg) < 0.45;
+    return {
+        bg,
+        card: v('--ds-bg1', dark ? '#062B58' : '#ffffff'),
+        ink: v('--ds-ink', dark ? '#F2F6FB' : '#1c232d'),
+        muted: v('--ds-ink-3', dark ? '#8EA5BF' : '#485668'),
+        line: v('--ds-hairline', dark ? '#10437A' : '#dfe9e2'),
+        bar: v('--ds-blue', dark ? '#A8BCD4' : '#10437A'),
+        // برتقالي التطبيق: ٥٠٠ في الفاتح، وبرتقالي الوضع الغامق في الغامق (نفس تدرّج زر CTA)
+        accent: dark ? v('--gdw-orange-dark-500', '#FFA53C') : v('--gdw-orange-500', '#F48E34'),
+        dark,
+    };
+}
 
-export function Film({ project, schedule, name }: { project: Project; schedule: Schedule; name: string }) {
+export function Film({ project, schedule, name, onStart }: { project: Project; schedule: Schedule; name: string; onStart?: () => void }) {
     const plan = useMemo(() => filmPlan(schedule, project), [schedule, project]);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const [day, setDay] = useState(0);
     const [playing, setPlaying] = useState(false);
     const [recording, setRecording] = useState(false);
     const [note, setNote] = useState('');
+    const [themeTag, setThemeTag] = useState('');
     const rafRef = useRef(0);
+    const startedRef = useRef(false);
     const recRef = useRef<MediaRecorder | null>(null);
     const canRecord = typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
+    const palette = useMemo(() => readPalette(), [themeTag]);
+    const C = palette;
+
+    // الفيلم بيتبع ثيم التطبيق لحظة بلحظة (غامق/فاتح) — نفس اللي المستخدم شايفه حواليه
+    useEffect(() => {
+        const read = () => setThemeTag(document.documentElement.getAttribute('data-boq-theme') || '');
+        read();
+        if (typeof MutationObserver === 'undefined') return;
+        const mo = new MutationObserver(read);
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-boq-theme'] });
+        return () => mo.disconnect();
+    }, []);
 
     const draw = (d: number) => {
         const canvas = canvasRef.current;
@@ -37,10 +74,10 @@ export function Film({ project, schedule, name }: { project: Project; schedule: 
 
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
         // رأس
-        ctx.fillStyle = C.ink; ctx.font = '700 34px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+        ctx.fillStyle = C.ink; ctx.font = `700 34px ${FONT}`; ctx.textAlign = 'right';
         ctx.fillText(name || 'المشروع', W - padX, 62);
-        ctx.fillStyle = C.muted; ctx.font = '500 20px system-ui, "Segoe UI", sans-serif';
-        ctx.fillText(`${arNum(plan.bars.length)} بند · ${arNum(total)} يوم عمل · بينتهي ${plan.finishLabel}`, W - padX, 94);
+        ctx.fillStyle = C.muted; ctx.font = `500 20px ${FONT}`;
+        ctx.fillText(`${itemsAr(plan.bars.length)} · ${total.toLocaleString('ar-EG')} يوم عمل · بينتهي ${plan.finishLabel}`, W - padX, 94);
 
         // أعمدة الشهور: المشروع بيتبني شهر ورا شهر — الطول بعدد البنود الشغالة في الشهر
         const colW = (W - padX * 2) / Math.max(1, plan.months.length);
@@ -51,19 +88,37 @@ export function Film({ project, schedule, name }: { project: Project; schedule: 
             const x = padX + i * colW;
             const fullH = (m.active / maxActive) * rowsH;
             const monthMid = (m.startDay + m.endDay) / 2;
-            // الهيكل الكامل باهت، والجزء اللي اتبني لحد اليوم الحالي بلونه
-            ctx.fillStyle = '#eee7d8';
+            // الهيكل الكامل باهت (نفس لون العمود بشفافية)، والجزء اللي اتبني لحد اليوم الحالي بلونه
+            ctx.save();
+            ctx.globalAlpha = 0.22;
+            ctx.fillStyle = C.bar;
             ctx.fillRect(x + colW * 0.12, baseY - fullH, colW * 0.76, fullH);
+            ctx.restore();
             if (monthMid > d) return;
             const isRisk = riskDays.some((rd) => rd >= m.startDay && rd <= m.endDay);
-            ctx.fillStyle = isRisk ? C.accent : C.teal;
+            ctx.fillStyle = isRisk ? C.accent : C.bar;
             ctx.fillRect(x + colW * 0.12, baseY - fullH, colW * 0.76, fullH);
-            if (colW > 40) { ctx.fillStyle = C.muted; ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(m.active), x + colW / 2, baseY - fullH - 8); }
+            if (colW > 40) { ctx.fillStyle = C.muted; ctx.font = `600 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(m.active.toLocaleString('ar-EG'), x + colW / 2, baseY - fullH - 8); }
         });
-        // خط الأساس + أسماء الشهور
+        // خط الأساس + أسماء الشهور: «ديسمبر 2026» لو المسافة تسمح، واسم الشهر لوحده لو ضيقة (والسنة تحت أول شهر في كل سنة)
         ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padX, baseY + 0.5); ctx.lineTo(W - padX, baseY + 0.5); ctx.stroke();
-        ctx.fillStyle = C.muted; ctx.font = '600 14px system-ui, sans-serif'; ctx.textAlign = 'center';
-        plan.months.forEach((m, i) => { if (colW > 54 || i % 2 === 0) ctx.fillText(m.label, padX + i * colW + colW / 2, baseY + 24); });
+        ctx.textAlign = 'center';
+        let lastShownYear = '';
+        plan.months.forEach((m, i) => {
+            const cx = padX + i * colW + colW / 2;
+            // مسافة واسعة: «ديسمبر 2026» كاملة. مسافة ضيقة: اسم الشهر لوحده بالتناوب، والسنة مرة واحدة تحت أول شهر في كل سنة
+            if (colW >= 104) {
+                ctx.fillStyle = C.muted; ctx.font = `600 14px ${FONT}`;
+                ctx.fillText(`${m.label} ${m.year}`, cx, baseY + 24);
+                lastShownYear = m.year;
+                return;
+            }
+            if (colW >= 56 || i % 2 === 0) {
+                ctx.fillStyle = C.muted; ctx.font = `600 13px ${FONT}`;
+                ctx.fillText(m.label, cx, baseY + 22);
+                if (m.year !== lastShownYear) { ctx.font = `500 11px ${FONT}`; ctx.fillText(m.year, cx, baseY + 38); lastShownYear = m.year; }
+            }
+        });
 
         // خط اليوم الحالي
         const px = xOf(d);
@@ -80,22 +135,22 @@ export function Film({ project, schedule, name }: { project: Project; schedule: 
         ctx.beginPath(); ctx.moveTo(padX + rr, boxY); ctx.arcTo(W - padX, boxY, W - padX, boxY + 104, rr); ctx.arcTo(W - padX, boxY + 104, padX, boxY + 104, rr); ctx.arcTo(padX, boxY + 104, padX, boxY, rr); ctx.arcTo(padX, boxY, W - padX, boxY, rr); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.textAlign = 'right';
         if (moment) {
-            ctx.fillStyle = moment.tone === 'warn' ? C.accent : C.teal; ctx.font = '700 24px system-ui, sans-serif';
+            ctx.fillStyle = moment.tone === 'warn' ? C.accent : C.bar; ctx.font = `700 24px ${FONT}`;
             ctx.fillText(moment.title, W - padX - 24, boxY + 42);
-            ctx.fillStyle = C.ink; ctx.font = '500 20px system-ui, sans-serif';
+            ctx.fillStyle = C.ink; ctx.font = `500 20px ${FONT}`;
             ctx.fillText(moment.line, W - padX - 24, boxY + 78);
         } else {
-            ctx.fillStyle = C.muted; ctx.font = '600 22px system-ui, sans-serif';
-            ctx.fillText(monthNow ? `بنبني: ${monthNow.label}` : 'بنبني المشروع', W - padX - 24, boxY + 44);
-            ctx.fillStyle = C.ink; ctx.font = '500 20px system-ui, sans-serif';
-            ctx.fillText(`${arNum(active)} بند شغالين في نفس الوقت · فاضل ${arNum(Math.round(Math.max(0, total - d)))} يوم عمل`, W - padX - 24, boxY + 80);
+            ctx.fillStyle = C.muted; ctx.font = `600 22px ${FONT}`;
+            ctx.fillText(monthNow ? `بنبني: ${monthNow.label} ${monthNow.year}` : 'بنبني المشروع', W - padX - 24, boxY + 44);
+            ctx.fillStyle = C.ink; ctx.font = `500 20px ${FONT}`;
+            ctx.fillText(`${activeAr(active)} في نفس الوقت · ${remainingAr(Math.max(0, total - d))}`, W - padX - 24, boxY + 80);
         }
         // شريط التقدم
         ctx.fillStyle = C.line; ctx.fillRect(padX, H - 44, W - padX * 2, 6);
-        ctx.fillStyle = C.teal; ctx.fillRect(padX, H - 44, ((W - padX * 2) * d) / total, 6);
+        ctx.fillStyle = C.bar; ctx.fillRect(padX, H - 44, ((W - padX * 2) * d) / total, 6);
     };
 
-    useEffect(() => { draw(day); }, [day, plan]);
+    useEffect(() => { draw(day); }, [day, plan, palette]);
 
     useEffect(() => {
         if (!playing) return;
@@ -113,12 +168,19 @@ export function Film({ project, schedule, name }: { project: Project; schedule: 
         return () => cancelAnimationFrame(rafRef.current);
     }, [playing, plan.total]);
 
-    const play = () => { if (day >= plan.total - 1) setDay(0); setPlaying(true); };
+    // أول استخدام = المحاولة الوحيدة المجانية للحساب (البوابة في صفحة «سلاحك السري»)
+    const firstUse = () => {
+        if (startedRef.current) return;
+        startedRef.current = true;
+        if (onStart) onStart();
+    };
+    const play = () => { firstUse(); if (day >= plan.total - 1) setDay(0); setPlaying(true); };
     const stop = () => setPlaying(false);
 
     const send = async () => {
         const canvas = canvasRef.current;
         if (!canvas || !canRecord) return;
+        firstUse();
         setNote('');
         setRecording(true); setDay(0); setPlaying(true);
         const stream = canvas.captureStream(30);
@@ -142,15 +204,14 @@ export function Film({ project, schedule, name }: { project: Project; schedule: 
         window.setTimeout(() => { try { rec.stop(); } catch (e) { void e; setRecording(false); } }, 12500);
     };
 
-    const active = plan.bars.filter((b) => b.es <= day && b.ef >= day).length;
     return <div className="boq-film">
         <div className="boq-tools">
             <button type="button" className="boq-btn is-primary" onClick={() => (playing ? stop() : play())} disabled={recording}>{playing ? 'وقف' : 'شغّل الفيلم'}</button>
             <button type="button" className="boq-btn" onClick={() => void send()} disabled={!canRecord || recording}>{recording ? 'بيسجّل…' : 'ابعته للعميل'}</button>
-            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
+            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
         </div>
         <canvas ref={canvasRef} width={W} height={H} className="boq-film-canvas" />
-        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {arNum(plan.bars.length)} بند، {arNum(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {arNum(plan.maxConcurrent)} بند. فيه {arNum(plan.moments.length)} لحظة خطر بتظهر في التعليق. الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
+        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {plan.criticalCount.toLocaleString('ar-EG')} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق. الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
         {!canRecord ? <p className="boq-note is-warn">متصفحك مش بيدعم التسجيل — تقدر تشغّل الفيلم وتصوّر الشاشة.</p> : null}
         {note ? <p className="boq-note is-ok" role="status">{note}</p> : null}
     </div>;

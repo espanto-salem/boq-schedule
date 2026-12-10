@@ -1670,7 +1670,7 @@ export function App() {
         return () => { on = false; };
     }, [cm, cUser, aiUsageTick]);
     const consumeAi = (feature: AiFeature) => {
-        setAiUsage((prev) => ({ ...(prev || { ask: 0, cmd: 0, radar: 0, report: 0, ready: 0 }), [feature]: ((prev && prev[feature]) || 0) + 1 }));
+        setAiUsage((prev) => ({ ...(prev || { ask: 0, cmd: 0, radar: 0, report: 0, ready: 0, film: 0 }), [feature]: ((prev && prev[feature]) || 0) + 1 }));
         if (cm && cUser) cm.bumpAiUsage(cUser, feature).then((n) => setAiUsage((prev) => (prev ? { ...prev, [feature]: n } : prev))).catch(() => undefined);
     };
     const cloudIds = lib.list.filter((e) => e.cloudId).map((e) => `${e.id}:${e.cloudId}`).join(',');
