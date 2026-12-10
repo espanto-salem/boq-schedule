@@ -99,8 +99,11 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const hasPrices = project.items.some((item) => (item.rate || 0) > 0 || (item.extraCost || 0) > 0);
     const cyc = schedule.cycle;
     // F09: الإنجاز المخطط دالة في الجدول وتاريخ المتابعة — مايستناش تقدم مسجل عشان يتحسب
-    const plannedNow = cyc || schedule.items.length === 0 ? null : Math.round(an.plannedNow);
-    const actualNow = hasProgress && !cyc ? Math.round(an.actualNow) : null;
+    // F09: الرقم بعُشر واحد زي تاب المتابعة بالظبط — التقريب لعدد صحيح كان بيخلي 1.3% يبان 1% هنا و1.3% هناك
+    const plannedNow = cyc || schedule.items.length === 0 ? null : an.plannedNow;
+    const actualNow = hasProgress && !cyc ? an.actualNow : null;
+    // الوزن بالتكلفة جزئي لما فيه بنود من غير سعر — لازم يتقال جنب الرقم مش في تاب تاني
+    const costPartial = an.byCost && an.costCoverage.priced < an.costCoverage.total;
     const lateDays = hasProgress && !cyc && an.late > 0 ? Math.round(an.late) : hasProgress && !cyc ? 0 : null;
     // W-3: مشروع من غير بنود مالوش تاريخ نهاية ولا جودة ولا منحنى — ما نعرضش أرقام كأنها حقيقية
     const noItems = schedule.items.length === 0;
@@ -205,7 +208,10 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         }));
     }, [costBySection, totalCost, critBySection]);
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
-    const critCost = useMemo(() => critItems.reduce((sum, item) => sum + costOf(item), 0), [critItems]);
+    // الرقم بيغطي كل البنود الحرجة (مش أطول مسار بس) — عشان العدد والرقم يتكلموا عن نفس المجموعة
+    const critAll = useMemo(() => filtered.filter((item) => item.critical), [filtered]);
+    const critUnpriced = useMemo(() => critAll.filter((item) => !((item.rate || 0) > 0 || (item.extraCost || 0) > 0)), [critAll]);
+    const critCost = useMemo(() => critAll.reduce((sum, item) => sum + costOf(item), 0), [critAll]);
     const critShown = useCount(hasPrices ? critCost : 0);
     const legendRows = useMemo(() => {
         const head = costBySection.slice(0, 3).map(([name, cost], i) => ({
@@ -302,7 +308,7 @@ body { margin: 0; padding: 0; }
             {noItems ? 'مفيش بنود لسه — ابدأ من تاب البنود عشان الأرقام تتحسب.' : <>
                 <span>{schedule.cycle ? 'الجدول فيه حلقة دائرية محتاجة فك' : `${schedule.total} يوم عمل`}</span>
                 <span>بينتهي {end ? fmtDate(end) : '—'}</span>
-                <span>الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : <bdi dir="ltr">{`${plannedNow}%`}</bdi>}</span>
+                <span>الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : <><bdi dir="ltr">{`${plannedNow.toFixed(1)}%`}</bdi>{costPartial ? ` (موزون بالتكلفة — جزئي: ${an.costCoverage.priced} من ${an.costCoverage.total} بند مسعّر)` : ''}</>}</span>
                 <span>{lateDays == null ? 'التأخير غير متاح' : lateDays > 0 ? `متأخر ${lateDays} يوم عن الخطة` : 'مطابق للخطة'}</span>
             </>}
         </p>
@@ -373,10 +379,11 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-dark">
                 <span className="boq-vz-dbadge">جدول</span>
-                {hasPrices ? <span className="boq-vz-dlabel">تكلفة البنود على المسار الحرج</span> : null}
-                <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critItems.length} بند`}</b>
+                {hasPrices ? <span className="boq-vz-dlabel">تكلفة البنود الحرجة{critUnpriced.length ? ' (جزئي)' : ''}</span> : null}
+                <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critAll.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
-                <p className="boq-vz-dnote">{critItems.length} بند على أطول مسار حرج</p>
+                <p className="boq-vz-dnote">{critAll.length} بند حرج{critUnpriced.length ? ` · ${critUnpriced.length} من غير سعر (مش داخل الرقم)` : ' · كلهم مسعّرين'}</p>
+                <p className="boq-vz-dnote">منهم {critItems.length} على أطول مسار حرج</p>
                 {(() => { const zero = schedule.items.filter((it) => it.critical).length; const extra = zero - critItems.length; return extra > 0 ? <p className="boq-vz-dnote">وفيه {extra} حرجة على مسارات موازية</p> : null; })()}
                 <div className="boq-vz-dbtns">
                     {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
@@ -444,7 +451,7 @@ body { margin: 0; padding: 0; }
                     {actualNow != null && an.statusIdx >= 0 ? <g>
                         <line x1={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y1="10" x2={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y2="128" className="boq-dash-statusline" />
                         <circle cx={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} cy={128 - (actualNow / 100) * 112} r="4.5" className="boq-dash-actualdot" />
-                        <text x={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y={128 - (actualNow / 100) * 112 - 8} className="boq-dash-dotlabel" textAnchor="middle">{actualNow}%</text>
+                        <text x={34 + (an.statusIdx / Math.max(1, schedule.total)) * 278} y={128 - (actualNow / 100) * 112 - 8} className="boq-dash-dotlabel" textAnchor="middle">{actualNow.toFixed(1)}%</text>
                     </g> : null}
                 </svg>
                 <div className="boq-dash-legend">

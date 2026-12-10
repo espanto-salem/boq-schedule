@@ -749,6 +749,8 @@ export function App() {
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
+    // تأكيد مسح مشروع من المكتبة: ديالوج جوه الصفحة (window.confirm بيتم قبوله أو قفله لوحده في متصفحات كتير)
+    const [delProj, setDelProj] = useState<{ id: string; name: string; versions: number; cloud: boolean; last: boolean } | null>(null);
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
     // فشل جلب مشروع سحابي من صف المكتبة — كان بيفضل ساكت والزر يرجع لحاله
     const [cRowErr, setCRowErr] = useState<string>('');
@@ -1537,6 +1539,39 @@ export function App() {
             setCSideMsg({ tone: 'ok', text: `«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.` });
         } catch (e) { const raw = String((e as Error).message || e); const t = raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
     };
+    const askDeleteEntry = (id: string) => {
+        const entry = libRef.current.list.find((x) => x.id === id);
+        if (!entry) return;
+        setDelProj({ id, name: entry.name || 'مشروع بدون اسم', versions: loadVersions(id).length, cloud: !!(entry.cloudId && entry.role === 'owner' && cUser), last: libRef.current.list.length <= 1 });
+    };
+    const confirmDeleteEntry = () => {
+        const ask = delProj;
+        if (!ask) return;
+        const entry = libRef.current.list.find((x) => x.id === ask.id);
+        setDelProj(null);
+        if (!entry) return;
+        const snap = JSON.parse(JSON.stringify(entry)) as LibEntry;
+        if (ask.cloud) { snap.cloudId = undefined; snap.role = undefined; }
+        const snaps = loadVersions(ask.id);
+        const wasLast = libRef.current.list.length <= 1;
+        deleteEntry(ask.id);
+        setToast(wasLast ? `اتفضّى «${ask.name}» — كان المشروع الوحيد، فالمكتبة سايباله مكان مشروع فاضي.${ask.cloud ? ' والنسخة السحابية اتمسحت.' : ''}` : `اتمسح «${ask.name}».${ask.cloud ? ' والنسخة السحابية اتمسحت معاه — «تراجع» هيرجّعه على الجهاز بس.' : ''}`);
+        setUndo(() => () => {
+            const cur = libRef.current;
+            if (cur.list.some((x) => x.id === snap.id)) {
+                if (wasLast) {
+                    commit({ current: snap.id, list: cur.list.map((x) => (x.id === snap.id ? snap : x)) }, false, { allowShrink: false });
+                    try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
+                    setToast(`رجّعنا محتوى «${ask.name}»${snaps.length ? ` ومعاه ${snaps.length === 1 ? 'نسخة واحدة' : `${arBand(snaps.length)} نسخة`} محفوظة` : ''}.`);
+                    return;
+                }
+                setToast('المشروع موجود في المكتبة خلاص.'); return;
+            }
+            commit({ current: snap.id, list: cur.list.concat([snap]) }, false, { allowShrink: false });
+            try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
+            setToast(`رجّعنا «${ask.name}»${snaps.length ? ` ومعاه ${snaps.length === 1 ? 'نسخة واحدة' : `${arBand(snaps.length)} نسخة`} محفوظة` : ''}.`);
+        });
+    };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
         const entry = latest.list.find((x) => x.id === id);
@@ -1576,7 +1611,12 @@ export function App() {
                     const proj = last ? (last.project as { items?: unknown[] } | null) : null;
                     return !!(proj && Array.isArray(proj.items) && proj.items.length > 0);
                 });
-                sweepVersions(ids.concat(keepContent));
+                // ممنوع يمسح سجل نسخة مشروع فاضي من غير ما يقول: ده فقد بيانات مالوش رجعة
+                const droppedIds = orphanVersionIds(ids).filter((id) => !keepContent.includes(id));
+                const removed = sweepVersions(ids.concat(keepContent));
+                if (removed > 0) {
+                    setToast(`اتشال سجل نسخ ${arBand(removed)} مشروع لأنه كان لقطة فاضية من غير بنود (${droppedIds.slice(0, 3).join('، ')}${droppedIds.length > 3 ? '…' : ''}) — الرجوع ليه مش ممكن بعد كده. نزّل نسخة احتياطية لو محتاجهم.`);
+                }
             } catch (e) { void e; }
         };
         const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
@@ -3309,6 +3349,18 @@ export function App() {
                 </div>
             </div>
         </div>, document.body) : null;
+    const deleteAskDialog = delProj ? createPortal(<div className="boq-modal-back" onClick={() => setDelProj(null)}>
+            <div className="boq-modal" role="dialog" aria-label="تأكيد مسح مشروع" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>مسح مشروع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDelProj(null)}>×</button></div>
+                <p className="boq-p">هتمسح «{delProj.name}»{delProj.cloud ? ' من جهازك ومن حسابك في السحابة' : ' من جهازك'}.</p>
+                <p className="boq-note">{delProj.last ? 'ده المشروع الوحيد في المكتبة: المسح بيفضّي محتواه ويسيب مكانه مشروع فاضي. ' : ''}{delProj.versions ? `فيه ${delProj.versions === 1 ? 'نسخة واحدة' : `${arBand(delProj.versions)} نسخة`} محفوظة في سجله — هتتشال معاه.` : 'مفيش نسخ محفوظة في سجله.'}</p>
+                <p className="boq-note">بعد المسح بيظهر «تراجع» في الشريط السفلي عشرين ثانية، وبيرجّع المشروع{delProj.versions ? ' ونسخه' : ''}.</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-danger" onClick={confirmDeleteEntry}>أيوه، امسح «{delProj.name}»</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setDelProj(null)}>إلغاء</button>
+                </div>
+            </div>
+        </div>, document.body) : null;
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); setForceAuth(true); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
@@ -3518,7 +3570,7 @@ export function App() {
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
                                         {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
-                                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => askDeleteEntry(entry.id)}>مسح</button>
                                     </div>
                                 </div>)}
                             </div>
@@ -3807,6 +3859,7 @@ export function App() {
         </div>, document.body)}
 
         {cloudDeleteDialog}
+        {deleteAskDialog}
 
         {schedule.cycle && (() => {
             const loop = findCyclePath(project.items, schedule.cycleIds);
@@ -4748,7 +4801,7 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(entry.id)}>نسخة في حسابي</button>
                         {!entry.cloudId && cUser && !cBlocked ? <><button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void enableCloudFor(entry.id)}>{cSavingId === entry.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button>{cSavingId === entry.id && cSaveNote ? <span className="boq-muted" role="status">{cSaveNote}</span> : null}</> : null}
-                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm(`مسح مشروع «${entry.name || 'مشروع بدون اسم'}»${entry.cloudId && entry.role === 'owner' ? ' من جهازك ومن السحابة' : ' من جهازك'}؟ مفيش تراجع.`)) deleteEntry(entry.id); }}>مسح</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => askDeleteEntry(entry.id)}>مسح</button>
                     </div>
                 </div>)}
             </div>
