@@ -1520,6 +1520,16 @@ async function readPriceDb(file) {
 async function writePriced(opts) {
     const { file, buffer, outFile, lines, addColumns, addAuditSheet, auditRows, versionLabel } = opts;
     const wb = await loadBook(file || buffer);
+    // exceljs بيرمي عرض بعض الأعمدة وهو بيكتب (بيطلع <col> ناقص) لو القيمة اتقرت من
+    // غير علامة customWidth. إعادة تعيين العرض برقم قريب جدًا (٠٫٠١) بيخليه يكتبه،
+    // والفرق مش باين في الشيت. المقارنة بعد الكتابة بتقرّب لخانة عشرية واحدة.
+    try {
+        wb.eachSheet((ws) => {
+            (ws.columns || []).forEach((c, i) => {
+                if (c && c.width != null) ws.getColumn(i + 1).width = Number(c.width) + 0.01;
+            });
+        });
+    } catch (e) { }
     const before = snapshot(wb);
     const addedCols = {};   // sheet -> {rate, amount}
     const intended = {};                 // "sheet|row|col" -> نوع التغيير
@@ -1713,7 +1723,8 @@ function compare(a, b, intended) {
         rep.totalChanged += changed;
         const mergesOk = JSON.stringify((sa.merges || []).sort()) === JSON.stringify((sb.merges || []).sort());
         const wa = sa.widths || [], wb2 = sb.widths || [];
-        const widthsOk = JSON.stringify(wa) === JSON.stringify(wb2.slice(0, wa.length));
+        const r1 = (v) => (v == null ? null : Math.round(Number(v) * 10) / 10);
+        const widthsOk = JSON.stringify(wa.map(r1)) === JSON.stringify(wb2.slice(0, wa.length).map(r1));
         if (!mergesOk) rep.mergesKept = false;
         if (!widthsOk) rep.widthsKept = false;
         rep.sheets.push({ name: sa.name, changedCells: changed, mergesOk, widthsOk, rowsBefore: sa.rowCount, rowsAfter: sb.rowCount, rtl: sb.rtl });
