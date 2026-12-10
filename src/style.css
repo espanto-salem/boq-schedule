@@ -2737,8 +2737,7 @@ html body .boq-gantt .boq-ghead .boq-axiswrap > *:not(.boq-months):not(.boq-rule
   }
   html body .boq-gantt .boq-gbody > .boq-gtrack:not(.is-mile):not(.is-group) { max-height: 56px !important; }
 }
-/* شريط ملخص القسم الرمادي كان بيبان زي سكرول فاضي — بيتشال، وملخص القسم باين في صف المجموعة نفسه */
-html body .boq-gantt .boq-grollup { display: none !important; }
+/* شريط ملخص القسم: بار واحد متصل (اتصلح بعد ما كان مخفي/شرطة رفيعة) — القواعد النهائية تحت */
 
 /* الاسم ميقلش عن 95px مهما حصل — الأعمدة الثابتة هي اللي تتنازل */
 @media (min-width: 861px) { html body .boq-gantt .boq-glabel.is-item .boq-gname { min-width: 95px; } }
@@ -3638,3 +3637,22 @@ html[data-boq-theme="dark"] .gm-more, html[data-boq-theme="onyx"] .gm-more { col
 
 /* رقم النسخة: سطر هادي في آخر القائمة الجانبية — عشان أي حد يفتح التطبيق يعرف هو على أي بناء */
 .boq-verline { margin-top: auto; padding: 8px 14px 10px; font-size: 11px; color: var(--ds-ink-3); opacity: 0.75; letter-spacing: 0.02em; direction: ltr; text-align: right; }
+
+/* ---- شريط ملخص المجموعة: بار واحد متصل من أول بند لآخر بند، سميك وبأطراف مدورة ---- */
+html body .boq-gantt .boq-grollup {
+  display: block !important;
+  height: 10px !important;
+  min-width: 8px;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  border-radius: 3px !important;
+  background: var(--ds-ink-3) !important;
+  opacity: .8 !important;
+  clip-path: none !important;
+}
+html body .boq-gantt .boq-grollup::before,
+html body .boq-gantt .boq-grollup::after { display: none !important; }
+
+/* صف المجموعة بنفس إيقاع صفوف البنود: خلية الاسم والمسار بنفس الارتفاع، فمافيش فراغ تحت الاسم */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-group { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; align-self: stretch !important; }
+html body .boq-gantt .boq-gbody > .boq-gtrack.is-group { height: auto !important; min-height: calc(var(--boq-row) + 18px) !important; align-self: stretch !important; }
