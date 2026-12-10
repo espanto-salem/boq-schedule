@@ -1,0 +1,20 @@
+// فحص أنواع العلاقات في MSPDI مقابل جدول المواصفة نفسه — قراءة نص، مش استيراد بملفّينا
+import { exportMspdi } from '../src/interop';
+import { emptyProject } from '../src/boq';
+const SPEC = { FF: 0, FS: 1, SF: 2, SS: 3 };
+const mk = (id, name, preds = []) => ({ id, code: id, trade: 'civil', name, unit: 'مهمة', sec: 'قسم', qty: 1, rate: 0, crew: 1, prod: 1, manual: 5, manualSet: true, pin: 0, preds });
+const items = [mk('a', 'أعمال الحفر'), mk('b', 'أعمال الخرسانة'), mk('c', 'أعمال المباني'), mk('d', 'أعمال التشطيبات')];
+const order = ['FS', 'SS', 'FF', 'SF'];
+items.push(mk('t', 'بند بأربع علاقات', order.map((type, i) => ({ id: 'abcd'[i], type, lag: 0 }))));
+const xml = exportMspdi({ ...emptyProject(), items }, 'fixture-types');
+const task = xml.split('<Task>').find((s) => s.includes('بند بأربع علاقات')) || '';
+const got = [...task.matchAll(/<PredecessorLink><PredecessorUID>\d+<\/PredecessorUID><Type>(\d+)<\/Type>/g)].map((m) => Number(m[1]));
+const want = order.map((t) => SPEC[t]);
+const okTypes = JSON.stringify(got) === JSON.stringify(want);
+console.log('links in fixture:', order.join(','), '->', JSON.stringify(got), 'spec', JSON.stringify(want), okTypes ? 'PASS' : 'FAIL');
+const days = [...xml.matchAll(/<WeekDay><DayType>(\d+)<\/DayType><DayWorking>(\d)<\/DayWorking>/g)].map((m) => `${m[1]}:${m[2]}`);
+console.log('weekdays (DayType:DayWorking):', days.join(' '));
+const off = days.filter((d) => d.endsWith(':0')).map((d) => Number(d.split(':')[0]));
+const okCal = JSON.stringify(off) === JSON.stringify([6, 7]);
+console.log('non-working DayTypes', JSON.stringify(off), 'expect [6,7] = Friday,Saturday under 1=Sunday ->', okCal ? 'PASS' : 'FAIL');
+process.exit(okTypes && okCal ? 0 : 1);
