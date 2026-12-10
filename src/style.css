@@ -3739,3 +3739,9 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
     .boq-issue-acts { width: 100%; }
     .boq-fixbtn, .boq-dismissbtn { flex: 1 1 0; }
 }
+
+
+/* «الفيلم»: عرض متحرك للجدول */
+.boq-film { margin: 10px 0 18px; }
+.boq-film-canvas { width: 100%; height: auto; display: block; border: 1px solid #e6e0d3; border-radius: 16px; background: #f7f4ec; margin-top: 10px; }
+.boq-film-range { flex: 1; min-width: 140px; }

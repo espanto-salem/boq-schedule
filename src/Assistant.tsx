@@ -5,6 +5,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
+import { Film } from './Film';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
 export { AI_TAB_LABEL } from './labels';
@@ -903,6 +904,11 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
+        <div className="boq-toolcard">
+            <h2 className="boq-h2">الفيلم</h2>
+            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه ٣ لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
+            <Film project={project} schedule={schedule} name={name} />
+        </div>
         <ReadyPanel project={project} schedule={schedule} an={an} name={name} onApply={onApply} locked={locked('ready')} onConsume={() => consume('ready')} />
         <CmdEditor project={project} onApply={onApply} name={name} locked={locked('cmd')} onConsume={() => consume('cmd')} />
         <RiskRadar project={project} schedule={schedule} an={an} name={name} locked={locked('radar')} onConsume={() => consume('radar')} />
