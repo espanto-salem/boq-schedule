@@ -478,6 +478,9 @@ export function exportXer(project: Project, name: string, ver: '8.4' | '7.0' = '
         // عدد أيام العمل في الأسبوع من نمط التقويم نفسه (ملفات العميل فيها تقويم 7 أيام: 9×7=63، ومش 45)
         const wd = c.hrs ? [1, 2, 3, 4, 5, 6, 7].filter((d) => (c.hrs!.dow[String(d)] || []).length > 0).length : Math.max(1, 7 - (c.weekend || []).length);
         const wk = hpd * wd;
+        // ملاحظة معروفة: day/week محسوبين من نمط التقويم وبيطابقوا ملفات العميل (9/63 للتقويم 7 أيام و9/45 للتقويم 5 أيام).
+        // month/year مش بنستوردهم، فبيتحسبوا من الأسبوع. لو التقويم عنده year_hr_cnt مكتوب بإيد (مثال: 2000 في تقويم 1422
+        // في ملف Expressway) هنكتب القيمة المحسوبة (3180) مش قيمته. الفرق ده مقصود ومكتوب هنا بس، ومش بيظهر في الواجهة.
         return { clndr_id: c.id === '__def' ? defId : c.id, default_flag: def ? 'Y' : 'N', clndr_name: c.name || 'Standard', proj_id: '', base_clndr_id: '', last_chng_date: today, clndr_type: 'CA_Base', day_hr_cnt: hpd, week_hr_cnt: wk, month_hr_cnt: Math.round(wk * 4.2), year_hr_cnt: Math.round(wk * 4.2 * 12), rsrc_private: 'N', clndr_data: data };
     };
     const projCals = project.calendars || [];
