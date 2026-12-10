@@ -359,6 +359,12 @@ p{margin:0}
 .num-in{width:64px}
 .cols-hrow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);margin-inline-start:auto}
 .cols-hrow .num-in{width:64px;text-align:center}
+.rate-edit{cursor:pointer;border-bottom:1px dashed var(--line-2);padding:0 3px;border-radius:4px}
+.rate-edit:hover{background:var(--amber-soft)}
+.rate-edit.is-empty{color:var(--bad);font-size:12px;border-bottom-color:var(--bad)}
+.rate-in{width:92px;padding:4px 6px;font-size:13px;border:1px solid var(--brand);border-radius:7px;text-align:center;font-family:inherit}
+.revert-rate{margin-top:5px;font-size:11px;padding:2px 7px}
+.rate-edit.is-file{color:var(--ink-2);font-size:12px;border-bottom-style:dotted}
 
 </style>
 </head>
@@ -2163,6 +2169,7 @@ window.MuqayesCloud = (function () {
             id: 'l' + i, idx: i + 1, sheet: it.sheet, row: it.row,
             code: it.code, name: it.name, unit: it.unit, qty: it.qty,
             cols: { rate: it.colRate, amount: it.colAmount, qty: it.colQty },
+            rate0: it.rate || 0,
             candidates: [], best: null, band: MT.BANDS[3], status: 'none',
             chosen: null, manualRate: null
         }));
@@ -2279,7 +2286,17 @@ window.MuqayesCloud = (function () {
         return BB.buildUp(ln.chosen.rate, trade(ln), S.coef).total;
     }
     function sourceInfo(ln) {
-        if (ln.status === 'manual') return { type: 'manual', label: 'سعر يدوي', cls: 'b-warn', sub: 'كتبته انت', date: todayISO() };
+        if (ln.status === 'manual') {
+            const from = ln.manualFrom || 0;
+            if (from > 0) {
+                return {
+                    type: 'manual', label: 'معدّل بيدك', cls: 'b-warn', edited: true,
+                    sub: 'الأصل ' + money(from) + ' ج.م' + (ln.prevStatus === 'accepted' ? ' من قاعدة الأسعار' : ''),
+                    date: todayISO()
+                };
+            }
+            return { type: 'manual', label: 'سعر يدوي', cls: 'b-warn', sub: 'كتبته انت', date: todayISO() };
+        }
         if (ln.chosen) {
             const v = activeVersion();
             return {
@@ -2290,6 +2307,56 @@ window.MuqayesCloud = (function () {
         }
         return { type: 'none', label: 'غير مسعّر', cls: 'b-bad', sub: '', date: '' };
     }
+    function baseDisplayName(n) {
+        return String(n || '').replace(/\.(json|xlsx|xlsm|csv)$/i, '').replace(/[_]+/g, ' ').trim() || 'قاعدة أسعار';
+    }
+
+    function setManualRate(ln, v) {
+        if (!ln) return;
+        if (ln.status !== 'manual') {
+            ln.manualFrom = effectiveRate(ln) || 0;
+            ln.prevChosen = ln.chosen || null;
+            ln.prevStatus = ln.status || 'none';
+        }
+        ln.manualRate = v;
+        ln.status = 'manual';
+        ln.chosen = null;
+        ln.band = ln.band || MT.BANDS[3];
+    }
+
+    function revertRate(ln) {
+        if (!ln) return;
+        ln.manualRate = null;
+        ln.manualFrom = 0;
+        if (ln.prevChosen) { ln.chosen = ln.prevChosen; ln.status = ln.prevStatus === 'manual' ? 'suggested' : (ln.prevStatus || 'accepted'); }
+        else { ln.chosen = null; ln.status = ln.best ? 'suggested' : 'none'; }
+        ln.prevChosen = null;
+        ln.prevStatus = null;
+    }
+
+    function startRateEdit(id) {
+        const ln = byId(id);
+        const cell = document.querySelector('[data-rateedit="' + id + '"]');
+        if (!ln || !cell) return;
+        const cur = effectiveRate(ln);
+        cell.innerHTML = `<input class="rate-in" type="number" inputmode="decimal" step="any" value="${cur || ''}" />`;
+        const inp = cell.querySelector('input');
+        if (!inp) return;
+        inp.focus(); inp.select();
+        let done = false;
+        const commit = (save) => {
+            if (done) return; done = true;
+            const v = X.num(inp.value);
+            if (save && v > 0 && v !== cur) { setManualRate(ln, v); renderAll(); toast('السعر بقى من إيدك — «معدّل بيدك»'); }
+            else renderPrice();
+        };
+        inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+        });
+        inp.addEventListener('blur', () => commit(true));
+    }
+
     function colLetter(i) {
         let n = Number(i) + 1, s = '';
         while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
@@ -3016,7 +3083,7 @@ window.MuqayesCloud = (function () {
         $('mManualOk').onclick = () => {
             const v = X.num($('mManual').value);
             if (!(v > 0)) { toast('اكتب سعر أكبر من صفر'); return; }
-            ln.manualRate = v; ln.status = 'manual'; ln.chosen = null;
+            setManualRate(ln, v);
             closeModal(); renderAll();
         };
     }
@@ -3077,8 +3144,8 @@ window.MuqayesCloud = (function () {
         $('priceStats').innerHTML = `
             <div class="stat hero"><div class="v money">${money(t.sum)}</div><div class="l">إجمالي جزئي (ج.م) — ${t.priced} من ${t.count} بند (${Math.round((t.priced / Math.max(1, t.count)) * 100)}%)</div></div>
             <div class="stat"><div class="v">${t.priced}/${t.count}</div><div class="l">بنود مسعّرة</div></div>
-            <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر</div></div>
-            <div class="stat"><div class="v" style="font-size:14px;line-height:1.4">${v ? esc(v.name) : '—'}</div><div class="l">${v ? 'أقدم سعر ' + (oldest ? ageLabel(oldest) : '—') : 'مفيش قاعدة'}</div></div>`;
+            <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر من القاعدة</div></div>
+            <div class="stat"><div class="v" style="font-size:13px;line-height:1.4">${v ? esc(baseDisplayName(v.name)) : '—'}</div><div class="l">${v ? 'القاعدة النشطة · أقدم سعر ' + (oldest ? ageLabel(oldest) : '—') : 'مفيش قاعدة'}</div></div>`;
         const rows0 = priceList();
         if (!rows0.length) { $('priceTable').innerHTML = '<div class="empty">مفيش بنود مطابقة للفلتر.</div>'; renderPriceTools(rows0); renderBuild(); return; }
         $('priceTable').innerHTML = `<table class="tbl">
@@ -3091,9 +3158,9 @@ window.MuqayesCloud = (function () {
                     <td class="item-name">${esc(ln.name.slice(0, 120))}${ln.name.length > 120 ? '…' : ''}</td>
                     <td data-l="الوحدة">${esc(unitLabel(ln.unit))}</td>
                     <td data-l="الكمية" class="num">${money(ln.qty)}</td>
-                    <td data-l="سعر الوحدة" class="num money">${rate ? money(rate) : '—'}</td>
+                    <td data-l="سعر الوحدة" class="num money"><span class="rate-edit${rate ? '' : ((ln.rate0 || 0) > 0 ? ' is-file' : ' is-empty')}" data-rateedit="${ln.id}" title="اضغط تكتب سعر">${rate ? money(rate) : ((ln.rate0 || 0) > 0 ? 'في ملفك: ' + money(ln.rate0) : 'اكتب سعر')}</span></td>
                     <td data-l="الإجمالي" class="num money">${rate ? money((MM.byId(priceMoney, ln.id) || {}).amount || 0) : '—'}</td>
-                    <td data-l="المصدر"><div class="src"><span class="lbl badge ${src.cls}">${src.label}</span><span class="sub">${esc(src.sub || '')}</span></div></td>
+                    <td data-l="المصدر"><div class="src"><span class="lbl badge ${src.cls}">${src.label}</span><span class="sub">${esc(src.sub || '')}${((ln.rate0 || 0) > 0 && Math.abs((ln.rate0 || 0) - rate) > 0.005) ? ' · في ملفك: ' + money(ln.rate0) : ''}</span>${(ln.status === 'manual' && ln.prevChosen) ? `<button class="btn btn-sm btn-ghost revert-rate" data-revertrate="${ln.id}">رجّع سعر القاعدة</button>` : ''}</div></td>
                     <td data-l="تاريخ السعر">${src.date ? `<span class="hint">${dateLabel(src.date)}${src.type === 'db' ? ' · ' + ageLabel(src.date) : ''}</span>` : '—'}</td>
                 </tr>`;
             }).join('')}</tbody></table>`;
@@ -3187,6 +3254,7 @@ window.MuqayesCloud = (function () {
             <div class="kv"><span class="k">بدون سعر</span><span class="v">${t.unpriced}</span></div>
             <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:10px"><b>الإجمالي التقديري</b><b class="v">${money(t.sum)} ج.م</b></div>
             ${notWritten > 0 ? `<div class="warnbox" style="margin-top:12px"><b>${notWritten} بند مسعّر مش هيتكتب في الملف</b> لأن الشيت بتاعه مفيهوش عمود سعر، وهيتحسب في الإجمالي اللي فوق. فعّل «ضيف عمودين» تحت عشان يتكتبوا.</div>` : ''}
+            ${(() => { const had = S.lines.filter((l) => (l.rate0 || 0) > 0).length; return had ? `<div class="warnbox" style="margin-top:12px"><b>${had} بند في ملفك أصلاً فيه سعر.</b> التصدير هيكتب سعر القاعدة مكانه، وسعرك القديم مش هيتحفظ. الملف الأصلي على جهازك مش بيتغيّر — النسخة الجديدة هي اللي فيها الأسعار الجديدة.</div>` : ''; })()}
             ${t.unpriced ? `<div class="warnbox" style="margin-top:12px"><b>${t.unpriced} بند من ${t.count} هيتصدّر من غير سعر.</b> عمود السعر هيفضل فاضي قصادهم، وشيت «تفاصيل التسعير» هيسجّلهم «غير مسعّر» بسبب واضح، وفي آخر الشيت ملاحظة بالعدد. الإجمالي محسوب على المسعّر بس.</div>` : `<div class="okbox" style="margin-top:12px">كل البنود مسعّرة.</div>`}`;
 
         const noRateCol = S.lines.some((l) => l.cols.rate == null);
@@ -3344,7 +3412,7 @@ window.MuqayesCloud = (function () {
         drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openBoqFile(f); });
 
         document.addEventListener('click', (e) => {
-            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
+            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-rateedit],[data-revertrate],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
             if (!el) return;
             if (el.dataset.close) { closeModal(); return; }
             if (el.id === 'btnExportBase') { exportBaseJson(); return; }
@@ -3380,6 +3448,8 @@ window.MuqayesCloud = (function () {
             if (el.dataset.manual) { manualModal(el.dataset.manual); return; }
             if (el.dataset.clear) { const ln = byId(el.dataset.clear); if (ln) { ln.status = 'suggested'; ln.chosen = null; ln.manualRate = null; ln.band = ln.best ? ln.best.band : MT.BANDS[3]; if (!ln.best) ln.status = 'none'; renderAll(); } return; }
             if (el.dataset.pline) { S.sel = el.dataset.pline; renderPrice(); }
+            if (el.dataset.rateedit) { startRateEdit(el.dataset.rateedit); return; }
+            if (el.dataset.revertrate) { const ln0 = byId(el.dataset.revertrate); revertRate(ln0); renderAll(); toast('رجّع سعر القاعدة'); return; }
         });
         document.addEventListener('change', (e) => {
             const el = e.target;
