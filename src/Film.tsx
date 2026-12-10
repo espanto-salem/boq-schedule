@@ -163,7 +163,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.textAlign = 'right'; ctx.fillStyle = C.ink; ctx.font = `600 ${rowH >= 26 ? 14 : 12}px ${FONT}`;
             ctx.fillText(row.name, nameRight, y + rowH / 2 + 5);
             // الشريط
-            ctx.save(); ctx.globalAlpha = 0.45;
+            ctx.save(); ctx.globalAlpha = row.critical ? 0.55 : 0.72;
             ctx.fillStyle = row.critical ? C.danger : C.bar;
             ctx.fillRect(bx1, by, bx2 - bx1, barH);
             ctx.restore();
@@ -201,7 +201,8 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillStyle = C.muted; ctx.font = `600 20px ${FONT}`;
             ctx.fillText(monthNow ? `بنبني: ${monthNow.label} ${monthNow.year}` : 'بنبني المشروع', W - padX - 22, boxY + 40);
             ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
-            ctx.fillText(`${activeAr(active)} في نفس الوقت · ${remainingAr(Math.max(0, total - d))}`, W - padX - 22, boxY + 74);
+            const running = active > 0 ? `${activeAr(active)} في نفس الوقت` : 'مفيش بند شغال الشهر ده';
+            ctx.fillText(`${running} · ${remainingAr(Math.max(0, total - d))}`, W - padX - 22, boxY + 74);
         }
         // مفيش خط أساس: بنقولها في الكابشن بدل ما نسيب تاج التأخير فاضي
         if (!scene.hasBaseline) {
