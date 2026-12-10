@@ -301,6 +301,12 @@ p{margin:0}
   .mobsummary .warn b{color:#b45309}
 }
 
+/* ---------- مفتاح الثقة + الخطوة الجاية ---------- */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.nextstep{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding:12px 14px;border:1px solid #bfe3dc;background:#f2fbf9;border-radius:12px;font-size:13px}
+.nextstep b{color:var(--brand-ink)}
+
 </style>
 </head>
 <body>
@@ -385,7 +391,13 @@ p{margin:0}
         <div class="section-head">
           <div>
             <h2>المطابقة</h2>
-            <p>لكل بند بنعرض أفضل 3 مرشحين من قاعدتك، ومستوى الثقة وسببه. مفيش اعتماد غير بضغطة منك.</p>
+            <p>لكل بند بنعرض أفضل 3 مرشحين من قاعدتك. علّم على المرشح اللي تعتمده من الدايرة اللي جنبه، وبعدها اضغط «اعتماد المختار». لو مفيش مرشح مناسب، ابحث في القاعدة أو اكتب سعر بنفسك.</p>
+            <div class="legend">
+                <span><b class="badge b-ok">مؤكد</b> الكلمات والوحدة والمواصفات متطابقة</span>
+                <span><b class="badge b-info">مرجّح</b> تشابه قوي — راجعه قبل الاعتماد</span>
+                <span><b class="badge b-warn">مشكوك</b> تشابه ضعيف أو مواصفة مختلفة</span>
+                <span><b class="badge b-bad">لا مطابقة</b> مفيش بند قريب في القاعدة</span>
+            </div>
           </div>
         </div>
         <div id="matchStatus"></div>
@@ -1644,6 +1656,12 @@ root.BoqXlsx = API;
         }
         return { type: 'none', label: 'غير مسعّر', cls: 'b-bad', sub: '', date: '' };
     }
+    function colLetter(i) {
+        let n = Number(i) + 1, s = '';
+        while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+        return s;
+    }
+
     function unitLabel(u) {
         var s = String(u == null ? '' : u).trim();
         if (!s) return '—';
@@ -1765,8 +1783,9 @@ root.BoqXlsx = API;
                 <div class="kv"><span class="k">صف الإجمالي في الملف</span><span class="v">${p.totals.length ? esc(p.totals.map((t) => t.name).join(' · ')) : 'مفيش'}</span></div>
                 <div class="kv"><span class="k">عمود سعر موجود؟</span><span class="v">${S.lines.some((l) => l.cols.rate != null) ? 'أيوه' : 'لأ — هنضيفه وقت التصدير'}</span></div>
                 ${lossyHtml}
-                <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
-                    <button class="btn btn-primary" id="btnBoqNext">التالي: قاعدة الأسعار</button>
+                <div class="nextstep">
+                    <div><b>الخطوة الجاية:</b> ${S.base.versions.length ? 'راجع المطابقة واعتمد البنود' : 'ارفع قاعدة أسعارك عشان أقدر أطابق البنود'}</div>
+                    <button class="btn btn-primary" id="btnBoqNext">${S.base.versions.length ? 'روح للمطابقة' : 'التالي: قاعدة الأسعار'}</button>
                 </div>
             </div>`;
         const b1 = $('btnChangeBoq'); if (b1) b1.onclick = () => $('fileBoq').click();
@@ -1913,7 +1932,7 @@ root.BoqXlsx = API;
                     </label>`).join('') : '<div class="cand" style="cursor:default"><span class="cname hint">مفيش مرشح قريب في القاعدة — دوّر بإيدك أو اكتب سعر.</span></div>'}
             </div>
             <div class="mrow-foot">
-                <button class="btn btn-sm btn-primary" data-accept="${ln.id}">اعتماد</button>
+                <button class="btn btn-sm btn-primary" data-accept="${ln.id}">${ln.chosen && ln.best && ln.chosen !== ln.best.entry ? 'اعتماد المختار' : 'اعتماد المرشح الأول'}</button>
                 <button class="btn btn-sm btn-ghost" data-search="${ln.id}">ابحث في القاعدة</button>
                 <button class="btn btn-sm btn-ghost" data-manual="${ln.id}">سعر يدوي</button>
                 <button class="btn btn-sm btn-ghost" data-expand="${ln.id}">عرض الكامل</button>
@@ -2085,7 +2104,16 @@ root.BoqXlsx = API;
         const t = totals();
         const acc = S.lines.filter((l) => l.status === 'accepted').length;
         const man = S.lines.filter((l) => l.status === 'manual').length;
+        const colmap = (S.proj.meta || []).map((m) => {
+            const hasRate = S.lines.some((l) => l.sheet === m.sheet && l.cols && l.cols.rate != null);
+            if (hasRate) {
+                const r0 = S.lines.filter((l) => l.sheet === m.sheet && l.cols && l.cols.rate != null)[0].cols;
+                return `شيت «${esc(m.sheet)}»: عمود السعر <b>${colLetter(r0.rate)}</b> وعمود الإجمالي <b>${r0.amount != null ? colLetter(r0.amount) : '—'}</b>`;
+            }
+            return `شيت «${esc(m.sheet)}»: هيتضاف عمودين جداد في الآخر (سعر الوحدة، الإجمالي)`;
+        }).join(' · ');
         $('exportSummary').innerHTML = `<h3>اللي هيتصدّر</h3>
+            <div class="kv"><span class="k">فين هيتكتب السعر</span><span class="v" style="font-weight:400">${colmap || '—'}</span></div>
             <div class="kv"><span class="k">الملف</span><span class="v" style="font-weight:600">${esc(S.proj.name)}</span></div>
             <div class="kv"><span class="k">بنود</span><span class="v">${t.count}</span></div>
             <div class="kv"><span class="k">مسعّرة من القاعدة</span><span class="v">${acc}</span></div>
