@@ -3717,3 +3717,8 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
     .boq-fixbtn, .boq-dismissbtn { flex: 1 1 0; }
 }
 
+
+/* معلَم المشروع في جدول الجدول الزمني: علامة صريحة إنه مش بند مقايسة */
+.boq-msmark { margin-inline-start: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; opacity: .8; }
+.boq-qdismissed { margin-top: 8px; }
+.boq-qdismissed > summary { cursor: pointer; font-size: 13px; }

@@ -1119,7 +1119,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             >
                                 <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span>
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{shortName(row.item.name, '', false, 0)}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{shortName(row.item.name, '', false, 0)}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

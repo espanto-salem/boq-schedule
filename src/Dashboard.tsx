@@ -62,6 +62,18 @@ const short = (value: number): string => {
 };
 
 // اسم البند في الديالوج بيتقصّر: أسماء المقايسة الحقيقية ممكن تبقى فقرة مواصفات كاملة
+const KIND_LABEL: Record<string, string> = {
+    'high-float': 'بنود بسماحية عالية (مش على المسار الحرج)',
+    'duplicate-name': 'بنود بنفس الاسم متكررة',
+    'long-lag': 'علاقات فارقها أطول من مدة البند اللي قبلها',
+    'open-finish': 'بنود بتخلص من غير لاحق',
+    'open-start': 'بنود بتبدأ من غير سابق',
+    'no-logic': 'بنود معزولة من غير سابق ولا لاحق',
+    cycle: 'روابط دائرية (حلقة مقفولة)',
+    reversed: 'روابط معكوسة',
+    'absurd-duration': 'مدة كلية مش منطقية',
+    'zero-duration': 'بنود مدتها صفر',
+};
 const shortName = (n: string): string => (n.length > 60 ? `${n.slice(0, 60)}…` : n);
 
 const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
@@ -155,7 +167,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         setFixNote(null); setBulk(true);
         setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, links: batch.links, choices: [], blocked: batch.blocked });
     };
-    const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي بقت «مش عيب»: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» بيرجّعها.');
+    const restore = (kind: QualityKind) => apply(project.items, dismissed.filter((k) => k !== kind), 'الملاحظة رجعت للتقييم تاني — بتحسب على الدرجة زي الأول.');
+    const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي اتشالت من التقييم: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» أو «رجّعها للتقييم» بيرجّعوها.');
     const doFix = () => {
         if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length && !fixPlan.links.length) || !onChange) return;
         const { items, note } = applyRepair(project, fixPlan);
@@ -470,11 +483,17 @@ body { margin: 0; padding: 0; }
                     <span className="boq-issue-text"><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</span>
                     <span className="boq-issue-acts">
                         {INFORMATIONAL.includes(entry.kind)
-                            ? <button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => dismiss(entry.kind)}>مش عيب</button>
+                            ? <button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => dismiss(entry.kind)}>تجاهل من التقييم</button>
                             : <button type="button" className="boq-btn is-primary boq-fixbtn" disabled={!onChange} onClick={() => startFix(entry.kind)}>✦ صلح</button>}
                     </span>
                 </li>)}
             </ul> : null}
+            {dismissed.length ? <details className="boq-qdismissed"><summary>ملاحظات متجاهلة ({dismissed.length})</summary>
+                <ul className="boq-issues">{dismissed.map((kind) => <li key={'d' + kind}>
+                    <span className="boq-issue-text">{KIND_LABEL[kind] || kind}</span>
+                    <span className="boq-issue-acts"><button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => restore(kind)}>رجّعها للتقييم</button></span>
+                </li>)}</ul>
+            </details> : null}
             {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoSnap ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
             {fixPlan ? <div className="boq-modal" role="dialog" aria-label={bulk ? 'صلح كل الملاحظات' : 'صلح'}>
                 <div className="boq-modal-head"><h2>{bulk ? 'صلح كل الملاحظات' : 'صلح'}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { setFixPlan(null); setBulk(false); }}>×</button></div>
