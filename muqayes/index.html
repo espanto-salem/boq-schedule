@@ -398,6 +398,12 @@ p{margin:0}
 #priceStats .stat.warn{background:#7c2d12;border-color:#7c2d12}
 #priceStats .stat.warn .v,#priceStats .stat.warn .l{color:#fff}
 #priceStats .stat.warn .l{color:rgba(255,255,255,.72)}
+#toasts{position:fixed;inset-inline:0;bottom:18px;display:flex;justify-content:center;z-index:80;pointer-events:none}
+.toast{max-width:min(92vw,520px)}
+@media (max-width:760px){
+  #toasts{bottom:78px}
+  .toast{font-size:12.5px;padding:9px 14px}
+}
 
 </style>
 </head>
@@ -2125,12 +2131,18 @@ window.MuqayesCloud = (function () {
     }
 
     /* ---------------- واجهة عامة ---------------- */
+    let toastTimer = null;
     function toast(msg, ms) {
+        const host = $('toasts');
+        if (!host) return;
+        // واحد بس في المرة: الرسالة الجديدة بتمسح اللي قبلها، مش بتتراكم فوقها
+        host.innerHTML = '';
+        if (toastTimer) clearTimeout(toastTimer);
         const el = document.createElement('div');
         el.className = 'toast';
         el.textContent = msg;
-        $('toasts').appendChild(el);
-        setTimeout(() => el.remove(), ms || 4200);
+        host.appendChild(el);
+        toastTimer = setTimeout(() => { el.remove(); toastTimer = null; }, ms || 3800);
     }
     function openModal(html) { $('modalBox').innerHTML = html; $('modal').classList.add('open'); }
     function closeModal() { $('modal').classList.remove('open'); $('modalBox').innerHTML = ''; }
@@ -3551,10 +3563,11 @@ window.MuqayesCloud = (function () {
             <label class="check"><input type="checkbox" id="optNote" /> سطر ملاحظة في آخر الشيت (تاريخ التسعير والمصدر وعدد البنود الناقصة) — <b>بيزيد صف جديد في ملفك</b></label>
             <p class="hint" style="margin-top:6px">من غير ما تعلّم على دول، التصدير بيغيّر خلايا بس — نفس الشيتات ونفس الصفوف ونفس الأعمدة، مفيش حاجة بتتضاف.</p>
             ${notes.length ? `<div class="warnbox" style="margin-top:10px">في ملفك عنوان بيقول إن المقايسة <b>بدون أسعار</b>: «${esc(notes[0].text)}»
-                <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" checked /> حدّثه في الملف المصدَّر لـ</label>
-                <input class="field" id="optTitleNew" value="${esc(t.unpriced ? X.pricedTitle(notes[0].text).replace('مسعّرة', 'مسعّرة جزئيًا') : X.pricedTitle(notes[0].text))}" /></div>` : ''}
+                <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" checked /> اكتب عنوان جديد مكانه في الملف المصدَّر</label>
+                <input class="field" id="optTitleNew" placeholder="العنوان الجديد — مثال: جدول الكميات والأسعار — مسعّرة" value="${esc(t.unpriced ? X.pricedTitle(notes[0].text).replace('مسعّرة', 'مسعّرة جزئيًا') : X.pricedTitle(notes[0].text))}" /></div>` : ''}
             <div class="divider"></div>
-            <button class="btn btn-primary" id="btnDoExport" style="width:100%" ${t.priced ? '' : 'disabled'}>${t.priced ? (t.unpriced ? `تصدير جزئي (${t.priced}/${t.count})` : 'تصدير المقايسة كاملة') : (S.base.versions.length ? 'مفيش بند مسعّر — التصدير مقفول' : 'مفيش قاعدة أسعار — ارفعها الأول')}</button>
+            <button class="btn btn-primary" id="btnDoExport" style="width:100%" ${t.priced ? '' : 'disabled'}>${t.priced ? 'تصدير الملف' : (S.base.versions.length ? 'مفيش بند مسعّر — التصدير مقفول' : 'مفيش قاعدة أسعار — ارفعها الأول')}</button>
+            ${t.priced ? `<p class="hint" style="margin-top:8px;text-align:center">${t.unpriced ? `${t.priced} من ${t.count} بند مسعّر — الـ${t.unpriced} الباقيين هيتصدّروا من غير سعر` : `${t.count} بند مسعّر — الملف كامل`}</p>` : ''}
             ${!S.base.versions.length ? `<p class="hint" style="margin-top:8px">مفيش قاعدة أسعار محمّلة، فمفيش أي سعر يتكتب في الملف. <button class="btn btn-sm" id="btnGoDbFromExport" style="margin-top:6px">ارفع قاعدة أسعار</button></p>` : ''}
             ${t.priced ? (t.unpriced ? `<p class="hint" style="margin-top:8px">الملف هيتسمى «مسعّرة جزئيًا» وفي آخره سطر بالبنود اللي من غير سعر.</p>` : '') : `<p class="hint" style="margin-top:8px">ملف من غير أي سعر مش تصدير جزئي — ده ملف فاضي. ارجع للمطابقة واعتمد البنود الأول.</p>`}
             <p class="hint" style="margin-top:8px">الملف بيتعمل جوه المتصفح وبينزل على جهازك مباشرة. مفيش حاجة بتترفع.</p>`;
