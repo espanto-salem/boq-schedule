@@ -426,18 +426,10 @@ const cp1256Map = (() => {
     CP1256_HIGH.trim().split(/\s+/).forEach((h, i) => { const cp = parseInt(h, 16); if (cp !== 0xfffd) m.set(String.fromCharCode(cp), 0x80 + i); });
     return m;
 })();
+// P6 17.7 بيقرا الملف UTF-8، والبايتات اللي كنا بنكتبها cp1256 بتظهر عنده لاتيني مشوّه («âÈÇíÉ»).
+// بنكتب UTF-8 دايمًا (من غير BOM)، والقراءة بتفضل UTF-8 الأول وcp1256 كاحتياطي لملفات بريمافيرا القديمة.
 export function xerBytes(text: string): Uint8Array {
-    const out = new Uint8Array(text.length);
-    let n = 0;
-    for (let i = 0; i < text.length; i += 1) {
-        const ch = text[i];
-        const c = text.charCodeAt(i);
-        if (c < 0x80) { out[n] = c; n += 1; continue; }
-        const b = cp1256Map.get(ch);
-        out[n] = b === undefined ? 0x3f : b;
-        n += 1;
-    }
-    return out.subarray(0, n);
+    return new TextEncoder().encode(text);
 }
 /** استيراد: UTF-8 لو سليم، وإلا ويندوز-1256 (ملفات بريمافيرا العربية) */
 export function xerTextFromBytes(buf: ArrayBuffer): string {
