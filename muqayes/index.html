@@ -409,6 +409,17 @@ p{margin:0}
   .toast{font-size:12.5px;padding:9px 14px}
 }
 
+/* ---------- التقدير من السوق المصري ---------- */
+.pt-ai{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.estrow td{background:#fffaf0;border-top:1px solid #f3e3c3}
+.estp{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.estp-lbl{font-size:12px;color:var(--amber);font-weight:600}
+.estp-v{font-size:15px;font-variant-numeric:tabular-nums}
+.estp-r{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.estp-note{font-size:11.5px;color:var(--muted)}
+.estp-b{display:flex;gap:6px;margin-inline-start:auto}
+@media (max-width:900px){ .estp-b{margin-inline-start:0;width:100%} .estp-b .btn{flex:1} }
+
 </style>
 </head>
 <body>
@@ -487,7 +498,6 @@ p{margin:0}
         </div>
         <div id="cloudCard"></div>
         <div id="dbList" class="stack"></div>
-        <div id="settingsCard"></div>
         <input type="file" id="fileDb" accept=".xlsx,.xlsm,.csv,.json" hidden />
       </section>
 
@@ -542,7 +552,7 @@ p{margin:0}
         <div id="exportResult"></div>
       </section>
 
-      <div class="buildstamp" id="buildStamp">نسخة 13 · بناء <span id="buildHash">7cae1822</span></div>
+      <div class="buildstamp" id="buildStamp">نسخة 17 · بناء <span id="buildHash">bd82a530</span></div>
 
     </div>
 
@@ -1471,7 +1481,12 @@ function extractItems(book, opts) {
             const mergedRow = rowTexts.length > 1 && rowTexts.every((t) => t === rowTexts[0]);
             if (mergedRow) {
                 const isTotal = /^(الاجمالي|الإجمالي|المجموع|اجمالي|total)/i.test(rowTexts[0].trim());
-                out.push({ kind: isTotal ? 'total' : 'section', sheet: sheet.name, row: row.r, name: rowTexts[0].trim(), colAmount: cols.amount, colRate: cols.rate });
+                const amtC = cols.amount !== undefined ? row.cells[cols.amount] : null;
+                const rateC = cols.rate !== undefined ? row.cells[cols.rate] : null;
+                out.push({ kind: isTotal ? 'total' : 'section', sheet: sheet.name, row: row.r, name: rowTexts[0].trim(),
+                    colAmount: cols.amount, colRate: cols.rate,
+                    amount: amtC ? num(amtC.text) : null, hasAmount: !!(amtC && String(amtC.text).trim() !== ''),
+                    rate: rateC ? num(rateC.text) : null, hasRate: !!(rateC && String(rateC.text).trim() !== '') });
                 continue;
             }
             // عنوان قسم مدموج في خانة واحدة (زي A:E): نص واحد بس في الصف ومفيش كمية ولا سعر
@@ -1491,7 +1506,9 @@ function extractItems(book, opts) {
             }
             // «إجمالي الأعمال» من غير «ال» كان بيتحسب بند، و«البند» المتكرر كان بيتحسب بند كمان
             if (/^(الاجمالي|الإجمالي|اجمالي|إجمالي|الاجمالى|اجمالى|المجموع|مجموع|total)/i.test(name.trim())) {
-                out.push({ kind: 'total', sheet: sheet.name, row: row.r, name: name.trim(), amountCell: cols.amount, rateCell: cols.rate });
+                out.push({ kind: 'total', sheet: sheet.name, row: row.r, name: name.trim(), amountCell: cols.amount, rateCell: cols.rate,
+                    amount: num(amountRaw), hasAmount: String(amountRaw == null ? '' : amountRaw).trim() !== '',
+                    rate: num(rateRaw), hasRate: String(rateRaw == null ? '' : rateRaw).trim() !== '' });
                 continue;
             }
             // صف عناوين متكرر جوه الجدول (بعد قطع صفحة): مش بند
@@ -1799,6 +1816,141 @@ root.BoqXlsx = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
+<script>/* core/estimate.js */
+/* تقدير الأسعار من السوق المصري — بيشتغل بس لما صاحب الملف يدوس الزرار.
+   الخدمة: نفس الخدمة المجانية اللي «جدول» بيستخدمها (text.pollinations.ai) — من غير مفتاح ولا حساب ولا فلوس.
+   اللي بيتبعت: وصف البند والوحدة بس. مفيش كمية، مفيش اسم مشروع، مفيش عميل، مفيش تاريخ، مفيش أي حاجة تانية.
+   اللي بيرجع: تقدير لكل بند (أقل، متوقع، أعلى) — اقتراح بس، مش سعر، ومش بيتحسب غير لما هو يعتمده. */
+(function (root) {
+    'use strict';
+
+    const ENDPOINT = 'https://text.pollinations.ai/openai';
+    const MODEL = 'openai';
+    const CHUNK = 40;
+    const GAP_MS = 46000; // الخدمة المجانية: رد واحد كل 45 ثانية للجهاز
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function promptHead() {
+        const today = new Date().toISOString().slice(0, 10);
+        return `انت مهندس مقاولات ومقايسات مصري خبير في أسعار السوق المصري. التاريخ النهاردة ${today}: قدّر بأسعار السوق المصري في الوقت ده (مواد ومصنعيات، بعد آخر ارتفاع في الأسعار والدولار)، مش أسعار قديمة.
+هديك بنود مقايسة على شكل [رقم، وصف البند، الوحدة]. لكل بند قدّر سعر الوحدة بالجنيه المصري شامل المواد والعمالة والمصنعية، وحط مدى واقعي حواليه (أقل وأعلى). التزم بوحدة البند بالظبط، ومتغيرش الوحدة.
+حدود تقريبية للسوق المصري: حفر 40-180 للمتر المكعب، خرسانة عادية 1200-2200 للمتر المكعب، خرسانة مسلحة 2800-4800 للمتر المكعب، حديد تسليح 30000-52000 للطن، مباني طوب 180-420 للمتر المربع، محارة 60-200 للمتر المربع، دهانات 60-320 للمتر المربع، سيراميك وبلاط 250-2500 للمتر المربع.
+رجّع JSON مضغوط بس من غير أي شرح، بالشكل ده بالظبط (استخدم الأرقام كمعرّفات): {"p":[[رقم,أقل,المتوقع,أعلى]]}
+البنود:
+`;
+    }
+
+    function parseRows(raw, n) {
+        const out = new Map();
+        const re4 = /\[\s*(\d+)\s*,\s*"?([\d.]+)"?\s*,\s*"?([\d.]+)"?\s*,\s*"?([\d.]+)"?\s*\]/g;
+        let m;
+        while ((m = re4.exec(raw))) {
+            const at = Number(m[1]) - 1;
+            const low = Number(m[2]), mid = Number(m[3]), high = Number(m[4]);
+            if (!(at >= 0 && at < n)) continue;
+            if (!(mid > 0) || mid > 1e8) continue;
+            out.set(at, { low: low > 0 && low <= mid ? low : mid, mid: mid, high: high >= mid ? high : mid });
+        }
+        if (out.size) return out;
+        // لو رجّع رقم واحد بس للبند: بناخده كمتوقع، ومنخترعش مدى من عندنا
+        const re2 = /\[\s*(\d+)\s*,\s*"?([\d.]+)"?\s*\]/g;
+        while ((m = re2.exec(raw))) {
+            const at = Number(m[1]) - 1;
+            const mid = Number(m[2]);
+            if (!(at >= 0 && at < n)) continue;
+            if (!(mid > 0) || mid > 1e8) continue;
+            out.set(at, { low: mid, mid: mid, high: mid });
+        }
+        return out;
+    }
+
+    async function priceChunk(list) {
+        const payload = list.map((it, at) => [at + 1, it.name, it.unit || '']);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 70000);
+        let raw = '';
+        let model = '';
+        try {
+            const res = await fetch(ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
+                body: JSON.stringify({
+                    model: MODEL,
+                    messages: [{ role: 'user', content: promptHead() + JSON.stringify(payload) }],
+                    response_format: { type: 'json_object' },
+                    max_tokens: 4000
+                })
+            });
+            if (!res.ok) {
+                let wait = 0;
+                try { const b = await res.json(); const hit = /after (\d+)s/.exec(String(b && b.error && b.error.message)); wait = hit ? Number(hit[1]) : 0; } catch (e) { }
+                const err = new Error('http ' + res.status);
+                err.status = res.status; err.wait = wait;
+                throw err;
+            }
+            const data = await res.json();
+            raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+            model = data && data.model ? String(data.model) : '';
+        } finally { clearTimeout(timer); }
+        const got = parseRows(raw, list.length);
+        if (got.size < Math.ceil(list.length / 2)) throw new Error('too few');
+        const out = new Map();
+        got.forEach((v, at) => out.set(list[at].id, v));
+        return { byId: out, model: model };
+    }
+
+    const keyOf = (it) => String(it.name || '').replace(/\s+/g, ' ').trim().toLowerCase() + '|' + String(it.unit || '').trim().toLowerCase();
+
+    /* items: [{id, name, unit}] — onProgress(done,total,waitSeconds) */
+    async function run(items, onProgress, shouldCancel) {
+        const reps = [], repByKey = new Map();
+        items.forEach((it) => {
+            const k = keyOf(it);
+            if (!repByKey.has(k)) { repByKey.set(k, it); reps.push(it); }
+        });
+        const chunks = [];
+        for (let at = 0; at < reps.length; at += CHUNK) chunks.push(reps.slice(at, at + CHUNK));
+        const done = new Map();
+        let lastCall = 0, failedChunks = 0, model = '';
+        for (let i = 0; i < chunks.length; i++) {
+            if (shouldCancel && shouldCancel()) break;
+            let got = null;
+            for (let attempt = 0; attempt < 4 && !got; attempt++) {
+                const wait = Math.max(0, lastCall + GAP_MS - Date.now());
+                if (wait > 0 && lastCall > 0) {
+                    if (onProgress) onProgress(i, chunks.length, Math.ceil(wait / 1000));
+                    await sleep(wait);
+                }
+                if (shouldCancel && shouldCancel()) break;
+                lastCall = Date.now();
+                try {
+                    const r = await priceChunk(chunks[i]);
+                    got = r.byId; model = model || r.model;
+                } catch (err) {
+                    if (err && err.status === 402) lastCall = Date.now() + Math.min(60, Math.max(0, err.wait || 0)) * 1000 - GAP_MS + 1500;
+                    else if (attempt >= 1) break;
+                }
+            }
+            if (got) got.forEach((v, id) => done.set(id, v));
+            else failedChunks += 1;
+            if (onProgress) onProgress(i + 1, chunks.length, 0);
+        }
+        const byId = {};
+        let ok = 0;
+        items.forEach((it) => {
+            const rep = repByKey.get(keyOf(it));
+            const v = rep ? done.get(rep.id) : null;
+            if (v) { byId[it.id] = v; ok += 1; }
+        });
+        return { byId: byId, ok: ok, failed: items.length - ok, chunks: chunks.length, failedChunks: failedChunks, model: model, sent: reps.length };
+    }
+
+    root.MuqayesEstimate = { run: run, CHUNK: CHUNK, GAP_MS: GAP_MS };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
 <script>/* core/cloud.js */
 /* السحابة — قواعد أسعار متعددة محفوظة في حسابك.
    الإعداد كله في CONFIG تحت. لما ييجي إعداد مشروع Firebase، بيتلزق هنا وبس،
@@ -1919,7 +2071,7 @@ window.MuqayesCloud = (function () {
 
             /* Google Identity Services: بيرجّع idToken، بنحوّله لجلسة Firebase */
             signInWithIdToken: function (idToken) {
-                if (!idToken) return Promise.reject(new Error('مفيش توكن من جوجل'));
+                if (!idToken) return Promise.reject(new Error('مفيش توكن دخول'));
                 const cred = window.firebase.auth.GoogleAuthProvider.credential(idToken);
                 return auth.signInWithCredential(cred);
             },
@@ -2060,7 +2212,7 @@ window.MuqayesCloud = (function () {
         },
         signInGoogle: function (idToken) {
             if (!backend) return Promise.reject(new Error('المزامنة مش مفعّلة'));
-            if (!backend.signInWithIdToken) return Promise.reject(new Error('الدخول بجوجل مش متاح'));
+            if (!backend.signInWithIdToken) return Promise.reject(new Error('الدخول بالحساب مش متاح'));
             S.busy = true; S.error = ''; emit();
             return backend.signInWithIdToken(idToken).catch(function (e) { S.error = errText(e); throw e; })
                 .finally(function () { S.busy = false; emit(); });
@@ -2112,6 +2264,7 @@ window.MuqayesCloud = (function () {
         exportRes: null,
         busy: false,
         syncing: false,
+        ai: { running: false, done: 0, total: 0, wait: 0, cancel: false, err: '', note: '' },
         cloud: { configured: false, signedIn: false, email: '', online: true, busy: false, error: '', lastSync: null }
     };
 
@@ -2292,7 +2445,7 @@ window.MuqayesCloud = (function () {
             rate0: it.rate || 0,
             hasRate0: !!it.hasRate,
             candidates: [], best: null, band: MT.BANDS[3], status: 'none',
-            chosen: null, manualRate: null
+            chosen: null, manualRate: null, est: null
         }));
     }
 
@@ -2432,7 +2585,7 @@ window.MuqayesCloud = (function () {
         if (ln.estimate && ln.estimate.mid > 0) {
             return {
                 type: 'estimate', label: 'تقديري', cls: 'b-warn',
-                sub: 'تقدير ذكاء اصطناعي · مدى ' + money(ln.estimate.low) + '–' + money(ln.estimate.high) + ' · مش سعر من قاعدتك',
+                sub: 'تقدير من السوق المصري · مدى ' + money(ln.estimate.low) + '–' + money(ln.estimate.high) + ' · انت اللي اعتمدته',
                 date: ln.estimate.at || ''
             };
         }
@@ -2473,12 +2626,13 @@ window.MuqayesCloud = (function () {
         ln.prevStatus = null;
     }
 
-    function startRateEdit(id) {
+    function startRateEdit(id, prefill) {
         const ln = byId(id);
         const cell = document.querySelector('[data-rateedit="' + id + '"]');
         if (!ln || !cell) return;
         const cur = effectiveRate(ln);
-        cell.innerHTML = `<input class="rate-in" type="number" inputmode="decimal" step="any" value="${cur || ''}" />`;
+        const start = (prefill != null && prefill !== '' && Number(prefill) > 0) ? Number(prefill) : cur;
+        cell.innerHTML = `<input class="rate-in" type="number" inputmode="decimal" step="any" value="${start || ''}" />`;
         const inp = cell.querySelector('input');
         if (!inp) return;
         inp.focus(); inp.select();
@@ -2521,11 +2675,8 @@ window.MuqayesCloud = (function () {
     }
 
     /* المسار الوحيد للفلوس: كل رقم في التطبيق بييجي من هنا */
-    function sectionOf(ln) {
-        const secs = (S.proj && S.proj.sections || []).filter((x) => x.sheet === ln.sheet && x.row < ln.row);
-        const last = secs.length ? secs[secs.length - 1] : null;
-        return last ? last.row + '|' + last.name : '';
-    }
+    /* القسم = اسم الشيت في ملفه. مش عنوان ولا فقرة شروط ولا أي نص تاني. */
+    function sectionOf(ln) { return ln.sheet || ''; }
     function lineKind(ln) {
         if (ln.status === 'manual') return 'manual';
         if (ln.status === 'estimate') return 'estimate';
@@ -2541,12 +2692,8 @@ window.MuqayesCloud = (function () {
             hasPrice: ln.status === 'manual' ? (ln.manualRate != null) : (ln.chosen ? true : (ln.hasRate0 || (ln.estimate && ln.estimate.mid > 0)))
         }));
         const m = MM.money(mapped);
-        // اسم القسم للعرض
-        m.sections.forEach((sec) => {
-            if (!sec.key) return;
-            const name = sec.key.split('|').slice(1).join('|');
-            if (name) sec.label = name;
-        });
+        // القسم هو الشيت: الاسم اللي بيتعرض هو اسم الشيت زي ما هو في الملف
+        m.sections.forEach((sec) => { if (sec.key) sec.label = sec.key; });
         return m;
     }
     function totals() { const m = moneyOf(); m.sum = m.total; return m; }
@@ -2782,7 +2929,7 @@ window.MuqayesCloud = (function () {
                 <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
                     <div>
                         <h3>${esc(p.name)}</h3>
-                        <div class="hint" style="margin-top:4px">${(p.size / 1024).toFixed(0)} كيلوبايت · ${p.sheets.length} شيت · ${p.sections.length} عنوان قسم</div>
+                        <div class="hint" style="margin-top:4px">${(p.size / 1024).toFixed(0)} كيلوبايت · ${p.sheets.length} شيت</div>
                     </div>
                     <button class="btn btn-sm" id="btnChangeBoq">تغيير الملف</button>
                 </div>
@@ -3266,57 +3413,81 @@ window.MuqayesCloud = (function () {
         };
     }
 
-    /* ---- المفتاح الشخصي + التقدير الذكي (اختياري، ومش بيدوس على أي سعر) ---- */
-    function geminiKey() { return (S.settings && S.settings.geminiKey) || ''; }
+    /* ---- التقدير من السوق المصري: زرار بيدوس عليه هو، ومش بيدوس على أي سعر موجود ---- */
+    function aiAgreed() { try { return localStorage.getItem('muqayes.aiAgreed') === '1'; } catch (e) { return false; } }
+    function aiAgree() { try { localStorage.setItem('muqayes.aiAgreed', '1'); } catch (e) { } }
 
-    function renderSettings() {
-        const host = $('settingsCard');
-        if (host) host.innerHTML = '';
+    function unpricedLines() {
+        return S.lines.filter((l) => !(effectiveRate(l) > 0) && l.status !== 'estimate');
     }
 
-    async function loadKeyFromCloud() {
-        if (!CL.getSetting) return;
+    /* اللي بيطلع من الجهاز: وصف البند والوحدة بس. بنوريهوله بالظبط قبل أول مرة. */
+    function aiConsentModal() {
+        const targets = unpricedLines();
+        const sample = targets.slice(0, 6).map((ln) => `<li>${esc(ln.name.slice(0, 90))}${ln.unit ? ' — ' + esc(ln.unit) : ''}</li>`).join('');
+        openModal(`<h3>التقدير الذكي — إيه اللي هيطلع من جهازك</h3>
+            <p class="hint" style="margin-top:8px">التقدير بيشتغل من خدمة مجانية على الإنترنت، من غير مفتاح ولا حساب ولا فلوس. قبل ما تدوس، دي الحاجة الوحيدة اللي بتتبعت:</p>
+            <div class="card" style="margin-top:10px;background:var(--surface-2)">
+                <div class="kv"><span class="k">بيتبعت</span><span class="v">وصف البند + الوحدة</span></div>
+                <div class="kv"><span class="k">مش بيتبعت خالص</span><span class="v">الكمية · اسم المشروع · اسم العميل · الأسعار · أي ملف</span></div>
+                <div class="kv"><span class="k">عدد البنود</span><span class="v">${targets.length} بند من غير سعر</span></div>
+            </div>
+            <p class="hint" style="margin-top:10px">مثال من اللي هيتبعت:</p>
+            <ul class="hint" style="margin:6px 18px 0 0;line-height:1.9">${sample}${targets.length > 6 ? `<li>… و${targets.length - 6} كمان</li>` : ''}</ul>
+            <p class="hint" style="margin-top:10px">الخدمة المجانية بترد مرة كل ٤٥ ثانية، فالتقدير بياخد وقت. وكل رقم راجع منها اقتراح: مش بيتحسب ولا بيتصدّر غير لما تعتمده بنفسك.</p>
+            <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+                <button class="btn btn-primary" id="btnAiGo">ابعت وابدأ التقدير</button>
+                <button class="btn" data-close="1">بلاش</button>
+            </div>`);
+        const b = document.getElementById('btnAiGo');
+        if (b) b.onclick = () => { aiAgree(); closeModal(); runAiEstimate(); };
+    }
+
+    async function runAiEstimate() {
+        if (S.ai.running) return;
+        const targets = unpricedLines();
+        if (!targets.length) { toast('مفيش بنود من غير سعر'); return; }
+        S.ai = { running: true, done: 0, total: targets.length, wait: 0, cancel: false, err: '', note: '' };
+        renderPrice();
+        let res = null;
         try {
-            const v = await CL.getSetting('geminiKey');
-            if (v) { S.settings = S.settings || {}; S.settings.geminiKey = v; renderSettings(); }
-        } catch (e) { }
-    }
-
-    function estimateModal(id) {
-        const ln = byId(id);
-        if (!ln) return;
-        openModal(`<h3>التقدير الذكي مش مفعّل</h3>
-            <p class="hint" style="margin-top:8px">مفيش مصدر تقدير موصول بالبرنامج، فمفيش تقدير بيتعمل. البند ده بيفضل من غير سعر لحد ما تعتمده من قاعدتك أو تكتب سعره بإيدك — ومفيش رقم من عندنا.</p>
-            <p class="hint" style="margin-top:8px">لو المصدر اتوصّل بعدين، التقدير هيظهر بعلامة «تقديري» وبمدى أقل وأعلى، ومش هيدوس على أي سعر تاني.</p>
-            <div style="margin-top:14px"><button class="btn btn-primary" data-close="1">تمام</button></div>`);
-    }
-
-    async function askEstimate(ln, near) {
-        const key = geminiKey();
-        const refs = (near || []).map((c) => `- ${c.name} | ${c.unit || ''} | ${c.rate} ج.م`).join('\n');
-        const prompt = 'انت مساعد تسعير مقاولات مصري. عندك بند مقايسة ومحتاج تقدير سعر الوحدة بالجنيه المصري.\n'
-            + 'البند: ' + ln.name + '\nالوحدة: ' + (ln.unit || '') + '\nالكمية: ' + ln.qty + '\n'
-            + (refs ? 'أقرب بنود من قاعدة أسعار صاحب العمل (مرجع فقط):\n' + refs + '\n' : '')
-            + 'رجّع JSON فقط بالشكل: {"low": رقم, "mid": رقم, "high": رقم, "confidence": "منخفض|متوسط|عالي", "reason": "سطر واحد بالعربي"}\n'
-            + 'لو البند مش واضح أو مفيش مرجع كافي، خلي الثقة "منخفض" والمدى واسع. متخترعش أرقام دقيقة.';
-        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
-        const r = await fetch(url, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } })
-        });
-        if (!r.ok) {
-            const t = await r.text().catch(() => '');
-            throw new Error(r.status === 400 || r.status === 403 ? 'المفتاح مرفوض من جوجل — راجع المفتاح في الإعدادات' : ('جوجل رد بخطأ ' + r.status + (t ? ' — ' + t.slice(0, 120) : '')));
+            res = await window.MuqayesEstimate.run(
+                targets.map((ln) => ({ id: ln.id, name: ln.name, unit: ln.unit || '' })),
+                (done, total, wait) => {
+                    S.ai.done = Math.round((done / Math.max(1, total)) * targets.length);
+                    S.ai.wait = wait || 0;
+                    renderAiProgress();
+                },
+                () => S.ai.cancel
+            );
+        } catch (e) {
+            S.ai.err = 'التقدير مشي معطل: ' + (e && e.message ? e.message : e);
         }
-        const j = await r.json();
-        const txt = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map((p) => p.text || '').join('') : '';
-        const m = txt.match(/\{[\s\S]*\}/);
-        if (!m) throw new Error('الرد مش مفهوم — حاول تاني');
-        const o = JSON.parse(m[0]);
-        const num = (v) => X.num(v);
-        const low = num(o.low), mid = num(o.mid), high = num(o.high);
-        if (!(mid > 0)) throw new Error('التقدير رجع من غير رقم');
-        return { low: low || mid, mid, high: high || mid, conf: o.confidence || '', reason: o.reason || '', at: todayISO() };
+        S.ai.running = false;
+        if (!res || !res.ok) {
+            S.ai.err = S.ai.err || 'الخدمة المجانية مش راضية ترد دلوقتي — ملفك زي ما هو، ومفيش أي رقم اتكتب. جرّب تاني بعد شوية.';
+            renderPrice();
+            toast(S.ai.err, 6000);
+            return;
+        }
+        const at = todayISO();
+        let n = 0;
+        targets.forEach((ln) => {
+            const v = res.byId[ln.id];
+            if (!v) return;
+            ln.est = { low: v.low, mid: v.mid, high: v.high, at: at };
+            n += 1;
+        });
+        S.ai.note = n ? `وصل ${n} تقدير من ${targets.length} بند — كل واحد اقتراح لحد ما تعتمده` : 'الخدمة مردتش بأي تقدير';
+        if (res.failed) S.ai.note += ` · ${res.failed} بند مردش عليه`;
+        renderPrice();
+        toast(S.ai.note, 6000);
+    }
+
+    function renderAiProgress() {
+        const el = document.getElementById('aiProgress');
+        if (!el) { renderPrice(); return; }
+        el.innerHTML = `<span class="hint">بيقدّر ${S.ai.done} من ${S.ai.total}${S.ai.wait ? ` — مستني ${S.ai.wait} ثانية (الخدمة المجانية بترد مرة كل ٤٥ ثانية)` : ''}</span><button class="btn btn-sm" data-aistop="1">وقف</button>`;
     }
 
     /* ---------------- 4) التسعير ---------------- */
@@ -3328,7 +3499,21 @@ window.MuqayesCloud = (function () {
             <input class="field pt-search" id="priceSearch" type="search" placeholder="ابحث في البنود أو الأكواد" value="${esc(S.pSearch || '')}" />
             <label class="check pt-chk"><input type="checkbox" id="optOnlyUnpriced" ${S.pOnlyUnpriced ? 'checked' : ''} /> غير مسعّر فقط (${unpriced})</label>
             <span class="hint pt-count">بيتعرض ${list.length} من ${S.lines.length} بند</span>
-        </div>`;
+        </div>
+        <div id="aiRow"></div>`;
+        const aiHost = document.getElementById('aiRow');
+        if (aiHost) {
+            const targets = unpricedLines();
+            aiHost.innerHTML = S.ai.running
+                ? `<div class="pt-ai"><span id="aiProgress"></span></div>`
+                : (targets.length
+                    ? `<div class="pt-ai"><button class="btn btn-primary" id="btnAiEstimate">سعّر ${targets.length} بند ناقص بالذكاء الاصطناعي — السوق المصري</button><span class="hint">بيشتغل لما تدوس بس، مش بيعمل حاجة لوحده، ومش بيلمس أي سعر موجود. اللي بيتبعت: وصف البند والوحدة بس.</span></div>`
+                    : (S.ai.note ? `<div class="pt-ai"><span class="hint">${esc(S.ai.note)}</span></div>` : ''));
+            if (S.ai.running) renderAiProgress();
+            if (S.ai.err) aiHost.innerHTML += `<div class="pt-ai"><span class="warn-t">${esc(S.ai.err)}</span></div>`;
+            const b = document.getElementById('btnAiEstimate');
+            if (b) b.onclick = () => { if (aiAgreed()) runAiEstimate(); else aiConsentModal(); };
+        }
         const s = $('priceSearch');
         if (s) s.oninput = (e) => {
             S.pSearch = e.target.value;
@@ -3399,38 +3584,76 @@ window.MuqayesCloud = (function () {
         return rows;
     }
 
-    /* ---- تقرير الأقسام: مجموع كل قسم في حدوده، من غير ما نلمس ملفه ---- */
+    /* ---- مجموع كل قسم: القسم = الشيت، والمجموع = بنود الشيت بنفس مسار الفلوس ---- */
+    /* صف الإجمالي اللي في الشيت نفسه (لو موجود) وقيمته زي ما هي في الملف */
+    function sheetFileTotal(sheetName) {
+        const t = (S.proj && S.proj.totals || []).filter((x) => x.sheet === sheetName);
+        if (!t.length) return null;
+        const last = t[t.length - 1];
+        // صف الإجمالي ممكن يكون في عمود الإجمالي أو في عمود السعر (في ملفات مفيهاش عمود إجمالي)
+        const value = last.hasAmount ? (Number(last.amount) || 0) : (last.hasRate ? (Number(last.rate) || 0) : null);
+        return { row: last.row, value: value, name: last.name };
+    }
+
     function renderSectionReport() {
         const host = $('sectionReport');
         if (!host) return;
         if (!S.lines.length) { host.innerHTML = ''; return; }
         const m = moneyOf();
-        const secs = m.sections.filter((x) => x.key);
-        if (!secs.length) { host.innerHTML = ''; return; }
-        const rows = secs.map((sec) => {
-            const rs = sec.rows.slice().sort((a, b) => a - b);
-            const range = rs.length ? 'صف ' + rs[0] + '–' + rs[rs.length - 1] : '—';
-            const name = sec.key.split('|').slice(1).join('|') || sec.label;
+        const byKey = {};
+        m.sections.forEach((sec) => { byKey[sec.key] = sec; });
+        // كل شيتات الملف بترتيبها في الملف — حتى اللي مفيهاش بنود
+        const sheets = (S.proj && S.proj.sheets) || [];
+        // مجموع الملف بأسعار الملف نفسه (مش أسعار قاعدته) — للمقارنة مع صف الإجمالي اللي في الشيت
+        const filePriceSum = (list) => (list || []).reduce((a, l) => a + (l.hasRate0 ? (Number(l.qty) || 0) * (Number(l.rate0) || 0) : 0), 0);
+        const fileSumAll = filePriceSum(S.lines);
+        let sum = 0;
+        const rows = sheets.map((name) => {
+            const sec = byKey[name] || { count: 0, unpriced: 0, total: 0, rows: [] };
+            sum += sec.total;
+            const rs = (sec.rows || []).slice().sort((a, b) => a - b);
+            const range = rs.length ? 'صف ' + rs[0] + '–' + rs[rs.length - 1] : 'مفيش بنود';
+            const ft = sheetFileTotal(name);
+            let cmp;
+            if (!ft) cmp = 'لا يوجد صف إجمالي في الشيت';
+            else if (ft.value == null) cmp = `صف ${ft.row} هو صف الإجمالي، لكن خانته فيها معادلة من غير رقم محفوظ — بتحسب نفسها لما تفتح الملف في Excel`;
+            else {
+                const d = Math.round((sec.total - ft.value) * 100) / 100;
+                const fsumSheet = Math.round(filePriceSum(S.lines.filter((l) => l.sheet === name)) * 100) / 100;
+                const fsumAll = Math.round(fileSumAll * 100) / 100;
+                if (d === 0) cmp = `مطابق لصف الإجمالي في الشيت (صف ${ft.row})`;
+                else if (Math.round((ft.value - fsumAll) * 100) === 0) cmp = `صف ${ft.row} بيجمع كل الشيتات بأسعار ملفك (${money(ft.value)}) — مش مجموع الشيت ده لوحده`;
+                else if (Math.round((ft.value - fsumSheet) * 100) === 0) cmp = `صف ${ft.row} بيجمع الشيت ده بأسعار ملفك (${money(ft.value)}) — فرق ${money(Math.abs(d))} ج.م عن مجموعنا`;
+                else cmp = `<span class="warn-t">فرق ${money(Math.abs(d))} ج.م عن صف الإجمالي في الشيت (صف ${ft.row})</span>`;
+            }
             return `<tr>
                 <td class="item-name">${esc(name)}</td>
                 <td class="hint">${range}</td>
                 <td class="num">${sec.count}</td>
                 <td class="num ${sec.unpriced ? 'warn-t' : ''}">${sec.unpriced}</td>
                 <td class="num money">${money(sec.total)}</td>
-                <td class="hint">لا يوجد صف إجمالي في الملف</td>
+                <td class="hint">${cmp}</td>
             </tr>`;
         }).join('');
+        const allSheets = `<tr style="border-top:2px solid var(--line)">
+                <td class="item-name"><b>كل الشيتات</b></td>
+                <td class="hint">${S.lines.length} بند</td>
+                <td class="num"><b>${m.count}</b></td>
+                <td class="num ${m.unpriced ? 'warn-t' : ''}"><b>${m.unpriced}</b></td>
+                <td class="num money"><b>${money(sum)}</b></td>
+                <td class="hint">${Math.round(sum * 100) === Math.round(m.total * 100) ? 'نفس الإجمالي اللي فوق' : '<span class="warn-t">مش مطابق للإجمالي</span>'}</td>
+            </tr>`;
         host.innerHTML = `<div class="card">
             <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
                 <div>
                     <h3>مجموع كل قسم</h3>
-                    <div class="hint" style="margin-top:4px">محسوب على صفوف كل قسم زي ما هي في ملفك. ملفك مفيهوش صفوف مجموع للأقسام، والتقرير ده في البرنامج بس — التصدير مش بيضيف صفوف ولا أعمدة، بيغيّر خلايا بس.</div>
+                    <div class="hint" style="margin-top:4px">القسم هنا هو الشيت: كل صف في الجدول ده شيت من ملفك، ومجموعه مجموع بنوده بنفس حساب باقي البرنامج. التقرير في البرنامج بس — التصدير مش بيضيف صفوف ولا أعمدة، بيغيّر خلايا بس.</div>
                 </div>
                 <span class="badge b-muted">في البرنامج فقط</span>
             </div>
             <div class="table-card" style="border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:auto">
-                <table class="tbl"><thead><tr><th>القسم</th><th style="width:110px">الصفوف</th><th style="width:70px">بنود</th><th style="width:90px">بدون سعر</th><th style="width:140px">المجموع</th><th style="width:200px">في الملف</th></tr></thead>
-                <tbody>${rows}</tbody></table>
+                <table class="tbl"><thead><tr><th>الشيت</th><th style="width:110px">الصفوف</th><th style="width:70px">بنود</th><th style="width:90px">بدون سعر</th><th style="width:140px">المجموع</th><th style="width:230px">في الشيت</th></tr></thead>
+                <tbody>${rows}${allSheets}</tbody></table>
             </div>
         </div>`;
     }
@@ -3538,7 +3761,13 @@ window.MuqayesCloud = (function () {
                     <td data-l="الإجمالي" class="num money">${rate ? money((MM.byId(priceMoney, ln.id) || {}).amount || 0) : '—'}</td>
                     <td data-l="المصدر"><div class="src"><span class="lbl badge ${src.cls}">${src.label}</span><span class="sub">${esc(src.sub || '')}${((ln.rate0 || 0) > 0 && Math.abs((ln.rate0 || 0) - rate) > 0.005) ? ' · في ملفك: ' + money(ln.rate0) : ''}</span>${(ln.status === 'manual' && ln.prevChosen) ? `<button class="btn btn-sm btn-ghost revert-rate" data-revertrate="${ln.id}">رجّع سعر القاعدة</button>` : ''}${S.base.versions.length ? `<button class="btn btn-sm btn-ghost src-open" data-srcline="${ln.id}">${S.srcOpen && S.srcOpen[ln.id] ? 'اخفي المصادر' : 'كل المصادر'}</button>` : ''}</div></td>
                     <td data-l="تاريخ السعر">${src.date ? `<span class="hint">${dateLabel(src.date)}${src.type === 'db' ? ' · ' + ageLabel(src.date) : ''}</span>` : '—'}</td>
-                </tr>${(S.srcOpen && S.srcOpen[ln.id]) ? `<tr class="srcline"><td colspan="8"><div class="srcbox">${sourcesFor(ln).map((r) => `<div class="srcbox-row ${r.active ? 'is-act' : ''}">
+                </tr>${(ln.est && ln.status !== 'estimate') ? `<tr class="estrow"><td colspan="8"><div class="estp">
+                    <span class="estp-lbl">تقدير من السوق المصري</span>
+                    <b class="estp-v">${money(ln.est.mid)} ج.م</b>
+                    <span class="estp-r">مدى ${money(ln.est.low)}–${money(ln.est.high)}</span>
+                    <span class="estp-note">اقتراح — مش محسوب ولا متصدّر لحد ما تعتمده</span>
+                    <span class="estp-b"><button class="btn btn-sm btn-primary" data-estacc="${ln.id}">اعتماد</button><button class="btn btn-sm" data-estedit="${ln.id}">تعديل السعر</button><button class="btn btn-sm btn-ghost" data-estrej="${ln.id}">رفض</button></span>
+                </div></td></tr>` : ''}${(S.srcOpen && S.srcOpen[ln.id]) ? `<tr class="srcline"><td colspan="8"><div class="srcbox">${sourcesFor(ln).map((r) => `<div class="srcbox-row ${r.active ? 'is-act' : ''}">
                     <span class="sb-name">${esc(r.name)}${r.active ? ' <span class="badge b-ok">النشطة</span>' : ''}${r.isFile ? ' <span class="badge b-info">من الملف</span>' : ''}</span>
                     <span class="sb-rate">${r.rate ? money(r.rate) + ' ج.م' : '<span class="hint">مفيش سعر</span>'}</span>
                     <span class="sb-note hint">${r.isFile ? esc(r.note) : (r.none ? 'مفيش بند قريب' : esc((r.band || {}).label || ''))}${r.entry ? ' · ' + esc(String(r.entry.name || '').slice(0, 60)) + '…' : ''}</span>
@@ -3794,7 +4023,7 @@ window.MuqayesCloud = (function () {
         drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openBoqFile(f); });
 
         document.addEventListener('click', (e) => {
-            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-rateedit],[data-revertrate],[data-srcline],[data-estimate],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
+            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-rateedit],[data-revertrate],[data-srcline],[data-estimate],[data-estacc],[data-estedit],[data-estrej],[data-aistop],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
             if (!el) return;
             if (el.dataset.close) { closeModal(); return; }
             if (el.id === 'btnExportBase') { exportBaseJson(); return; }
@@ -3831,7 +4060,28 @@ window.MuqayesCloud = (function () {
             if (el.dataset.clear) { const ln = byId(el.dataset.clear); if (ln) { ln.status = 'suggested'; ln.chosen = null; ln.manualRate = null; ln.band = ln.best ? ln.best.band : MT.BANDS[3]; if (!ln.best) ln.status = 'none'; renderAll(); } return; }
             if (el.dataset.pline) { S.sel = el.dataset.pline; renderPrice(); }
             if (el.dataset.rateedit) { startRateEdit(el.dataset.rateedit); return; }
-            if (el.dataset.estimate) { estimateModal(el.dataset.estimate); return; }
+            if (el.dataset.aistop) { S.ai.cancel = true; toast('هوقف بعد الرد الحالي'); return; }
+            if (el.dataset.estacc) {
+                const ln = byId(el.dataset.estacc);
+                if (ln && ln.est) {
+                    ln.estimate = { low: ln.est.low, mid: ln.est.mid, high: ln.est.high, at: ln.est.at };
+                    ln.status = 'estimate';
+                    ln.est = null;
+                    renderAll();
+                    toast('اتعتمد التقدير على البند — دلوقتي بيدخل في الإجمالي');
+                }
+                return;
+            }
+            if (el.dataset.estrej) {
+                const ln = byId(el.dataset.estrej);
+                if (ln) { ln.est = null; renderPrice(); toast('اترفض التقدير — البند فضل من غير سعر'); }
+                return;
+            }
+            if (el.dataset.estedit) {
+                const ln = byId(el.dataset.estedit);
+                if (ln && ln.est) { startRateEdit(ln.id, ln.est.mid); }
+                return;
+            }
             if (el.dataset.srcline) { S.srcOpen = S.srcOpen || {}; S.srcOpen[el.dataset.srcline] = !S.srcOpen[el.dataset.srcline]; renderPrice(); return; }
             if (el.dataset.revertrate) { const ln0 = byId(el.dataset.revertrate); revertRate(ln0); renderAll(); toast('رجّع سعر القاعدة'); return; }
         });
