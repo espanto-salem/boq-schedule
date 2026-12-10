@@ -4135,7 +4135,7 @@ export function App() {
         </>}
 
         {page === 'prod' && <section className="boq-sec" id="boq-s-prod">
-        <Group label="مكتبة الإنتاجية" heading>
+        <Group label="مكتبة البنود" heading>
             <Paragraph>مكتبتك الشخصية بتكسب على القاعدة العامة. أي بند اسمه بيطابق اسم عندك بياخد إنتاجيتك وطقمك الأول.</Paragraph>
             <details className="boq-details"><summary>إزاي المكتبة بتشتغل؟</summary>
             <Caption>تحت مكتبتك الشخصية فيه قاعدة عامة ثابتة لكل مستخدمي التطبيق (105 بند من ملف محطة الفردوس بإنتاجيتها وأسعارها) — أي بند عندك في مكتبتك بيكسب عليها، وأي بند مش عندك بيتقدّر منها تلقائي.</Caption>
@@ -4152,8 +4152,9 @@ export function App() {
                     setNewEntry({ name: '', unit: 'م2', prod: 20, crew: 1, note: '' });
                 }}>أضف للمكتبة</button>
             </div>
+            <details className="boq-details boq-libfold"><summary>مكتبة البنود — الإنتاجية المحفوظة ({prodLib.length})</summary>
             {prodLib.length === 0 ? <Caption>المكتبة فاضية لسه. أضف بند فوق، أو عدّل إنتاجية أي بند وهيتسجل هنا.</Caption> : <><div className="boq-tools" style={{ marginBottom: 6 }}><button type="button" className="boq-btn is-quiet" aria-pressed={libExpand} onClick={() => setLibExpand(!libExpand)}>{libExpand ? 'اختصر الأسماء' : 'عرض الكل'}</button></div>
-            <div className="boq-table-wrap"><table className={`boq-table boq-libtable${libExpand ? ' is-expanded' : ''}`}>
+            <div className="boq-table-wrap"><table className={`boq-table boq-libtable is-lib${libExpand ? ' is-expanded' : ''}`}>
                 <thead><tr><th>البند</th><th>الوحدة</th><th>الإنتاجية/يوم/طقم</th><th>الأطقم</th><th>المصدر</th><th></th></tr></thead>
                 <tbody>{prodLib.map((e) => <tr key={e.id}>
                     <td data-l="البند"><span className="boq-libname" title={e.name}>{e.name}</span></td><td data-l="الوحدة">{e.unit}</td>
@@ -4161,7 +4162,7 @@ export function App() {
                     <td data-l="الأطقم"><DNum className="boq-input boq-mini" min={1} max={9999} value={e.crew} onCommit={(n) => { const next = prodLib.map((x) => (x.id === e.id ? { ...x, crew: Math.round(n) } : x)); saveLib(next); applyLibToProject(next); }} /></td>
                     <td data-l="المصدر"><input className="boq-input" value={e.note} placeholder={e.origin === 'learned' ? 'اتعلّمت من تعديلك' : 'ملاحظة'} onChange={(ev) => saveLib(prodLib.map((x) => (x.id === e.id ? { ...x, note: ev.target.value } : x)))} /></td>
                     <td><button type="button" className="boq-btn is-quiet" onClick={() => { const next = prodLib.filter((x) => x.id !== e.id); saveLib(next); applyLibToProject(next); }}>حذف</button></td>
-                </tr>)}</tbody></table></div></>}
+                </tr>)}</tbody></table></div></>}</details>
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => { const n = applyLib(project.items, withGlobal(prodLibRef.current)); update({ ...project, items: n }); }}>طبّق المكتبة على بنود المشروع</button>
             </div>
