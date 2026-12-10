@@ -19,11 +19,12 @@ function ordered(project: Project) {
     return { schedule, items };
 }
 
-const TYPE_TO_MSP: Record<LinkType, number> = { FF: 0, FS: 1, SF: 2, SS: 3 };
+// MSPDI: 0=FF, 1=FS, 2=SS, 3=SF — الترتيب ده من مواصفة MSPDI نفسها، مش من محركنا
+const TYPE_TO_MSP: Record<LinkType, number> = { FF: 0, FS: 1, SS: 2, SF: 3 };
 // خرائط أنواع القيود بين P6 وMS Project (MSP: 1=ALAP, 2=MSO, 3=MFO, 4=MSOA, 5=SNLT, 6=MEOA, 7=FNLT)
 const MSP_CSTR_TYPE: Record<number, string> = { 1: 'CS_ALAP', 2: 'CS_MSO', 3: 'CS_MFO', 4: 'CS_MSOA', 5: 'CS_SNLT', 6: 'CS_MEOA', 7: 'CS_FNLT' };
 const MSP_CSTR_CODE: Record<string, number> = { CS_ALAP: 1, CS_MSO: 2, CS_MFO: 3, CS_MSOA: 4, CS_MSOB: 4, CS_SNLT: 5, CS_MEOA: 6, CS_MEOB: 7, CS_FNLT: 7 };
-const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
+const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SS', 'SF'];
 
 // ---------------- MSPDI export ----------------
 export function exportMspdi(project: Project, name: string): string {
