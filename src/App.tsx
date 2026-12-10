@@ -4486,7 +4486,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onRepair={(items) => update({ ...project, items, whatIf: null })} />}
+        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />

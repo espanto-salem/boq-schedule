@@ -2,6 +2,8 @@
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks } from './logic';
 
+// أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
+export const INFORMATIONAL: QualityKind[] = ['high-float', 'long-lag', 'duplicate-name', 'zero-duration'];
 export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
 
 export interface QualityIssue {
@@ -85,8 +87,11 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
 
-    const weight = (kind: QualityKind) => kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
-    const penalty = issues.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
+    // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
+    const dismissed = new Set<string>(project.qDismissed || []);
+    const shown = issues.filter((entry) => !dismissed.has(entry.kind));
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
     // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
@@ -111,12 +116,12 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
     // الأهم مش الأكتر عددًا: الحلقة المقفولة هي السبب الجذري، فتتسمّى الأول
     const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
-    const top = issues.slice().sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
-    const why = top && issues.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
-    const summary = issues.length === 0
+    const top = shown.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
+    const why = top && shown.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
+    const summary = shown.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `في الجدول ${joinAr(issues.map(phrase))}، من أصل ${items.length} بند.${why}`;
-    return { score, issues, total: items.length, summary };
+        : `في الجدول ${joinAr(shown.map(phrase))}، من أصل ${items.length} بند.${why}`;
+    return { score, issues: shown, total: items.length, summary };
 }
 
 // حالة الاعتماد: بتتحسب من نفس قائمة الملاحظات، ومعادلة الدرجة نفسها ما اتغيرتش.
@@ -241,25 +246,26 @@ export function planRepair(kind: QualityKind, project: Project, report: QualityR
     return { kind, pairs, lags: [], blocked };
 }
 
-/** بيقلب الأزواج المتفق عليها بس. بيرجع البنود الجديدة + كلام يتقال للمستخدم */
+/** بيطبّق الإصلاحات المتفق عليها بس (قلب روابط + تقصير فروق). بيرجع البنود الجديدة + كلام يتقال للمستخدم */
 export function applyRepair(project: Project, plan: RepairPlan): { items: Project['items']; note: string } {
     type Pred = Project['items'][0]['preds'][0];
     const items = project.items.map((it) => {
-        const shortLag = plan.lags.filter((f) => f.to === it.id);
-        if (shortLag.length && !plan.pairs.length) {
-            const preds0 = (it.preds || []).map((p) => (shortLag.some((f) => f.from === p.id) ? { ...p, lag: 0 } : p));
-            return { ...it, preds: preds0 };
+        let preds: Pred[] = it.preds || [];
+        const dropIds = plan.pairs.filter((pair) => pair.b === it.id).map((pair) => pair.a);
+        if (dropIds.length) preds = preds.filter((p) => !dropIds.includes(p.id));
+        const lagFrom = new Set(plan.lags.filter((f) => f.to === it.id).map((f) => f.from));
+        if (lagFrom.size) preds = preds.map((p) => (lagFrom.has(p.id) ? { ...p, lag: 0 } : p));
+        const adds = plan.pairs.filter((pair) => pair.a === it.id);
+        if (adds.length) {
+            const have = new Set(preds.map((p) => p.id));
+            adds.forEach((pair) => { if (!have.has(pair.b)) preds = preds.concat([{ id: pair.b, type: pair.type as Pred['type'], lag: pair.lag } as Pred]); });
         }
-        const drop = plan.pairs.some((pair) => pair.b === it.id && (it.preds || []).some((p) => p.id === pair.a));
-        const add = plan.pairs.filter((pair) => pair.a === it.id);
-        if (!drop && !add.length) return it;
-        let preds: Pred[] = (it.preds || []).filter((p) => !plan.pairs.some((pair) => pair.b === it.id && pair.a === p.id));
-        const have = new Set(preds.map((p) => p.id));
-        add.forEach((pair) => { if (!have.has(pair.b)) preds = preds.concat([{ id: pair.b, type: pair.type as Pred['type'], lag: pair.lag } as Pred]); });
+        if (preds === it.preds) return it;
         return { ...it, preds };
     });
     const n = plan.pairs.length;
     const m = plan.lags.length;
+    if (m && n) return { items, note: `اتصلح ${n + m} حاجة: اتحوّل اتجاه ${n} رابط واتقصّر فارق ${m} رابط لصفر — الدرجة اتحدّثت.` };
     if (m) return { items, note: m === 1 ? 'اتقصّر فارق رابط واحد لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.' : `اتقصّرت ${m} فروق روابط لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.` };
     return { items, note: n === 1 ? 'اتقلبت علاقة واحدة لاتجاهها الصح — الدرجة اتحدّثت.' : `اتقلبت ${n} علاقات لاتجاهها الصح — الدرجة اتحدّثت.` };
 }

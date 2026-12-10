@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
-import { scheduleQuality, approvalState, planRepair, applyRepair, type RepairPlan } from './quality';
+import { scheduleQuality, approvalState, planRepair, applyRepair, INFORMATIONAL, type RepairPlan, type QualityKind } from './quality';
 import { planCloseout, FAR_GAP_SHARE } from './closeout';
 // نسب صحيحة بتجمع ١٠٠ بالظبط: بنقرّب لتحت وبنوزّع الباقي على أكبر كسور (أكبر باقي)
 const pctSplit = (vals: number[], total: number): number[] => {
@@ -29,7 +29,7 @@ type Props = {
     onGoPage?: (page: string) => void;
     onApprove?: (a: { at: string; score: number; by: string; reason?: string }) => void;
     onApplyCloseout?: (items: Item[]) => void;
-    onRepair?: (items: Item[]) => void;
+    onChange?: (next: { items: Item[]; qDismissed: string[] }) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -72,7 +72,7 @@ const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
 
-export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout, onRepair }: Props) {
+export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout, onChange }: Props) {
     const [sec, setSec] = useState<string>('all');
     // دخول السكلتون: 600ms بس، والأرقام محسوبة بالفعل — مش استنظار وهمي
     const [skel, setSkel] = useState(!REDUCED);
@@ -118,31 +118,48 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const [ovReason, setOvReason] = useState('');
     const approved = project.approval;
     const belowGate = quality.score < QUALITY_GATE;
-    // إصلاح الملاحظات: خطة بتتعرض الأول (لو فيها قلب روابط)، وبعد التنفيذ بنحفظ اللقطة عشان «تراجع» يرجّعها بالظبط
+    // إصلاح الملاحظات: خطة بتتعرض الأول، ولقطة كاملة قبل أي تغيير عشان «تراجع» يرجّع كل حاجة مرة واحدة
     const [fixPlan, setFixPlan] = useState<RepairPlan | null>(null);
+    const [bulk, setBulk] = useState(false);
     const [fixNote, setFixNote] = useState<string | null>(null);
-    const [undoFix, setUndoFix] = useState<Item[] | null>(null);
+    const [undoSnap, setUndoSnap] = useState<{ items: Item[]; qDismissed: string[] } | null>(null);
     const fixIssue = fixPlan ? quality.issues.find((entry) => entry.kind === fixPlan.kind) : undefined;
-    const startFix = (kind: Parameters<typeof planRepair>[0]) => {
-        setFixNote(null);
+    const dismissed = project.qDismissed || [];
+    const apply = (items: Item[], qDismissed: string[], note: string) => {
+        if (!onChange) return;
+        setUndoSnap({ items: project.items.slice(), qDismissed: dismissed.slice() });
+        setFixNote(note);
+        onChange({ items, qDismissed });
+    };
+    // دفعة واحدة: بس اللي ليه إصلاح حقيقي — المعلوماتي واللي محتاج قراره مبيتدخلش في الدفعة
+    const batchOf = () => {
+        const rev = planRepair('reversed', project, quality);
+        const lag = planRepair('long-lag', project, quality);
+        return { pairs: rev.pairs, lags: lag.lags, blocked: [...rev.blocked, ...lag.blocked] };
+    };
+    const batch = batchOf();
+    const batchCount = batch.pairs.length + batch.lags.length;
+    const skipped = quality.issues.filter((entry) => INFORMATIONAL.includes(entry.kind) || (!planRepair(entry.kind, project, quality).pairs.length && !planRepair(entry.kind, project, quality).lags.length)).map((entry) => entry.text);
+    const startFix = (kind: QualityKind) => {
+        setFixNote(null); setBulk(false);
         const plan = planRepair(kind, project, quality);
-        if (!plan.pairs.length && !plan.lags.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش حاجة تتصلح تلقائيًا في الملاحظة دي.' }); return; }
+        if (!plan.pairs.length && !plan.lags.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش إصلاح تلقائي آمن في الملاحظة دي.' }); return; }
         setFixPlan(plan);
     };
+    const startFixAll = () => {
+        setFixNote(null); setBulk(true);
+        setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, blocked: batch.blocked });
+    };
+    const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي بقت «مش عيب»: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» بيرجّعها.');
     const doFix = () => {
-        if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length) || !onRepair) return;
-        const before = project.items.slice();
+        if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length) || !onChange) return;
         const { items, note } = applyRepair(project, fixPlan);
-        setUndoFix(before);
-        setFixPlan(null);
-        setFixNote(note);
-        onRepair(items);
+        setFixPlan(null); setBulk(false);
+        apply(items, dismissed, note);
     };
     const undoRepair = () => {
-        if (!undoFix || !onRepair) return;
-        onRepair(undoFix);
-        setUndoFix(null);
-        setFixNote('رجعت زي ما كانت بالظبط قبل الإصلاح.');
+        if (!undoSnap || !onChange) return;
+        apply(undoSnap.items, undoSnap.qDismissed, 'رجعت زي ما كانت بالظبط قبل الإصلاح.');
     };
     const astate = approvalState(quality, QUALITY_GATE);
     const needOv = belowGate || astate.needsOverride;
@@ -426,33 +443,43 @@ body { margin: 0; padding: 0; }
             <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100 · ${astate.label}`}</span></div>
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
+            {!noItems ? <div className="boq-fixbar">
+                <button type="button" className="boq-btn is-primary boq-fixall" disabled={!batchCount || !onChange} title={batchCount ? '' : 'مفيش ملاحظة ليها إصلاح تلقائي آمن — الباقي معلومات أو محتاج قرارك.'} onClick={startFixAll}>✦ صلح كل الملاحظات{batchCount ? ` (${batchCount})` : ''}</button>
+            </div> : null}
             {!noItems && quality.issues.length ? <ul className="boq-issues">
-                {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}
-                    <button type="button" className="boq-btn is-quiet boq-fixbtn" onClick={() => startFix(entry.kind)}>صلح الملاحظة</button>
+                {quality.issues.map((entry) => <li key={entry.kind}>
+                    <span className="boq-issue-text"><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</span>
+                    <span className="boq-issue-acts">
+                        {INFORMATIONAL.includes(entry.kind)
+                            ? <button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => dismiss(entry.kind)}>مش عيب</button>
+                            : <button type="button" className="boq-btn is-primary boq-fixbtn" disabled={!onChange} onClick={() => startFix(entry.kind)}>✦ صلح</button>}
+                    </span>
                 </li>)}
             </ul> : null}
-            {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoFix ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
-            {fixPlan ? <div className="boq-modal" role="dialog" aria-label="صلح الملاحظة">
-                <div className="boq-modal-head"><h2>صلح الملاحظة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setFixPlan(null)}>×</button></div>
+            {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoSnap ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
+            {fixPlan ? <div className="boq-modal" role="dialog" aria-label={bulk ? 'صلح كل الملاحظات' : 'صلح'}>
+                <div className="boq-modal-head"><h2>{bulk ? 'صلح كل الملاحظات' : 'صلح'}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { setFixPlan(null); setBulk(false); }}>×</button></div>
                 {fixPlan.manual ? <p className="boq-p">{fixPlan.manual}</p> : <>
+                    {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length} إصلاح: {fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : ''}{fixPlan.pairs.length && fixPlan.lags.length ? ' و' : ''}{fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : ''}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
                     {fixPlan.pairs.length ? <>
                         <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب رابط واحد لاتجاهه الصح' : fixPlan.pairs.length === 2 ? 'هقلب رابطين لاتجاههم الصح' : `هقلب ${fixPlan.pairs.length} روابط لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
-                        <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}>«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</li>)}</ul>
+                        <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}><span className="boq-issue-text">«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span></li>)}</ul>
                     </> : null}
                     {fixPlan.lags.length ? <>
                         <p className="boq-p">{fixPlan.lags.length === 1 ? 'هقصّر فارق رابط واحد لصفر' : fixPlan.lags.length === 2 ? 'هقصّر فارقي رابطين لصفر' : `هقصّر فروق ${fixPlan.lags.length} روابط لصفر`} — الفارق أطول من مدة البند اللي قبله، فمش وقت شغل معتاد:</p>
-                        <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}>«{f.fromName}» → «{f.toName}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</li>)}</ul>
+                        <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}><span className="boq-issue-text">«{f.fromName}» → «{f.toName}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</span></li>)}</ul>
                     </> : null}
+                    {bulk && skipped.length ? <p className="boq-note">مش هلمس: {skipped.join(' · ')} — دي معلومات أو محتاجة قرارك، مش إصلاح تلقائي.</p> : null}
                     {fixPlan.blocked.length ? <p className="boq-note is-warn">{fixPlan.blocked.join(' ')}</p> : null}
                 </>}
                 <div className="boq-modal-acts">
                     {fixPlan.manual ? <>
                         {fixIssue?.ids?.length ? <button type="button" className="boq-btn is-primary" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
-                        <button type="button" className="boq-btn is-quiet" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
-                        <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>تمام</button>
+                        <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>اقفل</button>
                     </> : <>
-                        <button type="button" className="boq-btn is-primary" onClick={doFix}>نفّذ الإصلاح</button>
-                        <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>إلغاء</button>
+                        <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { setFixPlan(null); setBulk(false); }}>إلغاء</button>
                     </>}
                 </div>
             </div> : null}
