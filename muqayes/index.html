@@ -381,6 +381,14 @@ p{margin:0}
 .keyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .keyrow .field{flex:1;min-width:220px}
 .srcbox-foot{display:flex;gap:10px;align-items:center;padding-top:4px}
+/* الموبايل: الأرقام الأساسية فوق في شريط واحد، فمفيش داعي نكرّرها في كروت كبيرة */
+@media (max-width:760px){
+  #priceStats{display:none}
+  #priceStats .stat{padding:12px}
+  .cols-list{grid-template-columns:1fr}
+  #baseCompare .tbl th:nth-child(3),#baseCompare .tbl td:nth-child(3){display:none}
+  #sectionReport .tbl th:nth-child(3),#sectionReport .tbl td:nth-child(3){display:none}
+}
 
 </style>
 </head>
