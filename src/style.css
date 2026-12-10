@@ -3697,3 +3697,8 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-libfold { margin-top: 6px; }
 .boq-libfold > summary { cursor: pointer; font-weight: 700; color: var(--ds-ink-2, #1f2a44); padding: 8px 10px; background: #f3f5f9; border: 1px solid #e3e8f0; border-radius: 10px; }
 .boq-libfold[open] > summary { margin-bottom: 8px; }
+
+/* صفحة السعر: زر الخطة السنوية كان بنص كحلي على خلفية كحلية، والرابطين بخط تحتهم — النص مايتقراش */
+.lp-price-cta .lp-start { text-decoration: none; }
+.lp-price-cta .lp-start.is-alt { color: #fff; }
+.lp-price-cta .lp-start.is-alt:hover, .lp-price-cta .lp-start.is-alt:focus-visible { background: rgba(255,255,255,.14); color: #fff; }

@@ -376,7 +376,6 @@ const XER_SCHEMA: Record<string, Record<string, string[]>> = {
         CURRTYPE: F('curr_id\tdecimal_digit_cnt\tcurr_symbol\tdecimal_symbol\tdigit_group_symbol\tpos_curr_fmt_type\tneg_curr_fmt_type\tcurr_type\tcurr_short_name\tgroup_digit_cnt\tbase_exch_rate'),
         UDFTYPE: F('udf_type_id\ttable_name\tudf_type_name\tudf_type_label\tlogical_data_type'),
         MEMOTYPE: F('memo_type_id\tseq_num\teps_flag\tproj_flag\twbs_flag\ttask_flag\tmemo_type'),
-        FINTMPL: F('fintmpl_id\tfintmpl_name\tdefault_flag'),
         OBS: F('obs_id\tparent_obs_id\tguid\tseq_num\tobs_name\tobs_descr'),
         PROJECT: F('proj_id\trsrc_self_add_flag\trsrc_multi_assign_flag\tproject_flag\tname_sep_char\tproj_short_name\tclndr_id\tcritical_drtn_hr_cnt\tdef_cost_per_qty\tlast_recalc_date\tplan_start_date\tplan_end_date\tscd_end_date\tadd_by_name\tcritical_path_type\trem_target_link_flag\tloaded_scope_level'),
         CALENDAR: F('clndr_id\tdefault_flag\tclndr_name\tproj_id\tclndr_type\tclndr_data'),
@@ -565,7 +564,6 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
         })]),
         tbl('UDFTYPE', [mk(S.UDFTYPE || [], { udf_type_id: 9001, table_name: 'TASK', udf_type_name: 'gadwal_boq', udf_type_label: 'Gadwal BOQ', logical_data_type: 'FT_TEXT', super_flag: 'N' })]),
         tbl('MEMOTYPE', [mk(S.MEMOTYPE || [], { memo_type_id: 1, seq_num: 2600, eps_flag: 'N', proj_flag: 'Y', wbs_flag: 'Y', task_flag: 'N', memo_type: 'Cost Breakdown' })]),
-        tbl('FINTMPL', [[1, 'Calendar', 'Y']]),
         tbl('OBS', [mk(S.OBS || [], { obs_id: 1, parent_obs_id: '', guid: '', seq_num: 0, obs_name: (name || 'Enterprise').slice(0, 60), obs_descr: '<HTML><BODY></BODY></HTML>' })]),
         tbl('PROJECT', [mk(S.PROJECT || [], {
             proj_id: 1, fy_start_month_num: 1, rsrc_self_add_flag: 'Y', allow_complete_flag: 'N', rsrc_multi_assign_flag: 'Y', checkout_flag: 'N',

@@ -3377,10 +3377,11 @@ export function App() {
             <section className="lp-price" id="boq-price" aria-labelledby="boq-price-h">
                 <h2 id="boq-price-h">الأسعار</h2>
                 <div className="lp-price-grid">
-                    <div className="lp-price-card"><b>{PRICE_MONTHLY_TXT}</b><span>تتجدد شهريًا</span></div>
-                    <div className="lp-price-card is-best"><b>{PRICE_YEARLY_TXT}</b><span>توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م عن الدفع الشهري</span></div>
+                    <div className="lp-price-card"><b>{PRICE_MONTHLY_TXT}</b><span>دفعة واحدة كل 30 يوم</span></div>
+                    <div className="lp-price-card is-best"><b>{PRICE_YEARLY_TXT}</b><span>دفعة واحدة كل 365 يوم · توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م عن الشهري</span></div>
                 </div>
-                <p className="lp-price-note">{TRIAL_TXT} — والاشتراك بيفتح كل ميزات «سلاحك السري» بلا حدود على حسابك.</p>
+                <p className="lp-price-note">{TRIAL_TXT} — وبعدها الاشتراك بيفتح كل ميزات «سلاحك السري» بلا حدود على حسابك.</p>
+                <p className="lp-price-note">مفيش خصم تلقائي ومفيش بطاقة: بتدفع على واتساب مرة واحدة، وبنفعّل حسابك للمدة اللي دفعت عنها. لو مجددتش، ميزات بريميوم بتتقفل وبياناتك بتفضل موجودة ومقروءة.</p>
                 <div className="lp-cta">
                     <div className="lp-price-cta">
                         <a className="lp-start" href={waPlanUrl('monthly')} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
@@ -5098,7 +5099,7 @@ export function App() {
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
         </div>, document.body)}
         {createPortal(<div className="boq-verbar">
-            <span className="boq-ver" dir="ltr" title={`نسخة التطبيق: ${__BUILD__}`}>{String(__BUILD__).slice(-6)}</span>
+            <span className="boq-ver" dir="ltr" title={`رقم البناء الكامل: ${typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}`}>نسخة {typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}</span>
             <button type="button" className={`boq-verupd${newVer ? ' is-new' : ''}`} title="تحديث حقيقي: يمسح نسخة الكاش القديمة وينزّل آخر نسخة من السيرفر" onClick={() => {
                 if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return;
                 void hardUpdate();
