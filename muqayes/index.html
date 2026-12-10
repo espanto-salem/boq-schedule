@@ -1221,11 +1221,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         (lines || []).forEach(function (ln) {
             var rate = Number(ln.rate) || 0;
             var amount = rate > 0 ? round2(costOf({ qty: ln.qty, rate: rate })) : 0;
-            var kind = rate > 0 ? (ln.kind || 'base') : 'none';
+            // سعر صفر مكتوب = مسعّر. خانة فاضية = مش مسعّر.
+            var hasPrice = (ln.hasPrice === true) || rate > 0;
+            var kind = hasPrice ? (ln.kind || 'base') : 'none';
             var rec = { id: ln.id, rate: rate, qty: ln.qty || 0, amount: amount, kind: kind, section: ln.section || '' };
             out.lines.push(rec);
             out.count += 1;
-            if (rate > 0) {
+            if (hasPrice) {
                 out.priced += 1;
                 out.total += amount;
                 if (kind === 'manual') { out.manual += 1; out.confirmed += 1; }
@@ -1237,7 +1239,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (!bySection[key]) { bySection[key] = { key: key, label: ln.sectionLabel || key || 'البنود', total: 0, priced: 0, unpriced: 0, count: 0, rows: [] }; order.push(key); }
             var sec = bySection[key];
             sec.count += 1; sec.total += amount; sec.rows.push(ln.row);
-            if (rate > 0) sec.priced += 1; else sec.unpriced += 1;
+            if (hasPrice) sec.priced += 1; else sec.unpriced += 1;
         });
         out.total = round2(out.total);
         order.forEach(function (k) { bySection[k].total = round2(bySection[k].total); out.sections.push(bySection[k]); });
@@ -1472,6 +1474,8 @@ function extractItems(book, opts) {
             out.push({
                 kind: 'item', sheet: sheet.name, row: row.r, code, name: name.trim(), unit: unitRaw,
                 qty, rate, amount: num(amountRaw),
+                hasRate: String(rateRaw == null ? '' : rateRaw).trim() !== '',
+                hasQty: String(qtyRaw == null ? '' : qtyRaw).trim() !== '',
                 colName: cols.name, colUnit: cols.unit, colQty: cols.qty,
                 colRate: cols.rate, colAmount: cols.amount, colCode: cols.code
             });
@@ -2242,6 +2246,7 @@ window.MuqayesCloud = (function () {
             code: it.code, name: it.name, unit: it.unit, qty: it.qty,
             cols: { rate: it.colRate, amount: it.colAmount, qty: it.colQty },
             rate0: it.rate || 0,
+            hasRate0: !!it.hasRate,
             candidates: [], best: null, band: MT.BANDS[3], status: 'none',
             chosen: null, manualRate: null
         }));
@@ -2356,7 +2361,8 @@ window.MuqayesCloud = (function () {
         if (ln.status === 'manual') return ln.manualRate || 0;
         if (ln.chosen) return BB.buildUp(ln.chosen.rate, trade(ln), S.coef).total;
         // سعر موجود في ملفه هو مصدر زي أي مصدر: بيظهر، وبيتحسب، وبيتغيّر بس لما هو يعتمد غيره
-        if ((ln.rate0 || 0) > 0) return ln.rate0;
+        // الصفر المكتوب في الملف سعر حقيقي، مش خانة فاضية
+        if (ln.hasRate0) return ln.rate0 || 0;
         if (ln.estimate && ln.estimate.mid > 0) return ln.estimate.mid;
         return 0;
     }
@@ -2372,8 +2378,12 @@ window.MuqayesCloud = (function () {
             }
             return { type: 'manual', label: 'سعر يدوي', cls: 'b-warn', sub: 'كتبته انت', date: todayISO() };
         }
-        if (!ln.chosen && (ln.rate0 || 0) > 0) {
-            return { type: 'file', label: 'من ملفك', cls: 'b-info', sub: 'السعر اللي كان في الملف — تاريخه مش معروف', date: '' };
+        if (!ln.chosen && ln.hasRate0) {
+            return {
+                type: 'file', label: 'من ملفك', cls: 'b-info',
+                sub: (ln.rate0 || 0) > 0 ? 'السعر اللي كان في الملف — تاريخه مش معروف' : 'صفر مسجّل في الملف — بند بسعر صفر، محسوب مسعّر',
+                date: ''
+            };
         }
         if (ln.estimate && ln.estimate.mid > 0) {
             return {
@@ -2456,7 +2466,14 @@ window.MuqayesCloud = (function () {
 
     /* البنود اللي هتتكتب فعلًا في الملف: لها عمود سعر، أو هيتضاف لها عمود */
     function writableLines(addCols) {
-        return S.lines.filter((l) => effectiveRate(l) > 0 && (l.cols.rate != null || (addCols && addCols[l.sheet])));
+        // بنكتب بس الأسعار اللي البرنامج هو اللي بيحطها: اعتمادك أو تعديلك أو تقدير.
+        // السعر اللي جاي من ملفك أصلاً مش بنعيد كتابته — إعادة كتابته بتحوّل المعادلة رقم.
+        return S.lines.filter((l) => {
+            const setting = l.status === 'manual' || (l.status === 'accepted' && !!l.chosen) || (l.status === 'estimate' && !!l.estimate);
+            if (!setting) return false;
+            const priced = effectiveRate(l) > 0 || (l.status === 'manual' && l.manualRate === 0);
+            return priced && (l.cols.rate != null || (addCols && addCols[l.sheet]));
+        });
     }
 
     /* المسار الوحيد للفلوس: كل رقم في التطبيق بييجي من هنا */
@@ -2468,7 +2485,7 @@ window.MuqayesCloud = (function () {
     function lineKind(ln) {
         if (ln.status === 'manual') return 'manual';
         if (ln.status === 'estimate') return 'estimate';
-        if (!ln.chosen && (ln.rate0 || 0) > 0) return 'file';
+        if (!ln.chosen && ln.hasRate0) return 'file';
         if (ln.estimate && ln.estimate.mid > 0) return 'estimate';
         return 'base';
     }
@@ -2476,7 +2493,8 @@ window.MuqayesCloud = (function () {
         const src = lines || S.lines;
         const mapped = src.map((ln) => ({
             id: ln.id, row: ln.row, qty: ln.qty, rate: effectiveRate(ln),
-            kind: lineKind(ln), section: sectionOf(ln)
+            kind: lineKind(ln), section: sectionOf(ln),
+            hasPrice: ln.status === 'manual' ? (ln.manualRate != null) : (ln.chosen ? true : (ln.hasRate0 || (ln.estimate && ln.estimate.mid > 0)))
         }));
         const m = MM.money(mapped);
         // اسم القسم للعرض
@@ -3563,7 +3581,7 @@ window.MuqayesCloud = (function () {
             <label class="check"><input type="checkbox" id="optNote" /> سطر ملاحظة في آخر الشيت (تاريخ التسعير والمصدر وعدد البنود الناقصة) — <b>بيزيد صف جديد في ملفك</b></label>
             <p class="hint" style="margin-top:6px">من غير ما تعلّم على دول، التصدير بيغيّر خلايا بس — نفس الشيتات ونفس الصفوف ونفس الأعمدة، مفيش حاجة بتتضاف.</p>
             ${notes.length ? `<div class="warnbox" style="margin-top:10px">في ملفك عنوان بيقول إن المقايسة <b>بدون أسعار</b>: «${esc(notes[0].text)}»
-                <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" checked /> اكتب عنوان جديد مكانه في الملف المصدَّر</label>
+                <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" /> اكتب عنوان جديد مكانه في الملف المصدَّر — <b>بيغيّر صف العنوان في ملفك</b></label>
                 <input class="field" id="optTitleNew" placeholder="العنوان الجديد — مثال: جدول الكميات والأسعار — مسعّرة" value="${esc(t.unpriced ? X.pricedTitle(notes[0].text).replace('مسعّرة', 'مسعّرة جزئيًا') : X.pricedTitle(notes[0].text))}" /></div>` : ''}
             <div class="divider"></div>
             <button class="btn btn-primary" id="btnDoExport" style="width:100%" ${t.priced ? '' : 'disabled'}>${t.priced ? 'تصدير الملف' : (S.base.versions.length ? 'مفيش بند مسعّر — التصدير مقفول' : 'مفيش قاعدة أسعار — ارفعها الأول')}</button>
