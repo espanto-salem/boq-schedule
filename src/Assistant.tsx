@@ -21,7 +21,7 @@ const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً
 // مفيش سعر في الكارت: التسعير موقوف بقرار المستخدم، والبريميوم بيتم بالتواصل مع المطور
 function PriceLine({ compact }: { compact?: boolean }) {
     return <p className={compact ? 'boq-price-line is-compact' : 'boq-price-line'}>
-        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT}
+        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT.replace('14', '١٤')}
     </p>;
 }
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»', film: '«الفيلم»' };
@@ -59,7 +59,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
             <li>الفيلم المتحرك — مشروعك بيتبني على الشاشة، جاهز يتبعت للعميل</li>
         </ul>
         <PriceLine />
-        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">كلّم المطور على واتساب</a>
         <small>الاشتراك بيتفعّل على حسابك بعد الاتفاق مع المطور على واتساب — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
     </div>;
 }

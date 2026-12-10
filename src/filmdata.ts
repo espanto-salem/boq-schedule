@@ -61,7 +61,7 @@ export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
     if (maxConcurrent) moments.push({
         day: Math.round((busiest.startDay + busiest.endDay) / 2),
         title: `أزحم شهر: ${busiest.label} ${busiest.year}`,
-        line: `${activeAr(maxConcurrent)} في نفس الوقت — أي تعطيل هنا بيبان على طول في الجدول.`,
+        line: `${activeAr(maxConcurrent)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.`,
         tone: 'warn',
     });
     if (firstCritical) moments.push({
@@ -84,4 +84,86 @@ export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
 export function momentAt(moments: FilmMoment[], day: number, window = 3): FilmMoment | null {
     const hit = moments.find((m) => day >= m.day - window && day <= m.day + window);
     return hit || null;
+}
+
+/** مشهد الفيلم: صفوف أنشطة (جانت) بدل أعمدة — المسار الحرج دايمًا موجود، والتأخير من خط الأساس لو موجود */
+export interface SceneRow {
+    id: string; name: string; code: string; sec: string; es: number; ef: number; dur: number; critical: boolean;
+    /** كام يوم عمل اتأخر عن خط الأساس — null يعني مفيش خط أساس فمش بنقول رقم */
+    delay: number | null;
+}
+export interface FilmScene { rows: SceneRow[]; total: number; months: FilmMonth[]; finishLabel: string; criticalCount: number; hasBaseline: boolean; hiddenRows: number }
+
+const ROW_CAP = 14;
+export function filmScene(schedule: Schedule, project: Project): FilmScene {
+    const plan = filmPlan(schedule, project);
+    const base = project.baselinePlan && project.baselinePlan.items ? project.baselinePlan.items : null;
+    const all = (schedule.items || []).slice();
+    const critical = all.filter((i) => i.critical).sort((a, b) => (a.es - b.es) || (b.dur - a.dur));
+    const rest = all.filter((i) => !i.critical).sort((a, b) => (b.dur - a.dur) || (a.es - b.es));
+    // اسم القسم الحقيقي بس: «قسم» أو أي بديل فاضي مش اسم قسم
+    const secOf = (i: { sec?: string; sub?: string }) => {
+        const raw = (i.sec || i.sub || '').trim();
+        if (!raw || raw === 'قسم' || raw.length < 3) return '';
+        return raw;
+    };
+    // الصفوف: لازم المشهد يغطي الشهور كلها — بنقسم الزمن لشرائح وناخد من كل شريحة أطول بند (والحرج أولوية)
+    // بدل ما نكدّس أول المشروع ونفضّي آخره
+    const span = Math.max(1, schedule.total || 1);
+    const buckets: typeof all[] = Array.from({ length: ROW_CAP }, () => [] as typeof all);
+    all.forEach((i) => {
+        const slot = Math.min(ROW_CAP - 1, Math.max(0, Math.floor(((i.es || 0) / span) * ROW_CAP)));
+        buckets[slot].push(i);
+    });
+    const rank = (a: typeof all[number], b: typeof all[number]) => ((b.critical ? 1 : 0) - (a.critical ? 1 : 0)) || ((b.dur || 0) - (a.dur || 0));
+    const picked: typeof all = [];
+    const taken = new Set<string>();
+    // ١) كل بنود المسار الحرج الأول — هو اللي المشهد بيتكلم عنه، لازم يبان أحمر
+    critical.slice().sort((a, b) => (b.dur || 0) - (a.dur || 0)).forEach((i) => {
+        if (picked.length < ROW_CAP && !taken.has(i.id)) { picked.push(i); taken.add(i.id); }
+    });
+    // ٢) وبعدين شريحة من كل فترة زمنية مش مغطاة، عشان المشهد يغطي المشروع من أوله لآخره
+    const slotOf = (es: number) => Math.min(ROW_CAP - 1, Math.max(0, Math.floor((es / span) * ROW_CAP)));
+    const covered = new Set<number>(picked.map((i) => slotOf(i.es || 0)));
+    buckets.forEach((list, slot) => {
+        if (picked.length >= ROW_CAP || covered.has(slot)) return;
+        const hit = list.slice().sort(rank).find((i) => !taken.has(i.id));
+        if (hit) { picked.push(hit); taken.add(hit.id); covered.add(slot); }
+    });
+    // ٣) كمالة لو لسه فيه مكان
+    if (picked.length < ROW_CAP) {
+        [...critical, ...rest].forEach((i) => { if (picked.length < ROW_CAP && !taken.has(i.id)) { picked.push(i); taken.add(i.id); } });
+    }
+    // الترتيب للعرض: مجموعات الأقسام ورا بعض (زي الجانت الحقيقي)، وجوه كل قسم بالبداية
+    const secOrder = new Map<string, number>();
+    picked.forEach((i) => {
+        const sec = secOf(i);
+        if (!sec) return;
+        const prev = secOrder.get(sec);
+        if (prev === undefined || (i.es || 0) < prev) secOrder.set(sec, i.es || 0);
+    });
+    picked.sort((a, b) => {
+        const sa = secOf(a); const sb = secOf(b);
+        const oa = sa ? (secOrder.get(sa) ?? 1e9) : 1e9;
+        const ob = sb ? (secOrder.get(sb) ?? 1e9) : 1e9;
+        if (oa !== ob) return oa - ob;
+        return (a.es - b.es) || (b.dur - a.dur);
+    });
+    const rows: SceneRow[] = picked.map((i) => {
+        const b = base ? base[i.id] : undefined;
+        const delay = b && Number.isFinite(b.es) ? Math.round((i.es || 0) - b.es) : null;
+        return {
+            id: i.id, name: short(i.name || ''), code: (i.code || '').trim(), sec: secOf(i), es: Math.max(0, i.es || 0), ef: Math.max(0, i.ef || 0),
+            dur: Math.max(0, i.dur || 0), critical: !!i.critical, delay: delay !== null && delay > 0 ? delay : null,
+        };
+    });
+    return {
+        rows,
+        total: plan.total,
+        months: plan.months,
+        finishLabel: plan.finishLabel,
+        criticalCount: plan.criticalCount,
+        hasBaseline: !!base,
+        hiddenRows: Math.max(0, all.length - rows.length),
+    };
 }
