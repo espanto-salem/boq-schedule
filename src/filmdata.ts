@@ -15,10 +15,16 @@ export interface FilmPlan {
 }
 
 const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const short = (name: string) => (name || '').length > 34 ? `${name.slice(0, 33)}…` : (name || '');
+const short = (name: string) => {
+    const t = (name || '').trim();
+    if (t.length <= 60) return t;
+    const cut = t.slice(0, 60);
+    const at = cut.lastIndexOf(' ');
+    return `${(at > 20 ? cut.slice(0, at) : cut).trim()}…`;
+};
 
 // أرقام عربية + صيغة الجمع الصح: «بند واحد» / «بندين» / «٧ بنود» / «١٣ بند»
-const F = (n: number) => Math.round(n).toLocaleString('ar-EG', { useGrouping: false });
+const F = (n: number) => Math.round(n).toLocaleString('en-US', { useGrouping: false });
 export const itemsAr = (n: number) => n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${F(n)} بنود` : `${F(n)} بند`;
 export const activeAr = (n: number) => n === 1 ? 'بند واحد شغال' : n === 2 ? 'بندين شغالين' : n <= 10 ? `${F(n)} بنود شغالين` : `${F(n)} بند شغال`;
 export const daysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ? 'يومين عمل' : n <= 10 ? `${F(n)} أيام عمل` : `${F(n)} يوم عمل`;
@@ -64,19 +70,25 @@ export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
         line: `${activeAr(maxConcurrent)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.`,
         tone: 'warn',
     });
+    const mid = (b: { es: number; ef: number }) => Math.max(2, Math.min(total - 2, Math.round((b.es + b.ef) / 2)));
     if (firstCritical) moments.push({
-        day: firstCritical.es,
+        day: mid(firstCritical),
         title: 'أول بند على المسار الحرج',
         line: `«${short(firstCritical.name)}» — ${daysAr(firstCritical.dur)}، وأي تأخير فيه بيمشي على المشروع كله.`,
         tone: 'info',
     });
     if (longest) moments.push({
-        day: longest.es,
+        day: mid(longest),
         title: 'أطول بند في الجدول',
         line: `«${short(longest.name)}» — ${daysAr(longest.dur)} لوحده.`,
         tone: 'info',
     });
     moments.sort((a, b) => a.day - b.day);
+    // لحظتين على نفس اليوم = واحدة بس بتظهر — نبعّدهم عشان كل واحدة تقف لوحدها
+    const gap = Math.max(8, Math.round(total / 20));
+    for (let i = 1; i < moments.length; i++) {
+        if (moments[i].day - moments[i - 1].day < gap) moments[i].day = Math.min(total - 2, moments[i - 1].day + gap);
+    }
     return { total, bars, months, moments, finishLabel, maxConcurrent, criticalCount: criticalBars.length };
 }
 

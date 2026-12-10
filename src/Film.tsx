@@ -6,7 +6,21 @@ const W = 1280;
 const H = 720;
 const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", sans-serif';
 // نمط أرقام واحد للفيلم كله: عربي-هندي من غير فواصل آلاف (بند، أيام، تواريخ، سنوات)
-const F = (n: number) => Math.round(n).toLocaleString('ar-EG', { useGrouping: false });
+const F = (n: number) => Math.round(n).toLocaleString('en-US', { useGrouping: false });
+/** قص عند مسافة بمقاس العرض الحقيقي — القطع في نص كلمة مرفوض */
+const fitText = (ctx: CanvasRenderingContext2D, text: string, maxW: number) => {
+    if (ctx.measureText(text).width <= maxW) return text;
+    const words = text.split(/\s+/);
+    const keep = words.slice();
+    while (keep.length > 1 && ctx.measureText(`${keep.join(' ')}…`).width > maxW) keep.pop();
+    let out = `${keep.join(' ')}…`;
+    if (ctx.measureText(out).width > maxW) {
+        let one = keep[0] || text;
+        while (one.length > 1 && ctx.measureText(`${one}…`).width > maxW) one = one.slice(0, -1);
+        out = `${one}…`;
+    }
+    return out;
+};
 // ألوان أقسام المشروع في العمود الجانبي
 const SEC_COLORS = ['#4a90d9', '#9b7ede', '#f2a93b', '#3faf7a', '#e0709a', '#38b6c9', '#8d6e63', '#7c9a3f', '#d96459', '#5c6bc0'];
 
@@ -51,8 +65,11 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
     const rafRef = useRef(0);
     const startedRef = useRef(false);
     const recRef = useRef<MediaRecorder | null>(null);
+    const holdRef = useRef<{ key: number; until: number } | null>(null);
     const canRecord = typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
     const palette = useMemo(() => readPalette(), [themeTag]);
+    // خطّاف تشخيص: لحظات الخطر بأيامها (بيستخدمه فحص الإثبات)
+    useEffect(() => { (window as any).__filmMoments = plan.moments; }, [plan]);
     const C = palette;
 
     // الفيلم بيتبع ثيم التطبيق لحظة بلحظة (غامق/فاتح) — نفس اللي المستخدم شايفه حواليه
@@ -157,11 +174,11 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             // الكود في عمود لوحده
             if (row.code) {
                 ctx.textAlign = 'right'; ctx.fillStyle = C.muted; ctx.font = `600 11px ${FONT}`;
-                ctx.fillText(row.code.slice(0, 10), codeRight, y + rowH / 2 + 4);
+                ctx.fillText(`\u2066${row.code.slice(0, 10)}\u2069`, codeRight, y + rowH / 2 + 4);
             }
             // الاسم
             ctx.textAlign = 'right'; ctx.fillStyle = C.ink; ctx.font = `600 ${rowH >= 26 ? 14 : 12}px ${FONT}`;
-            ctx.fillText(row.name, nameRight, y + rowH / 2 + 5);
+            ctx.fillText(fitText(ctx, row.name, nameW - 10), nameRight, y + rowH / 2 + 5);
             // الشريط
             ctx.save(); ctx.globalAlpha = row.critical ? 0.55 : 0.72;
             ctx.fillStyle = row.critical ? C.danger : C.bar;
@@ -186,7 +203,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
 
         const active = plan.bars.filter((r) => r.es <= d && r.ef >= d).length;
         const moment = momentAt(plan.moments, d, Math.max(2, Math.round(total / 40)));
-        const monthNow = scene.months.find((m) => d >= m.startDay && d <= m.endDay);
+        const monthNow = scene.months.find((m) => d >= m.startDay && d <= m.endDay) || scene.months.slice().sort((a, b) => Math.abs(a.startDay - d) - Math.abs(b.startDay - d))[0];
         const boxY = 576;
         ctx.fillStyle = C.card; ctx.strokeStyle = C.line; ctx.lineWidth = 1;
         const rr = 18;
@@ -226,6 +243,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const step = (now: number) => {
             const dt = now - last; last = now;
             setDay((prev) => {
+                // كل لحظة خطر بتقف على الشاشة ٢٫٦ ثانية — مش بتعدّي في لمحة
+                const hold = momentAt(plan.moments, prev, Math.max(2, Math.round(plan.total / 40)));
+                if (hold) {
+                    if (!holdRef.current || holdRef.current.key !== hold.day) { holdRef.current = { key: hold.day, until: now + 2600 }; return prev; }
+                    if (now < holdRef.current.until) return prev;
+                }
                 const next = prev + (dt * plan.total) / 12000;
                 if (next >= plan.total - 1) { setPlaying(false); return plan.total - 1; }
                 return next;
@@ -269,7 +292,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             setNote(`اتنزّل الفيديو (${Math.round(blob.size / 1024)} كيلوبايت) — جاهز يتبعت للعميل على واتساب.`);
         };
         rec.start();
-        window.setTimeout(() => { try { rec.stop(); } catch (e) { void e; setRecording(false); } }, 12500);
+        window.setTimeout(() => { try { rec.stop(); } catch (e) { void e; setRecording(false); } }, 26000);
     };
 
     return <div className="boq-film">

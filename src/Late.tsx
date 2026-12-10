@@ -6,10 +6,14 @@ import { readPalette } from './Film';
 const W = 1280;
 const H = 720;
 const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", sans-serif';
-const F = (n: number) => Math.round(n).toLocaleString('ar-EG', { useGrouping: false });
+const F = (n: number) => Math.round(n).toLocaleString('en-US', { useGrouping: false });
 /** ٥ في الخط ده بتتقرأ صفر (دايرة) — نكتب الأيام كلام في العنوان والحكم */
-const WORDS: Record<number, string> = { 1: 'يوم واحد', 2: 'يومين', 3: 'ثلاثة أيام', 4: 'أربعة أيام', 5: 'خمسة أيام', 6: 'ستة أيام', 7: 'سبعة أيام', 8: 'ثمانية أيام', 9: 'تسعة أيام', 10: 'عشرة أيام', 20: 'عشرين يوم' };
-const daysWord = (n: number) => WORDS[Math.round(n)] || `${F(n)} يوم عمل`;
+const daysWord = (n: number) => {
+    const v = Math.round(n);
+    if (v === 1) return 'يوم عمل واحد';
+    if (v === 2) return 'يومين عمل';
+    return v <= 10 ? `${v} أيام عمل` : `${v} يوم عمل`;
+};
 const arDigits = (t: string) => t.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 
 /** نفس الصفوف في اللوحاتين، وفيها آخر بند بينتهي عند نهاية المشروع عشان الخط يلمس البار */
