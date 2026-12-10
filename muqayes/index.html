@@ -266,6 +266,41 @@ p{margin:0}
 .src-line.src-old{background:#fdf3e7}
 .src-line .sl-warn{color:#9a5b12;font-weight:700}
 
+/* ---------- أدوات شاشة التسعير ---------- */
+.pricetools{margin-bottom:10px}
+.pt-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.pt-search{flex:1;min-width:180px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px}
+.pt-chk{margin:0;font-size:12.5px}
+.pt-count{font-size:11.5px;margin-inline-start:auto}
+.tbl tr.unpriced td{background:#fffdf6}
+
+/* ---------- عرض الكامل والكلمات المشتركة ---------- */
+.mrow.full .mrow-title .nm{-webkit-line-clamp:unset;display:block}
+.mrow.full .cand .cname{-webkit-line-clamp:unset;display:block}
+.cand .cname mark{background:#d9f2ec;color:var(--brand-ink);border-radius:3px;padding:0 1px}
+@media (max-width:760px){
+  .pt-row{gap:8px}
+  .pt-search{min-width:0;flex:1 1 100%}
+  .pt-count{margin-inline-start:0;flex-basis:100%}
+}
+
+/* ---------- مجموعات الفلاتر ---------- */
+.fgroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0}
+.fgroup + .fgroup{border-top:1px dashed var(--line-2)}
+.flabel{font-size:11px;color:var(--muted);font-weight:700;min-width:38px}
+
+/* ---------- سطر الحالة الدائم ---------- */
+.statusline{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 13px;margin-bottom:10px;font-size:12px;color:var(--ink-2)}
+.statusline b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---------- ملخص ثابت على الموبايل ---------- */
+.mobsummary{display:none}
+@media (max-width:760px){
+  .mobsummary{display:flex;position:sticky;top:0;z-index:5;gap:10px;justify-content:space-between;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:11.5px;color:var(--muted)}
+  .mobsummary b{display:block;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .mobsummary .warn b{color:#b45309}
+}
+
 </style>
 </head>
 <body>
@@ -305,7 +340,7 @@ p{margin:0}
         <div class="topbar-sub" id="topbarSub"></div>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-ghost" id="btnOpenBoq">افتح مقايسة</button>
+        <button class="btn btn-ghost" id="btnOpenBoq">مقايسة جديدة</button>
       </div>
     </header>
 
@@ -353,6 +388,7 @@ p{margin:0}
             <p>لكل بند بنعرض أفضل 3 مرشحين من قاعدتك، ومستوى الثقة وسببه. مفيش اعتماد غير بضغطة منك.</p>
           </div>
         </div>
+        <div id="matchStatus"></div>
         <div class="toolbar" id="matchFilters"></div>
         <div id="matchBulk"></div>
         <div id="matchList" class="stack"></div>
@@ -367,7 +403,9 @@ p{margin:0}
           </div>
           <button class="btn btn-primary" id="btnGoExport">الانتقال للتصدير</button>
         </div>
+        <div id="priceMobSummary"></div>
         <div id="priceStats" class="stats"></div>
+        <div id="priceTools" class="pricetools"></div>
         <div id="priceTable" class="card table-card"></div>
         <div id="buildPanel" class="card"></div>
       </section>
@@ -1596,8 +1634,29 @@ root.BoqXlsx = API;
         });
         return { sum, priced, unpriced, count: S.lines.length };
     }
+    function sharedSet(itemName) {
+        const set = {};
+        N.tokenize(itemName || '').forEach((t) => { set[t] = 1; });
+        return set;
+    }
+    function highlightShared(text, itemName) {
+        const set = sharedSet(itemName);
+        return String(text || '').split(/(\s+)/).map((w) => {
+            if (!w || /^\s+$/.test(w)) return w;
+            const toks = N.tokenize(w);
+            return toks.some((t) => set[t]) ? '<mark>' + esc(w) + '</mark>' : esc(w);
+        }).join('');
+    }
+    function sharedRatio(text, itemName) {
+        const set = sharedSet(itemName);
+        const toks = N.tokenize(text || '');
+        if (!toks.length) return 0;
+        return Math.round((toks.filter((t) => set[t]).length / toks.length) * 100);
+    }
+
     function evidenceText(ln) {
-        const rs = (ln.reasons || (ln.best && ln.best.reasons) || []).filter(Boolean);
+        const rs = (ln.reasons || (ln.best && ln.best.reasons) || []).filter(Boolean)
+            .filter((r) => !/كلمة مشتركة/.test(String(r)));
         if (!rs.length) return ln.best ? '' : 'مفيش بند قريب في القاعدة';
         return rs.map((r) => String(r).replace(/[\d٠-٩]+\s*كلمة/gi, 'كلمات').replace(/[\d٠-٩]+\s*%/g, '').replace(/\s{2,}/g, ' ').trim()).join(' · ');
     }
@@ -1746,9 +1805,24 @@ root.BoqXlsx = API;
         }
         const counts = { all: S.lines.length, high: 0, likely: 0, doubt: 0, none: 0, accepted: 0, manual: 0 };
         S.lines.forEach((ln) => { const k = bandKey(ln); counts[k] = (counts[k] || 0) + 1; });
+        // عدّاد الثقة بيفضل على تصنيف المطابقة نفسها حتى بعد الاعتماد
+        const bandCounts = { all: S.lines.length, high: 0, likely: 0, doubt: 0, none: 0 };
+        S.lines.forEach((ln) => { const k = (ln.band && ln.band.key) || 'none'; bandCounts[k] = (bandCounts[k] || 0) + 1; });
         const highN = counts.high || 0, likelyN = counts.likely || 0, doubtN = counts.doubt || 0;
         const willAccept = highN + (S.includeLikely ? likelyN : 0);
-        $('matchFilters').innerHTML = FILTERS.map((f) => `<button class="chip ${S.filter === f.key ? 'on' : ''}" data-filter="${f.key}">${f.label}<span class="c">${counts[f.key] || 0}</span></button>`).join('');
+        const v = activeVersion();
+        const acc0 = counts.accepted || 0, man0 = counts.manual || 0;
+        const status = `<div class="statusline">
+            <span>اتقرأ <b>${S.lines.length}</b> بند من ${S.proj ? S.proj.sheets.length : 0} شيت</span>
+            <span>· قاعدة الأسعار: <b>${esc(v ? v.name : '—')}</b> (${v ? v.entries.length : 0} بند)</span>
+            <span>· معتمد: <b>${acc0}</b>${man0 ? ` + يدوي <b>${man0}</b>` : ''}</span>
+            <span>· فاضل: <b>${S.lines.length - acc0 - man0}</b></span>
+        </div>`;
+        $('matchStatus').innerHTML = status;
+        const BANDS_UI = [['all', 'الكل'], ['high', 'مؤكد'], ['likely', 'مرجّح'], ['doubt', 'مشكوك'], ['none', 'لا مطابقة']];
+        const STATE_UI = [['all', 'الكل'], ['accepted', 'معتمد'], ['manual', 'يدوي']];
+        $('matchFilters').innerHTML = `<div class="fgroup"><span class="flabel">الثقة</span>${BANDS_UI.map(([k, l]) => `<button class="chip ${(S.filterBand || 'all') === k ? 'on' : ''}" data-band="${k}">${l}<span class="c">${k === 'all' ? counts.all : (counts[k] || 0)}</span></button>`).join('')}</div>
+            <div class="fgroup"><span class="flabel">الحالة</span>${STATE_UI.map(([k, l]) => `<button class="chip ${(S.filterState || 'all') === k ? 'on' : ''}" data-state="${k}">${l}<span class="c">${k === 'all' ? counts.all : (counts[k] || 0)}</span></button>`).join('')}</div>`;
         $('matchBulk').innerHTML = `<div class="bulkbar">
             <button class="btn btn-sm btn-primary" id="btnAcceptHigh" ${willAccept ? '' : 'disabled'}>${S.includeLikely ? `اعتماد ${highN} مؤكد + ${likelyN} مرجّح` : `اعتماد المؤكد فقط (${highN})`}</button>
             <label class="check" style="margin:0"><input type="checkbox" id="optLikely" ${S.includeLikely ? 'checked' : ''} /> ضم المرجّح كمان (${likelyN})</label>
@@ -1756,7 +1830,14 @@ root.BoqXlsx = API;
         </div>`;
         const bh = $('btnAcceptHigh'); if (bh) bh.onclick = () => acceptBulk(!!S.includeLikely);
         const ol = $('optLikely'); if (ol) ol.onchange = (e) => { S.includeLikely = !!e.target.checked; renderMatch(); };
-        const list = S.lines.filter((ln) => S.filter === 'all' ? true : bandKey(ln) === S.filter);
+        const fb = S.filterBand || 'all', fs = S.filterState || 'all';
+        const list = S.lines.filter((ln) => {
+            const k = bandKey(ln);
+            if (fb !== 'all' && k !== fb) return false;
+            if (fs === 'accepted' && !(ln.status === 'accepted' || ln.status === 'manual')) return false;
+            if (fs === 'manual' && ln.status !== 'manual') return false;
+            return true;
+        });
         $('matchList').innerHTML = list.length ? list.map(matchRow).join('') : '<div class="card empty">مفيش بنود في الفلتر ده.</div>';
     }
 
@@ -1785,7 +1866,7 @@ root.BoqXlsx = API;
             <div class="mrow-head">
                 <div class="mrow-idx">${ln.idx}</div>
                 <div class="mrow-title">
-                    <div class="nm">${esc(ln.name.slice(0, 180))}${ln.name.length > 180 ? '…' : ''}</div>
+                    <div class="nm" data-full-text="${esc(ln.name)}">${esc(ln.name.slice(0, 180))}${ln.name.length > 180 ? '…' : ''}</div>
                     <div class="mrow-meta">
                         <span class="badge b-muted">${esc(unitLabel(ln.unit))}</span>
                         <span class="hint">الكمية ${money(ln.qty)}</span>
@@ -1802,15 +1883,16 @@ root.BoqXlsx = API;
                 ${cands.length ? cands.map((c, i) => `
                     <label class="cand ${ln.chosen === c.entry ? 'picked' : ''}">
                         <input type="radio" name="c-${ln.id}" ${ln.chosen === c.entry ? 'checked' : ''} data-pick="${ln.id}:${i}" />
-                        <span class="cname">${esc(c.entry.name.slice(0, 220))}${c.entry.name.length > 220 ? '…' : ''}
-                            <span class="creasons">${esc((c.reasons || []).join(' · '))}</span></span>
+                        <span class="cname"><span class="cname-txt">${highlightShared(c.entry.name.slice(0, 220), ln.name)}${c.entry.name.length > 220 ? '…' : ''}</span>
+                            <span class="creasons">تطابق ${sharedRatio(c.entry.name, ln.name)}% من كلمات البند${(c.reasons || []).filter((r) => !/كلمة مشتركة/.test(String(r))).length ? ' · ' + esc((c.reasons || []).filter((r) => !/كلمة مشتركة/.test(String(r))).join(' · ')) : ''}</span></span>
                         <span class="crate"><span class="cu">سعر الوحدة</span><b>${money(c.entry.rate)}</b></span>
                     </label>`).join('') : '<div class="cand" style="cursor:default"><span class="cname hint">مفيش مرشح قريب في القاعدة — دوّر بإيدك أو اكتب سعر.</span></div>'}
             </div>
             <div class="mrow-foot">
-                <button class="btn btn-sm" data-accept="${ln.id}">اعتماد</button>
+                <button class="btn btn-sm btn-primary" data-accept="${ln.id}">اعتماد</button>
                 <button class="btn btn-sm btn-ghost" data-search="${ln.id}">ابحث في القاعدة</button>
                 <button class="btn btn-sm btn-ghost" data-manual="${ln.id}">سعر يدوي</button>
+                <button class="btn btn-sm btn-ghost" data-expand="${ln.id}">عرض الكامل</button>
                 ${ln.status === 'accepted' || ln.status === 'manual' ? `<button class="btn btn-sm btn-ghost" data-clear="${ln.id}">إلغاء</button>` : ''}
                 ${ln.chosen ? `<span class="hint" style="margin-inline-start:auto">معتمد: ${esc(ln.chosen.name.slice(0, 46))}…</span>` : ''}
                 ${ln.status === 'manual' ? `<span class="hint" style="margin-inline-start:auto">سعرك: ${money(ln.manualRate)}</span>` : ''}
@@ -1878,22 +1960,51 @@ root.BoqXlsx = API;
     }
 
     /* ---------------- 4) التسعير ---------------- */
+    function renderPriceTools(list) {
+        const el = $('priceTools');
+        if (!el) return;
+        const unpriced = S.lines.filter((l) => !(effectiveRate(l) > 0)).length;
+        el.innerHTML = `<div class="pt-row">
+            <input class="field pt-search" id="priceSearch" type="search" placeholder="ابحث في البنود أو الأكواد" value="${esc(S.pSearch || '')}" />
+            <label class="check pt-chk"><input type="checkbox" id="optOnlyUnpriced" ${S.pOnlyUnpriced ? 'checked' : ''} /> غير مسعّر فقط (${unpriced})</label>
+            <span class="hint pt-count">بيتعرض ${list.length} من ${S.lines.length} بند</span>
+        </div>`;
+        const s = $('priceSearch');
+        if (s) s.oninput = (e) => {
+            S.pSearch = e.target.value;
+            const pos = e.target.selectionStart;
+            renderPrice();
+            const el2 = $('priceSearch');
+            if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (err) { /* ignore */ } }
+        };
+        const c = $('optOnlyUnpriced');
+        if (c) c.onchange = (e) => { S.pOnlyUnpriced = !!e.target.checked; renderPrice(); };
+    }
+
     function renderPrice() {
         if (!S.lines.length) { $('priceStats').innerHTML = ''; $('priceTable').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('buildPanel').innerHTML = ''; return; }
         const t = totals();
         const v = activeVersion();
         const oldest = S.lines.filter((l) => l.chosen).map((l) => l.chosen.date).filter(Boolean).sort()[0];
+        const mob = `<div class="mobsummary">
+            <span><b>${t.priced}/${t.count}</b> مسعّر</span>
+            <span><b>${money(t.sum)}</b> إجمالي جزئي</span>
+            <span class="${t.unpriced ? 'warn' : ''}"><b>${t.unpriced}</b> بدون سعر</span>
+        </div>`;
+        const msl = $('priceMobSummary'); if (msl) msl.innerHTML = mob;
         $('priceStats').innerHTML = `
             <div class="stat hero"><div class="v money">${money(t.sum)}</div><div class="l">إجمالي جزئي (ج.م) — ${t.priced} من ${t.count} بند (${Math.round((t.priced / Math.max(1, t.count)) * 100)}%)</div></div>
             <div class="stat"><div class="v">${t.priced}/${t.count}</div><div class="l">بنود مسعّرة</div></div>
             <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر</div></div>
             <div class="stat"><div class="v" style="font-size:14px;line-height:1.4">${v ? esc(v.name) : '—'}</div><div class="l">${v ? 'أقدم سعر ' + (oldest ? ageLabel(oldest) : '—') : 'مفيش قاعدة'}</div></div>`;
+        const rows0 = priceList();
+        if (!rows0.length) { $('priceTable').innerHTML = '<div class="empty">مفيش بنود مطابقة للفلتر.</div>'; renderPriceTools(rows0); renderBuild(); return; }
         $('priceTable').innerHTML = `<table class="tbl">
             <thead><tr><th style="width:34px">م</th><th>البند</th><th style="width:56px">الوحدة</th><th style="width:74px">الكمية</th>
             <th style="width:96px">سعر الوحدة</th><th style="width:110px">الإجمالي</th><th style="width:190px">المصدر</th><th style="width:92px">تاريخ السعر</th></tr></thead>
-            <tbody>${S.lines.map((ln) => {
+            <tbody>${priceList().map((ln) => {
                 const rate = effectiveRate(ln), src = sourceInfo(ln);
-                return `<tr data-pline="${ln.id}" class="${S.sel === ln.id ? 'sel' : ''}">
+                return `<tr data-pline="${ln.id}" class="${S.sel === ln.id ? 'sel' : ''}${(effectiveRate(ln) > 0) ? '' : ' unpriced'}">
                     <td data-l="م">${ln.idx}</td>
                     <td class="item-name">${esc(ln.name.slice(0, 120))}${ln.name.length > 120 ? '…' : ''}</td>
                     <td data-l="الوحدة">${esc(unitLabel(ln.unit))}</td>
@@ -1904,7 +2015,17 @@ root.BoqXlsx = API;
                     <td data-l="تاريخ السعر">${src.date ? `<span class="hint">${dateLabel(src.date)}${src.type === 'db' ? ' · ' + ageLabel(src.date) : ''}</span>` : '—'}</td>
                 </tr>`;
             }).join('')}</tbody></table>`;
+        renderPriceTools(priceList());
         renderBuild();
+    }
+
+    function priceList() {
+        const q = String(S.pSearch || '').trim().toLowerCase();
+        return S.lines.filter((l) => {
+            if (S.pOnlyUnpriced && effectiveRate(l) > 0) return false;
+            if (!q) return true;
+            return String(l.name || '').toLowerCase().indexOf(q) >= 0 || String(l.code || '').toLowerCase().indexOf(q) >= 0;
+        });
     }
 
     function renderBuild() {
@@ -2061,7 +2182,17 @@ root.BoqXlsx = API;
         document.querySelectorAll('.step').forEach((b) => b.onclick = () => setScreen(b.dataset.screen));
         document.querySelectorAll('#tabbar button').forEach((b) => b.onclick = () => setScreen(b.dataset.screen));
         $('btnPickBoq').onclick = () => $('fileBoq').click();
-        $('btnOpenBoq').onclick = () => $('fileBoq').click();
+        $('btnOpenBoq').onclick = () => {
+            if (!S.proj) { $('fileBoq').click(); return; }
+            openModal(`<h3>تبدأ مقايسة جديدة؟</h3>
+                <p class="hint" style="margin-top:8px">المقايسة المفتوحة دلوقتي «${esc(S.proj.name)}» هتتقفل، والمطابقات اللي اعتمدتها فيها مش هتتحفظ. قاعدة الأسعار على جهازك مش هتتأثر.</p>
+                <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+                    <button class="btn btn-primary" data-close>سيبها زي ما هي</button>
+                    <button class="btn" id="btnNewBoqYes">أيوه، ابدأ مقايسة جديدة</button>
+                </div>`);
+            const y = $('btnNewBoqYes');
+            if (y) y.onclick = () => { closeModal(); $('fileBoq').click(); };
+        };
         $('fileBoq').onchange = (e) => { openBoqFile(e.target.files[0]); e.target.value = ''; };
         $('btnPickDb').onclick = () => $('fileDb').click();
         $('fileDb').onchange = (e) => { openDbFile(e.target.files[0]); e.target.value = ''; };
@@ -2072,11 +2203,12 @@ root.BoqXlsx = API;
         drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openBoqFile(f); });
 
         document.addEventListener('click', (e) => {
-            const el = e.target.closest('[data-filter],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-pline],[data-activate],[data-del],[data-pickdb],[data-close]');
+            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-activate],[data-del],[data-pickdb],[data-close]');
             if (!el) return;
             if (el.dataset.close) { closeModal(); return; }
             if (el.id === 'btnExportBase') { exportBaseJson(); return; }
-            if (el.dataset.filter) { S.filter = el.dataset.filter; renderMatch(); return; }
+            if (el.dataset.band) { S.filterBand = el.dataset.band; renderMatch(); return; }
+            if (el.dataset.state) { S.filterState = el.dataset.state; renderMatch(); return; }
             if (el.dataset.activate) { S.base.activeId = el.dataset.activate; saveBase(); runMatch(); renderAll(); toast('اتغيّرت القاعدة النشطة'); return; }
             if (el.dataset.del) {
                 const id = el.dataset.del;
@@ -2109,6 +2241,14 @@ root.BoqXlsx = API;
         document.addEventListener('click', (e) => {
             if (e.target.id === 'btnAcceptHigh') acceptBulk(false);
             if (e.target.id === 'btnAcceptLikely') acceptBulk(true);
+            const ex = e.target.closest && e.target.closest('[data-expand]');
+            if (ex) {
+                const row = ex.closest('.mrow');
+                const on = row.classList.toggle('full');
+                ex.textContent = on ? 'اختصار' : 'عرض الكامل';
+                const nm = row.querySelector('.nm');
+                if (nm) nm.textContent = on ? (nm.dataset.fullText || nm.textContent) : (nm.dataset.fullText || '').slice(0, 180) + ((nm.dataset.fullText || '').length > 180 ? '…' : '');
+            }
         });
     }
     function byId(id) { return S.lines.filter((l) => l.id === id)[0]; }
