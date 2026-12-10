@@ -141,7 +141,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
         : `في الجدول ${joinAr(shown.map(phrase))}، من أصل ${items.length} بند.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
-    const scoreNote = blocking.length ? `${baseAfterCycle} محسوبة — الحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
+    const scoreNote = blocking.length ? `الدرجة الحقيقية ${baseAfterCycle} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
     return { score, issues: shown, total: items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
 }
 
@@ -165,7 +165,8 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     if (openEnds / n >= REVIEW_SHARE) rev.push(`${openEnds} طرف مفتوح (${pct(openEnds)}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
     if (cnt('long-lag') / n >= REVIEW_SHARE) rev.push(`${cnt('long-lag')} بند بعلاقة تأخير أكتر من 5 أيام (${pct(cnt('long-lag'))}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
     if (rev.length) return { key: 'review', label: 'يحتاج مراجعة', reasons: rev, hardBlock: false, needsOverride: true };
-    if (report.score < gate) return { key: 'review', label: 'يحتاج مراجعة', reasons: [`الدرجة ${report.score} أقل من ${gate}`], hardBlock: false, needsOverride: true };
+    // الدرجة هي اللي بتحكم: تحت العتبة يبقى «غير صالح للاعتماد» — مش حكم تاني بيتخانق مع الرقم
+    if (report.score < gate) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: [`الدرجة ${report.score} أقل من ${gate}`], hardBlock: false, needsOverride: true };
     return report.issues.length ? { key: 'prelim', label: 'صالح مبدئيًا', reasons: [report.summary], hardBlock: false, needsOverride: false } : { key: 'ok', label: 'صالح للاعتماد', reasons: [], hardBlock: false, needsOverride: false };
 }
 
