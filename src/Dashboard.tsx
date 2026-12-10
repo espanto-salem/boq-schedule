@@ -619,9 +619,13 @@ body { margin: 0; padding: 0; }
                 <div className="boq-counts-grid">
                     <div><b>{schedule.items.length}</b><span>بند في الجدول</span></div>
                     <div><b>{sections.length}</b><span>قسم في المقايسة</span></div>
-                    <div><b>{critItems.length}</b><span>بند على المسار الحرج</span></div>
+                    <div><b>{critAll.length}</b><span>بند حرج (سماحية صفر)</span></div>
                     <div><b>{Math.round(schedule.total)}</b><span>يوم عمل</span></div>
                 </div>
+                {/* رقم واحد للحرج في كل الشاشات: سماحية صفر. والشرح بيقول الرقم ده جاي منين */}
+                <p className="boq-dash-sub boq-critnote">{critAll.length === critItems.length
+                    ? `الـ${critAll.length} كلهم على أطول مسار واحد.`
+                    : `${critItems.length} على أطول مسار + ${critAll.length - critItems.length} على مسارات موازية — الرقم واحد في كل الشاشات: سماحية صفر.`}</p>
             </div>
         </div>
 
