@@ -378,6 +378,9 @@ p{margin:0}
 .sb-rate{text-align:left;font-variant-numeric:tabular-nums}
 .sb-note{font-size:11px}
 .src-open{margin-top:5px;font-size:11px;padding:2px 7px}
+.keyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.keyrow .field{flex:1;min-width:220px}
+.srcbox-foot{display:flex;gap:10px;align-items:center;padding-top:4px}
 
 </style>
 </head>
@@ -457,6 +460,7 @@ p{margin:0}
         </div>
         <div id="cloudCard"></div>
         <div id="dbList" class="stack"></div>
+        <div id="settingsCard"></div>
         <input type="file" id="fileDb" accept=".xlsx,.xlsm,.csv,.json" hidden />
       </section>
 
@@ -493,6 +497,7 @@ p{margin:0}
         <div id="priceStats" class="stats"></div>
         <div id="priceTools" class="pricetools"></div>
         <div id="baseCompare"></div>
+        <div id="sectionReport"></div>
         <div id="priceTable" class="card table-card"></div>
         <div id="buildPanel" class="card"></div>
       </section>
@@ -1922,6 +1927,16 @@ window.MuqayesCloud = (function () {
             getActive: async function () {
                 const d = await metaDoc().get();
                 return d.exists ? (d.data() || {}).activeBaseId || null : null;
+            },
+
+            setSetting: async function (k, v) {
+                const o = {}; o[k] = v; o.updatedAt = new Date().toISOString();
+                await metaDoc().set(o, { merge: true });
+            },
+
+            getSetting: async function (k) {
+                const d = await metaDoc().get();
+                return d.exists ? ((d.data() || {})[k] || null) : null;
             }
         };
         return api;
@@ -1990,6 +2005,8 @@ window.MuqayesCloud = (function () {
         deleteBase: function (id) { return backend.deleteBase(id); },
         renameBase: function (id, name) { return backend.renameBase(id, name); },
         setActive: function (id) { return backend.setActive(id); },
+        setSetting: function (k, v) { if (!backend || !backend.setSetting) return Promise.reject(new Error('مش متاح')); return backend.setSetting(k, v); },
+        getSetting: function (k) { if (!backend || !backend.getSetting) return Promise.resolve(null); return backend.getSetting(k); },
         getActive: function () { return backend.getActive(); },
         markSynced: function () { S.lastSync = new Date().toISOString(); emit(); }
     };
@@ -2300,6 +2317,7 @@ window.MuqayesCloud = (function () {
         if (ln.chosen) return BB.buildUp(ln.chosen.rate, trade(ln), S.coef).total;
         // سعر موجود في ملفه هو مصدر زي أي مصدر: بيظهر، وبيتحسب، وبيتغيّر بس لما هو يعتمد غيره
         if ((ln.rate0 || 0) > 0) return ln.rate0;
+        if (ln.estimate && ln.estimate.mid > 0) return ln.estimate.mid;
         return 0;
     }
     function sourceInfo(ln) {
@@ -2316,6 +2334,13 @@ window.MuqayesCloud = (function () {
         }
         if (!ln.chosen && (ln.rate0 || 0) > 0) {
             return { type: 'file', label: 'من ملفك', cls: 'b-info', sub: 'السعر اللي كان في الملف — تاريخه مش معروف', date: '' };
+        }
+        if (ln.estimate && ln.estimate.mid > 0) {
+            return {
+                type: 'estimate', label: 'تقديري', cls: 'b-warn',
+                sub: 'تقدير ذكاء اصطناعي · مدى ' + money(ln.estimate.low) + '–' + money(ln.estimate.high) + ' · مش سعر من قاعدتك',
+                date: ln.estimate.at || ''
+            };
         }
         if (ln.chosen) {
             const v = activeVersion();
@@ -2404,6 +2429,7 @@ window.MuqayesCloud = (function () {
         if (ln.status === 'manual') return 'manual';
         if (ln.status === 'estimate') return 'estimate';
         if (!ln.chosen && (ln.rate0 || 0) > 0) return 'file';
+        if (ln.estimate && ln.estimate.mid > 0) return 'estimate';
         return 'base';
     }
     function moneyOf(lines) {
@@ -2660,6 +2686,7 @@ window.MuqayesCloud = (function () {
     /* ---------------- 2) القاعدة ---------------- */
     function renderDb() {
         renderCloudCard();
+        setTimeout(renderSettings, 0);
         if (!S.base.versions.length) {
             $('dbList').innerHTML = `<div class="card empty">مفيش قاعدة أسعار بعد. ارفع ملف فيه عمود للبند وعمود للسعر، أو ملف JSON.</div>`;
             return;
@@ -3117,6 +3144,70 @@ window.MuqayesCloud = (function () {
         };
     }
 
+    /* ---- المفتاح الشخصي + التقدير الذكي (اختياري، ومش بيدوس على أي سعر) ---- */
+    function geminiKey() { return (S.settings && S.settings.geminiKey) || ''; }
+
+    function renderSettings() {
+        const host = $('settingsCard');
+        if (!host) return;
+        host.innerHTML = `<div class="card">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                    <h3>التقدير الذكي</h3>
+                    <div class="hint" style="margin-top:4px">المكان محجوز لمصدر تقدير: لو اتوصل، أي بند مالوش سعر في قاعدتك هيقدر ياخد تقدير بمدى (أقل وأعلى)، وبيتكتب في الملف والشاشة بعلامة «تقديري» — مش سعر من قاعدتك، ومش بيدوس على سعر قاعدة ولا على سعر في ملفك ولا على تعديلك بإيدك.</div>
+                </div>
+                <span class="badge b-muted">مش مفعّل</span>
+            </div>
+            <div class="divider"></div>
+            <p class="hint">مفيش مصدر تقدير موصول دلوقتي، والبرنامج مش بيدفع ولا بيطلب مفتاح مدفوع. لحد ما يتوصّل مصدر، أي بند من غير سعر بيفضل من غير سعر — وده مقصود.</p>
+        </div>`;
+    }
+
+    async function loadKeyFromCloud() {
+        if (!CL.getSetting) return;
+        try {
+            const v = await CL.getSetting('geminiKey');
+            if (v) { S.settings = S.settings || {}; S.settings.geminiKey = v; renderSettings(); }
+        } catch (e) { }
+    }
+
+    function estimateModal(id) {
+        const ln = byId(id);
+        if (!ln) return;
+        openModal(`<h3>التقدير الذكي مش مفعّل</h3>
+            <p class="hint" style="margin-top:8px">مفيش مصدر تقدير موصول بالبرنامج، فمفيش تقدير بيتعمل. البند ده بيفضل من غير سعر لحد ما تعتمده من قاعدتك أو تكتب سعره بإيدك — ومفيش رقم من عندنا.</p>
+            <p class="hint" style="margin-top:8px">لو المصدر اتوصّل بعدين، التقدير هيظهر بعلامة «تقديري» وبمدى أقل وأعلى، ومش هيدوس على أي سعر تاني.</p>
+            <div style="margin-top:14px"><button class="btn btn-primary" data-close="1">تمام</button></div>`);
+    }
+
+    async function askEstimate(ln, near) {
+        const key = geminiKey();
+        const refs = (near || []).map((c) => `- ${c.name} | ${c.unit || ''} | ${c.rate} ج.م`).join('\n');
+        const prompt = 'انت مساعد تسعير مقاولات مصري. عندك بند مقايسة ومحتاج تقدير سعر الوحدة بالجنيه المصري.\n'
+            + 'البند: ' + ln.name + '\nالوحدة: ' + (ln.unit || '') + '\nالكمية: ' + ln.qty + '\n'
+            + (refs ? 'أقرب بنود من قاعدة أسعار صاحب العمل (مرجع فقط):\n' + refs + '\n' : '')
+            + 'رجّع JSON فقط بالشكل: {"low": رقم, "mid": رقم, "high": رقم, "confidence": "منخفض|متوسط|عالي", "reason": "سطر واحد بالعربي"}\n'
+            + 'لو البند مش واضح أو مفيش مرجع كافي، خلي الثقة "منخفض" والمدى واسع. متخترعش أرقام دقيقة.';
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
+        const r = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } })
+        });
+        if (!r.ok) {
+            const t = await r.text().catch(() => '');
+            throw new Error(r.status === 400 || r.status === 403 ? 'المفتاح مرفوض من جوجل — راجع المفتاح في الإعدادات' : ('جوجل رد بخطأ ' + r.status + (t ? ' — ' + t.slice(0, 120) : '')));
+        }
+        const j = await r.json();
+        const txt = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map((p) => p.text || '').join('') : '';
+        const m = txt.match(/\{[\s\S]*\}/);
+        if (!m) throw new Error('الرد مش مفهوم — حاول تاني');
+        const o = JSON.parse(m[0]);
+        const num = (v) => X.num(v);
+        const low = num(o.low), mid = num(o.mid), high = num(o.high);
+        if (!(mid > 0)) throw new Error('التقدير رجع من غير رقم');
+        return { low: low || mid, mid, high: high || mid, conf: o.confidence || '', reason: o.reason || '', at: todayISO() };
+    }
+
     /* ---------------- 4) التسعير ---------------- */
     function renderPriceTools(list) {
         const el = $('priceTools');
@@ -3197,6 +3288,41 @@ window.MuqayesCloud = (function () {
         return rows;
     }
 
+    /* ---- تقرير الأقسام: مجموع كل قسم في حدوده، من غير ما نلمس ملفه ---- */
+    function renderSectionReport() {
+        const host = $('sectionReport');
+        if (!host) return;
+        if (!S.lines.length) { host.innerHTML = ''; return; }
+        const m = moneyOf();
+        const secs = m.sections.filter((x) => x.key);
+        if (!secs.length) { host.innerHTML = ''; return; }
+        const rows = secs.map((sec) => {
+            const rs = sec.rows.slice().sort((a, b) => a - b);
+            const range = rs.length ? 'صف ' + rs[0] + '–' + rs[rs.length - 1] : '—';
+            const name = sec.key.split('|').slice(1).join('|') || sec.label;
+            return `<tr>
+                <td class="item-name">${esc(name)}</td>
+                <td class="hint">${range}</td>
+                <td class="num">${sec.count}</td>
+                <td class="num ${sec.unpriced ? 'warn-t' : ''}">${sec.unpriced}</td>
+                <td class="num money">${money(sec.total)}</td>
+            </tr>`;
+        }).join('');
+        host.innerHTML = `<div class="card">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                    <h3>مجموع كل قسم</h3>
+                    <div class="hint" style="margin-top:4px">محسوب على صفوف كل قسم زي ما هي في ملفك. ملفك مفيهوش صفوف مجموع للأقسام، والتقرير ده في البرنامج بس — التصدير مش بيضيف صفوف ولا أعمدة، بيغيّر خلايا بس.</div>
+                </div>
+                <span class="badge b-muted">في البرنامج فقط</span>
+            </div>
+            <div class="table-card" style="border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:auto">
+                <table class="tbl"><thead><tr><th>القسم</th><th style="width:110px">الصفوف</th><th style="width:70px">بنود</th><th style="width:90px">بدون سعر</th><th style="width:140px">المجموع</th></tr></thead>
+                <tbody>${rows}</tbody></table>
+            </div>
+        </div>`;
+    }
+
     function renderBaseCompare() {
         const host = $('baseCompare');
         if (!host) return;
@@ -3267,6 +3393,7 @@ window.MuqayesCloud = (function () {
         }
         $('priceTable').style.display = ''; $('buildPanel').style.display = '';
         renderBaseCompare();
+        renderSectionReport();
         const t = totals();
         const priceMoney = moneyOf();
         const v = activeVersion();
@@ -3303,7 +3430,7 @@ window.MuqayesCloud = (function () {
                     <span class="sb-name">${esc(r.name)}${r.active ? ' <span class="badge b-ok">النشطة</span>' : ''}${r.isFile ? ' <span class="badge b-info">من الملف</span>' : ''}</span>
                     <span class="sb-rate">${r.rate ? money(r.rate) + ' ج.م' : '<span class="hint">مفيش سعر</span>'}</span>
                     <span class="sb-note hint">${r.isFile ? esc(r.note) : (r.none ? 'مفيش بند قريب' : esc((r.band || {}).label || ''))}${r.entry ? ' · ' + esc(String(r.entry.name || '').slice(0, 60)) + '…' : ''}</span>
-                </div>`).join('')}</div></td></tr>` : ''}`;
+                </div>`).join('')}<div class="srcbox-foot"><button class="btn btn-sm" data-estimate="${ln.id}">تقدير ذكي — مش مفعّل</button>${ln.estimate ? `<span class="hint">آخر تقدير: ${money(ln.estimate.mid)} ج.م</span>` : ''}</div></div></td></tr>` : ''}`;
             }).join('')}</tbody></table>`;
         renderPriceTools(priceList());
         renderBuild();
@@ -3402,8 +3529,9 @@ window.MuqayesCloud = (function () {
         const notes = S.proj.notes || [];
         $('exportOptions').innerHTML = `<h3>خيارات الملف</h3>
             ${noRateCol ? `<label class="check"><input type="checkbox" id="optAddCols" checked /> ملفك مفيهوش عمود سعر — ضيف عمودين «سعر الوحدة» و«الإجمالي» في آخر الجدول</label>` : ''}
-            <label class="check"><input type="checkbox" id="optAudit" checked /> ضيف شيت «تفاصيل التسعير» (المصدر والتاريخ والثقة لكل بند)</label>
-            <label class="check"><input type="checkbox" id="optNote" checked /> سطر ملاحظة في آخر الشيت (تاريخ التسعير والمصدر وعدد البنود الناقصة)</label>
+            <label class="check"><input type="checkbox" id="optAudit" /> ضيف شيت «تفاصيل التسعير» (المصدر والتاريخ والثقة لكل بند) — <b>بيزيد شيت جديد في ملفك</b></label>
+            <label class="check"><input type="checkbox" id="optNote" /> سطر ملاحظة في آخر الشيت (تاريخ التسعير والمصدر وعدد البنود الناقصة) — <b>بيزيد صف جديد في ملفك</b></label>
+            <p class="hint" style="margin-top:6px">من غير ما تعلّم على دول، التصدير بيغيّر خلايا بس — نفس الشيتات ونفس الصفوف ونفس الأعمدة، مفيش حاجة بتتضاف.</p>
             ${notes.length ? `<div class="warnbox" style="margin-top:10px">في ملفك عنوان بيقول إن المقايسة <b>بدون أسعار</b>: «${esc(notes[0].text)}»
                 <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" checked /> حدّثه في الملف المصدَّر لـ</label>
                 <input class="field" id="optTitleNew" value="${esc(t.unpriced ? X.pricedTitle(notes[0].text).replace('مسعّرة', 'مسعّرة جزئيًا') : X.pricedTitle(notes[0].text))}" /></div>` : ''}
@@ -3553,7 +3681,7 @@ window.MuqayesCloud = (function () {
         drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openBoqFile(f); });
 
         document.addEventListener('click', (e) => {
-            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-rateedit],[data-revertrate],[data-srcline],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
+            const el = e.target.closest('[data-band],[data-state],[data-accept],[data-pick],[data-search],[data-manual],[data-clear],[data-expand],[data-pline],[data-rateedit],[data-revertrate],[data-srcline],[data-estimate],[data-activate],[data-del],[data-rename],[data-dlbase],[data-pickdb],[data-close]');
             if (!el) return;
             if (el.dataset.close) { closeModal(); return; }
             if (el.id === 'btnExportBase') { exportBaseJson(); return; }
@@ -3590,6 +3718,7 @@ window.MuqayesCloud = (function () {
             if (el.dataset.clear) { const ln = byId(el.dataset.clear); if (ln) { ln.status = 'suggested'; ln.chosen = null; ln.manualRate = null; ln.band = ln.best ? ln.best.band : MT.BANDS[3]; if (!ln.best) ln.status = 'none'; renderAll(); } return; }
             if (el.dataset.pline) { S.sel = el.dataset.pline; renderPrice(); }
             if (el.dataset.rateedit) { startRateEdit(el.dataset.rateedit); return; }
+            if (el.dataset.estimate) { estimateModal(el.dataset.estimate); return; }
             if (el.dataset.srcline) { S.srcOpen = S.srcOpen || {}; S.srcOpen[el.dataset.srcline] = !S.srcOpen[el.dataset.srcline]; renderPrice(); return; }
             if (el.dataset.revertrate) { const ln0 = byId(el.dataset.revertrate); revertRate(ln0); renderAll(); toast('رجّع سعر القاعدة'); return; }
         });
