@@ -341,6 +341,12 @@ p{margin:0}
   .bc-actions{width:100%}
   .bc-actions .btn{flex:1;justify-content:center}
 }
+.empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:34px 22px}
+.empty-state .es-ic{width:46px;height:46px;border-radius:14px;background:var(--amber-soft);color:var(--amber);display:grid;place-items:center;margin-bottom:4px}
+.empty-state .es-ic svg{width:24px;height:24px}
+.empty-state h3{font-size:16px}
+.empty-state .hint{max-width:46ch}
+.es-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 
 </style>
 </head>
@@ -643,6 +649,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     function detect(rows, limit) {
         limit = Math.min(limit || 30, rows.length);
         let best = null;
+        const pool = [];
         for (let i = 0; i < limit; i++) {
             const cells = rows[i].cells || [];
             const cand = [];
@@ -656,10 +663,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const score = hit.score * fit * (st.nonEmpty ? 1 : 0.5);
                 cand.push({ index: idx, header: String(c.text || '').trim(), role: hit.role, how: hit.how, score, stats: st });
             });
-            if (cand.length >= 3) {
+            // صف العنوان الحقيقي لازم يغطي 3 أدوار مختلفة على الأقل. صف عنوان
+            // مدمج (عنوان المقايسة) بيطلع 7 خلايا كلها «وصف» ودرجاته ضعيفة،
+            // فمينفعش يبقى هو العنوان.
+            const roles = {};
+            cand.forEach((c) => { roles[c.role] = 1; });
+            if (cand.length >= 3 && Object.keys(roles).length >= 3) {
                 const total = cand.reduce((a, c) => a + c.score, 0);
-                if (!best || total > best.total) best = { headerRow: i, cand, total };
+                pool.push({ headerRow: i, cand, total });
             }
+        }
+        // أول صف عنوان حقيقي هو اللي بيحدد الجدول: صف عنوان متكرر في نص الجدول
+        // (بعد قطع صفحة) بيسجل درجات أعلى شوية لأن كل خلاياه تحته أرقام، فلو
+        // خدنا الأعلى درجة بنسيب الصفوف اللي فوقه بره الحساب. بناخد أول صف
+        // درجته قريبة من أعلى درجة (٨٥٪) — يعني نفس العنوان، مش عنوان تاني.
+        if (pool.length) {
+            const max = pool.reduce((a, r) => Math.max(a, r.total), 0);
+            best = pool.filter((r) => r.total >= max * 0.85)[0] || pool[0];
         }
         if (!best) return { headerRow: -1, cols: {}, evidence: [], ambiguous: [], unmapped: [] };
 
@@ -1362,10 +1382,13 @@ function extractItems(book) {
                 out.push({ kind: isTotal ? 'total' : 'section', sheet: sheet.name, row: row.r, name: rowTexts[0].trim(), colAmount: cols.amount, colRate: cols.rate });
                 continue;
             }
-            if (/^(الاجمالي|الإجمالي|المجموع|total|اجمالي)/i.test(name.trim())) {
+            // «إجمالي الأعمال» من غير «ال» كان بيتحسب بند، و«البند» المتكرر كان بيتحسب بند كمان
+            if (/^(الاجمالي|الإجمالي|اجمالي|إجمالي|الاجمالى|اجمالى|المجموع|مجموع|total)/i.test(name.trim())) {
                 out.push({ kind: 'total', sheet: sheet.name, row: row.r, name: name.trim(), amountCell: cols.amount, rateCell: cols.rate });
                 continue;
             }
+            // صف عناوين متكرر جوه الجدول (بعد قطع صفحة): مش بند
+            if (/^(م|البند|البيان|الوصف|وصف البند|بند|item|description)$/i.test(name.trim()) && !qtyRaw && !rateRaw) continue;
             const qty = num(qtyRaw);
             const rate = num(rateRaw);
             if (!qty && !rate && !amountRaw) {
@@ -2357,7 +2380,9 @@ window.MuqayesCloud = (function () {
             const t = totals();
             chip.innerHTML = '<span class="dot"></span><span>' + esc(S.proj.name) + '</span>';
             chip.classList.add('live');
-            $('topbarSub').textContent = `${t.count} بند · ${t.priced} مسعّر · ${t.unpriced} بدون سعر`;
+            $('topbarSub').textContent = !S.base.versions.length
+                ? `${t.count} بند · محتاج قاعدة أسعار`
+                : `${t.count} بند · ${t.priced} مسعّر · ${t.unpriced} بدون سعر`;
         }
         const t = totals();
         const acc = S.lines.filter((l) => l.status === 'accepted').length;
@@ -2879,7 +2904,26 @@ window.MuqayesCloud = (function () {
     }
 
     function renderPrice() {
-        if (!S.lines.length) { $('priceStats').innerHTML = ''; $('priceTable').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('buildPanel').innerHTML = ''; return; }
+        if (!S.lines.length) { $('priceStats').innerHTML = ''; $('priceTable').style.display = ''; $('priceTable').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('buildPanel').innerHTML = ''; $('buildPanel').style.display = 'none'; return; }
+        if (!S.base.versions.length) {
+            // من غير قاعدة مفيش أي سعر: لازم نقول السبب والطريق، مش نعرض أصفار
+            $('priceStats').innerHTML = `<div class="card empty-state" style="grid-column:1/-1;max-width:640px;margin:0 auto;width:100%">
+                <div class="es-ic">${ICON_CLOUD}</div>
+                <h3>مفيش قاعدة أسعار محمّلة على الجهاز ده</h3>
+                <p class="hint">التطبيق بيسعّر من قاعدتك انت بس. مفيش قاعدة، مفيش سعر، ومفيش تصدير. ارفع ملف القاعدة مرة واحدة، ولو سجلت الدخول هتفضل محفوظة في حسابك.</p>
+                <div class="es-actions">
+                    <button class="btn btn-primary" id="btnGoDbFromPrice">ارفع قاعدة أسعار</button>
+                    <button class="btn" id="btnGoMatchFromPrice">ارجع للمقايسة</button>
+                </div>
+            </div>`;
+            $('priceTable').innerHTML = ''; $('priceTable').style.display = 'none';
+            $('buildPanel').innerHTML = ''; $('buildPanel').style.display = 'none';
+            $('priceMobSummary').innerHTML = '';
+            const a = $('btnGoDbFromPrice'); if (a) a.onclick = () => { setScreen('db'); setTimeout(() => $('fileDb').click(), 250); };
+            const b = $('btnGoMatchFromPrice'); if (b) b.onclick = () => setScreen('boq');
+            return;
+        }
+        $('priceTable').style.display = ''; $('buildPanel').style.display = '';
         const t = totals();
         const priceMoney = moneyOf();
         const v = activeVersion();
@@ -2955,7 +2999,26 @@ window.MuqayesCloud = (function () {
 
     /* ---------------- 5) التصدير ---------------- */
     function renderExport() {
-        if (!S.lines.length) { $('exportSummary').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('exportOptions').innerHTML = ''; $('exportResult').innerHTML = ''; return; }
+        if (!S.lines.length) { $('exportSummary').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('exportOptions').innerHTML = ''; $('exportOptions').style.display = ''; $('exportResult').innerHTML = ''; $('exportResult').style.display = ''; return; }
+        $('exportOptions').style.display = ''; $('exportResult').style.display = '';
+        if (!S.base.versions.length) {
+            // تصدير من غير قاعدة = ملف فاضي. بنقولها صريحة بدل جدول أصفار.
+            $('exportSummary').innerHTML = `<div class="empty-state">
+                <div class="es-ic">${ICON_CLOUD}</div>
+                <h3>مفيش قاعدة أسعار، فمفيش حاجة تتصدّر</h3>
+                <p class="hint">التصدير بيكتب في ملفك نفس الأرقام اللي في شاشة التسعير، وشاشة التسعير فاضية لأن مفيش قاعدة محمّلة. ارفع قاعدة الأسعار الأول، وبعدها الملف هيتصدّر بأسعارها.</p>
+                <div class="es-actions">
+                    <button class="btn btn-primary" id="btnGoDbFromExport2">ارفع قاعدة أسعار</button>
+                    <button class="btn" id="btnGoMatchFromExport2">ارجع للمقايسة</button>
+                </div>
+            </div>`;
+            $('exportOptions').innerHTML = ''; $('exportOptions').style.display = 'none';
+            $('exportResult').innerHTML = ''; $('exportResult').style.display = 'none';
+            const a = $('btnGoDbFromExport2'); if (a) a.onclick = () => { setScreen('db'); setTimeout(() => { const f = $('fileDb'); if (f) f.click(); }, 250); };
+            const b = $('btnGoMatchFromExport2'); if (b) b.onclick = () => setScreen('boq');
+            const eb = $('btnDoExport'); if (eb) { eb.disabled = true; eb.textContent = 'مفيش قاعدة أسعار — ارفعها الأول'; }
+            return;
+        }
         const t = totals();
         const acc = S.lines.filter((l) => l.status === 'accepted').length;
         const man = S.lines.filter((l) => l.status === 'manual').length;
@@ -2996,7 +3059,8 @@ window.MuqayesCloud = (function () {
                 <label class="check" style="margin-top:6px"><input type="checkbox" id="optFixTitle" checked /> حدّثه في الملف المصدَّر لـ</label>
                 <input class="field" id="optTitleNew" value="${esc(t.unpriced ? X.pricedTitle(notes[0].text).replace('مسعّرة', 'مسعّرة جزئيًا') : X.pricedTitle(notes[0].text))}" /></div>` : ''}
             <div class="divider"></div>
-            <button class="btn btn-primary" id="btnDoExport" style="width:100%" ${t.priced ? '' : 'disabled'}>${t.priced ? (t.unpriced ? `تصدير جزئي (${t.priced}/${t.count})` : 'تصدير المقايسة كاملة') : 'مفيش بند مسعّر — التصدير مقفول'}</button>
+            <button class="btn btn-primary" id="btnDoExport" style="width:100%" ${t.priced ? '' : 'disabled'}>${t.priced ? (t.unpriced ? `تصدير جزئي (${t.priced}/${t.count})` : 'تصدير المقايسة كاملة') : (S.base.versions.length ? 'مفيش بند مسعّر — التصدير مقفول' : 'مفيش قاعدة أسعار — ارفعها الأول')}</button>
+            ${!S.base.versions.length ? `<p class="hint" style="margin-top:8px">مفيش قاعدة أسعار محمّلة، فمفيش أي سعر يتكتب في الملف. <button class="btn btn-sm" id="btnGoDbFromExport" style="margin-top:6px">ارفع قاعدة أسعار</button></p>` : ''}
             ${t.priced ? (t.unpriced ? `<p class="hint" style="margin-top:8px">الملف هيتسمى «مسعّرة جزئيًا» وفي آخره سطر بالبنود اللي من غير سعر.</p>` : '') : `<p class="hint" style="margin-top:8px">ملف من غير أي سعر مش تصدير جزئي — ده ملف فاضي. ارجع للمطابقة واعتمد البنود الأول.</p>`}
             <p class="hint" style="margin-top:8px">الملف بيتعمل جوه المتصفح وبينزل على جهازك مباشرة. مفيش حاجة بتترفع.</p>`;
         const b = $('btnDoExport'); if (b) b.onclick = doExport;
@@ -3178,6 +3242,7 @@ window.MuqayesCloud = (function () {
             if (el.dataset.pline) { S.sel = el.dataset.pline; renderPrice(); }
         });
         document.addEventListener('click', (e) => {
+            if (e.target.id === 'btnGoDbFromExport') { setScreen('db'); setTimeout(() => { const f = $('fileDb'); if (f) f.click(); }, 250); return; }
             if (e.target.id === 'btnCloudSignIn') { doSignIn(); return; }
             if (e.target.id === 'btnCloudSignInRedirect') { CL.signInRedirect(); return; }
             if (e.target.id === 'btnCloudSync') { syncCloud(); return; }
