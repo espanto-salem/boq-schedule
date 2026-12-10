@@ -23,7 +23,12 @@ export interface QualityReport {
     issues: QualityIssue[];
     total: number;
     summary: string;
+    /** الدرجة المحسوبة قبل سقف الاعتماد، وكلام يشرح السقف جنب الرقم نفسه */
+    rawScore?: number;
+    scoreNote?: string;
 }
+/** الحد الأقصى للدرجة طول ما فيه ملاحظة مانعة للاعتماد — الرقم مينفعش يقول «تمام» والكلام تحته يقول «لأ» */
+export const BLOCKED_SCORE_CAP = 89;
 
 const MAX_LIST = 6;
 // متوسط المدة للبند اللي بعده الجدول بيبقى مستحيل عمليًا — نفس الحد اللي بيطلّع الكارت الأحمر في تاب الجدول
@@ -106,7 +111,10 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
     // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
-    const score = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
+    const baseAfterCycle = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
+    // أي ملاحظة مانعة للاعتماد (حلقة، رابط معكوس، مدة مستحيلة) بتحط سقف على الدرجة نفسها، فالرقم مايخالفش الحكم
+    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'no-logic');
+    const score = blocking.length ? Math.min(baseAfterCycle, BLOCKED_SCORE_CAP) : baseAfterCycle;
     // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
     const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
     const phrase = (entry: QualityIssue): string => {
@@ -132,7 +140,9 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const summary = shown.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
         : `في الجدول ${joinAr(shown.map(phrase))}، من أصل ${items.length} بند.${why}`;
-    return { score, issues: shown, total: items.length, summary };
+    // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
+    const scoreNote = blocking.length ? `${baseAfterCycle} محسوبة — الحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
+    return { score, issues: shown, total: items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
 }
 
 // حالة الاعتماد: بتتحسب من نفس قائمة الملاحظات، ومعادلة الدرجة نفسها ما اتغيرتش.
@@ -146,8 +156,7 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     const cnt = (kind: QualityKind) => report.issues.find((i) => i.kind === kind)?.count || 0;
     const pct = (c: number) => Math.round((c / n) * 100);
     const hard: string[] = [];
-    if (cnt('cycle')) hard.push(`${cnt('cycle')} حلقة دائرية في العلاقات`);
-    if (cnt('reversed')) hard.push(`${cnt('reversed')} علاقة معكوسة`);
+    // الحلقة والرابط المعكوس والبند المعزول بقوا بيسقّفوا الدرجة نفسها (تحت 90)، فمش محتاجين حكم تاني بيتخانق مع الرقم
     if (cnt('absurd-duration')) hard.push(`المدة الكلية أكتر من ${ABSURD_DAYS_PER_ITEM} يوم عمل للبند`);
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
     const rev: string[] = [];

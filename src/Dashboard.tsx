@@ -152,7 +152,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         const lag = planRepair('long-lag', project, quality);
         const fin = planRepair('open-finish', project, quality);
         const orph = planRepair('no-logic', project, quality);
-        return { pairs: rev.pairs, lags: lag.lags, links: [...fin.links, ...orph.links].filter((f) => !f.alt), blocked: [...rev.blocked, ...lag.blocked, ...fin.blocked, ...orph.blocked] };
+        return { pairs: [...rev.pairs, ...rev.choices], lags: lag.lags, links: [...fin.links, ...orph.links].filter((f) => !f.alt), blocked: [...rev.blocked, ...lag.blocked, ...fin.blocked, ...orph.blocked] };
     };
     const batch = batchOf();
     const batchCount = batch.pairs.length + batch.lags.length + batch.links.length;
@@ -165,7 +165,9 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     };
     const startFixAll = () => {
         setFixNote(null); setBulk(true);
-        setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, links: batch.links, choices: [], blocked: batch.blocked });
+        const empty = !batch.pairs.length && !batch.lags.length && !batch.links.length;
+        setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, links: batch.links, choices: [], blocked: batch.blocked,
+            ...(empty ? { manual: `مفيش حاجة تتصح تلقائيًا في الملاحظات الباقية. ${batch.blocked.length ? batch.blocked.join(' ') : 'كل واحدة محتاجة قرارك من زر «صلح» بتاعها.'}` } : {}) } as RepairPlan);
     };
     const restore = (kind: QualityKind) => apply(project.items, dismissed.filter((k) => k !== kind), 'الملاحظة رجعت للتقييم تاني — بتحسب على الدرجة زي الأول.');
     const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي اتشالت من التقييم: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» أو «رجّعها للتقييم» بيرجّعوها.');
@@ -473,10 +475,11 @@ body { margin: 0; padding: 0; }
 
         <div className="boq-dash-card boq-quality">
             <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100 · ${astate.label}`}</span></div>
+            {!noItems && quality.scoreNote ? <p className="boq-note is-warn" role="status">{quality.scoreNote}</p> : null}
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {!noItems ? <div className="boq-fixbar">
-                <button type="button" className="boq-btn is-primary boq-fixall" disabled={!batchCount || !onChange} title={batchCount ? '' : 'مفيش ملاحظة ليها إصلاح تلقائي آمن — الباقي معلومات أو محتاج قرارك.'} onClick={startFixAll}>✦ صلح كل الملاحظات{batchCount ? ` (${batchCount})` : ''}</button>
+                <button type="button" className="boq-btn is-primary boq-fixall" disabled={!quality.issues.some((entry) => !INFORMATIONAL.includes(entry.kind)) || !onChange} title={batchCount ? '' : 'مفيش إصلاح تلقائي في اللي فاضل — اللي فاضل معلومات'} onClick={startFixAll}>✦ صلح كل الملاحظات{batchCount ? ` (${batchCount})` : ''}</button>
             </div> : null}
             {!noItems && quality.issues.length ? <ul className="boq-issues">
                 {quality.issues.map((entry) => <li key={entry.kind}>
@@ -491,7 +494,7 @@ body { margin: 0; padding: 0; }
             {dismissed.length ? <details className="boq-qdismissed"><summary>ملاحظات متجاهلة ({dismissed.length})</summary>
                 <ul className="boq-issues">{dismissed.map((kind) => <li key={'d' + kind}>
                     <span className="boq-issue-text">{KIND_LABEL[kind] || kind}</span>
-                    <span className="boq-issue-acts"><button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => restore(kind)}>رجّعها للتقييم</button></span>
+                    <span className="boq-issue-acts"><button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => restore(kind as QualityKind)}>رجّعها للتقييم</button></span>
                 </li>)}</ul>
             </details> : null}
             {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoSnap ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
