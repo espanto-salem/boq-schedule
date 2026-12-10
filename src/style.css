@@ -3702,3 +3702,6 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .lp-price-cta .lp-start { text-decoration: none; }
 .lp-price-cta .lp-start.is-alt { color: #fff; }
 .lp-price-cta .lp-start.is-alt:hover, .lp-price-cta .lp-start.is-alt:focus-visible { background: rgba(255,255,255,.14); color: #fff; }
+
+/* زر «صلح الملاحظة» جنب كل ملاحظة في كارت جودة الجدول */
+.boq-fixbtn { margin-inline-start: 8px; font-size: 12px; padding: 2px 10px; }

@@ -10,6 +10,8 @@ export interface QualityIssue {
     count: number;
     items: string[];
     short?: string;
+    /** أزواج العلاقات المعكوسة (سابق حالي، لاحق حالي) — بتحتاجها زر «صلح» عشان يقلب الرابط بالظبط */
+    pairs?: { a: string; b: string }[];
 }
 
 export interface QualityReport {
@@ -54,12 +56,13 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const logic = auditLinks(project);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');
-    const raw = (kind: QualityKind, list: { text: string }[], text: string, short?: string): QualityIssue | null => list.length === 0 ? null : {
+    const raw = (kind: QualityKind, list: { text: string; ids?: string[] }[], text: string, short?: string): QualityIssue | null => list.length === 0 ? null : {
         kind,
         text,
         count: list.length,
         items: list.slice(0, MAX_LIST).map((entry) => entry.text),
         short,
+        ...(kind === 'reversed' ? { pairs: list.filter((e) => (e.ids || []).length >= 2).map((e) => ({ a: (e.ids as string[])[0], b: (e.ids as string[])[1] })) } : {}),
     };
     // مدة مستحيلة = نفس سبب الكارت الأحمر، فلازم تنزل الدرجة كمان عشان الاتنين ميتناقضوش
     const perItem = items.length ? total / items.length : 0;
@@ -136,4 +139,97 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     if (rev.length) return { key: 'review', label: 'يحتاج مراجعة', reasons: rev, hardBlock: false, needsOverride: true };
     if (report.score < gate) return { key: 'review', label: 'يحتاج مراجعة', reasons: [`الدرجة ${report.score} أقل من ${gate}`], hardBlock: false, needsOverride: true };
     return report.issues.length ? { key: 'prelim', label: 'صالح مبدئيًا', reasons: [report.summary], hardBlock: false, needsOverride: false } : { key: 'ok', label: 'صالح للاعتماد', reasons: [], hardBlock: false, needsOverride: false };
+}
+
+
+// ===== إصلاح الملاحظات =====
+// كل نوع ملاحظة ليه طريقة إصلاح مختلفة. اللي مش بيتصلح بأمان بيتقال للمستخدم إنه محتاج مراجعة يدوية،
+// ومفيش زر بيعمل حاجة وهو مش متأكد إنها صح.
+export interface RepairPair { a: string; b: string; aName: string; bName: string; type: string; lag: number }
+export interface RepairPlan {
+    kind: QualityKind;
+    /** الأزواج اللي هنقلبها — بتتعرض للمستخدم قبل التنفيذ */
+    pairs: RepairPair[];
+    /** حاجات مش هتتنفذ، بسبب مكتوب */
+    blocked: string[];
+    /** مفيش إصلاح تلقائي آمن للنوع ده */
+    manual?: string;
+}
+
+const MANUAL_REASON: Partial<Record<QualityKind, string>> = {
+    cycle: 'الحلقة المقفولة محتاجة قرار منك: أنهي رابط في الدورة يتشال. مفيش قاعدة تقول أنهي واحد الصح، فأنا مش هشيل واحد بالعشوائية.',
+    'open-start': 'البند اللي بيبدأ من غير سابق محتاج تعرف هو بيستنى مين فعلاً — ده قرار هندسي مش حسابي.',
+    'open-finish': 'البند اللي بيخلص من غير لاحق محتاج تعرف مين اللي بيستناه بعد كده.',
+    'no-logic': 'البند المعزول ملهوش سابق ولا لاحق: ربطه بمين قرار هندسي.',
+    'long-lag': 'التأخير الطويل غالباً بيعوّض بند ناقص. تقصير الفارق لوحده هيغيّر الخطة، فمحتاج قرار منك.',
+    'high-float': 'السماحية العالية مش غلط في حد ذاتها — بتقول البند مش على المسار الحرج. مش هعدّل حاجة عشان رقم.',
+    'zero-duration': 'مدة صفر بتكون معلم مقصود. لو مش مقصود عدّلها بنفسك.',
+    'duplicate-name': 'الأسماء المتكررة مش غلط بالضرورة (بنود متكررة في أدوار مختلفة).',
+    'absurd-duration': 'المدة المستحيلة سببها إنتاجية أو أطقم، مش رابط. محتاجة قرار على البنود نفسها.',
+};
+
+/** فحص حلقة على مجموعة سوابق (كشف دائرة قبل ما نطبّق أي قلب) */
+const cyclic = (nodes: string[], predsOf: Map<string, Set<string>>): boolean => {
+    const state = new Map<string, number>();
+    const walk = (id: string): boolean => {
+        const st = state.get(id) || 0;
+        if (st === 1) return true;
+        if (st === 2) return false;
+        state.set(id, 1);
+        for (const p of predsOf.get(id) || []) if (walk(p)) return true;
+        state.set(id, 2);
+        return false;
+    };
+    for (const n of nodes) if (walk(n)) return true;
+    return false;
+};
+
+export function planRepair(kind: QualityKind, project: Project, report: QualityReport): RepairPlan {
+    const issue = report.issues.find((i) => i.kind === kind);
+    if (!issue) return { kind, pairs: [], blocked: [], manual: 'الملاحظة دي مش موجودة في الفحص الحالي.' };
+    if (kind !== 'reversed') return { kind, pairs: [], blocked: [], manual: MANUAL_REASON[kind] || 'مفيش إصلاح تلقائي آمن للنوع ده.' };
+    const byId = new Map(project.items.map((it) => [it.id, it]));
+    const nodes = project.items.map((it) => it.id);
+    const predsOf = new Map<string, Set<string>>();
+    project.items.forEach((it) => predsOf.set(it.id, new Set((it.preds || []).filter((p) => byId.has(p.id)).map((p) => p.id))));
+    const pairs: RepairPair[] = [];
+    const blocked: string[] = [];
+    const seen = new Set<string>();
+    (issue.pairs || []).forEach(({ a, b }) => {
+        const key = `${a}|${b}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const A = byId.get(a), B = byId.get(b);
+        if (!A || !B) { blocked.push('بند مش موجود في المشروع — اتخطّى.'); return; }
+        const link = (B.preds || []).find((p) => p.id === a);
+        if (!link) { blocked.push(`الرابط بين «${A.name}» و«${B.name}» مش موجود زي ما الفحص قال — اتخطّى.`); return; }
+        // لو فيه رابط معاكس أصلاً (الاتنين سابقين لبعض) يبقى القلب مش آمن
+        if ((A.preds || []).some((p) => p.id === b)) { blocked.push(`«${A.name}» و«${B.name}» بينهم روابط في الاتجاهين — محتاج مراجعة يدوية.`); return; }
+        // جرّب القلب على الخريطة: لو هيعمل حلقة، ارفض الزوج ده ومتقولش إنه اتصلح
+        const bp = predsOf.get(b) as Set<string>, ap = predsOf.get(a) as Set<string>;
+        bp.delete(a); ap.add(b);
+        if (cyclic(nodes, predsOf)) {
+            bp.add(a); ap.delete(b);
+            blocked.push(`قلب الرابط بين «${A.name}» و«${B.name}» هيعمل حلقة في التسلسل — سيبناه زي ما هو.`);
+            return;
+        }
+        pairs.push({ a, b, aName: A.name, bName: B.name, type: link.type || 'FS', lag: link.lag || 0 });
+    });
+    return { kind, pairs, blocked };
+}
+
+/** بيقلب الأزواج المتفق عليها بس. بيرجع البنود الجديدة + كلام يتقال للمستخدم */
+export function applyRepair(project: Project, plan: RepairPlan): { items: Project['items']; note: string } {
+    type Pred = Project['items'][0]['preds'][0];
+    const items = project.items.map((it) => {
+        const drop = plan.pairs.some((pair) => pair.b === it.id && (it.preds || []).some((p) => p.id === pair.a));
+        const add = plan.pairs.filter((pair) => pair.a === it.id);
+        if (!drop && !add.length) return it;
+        let preds: Pred[] = (it.preds || []).filter((p) => !plan.pairs.some((pair) => pair.b === it.id && pair.a === p.id));
+        const have = new Set(preds.map((p) => p.id));
+        add.forEach((pair) => { if (!have.has(pair.b)) preds = preds.concat([{ id: pair.b, type: pair.type as Pred['type'], lag: pair.lag } as Pred]); });
+        return { ...it, preds };
+    });
+    const n = plan.pairs.length;
+    return { items, note: n === 1 ? 'اتقلبت علاقة واحدة لاتجاهها الصح — الدرجة اتحدّثت.' : `اتقلبت ${n} علاقات لاتجاهها الصح — الدرجة اتحدّثت.` };
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
-import { scheduleQuality, approvalState } from './quality';
+import { scheduleQuality, approvalState, planRepair, applyRepair, type RepairPlan } from './quality';
 import { planCloseout, FAR_GAP_SHARE } from './closeout';
 // نسب صحيحة بتجمع ١٠٠ بالظبط: بنقرّب لتحت وبنوزّع الباقي على أكبر كسور (أكبر باقي)
 const pctSplit = (vals: number[], total: number): number[] => {
@@ -29,6 +29,7 @@ type Props = {
     onGoPage?: (page: string) => void;
     onApprove?: (a: { at: string; score: number; by: string; reason?: string }) => void;
     onApplyCloseout?: (items: Item[]) => void;
+    onRepair?: (items: Item[]) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -71,7 +72,7 @@ const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
 
 type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolean; crit: boolean; attn: boolean };
 
-export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout }: Props) {
+export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout, onRepair }: Props) {
     const [sec, setSec] = useState<string>('all');
     // دخول السكلتون: 600ms بس، والأرقام محسوبة بالفعل — مش استنظار وهمي
     const [skel, setSkel] = useState(!REDUCED);
@@ -117,6 +118,31 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const [ovReason, setOvReason] = useState('');
     const approved = project.approval;
     const belowGate = quality.score < QUALITY_GATE;
+    // إصلاح الملاحظات: خطة بتتعرض الأول (لو فيها قلب روابط)، وبعد التنفيذ بنحفظ اللقطة عشان «تراجع» يرجّعها بالظبط
+    const [fixPlan, setFixPlan] = useState<RepairPlan | null>(null);
+    const [fixNote, setFixNote] = useState<string | null>(null);
+    const [undoFix, setUndoFix] = useState<Item[] | null>(null);
+    const startFix = (kind: Parameters<typeof planRepair>[0]) => {
+        setFixNote(null);
+        const plan = planRepair(kind, project, quality);
+        if (!plan.pairs.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش حاجة تتصلح تلقائيًا في الملاحظة دي.' }); return; }
+        setFixPlan(plan);
+    };
+    const doFix = () => {
+        if (!fixPlan || !fixPlan.pairs.length || !onRepair) return;
+        const before = project.items.slice();
+        const { items, note } = applyRepair(project, fixPlan);
+        setUndoFix(before);
+        setFixPlan(null);
+        setFixNote(note);
+        onRepair(items);
+    };
+    const undoRepair = () => {
+        if (!undoFix || !onRepair) return;
+        onRepair(undoFix);
+        setUndoFix(null);
+        setFixNote('رجعت زي ما كانت بالظبط قبل الإصلاح.');
+    };
     const astate = approvalState(quality, QUALITY_GATE);
     const needOv = belowGate || astate.needsOverride;
     const canApprove = approver.trim().length >= 3;
@@ -400,8 +426,25 @@ body { margin: 0; padding: 0; }
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {!noItems && quality.issues.length ? <ul className="boq-issues">
-                {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}</li>)}
+                {quality.issues.map((entry) => <li key={entry.kind}><b>{arBand(entry.count)}</b> — {entry.text}{entry.items.length ? <span className="boq-muted"> (مثال: {entry.items.slice(0, 3).join('، ')})</span> : null}
+                    <button type="button" className="boq-btn is-quiet boq-fixbtn" onClick={() => startFix(entry.kind)}>صلح الملاحظة</button>
+                </li>)}
             </ul> : null}
+            {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoFix ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
+            {fixPlan ? <div className="boq-modal" role="dialog" aria-label="صلح الملاحظة">
+                <div className="boq-modal-head"><h2>صلح الملاحظة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setFixPlan(null)}>×</button></div>
+                {fixPlan.manual ? <p className="boq-p">{fixPlan.manual}</p> : <>
+                    <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب علاقة واحدة لاتجاهها الصح' : `هقلب ${arBand(fixPlan.pairs.length)} علاقات لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
+                    <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}>«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</li>)}</ul>
+                    {fixPlan.blocked.length ? <p className="boq-note is-warn">{fixPlan.blocked.join(' ')}</p> : null}
+                </>}
+                <div className="boq-modal-acts">
+                    {fixPlan.manual ? <button type="button" className="boq-btn" onClick={() => setFixPlan(null)}>تمام</button> : <>
+                        <button type="button" className="boq-btn is-primary" onClick={doFix}>نفّذ الإصلاح</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>إلغاء</button>
+                    </>}
+                </div>
+            </div> : null}
             {onApprove ? <div className="boq-approve">
                 {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
                     {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {quality.score} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
