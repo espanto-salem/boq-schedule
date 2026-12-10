@@ -181,6 +181,10 @@ p{margin:0}
 
 .only-mobile{display:none}
 
+/* ختم البناء: النسخة وأول ٨ حروف من بصمة البناء — عشان نعرف الشاشة دي على أنهي نسخة */
+.buildstamp{text-align:center;color:var(--muted);font-size:11px;padding:20px 0 6px;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;opacity:.9;user-select:text}
+
 /* ---------- mobile ---------- */
 @media (max-width: 900px){
   .rail{display:none}
@@ -537,6 +541,8 @@ p{margin:0}
         <div class="card" id="exportOptions"></div>
         <div id="exportResult"></div>
       </section>
+
+      <div class="buildstamp" id="buildStamp">نسخة 13 · بناء <span id="buildHash">7cae1822</span></div>
 
     </div>
 
