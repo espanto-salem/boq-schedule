@@ -1264,15 +1264,16 @@ async function writePriced(opts) {
             const ws = wb.getWorksheet(sheetName);
             if (!ws) return;
             const info = addColumns[sheetName];
-            const rateCol = info.rateCol != null ? info.rateCol : ws.columnCount + 1;
+            // info.rateCol / amountCol فهارس من الصفر (زي باقي الكود)، وخلايا ExcelJS بتبدأ من 1
+            const rateCol = info.rateCol != null ? info.rateCol : ws.columnCount;
             const amtCol = info.amountCol != null ? info.amountCol : rateCol + 1;
-            ws.getCell(info.headerRow, rateCol).value = 'سعر الوحدة';
-            ws.getCell(info.headerRow, amtCol).value = 'الإجمالي';
-            const hdr = ws.getCell(info.headerRow, rateCol);
+            ws.getCell(info.headerRow, rateCol + 1).value = 'سعر الوحدة';
+            ws.getCell(info.headerRow, amtCol + 1).value = 'الإجمالي';
+            const hdr = ws.getCell(info.headerRow, rateCol + 1);
             hdr.font = Object.assign({}, hdr.font, { bold: true });
-            ws.getCell(info.headerRow, amtCol).font = Object.assign({}, ws.getCell(info.headerRow, amtCol).font, { bold: true });
-            mark(sheetName, info.headerRow, rateCol, 'addedcol');
-            mark(sheetName, info.headerRow, amtCol, 'addedcol');
+            ws.getCell(info.headerRow, amtCol + 1).font = Object.assign({}, ws.getCell(info.headerRow, amtCol + 1).font, { bold: true });
+            mark(sheetName, info.headerRow, rateCol + 1, 'addedcol');
+            mark(sheetName, info.headerRow, amtCol + 1, 'addedcol');
             addedCols[sheetName] = { rateCol, amountCol: amtCol };
         });
     }
