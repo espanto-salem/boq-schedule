@@ -1,5 +1,5 @@
 import { ensureAiConsent } from './ai';
-import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT } from './pricing';
+import { TRIAL_TXT } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
@@ -18,9 +18,10 @@ const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
 
 /** F08: السعر معلن في كل مكان بيتكلم عن بريميوم — مفيش اشتراك من غير رقم */
+// مفيش سعر في الكارت: التسعير موقوف بقرار المستخدم، والبريميوم بيتم بالتواصل مع المطور
 function PriceLine({ compact }: { compact?: boolean }) {
     return <p className={compact ? 'boq-price-line is-compact' : 'boq-price-line'}>
-        <b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير {PRICE_SAVE.toLocaleString('en-US')} ج.م) · {TRIAL_TXT}
+        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT}
     </p>;
 }
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»', film: '«الفيلم»' };
@@ -59,7 +60,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
         </ul>
         <PriceLine />
         <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">اشترك على واتساب</a>
-        <small>الاشتراك بيتفعّل على حسابك بعد تأكيد الدفع على واتساب — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
+        <small>الاشتراك بيتفعّل على حسابك بعد الاتفاق مع المطور على واتساب — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
     </div>;
 }
 

@@ -5,18 +5,20 @@ import { activeAr, filmPlan, itemsAr, momentAt, remainingAr } from './filmdata';
 const W = 1280;
 const H = 720;
 const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", sans-serif';
+// نمط أرقام واحد للفيلم كله: عربي-هندي من غير فواصل آلاف (بند، أيام، تواريخ، سنوات)
+const F = (n: number) => Math.round(n).toLocaleString('ar-EG', { useGrouping: false });
 
 /** ألوان الفيلم من ثيم التطبيق نفسه (نفس متغيرات CSS) — الكانفس بيتقلب غامق/فاتح مع التطبيق */
-interface Palette { bg: string; card: string; ink: string; muted: string; line: string; bar: string; accent: string; dark: boolean }
+export interface Palette { bg: string; card: string; ink: string; muted: string; line: string; bar: string; accent: string; danger: string; dark: boolean }
 const lum = (hex: string) => {
     const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
     if (!m) return 1;
     const n = parseInt(m[1], 16);
     return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
-function readPalette(): Palette {
+export function readPalette(): Palette {
     if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
-        return { bg: '#e9f4ee', card: '#ffffff', ink: '#1c232d', muted: '#485668', line: '#dfe9e2', bar: '#10437A', accent: '#F48E34', dark: false };
+        return { bg: '#e9f4ee', card: '#ffffff', ink: '#1c232d', muted: '#485668', line: '#dfe9e2', bar: '#10437A', accent: '#F48E34', danger: '#B42318', dark: false };
     }
     const cs = getComputedStyle(document.documentElement);
     const v = (name: string, fallback: string) => (cs.getPropertyValue(name) || '').trim() || fallback;
@@ -31,6 +33,7 @@ function readPalette(): Palette {
         bar: v('--ds-blue', dark ? '#A8BCD4' : '#10437A'),
         // برتقالي التطبيق: ٥٠٠ في الفاتح، وبرتقالي الوضع الغامق في الغامق (نفس تدرّج زر CTA)
         accent: dark ? v('--gdw-orange-dark-500', '#FFA53C') : v('--gdw-orange-500', '#F48E34'),
+        danger: v('--ds-red', dark ? '#FF9D94' : '#B42318'),
         dark,
     };
 }
@@ -77,7 +80,7 @@ export function Film({ project, schedule, name, onStart }: { project: Project; s
         ctx.fillStyle = C.ink; ctx.font = `700 34px ${FONT}`; ctx.textAlign = 'right';
         ctx.fillText(name || 'المشروع', W - padX, 62);
         ctx.fillStyle = C.muted; ctx.font = `500 20px ${FONT}`;
-        ctx.fillText(`${itemsAr(plan.bars.length)} · ${total.toLocaleString('ar-EG')} يوم عمل · بينتهي ${plan.finishLabel}`, W - padX, 94);
+        ctx.fillText(`${itemsAr(plan.bars.length)} · ${F(total)} يوم عمل · بينتهي ${plan.finishLabel}`, W - padX, 94);
 
         // أعمدة الشهور: المشروع بيتبني شهر ورا شهر — الطول بعدد البنود الشغالة في الشهر
         const colW = (W - padX * 2) / Math.max(1, plan.months.length);
@@ -98,7 +101,7 @@ export function Film({ project, schedule, name, onStart }: { project: Project; s
             const isRisk = riskDays.some((rd) => rd >= m.startDay && rd <= m.endDay);
             ctx.fillStyle = isRisk ? C.accent : C.bar;
             ctx.fillRect(x + colW * 0.12, baseY - fullH, colW * 0.76, fullH);
-            if (colW > 40) { ctx.fillStyle = C.muted; ctx.font = `600 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(m.active.toLocaleString('ar-EG'), x + colW / 2, baseY - fullH - 8); }
+            if (colW > 40) { ctx.fillStyle = C.muted; ctx.font = `600 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(F(m.active), x + colW / 2, baseY - fullH - 8); }
         });
         // خط الأساس + أسماء الشهور: «ديسمبر 2026» لو المسافة تسمح، واسم الشهر لوحده لو ضيقة (والسنة تحت أول شهر في كل سنة)
         ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padX, baseY + 0.5); ctx.lineTo(W - padX, baseY + 0.5); ctx.stroke();
@@ -211,7 +214,7 @@ export function Film({ project, schedule, name, onStart }: { project: Project; s
             <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
         </div>
         <canvas ref={canvasRef} width={W} height={H} className="boq-film-canvas" />
-        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {plan.criticalCount.toLocaleString('ar-EG')} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق. الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
+        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {F(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق. الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
         {!canRecord ? <p className="boq-note is-warn">متصفحك مش بيدعم التسجيل — تقدر تشغّل الفيلم وتصوّر الشاشة.</p> : null}
         {note ? <p className="boq-note is-ok" role="status">{note}</p> : null}
     </div>;

@@ -18,7 +18,7 @@ const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما�
 const short = (name: string) => (name || '').length > 34 ? `${name.slice(0, 33)}…` : (name || '');
 
 // أرقام عربية + صيغة الجمع الصح: «بند واحد» / «بندين» / «٧ بنود» / «١٣ بند»
-const F = (n: number) => Math.round(n).toLocaleString('ar-EG');
+const F = (n: number) => Math.round(n).toLocaleString('ar-EG', { useGrouping: false });
 export const itemsAr = (n: number) => n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${F(n)} بنود` : `${F(n)} بند`;
 export const activeAr = (n: number) => n === 1 ? 'بند واحد شغال' : n === 2 ? 'بندين شغالين' : n <= 10 ? `${F(n)} بنود شغالين` : `${F(n)} بند شغال`;
 export const daysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ? 'يومين عمل' : n <= 10 ? `${F(n)} أيام عمل` : `${F(n)} يوم عمل`;
@@ -39,7 +39,7 @@ export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
         const key = `${d.getFullYear()}-${d.getMonth()}`;
         const hit = monthOf.get(key);
         if (hit) hit.endDay = day;
-        else monthOf.set(key, { label: MONTH_AR[d.getMonth()], year: String(d.getFullYear()), startDay: day, endDay: day });
+        else monthOf.set(key, { label: MONTH_AR[d.getMonth()], year: F(d.getFullYear()), startDay: day, endDay: day });
     }
     let lastYear = '';
     const months: FilmMonth[] = Array.from(monthOf.values()).map((m) => {
@@ -55,7 +55,7 @@ export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
     const firstCritical = criticalBars.slice().sort((a, b) => a.es - b.es)[0];
     const longest = bars.slice().sort((a, b) => b.dur - a.dur)[0];
     const finish = dateFor(project.start, total - 1, project.weekend || [5, 6]);
-    const finishLabel = `${finish.getDate()}/${finish.getMonth() + 1}/${finish.getFullYear()}`;
+    const finishLabel = `${F(finish.getDate())}/${F(finish.getMonth() + 1)}/${F(finish.getFullYear())}`;
 
     const moments: FilmMoment[] = [];
     if (maxConcurrent) moments.push({
