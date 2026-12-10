@@ -3722,3 +3722,20 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-msmark { margin-inline-start: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; opacity: .8; }
 .boq-qdismissed { margin-top: 8px; }
 .boq-qdismissed > summary { cursor: pointer; font-size: 13px; }
+
+/* معلَم المشروع في جدول الجدول الزمني: علامة صريحة إنه مش بند مقايسة */
+.boq-msmark { margin-inline-start: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; opacity: .8; }
+.boq-qdismissed { margin-top: 8px; }
+.boq-qdismissed > summary { cursor: pointer; font-size: 13px; }
+/* أزرار الإصلاح: كل مجموعة تحت نص ملاحظتها، مش في عمود مشترك */
+.boq-fixbar { display: flex; justify-content: flex-start; margin: 6px 0 10px; }
+.boq-fixall { font-weight: 700; }
+.boq-issues > li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-block-end: 12px; }
+.boq-issue-text { min-width: 0; line-height: 1.7; }
+.boq-issue-acts { display: flex; align-items: center; gap: 8px; }
+.boq-fixbtn, .boq-dismissbtn { min-height: 34px; padding: 6px 14px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
+.boq-dismissbtn { background: transparent; border: 1px solid currentColor; }
+@media (max-width: 560px) {
+    .boq-issue-acts { width: 100%; }
+    .boq-fixbtn, .boq-dismissbtn { flex: 1 1 0; }
+}
