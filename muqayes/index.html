@@ -365,6 +365,11 @@ p{margin:0}
 .rate-in{width:92px;padding:4px 6px;font-size:13px;border:1px solid var(--brand);border-radius:7px;text-align:center;font-family:inherit}
 .revert-rate{margin-top:5px;font-size:11px;padding:2px 7px}
 .rate-edit.is-file{color:var(--ink-2);font-size:12px;border-bottom-style:dotted}
+.cmp-up{color:var(--bad)}
+.cmp-down{color:var(--ok)}
+.cmp-diff{color:var(--bad);font-size:12px;line-height:1.5}
+.tbl tr.is-act{background:var(--brand-soft)}
+.warn-t{color:var(--bad)}
 
 </style>
 </head>
@@ -479,6 +484,7 @@ p{margin:0}
         <div id="priceMobSummary"></div>
         <div id="priceStats" class="stats"></div>
         <div id="priceTools" class="pricetools"></div>
+        <div id="baseCompare"></div>
         <div id="priceTable" class="card table-card"></div>
         <div id="buildPanel" class="card"></div>
       </section>
@@ -1173,7 +1179,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         opts = opts || {};
         var out = {
             lines: [], sections: [], total: 0, count: 0,
-            priced: 0, unpriced: 0, confirmed: 0, estimated: 0, manual: 0
+            priced: 0, unpriced: 0, confirmed: 0, estimated: 0, manual: 0, file: 0
         };
         var bySection = {}, order = [];
         (lines || []).forEach(function (ln) {
@@ -1188,6 +1194,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 out.total += amount;
                 if (kind === 'manual') { out.manual += 1; out.confirmed += 1; }
                 else if (kind === 'estimate') out.estimated += 1;
+                else if (kind === 'file') out.file += 1;
                 else out.confirmed += 1;
             } else out.unpriced += 1;
             var key = rec.section;
@@ -2282,8 +2289,10 @@ window.MuqayesCloud = (function () {
     function trade(ln) { return N.tradeOf(ln.name); }
     function effectiveRate(ln) {
         if (ln.status === 'manual') return ln.manualRate || 0;
-        if (!ln.chosen) return 0;
-        return BB.buildUp(ln.chosen.rate, trade(ln), S.coef).total;
+        if (ln.chosen) return BB.buildUp(ln.chosen.rate, trade(ln), S.coef).total;
+        // سعر موجود في ملفه هو مصدر زي أي مصدر: بيظهر، وبيتحسب، وبيتغيّر بس لما هو يعتمد غيره
+        if ((ln.rate0 || 0) > 0) return ln.rate0;
+        return 0;
     }
     function sourceInfo(ln) {
         if (ln.status === 'manual') {
@@ -2291,11 +2300,14 @@ window.MuqayesCloud = (function () {
             if (from > 0) {
                 return {
                     type: 'manual', label: 'معدّل بيدك', cls: 'b-warn', edited: true,
-                    sub: 'الأصل ' + money(from) + ' ج.م' + (ln.prevStatus === 'accepted' ? ' من قاعدة الأسعار' : ''),
+                    sub: 'الأصل ' + money(from) + ' ج.م' + (ln.prevStatus === 'accepted' ? ' من قاعدة الأسعار' : ' من ملفك'),
                     date: todayISO()
                 };
             }
             return { type: 'manual', label: 'سعر يدوي', cls: 'b-warn', sub: 'كتبته انت', date: todayISO() };
+        }
+        if (!ln.chosen && (ln.rate0 || 0) > 0) {
+            return { type: 'file', label: 'من ملفك', cls: 'b-info', sub: 'السعر اللي كان في الملف — تاريخه مش معروف', date: '' };
         }
         if (ln.chosen) {
             const v = activeVersion();
@@ -2383,6 +2395,7 @@ window.MuqayesCloud = (function () {
     function lineKind(ln) {
         if (ln.status === 'manual') return 'manual';
         if (ln.status === 'estimate') return 'estimate';
+        if (!ln.chosen && (ln.rate0 || 0) > 0) return 'file';
         return 'base';
     }
     function moneyOf(lines) {
@@ -2645,11 +2658,12 @@ window.MuqayesCloud = (function () {
         }
         const c = cloudState();
         const synced = S.base.versions.filter((v) => v.cloudId).length;
+        const actV = activeVersion();
         const head = `<div class="list-head">
                 <b>${S.base.versions.length} قاعدة أسعار</b>
                 <span class="hint">${c.configured && c.signedIn
                     ? `${synced} محفوظة في حسابك`
-                    : 'كلها على الجهاز ده'} · القاعدة النشطة هي اللي التسعير بيستخدمها</span>
+                    : 'كلها على الجهاز ده'} · التسعير بيستخدم القاعدة النشطة${actV ? ': ' + esc(baseDisplayName(actV.name)) : ''}</span>
             </div>`;
         $('dbList').innerHTML = head + S.base.versions.map((v) => {
             const on = v.id === S.base.activeId;
@@ -2665,6 +2679,13 @@ window.MuqayesCloud = (function () {
                         : '<span class="badge b-muted">على الجهاز بس</span>'}
                     </div>
                     <div class="hint">${v.count} بند سعر · اترفعت ${stampLabel(v.uploadedAt)}${v.fileName ? ' · الملف: ' + esc(v.fileName) : ''}</div>
+                    ${(() => {
+                        const ds = (v.entries || []).map((e) => e.date).filter(Boolean).sort();
+                        const noDate = (v.entries || []).filter((e) => !e.date).length;
+                        if (!ds.length) return `<div class="hint err">مفيش أي تاريخ أسعار في القاعدة دي — كل سعر هيتعرض «تاريخه مش معروف»</div>`;
+                        return `<div class="hint">أقدم سعر ${dateLabel(ds[0])} · أحدث سعر ${dateLabel(ds[ds.length - 1])}${noDate ? ` · ${noDate} بند من غير تاريخ` : ''}</div>`;
+                    })()}
+                    ${v.count ? '' : '<div class="hint err">القاعدة دي فاضية — مفيش فيها ولا بند سعر</div>'}
                     ${v.syncedAt && inCloud ? `<div class="hint">آخر مزامنة ${stampLabel(v.syncedAt)}</div>` : ''}
                     ${v.syncError ? `<div class="hint err">الرفع لحسابك مكملش: ${esc(v.syncError)}</div>` : ''}
                 </div>
@@ -3110,6 +3131,88 @@ window.MuqayesCloud = (function () {
         if (c) c.onchange = (e) => { S.pOnlyUnpriced = !!e.target.checked; renderPrice(); };
     }
 
+    /* ---- مقارنة القواعد: كل قاعدة تسعّر الملف لوحدها، والفرق يتقال بس لو المجموعتين متساويتين ---- */
+    function compareBases() {
+        const vs = S.base.versions;
+        if (!vs.length || !S.lines.length) return null;
+        const key = vs.map((v) => v.id + ':' + v.count + ':' + v.uploadedAt).join(',') + '|' + S.lines.length;
+        if (S.cmp && S.cmp.key === key) return S.cmp.rows;
+        const fileRow = (() => {
+            const set = {};
+            let n = 0, total = 0;
+            S.lines.forEach((ln) => {
+                if ((ln.rate0 || 0) > 0) { set[ln.id] = ln.rate0; n += 1; total += Math.max(0, (ln.qty || 0) * ln.rate0); }
+            });
+            if (!n) return null;
+            return { id: '__file__', name: 'الأسعار اللي في ملفك', n, unp: S.lines.length - n, total: Math.round(total * 100) / 100, set, isFile: true };
+        })();
+        const rows = (fileRow ? [fileRow] : []).concat(vs.map((v) => {
+            const idx = MT.buildIndex(v.entries);
+            const set = {};
+            let n = 0, total = 0;
+            S.lines.forEach((ln) => {
+                const r = MT.match(idx, { name: ln.name, unit: ln.unit }, 1);
+                const k = r.band && r.band.key;
+                if (r.best && (k === 'high' || k === 'likely')) {
+                    const rate = BB.buildUp(r.best.entry.rate, trade(ln), S.coef).total;
+                    set[ln.id] = rate;
+                    n += 1;
+                    total += Math.max(0, (ln.qty || 0) * rate);
+                }
+            });
+            return { id: v.id, name: v.name, n, unp: S.lines.length - n, total: Math.round(total * 100) / 100, set };
+        }));
+        S.cmp = { key, rows };
+        return rows;
+    }
+
+    function renderBaseCompare() {
+        const host = $('baseCompare');
+        if (!host) return;
+        if (!S.base.versions.length || !S.lines.length) { host.innerHTML = ''; return; }
+        const rows = compareBases();
+        if (!rows || rows.length < 2) { host.innerHTML = ''; return; }
+        const act = rows.filter((r) => r.id === S.base.activeId)[0] || rows[0];
+        const sameSet = (a, b) => {
+            const ka = Object.keys(a).sort().join(','), kb = Object.keys(b).sort().join(',');
+            return ka === kb;
+        };
+        const body = rows.map((r) => {
+            const isAct = !r.isFile && r.id === act.id;
+            let cmpCell = '<span class="hint">—</span>';
+            if (!isAct) {
+                if (sameSet(r.set, act.set)) {
+                    const d = Math.round((r.total - act.total) * 100) / 100;
+                    cmpCell = d === 0 ? '<span class="hint">نفس الإجمالي</span>'
+                        : `<b class="${d > 0 ? 'cmp-up' : 'cmp-down'}">${d > 0 ? '+' : '−'}${money(Math.abs(d))} ج.م</b>`;
+                } else {
+                    const onlyR = Object.keys(r.set).filter((k) => !(k in act.set)).length;
+                    const onlyA = Object.keys(act.set).filter((k) => !(k in r.set)).length;
+                    cmpCell = `<span class="cmp-diff">المجموعتان مختلفتان — مفيش فرق محسوب<br><span class="hint">${onlyR} بند بتسعّره دي بس · ${onlyA} بند بتسعّره النشطة بس</span></span>`;
+                }
+            }
+            return `<tr class="${isAct ? 'is-act' : ''}">
+                <td class="item-name">${esc(r.isFile ? r.name : baseDisplayName(r.name))}${isAct ? ' <span class="badge b-ok">النشطة</span>' : ''}${r.isFile ? ' <span class="badge b-info">من الملف</span>' : ''}</td>
+                <td class="num">${r.n}</td>
+                <td class="num ${r.unp ? 'warn-t' : ''}">${r.unp}</td>
+                <td class="num money">${money(r.total)}</td>
+                <td>${cmpCell}</td>
+            </tr>`;
+        }).join('');
+        host.innerHTML = `<div class="card">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                    <h3>مقارنة القواعد</h3>
+                    <div class="hint" style="margin-top:4px">كل قاعدة بتسعّر الملف لوحدها على أساس المطابقة التلقائية (مؤكد + مرجّح) قبل اعتمادك، فالأرقام دي مش بالضرورة نفس إجمالي التسعير اللي فوق. الفرق بيتحسب بس لما القاعدتين تسعّروا نفس البنود بالظبط.</div>
+                </div>
+            </div>
+            <div class="table-card" style="border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:auto">
+                <table class="tbl"><thead><tr><th>القاعدة</th><th style="width:90px">مسعّر</th><th style="width:90px">بدون</th><th style="width:130px">الإجمالي</th><th style="width:230px">مقارنة بالنشطة</th></tr></thead>
+                <tbody>${body}</tbody></table>
+            </div>
+        </div>`;
+    }
+
     function renderPrice() {
         if (!S.lines.length) { $('priceStats').innerHTML = ''; $('priceTable').style.display = ''; $('priceTable').innerHTML = '<div class="empty">افتح مقايسة الأول.</div>'; $('buildPanel').innerHTML = ''; $('buildPanel').style.display = 'none'; return; }
         if (!S.base.versions.length) {
@@ -3126,11 +3229,13 @@ window.MuqayesCloud = (function () {
             $('priceTable').innerHTML = ''; $('priceTable').style.display = 'none';
             $('buildPanel').innerHTML = ''; $('buildPanel').style.display = 'none';
             $('priceMobSummary').innerHTML = '';
+            if ($('baseCompare')) $('baseCompare').innerHTML = '';
             const a = $('btnGoDbFromPrice'); if (a) a.onclick = () => { setScreen('db'); setTimeout(() => $('fileDb').click(), 250); };
             const b = $('btnGoMatchFromPrice'); if (b) b.onclick = () => setScreen('boq');
             return;
         }
         $('priceTable').style.display = ''; $('buildPanel').style.display = '';
+        renderBaseCompare();
         const t = totals();
         const priceMoney = moneyOf();
         const v = activeVersion();
@@ -3144,7 +3249,8 @@ window.MuqayesCloud = (function () {
         $('priceStats').innerHTML = `
             <div class="stat hero"><div class="v money">${money(t.sum)}</div><div class="l">إجمالي جزئي (ج.م) — ${t.priced} من ${t.count} بند (${Math.round((t.priced / Math.max(1, t.count)) * 100)}%)</div></div>
             <div class="stat"><div class="v">${t.priced}/${t.count}</div><div class="l">بنود مسعّرة</div></div>
-            <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر من القاعدة</div></div>
+            ${t.file ? `<div class="stat"><div class="v">${t.file}</div><div class="l">سعر من ملفك</div></div>` : ''}
+            <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر</div></div>
             <div class="stat"><div class="v" style="font-size:13px;line-height:1.4">${v ? esc(baseDisplayName(v.name)) : '—'}</div><div class="l">${v ? 'القاعدة النشطة · أقدم سعر ' + (oldest ? ageLabel(oldest) : '—') : 'مفيش قاعدة'}</div></div>`;
         const rows0 = priceList();
         if (!rows0.length) { $('priceTable').innerHTML = '<div class="empty">مفيش بنود مطابقة للفلتر.</div>'; renderPriceTools(rows0); renderBuild(); return; }
