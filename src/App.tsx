@@ -1425,9 +1425,20 @@ export function App() {
     };
     const addDemoCopy = () => {
         try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
+        // نسخة واحدة تكفي: بنعيد استخدام اللي موجودة بدل ما نكدّس صفوف بنفس الاسم
+        const existing = libRef.current.list.find((e) => /^مشروع تجريبي/.test(e.name || ''));
+        if (existing) {
+            commit({ ...libRef.current, current: existing.id });
+            setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+            setToast(`فتحنا النسخة التجريبية «${existing.name}» — ومشروعك اللي قبلها زي ما هو.`);
+            return;
+        }
         const id = uid();
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي (نسخة)', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) });
+        const nm = `مشروع تجريبي ${todayISO()}`;
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) });
         setOpenId(null); setImportNote(''); setRelReview(false);
+        setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+        setToast(`اتعملت النسخة التجريبية «${nm}» — ومشروعك السابق زي ما هو في المكتبة.`);
     };
     const enterDemo = () => {
         const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
@@ -1863,7 +1874,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
     const openShared = async (cid: string, alsoOpen = true) => {
-        if (!cm || !cUser) return;
+        // كضيف مفيش جلسة: بنقول الحقيقة بدل ما الزرار يعمل حاجة من غير ما يقول
+        if (!cUser) { cErr('انت داخل كضيف — المشاريع السحابية محتاجة تسجيل دخول. مشاريعك على الجهاز زي ما هي.'); setLibOpen(true); return false; }
+        if (!cm) { cErr('السحابة مش جاهزة دلوقتي — جرّب تاني بعد شوية.'); return false; }
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
         if (existing) { openEntry(existing.id); return true; }
         // منع فتح نفس المشروع مرتين في نفس اللحظة (كان بيعمل صفّين لنفس المشروع)
@@ -3565,7 +3578,7 @@ export function App() {
                                 {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
-                                    {entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
+                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
@@ -3592,7 +3605,7 @@ export function App() {
                     {demoConfirm && createPortal(<div className="boq-modal-back" onClick={() => setDemoConfirm(false)}>
                         <div className="boq-modal" role="dialog" aria-label="فتح المشروع التجريبي" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>المشروع التجريبي</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDemoConfirm(false)}>×</button></div>
-                            <p className="boq-note">هيتفتح المشروع النموذجي كمشروع جديد باسم «مشروع تجريبي (نسخة)». مشروعك الحالي مش هيتمسح ولا يتغير.</p>
+                            <p className="boq-note">{`التطبيق هيفتح نسخة تجريبية جديدة باسم «مشروع تجريبي ${todayISO()}» على طول، والصفحة هتتنقل عليها. مشروعك الحالي مش هيتمسح ولا يتغير — وهتلاقيه زي ما هو في مكتبة المشاريع.`}</p>
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setDemoConfirm(false); addDemoCopy(); }}>افتح التجريبي</button>
                                 <button type="button" className="boq-btn" onClick={() => setDemoConfirm(false)}>تراجع</button>
