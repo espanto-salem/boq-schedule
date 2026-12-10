@@ -39,9 +39,12 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         if (byId.has(pred.id)) successors.set(pred.id, (successors.get(pred.id) || 0) + 1);
     }));
 
-    const openStart = items.filter((item) => (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (item.es || 0) > 0);
-    const openFinish = items.filter((item) => (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
-    const noLogic = items.filter((item) => (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
+    // معلَم المشروع (اللي التطبيق نفسه بيولّده) مش بند مقايسة: نهايته مفيش بعدها حاجة بحكم التعريف، فمش ملاحظة
+    const openStart = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (item.es || 0) > 0);
+    // معلَم النهاية ملهوش لاحق بحكم التعريف — العكس هو الملاحظة: معلَم نهاية بيتربط بعده حاجة
+    const openFinish = items.filter((item) => !item.milestone && (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
+    const finishHasSucc = items.filter((item) => item.milestone && (successors.get(item.id) || 0) > 0);
+    const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
     // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
     // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
     const gapDefect = (item: { preds?: { id: string; lag?: number }[] }) => (item.preds || []).some((pred) => {
@@ -87,7 +90,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         raw('reversed', reversed, 'روابط معكوسة: السابق واللاحق مقلوبين حسب قواعد التسلسل'),
         absurd ? raw('absurd-duration', [{ text: absurdText }], 'المدة الكلية مش منطقية: الجدول طالع أيام أكتر بكتير من طاقة البنود', absurdShort) : null,
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
-        issue('open-finish', openFinish, 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها'),
+        issue('open-finish', [...openFinish, ...finishHasSucc], 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها — أو معلَم نهاية بيتربط بعده بند'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
@@ -163,12 +166,18 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
 // ومفيش زر بيعمل حاجة وهو مش متأكد إنها صح.
 export interface RepairPair { a: string; b: string; aName: string; bName: string; type: string; lag: number }
 export interface LagFix { to: string; from: string; fromName: string; toName: string; lag: number }
+/** رابط جديد مقترح: من — إلى، وليه */
+export interface LinkFix { from: string; to: string; fromName: string; toName: string; why: string; /** بديل من اتنين: بيتنفذ بزراره لوحده، مش مع الدفعة */ alt?: boolean }
 export interface RepairPlan {
     kind: QualityKind;
     /** الأزواج اللي هنقلبها — بتتعرض للمستخدم قبل التنفيذ */
     pairs: RepairPair[];
     /** روابط هنقصّر فارقها لصفر — بتتعرض بالاسم والفارق القديم قبل التنفيذ */
     lags: LagFix[];
+    /** روابط جديدة هنضيفها (بند معلّق أو معزول) — بتتعرض بالاسم والسبب قبل التنفيذ */
+    links: LinkFix[];
+    /** أزواج مفيش قاعدة بتحكم اتجاهها: بتتعرض للمستخدم يقرر بنفسه «اقلبها» أو «سيبها»، مش بنحوّله لشاشة تانية */
+    choices: RepairPair[];
     /** حاجات مش هتتنفذ، بسبب مكتوب */
     blocked: string[];
     /** مفيش إصلاح تلقائي آمن للنوع ده */
@@ -205,7 +214,7 @@ const cyclic = (nodes: string[], predsOf: Map<string, Set<string>>): boolean => 
 
 export function planRepair(kind: QualityKind, project: Project, report: QualityReport): RepairPlan {
     const issue = report.issues.find((i) => i.kind === kind);
-    if (!issue) return { kind, pairs: [], lags: [], blocked: [], manual: 'الملاحظة دي مش موجودة في الفحص الحالي.' };
+    if (!issue) return { kind, pairs: [], lags: [], links: [], choices: [], blocked: [], manual: 'الملاحظة دي مش موجودة في الفحص الحالي.' };
     if (kind === 'long-lag') {
         const lags: LagFix[] = [];
         const blocked: string[] = [];
@@ -221,14 +230,43 @@ export function planRepair(kind: QualityKind, project: Project, report: QualityR
             if (lag > Math.max(1, durOf(P))) lags.push({ to: it.id, from: pred.id, fromName: P.name, toName: it.name, lag: pred.lag || 0 });
             else blocked.push(`«${P.name}» → «${it.name}»: الفارق ${lag} يوم جوه مدة البند نفسه (${Math.round(durOf(P))} يوم) — ده انتظار معقول مش رقم غلط، فمش هلمسه.`);
         }));
-        return { kind, pairs: [], lags, blocked, ...(lags.length || blocked.length ? {} : { manual: MANUAL_REASON[kind] }) };
+        return { kind, pairs: [], lags, links: [], choices: [], blocked, ...(lags.length || blocked.length ? {} : { manual: MANUAL_REASON[kind] }) };
     }
-    if (kind !== 'reversed') return { kind, pairs: [], lags: [], blocked: [], manual: MANUAL_REASON[kind] || 'مفيش إصلاح تلقائي آمن للنوع ده.' };
+    if (kind === 'open-finish' || kind === 'no-logic') {
+        // بند معلّق أو معزول: بنقترح رابط بالاسم والسبب. لو فيه أكتر من احتمال معقول، بنعرضهم كلهم والمستخدم يختار
+        const all = project.items;
+        const stage = (it: typeof all[0]) => it.stage || 0;
+        const links: LinkFix[] = [];
+        const blocked: string[] = [];
+        (issue.ids || []).forEach((id) => {
+            const it = all.find((x) => x.id === id);
+            if (!it) { blocked.push('بند مش موجود في المشروع — اتخطّى.'); return; }
+            const sameSec = (x: typeof it) => (x.sec || '') === (it.sec || '');
+            if (kind === 'open-finish') {
+                const later = all.filter((x) => x.id !== it.id && stage(x) > stage(it));
+                const inSec = later.filter(sameSec).sort((a, b) => stage(a) - stage(b))[0];
+                const finish = all.filter((x) => x.id !== it.id).sort((a, b) => stage(b) - stage(a))[0];
+                if (inSec) links.push({ from: it.id, to: inSec.id, fromName: it.name, toName: inSec.name, why: 'أقرب بند في نفس القسم بعده في ترتيب الشغل', alt: true });
+                if (finish && finish.id !== inSec?.id) links.push({ from: it.id, to: finish.id, fromName: it.name, toName: finish.name, why: 'نهاية المشروع (آخر مرحلة)', alt: true });
+                if (!links.length) blocked.push(`«${it.name}» مفيش بند تاني في المشروع يتربط بيه.`);
+            } else {
+                const earlier = all.filter((x) => x.id !== it.id && stage(x) <= stage(it));
+                const start = earlier.filter(sameSec).sort((a, b) => stage(a) - stage(b))[0] || all.filter((x) => x.id !== it.id).sort((a, b) => stage(a) - stage(b))[0];
+                if (start) links.push({ from: start.id, to: it.id, fromName: start.name, toName: it.name, why: (start.sec || '') === (it.sec || '') ? 'بداية القسم' : 'أول بند في المشروع' });
+                const next = all.filter((x) => x.id !== it.id && stage(x) > stage(it)).sort((a, b) => stage(a) - stage(b))[0];
+                if (next) links.push({ from: it.id, to: next.id, fromName: it.name, toName: next.name, why: 'أقرب بند بعده في ترتيب الشغل', alt: true });
+                if (!links.length) blocked.push(`«${it.name}» مفيش بند تاني في المشروع يتربط بيه.`);
+            }
+        });
+        return { kind, pairs: [], lags: [], links, choices: [], blocked, ...(links.length || blocked.length ? {} : { manual: MANUAL_REASON[kind] }) };
+    }
+    if (kind !== 'reversed') return { kind, pairs: [], lags: [], links: [], choices: [], blocked: [], manual: MANUAL_REASON[kind] || 'مفيش إصلاح تلقائي آمن للنوع ده.' };
     const byId = new Map(project.items.map((it) => [it.id, it]));
     const nodes = project.items.map((it) => it.id);
     const predsOf = new Map<string, Set<string>>();
     project.items.forEach((it) => predsOf.set(it.id, new Set((it.preds || []).filter((p) => byId.has(p.id)).map((p) => p.id))));
     const pairs: RepairPair[] = [];
+    const choices: RepairPair[] = [];
     const blocked: string[] = [];
     const seen = new Set<string>();
     (issue.pairs || []).forEach(({ a, b }) => {
@@ -238,20 +276,21 @@ export function planRepair(kind: QualityKind, project: Project, report: QualityR
         const A = byId.get(a), B = byId.get(b);
         if (!A || !B) { blocked.push('بند مش موجود في المشروع — اتخطّى.'); return; }
         const link = (B.preds || []).find((p) => p.id === a);
-        if (!link) { blocked.push(`الرابط بين «${A.name}» و«${B.name}» مش موجود زي ما الفحص قال — اتخطّى.`); return; }
-        // لو فيه رابط معاكس أصلاً (الاتنين سابقين لبعض) يبقى القلب مش آمن
-        if ((A.preds || []).some((p) => p.id === b)) { blocked.push(`«${A.name}» و«${B.name}» بينهم روابط في الاتجاهين — محتاج مراجعة يدوية.`); return; }
+        // القرار مش محسوم: بنعرضه للمستخدم يقلبها بنفسه بدل ما نوديه شاشة تانية
+        if (!link) { choices.push({ a, b, aName: A.name, bName: B.name, type: 'FS', lag: 0 }); blocked.push('الرابط اللي الفحص شافه مش موجود بالشكل ده — ممكن تقلبها بنفسك.'); return; }
+        if ((A.preds || []).some((p) => p.id === b)) { choices.push({ a, b, aName: A.name, bName: B.name, type: link.type || 'FS', lag: link.lag || 0 }); blocked.push('البنود دي مربوطة في الاتجاهين — القلب محتاج قرارك.'); return; }
         // جرّب القلب على الخريطة: لو هيعمل حلقة، ارفض الزوج ده ومتقولش إنه اتصلح
         const bp = predsOf.get(b) as Set<string>, ap = predsOf.get(a) as Set<string>;
         bp.delete(a); ap.add(b);
         if (cyclic(nodes, predsOf)) {
             bp.add(a); ap.delete(b);
-            blocked.push(`قلب الرابط بين «${A.name}» و«${B.name}» هيعمل حلقة في التسلسل — سيبناه زي ما هو.`);
+            choices.push({ a, b, aName: A.name, bName: B.name, type: link.type || 'FS', lag: link.lag || 0 });
+            blocked.push('قلب الرابط ده هيعمل حلقة في التسلسل — سيبناه زي ما هو إلا لو انت اخترت.');
             return;
         }
         pairs.push({ a, b, aName: A.name, bName: B.name, type: link.type || 'FS', lag: link.lag || 0 });
     });
-    return { kind, pairs, lags: [], blocked };
+    return { kind, pairs, lags: [], links: [], choices, blocked };
 }
 
 /** بيطبّق الإصلاحات المتفق عليها بس (قلب روابط + تقصير فروق). بيرجع البنود الجديدة + كلام يتقال للمستخدم */
@@ -263,6 +302,11 @@ export function applyRepair(project: Project, plan: RepairPlan): { items: Projec
         if (dropIds.length) preds = preds.filter((p) => !dropIds.includes(p.id));
         const lagFrom = new Set(plan.lags.filter((f) => f.to === it.id).map((f) => f.from));
         if (lagFrom.size) preds = preds.map((p) => (lagFrom.has(p.id) ? { ...p, lag: 0 } : p));
+        const newFrom = plan.links.filter((f) => f.to === it.id).map((f) => f.from);
+        if (newFrom.length) {
+            const have2 = new Set(preds.map((p) => p.id));
+            newFrom.forEach((fid) => { if (!have2.has(fid)) preds = preds.concat([{ id: fid, type: 'FS' as Pred['type'], lag: 0 } as Pred]); });
+        }
         const adds = plan.pairs.filter((pair) => pair.a === it.id);
         if (adds.length) {
             const have = new Set(preds.map((p) => p.id));
@@ -273,6 +317,8 @@ export function applyRepair(project: Project, plan: RepairPlan): { items: Projec
     });
     const n = plan.pairs.length;
     const m = plan.lags.length;
+    const k = plan.links.length;
+    if (k) return { items, note: k === 1 ? 'اتضاف رابط واحد للبند اللي كان معلّق — الدرجة اتحدّثت.' : `اتضافت ${k} روابط للبنود اللي كانت معلّقة — الدرجة اتحدّثت.` };
     if (m && n) return { items, note: `اتصلح ${n + m} حاجة: اتحوّل اتجاه ${n} رابط واتقصّر فارق ${m} رابط لصفر — الدرجة اتحدّثت.` };
     if (m) return { items, note: m === 1 ? 'اتقصّر فارق رابط واحد لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.' : `اتقصّرت ${m} فروق روابط لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.` };
     return { items, note: n === 1 ? 'اتقلبت علاقة واحدة لاتجاهها الصح — الدرجة اتحدّثت.' : `اتقلبت ${n} علاقات لاتجاهها الصح — الدرجة اتحدّثت.` };

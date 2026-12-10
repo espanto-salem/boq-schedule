@@ -61,6 +61,9 @@ const short = (value: number): string => {
     return `${+value.toFixed(1)}`;
 };
 
+// اسم البند في الديالوج بيتقصّر: أسماء المقايسة الحقيقية ممكن تبقى فقرة مواصفات كاملة
+const shortName = (n: string): string => (n.length > 60 ? `${n.slice(0, 60)}…` : n);
+
 const sectionOf = (item: { sec?: string; trade?: Trade }): string => {
     const value = (item.sec || '').trim();
     if (value) return value;
@@ -135,27 +138,43 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const batchOf = () => {
         const rev = planRepair('reversed', project, quality);
         const lag = planRepair('long-lag', project, quality);
-        return { pairs: rev.pairs, lags: lag.lags, blocked: [...rev.blocked, ...lag.blocked] };
+        const fin = planRepair('open-finish', project, quality);
+        const orph = planRepair('no-logic', project, quality);
+        return { pairs: rev.pairs, lags: lag.lags, links: [...fin.links, ...orph.links].filter((f) => !f.alt), blocked: [...rev.blocked, ...lag.blocked, ...fin.blocked, ...orph.blocked] };
     };
     const batch = batchOf();
-    const batchCount = batch.pairs.length + batch.lags.length;
-    const skipped = quality.issues.filter((entry) => INFORMATIONAL.includes(entry.kind) || (!planRepair(entry.kind, project, quality).pairs.length && !planRepair(entry.kind, project, quality).lags.length)).map((entry) => entry.text);
+    const batchCount = batch.pairs.length + batch.lags.length + batch.links.length;
+    const skipped = quality.issues.filter((entry) => { const q = planRepair(entry.kind, project, quality); return INFORMATIONAL.includes(entry.kind) || (!q.pairs.length && !q.lags.length && !q.links.length); }).map((entry) => entry.text);
     const startFix = (kind: QualityKind) => {
         setFixNote(null); setBulk(false);
         const plan = planRepair(kind, project, quality);
-        if (!plan.pairs.length && !plan.lags.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش إصلاح تلقائي آمن في الملاحظة دي.' }); return; }
+        if (!plan.pairs.length && !plan.lags.length && !plan.links.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش إصلاح تلقائي آمن في الملاحظة دي.' } as RepairPlan); return; }
         setFixPlan(plan);
     };
     const startFixAll = () => {
         setFixNote(null); setBulk(true);
-        setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, blocked: batch.blocked });
+        setFixPlan({ kind: 'reversed', pairs: batch.pairs, lags: batch.lags, links: batch.links, choices: [], blocked: batch.blocked });
     };
     const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي بقت «مش عيب»: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» بيرجّعها.');
     const doFix = () => {
-        if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length) || !onChange) return;
+        if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length && !fixPlan.links.length) || !onChange) return;
         const { items, note } = applyRepair(project, fixPlan);
         setFixPlan(null); setBulk(false);
         apply(items, dismissed, note);
+    };
+    const forceFlip = (pr: { a: string; b: string; type: string; lag: number }) => {
+        if (!onChange) return;
+        const plan = { kind: 'reversed' as QualityKind, pairs: [pr], lags: [], links: [], choices: [], blocked: [] } as RepairPlan;
+        const { items } = applyRepair(project, plan);
+        setFixPlan(null); setBulk(false);
+        apply(items, dismissed, 'اتقلبت العلاقة اللي انت اخترتها — «تراجع» بيرجّعها زي ما كانت.');
+    };
+    const forceLink = (f: { from: string; to: string; fromName: string; toName: string; why: string }) => {
+        if (!onChange) return;
+        const plan = { kind: 'open-finish' as QualityKind, pairs: [], lags: [], links: [{ ...f, alt: false }], choices: [], blocked: [] } as RepairPlan;
+        const { items } = applyRepair(project, plan);
+        setFixPlan(null); setBulk(false);
+        apply(items, dismissed, 'اتضاف الرابط اللي انت اخترته — «تراجع» بيرجّعه زي ما كان.');
     };
     const undoRepair = () => {
         if (!undoSnap || !onChange) return;
@@ -463,22 +482,38 @@ body { margin: 0; padding: 0; }
                     {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length} إصلاح: {fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : ''}{fixPlan.pairs.length && fixPlan.lags.length ? ' و' : ''}{fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : ''}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
                     {fixPlan.pairs.length ? <>
                         <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب رابط واحد لاتجاهه الصح' : fixPlan.pairs.length === 2 ? 'هقلب رابطين لاتجاههم الصح' : `هقلب ${fixPlan.pairs.length} روابط لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
-                        <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}><span className="boq-issue-text">«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span></li>)}</ul>
+                        <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}><span className="boq-issue-text">«{shortName(pr.bName)}» سابق «{shortName(pr.aName)}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span></li>)}</ul>
                     </> : null}
                     {fixPlan.lags.length ? <>
                         <p className="boq-p">{fixPlan.lags.length === 1 ? 'هقصّر فارق رابط واحد لصفر' : fixPlan.lags.length === 2 ? 'هقصّر فارقي رابطين لصفر' : `هقصّر فروق ${fixPlan.lags.length} روابط لصفر`} — الفارق أطول من مدة البند اللي قبله، فمش وقت شغل معتاد:</p>
-                        <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}><span className="boq-issue-text">«{f.fromName}» → «{f.toName}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</span></li>)}</ul>
+                        <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}><span className="boq-issue-text">«{shortName(f.fromName)}» → «{shortName(f.toName)}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</span></li>)}</ul>
+                    </> : null}
+                    {fixPlan.links.length ? <>
+                        <p className="boq-p">{fixPlan.links.length === 1 ? 'هضيف رابط واحد للبند اللي كان معلّق' : `هضيف ${fixPlan.links.length} روابط للبنود اللي كانت معلّقة`} — دي الروابط بالظبط:</p>
+                        <ul className="boq-issues">{fixPlan.links.map((f) => <li key={f.from + '>' + f.to}>
+                            <span className="boq-issue-text">«{shortName(f.fromName)}» سابق «{shortName(f.toName)}» — {f.why}.</span>
+                            {f.alt ? <span className="boq-issue-acts"><button type="button" className="boq-btn is-primary boq-fixbtn" onClick={() => forceLink(f)}>اربطها كده</button></span> : null}
+                        </li>)}</ul>
+                    </> : null}
+                    {fixPlan.choices.length ? <>
+                        <p className="boq-p">دي أزواج مفيش قاعدة بتحدد اتجاهها الصح — تقلبها بنفسك أو تسيبها:</p>
+                        <ul className="boq-issues">{fixPlan.choices.map((pr) => <li key={'c' + pr.a + pr.b}>
+                            <span className="boq-issue-text">«{shortName(pr.aName)}» سابق «{shortName(pr.bName)}» — {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span>
+                            <span className="boq-issue-acts">
+                                <button type="button" className="boq-btn is-primary boq-fixbtn" onClick={() => forceFlip(pr)}>اقلبها</button>
+                            </span>
+                        </li>)}</ul>
                     </> : null}
                     {bulk && skipped.length ? <p className="boq-note">مش هلمس: {skipped.join(' · ')} — دي معلومات أو محتاجة قرارك، مش إصلاح تلقائي.</p> : null}
                     {fixPlan.blocked.length ? <p className="boq-note is-warn">{fixPlan.blocked.join(' ')}</p> : null}
                 </>}
                 <div className="boq-modal-acts">
                     {fixPlan.manual ? <>
-                        {fixIssue?.ids?.length ? <button type="button" className="boq-btn is-primary" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
+                        {fixIssue?.ids?.length ? <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
                         <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>اقفل</button>
                     </> : <>
-                        <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button>
+                        {fixPlan.pairs.length || fixPlan.lags.length || fixPlan.links.some((f) => !f.alt) ? <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button> : null}
                         <button type="button" className="boq-btn is-quiet" onClick={() => { setFixPlan(null); setBulk(false); }}>إلغاء</button>
                     </>}
                 </div>
