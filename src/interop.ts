@@ -60,9 +60,20 @@ export function exportMspdi(project: Project, name: string): string {
     // تقاويم MS Project: نفس تقاويم المشروع كلها، وكل بند بيشاور على تقويمه
     const projCals = project.calendars || [];
     const usedIds = new Set(projCals.map((c) => String(c.id)));
-    const calDefs: { c: Calendar; uid: number }[] = projCals.map((c, i) => ({ c, uid: i + 1 }));
+    // UID التقويم = رقمه الأصلي لما يكون رقم صحيح: البنود بتحفظ تقويمها برقمه الأصلي (1422/1423)،
+    // فلو المصدّر رقّم التقاويم 1..n والبنود فضلت بتشاور على 1422، الاستيراد بيقع على التقويم الافتراضي والتواريخ بتتغيّر
+    const seenUid = new Set<number>();
+    const calDefs: { c: Calendar; uid: number }[] = projCals.map((c) => {
+        const n = Number(c.id);
+        const ok = Number.isFinite(n) && n > 0 && !seenUid.has(n);
+        if (ok) seenUid.add(n);
+        return { c, uid: ok ? n : 0 };
+    });
+    let nextUid = 1 + Math.max(0, ...Array.from(seenUid));
+    const takeUid = () => { while (seenUid.has(nextUid)) nextUid += 1; seenUid.add(nextUid); return nextUid; };
+    calDefs.forEach((d) => { if (!d.uid) d.uid = takeUid(); });
     const needDef = !projCals.length || items.some((it) => !it.cal || !usedIds.has(String(it.cal)));
-    if (needDef) calDefs.push({ c: { id: '__def', name: 'Standard', weekend: project.weekend, holidays: effectiveHolidays(project), hoursPerDay: DAY_H }, uid: projCals.length + 1 });
+    if (needDef) calDefs.push({ c: { id: '__def', name: 'Standard', weekend: project.weekend, holidays: effectiveHolidays(project), hoursPerDay: DAY_H }, uid: takeUid() });
     const calUidOf = (item: { cal?: string }) => { const hit = calDefs.find((x) => String(x.c.id) === String(item.cal)); return hit ? hit.uid : calDefs[calDefs.length - 1].uid; };
     const hpdM = (item: { cal?: string }) => { const hit = calDefs.find((x) => x.uid === calUidOf(item)); return (hit && hit.c.hoursPerDay) || DAY_H; };
     const hrsM = (item: typeof items[0]) => { const h = hpdM(item); const d = Math.ceil(Math.max(0, item.dur) - 1e-9); const ok = typeof item.hrs === 'number' && (item.hrs === 0 ? item.dur === 0 : Math.max(1, Math.ceil(item.hrs / h - 1e-9)) === d); return ok ? (item.hrs as number) : item.dur * h; };
