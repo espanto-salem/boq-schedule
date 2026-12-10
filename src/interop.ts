@@ -378,7 +378,7 @@ const XER_SCHEMA: Record<string, Record<string, string[]>> = {
         MEMOTYPE: F('memo_type_id\tseq_num\teps_flag\tproj_flag\twbs_flag\ttask_flag\tmemo_type'),
         OBS: F('obs_id\tparent_obs_id\tguid\tseq_num\tobs_name\tobs_descr'),
         PROJECT: F('proj_id\trsrc_self_add_flag\trsrc_multi_assign_flag\tproject_flag\tname_sep_char\tproj_short_name\tclndr_id\tcritical_drtn_hr_cnt\tdef_cost_per_qty\tlast_recalc_date\tplan_start_date\tplan_end_date\tscd_end_date\tadd_by_name\tcritical_path_type\trem_target_link_flag\tloaded_scope_level'),
-        CALENDAR: F('clndr_id\tdefault_flag\tclndr_name\tproj_id\tclndr_type\tclndr_data'),
+        CALENDAR: F('clndr_id\tdefault_flag\tclndr_name\tproj_id\tbase_clndr_id\tlast_chng_date\tclndr_type\tday_hr_cnt\tweek_hr_cnt\tmonth_hr_cnt\tyear_hr_cnt\tclndr_data'),
         SCHEDOPTIONS: F('schedoptions_id\tproj_id\tsched_retained_logic\tsched_float_type\tsched_calendar_on_relationship_lag\tsched_use_expect_end_flag\tsched_progress_override'),
         PROJWBS: F('wbs_id\tproj_id\tobs_id\tseq_num\tproj_node_flag\twbs_short_name\twbs_name\tphase_id\tparent_wbs_id'),
         RSRC: F('rsrc_id\tparent_rsrc_id\tguid\trsrc_seq_num\trsrc_name\trsrc_short_name\tcost_qty_type\tactive_flag\tdef_cost_qty_link_flag\trsrc_type'),
@@ -464,7 +464,10 @@ export function exportXer(project: Project, name: string, ver: '8.4' | '7.0' = '
             data = `(0||CalendarData()((0||DaysOfWeek()(${dw}))(0||VIEW(ShowTotal|Y)())(0||Exceptions()(${ex}))))`;
         }
         const hpd = c.hoursPerDay || DAY_H;
-        return { clndr_id: c.id === '__def' ? defId : c.id, default_flag: def ? 'Y' : 'N', clndr_name: c.name || 'Standard', proj_id: '', base_clndr_id: '', last_chng_date: today, clndr_type: 'CA_Base', day_hr_cnt: hpd, week_hr_cnt: hpd * 5, month_hr_cnt: hpd * 21, year_hr_cnt: hpd * 260, rsrc_private: 'N', clndr_data: data };
+        // عدد أيام العمل في الأسبوع من نمط التقويم نفسه (ملفات العميل فيها تقويم 7 أيام: 9×7=63، ومش 45)
+        const wd = c.hrs ? [1, 2, 3, 4, 5, 6, 7].filter((d) => (c.hrs!.dow[String(d)] || []).length > 0).length : Math.max(1, 7 - (c.weekend || []).length);
+        const wk = hpd * wd;
+        return { clndr_id: c.id === '__def' ? defId : c.id, default_flag: def ? 'Y' : 'N', clndr_name: c.name || 'Standard', proj_id: '', base_clndr_id: '', last_chng_date: today, clndr_type: 'CA_Base', day_hr_cnt: hpd, week_hr_cnt: wk, month_hr_cnt: Math.round(wk * 4.2), year_hr_cnt: Math.round(wk * 4.2 * 12), rsrc_private: 'N', clndr_data: data };
     };
     const projCals = project.calendars || [];
     const usedIds = new Set(projCals.map((c) => String(c.id)));
