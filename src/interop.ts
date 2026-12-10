@@ -368,8 +368,50 @@ const xerDate = (d: Date, t: string) => `${iso(d)} ${t}`;
 const serial = (day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86400000);
 const XER_PRED: Record<LinkType, string> = { FS: 'PR_FS', SS: 'PR_SS', FF: 'PR_FF', SF: 'PR_SF' };
 
-const TASK_FIELDS = [
-    'task_id', 'proj_id', 'wbs_id', 'clndr_id', 'phys_complete_pct', 'rev_fdbk_flag', 'est_wt', 'lock_plan_flag', 'auto_compute_act_flag', 'complete_pct_type', 'task_type', 'duration_type', 'status_code', 'task_code', 'task_name', 'rsrc_id', 'total_float_hr_cnt', 'free_float_hr_cnt', 'remain_drtn_hr_cnt', 'act_work_qty', 'remain_work_qty', 'target_work_qty', 'target_drtn_hr_cnt', 'target_equip_qty', 'act_equip_qty', 'remain_equip_qty', 'cstr_date', 'act_start_date', 'act_end_date', 'late_start_date', 'late_end_date', 'expect_end_date', 'early_start_date', 'early_end_date', 'restart_date', 'reend_date', 'target_start_date', 'target_end_date', 'rem_late_start_date', 'rem_late_end_date', 'cstr_type', 'priority_type', 'suspend_date', 'resume_date', 'float_path', 'float_path_order', 'guid', 'tmpl_guid', 'cstr_date2', 'cstr_type2', 'driving_path_flag', 'act_this_per_work_qty', 'act_this_per_equip_qty', 'external_early_start_date', 'external_late_end_date', 'create_date', 'update_date', 'create_user', 'update_user', 'location_id'];
+const F = (s: string) => s.split('\t');
+// أعمدة الجداول مأخوذة حرفيًا من ملف بريمافيرا شغال (MDL4D، نسخة 22.12): نفس الأعمدة ونفس الترتيب
+const CURRTYPE_FIELDS = F('curr_id\tdecimal_digit_cnt\tcurr_symbol\tdecimal_symbol\tdigit_group_symbol\tpos_curr_fmt_type\tneg_curr_fmt_type\tcurr_type\tcurr_short_name\tgroup_digit_cnt\tbase_exch_rate');
+const FINTMPL_FIELDS = F('fintmpl_id\tfintmpl_name\tdefault_flag');
+const OBS_FIELDS = F('obs_id\tparent_obs_id\tguid\tseq_num\tobs_name\tobs_descr');
+const PROJECT_FIELDS = F('proj_id\tfy_start_month_num\trsrc_self_add_flag\tallow_complete_flag\trsrc_multi_assign_flag\tcheckout_flag\tproject_flag\tstep_complete_flag\tcost_qty_recalc_flag\tbatch_sum_flag\tname_sep_char\tdef_complete_pct_type\tproj_short_name\tacct_id\torig_proj_id\tsource_proj_id\tbase_type_id\tclndr_id\tsum_base_proj_id\ttask_code_base\ttask_code_step\tpriority_num\twbs_max_sum_level\tstrgy_priority_num\tlast_checksum\tcritical_drtn_hr_cnt\tdef_cost_per_qty\tlast_recalc_date\tplan_start_date\tplan_end_date\tscd_end_date\tadd_date\tlast_tasksum_date\tfcst_start_date\tdef_duration_type\ttask_code_prefix\tguid\tdef_qty_type\tadd_by_name\tweb_local_root_path\tproj_url\tdef_rate_type\tadd_act_remain_flag\tact_this_per_link_flag\tdef_task_type\tact_pct_link_flag\tcritical_path_type\ttask_code_prefix_flag\tdef_rollup_dates_flag\tuse_project_baseline_flag\trem_target_link_flag\treset_planned_flag\tallow_neg_act_flag\tsum_assign_level\tlast_fin_dates_id\tfintmpl_id\tlast_baseline_update_date\tcr_external_key\tapply_actuals_date\tlocation_id\tlast_schedule_date\tloaded_scope_level\texport_flag\tnew_fin_dates_id\tbaselines_to_export\tbaseline_names_to_export\tnext_data_date\tclose_period_flag\tsum_refresh_date\ttrsrcsum_loaded\tsumtask_loaded');
+const CAL_FIELDS = F('clndr_id\tdefault_flag\tclndr_name\tproj_id\tbase_clndr_id\tlast_chng_date\tclndr_type\tday_hr_cnt\tweek_hr_cnt\tmonth_hr_cnt\tyear_hr_cnt\trsrc_private\tclndr_data');
+const SCHED_FIELDS = F('schedoptions_id\tproj_id\tsched_outer_depend_type\tsched_open_critical_flag\tsched_lag_early_start_flag\tsched_retained_logic\tsched_setplantoforecast\tsched_float_type\tsched_calendar_on_relationship_lag\tsched_use_expect_end_flag\tsched_progress_override\tlevel_float_thrs_cnt\tlevel_outer_assign_flag\tlevel_outer_assign_priority\tlevel_over_alloc_pct\tlevel_within_float_flag\tlevel_keep_sched_date_flag\tlevel_all_rsrc_flag\tsched_use_project_end_date_for_float\tenable_multiple_longest_path_calc\tlimit_multiple_longest_path_calc\tmax_multiple_longest_path\tuse_total_float_multiple_longest_paths\tkey_activity_for_multiple_longest_paths\tLevelPriorityList');
+const WBS_FIELDS = F('wbs_id\tproj_id\tobs_id\tseq_num\test_wt\tproj_node_flag\tsum_data_flag\tstatus_code\twbs_short_name\twbs_name\tphase_id\tparent_wbs_id\tev_user_pct\tev_etc_user_value\torig_cost\tindep_remain_total_cost\tann_dscnt_rate_pct\tdscnt_period_type\tindep_remain_work_qty\tanticip_start_date\tanticip_end_date\tev_compute_type\tev_etc_compute_type\tguid\ttmpl_guid\tplan_open_state');
+const RSRC_FIELDS = F('rsrc_id\tparent_rsrc_id\tclndr_id\trole_id\tshift_id\tuser_id\tpobs_id\tguid\trsrc_seq_num\temail_addr\temployee_code\toffice_phone\tother_phone\trsrc_name\trsrc_short_name\trsrc_title_name\tdef_qty_per_hr\tcost_qty_type\tot_factor\tactive_flag\tauto_compute_act_flag\tdef_cost_qty_link_flag\tot_flag\tcurr_id\tunit_id\trsrc_type\tlocation_id\trsrc_notes\tload_tasks_flag\tlevel_flag\tlast_checksum');
+const RSRCRATE_FIELDS = F('rsrc_rate_id\trsrc_id\tmax_qty_per_hr\tcost_per_qty\tstart_date\tshift_period_id\tcost_per_qty2\tcost_per_qty3\tcost_per_qty4\tcost_per_qty5');
+const TASK_FIELDS = F('task_id\tproj_id\twbs_id\tclndr_id\tphys_complete_pct\trev_fdbk_flag\test_wt\tlock_plan_flag\tauto_compute_act_flag\tcomplete_pct_type\ttask_type\tduration_type\tstatus_code\ttask_code\ttask_name\trsrc_id\ttotal_float_hr_cnt\tfree_float_hr_cnt\tremain_drtn_hr_cnt\tact_work_qty\tremain_work_qty\ttarget_work_qty\ttarget_drtn_hr_cnt\ttarget_equip_qty\tact_equip_qty\tremain_equip_qty\tcstr_date\tact_start_date\tact_end_date\tlate_start_date\tlate_end_date\texpect_end_date\tearly_start_date\tearly_end_date\trestart_date\treend_date\ttarget_start_date\ttarget_end_date\trem_late_start_date\trem_late_end_date\tcstr_type\tpriority_type\tsuspend_date\tresume_date\tfloat_path\tfloat_path_order\tguid\ttmpl_guid\tcstr_date2\tcstr_type2\tdriving_path_flag\tact_this_per_work_qty\tact_this_per_equip_qty\texternal_early_start_date\texternal_late_end_date\tcreate_date\tupdate_date\tcreate_user\tupdate_user\tlocation_id\tcrt_path_num');
+const PRED_FIELDS = F('task_pred_id\ttask_id\tpred_task_id\tproj_id\tpred_proj_id\tpred_type\tlag_hr_cnt\tcomments\tfloat_path\taref\tarls');
+const TASKRSRC_FIELDS = F('taskrsrc_id\ttask_id\tproj_id\tcost_qty_link_flag\trole_id\tacct_id\trsrc_id\tpobs_id\tskill_level\tremain_qty\ttarget_qty\tremain_qty_per_hr\ttarget_lag_drtn_hr_cnt\ttarget_qty_per_hr\tact_ot_qty\tact_reg_qty\trelag_drtn_hr_cnt\tot_factor\tcost_per_qty\ttarget_cost\tact_reg_cost\tact_ot_cost\tremain_cost\tact_start_date\tact_end_date\trestart_date\treend_date\ttarget_start_date\ttarget_end_date\trem_late_start_date\trem_late_end_date\trollup_dates_flag\ttarget_crv\tremain_crv\tactual_crv\tts_pend_act_end_flag\tguid\trate_type\tact_this_per_cost\tact_this_per_qty\tcurv_id\trsrc_type\tcost_per_qty_source_type\tcreate_user\tcreate_date\thas_rsrchours\ttaskrsrc_sum_id');
+const UDFTYPE_FIELDS = F('udf_type_id\ttable_name\tudf_type_name\tudf_type_label\tlogical_data_type\tsuper_flag');
+const UDFVALUE_FIELDS = F('udf_type_id\tfk_id\tproj_id\tudf_date\tudf_text\tudf_number');
+const MEMOTYPE_FIELDS = F('memo_type_id\tseq_num\teps_flag\tproj_flag\twbs_flag\ttask_flag\tmemo_type');
+const WBSMEMO_FIELDS = F('wbs_memo_id\tproj_id\tmemo_type_id\twbs_id\twbs_memo');
+
+// ترميز بريمافيرا: ملفات XER الشغالة كلها بترميز ويندوز-1256 مش UTF-8، والـUTF-8 بيطلّع العربي مشفّر في P6
+const CP1256_HIGH = '20AC 067E 201A 0192 201E 2026 2020 2021 02C6 2030 0679 2039 0152 0686 0698 0688 06AF 2018 2019 201C 201D 2022 2013 2014 06A9 2122 0691 203A 0153 200C 200D 06BA 00A0 060C 00A2 00A3 00A4 00A5 00A6 00A7 00A8 00A9 06BE 00AB 00AC 00AD 00AE 00AF 00B0 00B1 00B2 00B3 00B4 00B5 00B6 00B7 00B8 00B9 061B 00BB 00BC 00BD 00BE 061F 06C1 0621 0622 0623 0624 0625 0626 0627 0628 0629 062A 062B 062C 062D 062E 062F 0630 0631 0632 0633 0634 0635 0636 00D7 0637 0638 0639 063A 0640 0641 0642 0643 00E0 0644 00E2 0645 0646 0647 0648 00E7 00E8 00E9 00EA 00EB 0649 064A 00EE 00EF 064B 064C 064D 064E 00F4 064F 0650 00F7 0651 00F9 0652 00FB 00FC 200E 200F 06D2';
+const cp1256Map = (() => {
+    const m = new Map<string, number>();
+    CP1256_HIGH.trim().split(/\s+/).forEach((h, i) => { const cp = parseInt(h, 16); if (cp !== 0xfffd) m.set(String.fromCharCode(cp), 0x80 + i); });
+    return m;
+})();
+export function xerBytes(text: string): Uint8Array {
+    const out = new Uint8Array(text.length);
+    let n = 0;
+    for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        const c = text.charCodeAt(i);
+        if (c < 0x80) { out[n] = c; n += 1; continue; }
+        const b = cp1256Map.get(ch);
+        out[n] = b === undefined ? 0x3f : b;
+        n += 1;
+    }
+    return out.subarray(0, n);
+}
+/** استيراد: UTF-8 لو سليم، وإلا ويندوز-1256 (ملفات بريمافيرا العربية) */
+export function xerTextFromBytes(buf: ArrayBuffer): string {
+    const bytes = new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1256').decode(bytes); }
+}
 
 export function exportXer(project: Project, name: string): string {
     const { schedule, items } = ordered(project);
@@ -420,62 +462,121 @@ export function exportXer(project: Project, name: string): string {
 const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     const xSecs: string[] = [];
     items.forEach((it) => { const sc = (it.sec || '').trim(); if (sc && !xSecs.includes(sc)) xSecs.push(sc); });
-    const out = [
-        `ERMHDR\t8.4\t${today}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tEGP`,
-        T('CURRTYPE', ['curr_id', 'decimal_digit_cnt', 'curr_symbol', 'decimal_symbol', 'digit_group_symbol', 'pos_curr_fmt_type', 'neg_curr_fmt_type', 'curr_type', 'curr_short_name', 'group_digit_cnt', 'base_exch_rate'], [[1, 2, 'ج.م', '.', ',', '#1.1', '(#1.1)', 'Egyptian Pound', 'EGP', 3, 1]]),
-        T('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'base_clndr_id', 'last_chng_date', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'month_hr_cnt', 'year_hr_cnt', 'rsrc_private', 'clndr_data'], calRows),
-        T('PROJECT', ['proj_id', 'fy_start_month_num', 'rsrc_self_add_flag', 'allow_complete_flag', 'rsrc_multi_assign_flag', 'checkout_flag', 'project_flag', 'step_complete_flag', 'cost_qty_recalc_flag', 'batch_sum_flag', 'name_sep_char', 'def_complete_pct_type', 'proj_short_name', 'acct_id', 'orig_proj_id', 'source_proj_id', 'base_type_id', 'clndr_id', 'sum_base_proj_id', 'task_code_base', 'task_code_step', 'priority_num', 'wbs_max_sum_level', 'strgy_priority_num', 'last_checksum', 'critical_drtn_hr_cnt', 'def_cost_per_qty', 'last_recalc_date', 'plan_start_date', 'plan_end_date', 'scd_end_date', 'add_date', 'last_tasksum_date', 'fcst_start_date', 'def_duration_type', 'task_code_prefix', 'guid', 'def_qty_type', 'add_by_name', 'web_local_root_path', 'proj_url', 'def_rate_type', 'add_act_remain_flag', 'act_this_per_link_flag', 'def_task_type', 'act_pct_link_flag', 'critical_path_type', 'task_code_prefix_flag', 'def_rollup_dates_flag', 'use_project_baseline_flag', 'rem_target_link_flag', 'reset_planned_flag', 'allow_neg_act_flag', 'sum_assign_level', 'last_fin_dates_id', 'last_baseline_update_date', 'cr_external_key', 'apply_actuals_date', 'location_id', 'loaded_scope_level', 'export_flag', 'new_fin_dates_id', 'baselines_to_export', 'baseline_names_to_export', 'next_data_date', 'close_period_flag', 'sum_refresh_date', 'trsrcsum_loaded'],
-            [[1, 1, 'Y', 'N', 'Y', 'N', 'Y', 'N', 'N', 'Y', '.', 'CP_Drtn', name.slice(0, 40), '', '', '', '', 1, '', 1000, 10, 10, 2, 500, '', 0, 0, today + ' 00:00', xerDate(projStart, '08:00'), xerDate(projFinish, '17:00'), xerDate(projFinish, '17:00'), today + ' 00:00', '', '', 'DT_FixedDUR2', 'A', '', 'QT_Hour', 'admin', '', '', 'COST_PER_QTY', 'N', 'N', 'TT_Task', 'N', 'CT_TotFloat', 'Y', 'N', 'Y', 'N', 'N', 'N', 2, '', '', '', '', '', 2, 'Y', '', '', '', '', 'N', '', 'N']]),
-        T('PROJWBS', ['wbs_id', 'proj_id', 'obs_id', 'seq_num', 'est_wt', 'proj_node_flag', 'sum_data_flag', 'status_code', 'wbs_short_name', 'wbs_name', 'phase_id', 'parent_wbs_id', 'ev_user_pct', 'ev_etc_user_value', 'orig_cost', 'indep_remain_total_cost', 'ann_dscnt_rate_pct', 'dscnt_period_type', 'indep_remain_work_qty', 'anticip_start_date', 'anticip_end_date', 'ev_compute_type', 'ev_etc_compute_type', 'guid', 'tmpl_guid', 'plan_open_state'], [[1, 1, '', 0, 1, 'Y', 'N', 'WS_Open', name.slice(0, 20), name, '', '', 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']].concat(xSecs.map((sc, k) => [k + 2, 1, '', k + 1, 1, 'N', 'N', 'WS_Open', 'S' + (k + 1), sc, '', 1, 6, 0.88, 0, 0, '', '', 0, '', '', 'EC_Cmp_pct', 'EE_Rem_hr', '', '', '']))),
-        T('TASK', TASK_FIELDS,
-            items.map((item, i) => {
-                const pct = Math.max(0, Math.min(100, Number(item.progress) || 0));
-                const row: Record<string, string | number> = {
-                    task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: (item.sec || '').trim() ? xSecs.indexOf((item.sec || '').trim()) + 2 : 1, clndr_id: itemCal(item),
-                    phys_complete_pct: pct, rev_fdbk_flag: 'N', est_wt: 1, lock_plan_flag: 'N', auto_compute_act_flag: 'N',
-                    complete_pct_type: 'CP_Drtn', task_type: item.dur === 0 ? (item.msKind === 'F' ? 'TT_FinMile' : item.msKind === 'S' ? 'TT_Mile' : 'TT_Task') : 'TT_Task', duration_type: 'DT_FixedDUR2',
-                    status_code: pct >= 100 ? 'TK_Complete' : pct > 0 ? 'TK_Active' : 'TK_NotStart',
-                    task_code: (item.code || `A${1000 + i}`), task_name: item.name, rsrc_id: '',
-                    total_float_hr_cnt: item.tf * hpdOf(item), free_float_hr_cnt: item.ff * hpdOf(item),
-                    remain_drtn_hr_cnt: Math.round(hrsOf(item) * (1 - pct / 100)), act_work_qty: Math.round(hrsOf(item) * (pct / 100)),
-                    remain_work_qty: Math.round(hrsOf(item) * (1 - pct / 100)), target_work_qty: hrsOf(item), target_drtn_hr_cnt: hrsOf(item),
-                    target_equip_qty: 0, act_equip_qty: 0, remain_equip_qty: 0,
-                    cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: item.actStart ? xerDate(new Date(item.actStart + 'T00:00:00Z'), '08:00') : pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: item.actEnd ? xerDate(new Date(item.actEnd + 'T00:00:00Z'), '17:00') : pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
-                    // ع-3: لو الفلوت سالب، LS الحقيقي قبل بداية المشروع — بنستخدم lateStartISO المحسوب بدقة بدل ما يتقص عند البداية
-                    late_start_date: xerDate(item.lateStartISO ? new Date(item.lateStartISO + 'T00:00:00Z') : dateFor(project.start, item.ls, project.weekend), '08:00'),
-                    late_end_date: xerDate(item.lateEndISO ? new Date(item.lateEndISO + 'T00:00:00Z') : dateFor(project.start, Math.max(item.ls, item.lf - 1), project.weekend), '17:00'),
-                    expect_end_date: '',
-                    early_start_date: xerDate(startOf(item), '08:00'), early_end_date: xerDate(finishOf(item), '17:00'),
-                    restart_date: '', reend_date: '',
-                    target_start_date: xerDate(startOf(item), '08:00'), target_end_date: xerDate(finishOf(item), '17:00'),
-                    rem_late_start_date: '', rem_late_end_date: '',
-                    cstr_type: item.cstr ? ((item.cstrType || '').toUpperCase() || (item.cstrOn ? 'CS_MSO' : 'CS_MSOA')) : '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
-                    float_path: '', float_path_order: '', guid: '', tmpl_guid: '', cstr_date2: '', cstr_type2: '',
-                    driving_path_flag: item.critical ? 'Y' : 'N', act_this_per_work_qty: 0, act_this_per_equip_qty: 0,
-                    external_early_start_date: '', external_late_end_date: '',
-                    create_date: today + ' 00:00', update_date: today + ' 00:00', create_user: 'admin', update_user: 'admin', location_id: '',
-                };
-                return TASK_FIELDS.map((f) => row[f] ?? '');
-            })),
-        T('TASKPRED', ['task_pred_id', 'task_id', 'pred_task_id', 'proj_id', 'pred_proj_id', 'pred_type', 'lag_hr_cnt', 'comments', 'float_path', 'aref', 'arls'],
-            items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => [0, taskId.get(item.id) as number, taskId.get(p.id) as number, 1, 1, XER_PRED[p.type] || 'PR_FS', (typeof p.lagH === 'number' && Math.abs(p.lagH / hpdOf(item) - (p.lag || 0)) < 0.01 ? p.lagH : (p.lag || 0) * hpdOf(item)), '', '', '', ''])).map((row, i) => { row[0] = 5000 + i; return row; })),
-        T('UDFTYPE', ['udf_type_id', 'table_name', 'udf_type_name', 'udf_type_label', 'logical_data_type', 'super_flag'], [[9001, 'TASK', 'gadwal_boq', 'Gadwal BOQ', 'FT_TEXT', 'N']]),
-        T('UDFVALUE', ['udf_type_id', 'fk_id', 'proj_id', 'udf_date', 'udf_number', 'udf_text', 'udf_code_id'], items.map((item) => [9001, taskId.get(item.id) as number, 1, '', '', 'g=boq:' + boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id)), ''])),
-        T('SCHEDOPTIONS', ['schedoptions_id', 'proj_id', 'sched_calendar_on_relationship_lag'], [[1, 1, project.lagCal === 'pred' ? 'rcal_Predecessor' : project.lagCal === '24h' ? 'rcal_24Hour' : 'rcal_Successor']]),
-        T('RSRC', ['rsrc_id', 'parent_rsrc_id', 'clndr_id', 'rsrc_name', 'rsrc_short_name', 'rsrc_type', 'active_flag', 'max_qty_per_hr'],
-            xTrades.map((t, i) => [i + 1, '', 1, 'عمالة ' + (TRADE_LABEL[t] || t), 'R' + (i + 1), 'RT_Labor', 'Y', Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))])),
-        T('TASKRSRC', ['taskrsrc_id', 'task_id', 'proj_id', 'rsrc_id', 'remain_qty', 'target_qty', 'target_cost', 'act_reg_cost', 'target_start_date', 'target_end_date'],
-            items.map((item, i) => [i + 1, taskId.get(item.id) as number, 1, xTrades.indexOf(item.trade) + 1, (item.crew || 1) * item.dur * DAY_H, (item.crew || 1) * item.dur * DAY_H, Math.round(costOf(item)), Math.round(costOf(item) * Math.max(0, Math.min(100, Number(item.progress) || 0)) / 100), xerDate(startOf(item), '08:00'), xerDate(finishOf(item), '17:00')])),
-        '%E',
-    ];
-    // قرار المنتج 3: الرقمين المؤكد والتقديري مسجلين جوّه الملف نفسه (WBS memo — بتظهر في بريمافيرا)،
-    // وممنوع رقم واحد يبان كأنه نهائي
+    const defaultCalId = needDef ? defId : String(projCals[0]?.id ?? defId);
+    const mk = (fields: string[], vals: Record<string, string | number>) => fields.map((f) => (vals[f] === undefined ? '' : vals[f]));
+    const crewOf = (t: string) => Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1));
+    const lagVal = project.lagCal === 'pred' ? 'rcal_Predecessor' : project.lagCal === '24h' ? 'rcal_24Hour' : 'rcal_Successor';
+    const wbsRows = [mk(WBS_FIELDS, {
+        wbs_id: 1, proj_id: 1, obs_id: 1, seq_num: 0, est_wt: 1, proj_node_flag: 'Y', sum_data_flag: 'N', status_code: 'WS_Open',
+        wbs_short_name: name.slice(0, 20), wbs_name: name, ev_user_pct: 6, ev_etc_user_value: 0.88, orig_cost: 0,
+        indep_remain_total_cost: 0, indep_remain_work_qty: 0, ev_compute_type: 'EC_Cmp_pct', ev_etc_compute_type: 'EE_Rem_hr',
+    })].concat(xSecs.map((sc, k) => mk(WBS_FIELDS, {
+        wbs_id: k + 2, proj_id: 1, obs_id: 1, seq_num: k + 1, est_wt: 1, proj_node_flag: 'N', sum_data_flag: 'N', status_code: 'WS_Open',
+        wbs_short_name: 'S' + (k + 1), wbs_name: sc, parent_wbs_id: 1, ev_user_pct: 6, ev_etc_user_value: 0.88, orig_cost: 0,
+        indep_remain_total_cost: 0, indep_remain_work_qty: 0, ev_compute_type: 'EC_Cmp_pct', ev_etc_compute_type: 'EE_Rem_hr',
+    })));
+    const taskRows = items.map((item, i) => {
+        const pct = Math.max(0, Math.min(100, Number(item.progress) || 0));
+        const row: Record<string, string | number> = {
+            task_id: taskId.get(item.id) as number, proj_id: 1, wbs_id: (item.sec || '').trim() ? xSecs.indexOf((item.sec || '').trim()) + 2 : 1, clndr_id: itemCal(item),
+            phys_complete_pct: pct, rev_fdbk_flag: 'N', est_wt: 1, lock_plan_flag: 'N', auto_compute_act_flag: 'N',
+            complete_pct_type: 'CP_Drtn', task_type: item.dur === 0 ? (item.msKind === 'F' ? 'TT_FinMile' : item.msKind === 'S' ? 'TT_Mile' : 'TT_Task') : 'TT_Task', duration_type: 'DT_FixedDUR2',
+            status_code: pct >= 100 ? 'TK_Complete' : pct > 0 ? 'TK_Active' : 'TK_NotStart',
+            task_code: (item.code || `A${1000 + i}`), task_name: item.name, rsrc_id: '',
+            total_float_hr_cnt: item.tf * hpdOf(item), free_float_hr_cnt: item.ff * hpdOf(item),
+            remain_drtn_hr_cnt: Math.round(hrsOf(item) * (1 - pct / 100)), act_work_qty: Math.round(hrsOf(item) * (pct / 100)),
+            remain_work_qty: Math.round(hrsOf(item) * (1 - pct / 100)), target_work_qty: hrsOf(item), target_drtn_hr_cnt: hrsOf(item),
+            target_equip_qty: 0, act_equip_qty: 0, remain_equip_qty: 0,
+            cstr_date: item.cstr ? xerDate(new Date(item.cstr + 'T00:00:00Z'), '08:00') : '', act_start_date: item.actStart ? xerDate(new Date(item.actStart + 'T00:00:00Z'), '08:00') : pct > 0 ? xerDate(startOf(item), '08:00') : '', act_end_date: item.actEnd ? xerDate(new Date(item.actEnd + 'T00:00:00Z'), '17:00') : pct >= 100 ? xerDate(finishOf(item), '17:00') : '',
+            late_start_date: xerDate(item.lateStartISO ? new Date(item.lateStartISO + 'T00:00:00Z') : dateFor(project.start, item.ls, project.weekend), '08:00'),
+            late_end_date: xerDate(item.lateEndISO ? new Date(item.lateEndISO + 'T00:00:00Z') : dateFor(project.start, Math.max(item.ls, item.lf - 1), project.weekend), '17:00'),
+            expect_end_date: '',
+            early_start_date: xerDate(startOf(item), '08:00'), early_end_date: xerDate(finishOf(item), '17:00'),
+            restart_date: '', reend_date: '',
+            target_start_date: xerDate(startOf(item), '08:00'), target_end_date: xerDate(finishOf(item), '17:00'),
+            rem_late_start_date: '', rem_late_end_date: '',
+            cstr_type: item.cstr ? ((item.cstrType || '').toUpperCase() || (item.cstrOn ? 'CS_MSO' : 'CS_MSOA')) : '', priority_type: 'PT_Normal', suspend_date: '', resume_date: '',
+            float_path: '', float_path_order: '', guid: '', tmpl_guid: '', cstr_date2: '', cstr_type2: '',
+            driving_path_flag: item.critical ? 'Y' : 'N', act_this_per_work_qty: 0, act_this_per_equip_qty: 0,
+            external_early_start_date: '', external_late_end_date: '',
+            create_date: today + ' 00:00', update_date: today + ' 00:00', create_user: 'admin', update_user: 'admin', location_id: '', crt_path_num: '',
+        };
+        return TASK_FIELDS.map((f) => row[f] ?? '');
+    });
+    const predRows = items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => mk(PRED_FIELDS, {
+        task_pred_id: 0, task_id: taskId.get(item.id) as number, pred_task_id: taskId.get(p.id) as number, proj_id: 1, pred_proj_id: 1,
+        pred_type: XER_PRED[p.type] || 'PR_FS',
+        lag_hr_cnt: typeof p.lagH === 'number' && Math.abs(p.lagH / hpdOf(item) - (p.lag || 0)) < 0.01 ? p.lagH : (p.lag || 0) * hpdOf(item),
+    }))).map((row, i) => { row[0] = 5000 + i; return row; });
+    const rsrcRows = xTrades.map((t, i) => mk(RSRC_FIELDS, {
+        rsrc_id: i + 1, parent_rsrc_id: '', clndr_id: defaultCalId, rsrc_name: 'عمالة ' + (TRADE_LABEL[t] || t), rsrc_short_name: 'R' + (i + 1),
+        rsrc_type: 'RT_Labor', active_flag: 'Y', def_qty_per_hr: crewOf(t), curr_id: 1, cost_qty_type: 'COST_PER_QTY',
+        rsrc_seq_num: i + 1, ot_flag: 'N', level_flag: 'N', load_tasks_flag: 'N', auto_compute_act_flag: 'N', def_cost_qty_link_flag: 'N', guid: '',
+    }));
+    const rateRows = xTrades.map((t, i) => mk(RSRCRATE_FIELDS, {
+        rsrc_rate_id: i + 1, rsrc_id: i + 1, max_qty_per_hr: crewOf(t), cost_per_qty: 0, start_date: xerDate(projStart, '00:00'),
+    }));
+    const assignRows = items.map((item, i) => mk(TASKRSRC_FIELDS, {
+        taskrsrc_id: i + 1, task_id: taskId.get(item.id) as number, proj_id: 1, rsrc_id: xTrades.indexOf(item.trade) + 1,
+        remain_qty: (item.crew || 1) * item.dur * DAY_H, target_qty: (item.crew || 1) * item.dur * DAY_H,
+        target_cost: Math.round(costOf(item)), act_reg_cost: Math.round(costOf(item) * Math.max(0, Math.min(100, Number(item.progress) || 0)) / 100),
+        target_start_date: xerDate(startOf(item), '08:00'), target_end_date: xerDate(finishOf(item), '17:00'),
+        target_qty_per_hr: item.crew || 1, remain_qty_per_hr: item.crew || 1, rsrc_type: 'RT_Labor', rollup_dates_flag: 'Y',
+        has_rsrchours: 'Y', cost_qty_link_flag: 'N', rate_type: 'COST_PER_QTY', cost_per_qty_source_type: 'COST_PER_QTY',
+        create_date: today + ' 00:00', create_user: 'admin',
+    }));
+    const udfRows = items.map((item) => mk(UDFVALUE_FIELDS, {
+        udf_type_id: 9001, fk_id: taskId.get(item.id) as number, proj_id: 1,
+        udf_text: 'g=boq:' + boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id)),
+    }));
+    // قرار المنتج 3: الرقمين المؤكد والتقديري مسجلين جوّه الملف نفسه (WBS memo — بتظهر في بريمافيرا)، وممنوع رقم واحد يبان كأنه نهائي
     const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) none += 1; else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; }); return { conf, est, none }; })();
     const xNum = (v: number) => Math.round(v).toLocaleString('en-US');
-    out.push(
-        T('MEMOTYPE', ['memo_type_id', 'seq_num', 'eps_flag', 'proj_flag', 'wbs_flag', 'task_flag', 'memo_type'], [[1, 2600, 'N', 'Y', 'Y', 'N', 'Cost Breakdown']]),
-        T('WBSMEMO', ['wbs_memo_id', 'proj_id', 'memo_type_id', 'wbs_id', 'wbs_memo'], [[1, 1, 1, 1, `<HTML><BODY><P>التكلفة المؤكدة: ${xNum(xSplit.conf)} EGP</P><P>التكلفة التقديرية: ${xNum(xSplit.est)} EGP</P>${xSplit.none ? `<P>${xSplit.none} بند بلا سعر (مش داخل الإجمالي)</P>` : ''}</BODY></HTML>`]]),
-    );
+    const out = [
+        `ERMHDR\t22.12\t${today}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tEGP`,
+        T('CURRTYPE', CURRTYPE_FIELDS, [mk(CURRTYPE_FIELDS, {
+            curr_id: 1, decimal_digit_cnt: 2, curr_symbol: 'ج.م', decimal_symbol: '.', digit_group_symbol: ',', pos_curr_fmt_type: '#1.1',
+            neg_curr_fmt_type: '(#1.1)', curr_type: 'Egyptian Pound', curr_short_name: 'EGP', group_digit_cnt: 3, base_exch_rate: 1,
+        })]),
+        T('UDFTYPE', UDFTYPE_FIELDS, [mk(UDFTYPE_FIELDS, { udf_type_id: 9001, table_name: 'TASK', udf_type_name: 'gadwal_boq', udf_type_label: 'Gadwal BOQ', logical_data_type: 'FT_TEXT', super_flag: 'N' })]),
+        T('MEMOTYPE', MEMOTYPE_FIELDS, [mk(MEMOTYPE_FIELDS, { memo_type_id: 1, seq_num: 2600, eps_flag: 'N', proj_flag: 'Y', wbs_flag: 'Y', task_flag: 'N', memo_type: 'Cost Breakdown' })]),
+        T('FINTMPL', FINTMPL_FIELDS, [[1, 'Calendar', 'Y']]),
+        T('OBS', OBS_FIELDS, [mk(OBS_FIELDS, { obs_id: 1, parent_obs_id: '', guid: '', seq_num: 0, obs_name: (name || 'Enterprise').slice(0, 60), obs_descr: '<HTML><BODY></BODY></HTML>' })]),
+        T('PROJECT', PROJECT_FIELDS, [mk(PROJECT_FIELDS, {
+            proj_id: 1, fy_start_month_num: 1, rsrc_self_add_flag: 'Y', allow_complete_flag: 'N', rsrc_multi_assign_flag: 'Y', checkout_flag: 'N',
+            project_flag: 'Y', step_complete_flag: 'N', cost_qty_recalc_flag: 'N', batch_sum_flag: 'Y', name_sep_char: '.', def_complete_pct_type: 'CP_Drtn',
+            proj_short_name: name.slice(0, 40), clndr_id: defaultCalId, task_code_base: 1000, task_code_step: 10, priority_num: 10, wbs_max_sum_level: 2,
+            strgy_priority_num: 500, critical_drtn_hr_cnt: 0, def_cost_per_qty: 0, last_recalc_date: today + ' 00:00',
+            plan_start_date: xerDate(projStart, '08:00'), plan_end_date: xerDate(projFinish, '17:00'), scd_end_date: xerDate(projFinish, '17:00'),
+            add_date: today + ' 00:00', def_duration_type: 'DT_FixedDUR2', task_code_prefix: 'A', def_qty_type: 'QT_Hour', add_by_name: 'admin',
+            def_rate_type: 'COST_PER_QTY', add_act_remain_flag: 'N', act_this_per_link_flag: 'N', def_task_type: 'TT_Task', act_pct_link_flag: 'N',
+            critical_path_type: 'CT_TotFloat', task_code_prefix_flag: 'Y', def_rollup_dates_flag: 'N', use_project_baseline_flag: 'Y',
+            rem_target_link_flag: 'N', reset_planned_flag: 'N', allow_neg_act_flag: 'N', sum_assign_level: 'SL_Taskrsrc', fintmpl_id: 1,
+            last_schedule_date: today + ' 00:00', loaded_scope_level: 7, export_flag: 'Y', close_period_flag: 'N',
+        })]),
+        T('CALENDAR', CAL_FIELDS, calRows),
+        T('SCHEDOPTIONS', SCHED_FIELDS, [mk(SCHED_FIELDS, {
+            schedoptions_id: 1, proj_id: 1, sched_outer_depend_type: 'SD_Both', sched_open_critical_flag: 'N', sched_lag_early_start_flag: 'Y',
+            sched_retained_logic: 'Y', sched_setplantoforecast: 'N', sched_float_type: 'FT_FF', sched_calendar_on_relationship_lag: lagVal,
+            sched_use_expect_end_flag: 'N', sched_progress_override: 'N', level_float_thrs_cnt: 0, level_outer_assign_flag: 'N',
+            level_outer_assign_priority: 5, level_over_alloc_pct: 25, level_within_float_flag: 'N', level_keep_sched_date_flag: 'Y',
+            level_all_rsrc_flag: 'N', sched_use_project_end_date_for_float: 'Y', enable_multiple_longest_path_calc: 'N',
+            limit_multiple_longest_path_calc: 'Y', max_multiple_longest_path: 5, use_total_float_multiple_longest_paths: 'N',
+            key_activity_for_multiple_longest_paths: 'N',
+        })]),
+        T('PROJWBS', WBS_FIELDS, wbsRows),
+        T('RSRC', RSRC_FIELDS, rsrcRows),
+        T('RSRCRATE', RSRCRATE_FIELDS, rateRows),
+        T('TASK', TASK_FIELDS, taskRows),
+        T('TASKPRED', PRED_FIELDS, predRows),
+        T('TASKRSRC', TASKRSRC_FIELDS, assignRows),
+        T('WBSMEMO', WBSMEMO_FIELDS, [mk(WBSMEMO_FIELDS, {
+            wbs_memo_id: 1, proj_id: 1, memo_type_id: 1, wbs_id: 1,
+            wbs_memo: `<HTML><BODY><P>التكلفة المؤكدة: ${xNum(xSplit.conf)} EGP</P><P>التكلفة التقديرية: ${xNum(xSplit.est)} EGP</P>${xSplit.none ? `<P>${xSplit.none} بند بلا سعر (مش داخل الإجمالي)</P>` : ''}</BODY></HTML>`,
+        })]),
+        T('UDFVALUE', UDFVALUE_FIELDS, udfRows),
+        '%E',
+    ];
     return out.join('\n') + '\n';
 }
 

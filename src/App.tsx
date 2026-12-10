@@ -40,7 +40,7 @@ import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as 
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloudids';
 const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
-import { applySectionMerge, exportMspdi, exportXer, importProjectFile, sectionMergePlan, validateExport } from './interop';
+import { applySectionMerge, exportMspdi, exportXer, importProjectFile, sectionMergePlan, validateExport, xerBytes, xerTextFromBytes } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
@@ -2510,7 +2510,8 @@ export function App() {
         const slug = fileBase(current.name);
         const nowD = new Date();
         const dayStamp = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
-        downloadText(text, `gadwal-${slug}-${dayStamp}.${kind}`, kind === 'xml' ? 'application/xml' : 'text/plain');
+        if (kind === 'xer') downloadBytes(xerBytes(text), `gadwal-${slug}-${dayStamp}.xer`, 'application/octet-stream');
+        else downloadText(text, `gadwal-${slug}-${dayStamp}.xml`, 'application/xml');
         setExportNote(`اتنزّل الملف بعد فحصه: الحقول الإلزامية موجودة، وإعادة استيراد نفس الملف رجّعت ${arBand(v.items)} و${arRel(v.links)} زي المشروع. ملحوظة صريحة: فتح الملف جوه MS Project أو Primavera نفسهم مش متاح عندنا فمش مجرّب.`);
     };
 
@@ -2741,7 +2742,7 @@ export function App() {
         if (!file) return;
         try {
             if (/\.mpp$/i.test(file.name)) throw new Error('ملف MPP ثنائي مقفول ومينفعش يتقري في المتصفح. افتحه في MS Project واعمل Save As → XML ثم ارفعه.');
-            const r = importProjectFile(file.name, await file.text());
+            const r = importProjectFile(file.name, xerTextFromBytes(await file.arrayBuffer()));
             let fileClamped = false;
             const np = normalize(r.project, () => { fileClamped = true; });
             if (!np) throw new Error('بيانات المشروع في الملف تالفة.');
@@ -2769,7 +2770,7 @@ export function App() {
         event.target.value = '';
         if (!file) return;
         try {
-            const r = importProjectFile(file.name, await file.text());
+            const r = importProjectFile(file.name, xerTextFromBytes(await file.arrayBuffer()));
             const norm = (v: string) => (v || '').replace(/[\s\u0640]+/g, ' ').trim();
             const byCode = new Map<string, string>();
             const byName = new Map<string, string>();
@@ -2829,6 +2830,16 @@ export function App() {
         setImportNote(dupNote(nm, d, 'اتفتح كمشروع جديد'));
         setToast(`اتفتح «${nm}» كمشروع جديد: ${d.project.items.length} نشاط.`);
         setInteropMsg('');
+    };
+    // XER بيتنزّل بايتات بترميز بريمافيرا (ويندوز-1256)، مش نص UTF-8
+    const downloadBytes = (bytes: Uint8Array, filename: string, mime: string) => {
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+        const link = document.createElement('a');
+        link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setInteropMsg('');
+        setToast(`تم التنزيل: ${filename}`);
+        setExportOpen(false);
     };
     const downloadText = (text: string, filename: string, mime: string) => {
         const url = URL.createObjectURL(new Blob([text], { type: mime }));
