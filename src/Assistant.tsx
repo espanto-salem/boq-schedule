@@ -6,13 +6,14 @@ import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type 
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
 import { Film } from './Film';
+import { Late } from './Late';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
 export { AI_TAB_LABEL } from './labels';
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
-export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready' | 'film';
+export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready' | 'film' | 'late';
 export type AiUsage = Record<AiFeature, number>;
 const AI_FREE_LIMIT = 1;
 const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
@@ -832,6 +833,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
     const [busy, setBusy] = useState(false);
     // الفيلم: محاولة واحدة مجانية لكل حساب — بعد ما يشغّله مرة، الكارت بيفضل مفتوح في نفس الزيارة وبعدها بوابة البريميوم
     const [filmTried, setFilmTried] = useState(false);
+    const [lateTried, setLateTried] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
     const consume = onConsume;
     const locked = (feature: AiFeature) => !premium && ((usage && usage[feature]) || 0) >= AI_FREE_LIMIT;
@@ -912,6 +914,11 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             <h2 className="boq-h2">الفيلم</h2>
             <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه ٣ لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
             <Film project={project} schedule={schedule} name={name} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
+        </div>}
+        {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">
+            <h2 className="boq-h2">لو اتأخر</h2>
+            <p className="boq-note">اختار بند وحط تأخير بالأيام، وشوف الجدول قبل وبعد: المشروع بينتهي إمتى، وقد إيه الفلوت بيغطي.</p>
+            <Late project={project} schedule={schedule} name={name} stamp={typeof window !== 'undefined' ? (window as any).__BUILD__ : undefined} />
         </div>}
         <ReadyPanel project={project} schedule={schedule} an={an} name={name} onApply={onApply} locked={locked('ready')} onConsume={() => consume('ready')} />
         <CmdEditor project={project} onApply={onApply} name={name} locked={locked('cmd')} onConsume={() => consume('cmd')} />

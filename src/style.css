@@ -3745,3 +3745,7 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-film { margin: 10px 0 18px; }
 .boq-film-canvas { width: 100%; height: auto; display: block; border: 1px solid var(--ds-hairline, #dfe9e2); border-radius: 16px; background: var(--ds-page, #e9f4ee); margin-top: 10px; }
 .boq-film-range { flex: 1; min-width: 140px; }
+
+.boq-late { margin: 10px 0 18px; }
+.boq-latedelays { display: flex; gap: 8px; flex-wrap: wrap; }
+.boq-latedelays .boq-btn { min-width: 72px; }
