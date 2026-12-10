@@ -1282,6 +1282,17 @@ function num(v) {
     const n = parseFloat(s);
     return isFinite(n) ? n : 0;
 }
+/* قيمة خانة الكمية: رقم حقيقي بس (٠-٩ والعربية والأرقام الهندية، بفواصل آلاف).
+   مش رقم = مش كمية، والصف اللي مالوش كمية مش بند. */
+function qtyValue(text) {
+    const raw = String(text == null ? '' : text).trim();
+    if (!raw) return null;
+    const s = raw.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+                 .replace(/[\u066B]/g, '.').replace(/[\s,\u00A0]/g, '');
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+    const n = parseFloat(s);
+    return isFinite(n) ? n : null;
+}
 function normHeader(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
 const COL_PATTERNS = {
@@ -1449,7 +1460,6 @@ function extractItems(book, opts) {
             const qtyRaw = cols.qty !== undefined ? row.cells[cols.qty].text : '';
             const rateRaw = cols.rate !== undefined ? row.cells[cols.rate].text : '';
             const amountRaw = cols.amount !== undefined ? row.cells[cols.amount].text : '';
-            if (!name && !code) continue;
             // صف مدموج (عنوان قسم أو عنوان جدول): نفس النص في كل خانات الصف
             const rowTexts = row.cells.map((c) => c.text).filter((t) => t !== '');
             const mergedRow = rowTexts.length > 1 && rowTexts.every((t) => t === rowTexts[0]);
@@ -1458,24 +1468,50 @@ function extractItems(book, opts) {
                 out.push({ kind: isTotal ? 'total' : 'section', sheet: sheet.name, row: row.r, name: rowTexts[0].trim(), colAmount: cols.amount, colRate: cols.rate });
                 continue;
             }
+            // عنوان قسم مدموج في خانة واحدة (زي A:E): نص واحد بس في الصف ومفيش كمية ولا سعر
+            if (!name && rowTexts.length === 1 && !qtyRaw && !rateRaw && !amountRaw) {
+                const t0 = rowTexts[0].trim();
+                const isTotal = /^(الاجمالي|الإجمالي|اجمالي|إجمالي|الاجمالى|اجمالى|المجموع|مجموع|total)/i.test(t0);
+                out.push({ kind: isTotal ? 'total' : 'section', sheet: sheet.name, row: row.r, name: t0 });
+                continue;
+            }
+            // صف من غير اسم بند = مش بند. قبل كده كان بيعدّي لو فيه كود أو وحدة،
+            // فطلع صفوف وهمية في قايمة البنود (كود «م» ووحدة «Unit» وكمية صفر).
+            if (!name) {
+                if (code || unitRaw || rateRaw || amountRaw) {
+                    out.push({ kind: 'skip', reason: 'noname', sheet: sheet.name, row: row.r, code: code, unit: unitRaw });
+                }
+                continue;
+            }
             // «إجمالي الأعمال» من غير «ال» كان بيتحسب بند، و«البند» المتكرر كان بيتحسب بند كمان
             if (/^(الاجمالي|الإجمالي|اجمالي|إجمالي|الاجمالى|اجمالى|المجموع|مجموع|total)/i.test(name.trim())) {
                 out.push({ kind: 'total', sheet: sheet.name, row: row.r, name: name.trim(), amountCell: cols.amount, rateCell: cols.rate });
                 continue;
             }
             // صف عناوين متكرر جوه الجدول (بعد قطع صفحة): مش بند
-            if (/^(م|البند|البيان|الوصف|وصف البند|بند|item|description)$/i.test(name.trim()) && !qtyRaw && !rateRaw) continue;
-            const qty = num(qtyRaw);
-            const rate = num(rateRaw);
-            if (!qty && !rate && !amountRaw) {
-                out.push({ kind: 'section', sheet: sheet.name, row: row.r, name: name.trim() });
+            if (/^(م|البند|البيان|الوصف|وصف البند|بند|item|description)$/i.test(name.trim()) && !qtyRaw && !rateRaw) {
+                out.push({ kind: 'skip', reason: 'header', sheet: sheet.name, row: row.r, name: name.trim() });
                 continue;
             }
+            const rate = num(rateRaw);
+            const qtyNum = qtyValue(qtyRaw);
+            const qtyColMapped = cols.qty !== undefined;
+            // عمود الكمية متحدد والصف مالوش رقم فيه = مش بند (لو ليه سعر أو إجمالي: صف مش بند،
+            // لو مالوش: ده عنوان قسم). عمود الكمية نفسه مش متحدد؟ بنسيب القراءة القديمة ونحذّر في شاشة الأعمدة.
+            if (qtyColMapped && qtyNum === null) {
+                if (rate || amountRaw) {
+                    out.push({ kind: 'skip', reason: 'noqty', sheet: sheet.name, row: row.r, name: name.trim(), code: code, unit: unitRaw, rate: rate });
+                } else {
+                    out.push({ kind: 'section', sheet: sheet.name, row: row.r, name: name.trim() });
+                }
+                continue;
+            }
+            const qty = qtyNum === null ? 0 : qtyNum;
             out.push({
                 kind: 'item', sheet: sheet.name, row: row.r, code, name: name.trim(), unit: unitRaw,
                 qty, rate, amount: num(amountRaw),
                 hasRate: String(rateRaw == null ? '' : rateRaw).trim() !== '',
-                hasQty: String(qtyRaw == null ? '' : qtyRaw).trim() !== '',
+                hasQty: qtyNum !== null,
                 colName: cols.name, colUnit: cols.unit, colQty: cols.qty,
                 colRate: cols.rate, colAmount: cols.amount, colCode: cols.code
             });
@@ -1751,7 +1787,7 @@ function compare(a, b, intended) {
     return rep;
 }
 
-const API = { readWorkbook, extractItems, readPriceDb, writePriced, detectLayout, num, cellText, pricedTitle, findUnpricedNotes, compare, snapshot };
+const API = { readWorkbook, extractItems, readPriceDb, writePriced, detectLayout, num, qtyValue, cellText, pricedTitle, findUnpricedNotes, compare, snapshot };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.BoqXlsx = API;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2226,7 +2262,8 @@ window.MuqayesCloud = (function () {
                 entries, items, notes: book.unpricedNotes || [], lossy,
                 sheets: book.sheetNames, meta: entries.filter((e) => e.kind === 'meta'),
                 sections: entries.filter((e) => e.kind === 'section'),
-                totals: entries.filter((e) => e.kind === 'total')
+                totals: entries.filter((e) => e.kind === 'total'),
+                skips: entries.filter((e) => e.kind === 'skip')
             };
             buildLines();
             runMatch();
@@ -2234,7 +2271,8 @@ window.MuqayesCloud = (function () {
             S.exportRes = null;
             setScreen('match');
             const t = totals();
-            toast(`اتقرأت ${items.length} بند من ${book.sheetNames.length} شيت`);
+            const sk = entries.filter((e) => e.kind === 'skip').length;
+            toast(`اتقرأت ${items.length} بند من ${book.sheetNames.length} شيت` + (sk ? ` — ${sk} صف مش بند` : ''));
         } catch (e) {
             toast('مش قادر أقرا الملف: ' + (e && e.message ? e.message : e));
         }
@@ -2615,6 +2653,7 @@ window.MuqayesCloud = (function () {
         S.proj.meta = entries.filter((e) => e.kind === 'meta');
         S.proj.sections = entries.filter((e) => e.kind === 'section');
         S.proj.totals = entries.filter((e) => e.kind === 'total');
+        S.proj.skips = entries.filter((e) => e.kind === 'skip');
         buildLines();
         runMatch();
     }
@@ -2649,7 +2688,7 @@ window.MuqayesCloud = (function () {
             };
             const miss = [];
             if (lay.cols.name == null) miss.push('مفيش عمود وصف — مفيش بنود هتتقرأ');
-            if (lay.cols.qty == null) miss.push('مفيش عمود كمية — البنود هتتقرأ بكمية صفر');
+            if (lay.cols.qty == null) miss.push('مفيش عمود كمية — مش هقدر أتأكد إن الصف بند، اختاره');
             if (lay.cols.rate == null) miss.push('مفيش عمود سعر — هيتضاف وقت التصدير');
             const rows = COL_ROLES.map(([role, label]) => {
                 const on = lay.cols[role] != null;
@@ -2708,6 +2747,23 @@ window.MuqayesCloud = (function () {
         toast(`اتقرأ ${t2.count} بند بعد التصحيح${acc ? ' — راجع الاعتماد تاني' : ''}`);
     }
 
+    /* صفوف في الملف مش بنود: العدد والسبب في سطر، وعناوينها في سطر تحته */
+    const SKIP_REASON = { noname: 'من غير اسم بند', noqty: 'من غير كمية', header: 'صف عناوين متكرر' };
+    function skipReasons(skips) {
+        const by = {};
+        (skips || []).forEach((s) => { by[s.reason] = (by[s.reason] || 0) + 1; });
+        return Object.keys(by).map((k) => (SKIP_REASON[k] || k) + ': ' + by[k]).join(' · ');
+    }
+    function skipAddrs(skips) {
+        const out = [];
+        (skips || []).forEach((x) => {
+            const last = out[out.length - 1];
+            if (last && last.sheet === x.sheet && last.rows.length < 8) last.rows.push(x.row);
+            else out.push({ sheet: x.sheet, rows: [x.row] });
+        });
+        return out.map((g) => esc(g.sheet) + ' صف ' + g.rows.join('، ')).join(' · ');
+    }
+
     function renderBoq() {
         const hero = document.querySelector('#s-boq .hero');
         if (hero) hero.style.display = S.proj ? 'none' : '';
@@ -2729,6 +2785,8 @@ window.MuqayesCloud = (function () {
                 <div class="kv"><span class="k">شيتات</span><span class="v">${esc(p.sheets.join(' · '))}</span></div>
                 <div class="kv"><span class="k">صف الإجمالي في الملف</span><span class="v">${p.totals.length ? esc(p.totals.map((t) => t.name).join(' · ')) : 'مفيش'}</span></div>
                 <div class="kv"><span class="k">عمود سعر موجود؟</span><span class="v">${S.lines.some((l) => l.cols.rate != null) ? 'أيوه' : 'لأ — هنضيفه وقت التصدير'}</span></div>
+                ${(p.skips && p.skips.length) ? `<div class="kv"><span class="k">صفوف مش بنود</span><span class="v">${p.skips.length} — ${skipReasons(p.skips)}</span></div>
+                <div class="hint" style="margin-top:-2px">مش بنود ومش داخلة في العدد ولا في الإجمالي ولا في التصدير: ${skipAddrs(p.skips)}</div>` : ''}
                 ${lossyHtml}
                 <div class="nextstep">
                     <div><b>الخطوة الجاية:</b> ${S.base.versions.length ? 'راجع المطابقة واعتمد البنود' : 'ارفع قاعدة أسعارك عشان أقدر أطابق البنود'}</div>
