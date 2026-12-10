@@ -459,7 +459,7 @@ p{margin:0}
         <div class="topbar-sub" id="topbarSub"></div>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-ghost acct" id="btnAccount" aria-label="الحساب"><span class="av" id="acctAv">؟</span><span class="acct-txt" id="acctTxt">تسجيل الدخول</span></button>
+        <button class="btn btn-ghost acct" id="btnAccount" aria-label="الحساب"><span class="av" id="acctAv"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg></span><span class="acct-txt" id="acctTxt">تسجيل الدخول</span></button>
         <button class="btn btn-ghost" id="btnOpenBoq">مقايسة جديدة</button>
       </div>
     </header>
@@ -552,7 +552,7 @@ p{margin:0}
         <div id="exportResult"></div>
       </section>
 
-      <div class="buildstamp" id="buildStamp">نسخة 17 · بناء <span id="buildHash">bd82a530</span></div>
+      <div class="buildstamp" id="buildStamp">نسخة 22 · بناء <span id="buildHash">426d0702</span></div>
 
     </div>
 
@@ -570,7 +570,7 @@ p{margin:0}
 </div>
 
 <script>window.__EMBED_BASE = null;</script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://accounts.google.com/gsi/client?hl=ar" async defer></script>
 <script>/* vendor/exceljs.min.js */
 /*! ExcelJS 19-10-2023 */
 
@@ -3073,40 +3073,105 @@ window.MuqayesCloud = (function () {
             av.classList.add('on');
             tx.textContent = (c.email || '').split('@')[0];
         } else {
-            av.textContent = '؟';
+            av.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>';
             av.classList.remove('on');
             tx.textContent = 'تسجيل الدخول';
         }
     }
 
-    function accountModal() {
-        const c = cloudState();
-        if (!c.signedIn) { doSignIn(); return; }
-        openModal(`<h3>حسابك</h3>
-            <p class="hint" style="margin-top:8px">${esc(c.email)}</p>
-            <p class="hint" style="margin-top:6px">قواعد الأسعار بتتحفظ في حسابك ده. ملف المقايسة نفسه مش بيترفع على أي سيرفر.</p>
-            <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
-                <button class="btn" id="btnAcctSync">حدّث القواعد</button>
-                <button class="btn btn-ghost" id="btnAcctOut">خروج من الحساب</button>
-                <button class="btn btn-ghost" data-close>قفل</button>
-            </div>`);
-        const sy = $('btnAcctSync'); if (sy) sy.onclick = () => { closeModal(); syncCloud(); };
-        const ou = $('btnAcctOut'); if (ou) ou.onclick = () => { closeModal(); CL.signOut(); toast('خرجت من الحساب. قواعدك على الجهاز زي ما هي.'); };
+    /* الحساب بيفيد فعلًا: بيحفظ قواعد الأسعار ويتزامنها. ولو الدخول مكملش، الكلام بيظهر على الشاشة —
+       مش في الكونسول، ومش توست بيطير. */
+    /* أي خطأ من الدخول بيتحوّل لجملة عربي مفهومة — مش نص Firebase خام */
+    function signInText(e) {
+        const raw = String((e && (e.code || e.message)) || e || '');
+        if (/popup-blocked/i.test(raw)) return 'المتصفح منع نافذة جوجل. اسمح بالنوافذ من إعدادات المتصفح وجرّب تاني.';
+        if (/popup-closed-by-user|cancelled-popup-request/i.test(raw)) return 'قفلت نافذة جوجل قبل ما تكمّل. جرّب تاني لو حابب.';
+        if (/operation-not-supported-in-this-environment/i.test(raw)) return 'الدخول محتاج التطبيق يكون مفتوح من رابطه على النت، مش من ملف على الجهاز.';
+        if (/network-request-failed/i.test(raw)) return 'مفيش اتصال بالنت دلوقتي. جرّب تاني لما الاتصال يرجع.';
+        if (/unauthorized-domain/i.test(raw)) return 'الدخول مش مسموح من العنوان ده. افتح التطبيق من رابطه الرسمي وجرّب.';
+        if (/internal-error|unknown/i.test(raw)) return 'جوجل مردتش دلوقتي. جرّب تاني بعد شوية.';
+        return 'الدخول مكملش. جرّب تاني، أو كمّل من غير حساب وقواعدك هتفضل على الجهاز.';
     }
 
-    function doSignIn() {
-        if (!CL) return;
-        // الأولوية لـ Google Identity Services لو محمّل، وإلا نافذة Firebase
-        if (CL.gisAvailable && CL.gisAvailable()) {
-            const ok = CL.initGis((cred) => {
-                CL.signInGoogle(cred).catch((e) => toast('الدخول مكملش: ' + ((e && e.message) || e) + '. تقدر تكمل على الجهاز عادي.', 9000));
-            });
-            if (ok) { if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.prompt(); return; }
-        }
-        CL.signIn().catch((e) => {
-            toast('الدخول مكملش: ' + ((e && e.message) || e) + '. تقدر تكمل على الجهاز عادي.', 9000);
-        });
+    let acctHardErr = false;
+
+    function accountMsg(text, kind) {
+        const el = document.getElementById('acctMsg');
+        if (!el) return;
+        el.className = kind === 'bad' ? 'warn-t' : 'hint';
+        el.textContent = text;
     }
+
+    function accountModal() {
+        const c = cloudState();
+        if (c.signedIn) {
+            openModal(`<h3>حسابك</h3>
+                <p class="hint" style="margin-top:8px">${esc(c.email)}</p>
+                <p class="hint" style="margin-top:6px">قواعد الأسعار بتتحفظ في حسابك ده. ملف المقايسة نفسه مش بيترفع على أي سيرفر.</p>
+                <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+                    <button class="btn" id="btnAcctSync">حدّث القواعد</button>
+                    <button class="btn btn-ghost" id="btnAcctOut">خروج من الحساب</button>
+                    <button class="btn btn-ghost" data-close>قفل</button>
+                </div>`);
+            const sy = $('btnAcctSync'); if (sy) sy.onclick = () => { closeModal(); syncCloud(); };
+            const ou = $('btnAcctOut'); if (ou) ou.onclick = () => { closeModal(); CL.signOut(); toast('خرجت من الحساب. قواعدك على الجهاز زي ما هي.'); };
+            return;
+        }
+        openModal(`<h3>الدخول لحسابك</h3>
+            <p class="hint" style="margin-top:8px">الحساب بيحفظ قواعد أسعارك ويتزامنها بين أجهزتك. ملف المقايسة نفسه مش بيترفع على أي سيرفر، والتطبيق شغال من غير حساب عادي.</p>
+            <div id="gisHost" style="margin-top:14px;min-height:42px"></div>
+            <p id="acctMsg" class="hint" style="margin-top:10px">بندوّر على حساب جوجل في المتصفح ده…</p>
+            <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+                <button class="btn" id="btnAcctPopup">الدخول بجوجل في نافذة</button>
+                <button class="btn btn-ghost" data-close>بلاش</button>
+            </div>`);
+        const popup = $('btnAcctPopup');
+        if (popup) popup.onclick = () => {
+            accountMsg('فاتح نافذة جوجل… اختار حسابك وكمّل.');
+            CL.signIn().then(() => {
+                closeModal();
+                toast('دخلت — قواعدك هتتزامن مع حسابك');
+            }).catch((e) => { acctHardErr = true; accountMsg(signInText(e), 'bad'); });
+        };
+        let rendered = false;
+        try {
+            if (CL.gisAvailable && CL.gisAvailable()) {
+                const host = document.getElementById('gisHost');
+                const ok = CL.initGis((cred) => {
+                    accountMsg('بندخّلك بحساب جوجل…');
+                    CL.signInGoogle(cred).then(() => {
+                        closeModal();
+                        toast('دخلت — قواعدك هتتزامن مع حسابك');
+                    }).catch((e) => { acctHardErr = true; accountMsg(signInText(e), 'bad'); });
+                });
+                if (ok && host && window.google && window.google.accounts && window.google.accounts.id) {
+                    window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', locale: 'ar', width: 260 });
+                    rendered = true;
+                    // لو مفيش جلسة جوجل في المتصفح، جوجل بترفض بهدوء — بنحوّل الرفض ده لسطر على الشاشة
+                    const noSession = 'مفيش حساب جوجل مسجّل في المتصفح ده — اضغط «الدخول بجوجل في نافذة» واختار حسابك.';
+                    acctHardErr = false;
+                    let googleShown = false;
+                    try {
+                        window.google.accounts.id.prompt((n) => {
+                            if (!n) return;
+                            if (n.isDisplayed && n.isDisplayed()) googleShown = true;
+                            const quiet = (n.isNotDisplayed && n.isNotDisplayed()) || (n.isSkippedMoment && n.isSkippedMoment()) || (n.isDismissedMoment && n.isDismissedMoment());
+                            if (quiet) accountMsg(noSession, 'bad');
+                        });
+                    } catch (e) { }
+                    // لو جوجل ما عرضتش أي حاجة في ٤ ثواني، الشاشة بتقول السطر ده — مفيش سكوت تاني
+                    setTimeout(() => {
+                        if (!googleShown && !acctHardErr && !cloudState().signedIn && document.getElementById('acctMsg')) accountMsg(noSession, 'bad');
+                    }, 4000);
+                }
+            }
+        } catch (e) { rendered = false; }
+        if (!rendered) accountMsg('مفيش حساب جوجل مسجّل في المتصفح ده — اضغط «الدخول بجوجل في نافذة» واختار حسابك.', 'bad');
+        else accountMsg('اختار حساب جوجل من الزرار اللي فوق. لو مش ظاهر، استخدم «الدخول بجوجل في نافذة».');
+    }
+
+    /* مفيش دخول صامت: أي طلب دخول بيفتح شاشة فيها زرار ظاهر وسطر بيقول إيه اللي بيحصل */
+    function doSignIn() { accountModal(); }
 
     function syncCloud(opts) {
         opts = opts || {};
