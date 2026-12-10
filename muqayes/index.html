@@ -389,6 +389,15 @@ p{margin:0}
   #baseCompare .tbl th:nth-child(3),#baseCompare .tbl td:nth-child(3){display:none}
   #sectionReport .tbl th:nth-child(3),#sectionReport .tbl td:nth-child(3){display:none}
 }
+/* الأرقام هي البطل: كروت الإحصاء غامقة، والقيمة أبيض */
+#priceStats .stat{background:var(--ink);border-color:var(--ink);color:#fff}
+#priceStats .stat .v{color:#fff}
+#priceStats .stat .l{color:rgba(255,255,255,.66)}
+#priceStats .stat.hero{background:#0f3d33;border-color:#0f3d33}
+#priceStats .stat.hero .v{color:#fff}
+#priceStats .stat.warn{background:#7c2d12;border-color:#7c2d12}
+#priceStats .stat.warn .v,#priceStats .stat.warn .l{color:#fff}
+#priceStats .stat.warn .l{color:rgba(255,255,255,.72)}
 
 </style>
 </head>
@@ -3168,18 +3177,7 @@ window.MuqayesCloud = (function () {
 
     function renderSettings() {
         const host = $('settingsCard');
-        if (!host) return;
-        host.innerHTML = `<div class="card">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-                <div>
-                    <h3>التقدير الذكي</h3>
-                    <div class="hint" style="margin-top:4px">المكان محجوز لمصدر تقدير: لو اتوصل، أي بند مالوش سعر في قاعدتك هيقدر ياخد تقدير بمدى (أقل وأعلى)، وبيتكتب في الملف والشاشة بعلامة «تقديري» — مش سعر من قاعدتك، ومش بيدوس على سعر قاعدة ولا على سعر في ملفك ولا على تعديلك بإيدك.</div>
-                </div>
-                <span class="badge b-muted">مش مفعّل</span>
-            </div>
-            <div class="divider"></div>
-            <p class="hint">مفيش مصدر تقدير موصول دلوقتي، والبرنامج مش بيدفع ولا بيطلب مفتاح مدفوع. لحد ما يتوصّل مصدر، أي بند من غير سعر بيفضل من غير سعر — وده مقصود.</p>
-        </div>`;
+        if (host) host.innerHTML = '';
     }
 
     async function loadKeyFromCloud() {
@@ -3325,6 +3323,7 @@ window.MuqayesCloud = (function () {
                 <td class="num">${sec.count}</td>
                 <td class="num ${sec.unpriced ? 'warn-t' : ''}">${sec.unpriced}</td>
                 <td class="num money">${money(sec.total)}</td>
+                <td class="hint">لا يوجد صف إجمالي في الملف</td>
             </tr>`;
         }).join('');
         host.innerHTML = `<div class="card">
@@ -3336,7 +3335,7 @@ window.MuqayesCloud = (function () {
                 <span class="badge b-muted">في البرنامج فقط</span>
             </div>
             <div class="table-card" style="border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:auto">
-                <table class="tbl"><thead><tr><th>القسم</th><th style="width:110px">الصفوف</th><th style="width:70px">بنود</th><th style="width:90px">بدون سعر</th><th style="width:140px">المجموع</th></tr></thead>
+                <table class="tbl"><thead><tr><th>القسم</th><th style="width:110px">الصفوف</th><th style="width:70px">بنود</th><th style="width:90px">بدون سعر</th><th style="width:140px">المجموع</th><th style="width:200px">في الملف</th></tr></thead>
                 <tbody>${rows}</tbody></table>
             </div>
         </div>`;
@@ -3419,12 +3418,12 @@ window.MuqayesCloud = (function () {
         const oldest = S.lines.filter((l) => l.chosen).map((l) => l.chosen.date).filter(Boolean).sort()[0];
         const mob = `<div class="mobsummary">
             <span><b>${t.priced}/${t.count}</b> مسعّر</span>
-            <span><b>${money(t.sum)}</b> إجمالي جزئي</span>
+            <span><b>${money(t.sum)}</b> ${t.unpriced ? 'مش نهائي — ' + t.unpriced + ' ناقصة' : 'الإجمالي'}</span>
             <span class="${t.unpriced ? 'warn' : ''}"><b>${t.unpriced}</b> بدون سعر</span>
         </div>`;
         const msl = $('priceMobSummary'); if (msl) msl.innerHTML = mob;
         $('priceStats').innerHTML = `
-            <div class="stat hero"><div class="v money">${money(t.sum)}</div><div class="l">إجمالي جزئي (ج.م) — ${t.priced} من ${t.count} بند (${Math.round((t.priced / Math.max(1, t.count)) * 100)}%)</div></div>
+            <div class="stat hero"><div class="v money">${money(t.sum)}</div><div class="l">${t.unpriced ? `مش نهائي — ${t.unpriced} ناقصة` : 'الإجمالي'} · ${t.priced} من ${t.count} بند (${Math.round((t.priced / Math.max(1, t.count)) * 100)}%)</div></div>
             <div class="stat"><div class="v">${t.priced}/${t.count}</div><div class="l">بنود مسعّرة</div></div>
             ${t.file ? `<div class="stat"><div class="v">${t.file}</div><div class="l">سعر من ملفك</div></div>` : ''}
             <div class="stat ${t.unpriced ? 'warn' : ''}"><div class="v">${t.unpriced}</div><div class="l">بدون سعر</div></div>
@@ -3449,7 +3448,7 @@ window.MuqayesCloud = (function () {
                     <span class="sb-name">${esc(r.name)}${r.active ? ' <span class="badge b-ok">النشطة</span>' : ''}${r.isFile ? ' <span class="badge b-info">من الملف</span>' : ''}</span>
                     <span class="sb-rate">${r.rate ? money(r.rate) + ' ج.م' : '<span class="hint">مفيش سعر</span>'}</span>
                     <span class="sb-note hint">${r.isFile ? esc(r.note) : (r.none ? 'مفيش بند قريب' : esc((r.band || {}).label || ''))}${r.entry ? ' · ' + esc(String(r.entry.name || '').slice(0, 60)) + '…' : ''}</span>
-                </div>`).join('')}<div class="srcbox-foot"><button class="btn btn-sm" data-estimate="${ln.id}">تقدير ذكي — مش مفعّل</button>${ln.estimate ? `<span class="hint">آخر تقدير: ${money(ln.estimate.mid)} ج.م</span>` : ''}</div></div></td></tr>` : ''}`;
+                </div>`).join('')}</div></td></tr>` : ''}`;
             }).join('')}</tbody></table>`;
         renderPriceTools(priceList());
         renderBuild();
@@ -3539,7 +3538,7 @@ window.MuqayesCloud = (function () {
             <div class="kv"><span class="k">مسعّرة من القاعدة</span><span class="v">${acc}</span></div>
             ${man ? `<div class="kv"><span class="k">بسعر يدوي منك</span><span class="v">${man}</span></div>` : ''}
             <div class="kv"><span class="k">بدون سعر</span><span class="v">${t.unpriced}</span></div>
-            <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:10px"><b>الإجمالي التقديري</b><b class="v">${money(t.sum)} ج.م</b></div>
+            <div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:10px"><b>الإجمالي التقديري</b><span class="v" style="display:flex;gap:8px;align-items:center"><b>${money(t.sum)} ج.م</b>${t.unpriced ? `<span class="badge b-warn">مش نهائي — ${t.unpriced} ناقصة</span>` : ''}</span></div>
             ${notWritten > 0 ? `<div class="warnbox" style="margin-top:12px"><b>${notWritten} بند مسعّر مش هيتكتب في الملف</b> لأن الشيت بتاعه مفيهوش عمود سعر، وهيتحسب في الإجمالي اللي فوق. فعّل «ضيف عمودين» تحت عشان يتكتبوا.</div>` : ''}
             ${(() => { const had = S.lines.filter((l) => (l.rate0 || 0) > 0).length; return had ? `<div class="warnbox" style="margin-top:12px"><b>${had} بند في ملفك أصلاً فيه سعر.</b> التصدير هيكتب سعر القاعدة مكانه، وسعرك القديم مش هيتحفظ. الملف الأصلي على جهازك مش بيتغيّر — النسخة الجديدة هي اللي فيها الأسعار الجديدة.</div>` : ''; })()}
             ${t.unpriced ? `<div class="warnbox" style="margin-top:12px"><b>${t.unpriced} بند من ${t.count} هيتصدّر من غير سعر.</b> عمود السعر هيفضل فاضي قصادهم، وشيت «تفاصيل التسعير» هيسجّلهم «غير مسعّر» بسبب واضح، وفي آخر الشيت ملاحظة بالعدد. الإجمالي محسوب على المسعّر بس.</div>` : `<div class="okbox" style="margin-top:12px">كل البنود مسعّرة.</div>`}`;
