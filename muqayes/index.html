@@ -925,16 +925,26 @@ const COL_PATTERNS = {
     name: [/الوصف/, /وصف البند/, /البيان/, /^البند$/, /البند/, /description/, /item desc/, /الاعمال/],
     unit: [/^الوحدة$/, /وحدة/, /^unit$/, /^uom$/, /القياس/],
     qty: [/الكمية/, /كمية/, /^qty$/, /quantity/, /الكميات/],
-    rate: [/سعر الوحدة/, /سعر/, /فئة/, /^rate$/, /unit price/, /price/],
+    rate: [/سعر الوحدة/, /سعر/, /^rate$/, /unit price/, /price/],
     amount: [/الاجمالي/, /الإجمالي/, /القيمة/, /^amount$/, /total/, /اجمالي/],
     note: [/ملاحظات/, /ملاحظة/, /remark/, /note/]
 };
-/* الترتيب مهم: "سعر الوحدة" لازم تتقرا سعر مش وحدة، و"كود البند" لازم تتقرا كود مش بند */
-function matchCol(head) {
+/* «الفئة» عند بعض المكاتب هي عمود السعر، لكن في مقايسات تانية الفئة عمود تصنيف
+   وليه عمود سعر منفصل. فبنعتبرها آخر حل فقط، ومش بنخليها تغلب «سعر الوحدة». */
+const WEAK_PATTERNS = {
+    rate: [/فئة/, /فئه/, /category/]
+};
+/* الترتيب مهم: "سعر الوحدة" لازم تتقرا سعر مش وحدة، و"كود البند" لازم يتقرا كود مش بند */
+function matchCol(head, weak) {
     const h = normHeader(head);
     if (!h) return null;
     for (const key of ['amount', 'rate', 'qty', 'code', 'unit', 'name', 'note']) {
         if (COL_PATTERNS[key].some((re) => re.test(h))) return key;
+    }
+    if (weak) {
+        for (const key of ['rate']) {
+            if (WEAK_PATTERNS[key].some((re) => re.test(h))) return key;
+        }
     }
     return null;
 }
@@ -1020,12 +1030,24 @@ function detectLayout(sheet) {
     const limit = Math.min(sheet.rows.length, 30);
     for (let i = 0; i < limit; i++) {
         const map = {};
+        // الأول: العناوين القوية فقط (سعر الوحدة، الإجمالي، الكمية…)
         sheet.rows[i].cells.forEach((c, idx) => {
-            const key = matchCol(c.text);
+            const key = matchCol(c.text, false);
             if (key && map[key] === undefined) map[key] = idx;
         });
+        // وبعدها: العناوين الضعيفة (زي «الفئة») لو مفيش عمود سعر قوي في الصف
+        if (map.rate === undefined) {
+            sheet.rows[i].cells.forEach((c, idx) => {
+                const key = matchCol(c.text, true);
+                if (key === 'rate' && map.rate === undefined) map.rate = idx;
+            });
+        }
         const found = Object.keys(map).length;
         if (map.name !== undefined && (found >= 3)) { headerRow = i; cols = map; break; }
+    }
+    // أمان: لو الإجمالي اتقرا قبل السعر (عمود الإجمالي على شمال السعر) نصلّح الترتيب
+    if (cols.rate !== undefined && cols.amount !== undefined && cols.amount < cols.rate) {
+        const tmp = cols.rate; cols.rate = cols.amount; cols.amount = tmp;
     }
     return { headerRow, cols };
 }
@@ -1172,7 +1194,9 @@ async function writePriced(opts) {
         if (addedCols[ln.sheet]) { cols.rate = addedCols[ln.sheet].rateCol; cols.amount = addedCols[ln.sheet].amountCol; }
         if (cols.rate == null) { skipped.push(ln); return; }
         const rc = ws.getCell(ln.row, cols.rate + 1);
-        rc.value = Number(ln.rate);
+        // بنكتب السعر مقرّب لقرشين: من غير كده بيطلع 599.9999999999998 في الخانة
+        const rate2 = Math.round(Number(ln.rate) * 100) / 100;
+        rc.value = rate2;
         rc.numFmt = rc.numFmt || '#,##0.00';
         mark(ln.sheet, ln.row, cols.rate + 1, 'rate');
         if (cols.amount != null) {
@@ -1181,7 +1205,7 @@ async function writePriced(opts) {
             const rateAddr = ws.getCell(ln.row, cols.rate + 1).address;
             const qtyAddr = cols.qty != null ? ws.getCell(ln.row, cols.qty + 1).address : null;
             const f = formula || (qtyAddr ? `${rateAddr}*${qtyAddr}` : rateAddr);
-            const cached = ln.qty != null ? Number(ln.qty) * Number(ln.rate) : Number(ln.rate);
+            const cached = Math.round((ln.qty != null ? Number(ln.qty) * rate2 : rate2) * 100) / 100;
             ac.value = { formula: f, result: cached };
             ac.numFmt = ac.numFmt || '#,##0.00';
             mark(ln.sheet, ln.row, cols.amount + 1, 'amount');
