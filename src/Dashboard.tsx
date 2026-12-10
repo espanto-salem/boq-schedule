@@ -137,12 +137,12 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const [fixPlan, setFixPlan] = useState<RepairPlan | null>(null);
     const [bulk, setBulk] = useState(false);
     const [fixNote, setFixNote] = useState<string | null>(null);
-    const [undoSnap, setUndoSnap] = useState<{ items: Item[]; qDismissed: string[] } | null>(null);
+    const [undoSnap, setUndoSnap] = useState<{ items: Item[]; qDismissed: string[]; score: number } | null>(null);
     const fixIssue = fixPlan ? quality.issues.find((entry) => entry.kind === fixPlan.kind) : undefined;
     const dismissed = project.qDismissed || [];
     const apply = (items: Item[], qDismissed: string[], note: string) => {
         if (!onChange) return;
-        setUndoSnap({ items: project.items.slice(), qDismissed: dismissed.slice() });
+        setUndoSnap({ items: project.items.slice(), qDismissed: dismissed.slice(), score: quality.score });
         setFixNote(note);
         onChange({ items, qDismissed });
     };
@@ -152,7 +152,10 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         const lag = planRepair('long-lag', project, quality);
         const fin = planRepair('open-finish', project, quality);
         const orph = planRepair('no-logic', project, quality);
-        return { pairs: [...rev.pairs, ...rev.choices], lags: lag.lags, links: [...fin.links, ...orph.links].filter((f) => !f.alt), blocked: [...rev.blocked, ...lag.blocked, ...fin.blocked, ...orph.blocked] };
+        // البنود المعلّقة والمعزولة بتدخل الدفعة بالاقتراح الافتراضي: رابط واحد لكل بند
+        const finLinks = fin.defaults && fin.defaults.length ? fin.defaults : fin.links.filter((f) => !f.alt);
+        const orphLinks = orph.defaults && orph.defaults.length ? orph.defaults : orph.links.filter((f) => !f.alt);
+        return { pairs: [...rev.pairs, ...rev.choices], lags: lag.lags, links: [...finLinks, ...orphLinks], blocked: [...rev.blocked, ...lag.blocked, ...fin.blocked, ...orph.blocked] };
     };
     const batch = batchOf();
     const batchCount = batch.pairs.length + batch.lags.length + batch.links.length;
@@ -173,7 +176,9 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const dismiss = (kind: QualityKind) => apply(project.items, [...dismissed, kind], 'الملاحظة دي اتشالت من التقييم: طلعت من القائمة ومش بتتحسب على الدرجة. «تراجع» أو «رجّعها للتقييم» بيرجّعوها.');
     const doFix = () => {
         if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length && !fixPlan.links.length) || !onChange) return;
-        const { items, note } = applyRepair(project, fixPlan);
+        // لو فيه اقتراح افتراضي للبنود المعلّقة، التنفيذ بيطبق الاقتراح كله مرة واحدة — والصفوف تفضل للقرار اليدوي
+        const planToApply = fixPlan.defaults && fixPlan.defaults.length ? { ...fixPlan, links: fixPlan.defaults } : fixPlan;
+        const { items, note } = applyRepair(project, planToApply);
         setFixPlan(null); setBulk(false);
         apply(items, dismissed, note);
     };
@@ -195,6 +200,17 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
         if (!undoSnap || !onChange) return;
         apply(undoSnap.items, undoSnap.qDismissed, 'رجعت زي ما كانت بالظبط قبل الإصلاح.');
     };
+    // الدرجة بعشر عشرية: رقم بيقرر الاعتماد عند 90 مينفعش يتقرب لعدد صحيح
+    const scoreText = (n: number) => n.toFixed(1);
+    // لو الإصلاح شال ملحوظة والدرجة زي ما هي، الكارت ميقولش «الدرجة اتحدّثت» وهو مش محدَّث
+    const fixNoteShown = (() => {
+        if (!fixNote) return null;
+        if (!/الدرجة اتحدّثت/.test(fixNote)) return fixNote;
+        const same = undoSnap ? Math.abs(quality.score - undoSnap.score) < 0.05 : false;
+        if (!same) return fixNote;
+        const trimmed = fixNote.replace(/\s*—?\s*الدرجة اتحدّثت[،.]?\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        return `${trimmed} الملحوظة اتصلحت — الدرجة زي ما هي ${scoreText(quality.score)}.`;
+    })();
     const astate = approvalState(quality, QUALITY_GATE);
     const needOv = belowGate || astate.needsOverride;
     const canApprove = approver.trim().length >= 3;
@@ -474,7 +490,7 @@ body { margin: 0; padding: 0; }
         {inc.kpi && onGoPage && actualNow == null ? <div className="boq-dash-cta"><span>كارت الإنجاز الفعلي فاضي لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
 
         <div className="boq-dash-card boq-quality">
-            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${quality.score}/100 · ${astate.label}`}</span></div>
+            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${scoreText(quality.score)}/100 · ${astate.label}`}</span></div>
             {!noItems && quality.scoreNote ? <p className="boq-note is-warn" role="status">{quality.scoreNote}</p> : null}
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
@@ -497,11 +513,11 @@ body { margin: 0; padding: 0; }
                     <span className="boq-issue-acts"><button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => restore(kind as QualityKind)}>رجّعها للتقييم</button></span>
                 </li>)}</ul>
             </details> : null}
-            {fixNote ? <p className="boq-note is-ok" role="status">{fixNote}{undoSnap ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
+            {fixNoteShown ? <p className="boq-note is-ok" role="status">{fixNoteShown}{undoSnap ? <> <button type="button" className="boq-btn is-quiet" onClick={undoRepair}>تراجع</button></> : null}</p> : null}
             {fixPlan ? <div className="boq-modal" role="dialog" aria-label={bulk ? 'صلح كل الملاحظات' : 'صلح'}>
                 <div className="boq-modal-head"><h2>{bulk ? 'صلح كل الملاحظات' : 'صلح'}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { setFixPlan(null); setBulk(false); }}>×</button></div>
                 {fixPlan.manual ? <p className="boq-p">{fixPlan.manual}</p> : <>
-                    {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length} إصلاح: {fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : ''}{fixPlan.pairs.length && fixPlan.lags.length ? ' و' : ''}{fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : ''}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
+                    {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length + (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length)} إصلاح: {[fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : '', fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : '', (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length) ? `${fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length} رابط جديد` : ''].filter(Boolean).join(' و')}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
                     {fixPlan.pairs.length ? <>
                         <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب رابط واحد لاتجاهه الصح' : fixPlan.pairs.length === 2 ? 'هقلب رابطين لاتجاههم الصح' : `هقلب ${fixPlan.pairs.length} روابط لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
                         <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}><span className="boq-issue-text">«{shortName(pr.bName)}» سابق «{shortName(pr.aName)}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span></li>)}</ul>
@@ -511,11 +527,11 @@ body { margin: 0; padding: 0; }
                         <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}><span className="boq-issue-text">«{shortName(f.fromName)}» → «{shortName(f.toName)}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</span></li>)}</ul>
                     </> : null}
                     {fixPlan.links.length ? <>
-                        <p className="boq-p">{fixPlan.links.length === 1 ? 'هضيف رابط واحد للبند اللي كان معلّق' : `هضيف ${fixPlan.links.length} روابط للبنود اللي كانت معلّقة`} — دي الروابط بالظبط:</p>
-                        <ul className="boq-issues">{fixPlan.links.map((f) => <li key={f.from + '>' + f.to}>
+                        {fixPlan.defaults && fixPlan.defaults.length ? <p className="boq-p">اربط الـ{fixPlan.itemsCount || fixPlan.defaults.length} كلهم — {fixPlan.itemsCount || fixPlan.defaults.length} بند محتاج رابط، والاقتراح {fixPlan.defaults.length} رابط: كل بند لأقرب بند بعده في نفس القسم، وإلا نهاية المشروع.{fixPlan.links.length > fixPlan.defaults.length ? ` وفيه ${fixPlan.links.length - fixPlan.defaults.length} اقتراح بديل تختاره بنفسك من الصفوف.` : ''}</p> : <p className="boq-p">{fixPlan.links.length === 1 ? 'هضيف رابط واحد للبند اللي كان معلّق' : `هضيف ${fixPlan.links.length} روابط للبنود اللي كانت معلّقة`} — دي الروابط بالظبط:</p>}
+                        <details className="boq-qhelp" {...(fixPlan.links.length > 8 ? {} : { open: true })}><summary>{fixPlan.links.length > 8 ? `اعرض الـ${fixPlan.links.length} رابط` : 'الروابط بالظبط'}</summary><ul className="boq-issues">{fixPlan.links.map((f) => <li key={f.from + '>' + f.to}>
                             <span className="boq-issue-text">«{shortName(f.fromName)}» سابق «{shortName(f.toName)}» — {f.why}.</span>
                             {f.alt ? <span className="boq-issue-acts"><button type="button" className="boq-btn is-primary boq-fixbtn" onClick={() => forceLink(f)}>اربطها كده</button></span> : null}
-                        </li>)}</ul>
+                        </li>)}</ul></details>
                     </> : null}
                     {fixPlan.choices.length ? <>
                         <p className="boq-p">دي أزواج مفيش قاعدة بتحدد اتجاهها الصح — تقلبها بنفسك أو تسيبها:</p>
@@ -535,14 +551,14 @@ body { margin: 0; padding: 0; }
                         <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>اقفل</button>
                     </> : <>
-                        {fixPlan.pairs.length || fixPlan.lags.length || fixPlan.links.some((f) => !f.alt) ? <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button> : null}
+                        {fixPlan.pairs.length || fixPlan.lags.length || fixPlan.links.length ? <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button> : null}
                         <button type="button" className="boq-btn is-quiet" onClick={() => { setFixPlan(null); setBulk(false); }}>إلغاء</button>
                     </>}
                 </div>
             </div> : null}
             {onApprove ? <div className="boq-approve">
-                {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {approved.score}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
-                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {quality.score} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {quality.score} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
+                {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {scoreText(approved.score)}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
+                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {scoreText(quality.score)} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {scoreText(quality.score)} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
                     {needOv ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
                     {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
