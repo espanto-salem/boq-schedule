@@ -122,14 +122,15 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const [fixPlan, setFixPlan] = useState<RepairPlan | null>(null);
     const [fixNote, setFixNote] = useState<string | null>(null);
     const [undoFix, setUndoFix] = useState<Item[] | null>(null);
+    const fixIssue = fixPlan ? quality.issues.find((entry) => entry.kind === fixPlan.kind) : undefined;
     const startFix = (kind: Parameters<typeof planRepair>[0]) => {
         setFixNote(null);
         const plan = planRepair(kind, project, quality);
-        if (!plan.pairs.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش حاجة تتصلح تلقائيًا في الملاحظة دي.' }); return; }
+        if (!plan.pairs.length && !plan.lags.length) { setFixPlan({ ...plan, manual: plan.manual || plan.blocked[0] || 'مفيش حاجة تتصلح تلقائيًا في الملاحظة دي.' }); return; }
         setFixPlan(plan);
     };
     const doFix = () => {
-        if (!fixPlan || !fixPlan.pairs.length || !onRepair) return;
+        if (!fixPlan || (!fixPlan.pairs.length && !fixPlan.lags.length) || !onRepair) return;
         const before = project.items.slice();
         const { items, note } = applyRepair(project, fixPlan);
         setUndoFix(before);
@@ -434,12 +435,22 @@ body { margin: 0; padding: 0; }
             {fixPlan ? <div className="boq-modal" role="dialog" aria-label="صلح الملاحظة">
                 <div className="boq-modal-head"><h2>صلح الملاحظة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setFixPlan(null)}>×</button></div>
                 {fixPlan.manual ? <p className="boq-p">{fixPlan.manual}</p> : <>
-                    <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب علاقة واحدة لاتجاهها الصح' : `هقلب ${arBand(fixPlan.pairs.length)} علاقات لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
-                    <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}>«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</li>)}</ul>
+                    {fixPlan.pairs.length ? <>
+                        <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب رابط واحد لاتجاهه الصح' : fixPlan.pairs.length === 2 ? 'هقلب رابطين لاتجاههم الصح' : `هقلب ${fixPlan.pairs.length} روابط لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
+                        <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}>«{pr.bName}» سابق «{pr.aName}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</li>)}</ul>
+                    </> : null}
+                    {fixPlan.lags.length ? <>
+                        <p className="boq-p">{fixPlan.lags.length === 1 ? 'هقصّر فارق رابط واحد لصفر' : fixPlan.lags.length === 2 ? 'هقصّر فارقي رابطين لصفر' : `هقصّر فروق ${fixPlan.lags.length} روابط لصفر`} — الفارق أطول من مدة البند اللي قبله، فمش وقت شغل معتاد:</p>
+                        <ul className="boq-issues">{fixPlan.lags.map((f) => <li key={f.from + '>' + f.to}>«{f.fromName}» → «{f.toName}»: الفارق من {f.lag} يوم إلى 0 — اللاحق بيتحرك بدري بالفارق ده إلا لو رابط تاني ماسكه، والتراجع متاح.</li>)}</ul>
+                    </> : null}
                     {fixPlan.blocked.length ? <p className="boq-note is-warn">{fixPlan.blocked.join(' ')}</p> : null}
                 </>}
                 <div className="boq-modal-acts">
-                    {fixPlan.manual ? <button type="button" className="boq-btn" onClick={() => setFixPlan(null)}>تمام</button> : <>
+                    {fixPlan.manual ? <>
+                        {fixIssue?.ids?.length ? <button type="button" className="boq-btn is-primary" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>تمام</button>
+                    </> : <>
                         <button type="button" className="boq-btn is-primary" onClick={doFix}>نفّذ الإصلاح</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>إلغاء</button>
                     </>}

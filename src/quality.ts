@@ -12,6 +12,8 @@ export interface QualityIssue {
     short?: string;
     /** أزواج العلاقات المعكوسة (سابق حالي، لاحق حالي) — بتحتاجها زر «صلح» عشان يقلب الرابط بالظبط */
     pairs?: { a: string; b: string }[];
+    /** بنود الملاحظة بأرقامها — زر «صلح» بيفتح البند نفسه لما الإصلاح التلقائي مش آمن */
+    ids?: string[];
 }
 
 export interface QualityReport {
@@ -51,6 +53,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         text,
         count: list.length,
         items: list.slice(0, MAX_LIST).map(nameOf),
+        ids: list.map((it) => it.id),
     };
     // فحص العلاقات نفسه (حلقات مقفولة وروابط معكوسة) لازم يدخل في الدرجة، وإلا الجدول بيطلع «سليم» وفيه عيب قاتل
     const logic = auditLinks(project);
@@ -146,10 +149,13 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
 // كل نوع ملاحظة ليه طريقة إصلاح مختلفة. اللي مش بيتصلح بأمان بيتقال للمستخدم إنه محتاج مراجعة يدوية،
 // ومفيش زر بيعمل حاجة وهو مش متأكد إنها صح.
 export interface RepairPair { a: string; b: string; aName: string; bName: string; type: string; lag: number }
+export interface LagFix { to: string; from: string; fromName: string; toName: string; lag: number }
 export interface RepairPlan {
     kind: QualityKind;
     /** الأزواج اللي هنقلبها — بتتعرض للمستخدم قبل التنفيذ */
     pairs: RepairPair[];
+    /** روابط هنقصّر فارقها لصفر — بتتعرض بالاسم والفارق القديم قبل التنفيذ */
+    lags: LagFix[];
     /** حاجات مش هتتنفذ، بسبب مكتوب */
     blocked: string[];
     /** مفيش إصلاح تلقائي آمن للنوع ده */
@@ -186,8 +192,25 @@ const cyclic = (nodes: string[], predsOf: Map<string, Set<string>>): boolean => 
 
 export function planRepair(kind: QualityKind, project: Project, report: QualityReport): RepairPlan {
     const issue = report.issues.find((i) => i.kind === kind);
-    if (!issue) return { kind, pairs: [], blocked: [], manual: 'الملاحظة دي مش موجودة في الفحص الحالي.' };
-    if (kind !== 'reversed') return { kind, pairs: [], blocked: [], manual: MANUAL_REASON[kind] || 'مفيش إصلاح تلقائي آمن للنوع ده.' };
+    if (!issue) return { kind, pairs: [], lags: [], blocked: [], manual: 'الملاحظة دي مش موجودة في الفحص الحالي.' };
+    if (kind === 'long-lag') {
+        const lags: LagFix[] = [];
+        const blocked: string[] = [];
+        const byIdL = new Map(project.items.map((it) => [it.id, it]));
+        // مدة البند من كميته وإنتاجيته وأطقمه — البند المخزّن مفيهوش مدة محسوبة
+        const durOf = (it: Project['items'][0]) => (it.prod > 0 && it.crew > 0 ? it.qty / (it.prod * it.crew) : 0);
+        project.items.forEach((it) => (it.preds || []).forEach((pred) => {
+            const lag = Math.abs(pred.lag || 0);
+            if (lag <= 5) return;
+            const P = byIdL.get(pred.id);
+            if (!P) return;
+            // الفارق أطول من مدة البند السابق نفسه: الفجوة مش وقت شغل، فهي بند ناقص أو رقم قديم — نقصّره لصفر ونقول بالظبط كام يوم هيتحرك
+            if (lag > Math.max(1, durOf(P))) lags.push({ to: it.id, from: pred.id, fromName: P.name, toName: it.name, lag: pred.lag || 0 });
+            else blocked.push(`«${P.name}» → «${it.name}»: الفارق ${lag} يوم جوه مدة البند نفسه (${Math.round(durOf(P))} يوم) — ده انتظار معقول مش رقم غلط، فمش هلمسه.`);
+        }));
+        return { kind, pairs: [], lags, blocked, ...(lags.length || blocked.length ? {} : { manual: MANUAL_REASON[kind] }) };
+    }
+    if (kind !== 'reversed') return { kind, pairs: [], lags: [], blocked: [], manual: MANUAL_REASON[kind] || 'مفيش إصلاح تلقائي آمن للنوع ده.' };
     const byId = new Map(project.items.map((it) => [it.id, it]));
     const nodes = project.items.map((it) => it.id);
     const predsOf = new Map<string, Set<string>>();
@@ -215,13 +238,18 @@ export function planRepair(kind: QualityKind, project: Project, report: QualityR
         }
         pairs.push({ a, b, aName: A.name, bName: B.name, type: link.type || 'FS', lag: link.lag || 0 });
     });
-    return { kind, pairs, blocked };
+    return { kind, pairs, lags: [], blocked };
 }
 
 /** بيقلب الأزواج المتفق عليها بس. بيرجع البنود الجديدة + كلام يتقال للمستخدم */
 export function applyRepair(project: Project, plan: RepairPlan): { items: Project['items']; note: string } {
     type Pred = Project['items'][0]['preds'][0];
     const items = project.items.map((it) => {
+        const shortLag = plan.lags.filter((f) => f.to === it.id);
+        if (shortLag.length && !plan.pairs.length) {
+            const preds0 = (it.preds || []).map((p) => (shortLag.some((f) => f.from === p.id) ? { ...p, lag: 0 } : p));
+            return { ...it, preds: preds0 };
+        }
         const drop = plan.pairs.some((pair) => pair.b === it.id && (it.preds || []).some((p) => p.id === pair.a));
         const add = plan.pairs.filter((pair) => pair.a === it.id);
         if (!drop && !add.length) return it;
@@ -231,5 +259,7 @@ export function applyRepair(project: Project, plan: RepairPlan): { items: Projec
         return { ...it, preds };
     });
     const n = plan.pairs.length;
+    const m = plan.lags.length;
+    if (m) return { items, note: m === 1 ? 'اتقصّر فارق رابط واحد لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.' : `اتقصّرت ${m} فروق روابط لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.` };
     return { items, note: n === 1 ? 'اتقلبت علاقة واحدة لاتجاهها الصح — الدرجة اتحدّثت.' : `اتقلبت ${n} علاقات لاتجاهها الصح — الدرجة اتحدّثت.` };
 }
