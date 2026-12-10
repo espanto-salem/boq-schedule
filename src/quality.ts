@@ -3,7 +3,7 @@ import type { Computed, Project, Schedule } from './boq';
 import { auditLinks } from './logic';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
-export const INFORMATIONAL: QualityKind[] = ['high-float', 'long-lag', 'duplicate-name', 'zero-duration'];
+export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
 export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
 
 export interface QualityIssue {
@@ -42,10 +42,18 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const openStart = items.filter((item) => (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (item.es || 0) > 0);
     const openFinish = items.filter((item) => (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
     const noLogic = items.filter((item) => (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
-    const longLags = items.filter((item) => (item.preds || []).some((pred) => Math.abs(pred.lag || 0) > 5));
+    // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
+    // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
+    const gapDefect = (item: { preds?: { id: string; lag?: number }[] }) => (item.preds || []).some((pred) => {
+        const lag = Math.abs(pred.lag || 0);
+        const P = byId.get(pred.id);
+        return lag > 5 && lag > Math.max(1, P?.dur || 0);
+    });
+    const longLags = items.filter(gapDefect);
     const highFloatLimit = Math.max(5, Math.round(total * 0.2));
     const highFloat = items.filter((item) => (item.tf || 0) > highFloatLimit);
-    const zeroDuration = items.filter((item) => (item.dur || 0) <= 0);
+    // مدة صفر في بند مش معلم = بتكسر منطق التسلسل، فبتتحسب؛ المعلم مقصود ومش عيب
+    const zeroDuration = items.filter((item) => (item.dur || 0) <= 0 && !item.milestone);
     const seen = new Map<string, number>();
     items.forEach((item) => seen.set(item.name, (seen.get(item.name) || 0) + 1));
     const duplicateName = items.filter((item) => (seen.get(item.name) || 0) > 1);
@@ -81,7 +89,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
         issue('open-finish', openFinish, 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
-        issue('long-lag', longLags, 'علاقات بتأخير أكتر من 5 أيام عمل: التأخير الطويل بيخفي منطق حقيقي المفروض يبقى بند'),
+        issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
