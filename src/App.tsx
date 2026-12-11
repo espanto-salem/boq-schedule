@@ -893,7 +893,8 @@ export function App() {
     const cloudLock = () => { const now = Date.now(); if (now - cloudLockAt.current < 1800) return false; cloudLockAt.current = now; return true; };
     const openingRef = useRef<Set<string>>(new Set());
     // صف واحد لكل مشروع سحابي في المكتبة: لو نفس المشروع اتحفظ مرتين بنفس المعرّف السحابي مايتعرضش مرتين
-    const uniqueLib = (list: LibEntry[]) => { const seen = new Set<string>(); return list.filter((e) => { const key = e.cloudId || e.id; if (seen.has(key)) return false; seen.add(key); return true; }); };
+    // القائمة بتعرض كل صف في المخزن. الدمج بالـid بس — والصف اللي ليه نسخة سحابية بيفضل ظاهر ومتعلّم، مش بيتشال من القايمة
+    const uniqueLib = (list: LibEntry[]) => { const seen = new Set<string>(); return list.filter((e) => { if (seen.has(e.id)) return false; seen.add(e.id); return true; }); };
     const [profRaw, setProfRaw] = useLocalState('boq.profile.v1', { name: '', company: '', title: '' });
     const prof = (profRaw && typeof profRaw === 'object' ? profRaw : { name: '', company: '', title: '' }) as { name: string; company: string; title: string };
     const [fileMsg, setFileMsg] = useState('');
@@ -3706,7 +3707,7 @@ export function App() {
                             {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={goAuth}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
-                                {uniqueLib(lib.list).filter((entry) => !(cUser && entry.cloudId && cRows.some((r) => r.id === entry.cloudId))).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                                {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
                                     {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
