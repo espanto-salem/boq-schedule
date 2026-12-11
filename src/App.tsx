@@ -2349,7 +2349,12 @@ export function App() {
         let added = 0; let skipped = 0; let flipped = 0; let loops = 0; let exists = 0; let selfs = 0;
         pairs.forEach(([from, to]) => {
             if (from === to) { selfs += 1; skipped += 1; return; }
+            // الاتجاه بالترتيب الزمني: الأسبق هو السابق — أي بند بدأ منه السحب
+            const esOf = new Map(schedule.items.map((it) => [it.id, it.es]));
             let a = from; let b = to;
+            const ea = esOf.has(a) ? (esOf.get(a) as number) : 0;
+            const eb = esOf.has(b) ? (esOf.get(b) as number) : 0;
+            if (ea > eb) { a = to; b = from; }
             if (reaches(items, a, b)) {
                 // الاتجاه المطلوب بيقفل حلقة: في الربط اليدوي بنرفض ونقول السبب، مش بنعكس من غير ما نقول
                 if (!allowFlip || reaches(items, b, a)) { loops += 1; skipped += 1; return; }
@@ -4074,6 +4079,21 @@ export function App() {
                         <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
                         <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
                         <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
+                        <details className="boq-linkedit">
+                            <summary>تعديل العلاقات الموجودة — النوع والفارق ({(schedule.items as { preds?: unknown[] }[]).reduce((n, it) => n + ((it.preds || []).length), 0)} رابط)</summary>
+                            <div className="boq-linkedit-list">
+                                {schedule.items.flatMap((succ) => (succ.preds || []).map((p) => {
+                                    const pred = byId.get(p.id);
+                                    const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
+                                    return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
+                                        <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}</span>
+                                        <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                                        <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(succ.id, p.id)}>امسح الرابط</button>
+                                    </div>;
+                                })).slice(0, 80)}
+                            </div>
+                        </details>
                         <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
                         <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                     </span>
