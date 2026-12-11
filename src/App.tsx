@@ -34,7 +34,7 @@ import {
     jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
-import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, CREW_SIZE, splitOf, splitTotals } from './analysis';
+import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
 import type { Remote, Role, User } from './cloud';
@@ -50,6 +50,7 @@ import { projectFromTemplate, type TemplateLike } from './templateApply';
 import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
+import { Optimiser } from './Optimiser';
 import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
@@ -170,6 +171,8 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         ...(project.lagCal === 'pred' || project.lagCal === '24h' ? { lagCal: project.lagCal } : {}),
         holidayPack: project.holidayPack && typeof project.holidayPack === 'object' ? { on: !!project.holidayPack.on, off: Array.isArray(project.holidayPack.off) ? project.holidayPack.off : [], opt: Array.isArray(project.holidayPack.opt) ? project.holidayPack.opt : [] } : undefined,
         statusDate: project.statusDate || '',
+        crewRates: project.crewRates && typeof project.crewRates === 'object' ? Object.fromEntries(Object.entries(project.crewRates).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 0).map(([k, v]) => [k, Math.round(Number(v))])) : undefined,
+        crewSizes: project.crewSizes && typeof project.crewSizes === 'object' ? Object.fromEntries(Object.entries(project.crewSizes).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 1).map(([k, v]) => [k, Math.min(50, Math.round(Number(v)))])) : undefined,
         deadline: project.deadline || '',
         client: project.client || '',
         location: project.location || '',
@@ -412,7 +415,7 @@ function Editor(props: {
             <NumberField label="مدة يدوية" value={item.manual} onChange={(manual) => set({ manual })} hint="0 = تلقائي"  max={3650} />
             <NumberField label="سعر الوحدة (ج.م)" value={item.rate || 0} onChange={(rate) => set({ rate: Math.max(0, rate) })} hint="للتكلفة والتدفق النقدي"  suggest={() => suggestRate(item)} />
             <PriceSuggest item={item} onApply={(rate, src, meta) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src, libRef: src === 'db' && meta ? meta : undefined })} />
-            <NumberField label="عمالة يومياً" value={item.workers || 0} badge={item.workers > 0 ? { text: 'محددة', est: false, tip: 'العدد اللي كتبته أنت هو المستخدم في العمالة والتكلفة' } : { text: 'تقدير', est: true, tip: `تقدير النظام: عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم — اكتب رقم لو عندك عدد مختلف` }} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={item.workers > 0 ? 'محددة: العدد اللي كتبته هو المستخدم' : `تقدير: الأطقم (${item.crew || 1}) × ${CREW_SIZE} = ${workersOf(item)} عامل — اكتب رقم لو مختلف`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * CREW_SIZE, basis: `عدد الأطقم (${item.crew || 1}) × ${CREW_SIZE} عمال للطقم` })} />
+            <NumberField label="عمالة يومياً" value={item.workers || 0} badge={item.workers > 0 ? { text: 'محددة', est: false, tip: 'العدد اللي كتبته أنت هو المستخدم في العمالة والتكلفة' } : { text: 'تقدير', est: true, tip: `تقدير النظام: عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم — اكتب رقم لو عندك عدد مختلف` }} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={item.workers > 0 ? 'محددة: العدد اللي كتبته هو المستخدم' : `تقدير: الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} = ${workersOf(item)} عامل — اكتب رقم لو مختلف`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * crewSizeOf(item.trade), basis: `عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
             <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `من قاعدة أسعارك${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
@@ -3181,7 +3184,7 @@ export function App() {
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
         { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'الجدول والمتابعة' },
-        { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'الجدول والمتابعة' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل والتقارير' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل والتقارير' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
+        { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'الجدول والمتابعة' }, { id: 'crews', label: 'الأطقم والتكلفة', icon: '◈', grp: 'الجدول والمتابعة' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل والتقارير' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل والتقارير' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
     ];
     // لوحة الإدارة تظهر في القايمة لحساب مالك الموقع بس
     if (cUser && cUser.uid === ADMIN_UID) nav.push({ id: 'admin', label: 'الإدارة', icon: '★' });
@@ -4270,7 +4273,7 @@ export function App() {
                 })}{schedule.items.length > prodPageList.length ? <tr><td colSpan={6} className="boq-morecell"><button type="button" className="boq-btn" onClick={() => setProdShown((n) => n + prodChunk)}>عرض المزيد ({arBand(schedule.items.length - prodPageList.length)} فاضل)</button><small>معروض {arBand(prodPageList.length)} من {arBand(schedule.items.length)}.</small></td></tr> : null}</tbody></table></div>
         </Group>
         <Group label="ملخص العمالة والتغطية" heading>
-            <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع. العمالة اليومية للبند = <b>عدد الأطقم × {CREW_SIZE}</b> (تقدير) إلا لو كتبت «عمالة يومياً» بنفسك في البند، ساعتها رقمك هو المستخدم. {(() => { const estN = schedule.items.filter((it) => !(it.workers > 0)).length; return <>{arBand(estN)} على تقدير الأطقم × {CREW_SIZE}، و{arBand(schedule.items.length - estN)} بعمالة محددة منك.</>; })()}</Paragraph>
+            <Paragraph>أيام العمل بتتحسب من أطقم كل بند × مدته — دي اللي بتحدد حجم العمالة اليومية اللي محتاجها المشروع. العمالة اليومية للبند = <b>عدد الأطقم × حجم الطقم</b> (تقدير: ٤ للمدني و٢ لبقية التخصصات) إلا لو كتبت «عمالة يومياً» بنفسك في البند، ساعتها رقمك هو المستخدم. {(() => { const estN = schedule.items.filter((it) => !(it.workers > 0)).length; return <>{arBand(estN)} على تقدير الأطقم × حجم طقم كل تخصص، و{arBand(schedule.items.length - estN)} بعمالة محددة منك.</>; })()}</Paragraph>
             {(() => {
                 const byTrade = new Map<string, { items: number; days: number }>();
                 schedule.items.forEach((it) => {
@@ -4503,6 +4506,10 @@ export function App() {
         </Group>
         </section>}
 
+        {page === 'crews' && <section className="boq-sec" id="boq-s-crews">
+        <Optimiser project={project} update={update} />
+        </section>}
+
         {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} />}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
@@ -4511,7 +4518,7 @@ export function App() {
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s5">
         <Group label="العمالة والمعدات" heading>
-            <Paragraph>العمالة اليومية لكل بند = عدد الأطقم × {CREW_SIZE} عمال، وتقدر تغيّرها (وتحط معدات) من محرر البند. الرسم بيوضّح الذروة علشان تظبط التوريد.</Paragraph>
+            <Paragraph>العمالة اليومية لكل بند = عدد الأطقم × حجم الطقم (٤ للمدني و٢ لبقية التخصصات)، وتقدر تغيّرها (وتحط معدات) من محرر البند. الرسم بيوضّح الذروة علشان تظبط التوريد.</Paragraph>
             <div className="boq-mini">
                 <div className="boq-stat"><span>ذروة العمالة</span><b>{an.peakWorkers} عامل</b></div>
                 <div className="boq-stat"><span>يوم الذروة</span><b>{fmtDate(dateFor(project.start, an.peakDay, project.weekend))}</b></div>

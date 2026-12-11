@@ -2,6 +2,15 @@
 import { dateFor, fmtISO, workIndexFor, workdayCalendar, type Computed, type Project, type Schedule } from './boq';
 
 export const CREW_SIZE = 4;
+/** حجم الطقم الافتراضي لكل تخصص: المدني 4 (نجار + حداد + مساعدين)، والباقي 2.
+ *  ده اللي بيدخل في «عمالة يومياً» وفي سعة الموقع — وبيتعدّل من إعدادات الأطقم. */
+export const CREW_SIZE_BY_TRADE: Record<string, number> = { civil: 4, arch: 2, plumbing: 2, electrical: 2, mech: 2 };
+
+export function crewSizeOf(trade?: string, sizes?: Record<string, number>): number {
+    const table = sizes || CREW_SIZE_BY_TRADE;
+    const v = table[String(trade || '')];
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : CREW_SIZE;
+}
 // تقسيم التكلفة مواد/عمالة/معدات: نسب استرشادية لكل تخصص، تُعدَّل لكل بند، ومجموعها 100% من تكلفة البند.
 // التكلفة الكلية للبند ما بتتغيرش — التقسيم بيوصّفها بس، وأي نسبة جاية من الجدول ده معلّمة «تقدير».
 export const SPLIT_BY_TRADE: Record<string, { m: number; l: number; e: number }> = {
@@ -28,8 +37,8 @@ export function splitTotals(items: { qty: number; rate?: number; extraCost?: num
     return { m, l, e, total, est, own };
 }
 
-export function workersOf(item: { workers?: number; crew: number }): number {
-    return item.workers && item.workers > 0 ? item.workers : Math.max(1, item.crew || 1) * CREW_SIZE;
+export function workersOf(item: { workers?: number; crew: number; trade?: string }, sizes?: Record<string, number>): number {
+    return item.workers && item.workers > 0 ? item.workers : Math.max(1, item.crew || 1) * crewSizeOf(item.trade, sizes);
 }
 
 export function costOf(item: { qty: number; rate?: number; extraCost?: number }): number {
