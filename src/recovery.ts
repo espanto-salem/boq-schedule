@@ -1,6 +1,6 @@
 // مستشار التعافي: يحسب أثر المشكلة بإعادة حساب CPM كاملة، ويقترح حلول مرتبة، كل حل أثره محسوب فعلياً.
 import { compute, dateFor, durationOf, fmtFull, workIndexFor, type Item, type Pred, type Project, type Schedule, type Trade } from './boq';
-import { analyse, costOf, workersOf, CREW_SIZE } from './analysis';
+import { analyse, costOf, workersOf, crewSizeOf } from './analysis';
 
 export type Problem =
     | { kind: 'delay'; id: string; days: number; note: string; mode?: 'start' | 'slow' }
@@ -149,7 +149,7 @@ export function analyseRecovery(project: Project, problem: Problem, ass: Assumpt
         added.forEach((k, id) => {
             const before = pp.items.find((x) => x.id === id) as Item; const after = crewsProj.items.find((x) => x.id === id) as Item;
             const d0 = durationOf(before); const d1 = durationOf(after);
-            const e1 = 0.15 * workersOf(before) * d0 * ass.wage + k * CREW_SIZE * d1 * ass.wage * 0.05;
+            const e1 = 0.15 * workersOf(before) * d0 * ass.wage + k * crewSizeOf(before.trade) * d1 * ass.wage * 0.05;
             extra += e1; emap.set(id, e1);
             ch.push({ id, text: `${nm(after)}: ${before.crew} → ${after.crew} طقم (المدة ${d0} → ${d1} يوم)` });
         });
