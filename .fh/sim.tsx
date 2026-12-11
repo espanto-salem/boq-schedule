@@ -49,7 +49,9 @@ for (const it of schedule.items as unknown as { es: number; ef: number }[]) {
     const z = Math.max(a, Math.min(counts.length - 1, Math.round(it.ef || 0)));
     for (let d = a; d <= z; d += 1) running[d] += 1;
 }
-(window as unknown as { __simPlan: unknown }).__simPlan = { name, total: schedule.total, starters: counts, running, build: typeof __BUILD__ === 'string' ? __BUILD__ : 'nobuild' };
+// البنود نفسها (بداية/نهاية) عشان الفحص يحسب التشغيل من الخطة مباشرة مش من الهوك
+const raw = (schedule.items as unknown as { id: string; code?: string; name?: string; es: number; ef: number }[]).map((i) => ({ id: i.id, code: i.code || '', name: i.name || '', es: Math.round(i.es || 0), ef: Math.round(i.ef || 0) }));
+(window as unknown as { __simPlan: unknown }).__simPlan = { name, total: schedule.total, starters: counts, running, items: raw, build: typeof __BUILD__ === 'string' ? __BUILD__ : 'nobuild' };
 
 createRoot(document.getElementById('root') as HTMLElement).render(
     <div style={{ padding: 24, direction: 'rtl', maxWidth: 860, margin: '0 auto', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>

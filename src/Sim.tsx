@@ -55,9 +55,10 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
         for (const b of items) {
             const s = Math.min(total - 1, Math.max(0, Math.round(b.es || 0)));
             start[s].push(b);
+            // ef نهاية غير شاملة: البند شغال من es لحد ef-1. اليوم اللي بعد نهايته مش شغال فيه
             const a = Math.max(0, Math.min(total - 1, Math.round(b.es || 0)));
-            const z = Math.max(a, Math.min(total - 1, Math.round(b.ef || 0)));
-            for (let d = a; d <= z; d += 1) running[d] += 1;
+            const z = Math.max(0, Math.min(total, Math.round(b.ef || 0)));
+            for (let d = a; d < z; d += 1) running[d] += 1;
         }
         for (const row of start) row.sort((x, y) => (x.code || '').localeCompare(y.code || '') || x.name.localeCompare(y.name));
         return { start, running };
