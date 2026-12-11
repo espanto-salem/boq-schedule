@@ -1,12 +1,10 @@
-
-import { importMspdi, exportMspdi, exportXer, cleanProjectName } from '../src/interop';
 const xml = await (await fetch('his.xml')).text();
+const { importMspdi, exportXer } = await import('../src/interop');
 const r = importMspdi(xml);
-const dirty = `${r.name}.xml`;
-const out = exportMspdi(r.project, dirty);
-const nameTag = (/<Name>([^<]*)<\/Name>/.exec(out) || [])[1] || '';
-const titleTag = (/<Title>([^<]*)<\/Title>/.exec(out) || [])[1] || '';
-const xer = exportXer(r.project, dirty);
-const short = (/proj_short_name\s*\n?([^\n\t]*)/.exec(xer) || [])[1] || '';
-const xerLine = xer.split('\n').find((l) => l.includes('proj_short_name')) || '';
-(window as any).__exp = { importedName: r.name, givenToExport: dirty, xmlName: nameTag, xmlTitle: titleTag, clean: cleanProjectName(dirty), xerHasExt: /\.xml/.test(xerLine), xerShort: (short || '').slice(0, 40) };
+const xer = exportXer(r.project, 'x.xml');
+const lines = xer.split('\n');
+const i = lines.findIndex((l) => l.startsWith('%T\tRSRCRATE'));
+const rows = lines.slice(i + 1, i + 6).filter((l) => l.startsWith('%R'));
+const ri = lines.findIndex((l) => l.startsWith('%T\tRSRC'));
+const rrows = lines.slice(ri + 1, ri + 6).filter((l) => l.startsWith('%R')).map((l) => l.split('\t').slice(1, 10).join(' | '));
+(window as any).__exp = { rateRows: rows.map((l) => l.split('\t').slice(1, 6).join(' | ')), rsrcRows: rrows };

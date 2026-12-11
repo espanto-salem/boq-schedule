@@ -31,6 +31,27 @@ const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
 export function cleanProjectName(name: string): string {
     return String(name || '').replace(/\.(xml|xer|mpp|xlsx|xls|csv|pdf|json)$/i, '').trim();
 }
+/** ذروة الأطقم لكل مهنة من الجدول نفسه: أقصى مجموع أطقم شغال في نفس اليوم — مش أكبر بند لوحده */
+function peakCrewByTrade(items: { trade: string; crew?: number; es: number; ef: number }[]): Map<string, number> {
+    const per = new Map<string, Map<number, number>>();
+    for (const it of items) {
+        const t = String(it.trade || '');
+        const a = Math.max(0, Math.round(it.es || 0));
+        // ef نهاية غير شاملة: البند شغال من es لحد ef-1
+        const z = Math.max(a + 1, Math.round(it.ef || 0));
+        const crew = Math.max(1, Math.round(it.crew || 1));
+        let row = per.get(t);
+        if (!row) { row = new Map<number, number>(); per.set(t, row); }
+        for (let d = a; d < z; d += 1) row.set(d, (row.get(d) || 0) + crew);
+    }
+    const out = new Map<string, number>();
+    for (const [t, row] of per) {
+        let peak = 0;
+        for (const v of row.values()) if (v > peak) peak = v;
+        out.set(t, peak);
+    }
+    return out;
+}
 export function exportMspdi(project: Project, name: string): string {
     const { schedule, items: items0 } = ordered(project);
     // الأقسام بتتصدّر كمهام ملخّصة (Summary) عشان ترجع أقسام بعد إعادة الاستيراد وتظهر شجرة في MS Project: البنود متجمعة تحت قسمها
@@ -115,7 +136,10 @@ export function exportMspdi(project: Project, name: string): string {
         return `<Baseline><Number>0</Number><Start>${stamp(st, '08:00:00')}</Start><Finish>${stamp(fin, '17:00:00')}</Finish><Duration>PT${item.dur * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Cost>${c}</Cost></Baseline>`;
     };
     const trades = Array.from(new Set(items.map((item) => item.trade)));
-    const resources = trades.map((t, i) => `<Resource><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc('عمالة ' + (TRADE_LABEL[t] || t))}</Name><Type>1</Type><IsNull>0</IsNull><MaxUnits>${Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1))}</MaxUnits></Resource>`).join('');
+    // MaxUnits = ذروة الأطقم اللي الخطة نفسها بتشغلها من المهنة دي في يوم واحد.
+    // قبل كده كان أكبر طقم بند واحد، فالمشروع كان بيتقرأ في MS Project كأنه محمّل زيادة وهو مش كذلك
+    const peakCrew = peakCrewByTrade(items);
+    const resources = trades.map((t, i) => `<Resource><UID>${i + 1}</UID><ID>${i + 1}</ID><Name>${esc('عمالة ' + (TRADE_LABEL[t] || t))}</Name><Type>1</Type><IsNull>0</IsNull><MaxUnits>${Math.max(1, peakCrew.get(t) || 1)}</MaxUnits></Resource>`).join('');
     const assignments = items.map((item, i) => `<Assignment><UID>${i + 1}</UID><TaskUID>${uid.get(item.id)}</TaskUID><ResourceUID>${trades.indexOf(item.trade) + 1}</ResourceUID><Cost>${Math.round(costOf(item))}</Cost><Units>${item.crew || 1}</Units></Assignment>`).join('');
     const tasks = items.map((item, i) => {
         const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
@@ -502,7 +526,9 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
     const tbl = (table: string, rows: (string | number)[][]) => (S[table] ? T(table, S[table], rows) : null);
     const defaultCalId = needDef ? defId : String(projCals[0]?.id ?? defId);
     const mk = (fields: string[], vals: Record<string, string | number>) => fields.map((f) => (vals[f] === undefined ? '' : vals[f]));
-    const crewOf = (t: string) => Math.max(1, ...items.filter((x) => x.trade === t).map((x) => x.crew || 1));
+    // نفس قاعدة MSPDI: أقصى أطقم المهنة في يوم واحد من الخطة، مش أكبر بند
+    const peakXer = peakCrewByTrade(items);
+    const crewOf = (t: string) => Math.max(1, peakXer.get(t) || 1);
     const lagVal = project.lagCal === 'pred' ? 'rcal_Predecessor' : project.lagCal === '24h' ? 'rcal_24Hour' : 'rcal_Successor';
     const wbsRows = [mk(S.PROJWBS, {
         wbs_id: 1, proj_id: 1, obs_id: 1, seq_num: 0, est_wt: 1, proj_node_flag: 'Y', sum_data_flag: 'N', status_code: 'WS_Open',
