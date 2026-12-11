@@ -233,6 +233,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         // لحظة أزحم شهر: الشهر نفسه هو المرجع — كل صف شغال فيه بينوّر، عشان الرقم في الكارت يتطابق مع اللي على الشاشة
         const camMonth = camMoment && !focusRow ? camMoment.span || scene.months.find((m) => camMoment.day >= m.startDay && camMoment.day <= m.endDay) || null : null;
         const drawnSec = new Set<string>();
+        let litCount = 0;
         scene.rows.forEach((row) => {
             if (row.sec && !drawnSec.has(row.sec) && (groupSizes.get(row.sec) || 0) >= 2) {
                 drawnSec.add(row.sec);
@@ -266,6 +267,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             }
             // الاسم — الصف اللي اللحظة بتتكلم عنه بينوّر هو كمان، مش الشريط بس
             const isRunning = camMonth ? row.es <= camMonth.endDay && row.ef >= camMonth.startDay : false;
+            if (isFocus || isRunning) litCount += 1;
             ctx.textAlign = 'right'; ctx.fillStyle = isFocus || isRunning ? C.accent : C.ink; ctx.font = `${isFocus ? 700 : isRunning ? 700 : 600} ${rowH >= 26 ? 14 : 12}px ${FONT}`;
             ctx.fillText(fitText(ctx, row.name, nameW - 10), nameRight, y + rowH / 2 + 5);
             // الشريط
@@ -287,6 +289,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
                 ctx.fillText(`اتأخر ${F(row.delay)} يوم`, bx2 + 8, by + barH - 2);
             }
         });
+
+        // تدقيق الإطار: الصفوف المرسومة = الصفوف المنوّرة = الرقم في الكارت، والحلقة على البند المسمّى
+        const auditMoment = momentAt(plan.moments, d, Math.max(2, Math.round(total / 40)));
+        const auditSpan = auditMoment && !auditMoment.id ? auditMoment.span || scene.months.find((m) => auditMoment.day >= m.startDay && auditMoment.day <= m.endDay) || null : null;
+        const auditNum = auditSpan ? scene.rows.filter((r) => r.es <= auditSpan.endDay && r.ef >= auditSpan.startDay).length : null;
+        (window as unknown as { __filmAudit?: unknown }).__filmAudit = { day: d, drawn: scene.rows.length, lit: litCount, captionNum: auditNum, ringId: focusRow ? focusRow.id : null, momentId: auditMoment ? auditMoment.id || null : null };
 
         const px = xOf(d);
         ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
@@ -315,9 +323,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillText(moment.title, W - padX - 22, boxY + 40);
             ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
             // الرقم في كارت أزحم شهر = عدد الصفوف اللي فعلاً بتترسم وبتنوّر في الشهر ده، مش حساب تاني
-            const runMonth = moment && !moment.id ? moment.span || scene.months.find((m) => moment.day >= m.startDay && moment.day <= m.endDay) || null : null;
-            const runRows = runMonth ? scene.rows.filter((r) => r.es <= runMonth.endDay && r.ef >= runMonth.startDay).length : 0;
-            const lineText = runMonth && runRows > 0 ? `${activeAr(runRows)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
+            const lineText = auditNum !== null ? `${activeAr(auditNum)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
             ctx.fillText(lineText, W - padX - 22, boxY + 74);
         } else {
             // الكابشن العادي: عدّاد البنود الشغالة + الباقي. الشهر على المحور نفسه، فمش بنكرره هنا كل ٠٫٩ ثانية
