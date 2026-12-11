@@ -23,7 +23,18 @@ export type Role = 'owner' | 'editor' | 'viewer';
 export type { User };
 
 export const ekey = (email: string) => email.trim().toLowerCase().replace(/\./g, ',');
-export function onUser(cb: (u: User | null) => void) {
+/** فيه سجل دخول متخزن على الجهاز؟ — بيفرّق بين «مفيش حساب» و«الحساب موجود والاسترجاع لسه بيفشل» */
+export function hasStoredAuth(): boolean {
+    try {
+        for (let i = 0; i < localStorage.length; i += 1) {
+            const k = localStorage.key(i) || '';
+            if (k.indexOf('firebase:authUser:') === 0) return true;
+        }
+    } catch (e) { void e; }
+    return false;
+}
+
+export function onUser(cb: (u: User | null, why?: 'no-store' | 'restore-failed') => void) {
     return onAuthStateChanged(auth, async (u) => {
         if (u) {
             try {
@@ -32,8 +43,20 @@ export function onUser(cb: (u: User | null) => void) {
                 if (u.emailVerified && claim !== true) await u.getIdToken(true);
             } catch (e) { void e; }
             void touchMeta(u);
+            cb(u);
+            return;
         }
-        cb(u);
+        // null وممكن تكون لسه بيرجّع الجلسة من التخزين. لو فيه سجل دخول متخزن، بنستنى شوية
+        // ونعيد الفحص قبل ما نعلن «ضيف» — بدل ما الصفحة تنطّ لشاشة الضيف وهي مسجّلة.
+        const stored = hasStoredAuth();
+        if (stored) {
+            for (let i = 0; i < 6; i += 1) {
+                await new Promise((r) => setTimeout(r, 500));
+                const now = auth.currentUser;
+                if (now) { cb(now); return; }
+            }
+        }
+        cb(null, stored ? 'restore-failed' : 'no-store');
     });
 }
 

@@ -732,6 +732,8 @@ export function App() {
     const [interopMsg, setInteropMsg] = useState('');
     const [cm, setCm] = useState<typeof import('./cloud') | null>(null);
     const [cUser, setCUser] = useState<User | null | undefined>(undefined);
+    // ليه الدخول وقع؟ «مفيش سجل على الجهاز» حاجة، و«السجل موجود والاسترجاع فشل» حاجة تانية خالص
+    const [authWhy, setAuthWhy] = useState<'no-store' | 'restore-failed' | null>(null);
     const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
     // زرار «حدّث الفهرس»: بيعيد قراءة فهرس حسابك من السحابة بدل ما تفضل شايف قايمة ناقصة
     const [cRefTick, setCRefTick] = useState(0);
@@ -1120,8 +1122,10 @@ export function App() {
             const online = typeof navigator === 'undefined' || typeof navigator.onLine !== 'boolean' ? true : navigator.onLine;
             const skewMin = Math.round(Math.abs(clockSkewRef.current) / 60000);
             let why = '';
-            if (!hasAuthRecord) why = 'المتصفح مسح بيانات الدخول من الجهاز (مساحة تخزين أو تصفح خاص). سجّل الدخول تاني ومشاريع حسابك ترجع.';
+            // الرسالة بتسمّي السبب الحقيقي: لو السجل لسه على الجهاز، عمرنا ما بنقول إن المتصفح مسحه
+            if (!hasAuthRecord && authWhy !== 'restore-failed') why = 'المتصفح مسح بيانات الدخول من الجهاز (مساحة تخزين أو تصفح خاص). سجّل الدخول تاني ومشاريع حسابك ترجع.';
             else if (!online) why = 'النت قطع. سجّل الدخول تاني لما يرجع، ومشاريعك على الجهاز زي ما هي.';
+            else if (authWhy === 'restore-failed' || hasAuthRecord) why = 'الدخول مش راضي يرجع من الجهاز ده (صلاحية الجلسة أو الشبكة). مشاريعك على الجهاز زي ما هي — جرّب تحديث الصفحة، ولو فضلت كده سجّل الدخول تاني.';
             else if (skewMin >= 5) why = `ساعة الجهاز مش مظبوطة (فارقة ${skewMin} دقيقة)، ودي بتخلّي الدخول ينتهي. ظبّط الساعة وسجّل الدخول تاني — مشاريعك على الجهاز زي ما هي.`;
             else why = 'انتهت صلاحية الدخول (يمكن دخلت من جهاز تاني أو كلمة السر اتغيرت). مشاريعك على الجهاز زي ما هي، وسجّل الدخول تاني ومشاريع حسابك ترجع.';
             try {
@@ -1646,7 +1650,7 @@ export function App() {
         // M-1: السحابة مش شرط تفتح عشان نشتغل — لو اتأخرت أكتر من 8 ثواني بنقول للمستخدم بصراحة
         const slow = window.setTimeout(() => { if (on && !settled) setSyncNote('السحابة بتتأخر في الاتصال. شغلك على الجهاز شغال عادي، والمزامنة هتكمل لوحدها لما الاتصال يرجع.'); }, 8000);
         fetch('/version.json?skew=' + Date.now(), { cache: 'no-store' }).then((r) => { const d = r.headers.get('date'); if (d) { const t = new Date(d).getTime(); if (isFinite(t)) clockSkewRef.current = Date.now() - t; } }).catch(() => undefined);
-        import('./cloud').then((m) => { if (on) { settled = true; window.clearTimeout(slow); setCm(m); m.onUser((u) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setCUser(u); }); } }).catch(() => { settled = true; window.clearTimeout(slow); setCUser(null); });
+        import('./cloud').then((m) => { if (on) { settled = true; window.clearTimeout(slow); setCm(m); m.onUser((u, why) => { try { if (u) sessionStorage.setItem('boq.authhint', '1'); else sessionStorage.removeItem('boq.authhint'); } catch (e) { void e; } setAuthWhy(why || null); setCUser(u); }); } }).catch(() => { settled = true; window.clearTimeout(slow); setCUser(null); });
         return () => { on = false; window.clearTimeout(slow); };
     }, []);
     // حالة حظر الحساب من لوحة الإدارة: بتوقف أي مزامنة سحابية (الشغل المحلي شغال عادي)

@@ -1,11 +1,13 @@
 // «الفيلم»: الجدول بيتحول لعرض متحرك شهر بشهر من بيانات المشروع نفسه — مفيش موديل ولا تخمين.
 import { dateFor, type Project, type Schedule } from './boq';
 
-export interface FilmBar { id: string; name: string; sec: string; es: number; ef: number; dur: number; critical: boolean }
+export interface FilmBar { id: string; name: string; code: string; sec: string; es: number; ef: number; dur: number; critical: boolean }
 export interface FilmMonth { label: string; year: string; yearStart: boolean; startDay: number; endDay: number; active: number }
 export interface FilmMoment {
     /** البند اللي اللحظة بتتكلم عنه — عشان نضيء شريطه في الفيلم */
     id?: string; day: number; title: string; line: string; tone: 'warn' | 'info' | 'ok';
+    /** اسم البند وكوده: الكارت بيعرّف البند زي ما القايمة والمختار بيعرّفوه، مش باسم مقصوص */
+    code?: string; name?: string;
     /** أزحم شهر: مدى الشهر نفسه — الصفوف المرسومة والرقم في الكارت لازم يقروا من نفس المدى */
     span?: { startDay: number; endDay: number } }
 export interface FilmPlan {
@@ -39,7 +41,7 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
     const only = ids && ids.length ? new Set(ids) : null;
     const fullTotal = Math.max(1, schedule.total || 1);
     const bars: FilmBar[] = (schedule.items || []).filter((item) => !only || only.has(item.id)).map((item) => ({
-        id: item.id, name: item.name || '', sec: item.sec || '', es: Math.max(0, item.es || 0), ef: Math.max(0, item.ef || 0),
+        id: item.id, name: item.name || '', code: (item.code || '').trim(), sec: item.sec || '', es: Math.max(0, item.es || 0), ef: Math.max(0, item.ef || 0),
         dur: Math.max(0, item.dur || 0), critical: !!item.critical,
     })).sort((a, b) => (a.es - b.es) || (a.ef - b.ef));
     // اختيار جزئي: المحور بيتقف عند آخر بند مختار — الرقم لازم يوصف اللي بيتعرض، مش المشروع كله
@@ -85,14 +87,16 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
         day: mid(firstCritical),
         id: firstCritical.id,
         title: 'أول بند على المسار الحرج',
-        line: `«${short(firstCritical.name)}» — ${daysAr(firstCritical.dur)}، وأي تأخير فيه بيمشي على المشروع كله.`,
+        code: firstCritical.code || '', name: short(firstCritical.name),
+        line: `${daysAr(firstCritical.dur)}، وأي تأخير فيه بيمشي على المشروع كله.`,
         tone: 'info',
     });
     if (longest) moments.push({
         day: mid(longest),
         id: longest.id,
         title: 'أطول بند في الجدول',
-        line: `«${short(longest.name)}» — ${daysAr(longest.dur)} لوحده.`,
+        code: longest.code || '', name: short(longest.name),
+        line: `${daysAr(longest.dur)} لوحده.`,
         tone: 'info',
     });
     moments.sort((a, b) => a.day - b.day);

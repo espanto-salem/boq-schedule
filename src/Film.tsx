@@ -119,9 +119,37 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         return () => mo.disconnect();
     }, []);
 
-    const introT = useRef(0);
+    // الفيلم بيتحرك بعدد فريمات ثابت، مش بساعة الحائط: نفس الخطة = نفس الفيلم بالظبط، كل مرة
+    const frameRef = useRef(0);
+    const timerRef = useRef<number>(0);
+    const recTrackRef = useRef<CanvasCaptureMediaStreamTrack | null>(null);
+    const FPS = 30;
+    const INTRO_FRAMES = Math.round(2.4 * FPS);
+    const HOLD_FRAMES = Math.round(2.6 * FPS);
 
-    const draw = (d: number) => {
+    const frames = useMemo(() => {
+        const body = FPS * 12;
+        const out: number[] = [];
+        for (let i = 0; i < INTRO_FRAMES; i += 1) out.push(0);
+        const step = Math.max(0.0001, (plan.total - 1) / body);
+        const targets = plan.moments.map((m) => m.day).sort((a, b) => a - b);
+        let day = 0;
+        let mi = 0;
+        for (let i = 0; i < body; i += 1) {
+            out.push(Math.min(plan.total - 1, day));
+            const at = targets[mi];
+            if (at !== undefined && day >= at - step / 2) {
+                for (let k = 0; k < HOLD_FRAMES; k += 1) out.push(Math.min(plan.total - 1, at));
+                mi += 1;
+                if (at > day) day = at;
+            }
+            day += step;
+        }
+        for (let k = 0; k < FPS; k += 1) out.push(plan.total - 1);
+        return out;
+    }, [plan.total, plan.moments, FPS, INTRO_FRAMES, HOLD_FRAMES]);
+
+    const draw = (d: number, f: number) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
@@ -136,8 +164,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const outroDays = Math.max(6, total * 0.13);
         const fadeDays = Math.max(2, total * 0.045);
         // كارت البداية بيقف زمن حقيقي (مش أيام) عشان يتقرأ، وبعدين يطلع بسرعة
-        const iT = introT.current;
-        const introA = iT > 0 ? clamp01(1 - (iT - 2400) / 450) : (d < 0.5 ? 1 : 0);
+        const introA = f < INTRO_FRAMES - 15 ? 1 : f < INTRO_FRAMES ? clamp01((INTRO_FRAMES - f) / 15) : 0;
         const outroA = clamp01((d - (total - outroDays)) / fadeDays);
         const mWin = Math.max(2, Math.round(total / 40));
         const camMoment = momentAt(plan.moments, d, mWin);
@@ -294,7 +321,11 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const auditMoment = momentAt(plan.moments, d, Math.max(2, Math.round(total / 40)));
         const auditSpan = auditMoment && !auditMoment.id ? auditMoment.span || scene.months.find((m) => auditMoment.day >= m.startDay && auditMoment.day <= m.endDay) || null : null;
         const auditNum = auditSpan ? scene.rows.filter((r) => r.es <= auditSpan.endDay && r.ef >= auditSpan.startDay).length : null;
-        (window as unknown as { __filmAudit?: unknown }).__filmAudit = { day: d, drawn: scene.rows.length, lit: litCount, captionNum: auditNum, ringId: focusRow ? focusRow.id : null, momentId: auditMoment ? auditMoment.id || null : null };
+        const audit = { frame: f, day: d, drawn: scene.rows.length, lit: litCount, captionNum: auditNum, ringId: focusRow ? focusRow.id : null, momentId: auditMoment ? auditMoment.id || null : null, momentTitle: auditMoment ? auditMoment.title : null };
+        (window as unknown as { __filmAudit?: unknown }).__filmAudit = audit;
+        // سجل الفريمات: بيثبت إن نفس الخطة بتطلع نفس التسلسل، فريم بفريم
+        const wlog = window as unknown as { __filmLog?: unknown[] };
+        if (Array.isArray(wlog.__filmLog)) wlog.__filmLog.push(audit);
 
         const px = xOf(d);
         ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
@@ -320,14 +351,34 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillText(`${daysAr(single.ef - single.es)}، من ${fmtD(d1)} لـ${fmtD(d2)}`, W - padX - 22, boxY + 76);
         } else if (moment) {
             ctx.fillStyle = moment.tone === 'warn' ? C.accent : C.bar; ctx.font = `700 22px ${FONT}`;
-            ctx.fillText(moment.title, W - padX - 22, boxY + 40);
-            ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
-            // الرقم في كارت أزحم شهر = عدد الصفوف اللي فعلاً بتترسم وبتنوّر في الشهر ده، مش حساب تاني
-            const lineText = auditNum !== null ? `${activeAr(auditNum)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
-            ctx.fillText(lineText, W - padX - 22, boxY + 74);
+            ctx.fillText(moment.title, W - padX - 22, boxY + 34);
+            // البند باسمه وكوده، على سطرين لو محتاج: نفس شكل القايمة والمختار
+            if (moment.name) {
+                const head = `${moment.code ? `${moment.code} · ` : ''}«${moment.name}»`;
+                ctx.fillStyle = C.ink; ctx.font = `600 17px ${FONT}`;
+                const maxW = W - padX * 2 - 44;
+                if (ctx.measureText(head).width <= maxW) ctx.fillText(head, W - padX - 22, boxY + 60);
+                else {
+                    // سطرين: بنقسم عند أقرب مسافة في النص
+                    const words = head.split(' ');
+                    let a = '';
+                    let b = '';
+                    words.forEach((wd) => { if (ctx.measureText(`${a} ${wd}`).width <= maxW && !b) a = `${a} ${wd}`.trim(); else b = `${b} ${wd}`.trim(); });
+                    ctx.fillText(a, W - padX - 22, boxY + 58);
+                    ctx.fillText(b, W - padX - 22, boxY + 80);
+                }
+                ctx.fillStyle = C.muted; ctx.font = `500 16px ${FONT}`;
+                ctx.fillText(moment.line, W - padX - 22, boxY + 96);
+                ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
+            } else {
+                // الرقم في كارت أزحم شهر = عدد الصفوف اللي فعلاً بتترسم وبتنوّر في الشهر ده، مش حساب تاني
+                const lineText = auditNum !== null ? `${activeAr(auditNum)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
+                ctx.fillText(lineText, W - padX - 22, boxY + 74);
+            }
         } else {
             // الكابشن العادي: عدّاد البنود الشغالة + الباقي. الشهر على المحور نفسه، فمش بنكرره هنا كل ٠٫٩ ثانية
-            const running = active > 0 ? `${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال دلوقتي');
+            const monthTag = monthNow ? `${monthNow.label} ${monthNow.year} · ` : '';
+            const running = active > 0 ? `${monthTag}${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال دلوقتي');
             ctx.fillStyle = C.ink; ctx.font = `600 20px ${FONT}`;
             ctx.fillText(running, W - padX - 22, boxY + 40);
             ctx.fillStyle = C.muted; ctx.font = `500 18px ${FONT}`;
@@ -367,7 +418,8 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.save();
             ctx.translate(0, H * (1 - introA));
             ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-            const pIn = iT > 0 ? clamp01(iT / 2200) : 1;
+            // العدّادات بتطلع مع الفريمات، مش مع الوقت الحقيقي
+            const pIn = clamp01(f / Math.max(1, INTRO_FRAMES - 12));
             ctx.textAlign = 'center'; ctx.fillStyle = C.muted; ctx.font = `600 22px ${FONT}`;
             ctx.fillText('فيلم المشروع', W / 2, 190);
             ctx.fillStyle = C.ink; ctx.font = `700 62px ${FONT}`;
@@ -418,31 +470,34 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         ctx.fillStyle = C.bar; ctx.fillRect(padX, H - 22, ((W - padX * 2) * d) / total, 6);
     };
 
-    useEffect(() => { draw(day); }, [day, plan, palette, schedule, project, picked]);
+    useEffect(() => {
+        draw(day, frameRef.current);
+        // تصوير: كل فريم بيترسم بيتبعت للسجل مرة واحدة بالظبط — الفيديو بيطلع بنفس الفريمات
+        const tr = recTrackRef.current;
+        if (tr) { try { tr.requestFrame(); } catch { /* المتصفح مش بيدعم requestFrame: بنسيب التسجيل الحي */ } }
+    }, [day, plan, palette, schedule, project, picked]);
 
     useEffect(() => {
         if (!playing) return;
-        let last = performance.now();
-        const step = (now: number) => {
-            const dt = now - last; last = now;
-            introT.current += dt;
-            setDay((prev) => {
-                if (introT.current < 2400) return prev + 0.0001;
-                // كل لحظة خطر بتقف على الشاشة ٢٫٦ ثانية — مش بتعدّي في لمحة
-                const hold = momentAt(plan.moments, prev, Math.max(2, Math.round(plan.total / 40)));
-                if (hold) {
-                    if (!holdRef.current || holdRef.current.key !== hold.day) { holdRef.current = { key: hold.day, until: now + 2600 }; return prev; }
-                    if (now < holdRef.current.until) return prev;
-                }
-                const next = prev + (dt * plan.total) / 12000;
-                if (next >= plan.total - 1) { setPlaying(false); return plan.total - 1; }
-                return next;
-            });
-            rafRef.current = requestAnimationFrame(step);
+        let f = Math.max(0, Math.min(frames.length - 1, frameRef.current));
+        // توقيت مطلق مش تراكمي: كل فريم ليه موعده من بداية التشغيل، فالتأخير ما يتراكمش
+        const t0 = performance.now();
+        const tick = () => {
+            f += 1;
+            if (f >= frames.length - 1) {
+                frameRef.current = frames.length - 1;
+                setDay(frames[frames.length - 1]);
+                setPlaying(false);
+                return;
+            }
+            frameRef.current = f;
+            setDay(frames[f]);
+            const target = t0 + (f * 1000) / FPS;
+            timerRef.current = window.setTimeout(tick, Math.max(0, target - performance.now()));
         };
-        rafRef.current = requestAnimationFrame(step);
-        return () => cancelAnimationFrame(rafRef.current);
-    }, [playing, plan.total]);
+        timerRef.current = window.setTimeout(tick, 1000 / FPS);
+        return () => window.clearTimeout(timerRef.current);
+    }, [playing, frames]);
 
     // أول استخدام = المحاولة الوحيدة المجانية للحساب (البوابة في صفحة «سلاحك السري»)
     const firstUse = () => {
@@ -450,16 +505,19 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         startedRef.current = true;
         if (onStart) onStart();
     };
-    const play = () => { firstUse(); introT.current = 0; if (day >= plan.total - 1) setDay(0); setPlaying(true); };
-    const stop = () => { introT.current = 0; setPlaying(false); };
+    const play = () => { firstUse(); frameRef.current = 0; if (day >= plan.total - 1) setDay(0); setPlaying(true); };
+    const stop = () => { setPlaying(false); };
 
     const send = async () => {
         const canvas = canvasRef.current;
         if (!canvas || !canRecord) return;
         firstUse();
         setNote('');
-        introT.current = 0; setRecording(true); setDay(0); setPlaying(true);
-        const stream = canvas.captureStream(30);
+        frameRef.current = 0; setRecording(true); setDay(0); setPlaying(true);
+        // تصوير فريم بفريم: بنطلب فريم من الكانفس بنفسنا، فالترتيب والمدة مش معتمدين على سرعة الجهاز
+        const stream = canvas.captureStream(0);
+        const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
+        recTrackRef.current = track && typeof track.requestFrame === 'function' ? track : null;
         const mime = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
         const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
         recRef.current = rec;
@@ -473,18 +531,21 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             a.href = url; a.download = `film-${(name || 'project').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40) || 'project'}.${ext}`;
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 4000);
+            recTrackRef.current = null;
             setRecording(false);
             setNote(`اتنزّل الفيديو (${Math.round(blob.size / 1024)} كيلوبايت) — جاهز يتبعت للعميل على واتساب.`);
         };
         rec.start();
-        window.setTimeout(() => { try { rec.stop(); } catch (e) { void e; setRecording(false); } }, 26000);
+        // مدة التسجيل = طول جدول الفريمات نفسه (٣٠ فريم/ثانية)، مش رقم ثابت بالثانية
+        const ms = Math.round((frames.length / FPS) * 1000) + 400;
+        window.setTimeout(() => { try { rec.stop(); } catch (e) { void e; setRecording(false); } }, ms);
     };
 
     return <div className="boq-film">
         <div className="boq-tools">
             <button type="button" className="boq-btn is-primary" onClick={() => (playing ? stop() : play())} disabled={recording}>{playing ? 'وقف' : 'شغّل الفيلم'}</button>
             <button type="button" className="boq-btn" onClick={() => void send()} disabled={!canRecord || recording}>{recording ? 'بيسجّل…' : 'ابعته للعميل'}</button>
-            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); introT.current = 0; setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
+            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); frameRef.current = INTRO_FRAMES; setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
         </div>
         <details className="boq-filmpick">
             <summary>البنود اللي تظهر في الفيلم — {picked.length ? `${picked.length} بند مختار من ${totalItems}` : `كل البنود (${totalItems})`}</summary>
