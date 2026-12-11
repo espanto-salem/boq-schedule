@@ -230,8 +230,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const momentRow = camMoment && camMoment.id ? scene.rows.find((r) => r.id === camMoment.id) || null : null;
         // لحظة مش بتسمّي بند (أزحم شهر): مفيش حلقة على صف واحد، عشان الفيلم ما يشاورش على بند مالوش علاقة بالكلام
         const focusRow = momentRow || (camMoment ? null : camRow || (activeNow === 0 ? nearestRow : null));
+        // لحظة أزحم شهر: الشهر نفسه هو المرجع — كل صف شغال فيه بينوّر، عشان الرقم في الكارت يتطابق مع اللي على الشاشة
+        const camMonth = camMoment && !focusRow ? scene.months.find((m) => camMoment.day >= m.startDay && camMoment.day <= m.endDay) || null : null;
+        const drawnSec = new Set<string>();
         scene.rows.forEach((row) => {
-            if (row.sec && row.sec !== prevSec && (groupSizes.get(row.sec) || 0) >= 2) {
+            if (row.sec && !drawnSec.has(row.sec) && (groupSizes.get(row.sec) || 0) >= 2) {
+                drawnSec.add(row.sec);
                 // عنوان القسم: مرة واحدة، بعرض كامل، بلون القسم — والشريط اللوني مجرد علامة على اليمين
                 const col = secColors.get(row.sec) || C.muted;
                 // الشريط على مساحة الجانت بس (شمال عمود الأسماء) — عشان ميجيش فوق اسم أي بند
@@ -261,7 +265,8 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
                 ctx.fillText(`\u2066${row.code.slice(0, 10)}\u2069`, codeRight, y + rowH / 2 + 4);
             }
             // الاسم — الصف اللي اللحظة بتتكلم عنه بينوّر هو كمان، مش الشريط بس
-            ctx.textAlign = 'right'; ctx.fillStyle = isFocus ? C.accent : C.ink; ctx.font = `${isFocus ? 700 : 600} ${rowH >= 26 ? 14 : 12}px ${FONT}`;
+            const isRunning = camMonth ? row.es <= camMonth.endDay && row.ef >= camMonth.startDay : false;
+            ctx.textAlign = 'right'; ctx.fillStyle = isFocus || isRunning ? C.accent : C.ink; ctx.font = `${isFocus ? 700 : isRunning ? 700 : 600} ${rowH >= 26 ? 14 : 12}px ${FONT}`;
             ctx.fillText(fitText(ctx, row.name, nameW - 10), nameRight, y + rowH / 2 + 5);
             // الشريط
             ctx.save(); ctx.globalAlpha = row.critical ? 0.55 : 0.72;

@@ -165,6 +165,17 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
         const i = all.find((x) => x.id === m.id);
         if (i && !taken.has(i.id) && picked.length < cap) { picked.push(i); taken.add(i.id); }
     });
+    // ٠ب) أزحم شهر: الكارت بيقول «N بند شغال في نفس الوقت» — لازم الصفوف دي تبان كلها،
+    // وإلا العميل يقرا رقم ويشوف صفين. بنرسم البنود الشغالة في الشهر ده كلها (بحد أقصى ٣٢ صف)
+    const busyMonth = plan.months.slice().sort((a, b) => b.active - a.active)[0];
+    const busyCap = 32;
+    if (busyMonth && busyMonth.active > 0) {
+        const running = all
+            .filter((i) => (i.es || 0) <= busyMonth.endDay && (i.ef || 0) >= busyMonth.startDay)
+            .sort((a, b) => (a.es || 0) - (b.es || 0) || (b.dur || 0) - (a.dur || 0))
+            .slice(0, busyCap);
+        running.forEach((i) => { if (!taken.has(i.id) && picked.length < busyCap) { picked.push(i); taken.add(i.id); } });
+    }
     // ١) كل بنود المسار الحرج الأول — هو اللي المشهد بيتكلم عنه، لازم يبان أحمر
     critical.slice().sort((a, b) => (b.dur || 0) - (a.dur || 0)).forEach((i) => {
         if (picked.length < cap && !taken.has(i.id)) { picked.push(i); taken.add(i.id); }
@@ -194,6 +205,8 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
         const oa = sa ? (secOrder.get(sa) ?? 1e9) : 1e9;
         const ob = sb ? (secOrder.get(sb) ?? 1e9) : 1e9;
         if (oa !== ob) return oa - ob;
+        // قسمين بيبدأوا نفس اليوم: لازم يفضلوا مجموعة واحدة ورا بعض، مش متشابكين
+        if (sa !== sb) return sa < sb ? -1 : 1;
         return (a.es - b.es) || (b.dur - a.dur);
     });
     const rows: SceneRow[] = picked.map((i) => {
