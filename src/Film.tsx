@@ -231,7 +231,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         // لحظة مش بتسمّي بند (أزحم شهر): مفيش حلقة على صف واحد، عشان الفيلم ما يشاورش على بند مالوش علاقة بالكلام
         const focusRow = momentRow || (camMoment ? null : camRow || (activeNow === 0 ? nearestRow : null));
         // لحظة أزحم شهر: الشهر نفسه هو المرجع — كل صف شغال فيه بينوّر، عشان الرقم في الكارت يتطابق مع اللي على الشاشة
-        const camMonth = camMoment && !focusRow ? scene.months.find((m) => camMoment.day >= m.startDay && camMoment.day <= m.endDay) || null : null;
+        const camMonth = camMoment && !focusRow ? camMoment.span || scene.months.find((m) => camMoment.day >= m.startDay && camMoment.day <= m.endDay) || null : null;
         const drawnSec = new Set<string>();
         scene.rows.forEach((row) => {
             if (row.sec && !drawnSec.has(row.sec) && (groupSizes.get(row.sec) || 0) >= 2) {
@@ -314,7 +314,11 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillStyle = moment.tone === 'warn' ? C.accent : C.bar; ctx.font = `700 22px ${FONT}`;
             ctx.fillText(moment.title, W - padX - 22, boxY + 40);
             ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
-            ctx.fillText(moment.line, W - padX - 22, boxY + 74);
+            // الرقم في كارت أزحم شهر = عدد الصفوف اللي فعلاً بتترسم وبتنوّر في الشهر ده، مش حساب تاني
+            const runMonth = moment && !moment.id ? moment.span || scene.months.find((m) => moment.day >= m.startDay && moment.day <= m.endDay) || null : null;
+            const runRows = runMonth ? scene.rows.filter((r) => r.es <= runMonth.endDay && r.ef >= runMonth.startDay).length : 0;
+            const lineText = runMonth && runRows > 0 ? `${activeAr(runRows)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
+            ctx.fillText(lineText, W - padX - 22, boxY + 74);
         } else {
             // الكابشن العادي: عدّاد البنود الشغالة + الباقي. الشهر على المحور نفسه، فمش بنكرره هنا كل ٠٫٩ ثانية
             const running = active > 0 ? `${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال دلوقتي');

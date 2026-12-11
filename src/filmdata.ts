@@ -5,7 +5,9 @@ export interface FilmBar { id: string; name: string; sec: string; es: number; ef
 export interface FilmMonth { label: string; year: string; yearStart: boolean; startDay: number; endDay: number; active: number }
 export interface FilmMoment {
     /** البند اللي اللحظة بتتكلم عنه — عشان نضيء شريطه في الفيلم */
-    id?: string; day: number; title: string; line: string; tone: 'warn' | 'info' | 'ok' }
+    id?: string; day: number; title: string; line: string; tone: 'warn' | 'info' | 'ok';
+    /** أزحم شهر: مدى الشهر نفسه — الصفوف المرسومة والرقم في الكارت لازم يقروا من نفس المدى */
+    span?: { startDay: number; endDay: number } }
 export interface FilmPlan {
     total: number;
     bars: FilmBar[];
@@ -73,6 +75,7 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
     const moments: FilmMoment[] = [];
     if (maxConcurrent) moments.push({
         day: Math.round((busiest.startDay + busiest.endDay) / 2),
+        span: { startDay: busiest.startDay, endDay: busiest.endDay },
         title: `أزحم شهر: ${busiest.label} ${busiest.year}`,
         line: `${activeAr(maxConcurrent)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.`,
         tone: 'warn',
@@ -167,11 +170,11 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
     });
     // ٠ب) أزحم شهر: الكارت بيقول «N بند شغال في نفس الوقت» — لازم الصفوف دي تبان كلها،
     // وإلا العميل يقرا رقم ويشوف صفين. بنرسم البنود الشغالة في الشهر ده كلها (بحد أقصى ٣٢ صف)
-    const busyMonth = plan.months.slice().sort((a, b) => b.active - a.active)[0];
+    const busySpan = (plan.moments.find((m) => m.span) || {}).span || null;
     const busyCap = 32;
-    if (busyMonth && busyMonth.active > 0) {
+    if (busySpan) {
         const running = all
-            .filter((i) => (i.es || 0) <= busyMonth.endDay && (i.ef || 0) >= busyMonth.startDay)
+            .filter((i) => (i.es || 0) <= busySpan.endDay && (i.ef || 0) >= busySpan.startDay)
             .sort((a, b) => (a.es || 0) - (b.es || 0) || (b.dur || 0) - (a.dur || 0))
             .slice(0, busyCap);
         running.forEach((i) => { if (!taken.has(i.id) && picked.length < busyCap) { picked.push(i); taken.add(i.id); } });
