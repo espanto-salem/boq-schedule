@@ -3723,9 +3723,9 @@ export function App() {
                             {cUser ? <>
                                 <div className="boq-sub">مشاريع في حسابك — كل اللي في قائمتك ({cRefBusy || !cloudProven ? '…' : cRows.length})</div>
                                 {cRefMsg ? <p className={`boq-export-msg ${cRefMsg.err ? 'is-err' : 'is-ok'}`} role={cRefMsg.err ? 'alert' : 'status'}>{cRefMsg.text}</p> : null}
-                                {cRows.length === 0 && !(cRefMsg && cRefMsg.err)
-                                    ? <p className="boq-note">{cRefBusy || !cloudProven ? 'بنجيب فهرس حسابك من السحابة…' : <>{'حسابك لسه مفيهوش مشاريع على السحابة. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
-                                    : cRows.map(cloudRow)}
+                                {cRows.filter((r) => !uniqueLib(lib.list).some((e) => e.cloudId && e.cloudId === r.id)).length === 0 && !(cRefMsg && cRefMsg.err)
+                                    ? <p className="boq-note">{cRefBusy || !cloudProven ? 'بنجيب فهرس حسابك من السحابة…' : <>{'كل مشاريع حسابك موجودة فوق في قائمتك. '}<button type="button" className="boq-btn" onClick={() => { setLibOpen(false); void enableCloudFor(current.id); }}>احفظ مشروع في السحابة</button></>}</p>
+                                    : cRows.filter((r) => !uniqueLib(lib.list).some((e) => e.cloudId && e.cloudId === r.id)).map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
