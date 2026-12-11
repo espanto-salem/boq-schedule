@@ -504,7 +504,7 @@ function Editor(props: {
     </div>;
 }
 
-interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number; /** الصف ده اتحفظ على الجهاز بس مقدرناش نقراه — بنسيبه ظاهر وممنوع نكتب فوقه */ broken?: boolean }
+interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number; /** آخر اسم شفناه من السحابة — بيهم نعرف هو غيّر الاسم هناك بنفسه ولا لأ */ cloudName?: string; /** الصف ده اتحفظ على الجهاز بس مقدرناش نقراه — بنسيبه ظاهر وممنوع نكتب فوقه */ broken?: boolean }
 
 // سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
@@ -1837,7 +1837,11 @@ export function App() {
         // خط الأساس للمقارنة: آخر نسخة شفناها من السحابة. من غيرها «فيه تعديلات معلّقة» مش بيتعرف
         lastSent.current[cid] = JSON.stringify(np);
         const latest = libRef.current;
-        commit({ ...latest, list: latest.list.map((x) => (x.id === entryId ? { ...x, project: next, name: r.name } : x)) });
+        // الاسم: اللي هو كتبه على الجهاز بيفضل. بناخد اسم السحابة بس لو هو غيّره هناك بعد آخر مرة شفناها
+        const curEntry = latest.list.find((x) => x.id === entryId);
+        const cloudRenamed = !!curEntry && curEntry.cloudName !== undefined && curEntry.cloudName !== r.name;
+        const keepName = cloudRenamed ? r.name : ((curEntry && curEntry.name) || r.name);
+        commit({ ...latest, list: latest.list.map((x) => (x.id === entryId ? { ...x, project: next, name: keepName, cloudName: r.name } : x)) });
         // بس لو النسخة اللي عندنا بقت نفس نسخة السحابة بالظبط. لو ضمّينا بنود محلية، لازم نرفعها
         if (JSON.stringify(next) === JSON.stringify(np)) lastSent.current[cid] = JSON.stringify(next);
         setAckId(cid);
