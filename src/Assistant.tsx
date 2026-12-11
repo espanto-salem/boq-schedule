@@ -5,8 +5,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
-import { Film } from './Film';
-import { filmPlan, itemsAr } from './filmdata';
+import { Sim } from './Sim';
+import { itemsAr } from './filmdata';
 import { Late } from './Late';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
@@ -912,9 +912,9 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
         {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
-            <h2 className="boq-h2">الفيلم</h2>
-            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه {itemsAr(filmPlan(schedule, project).moments.length)} لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
-            <Film project={project} schedule={schedule} name={name} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
+            <h2 className="boq-h2">محاكاة اليوم</h2>
+            <p className="boq-note">حرّك الشريط على أيام المشروع: كل يوم بيقول تاريخه، وكام بند بيبدأ فيه، وكام بند شغال — ومين بيبدأ بالاسم والكود.</p>
+            <Sim project={project} schedule={schedule} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
         </div>}
         {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">لو اتأخر</h2>

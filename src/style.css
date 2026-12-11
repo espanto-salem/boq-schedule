@@ -3764,3 +3764,56 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 
 .boq-filmpick-nm { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .boq-filmpick-cd { flex: 0 0 auto; margin-inline-start: auto; color: #6b7280; font-weight: 600; }
+
+/* ── «محاكاة اليوم»: شريط تتمرّج عليه، وكل يوم بيقول مين بيبدأ فيه ───────── */
+.boq-sim { display: flex; flex-direction: column; gap: 18px; padding: 4px 2px 2px; }
+.boq-sim-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.boq-sim-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.boq-sim-date { font-size: clamp(20px, 3.2vw, 30px); font-weight: 700; color: var(--ds-ink); line-height: 1.25; letter-spacing: -0.2px; }
+.boq-sim-daynum { font-size: 13px; color: var(--ds-ink-3); }
+.boq-sim-kpis { display: flex; gap: 22px; }
+.boq-sim-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.boq-sim-kpi span { font-size: 12px; color: var(--ds-ink-3); }
+.boq-sim-num { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ds-accent); line-height: 1; font-variant-numeric: tabular-nums; animation: boq-sim-pop 220ms ease-out; }
+.boq-sim-num.is-quiet { color: var(--ds-ink); }
+@keyframes boq-sim-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.boq-sim-track { position: relative; height: 46px; cursor: pointer; touch-action: none; outline: none; }
+.boq-sim-track:focus-visible .boq-sim-thumb { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ds-accent) 28%, transparent); }
+.boq-sim-rail { position: absolute; inset-inline: 0; top: 14px; height: 8px; border-radius: 999px; background: var(--ds-hairline); }
+.boq-sim-fill { position: absolute; top: 14px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--ds-accent) 65%, transparent), var(--ds-accent)); transition: width 90ms linear; }
+.boq-sim-thumb { position: absolute; top: 18px; width: 18px; height: 18px; margin-inline-end: -9px; border-radius: 50%; background: var(--ds-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .25), 0 0 0 3px var(--ds-bg1); transform: translateY(-50%); transition: right 90ms linear; }
+.boq-sim-months { position: absolute; inset-inline: 0; top: 30px; height: 14px; }
+.boq-sim-month { position: absolute; transform: translateX(50%); font-size: 11px; color: var(--ds-ink-3); white-space: nowrap; }
+[dir="rtl"] .boq-sim-month { transform: translateX(50%); }
+
+.boq-sim-body { min-height: 150px; }
+.boq-sim-title { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ds-ink-3); letter-spacing: .2px; }
+.boq-sim-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.boq-sim-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ds-bg1); border: 1px solid var(--ds-hairline); animation: boq-sim-in 260ms cubic-bezier(.2, .7, .3, 1) both; }
+.boq-sim-row.is-critical { border-inline-start: 3px solid var(--ds-red); }
+.boq-sim-code { font-size: 11px; font-weight: 600; color: var(--ds-ink-3); background: color-mix(in srgb, var(--ds-ink-3) 12%, transparent); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.boq-sim-name { flex: 1; min-width: 0; font-size: 14px; color: var(--ds-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boq-sim-dur { font-size: 12px; color: var(--ds-ink-3); white-space: nowrap; }
+@keyframes boq-sim-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.boq-sim-empty { padding: 18px 16px; border-radius: 12px; border: 1px dashed var(--ds-hairline); background: color-mix(in srgb, var(--ds-ink-3) 6%, transparent); }
+.boq-sim-empty p { margin: 0; color: var(--ds-ink); font-size: 14px; }
+.boq-sim-empty .boq-sim-next { margin-top: 6px; font-size: 12px; color: var(--ds-ink-3); }
+
+@media (max-width: 560px) {
+    .boq-sim-head { flex-direction: column; align-items: stretch; gap: 10px; }
+    .boq-sim-kpis { justify-content: space-between; }
+    .boq-sim-name { white-space: normal; }
+    .boq-sim-row { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .boq-sim-row, .boq-sim-num { animation: none; }
+    .boq-sim-fill, .boq-sim-thumb { transition: none; }
+}
+/* اختيار البنود جوه المحاكاة: نفس ألوان الثيم، مش الكارت الأبيض بتاع الفيلم */
+.boq-sim .boq-filmpick { background: var(--ds-bg1); border-color: var(--ds-hairline); color: var(--ds-ink); }
+.boq-sim .boq-filmpick > summary { color: var(--ds-ink); }
+.boq-sim .boq-filmpick-row { color: var(--ds-ink); border-bottom-color: var(--ds-hairline); }
+.boq-sim .boq-filmpick-row:hover { background: color-mix(in srgb, var(--ds-ink-3) 8%, transparent); }
+.boq-sim .boq-filmpick-empty { color: var(--ds-ink-3); }
