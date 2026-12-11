@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Sim } from '../src/Sim';
 import { SAMPLE, compute, emptyProject, type Item } from '../src/boq';
+import { importMspdi } from '../src/interop';
 
 const params = new URLSearchParams(location.search);
 const want = Number(params.get('n') || 119);
@@ -18,14 +19,25 @@ function fixture(n: number) {
         const b = base[i % base.length];
         const secIndex = i % secs.length;
         const preds = [] as { id: string; type: 'FS'; lag: number; src: 'rules'; reason: string; conf: 'low'; status: 'proposed' }[];
-        if (i >= secs.length) preds.push({ id: `f${i - secs.length}`, type: 'FS', lag: 0, src: 'rules', reason: 'سلسلة تجريبية', conf: 'low', status: 'proposed' });
-        if (i > 0 && secIndex === 0) preds.push({ id: `f${i - 1}`, type: 'FS', lag: 0, src: 'rules', reason: 'وصلة أقسام', conf: 'low', status: 'proposed' });
+        // كل بند مربوط باللي قبله: خطة مربوطة زي خطته، مش بنود سايبة بتبدأ كلها يوم واحد
+        if (i > 0) preds.push({ id: `f${i - 1}`, type: 'FS', lag: 0, src: 'rules', reason: 'سلسلة تجريبية', conf: 'low', status: 'proposed' });
+        if (i >= secs.length) preds.push({ id: `f${i - secs.length}`, type: 'FS', lag: 0, src: 'rules', reason: 'سلسلة القسم', conf: 'low', status: 'proposed' });
         items.push({ ...b, id: `f${i}`, name: b.name, code: `C${String(i + 1).padStart(2, '0')}`, sec: secs[secIndex], stage: (i % 8) + 1, manual: Math.max(2, ((i * 7) % 21) + 2), manualSet: true, pin: 0, preds });
     }
     return { project: { ...emptyProject(), items }, name: 'مشروع تجريبي 119 بند' };
 }
 
-const { project, name } = fixture(want);
+const real = params.get('real') === '1';
+let project: any; let name: string;
+if (real) {
+    const xml = await (await fetch('his.xml')).text();
+    const imp = importMspdi(xml);
+    project = imp.project;
+    name = imp.name || 'خطة مربوطة';
+} else {
+    const f = fixture(want);
+    project = f.project; name = f.name;
+}
 const schedule = compute(project);
 // خطّاف إثبات: أي يوم فيه كام بند بيبدأ وكام شغال — بيتقارن باللي على الشاشة
 const counts: number[] = new Array(Math.max(1, schedule.total || 1)).fill(0);
@@ -40,7 +52,7 @@ for (const it of schedule.items as unknown as { es: number; ef: number }[]) {
 (window as unknown as { __simPlan: unknown }).__simPlan = { name, total: schedule.total, starters: counts, running, build: typeof __BUILD__ === 'string' ? __BUILD__ : 'nobuild' };
 
 createRoot(document.getElementById('root') as HTMLElement).render(
-    <div style={{ padding: 24, direction: 'rtl', maxWidth: 760, margin: '0 auto' }}>
+    <div style={{ padding: 24, direction: 'rtl', maxWidth: 860, margin: '0 auto', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Sim project={project} schedule={schedule} />
     </div>,
 );

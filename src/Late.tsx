@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Project, Schedule } from './boq';
 import { LATE_DELAYS, lateCase, lateOptions, defaultLateItem, type LateBar } from './latedata';
-import { readPalette } from './Film';
+import { readPalette } from './palette';
 
 const W = 1280;
 const H = 720;

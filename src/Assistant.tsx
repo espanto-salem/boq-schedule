@@ -6,7 +6,6 @@ import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type 
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
 import { Sim } from './Sim';
-import { itemsAr } from './filmdata';
 import { Late } from './Late';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 

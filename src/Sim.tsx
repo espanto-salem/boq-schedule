@@ -100,24 +100,33 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
     })() : '';
 
     // شهور المحور: اسم الشهر عند أول يوم فيه
-    const months = useMemo(() => {
-        const all: { label: string; at: number }[] = [];
+    const allMonths = useMemo(() => {
+        const out: { label: string; at: number; day: number }[] = [];
         let last = '';
         for (let d = 0; d < total; d += 1) {
             const dt = dateFor(project.start, d, project.weekend || [5, 6]);
             const key = `${dt.getFullYear()}-${dt.getMonth()}`;
-            if (key !== last) { all.push({ label: MONTH_AR[dt.getMonth()], at: total > 1 ? (d / (total - 1)) * 100 : 100 }); last = key; }
-        }
-        // أسماء الشهور على المحور: مفيش اسم بيتقطع عند الطرف، ومفيش اسمين فوق بعض
-        const out: { label: string; at: number }[] = [];
-        for (const m of all) {
-            if (m.at < 5 || m.at > 95) continue;
-            const gap = trackW && trackW < 480 ? 22 : 9;
-            if (out.length && Math.abs(out[out.length - 1].at - m.at) < gap) continue;
-            out.push(m);
+            if (key !== last) { out.push({ label: MONTH_AR[dt.getMonth()], at: total > 1 ? (d / (total - 1)) * 100 : 100, day: d }); last = key; }
         }
         return out;
-    }, [project.start, project.weekend, total, trackW]);
+    }, [project.start, project.weekend, total]);
+    // المحور: أول شهر وآخر شهر بيتكتبوا دايمًا، واللي بينهم بيتخف على الضيق — والشهر اللي تحت الإصبع بيتكتب دايمًا
+    const months = useMemo(() => {
+        const gap = trackW && trackW < 480 ? 20 : 9;
+        const keep = new Set<number>([0, allMonths.length - 1]);
+        let prev = -999;
+        allMonths.forEach((m, i) => { if (m.at - prev >= gap) { keep.add(i); prev = m.at; } });
+        const cur = allMonths.findIndex((m, i) => day >= m.day && (i === allMonths.length - 1 || day < allMonths[i + 1].day));
+        if (cur >= 0) {
+            keep.add(cur);
+            // الشهر الحالي بيزق اللي قبله لو لازق فيه
+            if (cur > 0 && allMonths[cur].at - allMonths[cur - 1].at < gap) keep.delete(cur - 1);
+        }
+        // الشهر اللي تحت الإصبع ليه لافتة لوحده — مش بنكرره على المحور
+        const curIdx = allMonths.findIndex((m, i) => day >= m.day && (i === allMonths.length - 1 || day < allMonths[i + 1].day));
+        return allMonths.filter((m, i) => keep.has(i) && i !== curIdx);
+    }, [allMonths, trackW, day]);
+    const curMonth = allMonths.find((m, i) => day >= m.day && (i === allMonths.length - 1 || day < allMonths[i + 1].day));
 
     const pickList = useMemo(() => all.slice().sort((a, b) => (a.es || 0) - (b.es || 0)), [all]);
     const pickShown = useMemo(() => {
@@ -132,13 +141,13 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
                 <span className="boq-sim-daynum">يوم {N(day + 1)} من {N(total)}</span>
             </div>
             <div className="boq-sim-kpis">
-                <div className="boq-sim-kpi">
+                <div className="boq-sim-kpi is-hero">
                     <b key={`s${day}`} className={`boq-sim-num${starting.length ? '' : ' is-quiet'}`}>{N(starting.length)}</b>
-                    <span>بيبدأ النهارده</span>
+                    <span className="boq-sim-kpi-label">{starting.length === 1 ? 'بند بيبدأ النهارده' : 'بنود بتبدأ النهارده'}</span>
                 </div>
-                <div className="boq-sim-kpi">
-                    <b key={`r${day}`} className="boq-sim-num is-quiet">{N(running)}</b>
-                    <span>شغال في اليوم ده</span>
+                <div className="boq-sim-kpi is-context">
+                    <b key={`r${day}`} className="boq-sim-run">{N(running)}</b>
+                    <span className="boq-sim-kpi-label">{running === 1 ? 'بند شغال في اليوم ده' : 'بنود شغالة في اليوم ده'}</span>
                 </div>
             </div>
         </div>
@@ -171,8 +180,9 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
             <div className="boq-sim-fill" style={{ width: `${pct}%` }} />
             <div className="boq-sim-thumb" style={{ right: `${pct}%` }} aria-hidden="true" />
             <div className="boq-sim-months" aria-hidden="true">
-                {months.map((m) => <span key={`${m.label}${m.at}`} className="boq-sim-month" style={{ right: `${m.at}%` }}>{m.label}</span>)}
+                {months.map((m, i) => <span key={`${m.label}${m.at}`} className={`boq-sim-month${i === 0 ? ' is-first' : ''}${i === months.length - 1 ? ' is-last' : ''}`} style={{ right: `${m.at}%` }}>{m.label}</span>)}
             </div>
+            {curMonth ? <span className="boq-sim-thumblabel" style={{ right: `${pct}%` }} aria-hidden="true">{curMonth.label}</span> : null}
         </div>
 
         <div className="boq-sim-body">
