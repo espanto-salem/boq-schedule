@@ -519,6 +519,65 @@ interface Lib { current: string; list: LibEntry[] }
 
 // أسماء الصفوف اللي مقدرناش نقراها في آخر تحميل — بتتعرض للمستخدم بالاسم، وممنوع الكتابة فوقها
 let libRepairNames: string[] = [];
+// سجل التعديلات: كل حاجة بتحرّك تاريخ لازم تبان بالتفصيل — مين اتغيّر، وإيه نوعه، وكام قبل وكام بعد
+const itemTag = (it: { code?: string; name?: string; id: string }) => (it.code || '').trim() || (it.name || '').slice(0, 18) || it.id;
+const linkKey = (it: Item, p: { id: string; type: string; lag?: number }) => `${it.id}>${p.id}|${p.type}|${p.lag || 0}`;
+export function logChange(before: Project, after: Project): { at: string; text: string } | null {
+    const at = new Date().toISOString();
+    const nb = before.items.length; const na = after.items.length;
+    if (na !== nb) return { at, text: na > nb ? `اتضافت ${arBand(na - nb)} (${nb} ← ${na})` : `اتشال ${arBand(nb - na)} (${nb} ← ${na})` };
+
+    const byId = new Map(before.items.map((it) => [it.id, it]));
+    const nowById = new Map(after.items.map((it) => [it.id, it]));
+
+    // العلاقات: كل إضافة/حذف/تغيير بكوده ونوعه وتأخيره
+    const links = (p: Project) => p.items.reduce((sum, item) => sum + ((item.preds || []).length), 0);
+    const lb = links(before); const la = links(after);
+    if (la !== lb || JSON.stringify(before.items.map((i) => i.preds)) !== JSON.stringify(after.items.map((i) => i.preds))) {
+        const parts: string[] = [];
+        for (const it of after.items) {
+            const old = byId.get(it.id);
+            const oldSet = new Map(((old && old.preds) || []).map((p) => [linkKey(old as Item, p), p]));
+            const newSet = new Map((it.preds || []).map((p) => [linkKey(it, p), p]));
+            for (const [k, p] of newSet) if (!oldSet.has(k)) {
+                const pred = nowById.get(p.id) || byId.get(p.id);
+                parts.push(`+${pred ? itemTag(pred) : p.id}→${itemTag(it)} (${p.type}${p.lag ? `، تأخير ${p.lag}` : ''})`);
+            }
+            for (const [k, p] of oldSet) if (!newSet.has(k)) {
+                const pred = byId.get(p.id) || nowById.get(p.id);
+                const samePair = Array.from(newSet.values()).find((q) => q.id === p.id);
+                if (samePair) parts.push(`~${pred ? itemTag(pred) : p.id}→${itemTag(it)} (${p.type}${p.lag ? `، تأخير ${p.lag}` : ''} ← ${samePair.type}${samePair.lag ? `، تأخير ${samePair.lag}` : ''})`);
+                else parts.push(`−${pred ? itemTag(pred) : p.id}→${itemTag(it)} (${p.type}${p.lag ? `، تأخير ${p.lag}` : ''})`);
+            }
+        }
+        const head = parts.length ? parts.slice(0, 6).join(' · ') + (parts.length > 6 ? ` · و${arBand(parts.length - 6)} كمان` : '') : 'اتعدلت';
+        return { at, text: `علاقات: ${head} (${lb} ← ${la} رابط)` };
+    }
+
+    // التثبيت
+    const pinBits: string[] = [];
+    for (const it of after.items) {
+        const old = byId.get(it.id);
+        const was = (old && old.pin) || 0; const now = it.pin || 0;
+        if (was !== now) pinBits.push(now > 0 ? `ثبّت ${itemTag(it)} على يوم ${now + 1}` : `شال تثبيت ${itemTag(it)} (كان يوم ${was + 1})`);
+    }
+    if (pinBits.length) return { at, text: `تثبيت: ${pinBits.slice(0, 6).join(' · ')}${pinBits.length > 6 ? ` · و${arBand(pinBits.length - 6)} كمان` : ''}` };
+
+    // المدد اليدوية
+    const durBits: string[] = [];
+    for (const it of after.items) {
+        const old = byId.get(it.id);
+        const was = (old && old.manual) || 0; const now = it.manual || 0;
+        if (was !== now) durBits.push(`${itemTag(it)}: ${was ? `${was} يوم` : 'تلقائي'} ← ${now ? `${now} يوم` : 'تلقائي'}`);
+    }
+    if (durBits.length) return { at, text: `مدة: ${durBits.slice(0, 6).join(' · ')}${durBits.length > 6 ? ` · و${arBand(durBits.length - 6)} كمان` : ''}` };
+
+    const rateSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.rate || 0), 0);
+    if (Math.round(rateSum(before)) !== Math.round(rateSum(after))) return { at, text: 'أسعار البنود اتعدلت' };
+    const progSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.progress || 0), 0);
+    if (Math.round(progSum(before)) !== Math.round(progSum(after))) return { at, text: 'نسب الإنجاز اتحدثت' };
+    return null;
+}
 function normalizeLib(value: Lib | null, onClamp?: () => void): Lib | null {
     if (!value || !Array.isArray(value.list) || value.list.length === 0) return null;
     libRepairNames = [];
@@ -1316,20 +1375,7 @@ export function App() {
         setHistTick((n) => n + 1);
         setToast('تمت إعادة التعديل');
     };
-    // سجل تعديلات مختصر: بيقول إيه اللي اتغير (بنود/علاقات) عشان يبقى فيه أثر للمراجعة
-    const logEntry = (before: Project, after: Project): { at: string; text: string } | null => {
-        const nb = before.items.length; const na = after.items.length;
-        const links = (p: Project) => p.items.reduce((sum, item) => sum + ((item.preds || []).length), 0);
-        const lb = links(before); const la = links(after);
-        const at = new Date().toISOString();
-        if (na !== nb) return { at, text: na > nb ? `اتضافت ${arBand(na - nb)} (${nb} ← ${na})` : `اتشال ${arBand(nb - na)} (${nb} ← ${na})` };
-        if (la !== lb) return { at, text: `العلاقات اتعدلت (${lb} ← ${la} رابط)` };
-        const rateSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.rate || 0), 0);
-        if (Math.round(rateSum(before)) !== Math.round(rateSum(after))) return { at, text: 'أسعار البنود اتعدلت' };
-        const progSum = (p: Project) => p.items.reduce((sum, item) => sum + (item.progress || 0), 0);
-        if (Math.round(progSum(before)) !== Math.round(progSum(after))) return { at, text: 'نسب الإنجاز اتحدثت' };
-        return null;
-    };
+    const logEntry = (before: Project, after: Project) => logChange(before, after);
     const update = (rawNext: Project, keepScen = false) => {
         userEditedRef.current = libRef.current.current;
         // التعديل العادي مش بيمسح البديل المطبَّق: العلامة بتتبع المشروع مش الجلسة
