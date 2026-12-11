@@ -85,7 +85,7 @@ export function serialSGS(c: Compiled, dur: number[], keys: number[]): Run {
         finish[i] = t + d;
         for (let day = t; day < Math.min(t + d, horizon); day += 1) {
             u[day] += need;
-            if (work) work[day] += need * wpc;
+            if (work) work[day] += need * c.crewSize[tr];
         }
 
         const succ = c.succs[i];
