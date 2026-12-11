@@ -3,7 +3,9 @@ import { dateFor, type Project, type Schedule } from './boq';
 
 export interface FilmBar { id: string; name: string; sec: string; es: number; ef: number; dur: number; critical: boolean }
 export interface FilmMonth { label: string; year: string; yearStart: boolean; startDay: number; endDay: number; active: number }
-export interface FilmMoment { day: number; title: string; line: string; tone: 'warn' | 'info' | 'ok' }
+export interface FilmMoment {
+    /** البند اللي اللحظة بتتكلم عنه — عشان نضيء شريطه في الفيلم */
+    id?: string; day: number; title: string; line: string; tone: 'warn' | 'info' | 'ok' }
 export interface FilmPlan {
     total: number;
     bars: FilmBar[];
@@ -78,12 +80,14 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
     const mid = (b: { es: number; ef: number }) => Math.max(2, Math.min(total - 2, Math.round((b.es + b.ef) / 2)));
     if (firstCritical) moments.push({
         day: mid(firstCritical),
+        id: firstCritical.id,
         title: 'أول بند على المسار الحرج',
         line: `«${short(firstCritical.name)}» — ${daysAr(firstCritical.dur)}، وأي تأخير فيه بيمشي على المشروع كله.`,
         tone: 'info',
     });
     if (longest) moments.push({
         day: mid(longest),
+        id: longest.id,
         title: 'أطول بند في الجدول',
         line: `«${short(longest.name)}» — ${daysAr(longest.dur)} لوحده.`,
         tone: 'info',
@@ -112,6 +116,8 @@ export interface SceneRow {
 export interface FilmScene { rows: SceneRow[]; total: number; months: FilmMonth[]; finishLabel: string; criticalCount: number; hasBaseline: boolean; hiddenRows: number }
 
 const ROW_CAP = 14;
+/** اختيار صريح: نعرض كل المختار (لحد ٢٦ صف ينفعوا على الشاشة) بدل ١٤ */
+const ROW_CAP_PICKED = 26;
 export function filmScene(schedule: Schedule, project: Project, ids?: string[]): FilmScene {
     const plan = filmPlan(schedule, project, ids);
     const base = project.baselinePlan && project.baselinePlan.items ? project.baselinePlan.items : null;
@@ -128,9 +134,10 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
     // الصفوف: لازم المشهد يغطي الشهور كلها — بنقسم الزمن لشرائح وناخد من كل شريحة أطول بند (والحرج أولوية)
     // بدل ما نكدّس أول المشروع ونفضّي آخره
     const span = Math.max(1, schedule.total || 1);
-    const buckets: typeof all[] = Array.from({ length: ROW_CAP }, () => [] as typeof all);
+    const cap = only ? ROW_CAP_PICKED : ROW_CAP;
+    const buckets: typeof all[] = Array.from({ length: cap }, () => [] as typeof all);
     all.forEach((i) => {
-        const slot = Math.min(ROW_CAP - 1, Math.max(0, Math.floor(((i.es || 0) / span) * ROW_CAP)));
+        const slot = Math.min(cap - 1, Math.max(0, Math.floor(((i.es || 0) / span) * cap)));
         buckets[slot].push(i);
     });
     const rank = (a: typeof all[number], b: typeof all[number]) => ((b.critical ? 1 : 0) - (a.critical ? 1 : 0)) || ((b.dur || 0) - (a.dur || 0));
@@ -138,19 +145,19 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
     const taken = new Set<string>();
     // ١) كل بنود المسار الحرج الأول — هو اللي المشهد بيتكلم عنه، لازم يبان أحمر
     critical.slice().sort((a, b) => (b.dur || 0) - (a.dur || 0)).forEach((i) => {
-        if (picked.length < ROW_CAP && !taken.has(i.id)) { picked.push(i); taken.add(i.id); }
+        if (picked.length < cap && !taken.has(i.id)) { picked.push(i); taken.add(i.id); }
     });
     // ٢) وبعدين شريحة من كل فترة زمنية مش مغطاة، عشان المشهد يغطي المشروع من أوله لآخره
-    const slotOf = (es: number) => Math.min(ROW_CAP - 1, Math.max(0, Math.floor((es / span) * ROW_CAP)));
+    const slotOf = (es: number) => Math.min(cap - 1, Math.max(0, Math.floor((es / span) * cap)));
     const covered = new Set<number>(picked.map((i) => slotOf(i.es || 0)));
     buckets.forEach((list, slot) => {
-        if (picked.length >= ROW_CAP || covered.has(slot)) return;
+        if (picked.length >= cap || covered.has(slot)) return;
         const hit = list.slice().sort(rank).find((i) => !taken.has(i.id));
         if (hit) { picked.push(hit); taken.add(hit.id); covered.add(slot); }
     });
     // ٣) كمالة لو لسه فيه مكان
     if (picked.length < ROW_CAP) {
-        [...critical, ...rest].forEach((i) => { if (picked.length < ROW_CAP && !taken.has(i.id)) { picked.push(i); taken.add(i.id); } });
+        [...critical, ...rest].forEach((i) => { if (picked.length < cap && !taken.has(i.id)) { picked.push(i); taken.add(i.id); } });
     }
     // الترتيب للعرض: مجموعات الأقسام ورا بعض (زي الجانت الحقيقي)، وجوه كل قسم بالبداية
     const secOrder = new Map<string, number>();

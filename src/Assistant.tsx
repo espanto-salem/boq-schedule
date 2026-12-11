@@ -6,6 +6,7 @@ import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type 
 import { analyse, costOf, itemPlanned, money, type Analysis } from './analysis';
 import { exportTextPdf } from './pdftext';
 import { Film } from './Film';
+import { filmPlan, itemsAr } from './filmdata';
 import { Late } from './Late';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
@@ -912,7 +913,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
         </div>}
         {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">الفيلم</h2>
-            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه 3 لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
+            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه {itemsAr(filmPlan(schedule, project).moments.length)} لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
             <Film project={project} schedule={schedule} name={name} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
         </div>}
         {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">

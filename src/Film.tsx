@@ -192,6 +192,15 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         let prevSec = '';
         // بند واحد: الصف في نص المساحة بدل ما يلزق فوق
         let cursor = single ? rowsTop + Math.max(0, (rowsBottom - rowsTop - rowH) / 2) : rowsTop;
+        // مفيش بند شغال دلوقتي؟ نضيء أقرب بند جاي عشان الفريم يبقى ليه نقطة تركيز
+        const activeNow = plan.bars.filter((r) => r.es <= d && r.ef >= d).length;
+        // مفيش بند شغال؟ نضيء البند اللي الكارت بيتكلم عنه، وإلا اللي جاي بعده
+        const distTo = (r: { es: number; ef: number }) => (r.es > d ? r.es - d : r.ef < d ? d - r.ef : 0);
+        const nearestRow = scene.rows.slice().sort((a, b) => distTo(a) - distTo(b))[0] || null;
+        const nextRow = scene.rows.filter((r) => r.es >= d).sort((a, b) => a.es - b.es)[0] || null;
+        // البند اللي الكارت بيتكلم عنه: بنلاقيه من نص اللحظة نفسها (اسم البند موجود فيه)
+        const momentRow = camMoment ? (scene.rows.find((r) => r.name && camMoment.line.indexOf(r.name) >= 0) || null) : null;
+        const focusRow = momentRow || camRow || (camMoment || activeNow === 0 ? nearestRow : null);
         scene.rows.forEach((row) => {
             if (row.sec && row.sec !== prevSec && (groupSizes.get(row.sec) || 0) >= 2) {
                 // عنوان القسم: مرة واحدة، بعرض كامل، بلون القسم — والشريط اللوني مجرد علامة على اليمين
@@ -229,7 +238,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillStyle = row.critical ? C.danger : C.bar;
             ctx.fillRect(bx1, by, bx2 - bx1, barH);
             ctx.restore();
-            const filledTo = Math.min(bx2, Math.max(bx1, xOf(d)));
+            const isFocus = focusRow === row;
+            if (isFocus) {
+                ctx.save(); ctx.strokeStyle = C.accent; ctx.lineWidth = 3;
+                ctx.strokeRect(bx1 - 4, by - 4, bx2 - bx1 + 8, barH + 8); ctx.restore();
+            }
+            const filledTo = isFocus ? bx2 : Math.min(bx2, Math.max(bx1, xOf(d)));
             if (filledTo > bx1) {
                 ctx.fillStyle = row.critical ? C.danger : C.bar;
                 ctx.fillRect(bx1, by, filledTo - bx1, barH);
@@ -268,16 +282,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
             ctx.fillText(moment.line, W - padX - 22, boxY + 74);
         } else {
-            ctx.fillStyle = C.muted; ctx.font = `600 20px ${FONT}`;
-            ctx.fillText(monthNow ? `بنبني: ${monthNow.label} ${monthNow.year}` : 'بنبني المشروع', W - padX - 22, boxY + 40);
-            ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
-            const running = active > 0 ? `${activeAr(active)} في نفس الوقت` : 'مفيش بند شغال الشهر ده';
-            ctx.fillText(`${running} · ${remainingAr(Math.max(0, total - d))}`, W - padX - 22, boxY + 74);
-        }
-        // مفيش خط أساس: بنقولها في الكابشن بدل ما نسيب تاج التأخير فاضي
-        if (!scene.hasBaseline) {
-            ctx.textAlign = 'left'; ctx.fillStyle = C.muted; ctx.font = `600 12px ${FONT}`;
-            ctx.fillText('مالوش أساس للمقارنة — مفيش خط أساس محفوظ للمشروع', padX + 22, boxY + 78);
+            // الكابشن العادي: عدّاد البنود الشغالة + الباقي. الشهر على المحور نفسه، فمش بنكرره هنا كل ٠٫٩ ثانية
+            const running = active > 0 ? `${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال دلوقتي');
+            ctx.fillStyle = C.ink; ctx.font = `600 20px ${FONT}`;
+            ctx.fillText(running, W - padX - 22, boxY + 40);
+            ctx.fillStyle = C.muted; ctx.font = `500 18px ${FONT}`;
+            ctx.fillText(remainingAr(Math.max(0, total - d)), W - padX - 22, boxY + 74);
         }
         // علامة الإصدار: بتتطبع جوه الفريم نفسه عشان الصورة تثبت أي بيلد اترسم
         if (stamp) {
@@ -285,11 +295,16 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillText(`build ${stamp}`, padX, H - 30);
         }
         // شريحة القسم اللي بيتكلم عنه دلوقتي — بتتغير مع تقدّم الفيلم
-        if (outroA < 0.9 && introA < 0.6) {
-            const activeSecRow = scene.rows.filter((r) => r.sec && r.es <= d).slice(-1)[0];
-            if (activeSecRow && activeSecRow.sec) {
-                const col = secColors.get(activeSecRow.sec) || C.muted;
-                const label = activeSecRow.sec;
+        if (outroA < 0.9) {
+            // شريحة القسم = قسم البند المضيء نفسه (مش آخر صف بدأ)، وموجودة من أول فريم في الجدول
+            const startedRows = scene.rows.filter((r) => r.sec && r.es <= d);
+            const runningRows = startedRows.filter((r) => r.ef >= d);
+            // قسم البند اللي بيتعرض: المضيء، وإلا أطول بند شغال دلوقتي، وإلا آخر بند بدأ
+            const secRow = (focusRow && focusRow.sec ? focusRow
+                : (runningRows.slice().sort((a, b) => b.dur - a.dur)[0] || startedRows.slice().sort((a, b) => b.es - a.es)[0])) || null;
+            if (secRow && secRow.sec) {
+                const col = secColors.get(secRow.sec) || C.muted;
+                const label = secRow.sec;
                 ctx.font = `700 15px ${FONT}`;
                 const lw = ctx.measureText(label).width + 34;
                 ctx.save(); ctx.globalAlpha = 0.95; ctx.fillStyle = col;
@@ -316,8 +331,10 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.fillStyle = C.muted; ctx.font = `500 24px ${FONT}`;
             const sD = dateFor(project.start, 0, project.weekend || [5, 6]);
             const eD = dateFor(project.start, Math.max(0, total - 1), project.weekend || [5, 6]);
-            ctx.fillText(`من ${fmtD(sD)} لـ${fmtD(eD)}`, W / 2, 320);
-            const nums: [string, number][] = [[itemsAr(Math.round(plan.bars.length * pIn)), 'بند في الفيلم'], [`${F(Math.round(total * pIn))}`, 'يوم عمل'], [`${F(Math.round(plan.criticalCount * pIn))}`, 'على المسار الحرج']];
+            ctx.fillText(picked.length ? `من ${fmtD(sD)} لـ${fmtD(eD)} — على البنود المختارة` : `من ${fmtD(sD)} لـ${fmtD(eD)}`, W / 2, 320);
+            const allShown = scene.rows.length === plan.bars.length;
+            const startN = plan.bars.length;
+            const nums: [string, number][] = [[itemsAr(Math.round(startN * pIn)), picked.length ? (allShown ? 'بند في الفيلم' : 'بند مختار') : 'بند في المشروع'], [`${F(Math.round(total * pIn))}`, 'يوم عمل'], [plan.criticalCount ? `${F(Math.round(plan.criticalCount * pIn))}` : '—', plan.criticalCount ? 'على المسار الحرج' : 'مش على المسار الحرج']];
             nums.forEach(([big, small], i) => {
                 const cx = W / 2 + (1 - i) * 330;
                 ctx.fillStyle = C.ink; ctx.font = `700 54px ${FONT}`;
@@ -337,10 +354,12 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.textAlign = 'center'; ctx.fillStyle = C.muted; ctx.font = `600 22px ${FONT}`;
             ctx.fillText('الخلاصة', W / 2, 190);
             ctx.fillStyle = C.ink; ctx.font = `700 56px ${FONT}`;
-            ctx.fillText(`${F(total)} يوم عمل`, W / 2, 280);
+            ctx.fillText(picked.length ? `${F(total)} يوم عمل لآخر بند مختار` : `${F(total)} يوم عمل`, W / 2, 280);
             ctx.fillStyle = C.muted; ctx.font = `500 26px ${FONT}`;
-            ctx.fillText(`بينتهي ${scene.finishLabel}`, W / 2, 330);
-            const nums2: [string, string][] = [[itemsAr(plan.bars.length), 'بند في الفيلم'], [`${F(plan.criticalCount)}`, 'على المسار الحرج'], [`${F(plan.maxConcurrent)}`, 'في أزحم شهر']];
+            ctx.fillText(picked.length ? `بينتهي ${scene.finishLabel} — آخر بند مختار` : `بينتهي ${scene.finishLabel}`, W / 2, 330);
+            const shownN = scene.rows.length;
+            const shownLabel = shownN === plan.bars.length ? itemsAr(shownN) : `${F(shownN)} من ${F(plan.bars.length)} بند`;
+            const nums2: [string, string][] = [[shownLabel, 'بند في الفيلم'], [plan.criticalCount ? `${F(plan.criticalCount)}` : '—', plan.criticalCount ? 'على المسار الحرج' : 'مش على المسار الحرج'], [`${F(plan.maxConcurrent)}`, 'في أزحم شهر']];
             nums2.forEach(([big, small], i) => {
                 const cx = W / 2 + (1 - i) * 330;
                 ctx.fillStyle = C.ink; ctx.font = `700 46px ${FONT}`;
@@ -440,7 +459,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             </div>
         </details>
         <canvas ref={canvasRef} width={W} height={H} className="boq-film-canvas" />
-        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {F(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق.{picked.length ? ` الأرقام دي على ${itemsAr(picked.length)} اللي اخترتهم من أصل ${itemsAr((schedule.items || []).length)}، والفيلم بيعرض ${itemsAr(sceneRows)} صف.` : ''} الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
+        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {F(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظات خطر بتظهر في التعليق.{picked.length ? ` الأرقام دي على ${itemsAr(picked.length)} اللي اخترتهم من أصل ${itemsAr((schedule.items || []).length)}، والفيلم بيعرض ${itemsAr(sceneRows)} صف.` : ''} الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
         {!canRecord ? <p className="boq-note is-warn">متصفحك مش بيدعم التسجيل — تقدر تشغّل الفيلم وتصوّر الشاشة.</p> : null}
         {note ? <p className="boq-note is-ok" role="status">{note}</p> : null}
     </div>;
