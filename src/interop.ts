@@ -27,6 +27,10 @@ const MSP_CSTR_CODE: Record<string, number> = { CS_ALAP: 1, CS_MSO: 2, CS_MFO: 3
 const MSP_TO_TYPE: LinkType[] = ['FF', 'FS', 'SF', 'SS'];
 
 // ---------------- MSPDI export ----------------
+/** اسم المشروع زي ما هو: من غير امتداد ملف اتلزق فيه من استيراد أو تصدير قديم */
+export function cleanProjectName(name: string): string {
+    return String(name || '').replace(/\.(xml|xer|mpp|xlsx|xls|csv|pdf|json)$/i, '').trim();
+}
 export function exportMspdi(project: Project, name: string): string {
     const { schedule, items: items0 } = ordered(project);
     // الأقسام بتتصدّر كمهام ملخّصة (Summary) عشان ترجع أقسام بعد إعادة الاستيراد وتظهر شجرة في MS Project: البنود متجمعة تحت قسمها
@@ -122,7 +126,7 @@ export function exportMspdi(project: Project, name: string): string {
         return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical>${xmlMoney(item, startOf(item))}<ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType><CalendarUID>${calUidOf(item)}</CalendarUID>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}${preds}${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=boq:${boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id))}</Value></ExtendedAttribute>${xmlBaseline(item, startOf(item), finishOf(item))}</Task>`;
     }).join('');
     const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(name)}.xml</Name><Title>${esc(name)}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CurrencyDigits>0</CurrencyDigits><CurrencySymbol>ج.م</CurrencySymbol><CurrencyCode>EGP</CurrencyCode><CurrencySymbolPosition>1</CurrencySymbolPosition><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(cleanProjectName(name))}</Name><Title>${esc(cleanProjectName(name))}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CurrencyDigits>0</CurrencyDigits><CurrencySymbol>ج.م</CurrencySymbol><CurrencyCode>EGP</CurrencyCode><CurrencySymbolPosition>1</CurrencySymbolPosition><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
 }
 
 // ---------------- helpers for import ----------------
@@ -439,6 +443,7 @@ export function xerTextFromBytes(buf: ArrayBuffer): string {
 }
 
 export function exportXer(project: Project, name: string, ver: '8.4' | '7.0' = '8.4'): string {
+    name = cleanProjectName(name);
     const { schedule, items } = ordered(project);
     const today = todayISO();
     const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));

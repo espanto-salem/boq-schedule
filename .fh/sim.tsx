@@ -46,8 +46,8 @@ for (const it of schedule.items as unknown as { es: number; ef: number }[]) {
     const s = Math.max(0, Math.min(counts.length - 1, Math.round(it.es || 0)));
     counts[s] += 1;
     const a = Math.max(0, Math.min(counts.length - 1, Math.round(it.es || 0)));
-    const z = Math.max(a, Math.min(counts.length - 1, Math.round(it.ef || 0)));
-    for (let d = a; d <= z; d += 1) running[d] += 1;
+    const z = Math.max(0, Math.min(counts.length, Math.round(it.ef || 0)));
+    for (let d = a; d < z; d += 1) running[d] += 1;
 }
 // البنود نفسها (بداية/نهاية) عشان الفحص يحسب التشغيل من الخطة مباشرة مش من الهوك
 const raw = (schedule.items as unknown as { id: string; code?: string; name?: string; es: number; ef: number }[]).map((i) => ({ id: i.id, code: i.code || '', name: i.name || '', es: Math.round(i.es || 0), ef: Math.round(i.ef || 0) }));

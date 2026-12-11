@@ -40,7 +40,7 @@ import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as 
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloudids';
 const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
-import { applySectionMerge, exportMspdi, exportXer, importProjectFile, sectionMergePlan, validateExport, xerBytes, xerTextFromBytes } from './interop';
+import { applySectionMerge, cleanProjectName, exportMspdi, exportXer, importProjectFile, sectionMergePlan, validateExport, xerBytes, xerTextFromBytes } from './interop';
 import { saneRate, saneProd, illogicalLink, prodBounds, suggestProd, suggestRate, suggestCrew } from './sanity';
 import { Gantt } from './Gantt';
 import { GanttMobile } from './GanttMobile';
@@ -2785,7 +2785,8 @@ export function App() {
     const finishInterop = (r: ReturnType<typeof importProjectFile>, np: Project, fileClamped: boolean, fileName: string, id: string) => {
         keepNoteFor.current = id;
         setOpenId(null);
-            const baseName = r.name || fileName;
+            // اسم المشروع من غير امتداد الملف: «مقايسة.xml» اسم مش مشروع
+            const baseName = cleanProjectName(r.name || '') || cleanProjectName(fileName);
             // D22: لو فيه مشروع بنفس الاسم، بنسأل: تحديث الموجود ولا نسخة جديدة (مش بنغيّر الاسم من غير ما نسأل)
             // المقارنة متسامحة: مسافات زيادة أو تشكيل أو تطويل في اسم الملف ميهربش من السؤال
             const dup = libRef.current.list.find((x) => normName(x.name) === normName(baseName));
@@ -2928,7 +2929,7 @@ export function App() {
         const payload = all
             ? { format: 'boq-schedule', version: 1, kind: 'library', exportedAt: new Date().toISOString(), projects: libRef.current.list.map((e) => ({ name: e.name, project: e.project })), prodLib: prodLibRef.current, profile: prof }
             : { format: 'boq-schedule', version: 1, kind: 'project', exportedAt: new Date().toISOString(), name: current.name, project, prodLib: prodLibRef.current };
-        const safe = (all ? 'كل-المشاريع' : current.name).replace(/[\\/:*?"<>|]+/g, '-');
+        const safe = (all ? 'كل-المشاريع' : cleanProjectName(current.name)).replace(/[\\/:*?"<>|]+/g, '-');
         downloadText(JSON.stringify(payload), `${safe}.boq.json`, 'application/json');
         setFileMsg(all ? 'اتنزّل ملف فيه كل مشاريعك ومكتبة الإنتاجية.' : `اتنزّل ملف المشروع «${current.name}». تقدر ترجّعه في أي وقت من «افتح ملف مشروع».`);
     };
