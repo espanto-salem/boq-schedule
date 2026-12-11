@@ -22,6 +22,11 @@ function loadOf(project: Project) {
 }
 
 // تسوية جشعة: بنأجّل بنود غير حرجة (ليها سماحية) في أيام الزحمة من غير ما نأخّر نهاية المشروع
+/** عدد البنود اللي التسوية هتثبّتها — بيتقال قبل التطبيق، مش بعده */
+export function levelPreviewPins(project: Project, cap: number): number {
+    const r = levelProject(project, cap);
+    return r.project.items.filter((it) => (it.pin || 0) > 0 && !(project.items.find((x) => x.id === it.id)?.pin)).length;
+}
 export function levelProject(project: Project, cap: number): { project: Project; moved: number; ok: boolean } {
     const excessOf = (pr: Project) => loadOf(pr).days.reduce((t, v) => t + Math.max(0, v - cap), 0);
     let cur = project; let moved = 0; let ex = excessOf(cur);
@@ -62,7 +67,7 @@ export function CapacityPanel({ project, update }: { project: Project; update: (
                 if (r.moved === 0) { setMsg('مفيش بنود غير حرجة تتأجّل من غير ما النهاية تتأخر. الحل: زوّد السعة أو راجع الأطقم.'); return; }
                 update(r.project);
                 setMsg(r.ok ? `اتأجّل ${arBand(r.moved)} (غير حرج) والعمالة بقت جوه السعة، والنهاية زي ما هي.` : `اتأجّل ${arBand(r.moved)} وفضل زحمة في أيام على المسار الحرج. النهاية زي ما هي، والباقي محتاج قرار منك.`);
-            }}>طبّق اقتراح التسوية</button></div>
+            }}>{(() => { const n = levelPreviewPins(project, cap); return n > 0 ? `طبّق اقتراح التسوية (هيثبّت ${n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`})` : 'طبّق اقتراح التسوية'; })()}</button></div>
         </div> : null}
         {cap > 0 && over === 0 ? <p className="boq-note">العمالة جوه سعة الموقع طول المشروع (الذروة {peak} عامل).</p> : null}
         {msg ? <p className="boq-note">{msg}</p> : null}

@@ -353,6 +353,7 @@ function Editor(props: {
     onDelete: () => void;
     onWhatIf: (days: number | null) => void;
     onUnpin: () => void;
+    onPinHere: () => void;
 }) {
     const { item, project } = props;
     const [confirming, setConfirming] = useState(false);
@@ -465,10 +466,15 @@ function Editor(props: {
             المدة = {item.qty} {item.unit} ÷ ({item.prod} × {item.crew} طقم) = <b>{arDay(computed)} عمل</b>
             {item.manual > 0 ? ' — المدة اليدوية هي المستخدمة' : ''}
         </p>
-        {item.pin > 0 && <p className="boq-calc">
-            البند مثبّت على يوم {item.pin + 1} من بداية المشروع.
-            <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
-        </p>}
+        {item.pin > 0
+            ? <p className="boq-calc">
+                البند مثبّت على يوم {item.pin + 1} من بداية المشروع.
+                <button type="button" className="boq-linkbtn" onClick={props.onUnpin}>شيل التثبيت</button>
+            </p>
+            : <p className="boq-calc">
+                <button type="button" className="boq-linkbtn" onClick={props.onPinHere}>ثبّت البند على يوم {Math.max(0, Math.round(item.es || 0)) + 1}</button>
+                <span className="boq-muted"> — التثبيت بيمنع الجدول يحرّكه من اليوم ده.</span>
+            </p>}
         {item.cstr && <p className="boq-calc">
             قيد من الملف: <b>{CSTR_AR[(item.cstrType || '').toUpperCase()] || 'قيد تاريخ'}</b> · {fmtFull(parseISO(item.cstr))}
             {CSTR_SOFT.test((item.cstrType || '').toUpperCase()) ? ' — قيد مرن: بيحرّك التواريخ المتأخرة والفلوت بس، مش التواريخ المبكرة.' : ''}
@@ -1073,8 +1079,9 @@ export function App() {
     const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean }) => {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
         try {
-            const deviceIds = new Set(libRef.current.list.filter((e) => !e.cloudId).map((e) => e.id));
-            const lost = Array.from(deviceIds).filter((id) => !next.list.some((e) => e.id === id));
+            // أي صف كان متخزن واختفى من الكتابة الجديدة — جهاز أو سحابة — لازم يبقى وراه مسح صريح
+            const known = new Set(libRef.current.list.map((e) => e.id));
+            const lost = Array.from(known).filter((id) => !next.list.some((e) => e.id === id));
             if (lost.length && !(opts && opts.allowShrink)) {
                 const names = libRef.current.list.filter((e) => lost.includes(e.id)).map((e) => e.name || 'مشروع بدون اسم');
                 setToast(`وقفنا حفظ كان هيشيل ${lost.length} مشروع من على جهازك (${names.slice(0, 3).join(' · ')}${names.length > 3 ? ' …' : ''}). المشاريع زي ما هي، ولو عايز تشيل واحد امسحه بنفسك.`);
@@ -1148,6 +1155,9 @@ export function App() {
     // (القايمة + سجل النسخ + سجل الملاحظات + النسخة الاحتياطية) — مشاريع الحساب تفضل في السحابة وترجع لما يسجّل دخول تاني.
     useEffect(() => {
         if (cUser !== null || !ready) return;
+        // ممنوع نشيل مشاريع الحساب من الجهاز لما الجلسة تقع لوحدها (شبكة أو صلاحية):
+        // ده كان بيصفّر القايمة المحفوظة، والمشروع كان بيرجع بعد ما السحابة تتحمّل — يعني فقد بيانات صامت
+        if (!explicitOutRef.current) return;
         const cloudEntries = libRef.current.list.filter((e) => e.cloudId);
         if (!cloudEntries.length) return;
         try {
@@ -1165,9 +1175,10 @@ export function App() {
                 else localStorage.removeItem('boq.backup.v1');
             } catch (e) { void e; }
         } catch (e) { void e; }
+        // تسجيل خروج صريح: هنا بس مسموح نشيل مشاريع الحساب من الجهاز (خصوصية) — وده مسح مقصود
         const rest = libRef.current.list.filter((e) => !e.cloudId);
-        if (rest.length) commit({ current: rest.some((e) => e.id === libRef.current.current) ? libRef.current.current : rest[0].id, list: rest });
-        else { const id = `p${Date.now()}`; commit({ current: id, list: [{ id, name: 'مشروعي', project: emptyProject() }] }); }
+        if (rest.length) commit({ current: rest.some((e) => e.id === libRef.current.current) ? libRef.current.current : rest[0].id, list: rest }, false, { allowShrink: true });
+        else { const id = `p${Date.now()}`; commit({ current: id, list: [{ id, name: 'مشروعي', project: emptyProject() }] }, false, { allowShrink: true }); }
         setCRemote(null);
     }, [cUser, ready, lib]);
     const project = current.project;
@@ -4052,9 +4063,13 @@ export function App() {
                     zoom={zoom}
                     todayIndex={todayIndex}
                     onPick={pick}
-                    onPin={(id, pin) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: viewToPin(pin) } : item)) })}
+                    onPin={(id, pin) => {
+                        const day = viewToPin(pin);
+                        update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: day } : item)) });
+                        setToast(day > 0 ? `البند اتثبّت على يوم ${day + 1} — شيل التثبيت` : 'شيلنا التثبيت عن البند.');
+                    }}
                     onDuration={(id, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
-                    onStretch={(id, es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, pin: viewToPin(es), manual: days } : item)) })}
+                    onStretch={(id, _es, days) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, manual: days } : item)) })}
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                 /></GanttLazy>)
                 : <Network schedule={schedule} project={project} openId={openId} onPick={pick} linkMode={linkMode} selected={sel} onToggle={toggleSel} onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })} />}
@@ -4514,7 +4529,8 @@ export function App() {
                     onClose={() => setOpenId(null)}
                     onDelete={() => delItem(open.id)}
                     onWhatIf={(days) => update({ ...project, whatIf: days === null ? null : { id: open.id, days } })}
-                    onUnpin={() => update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) })}
+                    onUnpin={() => { update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: 0 } : item)) }); setToast('شيلنا التثبيت عن البند.'); }}
+                    onPinHere={() => { const d = Math.max(0, Math.round(open.es || 0)); update({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, pin: d } : item)) }); setToast(`البند اتثبّت على يوم ${d + 1} — شيل التثبيت`); }}
                 />
                     </div> : null}
                 </React.Fragment>)}

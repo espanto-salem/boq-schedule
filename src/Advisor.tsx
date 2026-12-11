@@ -148,6 +148,7 @@ export function Advisor({ project, update }: { project: Project; update: (next: 
                         </div> : null}
                         <div className="boq-tools">
                             <button type="button" className="boq-btn" onClick={() => { setOpen(open === s.key ? '' : s.key); setPick(s.key); }}>{open === s.key ? 'اقفل المعاينة' : 'معاينة'}</button>
+                            {(() => { const n = s.project.items.filter((it) => (it.pin || 0) > 0 && !(project.items.find((x) => x.id === it.id)?.pin)).length; return n > 0 ? <Caption>هيثبّت {n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`} على تواريخ محددة.</Caption> : null; })()}
                             <button type="button" className="boq-btn is-primary" onClick={() => apply(s)}>طبّق الحل</button>
                         </div>
                     </div>)}

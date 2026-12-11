@@ -183,8 +183,9 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     let boqBroken = 0;
     const items: Item[] = rows.map((row) => {
         const trade = guessTrade(row.name) || 'civil';
-        const hasPreds = row.preds.some((p) => ids.has(p.key) && p.key !== row.key);
-        const pin = !hasPreds && row.startISO ? Math.max(0, workIndexFor(start, row.startISO, weekend)) : 0;
+        // تاريخ البداية في الملف بيانات، مش قيد: الاستيراد مبقاش بيثبّت أي بند.
+        // اللي عايز يثبّت على تواريخ الملف عنده «رجّع أرقام الملف» وهو بيقولها صريحة.
+        const pin = 0;
         const base: Item = {
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '', ...(row.startISO ? { fileStart: row.startISO } : {}), ...(row.endISO ? { fileEnd: row.endISO } : {}),
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
