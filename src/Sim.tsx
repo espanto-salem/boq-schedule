@@ -8,6 +8,12 @@ const WEEKDAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأ�
 const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // أرقام لاتينية زي باقي التطبيق — الأرقام الهندية في الخط ده بتتقرا غلط
 const N = (n: number) => Math.round(n).toLocaleString('en-US', { useGrouping: false });
+// صيغ الجمع الصح: صفر / واحد / اتنين / ٣-١٠ / ١١+ — كل رقم في الشاشة بيمشي على القاعدة دي
+const itemsAr = (n: number) => n === 0 ? 'مفيش بنود' : n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${N(n)} بنود` : `${N(n)} بند`;
+const startsAr = (n: number) => n === 0 ? 'مفيش بند بيبدأ النهارده' : n === 1 ? 'بند واحد بيبدأ النهارده' : n === 2 ? 'بندين بيبدأوا النهارده' : n <= 10 ? `${N(n)} بنود بتبدأ النهارده` : `${N(n)} بند بيبدأ النهارده`;
+const runningAr = (n: number) => n === 0 ? 'مفيش بند شغال في اليوم ده' : n === 1 ? 'بند واحد شغال في اليوم ده' : n === 2 ? 'بندين شغالين في اليوم ده' : n <= 10 ? `${N(n)} بنود شغالة في اليوم ده` : `${N(n)} بند شغال في اليوم ده`;
+const durAr = (n: number) => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? `${N(n)} أيام` : `${N(n)} يوم`;
+const workDaysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ? 'يومين عمل' : n <= 10 ? `${N(n)} أيام عمل` : `${N(n)} يوم عمل`;
 
 interface SimItem { id: string; code: string; name: string; es: number; ef: number; dur: number; critical: boolean }
 
@@ -112,7 +118,9 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
     }, [project.start, project.weekend, total]);
     // المحور: أول شهر وآخر شهر بيتكتبوا دايمًا، واللي بينهم بيتخف على الضيق — والشهر اللي تحت الإصبع بيتكتب دايمًا
     const months = useMemo(() => {
-        const gap = trackW && trackW < 480 ? 20 : 9;
+        // كل لافتة محتاجة حوالي ٥٦ بكسل + فاصل — بنحسب الكام اللي بيدخل في العرض الفعلي
+        const per = trackW ? ((56 + 10) / trackW) * 100 : 9;
+        const gap = Math.max(6, Math.min(14, per));
         const keep = new Set<number>([0, allMonths.length - 1]);
         let prev = -999;
         allMonths.forEach((m, i) => { if (m.at - prev >= gap) { keep.add(i); prev = m.at; } });
@@ -143,11 +151,11 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
             <div className="boq-sim-kpis">
                 <div className="boq-sim-kpi is-hero">
                     <b key={`s${day}`} className={`boq-sim-num${starting.length ? '' : ' is-quiet'}`}>{N(starting.length)}</b>
-                    <span className="boq-sim-kpi-label">{starting.length === 1 ? 'بند بيبدأ النهارده' : 'بنود بتبدأ النهارده'}</span>
+                    <span className="boq-sim-kpi-label">{startsAr(starting.length)}</span>
                 </div>
                 <div className="boq-sim-kpi is-context">
                     <b key={`r${day}`} className="boq-sim-run">{N(running)}</b>
-                    <span className="boq-sim-kpi-label">{running === 1 ? 'بند شغال في اليوم ده' : 'بنود شغالة في اليوم ده'}</span>
+                    <span className="boq-sim-kpi-label">{runningAr(running)}</span>
                 </div>
             </div>
         </div>
@@ -196,13 +204,13 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
                     {starting.map((it, i) => <li key={`${day}:${it.id}`} className={`boq-sim-row${it.critical ? ' is-critical' : ''}`} style={{ animationDelay: `${Math.min(i, 12) * 45}ms` }}>
                         {it.code ? <span className="boq-sim-code">{it.code}</span> : null}
                         <span className="boq-sim-name">{it.name}</span>
-                        <span className="boq-sim-dur">{N(it.dur)} يوم</span>
+                        <span className="boq-sim-dur">{durAr(it.dur)}</span>
                     </li>)}
                 </ul>}
         </div>
 
         <details className="boq-filmpick" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-            <summary>البنود اللي بتتحسب — {picked.length ? `${picked.length} بند مختار من ${totalItems}` : `كل البنود (${totalItems})`}</summary>
+            <summary>البنود اللي بتتحسب — {picked.length ? `${itemsAr(picked.length)} مختار من ${itemsAr(totalItems)}` : `كل البنود (${itemsAr(totalItems)})`}</summary>
             <div className="boq-filmpick-acts">
                 <button type="button" className="boq-btn" onClick={() => setPicked([])}>كل البنود</button>
                 <button type="button" className="boq-btn" onClick={() => setPicked(pickList.filter((i) => i.critical).map((i) => i.id))}>المسار الحرج بس</button>
@@ -218,7 +226,7 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
             </div>
         </details>
         <p className="boq-muted">
-            الأرقام من الخطة نفسها: {N(items.length)} بند{picked.length ? ` من أصل ${N(totalItems)}` : ''}، والمحور {N(total)} يوم عمل.
+            الأرقام من الخطة نفسها: {itemsAr(items.length)}{picked.length ? ` من أصل ${itemsAr(totalItems)}` : ''}، والمحور {workDaysAr(total)}.
         </p>
     </div>;
 }

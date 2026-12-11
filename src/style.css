@@ -3842,7 +3842,7 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-sim-title { font-size: 14px; margin-bottom: 14px; }
 @keyframes boq-sim-in { from { opacity: 0; transform: translateY(16px) scale(.985); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
 .boq-sim-row { animation: boq-sim-in 340ms cubic-bezier(.16, .84, .32, 1) both; }
-.boq-sim-empty { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; padding: 34px 22px; }
+.boq-sim-empty { align-self: center; width: 100%; max-width: 620px; margin: auto 0; padding: 26px 22px; }
 .boq-sim-empty p { font-size: 16px; }
 @media (max-width: 560px) {
     .boq-sim-kpi.is-hero .boq-sim-num { font-size: 44px; }
