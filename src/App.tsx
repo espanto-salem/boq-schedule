@@ -902,6 +902,8 @@ export function App() {
     const [lkType, setLkType] = useState<LinkType>('FS');
     const [lkLag, setLkLag] = useState(0);
     const [lkMsg, setLkMsg] = useState('');
+    const [clearAllAsk, setClearAllAsk] = useState(false);
+    const [pairSwap, setPairSwap] = useState(false);
     const [lkErr, setLkErr] = useState(false);
     const fillSecRef = useRef<HTMLInputElement | null>(null);
     const [fillSecAsk, setFillSecAsk] = useState(false);
@@ -2349,15 +2351,11 @@ export function App() {
         let added = 0; let skipped = 0; let flipped = 0; let loops = 0; let exists = 0; let selfs = 0;
         pairs.forEach(([from, to]) => {
             if (from === to) { selfs += 1; skipped += 1; return; }
-            // الاتجاه بالترتيب الزمني: الأسبق هو السابق — أي بند بدأ منه السحب
-            const esOf = new Map(schedule.items.map((it) => [it.id, it.es]));
+            // الاتجاه اللي المستخدم حدده هو اللي بيتنفذ — مفيش قلب صامت ولا ترتيب بالتاريخ
             let a = from; let b = to;
-            const ea = esOf.has(a) ? (esOf.get(a) as number) : 0;
-            const eb = esOf.has(b) ? (esOf.get(b) as number) : 0;
-            if (ea > eb) { a = to; b = from; }
             if (reaches(items, a, b)) {
-                // الاتجاه المطلوب بيقفل حلقة: في الربط اليدوي بنرفض ونقول السبب، مش بنعكس من غير ما نقول
-                if (!allowFlip || reaches(items, b, a)) { loops += 1; skipped += 1; return; }
+                // الاتجاه المطلوب بيعمل حلقة: بنرفض ونقول السبب بالمصري، ومش بنعكس من غير ما نقول
+                if (!allowFlip) { loops += 1; skipped += 1; return; }
                 a = to; b = from; flipped += 1;
             }
             const target = items.find((it) => it.id === b);
@@ -2435,8 +2433,21 @@ export function App() {
         }
     };
     const orderedSel = () => schedule.items.filter((it) => sel.includes(it.id)).sort((x, y) => x.es - y.es || x.stage - y.stage).map((it) => it.id);
+    // اسم مختصر للبند في سطر العلاقة (كود، أو أول كلمات الاسم)
+    const lkTag = (id: string) => { const x = byId.get(id); return x ? (x.code || (x.name || '').slice(0, 18) || '?') : '?'; };
     const editLink = (to: string, from: string, patch: { type?: LinkType; lag?: number }) => {
-        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p)) } : it)) };
+        // التعديل بيتم على المشروع المعروض نفسه (مش مرجع ممكن يكون قديم)، ولو العلاقة مش متخزنة بنضيفها بالشكل المطلوب
+        const base = project;
+        const succ = base.items.find((it) => it.id === to);
+        const pred = base.items.find((it) => it.id === from);
+        if (!succ || !pred) { setLkErr(true); setLkMsg('مش لاقي البندين — حدّث الصفحة وجرّب تاني.'); return; }
+        const has = (succ.preds || []).some((p) => p.id === from);
+        if (!has && patch.type === undefined) { setLkErr(true); setLkMsg('العلاقة دي مش محفوظة في المشروع، فمفيش فارق يتعدّل عليها. اربطهم الأول.'); return; }
+        const next = { ...base, items: base.items.map((it) => (it.id === to
+            ? { ...it, preds: has
+                ? it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p))
+                : it.preds.concat([{ id: from, type: (patch.type || 'FS') as LinkType, lag: patch.lag || 0, src: 'user' as const }]) }
+            : it)) };
         projectRef.current = next; update(next);
         if (patch.lag !== undefined && patch.lag < 0) {
             setLkErr(true);
@@ -2444,11 +2455,11 @@ export function App() {
         } else if (patch.lag !== undefined) setLkErr(false);
     };
     const deleteLink = (to: string, from: string) => {
-        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
+        const next = { ...project, items: project.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
         projectRef.current = next; update(next);
     };
     const reverseLink = (to: string, from: string) => {
-        const cur = projectRef.current;
+        const cur = project;
         const link = cur.items.find((it) => it.id === to)?.preds.find((p) => p.id === from);
         if (!link) return;
         const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it));
@@ -2458,7 +2469,7 @@ export function App() {
     };
     const clearSelLinks = () => {
         const s = new Set(sel);
-        const next = { ...projectRef.current, items: projectRef.current.items.map((it) => ({ ...it, preds: it.preds.filter((p) => !(s.has(it.id) && s.has(p.id))) })) };
+        const next = { ...project, items: project.items.map((it) => ({ ...it, preds: it.preds.filter((p) => !(s.has(it.id) && s.has(p.id))) })) };
         projectRef.current = next; update(next); setLkMsg('اتشالت العلاقات اللي بين البنود المحددة.');
     };
 
@@ -2500,10 +2511,11 @@ export function App() {
 
     // تفضية كل روابط المشروع (للقياس أو لبداية نظيفة) — بترجع بـ«تراجع» أو بزر «رجّع الروابط»
     const clearAllLinks = () => {
-        const cur = projectRef.current;
+        const cur = project;
         const n = cur.items.reduce((acc, it) => acc + (it.preds || []).length, 0);
         if (!n) { setLkMsg('المشروع مافيهوش روابط أصلاً.'); return; }
-        if (!window.confirm(`هتفصل ${arRel(n)} من كل بنود المشروع (روابط الملف والمقترحات كمان). تقدر ترجع بـ«تراجع» في الشريط العلوي أو بزر «رجّع الروابط اللي اتفصلت». تكمّل؟`)) return;
+        if (!clearAllAsk) { setClearAllAsk(true); setLkErr(false); setLkMsg(`هتفصل ${arRel(n)} من كل بنود المشروع (روابط الملف والمقترحات كمان). دوس «أيوه، افصل الكل» للتأكيد، وتقدر ترجع بزر «رجّع الروابط اللي اتفصلت».`); return; }
+        setClearAllAsk(false);
         saveLinkBak(cur, current.id, n);
         const next = { ...cur, items: cur.items.map((it) => ({ ...it, preds: [] })) };
         projectRef.current = next; update(next);
@@ -4076,19 +4088,32 @@ export function App() {
                         <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
                         <span className="boq-muted">{sel.length ? `محدد ${arBand(sel.length)}` : 'اختار البنود اللي عايز تربطها'}</span>
-                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag); }}>اربطهم بالترتيب (سلسلة)</button>
-                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag); }}>الأول سابق للباقي</button>
-                        <button type="button" className="boq-btn" disabled={sel.length < 2} onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag); }}>الأخير بعد الباقي</button>
+                        {sel.length === 2 ? (() => {
+                            const o = orderedSel();
+                            const from = pairSwap ? o[1] : o[0];
+                            const to = pairSwap ? o[0] : o[1];
+                            return <span className="boq-lk-pair">
+                                <span className="boq-lk-dir">السابق: <b>{lkTag(from)}</b> ← اللاحق: <b>{lkTag(to)}</b></span>
+                                <button type="button" className="boq-btn is-quiet" onClick={() => setPairSwap((v) => !v)}>اعكس الاتجاه</button>
+                                <button type="button" className="boq-btn is-primary" onClick={() => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}>اربط بالاتجاه ده</button>
+                            </span>;
+                        })() : null}
+                        {sel.length > 2 ? <>
+                            <button type="button" className="boq-btn" onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id, i) => [o[i], id] as [string, string]), lkType, lkLag, { allowFlip: false }); }}>اربطهم بالترتيب (سلسلة)</button>
+                            <button type="button" className="boq-btn" onClick={() => { const o = orderedSel(); addLinks(o.slice(1).map((id) => [o[0], id] as [string, string]), lkType, lkLag, { allowFlip: false }); }}>الأول سابق للباقي</button>
+                            <button type="button" className="boq-btn" onClick={() => { const o = orderedSel(); addLinks(o.slice(0, -1).map((id) => [id, o[o.length - 1]] as [string, string]), lkType, lkLag, { allowFlip: false }); }}>الأخير بعد الباقي</button>
+                        </> : null}
                         <details className="boq-linkedit">
-                            <summary>تعديل العلاقات الموجودة — النوع والفارق ({(schedule.items as { preds?: unknown[] }[]).reduce((n, it) => n + ((it.preds || []).length), 0)} رابط)</summary>
+                            <summary>تعديل العلاقات الموجودة — النوع والفارق ({(project.items as { preds?: unknown[] }[]).reduce((n, it) => n + ((it.preds || []).length), 0)} رابط)</summary>
                             <div className="boq-linkedit-list">
-                                {schedule.items.flatMap((succ) => (succ.preds || []).map((p) => {
+                                {project.items.flatMap((succ) => (succ.preds || []).map((p) => {
                                     const pred = byId.get(p.id);
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
                                         <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}</span>
                                         <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
+                                        <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(succ.id, p.id)}>امسح الرابط</button>
                                     </div>;
                                 })).slice(0, 80)}
@@ -4097,7 +4122,8 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
                         <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                     </span>
-                    <button type="button" className="boq-btn is-quiet" onClick={clearAllLinks}>افصل كل روابط المشروع</button>
+                    <button type="button" className={`boq-btn${clearAllAsk ? ' is-danger' : ' is-quiet'}`} onClick={clearAllLinks}>{clearAllAsk ? 'أيوه، افصل الكل' : 'افصل كل روابط المشروع'}</button>
+                    {clearAllAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => { setClearAllAsk(false); setLkMsg(''); }}>إلغاء</button> : null}
                 </>}
                 {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arRel(linkBak.n)})</button>}
                 {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
