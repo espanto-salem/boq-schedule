@@ -23,7 +23,7 @@ const workDaysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ?
 
 interface SimItem { id: string; code: string; name: string; es: number; ef: number; dur: number; critical: boolean }
 
-export function Sim({ project, schedule, onStart }: { project: Project; schedule: Schedule; onStart?: () => void }) {
+export function Sim({ project, schedule, onStart, onOpen }: { project: Project; schedule: Schedule; onStart?: () => void; onOpen?: (id: string) => void }) {
     // نفس اختيار البنود اللي كان في الفيلم: بيفضل محفوظ على الجهاز، وبيغيّر الأرقام مش الصورة بس
     const pickKey = `gadwal.film.pick:${(project.name || '').slice(0, 80)}:${project.start || ''}`;
     const [picked, setPicked] = useState<string[]>(() => {
@@ -233,7 +233,9 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
                 : <ul className="boq-sim-list">
                     {starting.map((it, i) => <li key={`${day}:${it.id}`} className={`boq-sim-row${it.critical ? ' is-critical' : ''}`} style={{ animationDelay: `${Math.min(i, 12) * 45}ms` }}>
                         {it.code ? <span className="boq-sim-code">{it.code}</span> : null}
-                        <span className="boq-sim-name">{it.name}</span>
+                        {onOpen
+                            ? <button type="button" className="boq-sim-name is-open" title={it.name} aria-label={`افتح البند: ${it.name}`} onClick={() => onOpen(it.id)}>{it.name}</button>
+                            : <span className="boq-sim-name" title={it.name}>{it.name}</span>}
                         <span className="boq-sim-dur">{durAr(it.dur)}</span>
                     </li>)}
                 </ul>}
@@ -251,7 +253,9 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
                         </div>
                         <ul>
                             {r.items.map((it) => <li key={it.id}>
-                                <span className="boq-sim-demand-nm">{it.code ? <em>{it.code}</em> : null}{it.name}</span>
+                                {onOpen
+                                    ? <button type="button" className="boq-sim-demand-nm is-open" title={`${it.code ? `${it.code} · ` : ''}${it.name}`} aria-label={`افتح البند: ${it.name}`} onClick={() => onOpen(it.id)}>{it.code ? <em>{it.code}</em> : null}{it.name}</button>
+                                    : <span className="boq-sim-demand-nm" title={`${it.code ? `${it.code} · ` : ''}${it.name}`}>{it.code ? <em>{it.code}</em> : null}{it.name}</span>}
                                 <span className="boq-sim-demand-qty">{it.perDay > 0 ? `مطلوب النهارده: ${fmtQty(it.perDay)} ${it.unit}` : 'من غير كمية محددة'}</span>
                             </li>)}
                         </ul>

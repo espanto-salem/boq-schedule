@@ -55,6 +55,6 @@ const raw = (schedule.items as unknown as { id: string; code?: string; name?: st
 
 createRoot(document.getElementById('root') as HTMLElement).render(
     <div style={{ padding: 24, direction: 'rtl', maxWidth: 860, margin: '0 auto', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Sim project={project} schedule={schedule} />
+        <Sim project={project} schedule={schedule} onOpen={(id) => { (window as any).__opened = id; }} />
     </div>,
 );

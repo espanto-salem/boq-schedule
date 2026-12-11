@@ -826,7 +826,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     </div>;
 }
 
-export function Assistant({ project, schedule, name, onApply, premium, authReady, signedIn, onSignIn, usage, usageError, usageErrorCode, onRetryUsage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; usageErrorCode: string; onRetryUsage: () => void; onConsume: (feature: AiFeature) => void }) {
+export function Assistant({ project, schedule, name, onApply, onOpenItem, premium, authReady, signedIn, onSignIn, usage, usageError, usageErrorCode, onRetryUsage, onConsume }: { project: Project; schedule: ReturnType<typeof compute>; name: string; onApply: (next: Project) => void; onOpenItem?: (id: string) => void; premium: boolean; authReady: boolean; signedIn: boolean; onSignIn: () => void; usage: AiUsage | null; usageError: boolean; usageErrorCode: string; onRetryUsage: () => void; onConsume: (feature: AiFeature) => void }) {
     const an = useMemo(() => analyse(schedule, project), [schedule, project]);
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${arBand(schedule.items.length)}، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
@@ -913,7 +913,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
         {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">محاكاة اليوم</h2>
             <p className="boq-note">حرّك الشريط على أيام المشروع: كل يوم بيقول تاريخه، وكام بند بيبدأ فيه، وكام بند شغال — ومين بيبدأ بالاسم والكود.</p>
-            <Sim project={project} schedule={schedule} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
+            <Sim project={project} schedule={schedule} onOpen={onOpenItem} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
         </div>}
         {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">لو اتأخر</h2>

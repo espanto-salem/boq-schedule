@@ -4340,7 +4340,7 @@ export function App() {
                 <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
             </div>
         </div></section> : null}
-        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} onOpenItem={(id) => { setPage('items'); setOpenId(id); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 80); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
@@ -4564,6 +4564,7 @@ export function App() {
                         role="row"
                         tabIndex={0}
                         aria-expanded={item.id === openId}
+                        data-iid={item.id}
                         className={`boq-irow${item.id === openId ? ' is-open' : ''}${item.critical ? ' is-crit' : ''}`}
                         style={{ gridTemplateColumns: gridCols }}
                         onClick={() => pick(item.id)}
