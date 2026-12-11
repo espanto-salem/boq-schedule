@@ -93,10 +93,26 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
         tone: 'info',
     });
     moments.sort((a, b) => a.day - b.day);
-    // لحظتين على نفس اليوم = واحدة بس بتظهر — نبعّدهم عشان كل واحدة تقف لوحدها
+    // كل لحظة لازم تقف لوحدها وبتعليقها كامل جوه جسم الفيلم:
+    // بنحجز مساحة الكارت الأخير، وبنحجز نافذة التعليق نفسها، وممنوع لحظتين على نفس اليوم
+    const outroDays = Math.max(6, Math.round(total * 0.13));
+    const win = Math.max(2, Math.round(total / 40));
+    const lo = Math.max(1, Math.min(win + 1, Math.round(total * 0.08)));
+    const hi = Math.max(lo + 1, total - outroDays - win - 1);
     const gap = Math.max(8, Math.round(total / 20));
-    for (let i = 1; i < moments.length; i++) {
-        if (moments[i].day - moments[i - 1].day < gap) moments[i].day = Math.min(total - 2, moments[i - 1].day + gap);
+    const n = moments.length;
+    if (n === 1) moments[0].day = Math.max(lo, Math.min(hi, moments[0].day));
+    else if (n > 1) {
+        if (hi - lo >= (n - 1) * gap) {
+            for (let i = 0; i < n; i += 1) {
+                const minDay = i === 0 ? lo : moments[i - 1].day + gap;
+                const maxDay = hi - (n - 1 - i) * gap;
+                moments[i].day = Math.max(minDay, Math.min(maxDay, moments[i].day));
+            }
+        } else {
+            // مساحة مش كفاية للتباعد: بنوزّعهم بالتساوي على جسم الفيلم، وبيفضلوا أيام مختلفة
+            for (let i = 0; i < n; i += 1) moments[i].day = lo + Math.round(((hi - lo) * i) / (n - 1));
+        }
     }
     return { total, bars, months, moments, finishLabel, maxConcurrent, criticalCount: criticalBars.length };
 }
