@@ -31,12 +31,17 @@ export const daysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 
 export const remainingAr = (n: number) => n === 1 ? 'فاضل يوم عمل واحد' : n === 2 ? 'فاضل يومين عمل' : n <= 10 ? `فاضل ${F(n)} أيام عمل` : `فاضل ${F(n)} يوم عمل`;
 
 /** خط الزمن: كل يوم عمل ليه تاريخه، والشهور بتتقسم على التواريخ دي — مش على أرقام مقدّرة */
-export function filmPlan(schedule: Schedule, project: Project): FilmPlan {
-    const total = Math.max(1, schedule.total || 1);
-    const bars: FilmBar[] = (schedule.items || []).map((item) => ({
+export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): FilmPlan {
+    const only = ids && ids.length ? new Set(ids) : null;
+    const fullTotal = Math.max(1, schedule.total || 1);
+    const bars: FilmBar[] = (schedule.items || []).filter((item) => !only || only.has(item.id)).map((item) => ({
         id: item.id, name: item.name || '', sec: item.sec || '', es: Math.max(0, item.es || 0), ef: Math.max(0, item.ef || 0),
         dur: Math.max(0, item.dur || 0), critical: !!item.critical,
     })).sort((a, b) => (a.es - b.es) || (a.ef - b.ef));
+    // اختيار جزئي: المحور بيتقف عند آخر بند مختار — الرقم لازم يوصف اللي بيتعرض، مش المشروع كله
+    // نفس تعريف المشروع كله: عدد الأيام = آخر ef (مش ef+1) عشان تاريخ النهاية يطابق المدة
+    const pickedEnd = bars.reduce((m, b) => Math.max(m, b.ef), 1);
+    const total = only ? Math.max(1, Math.min(fullTotal, pickedEnd)) : fullTotal;
 
     // تقويم: يوم عمل → تاريخه → شهره (اسم الشهر وبعده السنة ٤ أرقام، مش رقمين بيتقروا يوم)
     const monthOf = new Map<string, { label: string; year: string; startDay: number; endDay: number }>();
@@ -107,10 +112,11 @@ export interface SceneRow {
 export interface FilmScene { rows: SceneRow[]; total: number; months: FilmMonth[]; finishLabel: string; criticalCount: number; hasBaseline: boolean; hiddenRows: number }
 
 const ROW_CAP = 14;
-export function filmScene(schedule: Schedule, project: Project): FilmScene {
-    const plan = filmPlan(schedule, project);
+export function filmScene(schedule: Schedule, project: Project, ids?: string[]): FilmScene {
+    const plan = filmPlan(schedule, project, ids);
     const base = project.baselinePlan && project.baselinePlan.items ? project.baselinePlan.items : null;
-    const all = (schedule.items || []).slice();
+    const only = ids && ids.length ? new Set(ids) : null;
+    const all = (schedule.items || []).filter((i) => !only || only.has(i.id));
     const critical = all.filter((i) => i.critical).sort((a, b) => (a.es - b.es) || (b.dur - a.dur));
     const rest = all.filter((i) => !i.critical).sort((a, b) => (b.dur - a.dur) || (a.es - b.es));
     // اسم القسم الحقيقي بس: «قسم» أو أي بديل فاضي مش اسم قسم

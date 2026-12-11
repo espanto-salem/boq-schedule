@@ -3749,3 +3749,18 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-late { margin: 10px 0 18px; }
 .boq-latedelays { display: flex; gap: 8px; flex-wrap: wrap; }
 .boq-latedelays .boq-btn { min-width: 72px; }
+.boq-filmpick { display: block; align-self: stretch; width: auto; box-sizing: border-box; margin: 10px 0 4px; border: 1px solid #dfe9e2; border-radius: 12px; padding: 8px 12px; background: #ffffff; color: #1c232d; }
+.boq-filmpick > summary { cursor: pointer; font-weight: 700; color: #1c232d; }
+.boq-filmpick-acts { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.boq-filmpick-list { width: 100%; box-sizing: border-box; max-height: 190px; overflow-y: auto; overflow-x: hidden; display: block; }
+.boq-filmpick-row { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: 8px; font-size: 13px; padding: 3px 2px; color: #1c232d; white-space: nowrap; overflow: hidden; flex: 0 0 auto; min-height: 22px; }
+.boq-filmpick-row span { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
+.boq-filmpick-row { border-bottom: 1px solid #eef2f0; }
+.boq-filmpick-row:hover { background: #f4f8f6; }
+.boq-filmpick-row input { flex: 0 0 auto; }
+
+.boq-filmpick-q { width: 100%; box-sizing: border-box; margin: 4px 0 8px; }
+.boq-filmpick-empty { margin: 6px 2px; font-size: 13px; color: #6b7280; }
+
+.boq-filmpick-nm { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.boq-filmpick-cd { flex: 0 0 auto; margin-inline-start: auto; color: #6b7280; font-weight: 600; }

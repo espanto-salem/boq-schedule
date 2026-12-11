@@ -912,7 +912,7 @@ export function Assistant({ project, schedule, name, onApply, premium, authReady
         </div>}
         {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
             <h2 className="boq-h2">الفيلم</h2>
-            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه ٣ لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
+            <p className="boq-note">المشروع بيتبني على الشاشة شهر بشهر، ومعاه 3 لحظات خطر بتظهر في التعليق. جاهز يتبعت للعميل كفيديو.</p>
             <Film project={project} schedule={schedule} name={name} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
         </div>}
         {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">

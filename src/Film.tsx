@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { dateFor } from './boq';
 import type { Project, Schedule } from './boq';
-import { activeAr, filmPlan, filmScene, itemsAr, momentAt, remainingAr } from './filmdata';
+import { activeAr, daysAr, filmPlan, filmScene, itemsAr, momentAt, remainingAr } from './filmdata';
 
 const W = 1280;
 const H = 720;
@@ -55,7 +56,19 @@ export function readPalette(): Palette {
 }
 
 export function Film({ project, schedule, name, onStart, stamp }: { project: Project; schedule: Schedule; name: string; onStart?: () => void; stamp?: string }) {
-    const plan = useMemo(() => filmPlan(schedule, project), [schedule, project]);
+    // اختيار البنود: فاضي = كل البنود. الاختيار بيغيّر الأرقام كمان، مش الصورة بس.
+    const [picked, setPicked] = useState<string[]>([]);
+    const [q, setQ] = useState('');
+    const ids = picked.length ? picked : undefined;
+    const pickList = useMemo(() => (schedule.items || []).slice().sort((a, b) => (a.es || 0) - (b.es || 0)), [schedule]);
+    const pickShown = useMemo(() => {
+        const t = q.trim();
+        if (!t) return pickList;
+        return pickList.filter((i) => `${i.code || ''} ${i.name || ''}`.includes(t));
+    }, [pickList, q]);
+    const totalItems = (schedule.items || []).length;
+    const plan = useMemo(() => filmPlan(schedule, project, ids), [schedule, project, picked]);
+    const sceneRows = useMemo(() => filmScene(schedule, project, ids).rows.length, [schedule, project, picked]);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const [day, setDay] = useState(0);
     const [playing, setPlaying] = useState(false);
@@ -82,13 +95,41 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         return () => mo.disconnect();
     }, []);
 
+    const introT = useRef(0);
+
     const draw = (d: number) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        const scene = filmScene(schedule, project);
+        const scene = filmScene(schedule, project, ids);
         const total = Math.max(1, scene.total);
+        // اختيار بند واحد: الكاميرا تقرب على باره هو — مش المشروع كله في فريم فاضي
+        const single = scene.rows.length === 1 ? scene.rows[0] : null;
+        const padD = single ? Math.max(0.5, (single.ef - single.es) * 0.12) : 0;
+        // مونتاج: كارت بداية، انتقال، وجولة الكاميرا على البند اللي الكلام عنه، وكارت نهاية
+        const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+        const outroDays = Math.max(6, total * 0.13);
+        const fadeDays = Math.max(2, total * 0.045);
+        // كارت البداية بيقف زمن حقيقي (مش أيام) عشان يتقرأ، وبعدين يطلع بسرعة
+        const iT = introT.current;
+        const introA = iT > 0 ? clamp01(1 - (iT - 2400) / 450) : (d < 0.5 ? 1 : 0);
+        const outroA = clamp01((d - (total - outroDays)) / fadeDays);
+        const mWin = Math.max(2, Math.round(total / 40));
+        const camMoment = momentAt(plan.moments, d, mWin);
+        const camRow = camMoment ? scene.rows.filter((r) => r.es <= camMoment.day && r.ef >= camMoment.day).sort((a, b) => b.dur - a.dur)[0] : null;
+        const camT = camRow && camMoment ? clamp01(1 - Math.abs(d - camMoment.day) / (mWin * 2.2)) : 0;
+        const ease = camT * camT * (3 - 2 * camT);
+        const camPad = camRow ? Math.max(1, (camRow.ef - camRow.es) * 0.45) : 0;
+        const fullStart = 0;
+        const fullEnd = total;
+        const zoomStart = camRow ? Math.max(0, camRow.es - camPad) : fullStart;
+        const zoomEnd = camRow ? Math.min(total, camRow.ef + camPad) : fullEnd;
+        const domStart = single ? Math.max(0, single.es - padD) : fullStart + (zoomStart - fullStart) * ease;
+        const domEnd = single ? Math.max(domStart + 1, single.ef + padD) : Math.max(domStart + 1, fullEnd + (zoomEnd - fullEnd) * ease);
+        // الشهور المعروضة = اللي بتتقاطع مع المدى الظاهر (كاميرا أو اختيار)، عشان مفيش لافتتين فوق بعض
+        const monthsShown = scene.months.filter((m) => m.endDay >= domStart && m.startDay <= domEnd);
+        const fmtD = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
         const padX = 56;
         const secW = 22;
         const secX = W - padX - secW;
@@ -99,7 +140,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const tlLeft = padX;
         const tlRight = nameRight - nameW;
         const tlW = Math.max(200, tlRight - tlLeft);
-        const xOf = (day: number) => tlLeft + (Math.min(total, Math.max(0, day)) / total) * tlW;
+        const xOf = (day: number) => tlLeft + ((Math.min(domEnd, Math.max(domStart, day)) - domStart) / (domEnd - domStart)) * tlW;
         const rowsTop = 176;
         const rowsBottom = 556;
         // عدد مجموعات الأقسام: لكل مجموعة سطر عنوان بعرض كامل فوقها
@@ -108,7 +149,9 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         scene.rows.forEach((r) => { if (r.sec) groupSizes.set(r.sec, (groupSizes.get(r.sec) || 0) + 1); });
         const groupCount = Array.from(groupSizes.values()).filter((n) => n >= 2).length;
         const headH = 17;
-        const rowH = Math.min(28, Math.max(12, (rowsBottom - rowsTop - groupCount * headH) / Math.max(1, scene.rows.length)));
+        // صفوف قليلة = صفوف أتخن، عشان اختيار بند واحد أو عشرة يبقى مقروء مش شريط رفيع في فراغ
+        const rowCap = scene.rows.length <= 4 ? 64 : scene.rows.length <= 8 ? 44 : 28;
+        const rowH = Math.min(rowCap, Math.max(12, (rowsBottom - rowsTop - groupCount * headH) / Math.max(1, scene.rows.length)));
 
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
 
@@ -119,8 +162,8 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         ctx.fillText(`${itemsAr(plan.bars.length)} · ${F(total)} يوم عمل · بينتهي ${scene.finishLabel}`, W - padX, 86);
 
         // شرائط رأسية خفيفة جدًا للشهور + خطوط المحور (مش مساحة ممتلئة)
-        const colW = tlW / Math.max(1, scene.months.length);
-        scene.months.forEach((m, i) => {
+        const colW = tlW / Math.max(1, monthsShown.length);
+        monthsShown.forEach((m, i) => {
             const x = xOf(m.startDay);
             if (i % 2 === 0) {
                 ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = C.bar;
@@ -133,9 +176,10 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
 
         ctx.textAlign = 'center'; ctx.fillStyle = C.muted;
         let lastYear = '';
-        scene.months.forEach((m, i) => {
+        monthsShown.forEach((m, i) => {
             const cx = xOf(m.startDay) + colW / 2;
             if (!(colW >= 56 || i % 2 === 0)) return;
+            if (cx < tlLeft + 24 || cx > tlRight - 24) return;
             ctx.font = `600 13px ${FONT}`;
             ctx.fillText(m.label, cx, 158);
             if (m.year !== lastYear) { ctx.font = `500 11px ${FONT}`; ctx.fillText(m.year, cx, 172); lastYear = m.year; }
@@ -146,7 +190,8 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         scene.rows.forEach((r) => { if (r.sec && !secColors.has(r.sec)) secColors.set(r.sec, SEC_COLORS[secColors.size % SEC_COLORS.length]); });
 
         let prevSec = '';
-        let cursor = rowsTop;
+        // بند واحد: الصف في نص المساحة بدل ما يلزق فوق
+        let cursor = single ? rowsTop + Math.max(0, (rowsBottom - rowsTop - rowH) / 2) : rowsTop;
         scene.rows.forEach((row) => {
             if (row.sec && row.sec !== prevSec && (groupSizes.get(row.sec) || 0) >= 2) {
                 // عنوان القسم: مرة واحدة، بعرض كامل، بلون القسم — والشريط اللوني مجرد علامة على اليمين
@@ -209,7 +254,15 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const rr = 18;
         ctx.beginPath(); ctx.moveTo(padX + rr, boxY); ctx.arcTo(W - padX, boxY, W - padX, boxY + 100, rr); ctx.arcTo(W - padX, boxY + 100, padX, boxY + 100, rr); ctx.arcTo(padX, boxY + 100, padX, boxY, rr); ctx.arcTo(padX, boxY, W - padX, boxY, rr); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.textAlign = 'right';
-        if (moment) {
+        if (single) {
+            // نفس مصدر الهيدر: es و ef-1، والمدة = ef - es
+            const d1 = dateFor(project.start, single.es, project.weekend || [5, 6]);
+            const d2 = dateFor(project.start, Math.max(single.es, single.ef - 1), project.weekend || [5, 6]);
+            ctx.fillStyle = C.ink; ctx.font = `700 24px ${FONT}`;
+            ctx.fillText(`«${single.name}» لوحده`, W - padX - 22, boxY + 40);
+            ctx.fillStyle = C.ink; ctx.font = `500 19px ${FONT}`;
+            ctx.fillText(`${daysAr(single.ef - single.es)}، من ${fmtD(d1)} لـ${fmtD(d2)}`, W - padX - 22, boxY + 76);
+        } else if (moment) {
             ctx.fillStyle = moment.tone === 'warn' ? C.accent : C.bar; ctx.font = `700 22px ${FONT}`;
             ctx.fillText(moment.title, W - padX - 22, boxY + 40);
             ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
@@ -231,18 +284,87 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             ctx.textAlign = 'left'; ctx.fillStyle = C.muted; ctx.font = `600 11px ${FONT}`;
             ctx.fillText(`build ${stamp}`, padX, H - 30);
         }
+        // شريحة القسم اللي بيتكلم عنه دلوقتي — بتتغير مع تقدّم الفيلم
+        if (outroA < 0.9 && introA < 0.6) {
+            const activeSecRow = scene.rows.filter((r) => r.sec && r.es <= d).slice(-1)[0];
+            if (activeSecRow && activeSecRow.sec) {
+                const col = secColors.get(activeSecRow.sec) || C.muted;
+                const label = activeSecRow.sec;
+                ctx.font = `700 15px ${FONT}`;
+                const lw = ctx.measureText(label).width + 34;
+                ctx.save(); ctx.globalAlpha = 0.95; ctx.fillStyle = col;
+                ctx.beginPath();
+                const cx = padX + lw, cy = 104;
+                ctx.moveTo(cx - 8, cy - 20); ctx.lineTo(cx, cy - 20); ctx.lineTo(cx, cy + 12); ctx.lineTo(cx - 8, cy + 12);
+                ctx.arcTo(cx - lw, cy + 12, cx - lw, cy - 20, 10); ctx.arcTo(cx - lw, cy - 20, cx, cy - 20, 10);
+                ctx.closePath(); ctx.fill(); ctx.restore();
+                ctx.fillStyle = C.bg; ctx.textAlign = 'right'; ctx.font = `700 15px ${FONT}`;
+                ctx.fillText(label, cx - 14, cy + 4);
+            }
+        }
+
+        // كارت البداية
+        if (introA > 0) {
+            ctx.save();
+            ctx.translate(0, H * (1 - introA));
+            ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+            const pIn = iT > 0 ? clamp01(iT / 2200) : 1;
+            ctx.textAlign = 'center'; ctx.fillStyle = C.muted; ctx.font = `600 22px ${FONT}`;
+            ctx.fillText('فيلم المشروع', W / 2, 190);
+            ctx.fillStyle = C.ink; ctx.font = `700 62px ${FONT}`;
+            ctx.fillText(name || 'المشروع', W / 2, 268);
+            ctx.fillStyle = C.muted; ctx.font = `500 24px ${FONT}`;
+            const sD = dateFor(project.start, 0, project.weekend || [5, 6]);
+            const eD = dateFor(project.start, Math.max(0, total - 1), project.weekend || [5, 6]);
+            ctx.fillText(`من ${fmtD(sD)} لـ${fmtD(eD)}`, W / 2, 320);
+            const nums: [string, number][] = [[itemsAr(Math.round(plan.bars.length * pIn)), 'بند في الفيلم'], [`${F(Math.round(total * pIn))}`, 'يوم عمل'], [`${F(Math.round(plan.criticalCount * pIn))}`, 'على المسار الحرج']];
+            nums.forEach(([big, small], i) => {
+                const cx = W / 2 + (1 - i) * 330;
+                ctx.fillStyle = C.ink; ctx.font = `700 54px ${FONT}`;
+                ctx.fillText(big, cx, 470);
+                ctx.fillStyle = C.muted; ctx.font = `500 18px ${FONT}`;
+                ctx.fillText(small, cx, 502);
+            });
+            ctx.fillStyle = C.accent; ctx.fillRect(W / 2 - 260 * pIn, 560, 520 * pIn, 6);
+            ctx.restore();
+        }
+
+        // كارت النهاية
+        if (outroA > 0) {
+            ctx.save();
+            ctx.translate(0, -H * (1 - outroA));
+            ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+            ctx.textAlign = 'center'; ctx.fillStyle = C.muted; ctx.font = `600 22px ${FONT}`;
+            ctx.fillText('الخلاصة', W / 2, 190);
+            ctx.fillStyle = C.ink; ctx.font = `700 56px ${FONT}`;
+            ctx.fillText(`${F(total)} يوم عمل`, W / 2, 280);
+            ctx.fillStyle = C.muted; ctx.font = `500 26px ${FONT}`;
+            ctx.fillText(`بينتهي ${scene.finishLabel}`, W / 2, 330);
+            const nums2: [string, string][] = [[itemsAr(plan.bars.length), 'بند في الفيلم'], [`${F(plan.criticalCount)}`, 'على المسار الحرج'], [`${F(plan.maxConcurrent)}`, 'في أزحم شهر']];
+            nums2.forEach(([big, small], i) => {
+                const cx = W / 2 + (1 - i) * 330;
+                ctx.fillStyle = C.ink; ctx.font = `700 46px ${FONT}`;
+                ctx.fillText(big, cx, 470);
+                ctx.fillStyle = C.muted; ctx.font = `500 18px ${FONT}`;
+                ctx.fillText(small, cx, 502);
+            });
+            ctx.restore();
+        }
+
         ctx.fillStyle = C.line; ctx.fillRect(padX, H - 22, W - padX * 2, 6);
         ctx.fillStyle = C.bar; ctx.fillRect(padX, H - 22, ((W - padX * 2) * d) / total, 6);
     };
 
-    useEffect(() => { draw(day); }, [day, plan, palette, schedule, project]);
+    useEffect(() => { draw(day); }, [day, plan, palette, schedule, project, picked]);
 
     useEffect(() => {
         if (!playing) return;
         let last = performance.now();
         const step = (now: number) => {
             const dt = now - last; last = now;
+            introT.current += dt;
             setDay((prev) => {
+                if (introT.current < 2400) return prev + 0.0001;
                 // كل لحظة خطر بتقف على الشاشة ٢٫٦ ثانية — مش بتعدّي في لمحة
                 const hold = momentAt(plan.moments, prev, Math.max(2, Math.round(plan.total / 40)));
                 if (hold) {
@@ -265,15 +387,15 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         startedRef.current = true;
         if (onStart) onStart();
     };
-    const play = () => { firstUse(); if (day >= plan.total - 1) setDay(0); setPlaying(true); };
-    const stop = () => setPlaying(false);
+    const play = () => { firstUse(); introT.current = 0; if (day >= plan.total - 1) setDay(0); setPlaying(true); };
+    const stop = () => { introT.current = 0; setPlaying(false); };
 
     const send = async () => {
         const canvas = canvasRef.current;
         if (!canvas || !canRecord) return;
         firstUse();
         setNote('');
-        setRecording(true); setDay(0); setPlaying(true);
+        introT.current = 0; setRecording(true); setDay(0); setPlaying(true);
         const stream = canvas.captureStream(30);
         const mime = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
         const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -299,10 +421,26 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         <div className="boq-tools">
             <button type="button" className="boq-btn is-primary" onClick={() => (playing ? stop() : play())} disabled={recording}>{playing ? 'وقف' : 'شغّل الفيلم'}</button>
             <button type="button" className="boq-btn" onClick={() => void send()} disabled={!canRecord || recording}>{recording ? 'بيسجّل…' : 'ابعته للعميل'}</button>
-            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
+            <input type="range" min={0} max={Math.max(0, plan.total - 1)} step={1} value={Math.round(day)} aria-label="اليوم" onChange={(e) => { firstUse(); introT.current = 0; setPlaying(false); setDay(Number(e.target.value)); }} className="boq-film-range" />
         </div>
+        <details className="boq-filmpick">
+            <summary>البنود اللي تظهر في الفيلم — {picked.length ? `${picked.length} بند مختار من ${totalItems}` : `كل البنود (${totalItems})`}</summary>
+            <div className="boq-filmpick-acts">
+                <button type="button" className="boq-btn" onClick={() => setPicked([])}>كل البنود</button>
+                <button type="button" className="boq-btn" onClick={() => setPicked(pickList.filter((i) => i.critical).map((i) => i.id))}>المسار الحرج بس</button>
+            </div>
+            <input type="search" className="boq-input boq-filmpick-q" value={q} placeholder="دوّر بالكود أو الاسم…" aria-label="بحث في بنود الفيلم" onChange={(e) => setQ(e.target.value)} />
+            <div className="boq-filmpick-list">
+                {pickShown.length === 0 ? <p className="boq-filmpick-empty">مفيش بند بالاسم أو الكود ده.</p> : null}
+                {pickShown.map((i) => <label key={i.id} className="boq-filmpick-row">
+                    <input type="checkbox" checked={picked.includes(i.id)} onChange={(e) => setPicked((prev) => e.target.checked ? [...prev, i.id] : prev.filter((x) => x !== i.id))} />
+                    <span className="boq-filmpick-nm">{i.name}</span>
+                    {i.code ? <span className="boq-filmpick-cd">{`\u2066${i.code}\u2069`}</span> : null}
+                </label>)}
+            </div>
+        </details>
         <canvas ref={canvasRef} width={W} height={H} className="boq-film-canvas" />
-        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {F(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق. الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
+        <p className="boq-muted">بيترسم من بيانات جدولك نفسه: {itemsAr(plan.bars.length)}، {F(plan.criticalCount)} على المسار الحرج، وأزحم شهر فيه {itemsAr(plan.maxConcurrent)}. فيه {itemsAr(plan.moments.length)} لحظة خطر بتظهر في التعليق.{picked.length ? ` الأرقام دي على ${itemsAr(picked.length)} اللي اخترتهم من أصل ${itemsAr((schedule.items || []).length)}، والفيلم بيعرض ${itemsAr(sceneRows)} صف.` : ''} الفيديو بيترسم على جهازك — مفيش أي بيانات بتطلع بره المتصفح.</p>
         {!canRecord ? <p className="boq-note is-warn">متصفحك مش بيدعم التسجيل — تقدر تشغّل الفيلم وتصوّر الشاشة.</p> : null}
         {note ? <p className="boq-note is-ok" role="status">{note}</p> : null}
     </div>;
