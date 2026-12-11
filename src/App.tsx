@@ -749,7 +749,7 @@ export function App() {
     // «الحساب فاضي» مش استنتاج من snapshot فاضي — لازم قراءة ناجحة تشهده
     const [cloudProven, setCloudProven] = useState(false);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
-    const [cDel, setCDel] = useState<{ id: string; name: string } | null>(null);
+    const [cDel, setCDel] = useState<{ id: string; name: string; dirty?: boolean } | null>(null);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
     // تأكيد مسح مشروع من المكتبة: ديالوج جوه الصفحة (window.confirm بيتم قبوله أو قفله لوحده في متصفحات كتير)
     const [delProj, setDelProj] = useState<{ id: string; name: string; versions: number; cloud: boolean; last: boolean } | null>(null);
@@ -1587,6 +1587,19 @@ export function App() {
             setToast(`رجّعنا «${ask.name}»${snaps.length ? ` ومعاه ${snaps.length === 1 ? 'نسخة واحدة' : `${arBand(snaps.length)} نسخة`} محفوظة` : ''}.`);
         });
     };
+    // مسح النسخة اللي على الجهاز بس — نفس المسار اللي المكتبة بتستخدمه
+    const dropLocalEntry = (id: string) => {
+        const latest = libRef.current;
+        if (!latest.list.some((x) => x.id === id)) return;
+        clearVersions(id);
+        if (latest.list.length <= 1) {
+            // آخر مشروع: المكان بيفضل (التطبيق مش بيشتغل بمكتبة فاضية) بس الاسم والمحتوى بيروحوا
+            commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, name: 'مشروع جديد', project: emptyProject(), cloudId: undefined, role: undefined })) }, false, { allowShrink: true });
+            return;
+        }
+        const rest = latest.list.filter((x) => x.id !== id);
+        commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest }, false, { allowShrink: true });
+    };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
         const entry = latest.list.find((x) => x.id === id);
@@ -1602,14 +1615,7 @@ export function App() {
                 else setCDelMsg({ tone: 'err', text: `اتمسح من جهازك، بس مسح النسخة السحابية فشل والمشروع لسه موجود في السحابة (المعرّف: ${delId}). اضغط «امسح من السحابة» تاني.` });
             }).catch(() => setCDelMsg({ tone: 'err', text: `اتمسح من جهازك، بس مقدرتش أمسح النسخة السحابية، المشروع ممكن يكون لسه في السحابة (المعرّف: ${delId}).` }));
         }
-        if (latest.list.length <= 1) {
-            clearVersions(id);
-            commit({ current: latest.current, list: latest.list.map((x) => ({ ...x, project: emptyProject(), cloudId: undefined, role: undefined })) }, false, { allowShrink: true });
-            return;
-        }
-        const rest = latest.list.filter((x) => x.id !== id);
-        clearVersions(id);
-        commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest }, false, { allowShrink: true });
+        dropLocalEntry(id);
     };
     // كنس لمرة واحدة عند التحميل: سجلات نسخ لمشاريع مش موجودة في المكتبة خلاص
     useEffect(() => {
@@ -1762,6 +1768,8 @@ export function App() {
         }
         try { if (localJson !== JSON.stringify(next)) pushVersion(entryId, local, { force: true }); } catch (e) { void e; }
         revRef.current[cid] = r.updatedAt;
+        // خط الأساس للمقارنة: آخر نسخة شفناها من السحابة. من غيرها «فيه تعديلات معلّقة» مش بيتعرف
+        lastSent.current[cid] = JSON.stringify(np);
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((x) => (x.id === entryId ? { ...x, project: next, name: r.name } : x)) });
         // بس لو النسخة اللي عندنا بقت نفس نسخة السحابة بالظبط. لو ضمّينا بنود محلية، لازم نرفعها
@@ -1930,15 +1938,19 @@ export function App() {
         if (!cm || !cUser) { cErr('محتاج تسجّل دخول الأول عشان تمسح من السحابة.'); return; }
         if (row.role !== 'owner') { cErr('الصف ده مش ملكك، فمينفعش يمسحه غير صاحبه.'); return; }
         setCDelMsg(null);
-        setCDel({ id: row.id, name: row.name });
+        // هل فيه شغل على الجهاز لسه ما اترفعش للسحابة؟ لو أيوه، المسح بيضيّعه
+        const local = libRef.current.list.find((x) => x.cloudId === row.id);
+        const sent = lastSent.current[row.id];
+        const dirty = !!(local && sent !== undefined && sent !== JSON.stringify(local.project));
+        setCDel({ id: row.id, name: row.name, dirty });
     };
-    const doDeleteCloudRow = async () => {
+    const doDeleteCloudRow = async (keepLocal = false) => {
         if (!cDel || !cm || !cUser) return;
         const row = cDel;
         const label = row.name || 'مشروع بدون اسم';
         setCBusy(true);
         setCMsg(`بيمسح «${label}» من السحابة…`);
-        setCDelMsg({ tone: 'busy', text: 'بيمسح من السحابة… استنى شوية.' });
+        setCDelMsg({ tone: 'busy', text: keepLocal ? 'بيمسح من السحابة… استنى شوية.' : 'بيمسح من السحابة ومن الجهاز… استنى شوية.' });
         const codeOf = (e: unknown) => {
             const err = e as { code?: string; message?: string };
             return (err?.code || err?.message || String(e)).toString().slice(0, 120);
@@ -1950,13 +1962,17 @@ export function App() {
             ]);
             if (res.project !== 'ok') throw new Error(res.project === 'denied' ? 'PERMISSION_DENIED' : 'فشل الحذف');
             const latest = libRef.current;
-            if (latest.list.some((x) => x.cloudId === row.id)) {
+            const localEntry = latest.list.find((x) => x.cloudId === row.id);
+            if (localEntry) {
                 commit({ ...latest, list: latest.list.map((x) => (x.cloudId === row.id ? { ...x, cloudId: undefined, role: undefined } : x)) });
             }
+            // المسح معناه راح: بنشيل نسخة الجهاز كمان، إلا لو المستخدم اختار يسيبها
+            if (!keepLocal && localEntry) dropLocalEntry(localEntry.id);
             setCRows((rows) => rows.filter((x) => x.id !== row.id));
             const tail = res.gone ? 'المستند كان اتمسح قبل كده، وشيلنا الصف المتبقي من الفهرس.' : 'واتمسح مستند المشروع من السحابة وراجعنا إنه مبقاش موجود.';
-            setCMsg(`اتمسح «${label}» من السحابة (المعرّف: ${row.id}). ${tail}`);
-            setCDelMsg({ tone: 'ok', text: `اتمسح «${label}» من السحابة (المعرّف: ${row.id}). ${tail}` });
+            const where = keepLocal ? 'من السحابة، وسيبنا النسخة اللي على الجهاز' : 'من السحابة ومن الجهاز';
+            setCMsg(`اتمسح «${label}» ${where} (المعرّف: ${row.id}). ${tail}`);
+            setCDelMsg({ tone: 'ok', text: `اتمسح «${label}» ${where} (المعرّف: ${row.id}). ${tail}` });
         } catch (e) {
             const code = codeOf(e);
             const why = humanCode(code);
@@ -3350,17 +3366,23 @@ export function App() {
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
-            <div className="boq-modal" role="dialog" aria-label="مسح مشروع من السحابة" onClick={(e) => e.stopPropagation()}>
-                <div className="boq-modal-head"><h2>مسح مشروع من السحابة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
-                <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة نهائي.</p>
-                <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
-                <p className="boq-note">النسخة اللي على جهازك (لو فاتحة عندك) مش هتتأثر. مفيش تراجع بعد المسح.</p>
+            <div className="boq-modal" role="dialog" aria-label="مسح مشروع" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>مسح مشروع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
+                {/* حالة واحدة في الديالوج: بعد النجاح بيحل مكان النص القديم، مش يتكدّس فوقه */}
+                {cDelMsg && cDelMsg.tone === 'ok' ? null : <>
+                    <p className="boq-p">هتمسح «{cDel.name || 'مشروع بدون اسم'}» من حسابك في السحابة ومن الجهاز ده نهائي.</p>
+                    <p className="boq-note">المعرّف: <span className="boq-crow-id" dir="ltr">{cDel.id}</span></p>
+                    {cDel.dirty
+                        ? <p className="boq-export-msg is-warn" role="status">فيه تعديلات على الجهاز ده لسه ما اترفعتش للسحابة، ولو مسحت هتضيع.</p>
+                        : <p className="boq-note">مفيش تراجع بعد المسح.</p>}
+                </>}
                 {cDelMsg ? <p className={`boq-export-msg ${cDelMsg.tone === 'err' ? 'is-err' : cDelMsg.tone === 'ok' ? 'is-ok' : ''}`} role={cDelMsg.tone === 'err' ? 'alert' : 'status'}>{cDelMsg.text}</p> : null}
                 <div className="boq-modal-acts">
                     {cDelMsg && cDelMsg.tone === 'ok'
                         ? <button type="button" className="boq-btn is-primary" onClick={() => setCDel(null)}>تمام</button>
                         : <>
-                            <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow()}>{cBusy ? 'بيمسح…' : cDelMsg && cDelMsg.tone === 'err' ? 'جرّب تاني' : 'امسح من السحابة'}</button>
+                            <button type="button" className="boq-btn is-danger" disabled={cBusy} onClick={() => void doDeleteCloudRow(false)}>{cBusy ? 'بيمسح…' : cDelMsg && cDelMsg.tone === 'err' ? 'جرّب تاني' : 'امسح من السحابة ومن الجهاز'}</button>
+                            {cDel.dirty ? <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => void doDeleteCloudRow(true)}>امسح من السحابة وسيب نسخة الجهاز</button> : null}
                             <button type="button" className="boq-btn is-quiet" disabled={cBusy} onClick={() => setCDel(null)}>إلغاء</button>
                         </>}
                 </div>
