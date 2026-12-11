@@ -159,6 +159,12 @@ export function filmScene(schedule: Schedule, project: Project, ids?: string[]):
     const rank = (a: typeof all[number], b: typeof all[number]) => ((b.critical ? 1 : 0) - (a.critical ? 1 : 0)) || ((b.dur || 0) - (a.dur || 0));
     const picked: typeof all = [];
     const taken = new Set<string>();
+    // ٠) بنود اللحظات: الكارت بيسمّي بند معيّن، فصفه لازم يكون في المشهد وإلا الفيلم بيتكلم عن صف مش موجود
+    plan.moments.forEach((m) => {
+        if (!m.id) return;
+        const i = all.find((x) => x.id === m.id);
+        if (i && !taken.has(i.id) && picked.length < cap) { picked.push(i); taken.add(i.id); }
+    });
     // ١) كل بنود المسار الحرج الأول — هو اللي المشهد بيتكلم عنه، لازم يبان أحمر
     critical.slice().sort((a, b) => (b.dur || 0) - (a.dur || 0)).forEach((i) => {
         if (picked.length < cap && !taken.has(i.id)) { picked.push(i); taken.add(i.id); }

@@ -141,7 +141,11 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const outroA = clamp01((d - (total - outroDays)) / fadeDays);
         const mWin = Math.max(2, Math.round(total / 40));
         const camMoment = momentAt(plan.moments, d, mWin);
-        const camRow = camMoment ? scene.rows.filter((r) => r.es <= camMoment.day && r.ef >= camMoment.day).sort((a, b) => b.dur - a.dur)[0] : null;
+        // البند اللي اللحظة بتتكلم عنه: بالمعرّف نفسه (مش بالاسم) — الكاميرا والتعليق لازم يقفوا على نفس الصف
+        const camRow = camMoment
+            ? (camMoment.id ? scene.rows.find((r) => r.id === camMoment.id) || null : null) ||
+              scene.rows.filter((r) => r.es <= camMoment.day && r.ef >= camMoment.day).sort((a, b) => b.dur - a.dur)[0]
+            : null;
         const camT = camRow && camMoment ? clamp01(1 - Math.abs(d - camMoment.day) / (mWin * 2.2)) : 0;
         const ease = camT * camT * (3 - 2 * camT);
         const camPad = camRow ? Math.max(1, (camRow.ef - camRow.es) * 0.45) : 0;
@@ -223,8 +227,9 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
         const nearestRow = scene.rows.slice().sort((a, b) => distTo(a) - distTo(b))[0] || null;
         const nextRow = scene.rows.filter((r) => r.es >= d).sort((a, b) => a.es - b.es)[0] || null;
         // البند اللي الكارت بيتكلم عنه: بنلاقيه من نص اللحظة نفسها (اسم البند موجود فيه)
-        const momentRow = camMoment ? (scene.rows.find((r) => r.name && camMoment.line.indexOf(r.name) >= 0) || null) : null;
-        const focusRow = momentRow || camRow || (camMoment || activeNow === 0 ? nearestRow : null);
+        const momentRow = camMoment && camMoment.id ? scene.rows.find((r) => r.id === camMoment.id) || null : null;
+        // لحظة مش بتسمّي بند (أزحم شهر): مفيش حلقة على صف واحد، عشان الفيلم ما يشاورش على بند مالوش علاقة بالكلام
+        const focusRow = momentRow || (camMoment ? null : camRow || (activeNow === 0 ? nearestRow : null));
         scene.rows.forEach((row) => {
             if (row.sec && row.sec !== prevSec && (groupSizes.get(row.sec) || 0) >= 2) {
                 // عنوان القسم: مرة واحدة، بعرض كامل، بلون القسم — والشريط اللوني مجرد علامة على اليمين
@@ -240,6 +245,7 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
             }
             const y = cursor;
             cursor += rowH;
+            const isFocus = focusRow === row;
             const barH = Math.max(4, rowH - 9);
             const by = y + 4;
             const bx1 = xOf(row.es);
@@ -254,15 +260,14 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
                 ctx.textAlign = 'right'; ctx.fillStyle = C.muted; ctx.font = `600 11px ${FONT}`;
                 ctx.fillText(`\u2066${row.code.slice(0, 10)}\u2069`, codeRight, y + rowH / 2 + 4);
             }
-            // الاسم
-            ctx.textAlign = 'right'; ctx.fillStyle = C.ink; ctx.font = `600 ${rowH >= 26 ? 14 : 12}px ${FONT}`;
+            // الاسم — الصف اللي اللحظة بتتكلم عنه بينوّر هو كمان، مش الشريط بس
+            ctx.textAlign = 'right'; ctx.fillStyle = isFocus ? C.accent : C.ink; ctx.font = `${isFocus ? 700 : 600} ${rowH >= 26 ? 14 : 12}px ${FONT}`;
             ctx.fillText(fitText(ctx, row.name, nameW - 10), nameRight, y + rowH / 2 + 5);
             // الشريط
             ctx.save(); ctx.globalAlpha = row.critical ? 0.55 : 0.72;
             ctx.fillStyle = row.critical ? C.danger : C.bar;
             ctx.fillRect(bx1, by, bx2 - bx1, barH);
             ctx.restore();
-            const isFocus = focusRow === row;
             if (isFocus) {
                 ctx.save(); ctx.strokeStyle = C.accent; ctx.lineWidth = 3;
                 ctx.strokeRect(bx1 - 4, by - 4, bx2 - bx1 + 8, barH + 8); ctx.restore();
