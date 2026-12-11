@@ -2,14 +2,20 @@
 // مفيش رسوم جدول هنا ومفيش كانفس: كله من بيانات الخطة نفسها، ونفس اليوم بيدي نفس النتيجة دايمًا.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { dateFor } from './boq';
+import { crewSizeOf } from './analysis';
 import type { Project, Schedule } from './boq';
 
 const WEEKDAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // أرقام لاتينية زي باقي التطبيق — الأرقام الهندية في الخط ده بتتقرا غلط
 const N = (n: number) => Math.round(n).toLocaleString('en-US', { useGrouping: false });
+const fmtQty = (n: number) => (n >= 10 ? N(n) : n.toLocaleString('en-US', { maximumFractionDigits: 1 }));
+const TRADE_AR: Record<string, string> = { civil: 'أعمال مدنية', arch: 'أعمال معمارية', plumbing: 'أعمال صحية', electrical: 'أعمال كهربائية', mech: 'ميكانيكا وغاز' };
 // صيغ الجمع الصح: صفر / واحد / اتنين / ٣-١٠ / ١١+ — كل رقم في الشاشة بيمشي على القاعدة دي
 const itemsAr = (n: number) => n === 0 ? 'مفيش بنود' : n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${N(n)} بنود` : `${N(n)} بند`;
+// الأعداد بالمصرى: ١ / ٢ / ٣–١٠ جمع / ١١+ مفرد
+const crewsAr = (n: number) => (n === 1 ? 'طقم واحد' : n === 2 ? 'طقمين' : n >= 3 && n <= 10 ? `${N(n)} أطقم` : `${N(n)} طقم`);
+const workersAr = (n: number) => (n === 1 ? 'عامل واحد' : n === 2 ? 'عاملين' : n >= 3 && n <= 10 ? `${N(n)} عمال` : `${N(n)} عامل`);
 const startsAr = (n: number) => n === 0 ? 'مفيش بند بيبدأ النهارده' : n === 1 ? 'بند واحد بيبدأ النهارده' : n === 2 ? 'بندين بيبدأوا النهارده' : n <= 10 ? `${N(n)} بنود بتبدأ النهارده` : `${N(n)} بند بيبدأ النهارده`;
 const runningAr = (n: number) => n === 0 ? 'مفيش بند شغال في اليوم ده' : n === 1 ? 'بند واحد شغال في اليوم ده' : n === 2 ? 'بندين شغالين في اليوم ده' : n <= 10 ? `${N(n)} بنود شغالة في اليوم ده` : `${N(n)} بند شغال في اليوم ده`;
 const durAr = (n: number) => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? `${N(n)} أيام` : `${N(n)} يوم`;
@@ -51,6 +57,7 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
     // كل يوم: البنود اللي بتبدأ فيه، وعدد الشغال فيه — بتتحسب مرة واحدة
     const days = useMemo(() => {
         const start: SimItem[][] = Array.from({ length: total }, () => []);
+        const runningItems: SimItem[][] = Array.from({ length: total }, () => []);
         const running = new Array<number>(total).fill(0);
         for (const b of items) {
             const s = Math.min(total - 1, Math.max(0, Math.round(b.es || 0)));
@@ -58,10 +65,10 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
             // ef نهاية غير شاملة: البند شغال من es لحد ef-1. اليوم اللي بعد نهايته مش شغال فيه
             const a = Math.max(0, Math.min(total - 1, Math.round(b.es || 0)));
             const z = Math.max(0, Math.min(total, Math.round(b.ef || 0)));
-            for (let d = a; d < z; d += 1) running[d] += 1;
+            for (let d = a; d < z; d += 1) { running[d] += 1; runningItems[d].push(b); }
         }
         for (const row of start) row.sort((x, y) => (x.code || '').localeCompare(y.code || '') || x.name.localeCompare(y.name));
-        return { start, running };
+        return { start, running, runningItems };
     }, [items, total]);
 
     const [day, setDay] = useState(0);
@@ -96,6 +103,28 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
     const date = dateFor(project.start, day, project.weekend || [5, 6]);
     const dateLabel = `${WEEKDAY_AR[date.getDay()]} ${N(date.getDate())} ${MONTH_AR[date.getMonth()]} ${N(date.getFullYear())}`;
     const starting = days.start[day] || [];
+    // الطلب اليومي: كل تخصص شغال النهارده، بأطقمه وعماله وبنوده، وكل بند بكمية يومه
+    const demand = useMemo(() => {
+        const rows = new Map<string, { trade: string; crews: number; workers: number; items: { id: string; code: string; name: string; perDay: number; unit: string; workers: number }[] }>();
+        for (const it of (days.runningItems[day] || [])) {
+            const trade = String((it as unknown as { trade?: string }).trade || '');
+            const crew = Math.max(1, Math.round((it as unknown as { crew?: number }).crew || 1));
+            const size = crewSizeOf(trade);
+            const qty = Number((it as unknown as { qty?: number }).qty || 0);
+            const dur = Math.max(1, Math.round(it.dur || 1));
+            const perDay = qty > 0 ? qty / dur : 0;
+            const row = rows.get(trade) || { trade, crews: 0, workers: 0, items: [] };
+            row.crews += crew;
+            row.workers += crew * size;
+            row.items.push({ id: it.id, code: it.code, name: it.name, perDay, unit: String((it as unknown as { unit?: string }).unit || ''), workers: crew * size });
+            rows.set(trade, row);
+        }
+        const list = Array.from(rows.values()).filter((r) => r.items.length);
+        list.forEach((r) => r.items.sort((a, b) => b.perDay - a.perDay));
+        const totalCrews = list.reduce((n, r) => n + r.crews, 0);
+        const totalWorkers = list.reduce((n, r) => n + r.workers, 0);
+        return { list, totalCrews, totalWorkers, items: list.reduce((n, r) => n + r.items.length, 0) };
+    }, [days, day]);
     const running = days.running[day] || 0;
     const nextStart = useMemo(() => {
         for (let d = day + 1; d < total; d += 1) if ((days.start[d] || []).length) return d;
@@ -210,6 +239,26 @@ export function Sim({ project, schedule, onStart }: { project: Project; schedule
                 </ul>}
         </div>
 
+        <div className="boq-sim-demand">
+            <h3 className="boq-sim-title">مطلوب النهارده</h3>
+            {demand.items === 0
+                ? <p className="boq-sim-none">مفيش شغل مطلوب في اليوم ده.</p>
+                : <>
+                    {demand.list.map((r) => <div key={r.trade} className="boq-sim-trade">
+                        <div className="boq-sim-trade-head">
+                            <b>{TRADE_AR[r.trade] || r.trade}</b>
+                            <span>{crewsAr(r.crews)} = {workersAr(r.workers)}</span>
+                        </div>
+                        <ul>
+                            {r.items.map((it) => <li key={it.id}>
+                                <span className="boq-sim-demand-nm">{it.code ? <em>{it.code}</em> : null}{it.name}</span>
+                                <span className="boq-sim-demand-qty">{it.perDay > 0 ? `مطلوب النهارده: ${fmtQty(it.perDay)} ${it.unit}` : 'من غير كمية محددة'}</span>
+                            </li>)}
+                        </ul>
+                    </div>)}
+                    <p className="boq-sim-demand-total">النهارده محتاج {crewsAr(demand.totalCrews)} = {workersAr(demand.totalWorkers)}</p>
+                </>}
+        </div>
         <details className="boq-filmpick" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
             <summary>البنود اللي بتتحسب — {picked.length ? `${itemsAr(picked.length)} مختار من ${itemsAr(totalItems)}` : `كل البنود (${itemsAr(totalItems)})`}</summary>
             <div className="boq-filmpick-acts">

@@ -3870,3 +3870,21 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-pinlist { list-style: none; margin: 10px 0; padding: 0; max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .boq-pinlist li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ds-ink); border-bottom: 1px solid var(--ds-hairline); padding-bottom: 6px; }
 .boq-pinlist-day { color: var(--ds-ink-3); white-space: nowrap; font-size: 12px; }
+
+/* طلب اليوم: كل تخصص بأطقمه وعماله وكمية كل بند — تحت عدادات اليوم */
+.boq-sim-demand { border-top: 1px solid var(--ds-hairline); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.boq-sim-trade { display: flex; flex-direction: column; gap: 6px; }
+.boq-sim-trade-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ds-ink); }
+.boq-sim-trade-head b { font-size: 14px; }
+.boq-sim-trade-head span { color: var(--ds-ink-3); font-variant-numeric: tabular-nums; }
+.boq-sim-trade ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.boq-sim-trade li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 13px; color: var(--ds-ink-3); }
+.boq-sim-demand-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boq-sim-demand-nm em { font-style: normal; color: var(--ds-ink-3); margin-inline-end: 6px; }
+.boq-sim-demand-qty { white-space: nowrap; color: var(--ds-ink); font-variant-numeric: tabular-nums; }
+.boq-sim-demand-total { margin: 0; padding-top: 10px; border-top: 1px dashed var(--ds-hairline); font-size: 14px; font-weight: 700; color: var(--ds-ink); }
+.boq-sim-none { margin: 0; font-size: 14px; color: var(--ds-ink-3); }
+@media (max-width: 560px) {
+    .boq-sim-trade li { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .boq-sim-demand-nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}

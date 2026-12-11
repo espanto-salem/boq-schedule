@@ -299,10 +299,46 @@ export function durationOf(item: Item): number {
     return Math.min(MAX_DAYS, Math.max(1, Number.isFinite(d) ? d : 1));
 }
 
+/** أيام عمل من غير أي بند شغال = فراغ. بنقفل كل فراغ برابط FS من آخر بند خلص قبله لأول بند هيبدأ بعده */
+export function closeScheduleGaps(project: Project, maxIter = 24): { project: Project; closed: number; left: number } {
+    const gapsOf = (p: Project) => {
+        const sch = compute(p);
+        const total = Math.max(1, sch.total);
+        const busy = new Array<number>(total).fill(0);
+        for (const it of sch.items) {
+            const a = Math.max(0, it.es); const z = Math.min(total, it.ef);
+            for (let d = a; d < z; d += 1) busy[d] += 1;
+        }
+        const days: number[] = [];
+        for (let d = 0; d < total; d += 1) if (busy[d] === 0) days.push(d);
+        return { sch, days };
+    };
+    let cur = project;
+    let closed = 0;
+    for (let i = 0; i < maxIter; i += 1) {
+        const { sch, days } = gapsOf(cur);
+        if (!days.length) break;
+        const gap = days[0];
+        const before = sch.items.filter((x) => x.ef <= gap && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
+        const after = sch.items.filter((x) => x.es >= gap).sort((a, b) => a.es - b.es)[0];
+        if (!before || !after || before.id === after.id) break;
+        if (reachesPred(cur.items, before.id, after.id)) break; // الرابط ده هيعمل حلقة
+        const exists = cur.items.find((x) => x.id === after.id)?.preds?.some((p) => p.id === before.id);
+        if (exists) break;
+        cur = {
+            ...cur,
+            items: cur.items.map((x) => (x.id === after.id
+                ? { ...x, preds: (x.preds || []).concat([{ id: before.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'قفل فراغ في الجدول', conf: 'high' as const, status: 'approved' as const }]) }
+                : x)),
+        };
+        closed += 1;
+    }
+    return { project: cur, closed, left: gapsOf(cur).days.length };
+}
 export function autoSequence(project: Project): Project {
     const refined = applyCrossRules(refineLinks(autoSequenceBase(project)));
     // إزالة أي سابق مكرر لنفس البند (ممكن يتكرر من دمج القواعد المختلفة)
-    return {
+    const cleaned = {
         ...refined,
         items: refined.items.map((item) => {
             const seen = new Set<string>();
@@ -315,6 +351,16 @@ export function autoSequence(project: Project): Project {
             return preds.length === item.preds.length ? item : { ...item, preds };
         }),
     };
+    // القاعدة: مفيش يوم عمل فاضي في الجدول — بنقفل الفراغات بروابط FS وبعدها بنرجّع
+    return closeScheduleGaps(cleaned).project;
+}
+/** عدد أيام العمل اللي مفيش فيها أي بند شغال */
+export function scheduleGaps(project: Project): number {
+    const sch = compute(project);
+    const total = Math.max(1, sch.total);
+    const busy = new Array<number>(total).fill(0);
+    for (const it of sch.items) { const a = Math.max(0, it.es); const z = Math.min(total, it.ef); for (let d = a; d < z; d += 1) busy[d] += 1; }
+    return busy.filter((n) => n === 0).length;
 }
 export function autoSequenceBase(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
