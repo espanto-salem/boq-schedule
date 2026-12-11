@@ -57,7 +57,31 @@ export function readPalette(): Palette {
 
 export function Film({ project, schedule, name, onStart, stamp }: { project: Project; schedule: Schedule; name: string; onStart?: () => void; stamp?: string }) {
     // اختيار البنود: فاضي = كل البنود. الاختيار بيغيّر الأرقام كمان، مش الصورة بس.
-    const [picked, setPicked] = useState<string[]>([]);
+    // الاختيار بيفضل محفوظ على الجهاز: تحديث الصفحة ما يرجّعوش لكل البنود
+    const pickKey = `gadwal.film.pick:${(project.name || '').slice(0, 80)}:${project.start || ''}`;
+    const [picked, setPicked] = useState<string[]>(() => {
+        try {
+            const raw = localStorage.getItem(pickKey);
+            const a = raw ? JSON.parse(raw) : [];
+            return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [];
+        } catch {
+            return [];
+        }
+    });
+    // لو المشروع اتغير أو بنود اتشالت، الاختيار القديم ما يفضلش عالق
+    useEffect(() => {
+        const live = new Set((schedule.items || []).map((i) => i.id));
+        setPicked((prev) => {
+            const next = prev.filter((x) => live.has(x));
+            return next.length === prev.length ? prev : next;
+        });
+    }, [schedule]);
+    useEffect(() => {
+        try {
+            if (picked.length) localStorage.setItem(pickKey, JSON.stringify(picked));
+            else localStorage.removeItem(pickKey);
+        } catch { /* متصفح مقفول التخزين: الاختيار يشتغل للجلسة بس */ }
+    }, [picked, pickKey]);
     const [q, setQ] = useState('');
     const ids = picked.length ? picked : undefined;
     const pickList = useMemo(() => (schedule.items || []).slice().sort((a, b) => (a.es || 0) - (b.es || 0)), [schedule]);
