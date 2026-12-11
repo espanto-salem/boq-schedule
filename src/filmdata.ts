@@ -75,13 +75,21 @@ export function filmPlan(schedule: Schedule, project: Project, ids?: string[]): 
     const finishLabel = `${F(finish.getDate())}/${F(finish.getMonth() + 1)}/${F(finish.getFullYear())}`;
 
     const moments: FilmMoment[] = [];
-    if (maxConcurrent) moments.push({
-        day: Math.round((busiest.startDay + busiest.endDay) / 2),
-        span: { startDay: busiest.startDay, endDay: busiest.endDay },
-        title: `أزحم شهر: ${busiest.label} ${busiest.year}`,
-        line: `${activeAr(maxConcurrent)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.`,
-        tone: 'warn',
-    });
+    if (maxConcurrent) {
+        // رقمين من الخطة نفسها: كام بند شغال خلال الشهر، وأكتر يوم فيه كام بند في نفس الوقت
+        let peakDay = 0;
+        for (let day = busiest.startDay; day <= busiest.endDay; day += 1) {
+            const n = bars.filter((b) => b.es <= day && b.ef >= day).length;
+            if (n > peakDay) peakDay = n;
+        }
+        moments.push({
+            day: Math.round((busiest.startDay + busiest.endDay) / 2),
+            span: { startDay: busiest.startDay, endDay: busiest.endDay },
+            title: `أزحم شهر: ${busiest.label} ${busiest.year}`,
+            line: `${activeAr(maxConcurrent)} خلال الشهر — وأكتر يوم فيه ${activeAr(peakDay)} في نفس الوقت.`,
+            tone: 'warn',
+        });
+    }
     const mid = (b: { es: number; ef: number }) => Math.max(2, Math.min(total - 2, Math.round((b.es + b.ef) / 2)));
     if (firstCritical) moments.push({
         day: mid(firstCritical),

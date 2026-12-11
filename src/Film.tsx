@@ -371,14 +371,23 @@ export function Film({ project, schedule, name, onStart, stamp }: { project: Pro
                 ctx.fillText(moment.line, W - padX - 22, boxY + 96);
                 ctx.fillStyle = C.ink; ctx.font = `500 18px ${FONT}`;
             } else {
-                // الرقم في كارت أزحم شهر = عدد الصفوف اللي فعلاً بتترسم وبتنوّر في الشهر ده، مش حساب تاني
-                const lineText = auditNum !== null ? `${activeAr(auditNum)} في نفس الوقت — أي تعطيل هنا بيظهر على طول في الجدول.` : moment.line;
-                ctx.fillText(lineText, W - padX - 22, boxY + 74);
+                // الرقم من الخطة (كام بند شغال خلال الشهر وأكتر يوم فيه) — الصفوف بتوضّحه، مش بتعرّفه
+                // والجملة كاملة لازم تظهر: لو مش داخلة في سطر، بنلفّها على سطرين بدل ما تتقص
+                const maxW = W - padX * 2 - 44;
+                if (ctx.measureText(moment.line).width <= maxW) ctx.fillText(moment.line, W - padX - 22, boxY + 74);
+                else {
+                    const words = moment.line.split(' ');
+                    let a = '';
+                    let b = '';
+                    words.forEach((wd) => { if (!b && ctx.measureText(`${a} ${wd}`.trim()).width <= maxW) a = `${a} ${wd}`.trim(); else b = `${b} ${wd}`.trim(); });
+                    ctx.fillText(a, W - padX - 22, boxY + 62);
+                    ctx.fillText(b, W - padX - 22, boxY + 86);
+                }
             }
         } else {
             // الكابشن العادي: عدّاد البنود الشغالة + الباقي. الشهر على المحور نفسه، فمش بنكرره هنا كل ٠٫٩ ثانية
             const monthTag = monthNow ? `${monthNow.label} ${monthNow.year} · ` : '';
-            const running = active > 0 ? `${monthTag}${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال دلوقتي');
+            const running = active > 0 ? `${monthTag}${activeAr(active)} في نفس الوقت` : (focusRow ? `مفيش بند شغال في اليوم ده — اللي بعده: «${fitText(ctx, focusRow.name, W * 0.45)}»` : 'مفيش بند شغال في اليوم ده');
             ctx.fillStyle = C.ink; ctx.font = `600 20px ${FONT}`;
             ctx.fillText(running, W - padX - 22, boxY + 40);
             ctx.fillStyle = C.muted; ctx.font = `500 18px ${FONT}`;
