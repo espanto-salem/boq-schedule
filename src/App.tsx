@@ -23,7 +23,7 @@ import { fileBase } from './filename';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
-import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar } from './ui';
+import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar, markDeleted } from './ui';
 import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
@@ -660,7 +660,7 @@ async function hardUpdate(): Promise<void> {
 
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
-    const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null);
+    const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null, { keepListRows: true });
     const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }] });
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
@@ -1653,6 +1653,7 @@ export function App() {
     const dropLocalEntry = (id: string) => {
         const latest = libRef.current;
         if (!latest.list.some((x) => x.id === id)) return;
+        markDeleted(id);
         clearVersions(id);
         if (latest.list.length <= 1) {
             // آخر مشروع: المكان بيفضل (التطبيق مش بيشتغل بمكتبة فاضية) بس الاسم والمحتوى بيروحوا

@@ -1,6 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-export function useLocalState(key: string, initial: unknown): [unknown, (value: unknown) => void, { ready: boolean; message?: string }] {
+// شواهد المسح: معرّفات المشاريع اللي المستخدم مسحها بنفسه — الحرس بيستخدمها عشان يفرّق بين مسح مقصود وكتابة ناقصة
+export const DELETED_KEY = 'boq.deleted.v1';
+export function markDeleted(id: string) {
+    try {
+        const raw = localStorage.getItem(DELETED_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        const next = Array.from(new Set((Array.isArray(arr) ? arr : []).concat([id]))).slice(-300);
+        localStorage.setItem(DELETED_KEY, JSON.stringify(next));
+    } catch (e) { void e; }
+}
+export function useLocalState(key: string, initial: unknown, opts?: { keepListRows?: boolean }): [unknown, (value: unknown) => void, { ready: boolean; message?: string }] {
     const [value, setValue] = useState<unknown>(() => {
         try {
             const raw = localStorage.getItem(key);
@@ -14,7 +24,24 @@ export function useLocalState(key: string, initial: unknown): [unknown, (value: 
     const flush = useCallback(() => {
         if (!pending.current) return;
         const v = pending.current.v; pending.current = null; window.clearTimeout(timer.current);
-        try { localStorage.setItem(key, JSON.stringify(v)); setWriteErr(false); } catch (e) { setWriteErr(true); }
+        // حرس المكتبة: أي كتابة بتشيل صف موجود في التخزين من غير مسح صريح بترجّعه — التخزين ما يصغرش بصمت
+        let out = v;
+        if (opts && opts.keepListRows) {
+            try {
+                const curRaw = localStorage.getItem(key);
+                const cur = curRaw ? JSON.parse(curRaw) : null;
+                const nextList = (v as { list?: { id?: string }[] } | null)?.list;
+                const curList = cur?.list;
+                if (Array.isArray(nextList) && Array.isArray(curList)) {
+                    const rawDel = localStorage.getItem(DELETED_KEY);
+                    const gone = new Set<string>(rawDel ? (JSON.parse(rawDel) as string[]) : []);
+                    const have = new Set(nextList.map((e) => e?.id));
+                    const back = curList.filter((e) => e && e.id && !have.has(e.id) && !gone.has(e.id));
+                    if (back.length) out = { ...(v as object), list: nextList.concat(back) };
+                }
+            } catch (e) { void e; }
+        }
+        try { localStorage.setItem(key, JSON.stringify(out)); setWriteErr(false); } catch (e) { setWriteErr(true); }
     }, [key]);
     useEffect(() => {
         const h = () => flush();
