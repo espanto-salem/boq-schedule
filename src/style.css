@@ -3864,3 +3864,9 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-opt-rate .boq-field { flex: 1 1 150px; min-width: 130px; }
 .boq-opt-rate .boq-muted { flex: 1 1 100%; margin: 0; }
 @media (max-width: 700px) { .boq-opt-rate-nm { flex: 1 1 100%; } .boq-opt-rate .boq-field { flex: 1 1 45%; } }
+
+/* شريط البنود المثبّتة فوق الجانت */
+.boq-pinbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin: 8px 0; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ds-accent) 45%, var(--ds-hairline)); background: color-mix(in srgb, var(--ds-accent) 10%, transparent); font-size: 13px; color: var(--ds-ink); }
+.boq-pinlist { list-style: none; margin: 10px 0; padding: 0; max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.boq-pinlist li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ds-ink); border-bottom: 1px solid var(--ds-hairline); padding-bottom: 6px; }
+.boq-pinlist-day { color: var(--ds-ink-3); white-space: nowrap; font-size: 12px; }

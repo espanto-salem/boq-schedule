@@ -753,6 +753,8 @@ export function App() {
     const [cloudProven, setCloudProven] = useState(false);
     // ديالوج مسح صف سحابي جوه الصفحة (بدل window.confirm اللي المتصفحات المؤتمتة بتقفله لوحدها)
     const [cDel, setCDel] = useState<{ id: string; name: string; dirty?: boolean } | null>(null);
+    // البنود المثبّتة: مكان واحد بيشوفهم فيه كلهم ويشيل التثبيت منهم مرة واحدة
+    const [unpinAsk, setUnpinAsk] = useState(false);
     const [cDelMsg, setCDelMsg] = useState<{ tone: 'busy' | 'ok' | 'err'; text: string } | null>(null);
     // تأكيد مسح مشروع من المكتبة: ديالوج جوه الصفحة (window.confirm بيتم قبوله أو قفله لوحده في متصفحات كتير)
     const [delProj, setDelProj] = useState<{ id: string; name: string; versions: number; cloud: boolean; last: boolean } | null>(null);
@@ -3369,6 +3371,30 @@ export function App() {
     const authPending = cUser === undefined && !authWaitOver;
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    const pinnedItems = useMemo(() => project.items.filter((it) => (it.pin || 0) > 0), [project.items]);
+    // صيغة العدد الصح للبنود المثبّتة
+    const pinsAr = (n: number) => n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
+    const unpinAll = () => {
+        const n = pinnedItems.length;
+        if (!n) { setUnpinAsk(false); return; }
+        update({ ...project, items: project.items.map((it) => (it.pin ? { ...it, pin: 0 } : it)) });
+        setUnpinAsk(false);
+        setToast(`شيلنا التثبيت من ${n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`} — الجدول اتحسب من جديد.`);
+    };
+    const unpinDialog = unpinAsk ? createPortal(<div className="boq-modal-back" onClick={() => setUnpinAsk(false)}>
+        <div className="boq-modal" role="dialog" aria-label="شيل التثبيت من البنود" onClick={(e) => e.stopPropagation()}>
+            <div className="boq-modal-head"><h2>شيل التثبيت</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setUnpinAsk(false)}>×</button></div>
+            <p className="boq-p">هتشيل التثبيت من {pinsAr(pinnedItems.length)}، والجدول هيتحسب من جديد بعدها.</p>
+            <ul className="boq-pinlist">
+                {pinnedItems.slice(0, 40).map((it) => <li key={it.id}>{it.code ? `${it.code} — ` : ''}{it.name}<span className="boq-pinlist-day">يوم {String((it.pin || 0) + 1)}</span></li>)}
+            </ul>
+            {pinnedItems.length > 40 ? <p className="boq-note">وفيه {pinsAr(pinnedItems.length - 40)} كمان.</p> : null}
+            <div className="boq-modal-acts">
+                <button type="button" className="boq-btn is-danger" onClick={unpinAll}>أيوه، شيل التثبيت{pinnedItems.length === 1 ? '' : ` من ${pinsAr(pinnedItems.length)}`}</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => setUnpinAsk(false)}>إلغاء</button>
+            </div>
+        </div>
+    </div>, document.body) : null;
     const cloudDeleteDialog = cDel ? createPortal(<div className="boq-modal-back" onClick={() => { if (!cBusy) setCDel(null); }}>
             <div className="boq-modal" role="dialog" aria-label="مسح مشروع" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>مسح مشروع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { if (!cBusy) setCDel(null); }}>×</button></div>
@@ -3903,6 +3929,7 @@ export function App() {
         </div>, document.body)}
 
         {cloudDeleteDialog}
+        {unpinDialog}
         {deleteAskDialog}
 
         {schedule.cycle && (() => {
@@ -4001,6 +4028,10 @@ export function App() {
             {reviewOpen && <Callout title="مراجعة العلاقات المقترحة" tone="note">
                 <ReviewPanel project={project} onChange={update} initialAudit={autoAudit} startClipped={startClipped} />
             </Callout>}
+            {pinnedItems.length > 0 && <div className="boq-pinbar" role="status">
+                <span>مثبّت: {pinsAr(pinnedItems.length)} — بتبدأ في يوم محدد ومش بتتحرك مع الجدول.</span>
+                <button type="button" className="boq-btn" onClick={() => setUnpinAsk(true)}>شوفهم وشيل التثبيت</button>
+            </div>}
             {winW < 768 && view !== 'net'
                 ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} />
                 : view === 'gantt'
