@@ -27,6 +27,7 @@ function fixture(n: number) {
     return { project: { ...emptyProject(), items }, name: 'مشروع تجريبي 119 بند' };
 }
 
+const gapMode = params.get('gap') === '1';
 const real = params.get('real') === '1';
 let project: any; let name: string;
 if (real) {
@@ -37,6 +38,11 @@ if (real) {
 } else {
     const f = fixture(want);
     project = f.project; name = f.name;
+    if (gapMode) {
+        // فراغ مقصود: بند متأخر بفارق انتظار، عشان شاشة اليوم الفاضي تتجرب
+        const items = project.items.map((it: any, i: number) => (i === project.items.length - 1 ? { ...it, pin: 0, preds: [{ id: project.items[i - 1].id, type: 'FS', lag: 8, src: 'user', status: 'approved' }] } : it));
+        project = { ...project, items };
+    }
 }
 const schedule = compute(project);
 // خطّاف إثبات: أي يوم فيه كام بند بيبدأ وكام شغال — بيتقارن باللي على الشاشة
@@ -56,6 +62,6 @@ const raw = (schedule.items as unknown as { id: string; code?: string; name?: st
 
 createRoot(document.getElementById('root') as HTMLElement).render(
     <div style={{ padding: 24, direction: 'rtl', maxWidth: 860, margin: '0 auto', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Sim project={project} schedule={schedule} onOpen={(id) => { (window as any).__opened = id; }} />
+        <Sim project={project} schedule={schedule} onOpen={(id) => { (window as any).__opened = id; }} onCloseGap={(g) => { (window as any).__gapClose = g; }} />
     </div>,
 );

@@ -3872,6 +3872,11 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-pinlist-day { color: var(--ds-ink-3); white-space: nowrap; font-size: 12px; }
 
 /* طلب اليوم: كل تخصص بأطقمه وعماله وكمية كل بند — تحت عدادات اليوم */
+.boq-sim-gap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ds-hairline); background: var(--ds-bg1); }
+.boq-sim-gap-line { margin: 0; font-size: 13px; color: var(--ds-ink); }
+.boq-sim-gap.is-pinned { border-color: color-mix(in srgb, var(--ds-red) 45%, var(--ds-hairline)); }
+.boq-sim-gap.is-lag { border-color: color-mix(in srgb, var(--ds-amber, #f2a93b) 45%, var(--ds-hairline)); }
+@media (max-width: 560px) { .boq-sim-gap { flex-direction: column; align-items: stretch; } }
 .boq-sim-demand { border-top: 1px solid var(--ds-hairline); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .boq-sim-trade { display: flex; flex-direction: column; gap: 6px; }
 .boq-sim-trade-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ds-ink); }

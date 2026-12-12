@@ -382,6 +382,26 @@ export function scheduleGaps(project: Project): number {
     for (const it of sch.items) { const a = Math.max(0, it.es); const z = Math.min(total, it.ef); for (let d = a; d < z; d += 1) busy[d] += 1; }
     return busy.filter((n) => n === 0).length;
 }
+/** ليه اليوم ده فاضي: مثبّت، ولا انتظار بفارق، ولا مفيش رابط أصلاً — وبأسماء البنود عشان الشاشة تقولها */
+export interface GapExplain { kind: 'pinned' | 'lag' | 'free' | 'none'; before?: string; after?: string; pinDay?: number; lagDays?: number; predName?: string; succName?: string }
+export function explainGap(project: Project, day: number): GapExplain {
+    const sch = compute(project);
+    const before = sch.items.filter((x) => x.ef <= day && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
+    const after = sch.items.filter((x) => x.es >= day).sort((a, b) => a.es - b.es)[0];
+    if (!before || !after || before.id === after.id) return { kind: 'none' };
+    const succ = project.items.find((x) => x.id === after.id);
+    if (succ && (succ.pin || 0) > 0) return { kind: 'pinned', after: after.id, pinDay: succ.pin || 0, succName: succ.name };
+    // رابط بفارق هو اللي مأخّر اللي بعده
+    const lagLink = project.items.flatMap((it) => (it.preds || []).map((pr) => ({ succ: it, pr })))
+        .filter(({ succ: sc, pr }) => pr.lag > 0 && sc.id === after.id && pr.id === before.id)[0];
+    if (lagLink) return { kind: 'lag', before: before.id, after: after.id, lagDays: lagLink.pr.lag, predName: project.items.find((x) => x.id === lagLink.pr.id)?.name, succName: after.name };
+    if (before.ef < day) {
+        const anyLag = project.items.some((it) => (it.preds || []).some((pr) => pr.lag > 0));
+        if (anyLag) return { kind: 'lag', before: before.id, after: after.id, lagDays: day - before.ef, predName: before.name, succName: after.name };
+    }
+    const linked = (succ?.preds || []).some((pr) => pr.id === before.id);
+    return { kind: linked ? 'lag' : 'free', before: before.id, after: after.id, predName: before.name, succName: after.name };
+}
 export function autoSequenceBase(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
     // تصنيف الصبّات من kindOf/elementOf (فيهم حماية من كلمات الوصف المضللة زي «تكسير المكعبات» و«رقاب الأعمدة»)

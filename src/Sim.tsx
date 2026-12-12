@@ -1,7 +1,7 @@
 // «محاكاة اليوم»: شريط تتمرّج عليه على أيام المشروع، وكل يوم بيقول مين بيبدأ فيه وكام بند شغال.
 // مفيش رسوم جدول هنا ومفيش كانفس: كله من بيانات الخطة نفسها، ونفس اليوم بيدي نفس النتيجة دايمًا.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { dateFor } from './boq';
+import { dateFor, explainGap, shortName } from './boq';
 import { crewSizeOf } from './analysis';
 import type { Project, Schedule } from './boq';
 
@@ -23,9 +23,10 @@ const workDaysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ?
 
 interface SimItem { id: string; code: string; name: string; es: number; ef: number; dur: number; critical: boolean }
 
-export function Sim({ project, schedule, onStart, onOpen }: { project: Project; schedule: Schedule; onStart?: () => void; onOpen?: (id: string) => void }) {
+export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { project: Project; schedule: Schedule; onStart?: () => void; onOpen?: (id: string) => void; onCloseGap?: (g: { kind: 'free' | 'lag' | 'pinned'; from: string; to: string; lagDays: number }) => void }) {
     // نفس اختيار البنود اللي كان في الفيلم: بيفضل محفوظ على الجهاز، وبيغيّر الأرقام مش الصورة بس
     const pickKey = `gadwal.film.pick:${(project.name || '').slice(0, 80)}:${project.start || ''}`;
+    const [gapAsk, setGapAsk] = useState(false);
     const [picked, setPicked] = useState<string[]>(() => {
         try {
             const raw = localStorage.getItem(pickKey);
@@ -126,6 +127,9 @@ export function Sim({ project, schedule, onStart, onOpen }: { project: Project; 
         return { list, totalCrews, totalWorkers, items: list.reduce((n, r) => n + r.items.length, 0) };
     }, [days, day]);
     const running = days.running[day] || 0;
+    // اليوم الفاضي لازم يقول سببه — مثبّت ولا انتظار ولا مفيش رابط — وبأسماء البنود
+    const gap = running === 0 ? explainGap(project, day) : null;
+    const gapNames = gap && gap.kind !== 'none' ? { before: shortName(gap.predName || '', '', false, 5), after: shortName(gap.succName || '', '', false, 5) } : null;
     const nextStart = useMemo(() => {
         for (let d = day + 1; d < total; d += 1) if ((days.start[d] || []).length) return d;
         return -1;
@@ -240,6 +244,27 @@ export function Sim({ project, schedule, onStart, onOpen }: { project: Project; 
                     </li>)}
                 </ul>}
         </div>
+
+        {gap && gap.kind !== 'none' ? <div className={`boq-sim-gap is-${gap.kind}`} role="status">
+            <p className="boq-sim-gap-line">
+                {gap.kind === 'pinned'
+                    ? <>فاضي لأن «{gapNames?.after}» مثبّت على يوم {N((gap.pinDay || 0) + 1)}.</>
+                    : gap.kind === 'lag'
+                        ? <>فاضي بسبب تأخير {N(gap.lagDays || 0)} يوم على الرابط {gapNames?.before} ← {gapNames?.after}.</>
+                        : <>فاضي لأنه مفيش رابط بين {gapNames?.before} و{gapNames?.after}.</>}
+            </p>
+            {onCloseGap && gap.before && gap.after ? <button
+                type="button"
+                className={`boq-btn${gapAsk ? ' is-primary' : ''}`}
+                onClick={() => {
+                    if (!gapAsk) { setGapAsk(true); return; }
+                    setGapAsk(false);
+                    onCloseGap({ kind: gap.kind as 'free' | 'lag' | 'pinned', from: gap.before as string, to: gap.after as string, lagDays: gap.lagDays || 0 });
+                }}
+            >{gapAsk
+                ? (gap.kind === 'pinned' ? 'متأكد؟ هفك التثبيت عن بند واحد' : gap.kind === 'lag' ? `متأكد؟ هصفّر التأخير (${N(gap.lagDays || 0)} يوم)` : 'متأكد؟ اربطهم')
+                : 'اقفل الفراغ'}</button> : null}
+        </div> : null}
 
         <div className="boq-sim-demand">
             <h3 className="boq-sim-title">مطلوب النهارده</h3>
