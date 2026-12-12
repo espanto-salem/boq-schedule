@@ -207,7 +207,7 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
         {busy ? <p className="boq-muted">بنعيد الحساب…</p> : null}
 
         <div className="boq-sub">منحنى الوقت والتكلفة</div>
-        <Paragraph>كل نقطة خطة كاملة ممكن تنفيذها: التاريخ في الأفقي، وتكلفة العمالة في الرأسي. دوس على أي نقطة تشوف تفاصيلها وتنزّل خطة أطقمها.</Paragraph>
+        <Paragraph>كل نقطة خطة كاملة ممكن تنفيذها: أيام العمل في الأفقي، وتكلفة العمالة في الرأسي. دوس على أي نقطة تشوف تفاصيلها وتنزّل خطة أطقمها.</Paragraph>
         <FrontierChart points={out.frontier} sel={sel} onSelect={setSel} />
         <div className="boq-legend2">
             <span><i style={{ background: 'var(--ds-ink)' }} />خطتك الحالية ({base.finish} يوم · {money(base.money || 0)} ج.م)</span>

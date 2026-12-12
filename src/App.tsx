@@ -4037,6 +4037,7 @@ export function App() {
 
         {project.items.length > 0 && holDeduct.hit.length > 0 ? <details className="boq-note boq-holn">
             <summary>المدة مطروح منها {holDeduct.hit.length} يوم إجازة رسمية — شوف الأيام</summary>
+            <p className="boq-caption">الأيام دي أيام عمل اتشالت من المدة. تاريخ الانتهاء بيتحرك بأيام تقويمية أكتر منها، لأن الإجازة بتزحزح الشغل اللي بعدها على أيام تقويمية كمان — عشان كده ممكن تشوف فرق بين عدد الإجازات وحركة النهاية.</p>
             <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
         </details> : null}
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
