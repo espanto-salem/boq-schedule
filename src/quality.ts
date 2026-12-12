@@ -1,7 +1,6 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
-import { auditLinks } from './logic';
-import { CURING_RULES } from './kb';
+import { auditLinks, DEFAULT_CURING } from './logic';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
@@ -60,7 +59,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // أطول فترة معالجة معروفة في قاعدة المعرفة: الفارق اللي جواها انتظار معالجة، مش بند ناقص.
     // قاعدة «التأخير الطويل» كانت بتعلّم على اللاج اللي محرك المعالجة نفسه بيضيفه (7 أيام بين صبتين) —
     // يعني الجدول يطلع من «اربطهم تلقائي» وفيه عيب من قواعده.
-    const curingMax = Math.max(0, project.curing ?? 0, ...CURING_RULES.map((r) => r.days || 0));
+    const curingMax = Math.max(0, project.curing ?? DEFAULT_CURING);
     const gapDefect = (item: { preds?: { id: string; lag?: number }[] }) => (item.preds || []).some((pred) => {
         const lag = Math.abs(pred.lag || 0);
         const P = byId.get(pred.id);
