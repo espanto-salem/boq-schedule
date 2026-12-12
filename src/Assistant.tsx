@@ -1,3 +1,4 @@
+import { APP_BILLING_REPLY, isAppBillingQuestion } from './billingQuestion';
 import { ensureAiConsent } from './ai';
 import { TRIAL_TXT } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
@@ -270,7 +271,7 @@ function deterministic(qRaw: string, project: Project, schedule: ReturnType<type
 export const __test_deterministic = deterministic;
 export const __test_digest = digest;
 
-async function askAI(question: string, facts: string, history: Msg[]): Promise<string> {
+async function askAI(question: string, facts: string, history: Msg[], billingGuard = false): Promise<string> {
     if (!ensureAiConsent()) throw new Error('no-consent');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
@@ -284,7 +285,7 @@ async function askAI(question: string, facts: string, history: Msg[]): Promise<s
                 model: 'openai',
                 messages: [{
                     role: 'user',
-                    content: `انت مهندس تخطيط مصري قد الدنيا وبتتكلم بالعامية المصرية المحترمة. عندك تحتك حقائق محسوبة من جدول مشروع حقيقي (CPM). جاوب على سؤال المهندس باختصار ووضوح، واستخدم أرقام الحقائق فقط — ممنوع تخترع أي رقم أو تاريخ مش موجود في الحقائق. لو السؤال خارج البيانات المتاحة قوله بصراحة إن المعلومة مش عندك وانصحه يعمل إيه في التطبيق. خليك عملي ومباشر، ومتحطش عناوين طويلة.\n\nالحقائق المحسوبة:\n${facts}\n\n${prior ? `آخر المحادثة:\n${prior}\n\n` : ''}سؤال المهندس: ${question}`,
+                    content: `انت مهندس تخطيط مصري قد الدنيا وبتتكلم بالعامية المصرية المحترمة. عندك تحتك حقائق محسوبة من جدول مشروع حقيقي (CPM). جاوب على سؤال المهندس باختصار ووضوح، واستخدم أرقام الحقائق فقط — ممنوع تخترع أي رقم أو تاريخ مش موجود في الحقائق. لو السؤال خارج البيانات المتاحة قوله بصراحة إن المعلومة مش عندك وانصحه يعمل إيه في التطبيق. خليك عملي ومباشر، ومتحطش عناوين طويلة.${billingGuard ? ` لو السؤال عن تسعير التطبيق أو اشتراكه أو دفعه أو الاسترداد أو الفواتير، رد بالنص ده بس من غير أرقام ولا عروض: ${APP_BILLING_REPLY}` : ''}\n\nالحقائق المحسوبة:\n${facts}\n\n${prior ? `آخر المحادثة:\n${prior}\n\n` : ''}سؤال المهندس: ${question}`,
                 }],
                 max_tokens: 900,
             }),
@@ -842,6 +843,12 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
     const send = async (raw: string) => {
         const question = raw.trim();
         if (!question || busy || chatLocked) return;
+        if (isAppBillingQuestion(question)) {
+            setText('');
+            setMsgs((prev) => prev.concat([{ role: 'user', text: question }, { role: 'bot', text: APP_BILLING_REPLY }]));
+            window.setTimeout(() => listRef.current?.scrollTo({ top: 1e6, behavior: 'smooth' }), 60);
+            return;
+        }
         setBusy(true);
         setText('');
         setMsgs((prev) => prev.concat([{ role: 'user', text: question }]));
@@ -854,7 +861,7 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
             } else {
                 setMsgs((prev) => prev.concat([{ role: 'bot', text: 'بستخدم خدمة التحليل… (ممكن تاخد ثواني)' }]));
                 try {
-                    const reply = await askAI(question, digest(project, schedule, an, name), msgs);
+                    const reply = await askAI(question, digest(project, schedule, an, name), msgs, true);
                     setMsgs((prev) => prev.slice(0, -1).concat([{ role: 'bot', text: reply }]));
                     consume('ask');
                 } catch (error) {
