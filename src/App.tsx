@@ -15,7 +15,7 @@ import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, use
 const Assistant = lazy(() => import('./Assistant').then((m) => ({ default: m.Assistant })));
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
-import { ABSURD_DAYS_PER_ITEM } from './quality';
+import { ABSURD_DAYS_PER_ITEM, scheduleQuality, approvalState } from './quality';
 import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
 import { applyWeekend } from './weekend';
@@ -5403,9 +5403,17 @@ export function App() {
                 </div>
             </div>;
         })()}
-        {exportOpen && <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
+        {exportOpen && (() => {
+            // التحذير ده بيقول الحقيقة اللي المستلم هيلاقيها: الجدول مش معتمد ولا هيتعتمد قبل ما الملاحظات تتحل
+            const ap = approvalState(scheduleQuality(schedule, project), 90);
+            const blocked = ap.key === 'invalid' || ap.key === 'review';
+            return <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
+                {blocked ? <div className="boq-export-msg is-warn" role="alert">
+                    <b>الجدول ده «{ap.label}» — الاعتماد مقفول.</b>
+                    <br />التصدير مش هيتوقف، بس اللي هيستلم الملف مش هيقدر يعتمد الجدول قبل ما تتحل: {ap.reasons.join('، ')}.
+                </div> : null}
                 <div className="boq-export-sec">
                     <span className="boq-export-cap">1 · تصدير الجدول الزمني (يفتح في بريمافيرا أو MS Project)</span>
                     <div className="boq-modal-acts">
@@ -5458,7 +5466,8 @@ export function App() {
                 {exportMsg && exportMsg.kind === 'busy' ? <div className="boq-prog" aria-hidden="true"><i /></div> : null}
                 <p className="boq-caption">الملف بيتنزّل مباشرة على جهازك. الـ PDF بصفحات A4 عرضية، وكل حاجة بتتولّد على جهازك. ولو التنزيل مش راضي، «معاينة للطباعة» شغالة حتى من غير نت.</p>
             </div>
-        </div>}
+        </div>;
+        })()}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
             <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
             <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
