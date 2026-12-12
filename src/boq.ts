@@ -872,12 +872,26 @@ export function compute(project: Project, constraints?: Record<string, number>):
         ls.set(id, finish - d);
     });
 
+    // صفوف التعديل السعري مالهاش زمن، فبنتحرك تاريخها على البند اللي قبلها عشان ما يطلعش نهاية قبل البداية
+    const anchorEs = new Map<string, number>();
+    const anchorEf = new Map<string, number>();
+    const anchorLs = new Map<string, number>();
+    const anchorLf = new Map<string, number>();
+    {
+        let lastEs = 0; let lastEf = 0; let lastLs = 0; let lastLf = 0;
+        for (const item of items) {
+            if (adjust.has(item.id)) { anchorEs.set(item.id, lastEs); anchorEf.set(item.id, lastEf); anchorLs.set(item.id, lastLs); anchorLf.set(item.id, lastLf); continue; }
+            lastEs = es.get(item.id) || 0; lastEf = ef.get(item.id) || 0;
+            lastLs = ls.get(item.id) || 0; lastLf = lf.get(item.id) || 0;
+        }
+    }
     const out: Computed[] = items.map((item) => {
         const d = dur.get(item.id) as number;
-        const start = es.get(item.id) || 0;
-        const finish = ef.get(item.id) || 0;
-        const lateStart = ls.get(item.id) || 0;
-        const lateFinish = lf.get(item.id) || 0;
+        const start = adjust.has(item.id) ? (anchorEs.get(item.id) || 0) : (es.get(item.id) || 0);
+        const finish = adjust.has(item.id) ? (anchorEf.get(item.id) || 0) : (ef.get(item.id) || 0);
+        // صف التعديل بياخد سماحية البند اللي بيشرحه، مش سماحية محسوبة على صفر مدة
+        const lateStart = adjust.has(item.id) ? (anchorLs.get(item.id) ?? 0) : (ls.get(item.id) || 0);
+        const lateFinish = adjust.has(item.id) ? (anchorLf.get(item.id) ?? 0) : (lf.get(item.id) || 0);
         const tf = Math.max(0, Math.round(lateStart - start));
         return {
             ...item,

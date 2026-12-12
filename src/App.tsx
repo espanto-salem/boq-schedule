@@ -1210,8 +1210,10 @@ export function App() {
     };
     const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean }) => {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
+        // مفيش كتابة لو المحتوى زي اللي متخزن فعلًا (مش زي اللي في الذاكرة: أول بذر للديمو لازم يتكتب)
         const fp = projectFp(next);
-        if (fp && fp === lastWriteFp.current) return;
+        const storedFp = (() => { try { const raw = localStorage.getItem('boq.projects.v1'); return raw ? projectFp(JSON.parse(raw) as Lib) : ''; } catch (e) { void e; return ''; } })();
+        if (fp && (fp === lastWriteFp.current || fp === storedFp)) return;
         try {
             // أي صف كان متخزن واختفى من الكتابة الجديدة — جهاز أو سحابة — لازم يبقى وراه مسح صريح
             const known = new Set(libRef.current.list.map((e) => e.id));
