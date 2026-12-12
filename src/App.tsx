@@ -2367,6 +2367,9 @@ export function App() {
         }
         return dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend);
     }, [project.start, project.weekend, schedule.total, schedule.calBaseISO, schedule.calTotal]);
+    // البند اللي بيحدد نهاية المشروع + هل إنتاجيته مش واقعية (نفس منطق فاحص الجودة)
+    const endDriver = schedule.endDriverId ? byId.get(schedule.endDriverId) : undefined;
+    const endDriverRisk = !!endDriver && !endDriver.manualSet && (endDriver.dur || 0) >= 45 && ((endDriver.prod || 0) <= 0 || (endDriver.prod || 0) * Math.max(1, endDriver.crew || 0) < 1);
     // الاستيراد: مقارنة المحسوب بأرقام الملف بند بند — مفيش بانر لو صفر فرق
     const importDiff = useMemo(() => {
         const out: { id: string; code: string; name: string; fileStart: string; fileEnd?: string; calcStart: string; calcEnd: string }[] = [];
@@ -4101,9 +4104,16 @@ export function App() {
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${durSplit(project, schedule).cal} يوم تقويمي`} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : 'ميلادي'} icon="end" />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
+        </div> : null}
+
+        {/* اسم البند اللي بيحدد النهاية — التاريخ مبيطلعش من الفراغ، والقرار بتاعه للمستخدم */}
+        {endDriver && !schedule.cycle && project.items.length > 0 ? <div className={`boq-enddriver${endDriverRisk ? ' is-risk' : ''}`} role="status">
+            <span>تاريخ النهاية <bdi dir="ltr">{fmtDate(end)}</bdi> جاي من بند واحد: <b>{endDriver.code ? `${endDriver.code} · ` : ''}{endDriver.name}</b> — {itemDurLabel(endDriver, project)}</span>
+            {endDriverRisk ? <span className="boq-enddriver-risk">إنتاجيته {endDriver.prod || 0} × طاقم {endDriver.crew || 0} — رقم مش واقعي لبند تنفيذي، فالنهاية دي مش صالحة للاعتماد. صحّح الإنتاجية، أو علّمه بند توريد طويل الأجل وحدد مدة التوريد.</span> : null}
+            <button type="button" className="boq-btn is-quiet" onClick={() => pick(endDriver.id)}>افتح البند</button>
         </div> : null}
 
         {project.items.length > 0 ? (() => {

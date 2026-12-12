@@ -1,0 +1,12 @@
+import { SAMPLE, compute, isAdjustmentName } from '../src/boq';
+const p = structuredClone(SAMPLE);
+const base = p.items.filter(x => !isAdjustmentName(x.name));
+const anchor = structuredClone(base[0]);
+anchor.id = 'A1'; anchor.code = 'A1'; anchor.name = 'بند أساسي'; anchor.preds = []; anchor.manual = 6; anchor.manualSet = true;
+const adj = structuredClone(base[0]);
+adj.id = 'ADJ'; adj.code = 'ADJ'; adj.name = 'علاوة على البند السابق'; adj.preds = [];
+p.items = [anchor, adj];
+const plan = compute(p);
+const a = plan.items.find(x => x.id === 'A1');
+const b = plan.items.find(x => x.id === 'ADJ');
+console.log(JSON.stringify({anchor: {dur: a.dur, es: a.es, ef: a.ef}, adj: {dur: b.dur, es: b.es, ef: b.ef, tf: b.tf}}));

@@ -1,0 +1,12 @@
+import { SAMPLE, compute, isAdjustmentName } from '../src/boq';
+import { scheduleQuality } from '../src/quality';
+import { approvalState } from '../src/quality';
+const p = structuredClone(SAMPLE);
+const items = p.items.filter(x => !isAdjustmentName(x.name));
+const last = items[items.length - 1];
+items.push({ id: 'FC1', code: '16-1', name: 'تركيب فقط صناديق حريق', unit: 'عدد', qty: 4, prod: 0.03, crew: 2, prodSrc: 'lib', trade: last.trade, stage: last.stage, preds: [{ id: last.id, type: 'FS', lag: 0 }] });
+p.items = items;
+const plan = compute(p);
+const rep = scheduleQuality(plan, p);
+const appr = approvalState(rep, 90);
+console.log(JSON.stringify({ driver: plan.endDriverId, score: rep.score, kinds: rep.issues.map(i => i.kind), verdict: appr.key, label: appr.label, reasons: appr.reasons }, null, 1));

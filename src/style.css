@@ -4053,3 +4053,9 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 /* اسم البند كامل في أول سطر من شيت التفاصيل (الصف نفسه بيقصّ على سطرين) */
 .boq-ifullname { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .boq-ifullname b { font-weight: 600; }
+
+/* البند اللي بيحدد نهاية المشروع: الاسم ظاهر جنب التاريخ، والخطر بلون واضح */
+.boq-enddriver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); font-size: 13px; color: var(--ds-ink-2); }
+.boq-enddriver b { color: var(--ds-ink); font-weight: 600; }
+.boq-enddriver.is-risk { border-color: #f3c0b8; background: #fff5f3; }
+.boq-enddriver-risk { color: #b42318; font-weight: 600; }

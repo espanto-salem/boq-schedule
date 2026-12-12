@@ -669,6 +669,8 @@ export interface Schedule {
     cycle: boolean;
     cycleIds: string[];
     criticalIds: string[];
+    /** البند اللي تاريخ نهاية المشروع جاي منه فعلًا — الشاشة لازم تقول اسمه */
+    endDriverId?: string;
 }
 
 /** تجميع بنود الجانت في مراحل (نفس تقسيم شيتات المقايسة item.sec) مرتبة بأقرب بداية */
@@ -886,7 +888,10 @@ export function compute(project: Project, constraints?: Record<string, number>):
         }
     }
     const out: Computed[] = items.map((item) => {
-        const d = dur.get(item.id) as number;
+        // صف التعديل بياخد مدة البند اللي بيشرحه — مش صفر مع امتداد أيام على التواريخ
+        const d = adjust.has(item.id)
+            ? Math.max(0, Math.round((anchorEf.get(item.id) ?? 0) - (anchorEs.get(item.id) ?? 0)))
+            : (dur.get(item.id) as number);
         const start = adjust.has(item.id) ? (anchorEs.get(item.id) || 0) : (es.get(item.id) || 0);
         const finish = adjust.has(item.id) ? (anchorEf.get(item.id) || 0) : (ef.get(item.id) || 0);
         // صف التعديل بياخد سماحية البند اللي بيشرحه، مش سماحية محسوبة على صفر مدة
@@ -925,7 +930,17 @@ export function compute(project: Project, constraints?: Record<string, number>):
 
     const criticalIds = out.filter((item) => item.critical).sort((a, b) => a.es - b.es).map((item) => item.id);
     void byIdOut;
-    return { items: out, total, cycle, cycleIds, criticalIds };
+    // مين البند اللي بيحدد نهاية المشروع: أعلى نهاية بين البنود الحقيقية (مش صفوف التعديل)
+    let endDriverId: string | undefined;
+    {
+        let best = -1;
+        for (const item of out) {
+            if (adjust.has(item.id) || item.milestone) continue;
+            const finish = item.ef || 0;
+            if (finish >= best && finish > 0) { best = finish; endDriverId = item.id; }
+        }
+    }
+    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId };
 }
 
 const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

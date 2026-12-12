@@ -5,7 +5,7 @@ import { isAdjustmentName } from './boq';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -81,6 +81,15 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         const prod = (item as unknown as { prod?: number }).prod || 0;
         return base > 0 && prod > 0 && prod < base * 0.1;
     });
+    // البند اللي بيحدد نهاية المشروع: لو إنتاجيته مستحيلة أو مدته طويلة من إنتاجية، النهاية مش رقم صالح —
+    // لازم يتقال اسمه على الشاشة والقرار يبقى للمستخدم: يصحح الإنتاجية أو يعلّمه توريد طويل الأجل.
+    const driver = (schedule.items || []).find((item) => item.id === schedule.endDriverId);
+    const driverProd = driver ? ((driver as unknown as { prod?: number }).prod || 0) : 0;
+    const driverCrew = driver ? ((driver as unknown as { crew?: number }).crew || 0) : 0;
+    const driverManual = !!(driver as unknown as { manualSet?: boolean } | undefined)?.manualSet;
+    const driverDur = driver ? (driver.dur || 0) : 0;
+    const driverBad = !!driver && !driverManual && driverDur >= 45 && (driverProd <= 0 || driverProd * Math.max(1, driverCrew) < 1);
+    const driverText = driver ? `${nameOf(driver)} — ${driverDur} يوم، إنتاجيته ${driverProd || 0} × طاقم ${driverCrew || 0}، وهو اللي بيحدد تاريخ النهاية. إما صحّح الإنتاجية، أو علّمه بند توريد طويل الأجل وحدد مدة التوريد بدل الإنتاجية` : '';
     const highFloatLimit = Math.max(5, Math.round(total * 0.2));
     const highFloat = items.filter((item) => (item.tf || 0) > highFloatLimit);
     // مدة صفر في بند مش معلم = بتكسر منطق التسلسل، فبتتحسب؛ المعلم مقصود ومش عيب
@@ -127,6 +136,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
+        driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [driverText], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
@@ -134,14 +144,14 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
     const dismissed = new Set<string>(project.qDismissed || []);
     const shown = issues.filter((entry) => !dismissed.has(entry.kind));
-    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'absurd-prod' ? 4 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
     // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
     const baseAfterCycle = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
     // أي ملاحظة مانعة للاعتماد (حلقة، رابط معكوس، مدة مستحيلة) بتحط سقف على الدرجة نفسها، فالرقم مايخالفش الحكم
-    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'dayzero' || entry.kind === 'no-logic' || entry.kind === 'unplaced');
+    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'dayzero' || entry.kind === 'no-logic' || entry.kind === 'unplaced' || entry.kind === 'end-driver');
     const score = blocking.length ? Math.min(baseAfterCycle, BLOCKED_SCORE_CAP) : baseAfterCycle;
     // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
     const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
@@ -189,6 +199,8 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     const hard: string[] = [];
     // الحلقة والرابط المعكوس والبند المعزول بقوا بيسقّفوا الدرجة نفسها (تحت 90)، فمش محتاجين حكم تاني بيتخانق مع الرقم
     if (cnt('absurd-duration')) hard.push(`المدة الكلية أكتر من ${ABSURD_DAYS_PER_ITEM} يوم عمل للبند`);
+    const endDriver = report.issues.find((i) => i.kind === 'end-driver');
+    if (endDriver) hard.push(`${endDriver.short || endDriver.text} — تاريخ النهاية مش رقم صالح للاعتماد قبل ما البند ده يتصلح أو يتعلّم كتوريد طويل الأجل`);
     // بند من مرحلة لاحقة من غير سابق: مفيش اعتماد قبل ما يتربط — ده اللي بيمنع البند العايم من إنه يعدّي
     if (cnt('unplaced')) hard.push(`${cnt('unplaced')} بند بيبدأ من غير سابق ومش معلّم كنقطة بداية — اربطه من «تعديل العلاقات»، أو علّم عليه «نقطة بداية معتمدة» لو هو فعلًا بداية جبهة عمل`);
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
