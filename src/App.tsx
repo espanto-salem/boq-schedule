@@ -3378,9 +3378,9 @@ export function App() {
         <button type="button" className={sortMode === 'finish' ? 'is-on' : ''} aria-pressed={sortMode === 'finish'} onClick={() => setSortRaw('finish')}>تاريخ النهاية</button>
     </div>;
     // دفعات العرض: صفحة البنود وصفحة الإنتاجية كانت بتفرش كل البنود مرة واحدة (30 ألف بكسل على الموبايل)
-    const pageChunk = winW < 700 ? 40 : 200;
-    const prodChunk = winW < 700 ? 15 : 200;
-    const trackChunk = winW < 700 ? 25 : 200;
+    const pageChunk = winW < 700 ? 25 : 120;
+    const prodChunk = winW < 700 ? 12 : 120;
+    const trackChunk = winW < 700 ? 20 : 120;
     const trackPageList = schedule.items.slice(0, trackShown);
     // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
     const itemsFiltered = useMemo(() => {

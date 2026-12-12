@@ -3970,3 +3970,12 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
 .boq-blockline { display: block; margin: 6px 0 2px; color: var(--ds-red, #b42318); font-weight: 700; }
 .boq-ob-choice.is-first{border-color:#e36d42}
 .boq-reltype{width:auto;min-width:13em}
+
+/* الموبايل: صفحة البنود كانت بتفرش كل خانة على سطر لوحدها (≈200px للبند).
+   الاسم سطر واحد (الكامل في التفاصيل) والخانات على سطر واحد ورا بعض. */
+@media (max-width: 700px) {
+  .boq-irow:not(.is-open) { padding: 8px 12px; gap: 2px 10px; }
+  html body .boq-irow:not(.is-open) .boq-icell.is-name b { -webkit-line-clamp: 1; }
+  .boq-irow:not(.is-open) .boq-icell[data-label] { flex: 0 1 auto; font-size: 12px; }
+  .boq-irow:not(.is-open) .boq-icell[data-label]::before { font-size: 11px; }
+}

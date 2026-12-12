@@ -147,16 +147,16 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     // العناوين: اسم الشهر بس (السنة في سطر المدى فوق)، وبتتوزع على صفّين بمسافة محسوبة
     // من عرض الاسم نفسه — فمفيش اسمين متلاصقين مهما ضاق العرض
     const shownTicks: { idx: number; label: string; row: number }[] = [];
-    const lastRight = [-999, -999];
     const estW = (txt: string) => txt.length * 5.9 + 6;
+    let lastRight = -999;
     ticks.forEach((t) => {
         const x = t.idx * dayW;
         const label = t.idx === 0 ? t.label : MONTH_SHORT[new Date(`${cal[t.idx]}T00:00:00Z`).getUTCMonth()];
         const w = estW(label);
-        const row = lastRight[0] <= lastRight[1] ? 0 : 1;
-        if (x - lastRight[row] < 2) return;
-        lastRight[row] = x + w;
-        shownTicks.push({ idx: t.idx, label, row });
+        // سطر واحد مرتب: لو الشهر هيتلاصق مع اللي قبله بنسيبه (بدل ما نبادل بين سطرين)
+        if (x - lastRight < 6) return;
+        lastRight = x + w;
+        shownTicks.push({ idx: t.idx, label, row: 0 });
     });
     const rangeTxt = cal.length ? `من ${fmtDate(new Date(`${cal[0]}T00:00:00Z`))} إلى ${fmtDate(new Date(`${cal[cal.length - 1]}T00:00:00Z`))}` : '';
     const monthLines = ticks.filter((t, i) => i > 0).map((t) => t.idx);
@@ -202,7 +202,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                         <div className="gm-name" dir="rtl" title={it.name}>
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
                             {/* المدة والبداية/النهاية في الصف: الزيارة الميدانية تقرا الرقم من غير ما تفتح البند */}
-                            <span className="gm-meta">{it.dur} يوم · {dmy(it.es)}–{dmy(Math.max(it.es, it.ef - 1))}</span>
+                            <span className="gm-meta"><bdi>{it.dur} يوم</bdi> · <bdi dir="ltr">{dmy(it.es)} → {dmy(Math.max(it.es, it.ef - 1))}</bdi></span>
                             {openId === it.id ? <span className="gm-more">النهاية {endOf(it)}{it.critical ? ' · مسار حرج' : ''}</span> : null}
                             {/* سهم صغير: بيفتح الصف كامل (اسم كامل + أرقام) وبيقفله تاني — من غير ما يوسّع العمود */}
                             {openId === it.id ? <button type="button" className="gm-chev gm-chev-top" aria-label="اقفل تفاصيل الصف" onClick={(e) => { e.stopPropagation(); setOpenId(null); }}>▴</button> : null}
