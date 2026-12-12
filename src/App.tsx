@@ -1924,6 +1924,13 @@ export function App() {
             const m = mergeProjects(local, np, baseP);
             next = m.project; conflicts = m.conflicts;
         }
+        // مفيش تغيير حقيقي: بنحدّث العلامات وبس — مفيش كتابة على المكتبة ولا savedAt بيتحرك
+        if (JSON.stringify(next) === localJson) {
+            revRef.current[cid] = r.updatedAt;
+            lastSent.current[cid] = JSON.stringify(np);
+            setAckId(cid);
+            return;
+        }
         try { if (localJson !== JSON.stringify(next)) pushVersion(entryId, local, { force: true }); } catch (e) { void e; }
         revRef.current[cid] = r.updatedAt;
         // خط الأساس للمقارنة: آخر نسخة شفناها من السحابة. من غيرها «فيه تعديلات معلّقة» مش بيتعرف
