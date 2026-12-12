@@ -3553,13 +3553,14 @@ export function App() {
         if (entry) {
             // مين صاحب المشروع؟ مربوط بحساب = لازم يبان في قايمة الحساب اللي داخل دلوقتي.
             // مش مربوط بحساب = مشروع الجهاز، وبنفتحه تلقائيًا للضيف بس — لو داخل بحساب مش بنفتحه،
-            // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز.
+            // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز — وبنكمّل لمشروع الحساب.
             const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
-            if (!owned) return;
-            autoOpenKey.current = key;
-            setChosenFlag(true);
-            openEntry(entry.id);
-            return;
+            if (owned) {
+                autoOpenKey.current = key;
+                setChosenFlag(true);
+                openEntry(entry.id);
+                return;
+            }
         }
         // مفيش مشروع على الجهاز (جهاز جديد أو متصفح جديد): الحساب نفسه بيفتكر آخر مشروع فتحه،
         // فبنجيبه ونفتحه بدل ما الشاشة تقف على «تحب تبدأ إزاي؟» والمستخدم يفتكر إن التطبيق معلّق.
