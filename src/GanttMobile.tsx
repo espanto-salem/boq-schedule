@@ -79,7 +79,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     // لو المشروع أطول من كده، بنكبر اليوم لحد ما الشهر يبان (~40px) ونسيب السحب الأفقي.
     const fitDayW = trackView / (total + 1);
     // ملاءمة بحد أدنى 4px/يوم: الشريط كله بيدخل لما المشروع قصير، ولو طويل بنكبر لحد ما الشرايط تبقى قابلة للمس ويظهر السحب الأفقي
-    const dayW = zoom === 'fit' ? Math.max(4, fitDayW) : ZOOMS[zoom];
+    const dayW = zoom === 'fit' ? Math.max(1.6, fitDayW) : ZOOMS[zoom];
     const trackW = Math.ceil((total + 1) * dayW);
     const weekend = (project.weekend && project.weekend.length ? project.weekend : [5, 6]) as number[];
 
@@ -180,7 +180,9 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 <div className="gm-head-track">
                     <div className="gm-head-inner" style={{ width: trackW, transform: `translateX(${-scrollLeft}px)` }}>
                         {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
-                        {shownTicks.filter((t) => { const x = t.idx * dayW - scrollLeft; return x >= -2 && x + estW(t.label) <= trackView - 2; }).map((t) => <span key={t.idx} className={`gm-tick is-r${t.row}`} style={{ left: Math.min(t.idx * dayW, Math.max(0, trackW - estW(t.label))) }}>{t.label}</span>)}
+                        {shownTicks.map((t) => { const x = t.idx * dayW - scrollLeft; const w = estW(t.label); return { t, x, w }; })
+                            .filter((o) => o.x + o.w > 4 && o.x + o.w <= trackView - 2)
+                            .map((o) => <span key={o.t.idx} className={`gm-tick is-r${o.t.row}`} style={{ left: Math.min(Math.max(o.t.idx * dayW, scrollLeft + 2), Math.max(0, trackW - o.w)) }}>{o.t.label}</span>)}
                     </div>
                 </div>
             </div>

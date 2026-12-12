@@ -2180,7 +2180,15 @@ html body .boq-side .boq-sidenew:hover, html body .boq-side .boq-projtoggle:hove
 html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-head-name, .gm-name { box-sizing: border-box; width: 152px; min-width: 152px; }
 /* على الموبايل عمود الاسم بياكل نص الشاشة ويسيب الشريط 144px: بينزل 104 ويسيب 192px للتواريخ */
-@media (max-width: 430px) { .gm-head-name, .gm-name { width: 104px; min-width: 104px; } }
+@media (max-width: 430px) {
+  /* الموبايل: عمود الاسم أوسع، والاسم سطرين بحجم أصغر، وسهم الفتح مش جوه العمود
+     (كان بيغطي آخر كلمة ويخلي الاسم يتقرا 2–3 حروف) */
+  .gm-head-name, .gm-name { width: 140px; min-width: 140px; }
+  .gm-name { padding: 0 4px; }
+  .gm-name-t { font-size: 12px; line-height: 1.25; }
+  .gm-name .gm-chev { display: none; }
+  .gm-meta { font-size: 9px; }
+}
 .gm-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; white-space: normal; word-break: break-word; }
 .gm-row.is-sel .gm-name { background: #eef4ff; }
 .gm-track { position: relative; height: 100%; flex: 0 0 auto; }
