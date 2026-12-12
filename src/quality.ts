@@ -5,7 +5,7 @@ import { isAdjustmentName } from './boq';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -39,20 +39,29 @@ const nameOf = (item: Computed) => (item.code ? `${item.code} ${item.name}` : it
 export function scheduleQuality(schedule: Schedule, project: Project): QualityReport {
     // معلَم «تسليم المشروع» بيتولد تلقائي عشان المسار يبقى متماسك — مش رابط حقيقي،
     // فمش بنحسبه لاحق للبنود وإلا ملاحظة «بند بيخلص من غير لاحق» هتختفي وهي لسه موجودة
-    const items = (schedule.items || []).filter((item) => item.id !== '__finish' && !isAdjustmentName((item as unknown as { name?: string }).name || ''));
+    const items = (schedule.items || []).filter((item) => !isAdjustmentName((item as unknown as { name?: string }).name || ''));
     const total = Math.max(1, schedule.total || 1);
     const byId = new Map(items.map((item) => [item.id, item]));
+    // لاحق «حقيقي»: بنستثني معلَم التسليم المولّد تلقائي — المعلَم بيقفل الشبكة،
+    // بس مش رابط عمل حقيقي، فمينفعش يخفي بند معزول ولا يخفي نهاية مفتوحة في التحليل
     const successors = new Map<string, number>();
+    const realSucc = new Map<string, number>();
     items.forEach((item) => (item.preds || []).forEach((pred) => {
-        if (byId.has(pred.id)) successors.set(pred.id, (successors.get(pred.id) || 0) + 1);
+        if (!byId.has(pred.id)) return;
+        successors.set(pred.id, (successors.get(pred.id) || 0) + 1);
+        if (item.id !== '__finish') realSucc.set(pred.id, (realSucc.get(pred.id) || 0) + 1);
     }));
 
     // معلَم المشروع (اللي التطبيق نفسه بيولّده) مش بند مقايسة: نهايته مفيش بعدها حاجة بحكم التعريف، فمش ملاحظة
     const openStart = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (item.es || 0) > 0);
     // معلَم النهاية ملهوش لاحق بحكم التعريف — العكس هو الملاحظة: معلَم نهاية بيتربط بعده حاجة
     const openFinish = items.filter((item) => !item.milestone && (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
+    // مقياس تاني منفصل: بند لاحقه الوحيد هو معلَم التسليم — الشبكة سليمة، بس مفيش علاقة عمل حقيقية بعده
+    const milestoneOnly = items.length > 15
+        ? items.filter((item) => !item.milestone && (successors.get(item.id) || 0) > 0 && (realSucc.get(item.id) || 0) === 0)
+        : [];
     const finishHasSucc = items.filter((item) => item.milestone && (successors.get(item.id) || 0) > 0);
-    const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
+    const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (realSucc.get(item.id) || 0) === 0 && items.length > 1);
     // بند من مرحلة لاحقة من غير أي سابق: ده مش ملاحظة، ده الجدول مش جاهز. أول مرحلة في المشروع مش بتتحسب
     // (الحفر مالهوش سابق بحكم التعريف)، وأي مرحلة بعدها لازم تتربط بحاجة قبلها.
     // الإعفاء بقى أضيق: أول نشاط واحد بس (الأول بدايةً) هو اللي مسموح له يبدأ من غير سابق.
@@ -148,6 +157,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
         driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
         issue('prod-rule', prodRule, 'بنود إنتاجيتها جاية من قاعدة الأسعار ومطلعاليها مدة طويلة لكمية صغيرة: قيمة الإنتاجية في القاعدة غالبًا غلط — صحّحها في قاعدة الأسعار عشان متتكررش في أي مشروع تاني'),
+        issue('milestone-only', milestoneOnly, 'بنود متوصلة بتسليم المشروع بس: مفيش علاقة عمل حقيقية ببند بعدها — الربط بين التخصصات هو اللي بيقفلها'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
@@ -155,7 +165,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
     const dismissed = new Set<string>(project.qDismissed || []);
     const shown = issues.filter((entry) => !dismissed.has(entry.kind));
-    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'milestone-only' ? 1 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
@@ -181,6 +191,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'high-float': return one(n, `بند واحد بسماحية أكتر من ${highFloatLimit} يوم`, `# بنود بسماحية أكتر من ${highFloatLimit} يوم`, `بندين بسماحية أكتر من ${highFloatLimit} يوم`, `# بند بسماحية أكتر من ${highFloatLimit} يوم`);
             case 'unplaced': return one(n, 'بند واحد من مرحلة لاحقة بيبدأ من غير سابق', '# بنود من مراحل لاحقة بتبدأ من غير سابق', 'بندين من مراحل لاحقة بيبدأوا من غير سابق', '# بند من مراحل لاحقة بيبدأ من غير سابق');
             case 'end-driver': return n === 1 ? 'نهاية المشروع بقت من بند إنتاجيته مش واقعية' : '# بند بيحددوا نهاية المشروع بإنتاجية مش واقعية';
+            case 'milestone-only': return one(n, 'بند واحد متوصل بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس', 'بندين متوصلين بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس');
+            case 'prod-rule': return one(n, 'بند إنتاجيته من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', 'بندين إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية');
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
         }

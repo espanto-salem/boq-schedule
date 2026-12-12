@@ -791,8 +791,16 @@ export function durLabel(schedule: { total: number; calTotal?: number }): string
 
 /** صف تعديل سعري على بند سابق («شرح البند السابق»، «علاوة على البند السابق»…) — مش نشاط بيتجدول. */
 export function isAdjustmentName(name: string): boolean {
-    const t = String(name || '').trim();
-    return /^(شرح|علاوة|إضافة|اضافة)\s+(على\s+)?(البند|بند)/.test(t) || /^كما\s+سبق/.test(t) || /^البند\s+السابق/.test(t);
+    // الاسم في المقايسات المصرية بيبدأ بالوحدة: «بالمتر المكعب علاوة على البند…»، «بالعدد شرح البند السابق…»
+    // فبنشيل مقدمة الوحدة الأول، وبعدها بنشوف إذا كان صف تعديل سعري على بند سابق
+    const raw = String(name || '').trim();
+    const t = raw.replace(/^ب(?:ال)?(?:متر|عدد|مقطوعية|كيلو|طن|لتر)[^\s]*\s*[-–—:]?\s*/u, '').trim();
+    // بعد شيل مقدمة الوحدة، أول 80 حرف كفاية للحكم — «علاوة على البند…» أو «شرح البند السابق…» أو «بند مرادف»
+    const head = t.slice(0, 80);
+    return /^(?:علاوة|شرح|إضافة|اضافة|إضافي|اضافي|كما\s+سبق|البند\s+السابق|بند\s+مرادف)/.test(t)
+        || /(?:علاوة|شرح)\s+(?:على|علي|علی)\s+(?:البند|بند)/.test(head)
+        || /(?:شرح|إضافة|اضافة)\s+(?:البند|بند)/.test(head)
+        || /^بند\s+مرادف/.test(head);
 }
 
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {
@@ -892,17 +900,16 @@ export function compute(project: Project, constraints?: Record<string, number>):
     const importedCal = Array.isArray((project as unknown as { calendars?: unknown[] }).calendars) && ((project as unknown as { calendars?: unknown[] }).calendars as unknown[]).length > 0;
     const out: Computed[] = items.map((item) => {
         // صف التعديل بياخد مدة البند اللي بيشرحه — مش صفر مع امتداد أيام على التواريخ
-        const d = adjust.has(item.id)
-            ? Math.max(0, Math.round((anchorEf.get(item.id) ?? 0) - (anchorEs.get(item.id) ?? 0)))
-            : (dur.get(item.id) as number);
+        // صف التعديل السعري مش نشاط: مالوش مدة ومبيتحركش في الزمن — بيقف على بداية البند اللي بيشرحه
+        const d = adjust.has(item.id) ? 0 : (dur.get(item.id) as number);
         const start = adjust.has(item.id) ? (anchorEs.get(item.id) || 0) : (es.get(item.id) || 0);
-        const finish = adjust.has(item.id) ? (anchorEf.get(item.id) || 0) : (ef.get(item.id) || 0);
+        const finish = adjust.has(item.id) ? ((anchorEs.get(item.id) || 0) + 1) : (ef.get(item.id) || 0);
         // شرط ثابت في المخرجات لكل صف: مدة أي نشاط 1 يوم على الأقل، والنهاية مبتقلش عن البداية أبدًا.
         // الشاشات كلها بتحسب تاريخ النهاية بـ(ef - 1)، فالحارس هنا بيغطي الجدول والبنود والجانت والتصدير مع بعض.
         // المشاريع المستوردة بتقاويم بند-بند (startISO/endISO) تواريخها من الملف ومبتتلمسش — الحارس للصفوف اللي بنحسبها
         const imported = importedCal;
-        const durSafe = imported ? d : (item.milestone ? 0 : Math.max(1, Math.round(d)));
-        const finishSafe = imported ? finish : (item.milestone ? start + 1 : Math.max(start + durSafe, Math.round(finish)));
+        const durSafe = imported ? d : ((item.milestone || adjust.has(item.id)) ? 0 : Math.max(1, Math.round(d)));
+        const finishSafe = imported ? finish : ((item.milestone || adjust.has(item.id)) ? start + 1 : Math.max(start + durSafe, Math.round(finish)));
         // صف التعديل بياخد سماحية البند اللي بيشرحه، مش سماحية محسوبة على صفر مدة
         const lateStart = adjust.has(item.id) ? (anchorLs.get(item.id) ?? 0) : (ls.get(item.id) || 0);
         const lateFinish = adjust.has(item.id) ? (anchorLf.get(item.id) ?? 0) : (lf.get(item.id) || 0);
