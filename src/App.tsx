@@ -3445,9 +3445,10 @@ export function App() {
     const guestOn = guestFlag || (hasLocalLib && !forceAuth);
     const goAuth = () => { setForceAuth(true); setGuestFlag(false); setChosenFlag(false); setSetupOpen(false); setLibOpen(false); };
     // الجلسة لسه بتتأكد (cUser === undefined): مفيش أي واجهة ضيف ولا شاشة دخول قبل ما النتيجة تبان
-    // شبكة أمان: لو Firebase ما ردّش خلال ٦ ثواني منعرضش «لحظة…» للأبد
+    // شبكة أمان: أول تحميل بعد نشر جديد بينزل الحزمة الجديدة ويسجّل الـservice worker، وساعات بياخد أكتر من ٦ ثواني
+    // فالتايمر بقى ٢٠ ثانية — والتحقق لما يوصل التطبيق بيكمل لوحده من غير ما يطلب من حد يعمل reload
     const [authWaitOver, setAuthWaitOver] = useState(false);
-    useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 6000); return () => window.clearTimeout(t); }, []);
+    useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 20000); return () => window.clearTimeout(t); }, []);
     const authPending = cUser === undefined && !authWaitOver;
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
@@ -3554,9 +3555,9 @@ export function App() {
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
             {stage === 'stalled' && <>
-                <h1 className="boq-ob-h">مش قادر أتأكد من جلستك</h1>
-                <p className="boq-p">النت وصلت متأخر. مشروعك وبياناتك مش معروضة لحد ما نتأكد من الحساب.</p>
-                <button type="button" className="boq-btn is-primary" onClick={() => { window.location.reload(); }}>حاول تاني</button>
+                <h1 className="boq-ob-h">بنتأكد من جلستك… الشبكة بطيئة</h1>
+                <p className="boq-p">مشروعك وبياناتك زي ما هي. سيب الصفحة زي ما هي ولسه بنحاول — أول ما الجلسة تتأكد المشروع بيفتح لوحده.</p>
+                <button type="button" className="boq-btn is-primary" onClick={() => { window.location.reload(); }}>حاول تاني دلوقتي</button>
             </>}
             {stage === 'auth' && <>
                 {steps(1)}
