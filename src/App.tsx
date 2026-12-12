@@ -31,7 +31,7 @@ import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive, dynImport } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
-    jsonFor, automaticLinkNote, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
+    jsonFor, proposeGapClosure, automaticLinkNote, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Pred, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
@@ -4397,7 +4397,14 @@ export function App() {
                 <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
             </div>
         </div></section> : null}
-        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} onCloseGap={(g) => { const base = project; const succ = base.items.find((it) => it.id === g.to); if (!succ) return; const items = base.items.map((it) => { if (it.id !== g.to) return it; let preds = it.preds || []; if (g.kind === 'lag') preds = preds.map((pr) => (pr.id === g.from ? { ...pr, lag: 0 } : pr)); const has = preds.some((pr) => pr.id === g.from); if (!has) preds = preds.concat([{ id: g.from, type: 'FS' as LinkType, lag: 0, src: 'user' as const }]); const pin = g.kind === 'pinned' ? 0 : it.pin; return { ...it, preds, pin }; }); const next = { ...base, items }; projectRef.current = next; update(next); setToast(g.kind === 'pinned' ? 'فكينا التثبيت وقفلنا الفراغ.' : g.kind === 'lag' ? 'صفّرنا التأخير وقفلنا الفراغ.' : 'قفلنا الفراغ برابط FS.'); }} onOpenItem={(id) => { setPage('items'); setOpenId(id); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 80); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} onCloseGap={(day) => {
+            if (current.role === 'viewer') return;
+            const attempt = proposeGapClosure(project, day, (p) => applyCalDates(p, compute(p)));
+            if (!attempt.project) { setToast('مفيش رابط آمن بيقلل الأيام الفاضية. الجدول زي ما هو.'); return; }
+            projectRef.current = attempt.project;
+            update(attempt.project);
+            setToast(`الأيام الفاضية قلت من ${attempt.beforeCount} لـ ${attempt.afterCount}.`);
+        }} onOpenItem={(id) => { setPage('items'); setOpenId(id); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 80); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>

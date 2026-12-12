@@ -312,61 +312,103 @@ export function durationOf(item: Item): number {
     return Math.min(MAX_DAYS, Math.max(1, Number.isFinite(d) ? d : 1));
 }
 
-/** أيام عمل من غير أي بند شغال = فراغ. بنقفل كل فراغ برابط FS من آخر بند خلص قبله لأول بند هيبدأ بعده */
-export type GapReason = 'pinned' | 'lag' | 'cycle' | 'linked' | 'unreachable';
-export interface GapLeft { day: number; reason: GapReason }
-export function closeScheduleGaps(project: Project, maxIter = 24): { project: Project; closed: number; left: number; gaps: GapLeft[] } {
-    const gapsOf = (p: Project) => {
-        const sch = compute(p);
-        const total = Math.max(1, sch.total);
-        const busy = new Array<number>(total).fill(0);
-        for (const it of sch.items) {
-            const a = Math.max(0, it.es); const z = Math.min(total, it.ef);
-            for (let d = a; d < z; d += 1) busy[d] += 1;
-        }
-        const days: number[] = [];
-        for (let d = 0; d < total; d += 1) if (busy[d] === 0) days.push(d);
-        return { sch, days };
-    };
-    let cur = project;
-    let closed = 0;
-    const why = new Map<number, GapReason>();
-    // سبب إن الفراغ ما اتقفلش: مفيش بند قبله أو بعده، أو الرابط هيعمل حلقة، أو البند اللي بعده مثبّت، أو الفراغ جاي من فارق انتظار هو طلبه
-    const reasonFor = (p: Project, sch: ReturnType<typeof compute>, gap: number): GapReason => {
-        const before = sch.items.filter((x) => x.ef <= gap && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
-        const after = sch.items.filter((x) => x.es >= gap).sort((a, b) => a.es - b.es)[0];
-        if (!before || !after || before.id === after.id) return 'unreachable';
-        if ((after.pin || 0) > 0) return 'pinned';
-        const spans = p.items.some((it) => (it.preds || []).some((pr) => pr.lag > 0 && pr.id !== it.id));
-        if (spans) return 'lag';
-        if (reachesPred(p.items, before.id, after.id)) return 'cycle';
-        return 'linked';
-    };
-    for (let i = 0; i < maxIter; i += 1) {
-        const { sch, days } = gapsOf(cur);
-        if (!days.length) break;
-        const gap = days[0];
-        const before = sch.items.filter((x) => x.ef <= gap && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
-        const after = sch.items.filter((x) => x.es >= gap).sort((a, b) => a.es - b.es)[0];
-        if (!before || !after || before.id === after.id) { why.set(gap, 'unreachable'); break; }
-        // مثبّت: الحركة بتاعته بيد المستخدم — مفيش رابط بيتحط عشان نزحزحه
-        if ((after.pin || 0) > 0) { why.set(gap, 'pinned'); break; }
-        // الفراغ مش لازق في آخر بند خلص: يعني حاجة تانية (فارق انتظار أو سابق تاني) هي اللي مأخّرة اللي بعده — ده انتظار مقصود، مش فراغ يتقفل
-        if (before.ef < gap) { why.set(gap, 'lag'); break; }
-        if (reachesPred(cur.items, before.id, after.id)) { why.set(gap, 'cycle'); break; }
-        const exists = cur.items.find((x) => x.id === after.id)?.preds?.some((p) => p.id === before.id);
-        if (exists) { why.set(gap, 'linked'); break; }
-        cur = {
-            ...cur,
-            items: cur.items.map((x) => (x.id === after.id
-                ? { ...x, preds: (x.preds || []).concat([{ id: before.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'قفل فراغ في الجدول', ruleRef: 'CONTINUITY', conf: 'high' as const, status: 'accepted' as const }]) }
-                : x)),
-        };
-        closed += 1;
+/** يوم عمل فاضي: مفيش بند بيبدأ فيه ولا بند شغال فيه (نهاية البند غير شاملة) */
+export function emptyWorkdays(schedule: Schedule): number[] {
+    const total = Math.max(0, Math.round(schedule.total || 0));
+    const busy = new Uint8Array(total);
+    for (const it of schedule.items) {
+        const start = Math.max(0, Math.round(it.es || 0));
+        const end = Math.max(0, Math.round(it.ef || 0));
+        if (start < total) busy[start] = 1;
+        for (let d = start; d < Math.min(total, end); d += 1) busy[d] = 1;
     }
-    const rest = gapsOf(cur).days;
-    const gaps: GapLeft[] = rest.map((d) => ({ day: d, reason: why.get(d) || reasonFor(cur, gapsOf(cur).sch, d) }));
-    return { project: cur, closed, left: rest.length, gaps };
+    const empty: number[] = [];
+    busy.forEach((v, d) => { if (!v) empty.push(d); });
+    return empty;
+}
+export type GapReason = 'pinned' | 'lag' | 'slack' | 'cycle' | 'linked' | 'unchanged' | 'unreachable';
+export interface GapLeft { day: number; reason: GapReason }
+/** سبب الفراغ: البند اللي ماسكه فعلًا، ولو فيه رابط آمن بيقلل الأيام الفاضية بيتقال العدد قبل وبعد.
+ *  الكارت والزرار في الشاشة بيقروا من نفس الحساب ده — مفيش سببين متعارضين. */
+export interface GapExplain {
+    kind: GapReason | 'none' | 'ready';
+    before?: string; after?: string;
+    predName?: string; succName?: string; predCode?: string; succCode?: string;
+    pinDay?: number; lagDays?: number;
+    /** البند اللي بيمسك الفراغ: صاحب التثبيت، أو صاحب الفارق، أو السابق اللي بيخلص بعد الفراغ */
+    holdId?: string; holdCode?: string; holdName?: string;
+    /** الأيام الفاضية اللي الرابط بيشيلها (لما kind = ready بس) */
+    drop?: number;
+}
+export interface GapProposal { project?: Project; explain: GapExplain; beforeCount: number; afterCount: number }
+/** محاولة قفل فراغ: بتضيف رابط FS+0 من آخر بند خلص قبل الفراغ لأول بند هيبدأ بعده، وبعد إعادة الحساب
+ *  بتقبل الرابط بس لو الأيام الفاضية قلت فعلًا من غير ما يتغيّر تثبيت أو فارق محفوظ ولا تطول نهاية المشروع.
+ *  لو الرابط ملوش أثر، مفيش أي تعديل — والحساب بيرجّع سبب الفراغ الحقيقي. */
+export function proposeGapClosure(project: Project, day: number, calculate: (p: Project) => Schedule = compute, baseline = calculate(project), days = emptyWorkdays(baseline)): GapProposal {
+    const stop = (kind: GapExplain['kind'], extra: Omit<GapExplain, 'kind'> = {}): GapProposal => ({ explain: { kind, ...extra }, beforeCount: days.length, afterCount: days.length });
+    if (baseline.cycle) return stop('cycle');
+    if (!days.includes(day)) return stop('none');
+    if (project.whatIf || project.importedAsIs) return stop('unreachable');
+    const before = baseline.items.filter((x) => x.ef <= day && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
+    const after = baseline.items.filter((x) => x.es > day).sort((a, b) => a.es - b.es)[0];
+    const succ = project.items.find((x) => x.id === after?.id);
+    if (!after || !succ) return stop('unreachable');
+    const pairs = { after: succ.id, succName: succ.name, succCode: succ.code };
+    // مين ماسك الفراغ فعلًا — بأرقام البنود
+    const hold = (() => {
+        if ((succ.pin || 0) > day) return { kind: 'pinned' as const, extra: { ...pairs, pinDay: succ.pin, holdId: succ.id, holdCode: succ.code, holdName: succ.name } };
+        let best: { bound: number; lag: number; pred: Item } | null = null;
+        for (const link of succ.preds || []) {
+            if (link.status && link.status !== 'accepted') continue;
+            const pred = baseline.items.find((x) => x.id === link.id);
+            if (!pred) continue;
+            const bound = link.type === 'FS' ? pred.ef + link.lag : link.type === 'SS' ? pred.es + link.lag : NaN;
+            if (!Number.isFinite(bound)) continue;
+            if (!best || bound > best.bound) best = { bound, lag: link.lag, pred };
+        }
+        if (!best || best.bound <= day) return null;
+        const predItem = project.items.find((x) => x.id === best!.pred.id);
+        if (best.lag > 0) return { kind: 'lag' as const, extra: { ...pairs, succCode: succ.code, before: best.pred.id, predName: best.pred.name, predCode: predItem?.code || best.pred.code, lagDays: best.lag, holdId: succ.id, holdCode: succ.code, holdName: succ.name } };
+        return { kind: 'slack' as const, extra: { ...pairs, succCode: succ.code, before: best.pred.id, predName: best.pred.name, predCode: predItem?.code || best.pred.code, holdId: best.pred.id, holdCode: predItem?.code || best.pred.code, holdName: best.pred.name } };
+    })();
+    const why = hold ? hold.extra : pairs;
+    if (!before || before.id === after.id) return stop(hold ? hold.kind : 'unreachable', why);
+    // رابط مكرر أو معكوس هندسيًا: مش بنحاول حتى
+    if (succ.preds.some((p) => p.id === before.id && p.type === 'FS' && !p.lag)) return stop(hold ? hold.kind : 'linked', why);
+    if (illogicalLink(before, after, project.items.map((it) => it.name).join(' '))) return stop(hold ? hold.kind : 'unreachable', why);
+    const link: Pred = { id: before.id, type: 'FS', lag: 0, src: 'rules', reason: 'قفل فراغ في الجدول', ruleRef: 'CONTINUITY', conf: 'high', status: 'accepted' };
+    const candidate = { ...project, items: project.items.map((it) => (it.id === succ.id ? { ...it, preds: (it.preds || []).concat(link) } : it)) };
+    const next = calculate(candidate);
+    const remaining = emptyWorkdays(next);
+    // القبول مشروط بالقياس: اليوم ده اتغطى، والعدد قل، ومفيش يوم فاضي جديد، والنهاية ما اتأخرتش، ومفيش حلقة
+    const ok = !next.cycle && next.total <= baseline.total && !remaining.includes(day)
+        && remaining.length < days.length && remaining.every((d) => days.includes(d));
+    if (!ok) return stop(hold ? hold.kind : 'unchanged', why);
+    return {
+        project: candidate,
+        explain: { kind: 'ready', before: before.id, after: succ.id, predName: before.name, succName: succ.name, holdId: before.id, holdCode: before.code, holdName: before.name, drop: days.length - remaining.length },
+        beforeCount: days.length,
+        afterCount: remaining.length,
+    };
+}
+export function closeScheduleGaps(project: Project, maxIter = 24): { project: Project; closed: number; left: number; gaps: GapLeft[] } {
+    let cur = project;
+    let schedule = compute(cur);
+    let days = emptyWorkdays(schedule);
+    const count = days.length;
+    const why = new Map<number, GapReason>();
+    let checks = 0;
+    for (let i = 0; i < days.length && checks < maxIter; i += 1) {
+        const day = days[i];
+        checks += 1;
+        const attempt = proposeGapClosure(cur, day, compute, schedule, days);
+        if (attempt.project) {
+            cur = attempt.project; schedule = compute(cur); days = emptyWorkdays(schedule); why.clear(); i = -1;
+        } else if (attempt.explain.kind !== 'none' && attempt.explain.kind !== 'ready') {
+            why.set(day, attempt.explain.kind as GapReason);
+        }
+    }
+    return { project: cur, closed: count - days.length, left: days.length, gaps: days.map((day) => ({ day, reason: why.get(day) || 'unchanged' })) };
 }
 export function autoSequence(project: Project): Project {
     const refined = applyCrossRules(refineLinks(autoSequenceBase(project)));
@@ -387,33 +429,9 @@ export function autoSequence(project: Project): Project {
     // القاعدة: مفيش يوم عمل فاضي في الجدول — بنقفل الفراغات بروابط FS وبعدها بنرجّع
     return closeScheduleGaps(cleaned).project;
 }
-/** عدد أيام العمل اللي مفيش فيها أي بند شغال */
+/** عدد أيام العمل اللي مفيش فيها أي بند شغال أو بيبدأ */
 export function scheduleGaps(project: Project): number {
-    const sch = compute(project);
-    const total = Math.max(1, sch.total);
-    const busy = new Array<number>(total).fill(0);
-    for (const it of sch.items) { const a = Math.max(0, it.es); const z = Math.min(total, it.ef); for (let d = a; d < z; d += 1) busy[d] += 1; }
-    return busy.filter((n) => n === 0).length;
-}
-/** ليه اليوم ده فاضي: مثبّت، ولا انتظار بفارق، ولا مفيش رابط أصلاً — وبأسماء البنود عشان الشاشة تقولها */
-export interface GapExplain { kind: 'pinned' | 'lag' | 'free' | 'none'; before?: string; after?: string; pinDay?: number; lagDays?: number; predName?: string; succName?: string }
-export function explainGap(project: Project, day: number): GapExplain {
-    const sch = compute(project);
-    const before = sch.items.filter((x) => x.ef <= day && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
-    const after = sch.items.filter((x) => x.es >= day).sort((a, b) => a.es - b.es)[0];
-    if (!before || !after || before.id === after.id) return { kind: 'none' };
-    const succ = project.items.find((x) => x.id === after.id);
-    if (succ && (succ.pin || 0) > 0) return { kind: 'pinned', after: after.id, pinDay: succ.pin || 0, succName: succ.name };
-    // رابط بفارق هو اللي مأخّر اللي بعده
-    const lagLink = project.items.flatMap((it) => (it.preds || []).map((pr) => ({ succ: it, pr })))
-        .filter(({ succ: sc, pr }) => pr.lag > 0 && sc.id === after.id && pr.id === before.id)[0];
-    if (lagLink) return { kind: 'lag', before: before.id, after: after.id, lagDays: lagLink.pr.lag, predName: project.items.find((x) => x.id === lagLink.pr.id)?.name, succName: after.name };
-    if (before.ef < day) {
-        const anyLag = project.items.some((it) => (it.preds || []).some((pr) => pr.lag > 0));
-        if (anyLag) return { kind: 'lag', before: before.id, after: after.id, lagDays: day - before.ef, predName: before.name, succName: after.name };
-    }
-    const linked = (succ?.preds || []).some((pr) => pr.id === before.id);
-    return { kind: linked ? 'lag' : 'free', before: before.id, after: after.id, predName: before.name, succName: after.name };
+    return emptyWorkdays(compute(project)).length;
 }
 export function autoSequenceBase(project: Project): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);

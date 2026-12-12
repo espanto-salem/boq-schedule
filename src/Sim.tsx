@@ -1,7 +1,8 @@
 // «محاكاة اليوم»: شريط تتمرّج عليه على أيام المشروع، وكل يوم بيقول مين بيبدأ فيه وكام بند شغال.
 // مفيش رسوم جدول هنا ومفيش كانفس: كله من بيانات الخطة نفسها، ونفس اليوم بيدي نفس النتيجة دايمًا.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { dateFor, explainGap, shortName } from './boq';
+import { dateFor, emptyWorkdays, proposeGapClosure, compute, shortName, type GapProposal } from './boq';
+import { applyCalDates } from './calplan';
 import { crewSizeOf } from './analysis';
 import type { Project, Schedule } from './boq';
 
@@ -23,10 +24,9 @@ const workDaysAr = (n: number) => n === 1 ? 'يوم عمل واحد' : n === 2 ?
 
 interface SimItem { id: string; code: string; name: string; es: number; ef: number; dur: number; critical: boolean }
 
-export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { project: Project; schedule: Schedule; onStart?: () => void; onOpen?: (id: string) => void; onCloseGap?: (g: { kind: 'free' | 'lag' | 'pinned'; from: string; to: string; lagDays: number }) => void }) {
+export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { project: Project; schedule: Schedule; onStart?: () => void; onOpen?: (id: string) => void; onCloseGap?: (day: number) => void }) {
     // نفس اختيار البنود اللي كان في الفيلم: بيفضل محفوظ على الجهاز، وبيغيّر الأرقام مش الصورة بس
     const pickKey = `gadwal.film.pick:${(project.name || '').slice(0, 80)}:${project.start || ''}`;
-    const [gapAsk, setGapAsk] = useState(false);
     const [picked, setPicked] = useState<string[]>(() => {
         try {
             const raw = localStorage.getItem(pickKey);
@@ -127,9 +127,11 @@ export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { projec
         return { list, totalCrews, totalWorkers, items: list.reduce((n, r) => n + r.items.length, 0) };
     }, [days, day]);
     const running = days.running[day] || 0;
-    // اليوم الفاضي لازم يقول سببه — مثبّت ولا انتظار ولا مفيش رابط — وبأسماء البنود
-    const gap = running === 0 ? explainGap(project, day) : null;
-    const gapNames = gap && gap.kind !== 'none' ? { before: shortName(gap.predName || '', '', false, 5), after: shortName(gap.succName || '', '', false, 5) } : null;
+    const emptyDays = useMemo(() => emptyWorkdays(schedule), [schedule]);
+    const closure = useMemo<GapProposal | null>(() => !only && running === 0 && !(days.start[day] || []).length && emptyDays.includes(day)
+        ? proposeGapClosure(project, day, p => applyCalDates(p, compute(p)), schedule, emptyDays)
+        : null, [only, running, days, day, project, schedule, emptyDays]);
+    const gap = closure?.explain;
     const nextStart = useMemo(() => {
         for (let d = day + 1; d < total; d += 1) if ((days.start[d] || []).length) return d;
         return -1;
@@ -245,26 +247,22 @@ export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { projec
                 </ul>}
         </div>
 
-        {gap && gap.kind !== 'none' ? <div className={`boq-sim-gap is-${gap.kind}`} role="status">
-            <p className="boq-sim-gap-line">
-                {gap.kind === 'pinned'
-                    ? <>فاضي لأن «{gapNames?.after}» مثبّت على يوم {N((gap.pinDay || 0) + 1)}.</>
-                    : gap.kind === 'lag'
-                        ? <>فاضي بسبب تأخير {N(gap.lagDays || 0)} يوم على الرابط {gapNames?.before} ← {gapNames?.after}.</>
-                        : <>فاضي لأنه مفيش رابط بين {gapNames?.before} و{gapNames?.after}.</>}
+        {!only && schedule.items.length > 0 && <p className="boq-sim-gap-count">أيام عمل فاضية في المشروع: <b>{N(emptyDays.length)}</b></p>}
+        {gap && gap.kind !== 'none' && <div className={`boq-sim-gap is-${gap.kind}`}>
+            <p className="boq-sim-gap-line" role="status">
+                {gap.kind === 'pinned' ? <>اليوم فاضي لأن البند {gap.holdCode ? `${gap.holdCode} ` : ''}«{shortName(gap.holdName || '', '', false, 6)}» مثبّت على يوم {N((gap.pinDay || 0) + 1)}. التثبيت بتاعك، مش هيتغيّر.</>
+                    : gap.kind === 'lag' ? <>اليوم فاضي لأن البند {gap.holdCode ? `${gap.holdCode} ` : ''}«{shortName(gap.holdName || '', '', false, 6)}» مستني فارق {durAr(gap.lagDays || 0)} على الرابط من {gap.predCode ? `${gap.predCode} ` : ''}{shortName(gap.predName || '', '', false, 5)}. الفارق بتاعك، مش هيتغيّر.</>
+                    : gap.kind === 'slack' ? <>اليوم فاضي لأن البند {gap.succName ? `«${shortName(gap.succName, '', false, 6)}»` : ''} مستني {gap.holdCode ? `${gap.holdCode} ` : ''}«{shortName(gap.holdName || '', '', false, 6)}» اللي لسه مأخّره. مفيش رابط جديد يقدّمه.</>
+                    : gap.kind === 'ready' ? <>ممكن نقفل الفراغ برابط من «{shortName(gap.predName || '', '', false, 5)}» لـ «{shortName(gap.succName || '', '', false, 5)}» من غير ما نغيّر تثبيت ولا فارق: {N(closure!.beforeCount)} ← {N(closure!.afterCount)} يوم فاضي.</>
+                    : gap.kind === 'cycle' ? 'مفيش رابط آمن يقفل اليوم ده من غير ما يعمل حلقة.'
+                    : 'مفيش رابط آمن بيقلل الأيام الفاضية. الجدول اتساب زي ما هو.'}
             </p>
-            {onCloseGap && gap.before && gap.after ? <button
-                type="button"
-                className={`boq-btn${gapAsk ? ' is-primary' : ''}`}
-                onClick={() => {
-                    if (!gapAsk) { setGapAsk(true); return; }
-                    setGapAsk(false);
-                    onCloseGap({ kind: gap.kind as 'free' | 'lag' | 'pinned', from: gap.before as string, to: gap.after as string, lagDays: gap.lagDays || 0 });
-                }}
-            >{gapAsk
-                ? (gap.kind === 'pinned' ? 'متأكد؟ هفك التثبيت عن بند واحد' : gap.kind === 'lag' ? `متأكد؟ هصفّر التأخير (${N(gap.lagDays || 0)} يوم)` : 'متأكد؟ اربطهم')
-                : 'اقفل الفراغ'}</button> : null}
-        </div> : null}
+            {closure?.project && onCloseGap
+                ? <button type="button" className="boq-btn is-primary" onClick={() => onCloseGap(day)}>اقفل الفراغ ({N(closure.beforeCount)} ← {N(closure.afterCount)})</button>
+                : gap.holdId && onOpen
+                    ? <button type="button" className="boq-btn" onClick={() => onOpen(gap.holdId as string)}>افتح البند{gap.holdCode ? ` ${gap.holdCode}` : ''}</button>
+                    : null}
+        </div>}
 
         <div className="boq-sim-demand">
             <h3 className="boq-sim-title">مطلوب النهارده</h3>

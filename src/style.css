@@ -3903,3 +3903,5 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-rel-reason { display: block; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
 .boq-gpan-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
 .boq-gpan-note .boq-btn { padding: 5px 9px; font-size: 12px; }
+
+.boq-sim-gap-count { margin: 0; color: var(--ds-ink); font-size: 13px; }
