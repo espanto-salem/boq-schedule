@@ -3512,6 +3512,23 @@ export function App() {
     // فالتايمر بقى ٢٠ ثانية — والتحقق لما يوصل التطبيق بيكمل لوحده من غير ما يطلب من حد يعمل reload
     const [authWaitOver, setAuthWaitOver] = useState(false);
     useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 20000); return () => window.clearTimeout(t); }, []);
+    // استكمال تلقائي: لو فيه مشروع مفتوح قبل كده، التطبيق بيفتحه بدل ما يقف على «تحب تبدأ إزاي؟»
+    // بعد الدخول بالحساب كان بيقف على قايمة مشاريع من غير أي رسالة — والمستخدم فاكر إن التطبيق معلّق.
+    const resumeRef = useRef(false);
+    useEffect(() => {
+        if (!ready || !loaded) return;
+        if (!(cUser || guestOn) || chosenFlag || setupOpen) return;
+        if (resumeRef.current) return;
+        const cur = libRef.current.current;
+        const entry = libRef.current.list.find((e) => e.id === cur && !e.broken);
+        if (!entry) return;
+        // مشروع مربوط بحساب: بنفتحه بس لما يبان في قايمة مشاريع الحساب الحالي — مش مشروع حساب تاني على نفس الجهاز
+        if (entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return;
+        resumeRef.current = true;
+        setChosenFlag(true);
+        openEntry(entry.id);
+    }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows]);
+
     const authPending = cUser === undefined && !authWaitOver;
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
     const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
@@ -3641,6 +3658,13 @@ export function App() {
             {stage === 'choose' && <>
                 {steps(2)}
                 <h1 className="boq-ob-h">تحب تبدأ إزاي؟</h1>
+                <p className="boq-caption">{(() => {
+                    const cur = libRef.current.current;
+                    const entry = libRef.current.list.find((e) => e.id === cur);
+                    if (entry && !entry.broken && entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return 'المشروع اللي كان مفتوح مربوط بحساب تاني على الجهاز ده — اختار من مشاريعك تحت.';
+                    if (entry && entry.broken) return 'المشروع اللي كان مفتوح مش قادرين نقراه دلوقتي — اختار مشروع تاني من تحت، وبياناته زي ما هي على الجهاز.';
+                    return 'مفيش مشروع مفتوح على الجهاز ده — اختار مشروع من اللي تحت، أو ابدأ واحد جديد.';
+                })()}</p>
                 <div className="boq-ob-choices">
                     <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف مقايستك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
