@@ -671,6 +671,8 @@ export interface Schedule {
     criticalIds: string[];
     /** البند اللي تاريخ نهاية المشروع جاي منه فعلًا — الشاشة لازم تقول اسمه */
     endDriverId?: string;
+    /** معلَم «تسليم المشروع» اللي بيتولد تلقائي لما فيه أكتر من نهاية مفتوحة */
+    finishId?: string;
 }
 
 /** تجميع بنود الجانت في مراحل (نفس تقسيم شيتات المقايسة item.sec) مرتبة بأقرب بداية */
@@ -940,7 +942,41 @@ export function compute(project: Project, constraints?: Record<string, number>):
             if (finish >= best && finish > 0) { best = finish; endDriverId = item.id; }
         }
     }
-    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId };
+    // معلَم «تسليم المشروع»: بيتولد تلقائي عشان النهاية تبقى أقصى نهاية فعلية لكل الأنشطة،
+    // مش صدفة بند واحد سايب من غير لاحق. ده التغيير التلقائي الوحيد في الربط.
+    let finishId: string | undefined;
+    if (!cycle && out.length) {
+        const hasSucc = new Set<string>();
+        out.forEach((item) => (item.preds || []).forEach((pred) => { if (pred && pred.id) hasSucc.add(pred.id); }));
+        const openEnds = out.filter((item) => !adjust.has(item.id) && !item.milestone && !hasSucc.has(item.id));
+        if (openEnds.length > 1) {
+            finishId = '__finish';
+            // المعلَم يقف على آخر يوم شغل فعلي، عشان تاريخ التسليم يطابق تاريخ نهاية المشروع المعروض
+            const at = Math.max(0, Math.round(total) - 1);
+            const milestone: Computed = {
+                ...(openEnds[0] as Computed),
+                id: finishId,
+                code: '',
+                name: 'تسليم المشروع',
+                milestone: true,
+                dur: 0,
+                es: at,
+                ef: at,
+                ls: at,
+                lf: at,
+                tf: 0,
+                ff: 0,
+                critical: true,
+                preds: openEnds.map((item) => ({ id: item.id, type: 'FS' as LinkType, lag: 0 })),
+                manual: 0,
+                manualSet: true,
+                prod: 0,
+                qty: 0,
+            };
+            out.push(milestone);
+        }
+    }
+    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId, finishId };
 }
 
 const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

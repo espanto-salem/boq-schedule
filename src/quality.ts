@@ -37,7 +37,9 @@ export const ABSURD_DAYS_PER_ITEM = 120;
 const nameOf = (item: Computed) => (item.code ? `${item.code} ${item.name}` : item.name);
 
 export function scheduleQuality(schedule: Schedule, project: Project): QualityReport {
-    const items = (schedule.items || []).filter((item) => !isAdjustmentName((item as unknown as { name?: string }).name || ''));
+    // معلَم «تسليم المشروع» بيتولد تلقائي عشان المسار يبقى متماسك — مش رابط حقيقي،
+    // فمش بنحسبه لاحق للبنود وإلا ملاحظة «بند بيخلص من غير لاحق» هتختفي وهي لسه موجودة
+    const items = (schedule.items || []).filter((item) => item.id !== '__finish' && !isAdjustmentName((item as unknown as { name?: string }).name || ''));
     const total = Math.max(1, schedule.total || 1);
     const byId = new Map(items.map((item) => [item.id, item]));
     const successors = new Map<string, number>();
