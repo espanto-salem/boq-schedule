@@ -857,7 +857,7 @@ export function App() {
     const [cUser, setCUser] = useState<User | null | undefined>(undefined);
     // ليه الدخول وقع؟ «مفيش سجل على الجهاز» حاجة، و«السجل موجود والاسترجاع فشل» حاجة تانية خالص
     const [authWhy, setAuthWhy] = useState<'no-store' | 'restore-failed' | null>(null);
-    const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string }[]>([]);
+    const [cRows, setCRows] = useState<{ id: string; name: string; role: Role; ownerEmail?: string; upd?: number }[]>([]);
     // زرار «حدّث الفهرس»: بيعيد قراءة فهرس حسابك من السحابة بدل ما تفضل شايف قايمة ناقصة
     const [cRefTick, setCRefTick] = useState(0);
     // نتيجة «حدّث الفهرس»: مؤشر تحميل ثم رسالة صريحة (فاضي / عدد / فشل)
@@ -1657,6 +1657,7 @@ export function App() {
             const ok = await m.confirmRemote(cid, data);
             if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب تاني.'); setToast('الحفظ ما اتأكدش من السيرفر. الشغل محفوظ على جهازك — اضغط «حفظ» تاني.'); return; }
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
+            void m.indexTouch(cUser, cid, ts);
             setSyncNote('اتحفظ في السحابة ✓');
             setToast('اتحفظت آخر نسخة في حسابك ✓');
         }).catch((e) => setToast(`مقدرتش أحفظ في السحابة: ${humanCode(String((e as Error).message || e))}`)).finally(() => { setCBusy(false); setCSavingId(null); });
@@ -1974,7 +1975,7 @@ export function App() {
                 }
                 const ok = await cm.confirmRemote(cid, data);
                 if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب «حفظ».'); setSyncState('local'); return; }
-                revRef.current[cid] = res.ts; lastSent.current[cid] = data; setAckId(cid); setSyncNote('اتحفظ في السحابة ✓'); setSyncState('synced');
+                revRef.current[cid] = res.ts; lastSent.current[cid] = data; setAckId(cid); void cm.indexTouch(cUser, cid, res.ts); setSyncNote('اتحفظ في السحابة ✓'); setSyncState('synced');
             })
                 .catch((e) => { setSyncState('local'); setSyncNote(`مقدرتش أحفظ في السحابة (${humanCode(String((e as Error).message || e))}). الشغل محفوظ عندك على الجهاز.`); });
         }, 900);
@@ -2081,7 +2082,7 @@ export function App() {
         return true;
     };
     // مسح صف سحابي: بنفتح ديالوج جوه الصفحة (مش confirm المتصفح) وبعد التأكيد بنمسح بالمعرّف الظاهر بس
-    const deleteCloudRow = (row: { id: string; name: string; role: Role; ownerEmail?: string }) => {
+    const deleteCloudRow = (row: { id: string; name: string; role: Role; ownerEmail?: string; upd?: number }) => {
         if (!cm || !cUser) { cErr('محتاج تسجّل دخول الأول عشان تمسح من السحابة.'); return; }
         if (row.role !== 'owner') { cErr('الصف ده مش ملكك، فمينفعش يمسحه غير صاحبه.'); return; }
         setCDelMsg(null);
@@ -2129,7 +2130,7 @@ export function App() {
         }
         setCBusy(false);
     };
-    const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string }) => {
+    const cloudRow = (r: { id: string; name: string; role: Role; ownerEmail?: string; upd?: number }) => {
         // الصف ده بيتعرض دايمًا من الفهرس نفسه (بالاسم والمعرّف) — حتى لو المشروع مفتوح على الجهاز،
         // عشان محدش يشوف المكتبة ناقصة صف لمجرد إنه اتفتح أو اتعمل منه نسخة
         const local = lib.list.find((x) => x.cloudId === r.id);
@@ -3571,7 +3572,11 @@ export function App() {
             const inList = (id: string) => !!id && cRows.some((r) => r.id === id);
             let target = inList(last) ? last : (cRows.length === 1 ? cRows[0].id : '');
             // ولا مرة اتفتح مشروع على البيلد ده: بنفتح أحدث مشروع في الحساب بتاريخ آخر تعديل
-            if (!target && cRows.length > 1 && cm) target = await cm.newestProjectId(cUser, cRows.map((r) => r.id));
+            if (!target && cRows.length > 1 && cm) {
+                const known: Record<string, number> = {};
+                cRows.forEach((r) => { if (r.upd) known[r.id] = r.upd; });
+                target = await cm.newestProjectId(cUser, cRows.map((r) => r.id), known);
+            }
             if (!target) { autoOpenKey.current = null; return; } // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
             const ok = await openShared(target);
             if (ok) setChosenFlag(true); else autoOpenKey.current = null;

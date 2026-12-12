@@ -102,7 +102,7 @@ export async function createRemote(id: string, u: User, name: string, data: stri
     // المشروع والفهرس مستقلين — بينكتبوا بالتوازي عشان الحفظ يخلص بسرعة حتى على شبكة بطيئة
     await Promise.all([
         dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' }),
-        dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner' }),
+        dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner', upd: now }),
     ]);
     void syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
     return now;
@@ -212,16 +212,16 @@ export async function unshareEmail(id: string, key: string) {
     await remove(ref(db, `boq/projects/${id}/viewers/${key}`));
     await remove(ref(db, `boq/shared/${key}/${id}`));
 }
-export function watchLists(u: User, cb: (rows: { id: string; name: string; role: Role; ownerEmail?: string }[]) => void) {
+export function watchLists(u: User, cb: (rows: { id: string; name: string; role: Role; ownerEmail?: string; upd?: number }[]) => void) {
     // الليستة بتتبني من الـ SDK، لكن على شبكات بتحجب الويب سوكت الـ watcher بيفضل ساكت للأبد فالمستخدم يشوف مكتبته فاضية
     // مع إن مشاريعه موجودة فعلًا في السحابة — فبنعمل fallback REST بعد ثانيتين ونص ونكرره دوريًا لو الـ SDK ما وصّلش أي حاجة
-    let mine: { id: string; name: string; role: Role }[] | null = null;
-    let shared: { id: string; name: string; role: Role; ownerEmail?: string }[] = [];
+    let mine: { id: string; name: string; role: Role; upd?: number }[] | null = null;
+    let shared: { id: string; name: string; role: Role; ownerEmail?: string; upd?: number }[] = [];
     const push = () => { if (mine === null) return; cb(mine.concat(shared.filter((s) => !mine!.some((m) => m.id === s.id)))); };
     const restMine = async () => {
         try {
-            const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string; role: Role }>;
-            const next = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role }));
+            const v = ((await dbGet(u, `boq/users/${u.uid}/index`)) || {}) as Record<string, { name: string; role: Role; upd?: number }>;
+            const next = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, upd: typeof v[id].upd === 'number' ? v[id].upd : 0 }));
             // مش بنستبدل قايمة الـ SDK بقايمة أقصر: قراءة REST ناقصة متخليش صف يختفي من المكتبة
             if (!mine || next.length >= mine.length) mine = next;
             push();
@@ -236,7 +236,7 @@ export function watchLists(u: User, cb: (rows: { id: string; name: string; role:
         } catch (e) { void e; }
     };
     const r1 = ref(db, `boq/users/${u.uid}/index`);
-    const off1 = onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role })); push(); }, (e) => { console.warn('boq-idx', e.message); void restMine(); void restShared(); });
+    const off1 = onValue(r1, (s) => { const v = (s.val() || {}) as Record<string, { name: string; role: Role; upd?: number }>; mine = Object.keys(v).map((id) => ({ id, name: v[id].name, role: v[id].role, upd: typeof v[id].upd === 'number' ? v[id].upd : 0 })); push(); }, (e) => { console.warn('boq-idx', e.message); void restMine(); void restShared(); });
     const timers: ReturnType<typeof setTimeout>[] = [];
     timers.push(setTimeout(() => { void restMine(); }, 2500));
     timers.push(setTimeout(() => { void restMine(); void restShared(); }, 9000));
@@ -256,6 +256,9 @@ export async function listNow(u: User): Promise<{ id: string; name: string; role
 export async function saveLibCloud(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/lib`), json); }
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
 export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); await syncMeta(u); }
+// وقت آخر حفظ بيتكتب في الفهرس نفسه، عشان الدخول من جهاز جديد يعرف أحدث مشروع من قراءة واحدة
+// بدل ما يقرا تاريخ كل مشروع لوحده.
+export async function indexTouch(u: User, id: string, ts: number) { try { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { upd: ts }); } catch (e) { void e; } }
 
 // آخر مشروع فتحه صاحبه من أي جهاز: بيتكتب مع كل فتحة، وبيتقرا بعد الدخول على جهاز جديد
 // عشان التطبيق يفتح المشروع على طول بدل ما يقف على «تحب تبدأ إزاي؟» من غير أي حركة.
@@ -265,7 +268,12 @@ export async function getLastProject(u: User): Promise<string> {
 export async function setLastProject(u: User, id: string) { try { await dbPut(u, `boq/users/${u.uid}/lastProject`, id); } catch (e) { void e; } }
 // أول دخول على جهاز جديد ومفيش «آخر مشروع» محفوظ بعد: بنجيب أحدث مشروع في الحساب من updatedAt
 // (القراءة خفيفة — قيمة واحدة لكل صف، وبتتقرا بالتوازي).
-export async function newestProjectId(u: User, ids: string[]): Promise<string> {
+export async function newestProjectId(u: User, ids: string[], known?: Record<string, number>): Promise<string> {
+    // لو الفهرس معاه التاريخ، مفيش داعي نقرا أي مشروع
+    if (known) {
+        const best = ids.map((id) => ({ id, t: known[id] || 0 })).sort((a, b) => b.t - a.t);
+        if (best.length && best[0].t > 0) return best[0].id;
+    }
     const rows = await Promise.all(ids.map(async (id) => {
         try { const v = await dbGet(u, `boq/projects/${id}/updatedAt`); return { id, t: typeof v === 'number' ? v : 0 }; } catch (e) { void e; return { id, t: 0 }; }
     }));
