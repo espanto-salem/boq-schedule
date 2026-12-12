@@ -242,7 +242,9 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         {baseReady && base && !baseSch.cycle && !liveSch.cycle && Math.round(baseSch.total) !== Math.round(liveSch.total)
             ? <p className="boq-note is-warn" role="status">الجدول الرئيسي متجمّد على <b>{arDay(baseSch.total)} عمل</b>، والمشروع دلوقتي <b>{arDay(liveSch.total)} عمل</b> — يعني فيه تعديلات بعد ما بدأت المقارنة. البدائل تحت محسوبة من الرئيسي (بأرقامه هو)، مش من الوضع الحالي، عشان تقدر تقارن على أساس ثابت.</p>
             : null}
-        <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>
+        <p className="boq-caption">{baseReady && base
+            ? 'كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.'
+            : 'البدائل تحت محسوبة من الجدول الحالي، لأن مرجع المشروع (الجدول الرئيسي) مش موجود على الجهاز ده — يعني الأرقام دي مقارنة بالوضع الحالي، مش بخط أساس محفوظ.'}</p>
 
         <div className="boq-propgrid">
             <div className={`boq-propcard is-base${!baseReady || !base ? '' : appliedKey ? '' : ' is-on'}`}><b>{baseReady && !base ? 'الجدول المرجعي مش متاح' : 'الجدول الرئيسي (الأصلي)'}{!baseReady || !base ? null : appliedKey ? null : <span className="boq-proprec">مطبَّق</span>}</b>

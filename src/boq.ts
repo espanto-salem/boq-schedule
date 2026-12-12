@@ -1335,7 +1335,9 @@ function makeSample(): Project {
     const items: Item[] = raw.map((item) => ({
         ...item, stage: finishStage[item.id] ?? item.stage, manual: 0, pin: 0,
         preds: chain[item.id].map(([id, lag = 0]) => ({ id, type: 'FS', lag, src: 'user', reason: 'تسلسل المشروع التجريبي', status: 'accepted' })),
-        rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'db',
+        // أسعار المثال مكتوبة في الكود مش جاية من قاعدة الأسعار — لازم تتوسم بإنها تقديرية
+        // بدل ما تقول «من قاعدة أسعارك» والقاعدة فاضية على الجهاز.
+        rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'ai' as const,
     }));
     // Freeze the demo calendar. Updates to the shared holiday pack must not move this example.
     const holidays = ['2027-01-07', '2027-01-25', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-25', '2027-05-01', '2027-05-03', '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18', '2027-06-06', '2027-06-30', '2027-07-23', '2027-08-14', '2027-10-06'];
