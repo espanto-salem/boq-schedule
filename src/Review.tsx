@@ -188,7 +188,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
                 فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود من غير سابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
-            {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : null}
+            {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — مش معتمدة منك ({fromFile.length})</button>

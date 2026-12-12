@@ -563,11 +563,31 @@ export function auditLinks(project: Project): LinkIssue[] {
         }
     }
     // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
-    auditSequencing(items).filter((v) => v.kind === 'link').slice(0, 15).forEach((v) => {
-        issues.push({ kind: 'reversed', ids: [v.aId, v.bId], text: `«${clip(v.aName)}» سابق «${clip(v.bName)}» والمفروض العكس (${v.rule})` });
+    const activeItems = items.map((item) => ({ ...item, preds: item.preds.filter((p) => p.status !== 'suggested') }));
+    const byId = new Map(activeItems.map((item) => [item.id, item]));
+    const reversed = new Set<string>();
+    const reportReverse = (a: Item, b: Item, reason: string) => {
+        const key = `${a.id}|${b.id}`;
+        if (reversed.has(key)) return;
+        reversed.add(key);
+        issues.push({ kind: 'reversed', ids: [a.id, b.id], text: `«${clip(a.name)}» سابق «${clip(b.name)}» والمفروض العكس (${reason})` });
+    };
+    auditSequencing(activeItems).filter((v) => v.kind === 'link').forEach((v) => {
+        const a = byId.get(v.aId), b = byId.get(v.bId);
+        if (a && b) reportReverse(a, b, v.rule);
     });
-    // 3) بند بيبدأ من أول يوم من غير أي سابق وهو مش من مرحلة البداية
-    orphanReport(project).noPred.slice(0, 15).forEach((it) => {
+    // Foundation excavation cannot wait for waterproofing of the structure it makes possible.
+    const excavation = /^\s*(?:حفر|تكريك)(?:\s|$)/;
+    const waterproofing = /عزل|ميمبرين|بيتومين/;
+    for (const b of activeItems) {
+        if (!excavation.test(b.name) || !/قواعد|لبش[ةه]|أساس|اساس/.test(b.name)) continue;
+        for (const p of b.preds) {
+            const a = byId.get(p.id);
+            if (a && waterproofing.test(a.name) && /قواعد|لبش[ةه]|أساس|اساس/.test(a.name)) reportReverse(a, b, 'حفر الأساسات لازم يسبق عزلها');
+        }
+    }
+    // An unapproved proposal does not give a day-one orphan a predecessor.
+    orphanReport({ ...project, items: activeItems }).noPred.forEach((it) => {
         issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من تعديل العلاقات` });
     });
     // 4) علاقات بفارق سالب: تداخل حقيقي، مش تسريع — فحص محلي بيشتغل أوفلاين

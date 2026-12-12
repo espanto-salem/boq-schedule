@@ -31,7 +31,7 @@ import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive, dynImport } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
-    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
+    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
@@ -162,6 +162,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         start: /^\d{4}-\d{2}-\d{2}$/.test(project.start || '') ? project.start : SAMPLE.start,
         weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
         whatIf: project.whatIf || null,
+        demoSeed: project.demoSeed === DEMO_SEED ? DEMO_SEED : undefined,
         rulesV: clampN(project.rulesV, 0, 999, 0),
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
         // تقاويم المشروع المستوردة من بريمافيرا: normalize كان بيرميها فالحساب كان بيرجع لتقويم واحد
@@ -658,10 +659,15 @@ async function hardUpdate(): Promise<void> {
     window.location.replace(window.location.pathname + '?u=' + Date.now() + window.location.hash);
 }
 
+function demoFingerprint(p: Project): string {
+    return JSON.stringify([p.start, p.weekend, p.holidays || [], p.holidayPack, p.calendars || [], p.whatIf, p.lagCal, p.deadline || '', p.importedAsIs,
+        p.items.map((i) => [i.id, i.code, i.name, i.trade, i.stage, i.qty, i.unit, i.prod, i.crew, i.manual, i.pin, i.rate, i.progress || 0, i.cstr, i.cal, i.preds.map((r) => [r.id, r.type, r.lag, r.status])])]);
+}
+
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
     const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null, { keepListRows: true });
-    const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }] });
+    const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: structuredClone(SAMPLE) }] });
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
@@ -1492,10 +1498,21 @@ export function App() {
             commit(bk.lib, true);
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
+    const currentDemo = () => libRef.current.list.find((e) => !e.cloudId && !e.broken && e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE));
+    const demoName = () => {
+        const base = 'مشروع تجريبي';
+        const used = new Set(libRef.current.list.map((e) => e.name));
+        if (!used.has(base)) return base;
+        const revised = `${base} (الجدول المحدّث)`;
+        if (!used.has(revised)) return revised;
+        let n = 2;
+        while (used.has(`${revised} ${n}`)) n += 1;
+        return `${revised} ${n}`;
+    };
     const addDemoCopy = () => {
         try { localStorage.setItem('boq.backup.v1', JSON.stringify({ at: new Date().toISOString(), lib: libRef.current })); } catch (e) { void e; }
         // نسخة واحدة تكفي: بنعيد استخدام اللي موجودة بدل ما نكدّس صفوف بنفس الاسم
-        const existing = libRef.current.list.find((e) => /^مشروع تجريبي/.test(e.name || ''));
+        const existing = currentDemo();
         if (existing) {
             commit({ ...libRef.current, current: existing.id });
             setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
@@ -1503,16 +1520,16 @@ export function App() {
             return;
         }
         const id = uid();
-        const nm = `مشروع تجريبي ${todayISO()}`;
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) });
+        const nm = demoName();
+        commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: structuredClone(SAMPLE) }]) });
         setOpenId(null); setImportNote(''); setRelReview(false);
         setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
         setToast(`اتعملت النسخة التجريبية «${nm}» — ومشروعك السابق زي ما هو في المكتبة.`);
     };
     const enterDemo = () => {
-        const existing = libRef.current.list.find((e) => e.name === 'مشروع تجريبي');
+        const existing = currentDemo();
         if (existing) commit({ ...libRef.current, current: existing.id });
-        else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: 'مشروع تجريبي', project: finalizeFreshProject(JSON.parse(JSON.stringify(SAMPLE)), RULES_VERSION, 'اعتماد آلي عند إنشاء المشروع') }]) }); }
+        else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: demoName(), project: structuredClone(SAMPLE) }]) }); }
         setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
     };
     // بداية مشروع من قالب قطاع: مشروع جديد بالكامل، ومشروع المستخدم الحالي مش بيتلمس
@@ -3636,7 +3653,11 @@ export function App() {
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
-            {isOwner ? null : <div className={`boq-trial is-${premiumOn ? 'paid' : trial.phase}`} role="status">
+            {isOwner ? null : !cUser ? <div className="boq-trial is-guest" role="status">
+                <b>أنت بتجرّب جدول كضيف</b>
+                <small>تقدر تجرّب الجدول والتكلفة والتحليل. علشان تجرّب «سلاحك السري»، سجّل الدخول بحساب مجاني.</small>
+                <button type="button" className="boq-btn" onClick={goAuth}>سجّل الدخول</button>
+            </div> : <div className={`boq-trial is-${premiumOn ? 'paid' : trial.phase}`} role="status">
                 <b>{premiumOn ? (premLeft != null ? `بريميوم نشط — باقي ${premLeft} ${premLeft === 1 ? 'يوم' : 'أيام'}` : 'بريميوم نشط') : trialLeftTxt(trial)}</b>
                 <small>{premiumOn
                     ? (premUntil ? `ينتهي في ${fmtDate(parseISO(premUntil.expiresAt.slice(0, 10)))} · ${PLAN_LABEL[premUntil.plan]}` : 'بلا تاريخ انتهاء')
@@ -3742,7 +3763,7 @@ export function App() {
                     {demoConfirm && createPortal(<div className="boq-modal-back" onClick={() => setDemoConfirm(false)}>
                         <div className="boq-modal" role="dialog" aria-label="فتح المشروع التجريبي" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>المشروع التجريبي</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setDemoConfirm(false)}>×</button></div>
-                            <p className="boq-note">{`التطبيق هيفتح نسخة تجريبية جديدة باسم «مشروع تجريبي ${todayISO()}» على طول، والصفحة هتتنقل عليها. مشروعك الحالي مش هيتمسح ولا يتغير — وهتلاقيه زي ما هو في مكتبة المشاريع.`}</p>
+                            <p className="boq-note">{'التطبيق هيفتح الجدول التجريبي المحدّث. مشاريعك الحالية، بما فيها أي نسخة تجريبية قديمة، هتفضل زي ما هي في المكتبة.'}</p>
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { setDemoConfirm(false); addDemoCopy(); }}>افتح التجريبي</button>
                                 <button type="button" className="boq-btn" onClick={() => setDemoConfirm(false)}>تراجع</button>
@@ -3846,7 +3867,7 @@ export function App() {
                     <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
         </aside>
         <main className="boq-main">
-            {!isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
+            {cUser && !isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
                 <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
                 <div className="boq-trial-cta">
                     <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
@@ -4362,7 +4383,7 @@ export function App() {
         })()}
         </section>}
 
-        {page === 'ai' && !trialOn && !premiumOn ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
+        {page === 'ai' && cUser && !trialOn && !premiumOn ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
             <span className="boq-upgrade-badge">التجربة خلصت</span>
             <h3>ميزات «سلاحك السري» اتقفلت بعد 14 يوم تجربة</h3>
             <p>مشاريعك وبياناتك كلها موجودة ومقروءة زي ما هي — الجدول والتكلفة والتقارير شغالين. اللي اتقفل هو ميزات بريميوم بس.</p>

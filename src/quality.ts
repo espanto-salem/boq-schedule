@@ -4,7 +4,7 @@ import { auditLinks } from './logic';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -77,6 +77,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const logic = auditLinks(project);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');
+    const dayZero = logic.filter((entry) => entry.kind === 'dayzero');
     const raw = (kind: QualityKind, list: { text: string; ids?: string[] }[], text: string, short?: string): QualityIssue | null => list.length === 0 ? null : {
         kind,
         text,
@@ -92,6 +93,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const absurdShort = `المدة الكلية مش منطقية (${Math.round(perItem)} يوم للبند)`;
     const issues = [
         raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
+        raw('dayzero', dayZero, 'بنود من مراحل لاحقة بتبدأ أول يوم من غير سابق'),
         raw('reversed', reversed, 'روابط معكوسة: السابق واللاحق مقلوبين حسب قواعد التسلسل'),
         absurd ? raw('absurd-duration', [{ text: absurdText }], 'المدة الكلية مش منطقية: الجدول طالع أيام أكتر بكتير من طاقة البنود', absurdShort) : null,
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
@@ -106,14 +108,14 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
     const dismissed = new Set<string>(project.qDismissed || []);
     const shown = issues.filter((entry) => !dismissed.has(entry.kind));
-    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
     // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
     const baseAfterCycle = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
     // أي ملاحظة مانعة للاعتماد (حلقة، رابط معكوس، مدة مستحيلة) بتحط سقف على الدرجة نفسها، فالرقم مايخالفش الحكم
-    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'no-logic');
+    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'dayzero' || entry.kind === 'no-logic');
     const score = blocking.length ? Math.min(baseAfterCycle, BLOCKED_SCORE_CAP) : baseAfterCycle;
     // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
     const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
@@ -123,6 +125,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'cycle': return one(n, 'حلقة دائرية واحدة', '# حلقات دائرية', 'حلقتين دائريتين', '# حلقة دائرية');
             case 'reversed': return one(n, 'علاقة معكوسة واحدة', '# علاقات معكوسة', 'علاقتين معكوستين', '# علاقة معكوسة');
             case 'absurd-duration': return entry.short || 'المدة الكلية مش منطقية';
+            case 'dayzero': return one(n, 'بند من مرحلة لاحقة بيبدأ أول يوم من غير سابق', '# بنود من مراحل لاحقة بتبدأ أول يوم من غير سابق', 'بندين من مراحل لاحقة بيبدأوا أول يوم من غير سابق', '# بند من مراحل لاحقة بيبدأوا أول يوم من غير سابق');
             case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
             case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');

@@ -66,7 +66,7 @@ export interface Item {
 }
 export interface WhatIf { id: string; days: number }
 export const RULES_VERSION = 4;
-export interface Project {
+export interface Project { demoSeed?: string;
     /** المرجع الأصلي قبل تطبيق بديل: بيتحفظ جوه المشروع نفسه عشان يسافر مع نسخة السحابة ويشتغل على جهاز تاني */
     baseRef?: { key: string | null; base: Project } | null;
     /** تقويم اللاج (من إعدادات بريمافيرا): pred = السابق، succ = اللاحق، 24h = 24 ساعة. الافتراضي succ */
@@ -1288,12 +1288,31 @@ function makeSample(): Project {
     ];
     const SAMPLE_RATES: Record<string, number> = { 'م3': 2500, 'م2': 250, 'م.ط': 120, 'طن': 38000, 'عدد': 1800 };
     // أسعار الديمو جاية من قاعدة الأسعار — بنوسمها بمصدرها الحقيقي، فبتتحسب تقديري وبتوري ميزة المصدر بدل ما تخبيها
-    const items: Item[] = raw.map((item) => ({ ...item, manual: 0, pin: 0, preds: [], rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'db' as const }));
-    // enforceLogic بيتكلف هنا عشان الديمو يطلع بعلاقات منطقية من أول مرة (من غير روابط تأسيسات على العزل مثلاً)
-    return enforceLogic(autoSequence({ start: '2026-12-06', weekend: [5, 6], items, whatIf: null })).project;
+    // The demo is a published example, not new input for the automatic linker.
+    // Working-day lags here are demo assumptions for concrete curing before follow-on work.
+    const chain: Record<string, readonly (readonly [string, number?])[]> = {
+        c1: [], c2: [['c1']], c3: [['c2']], c4: [['c3']],
+        c8: [['c4', 3]], c5: [['c4', 7], ['c2']], c6: [['c5', 7]], c7: [['c6', 7]],
+        p1: [['c7']], e1: [['c7']], a1: [['p1'], ['e1']],
+        a2: [['a1'], ['c8']], a3: [['a1'], ['c8']], a4: [['a1']],
+        a5: [['a2']], a6: [['a2']], e2: [['a1'], ['e1']], e3: [['e2']],
+        a7: [['a2'], ['a3'], ['a4'], ['e2']], p2: [['p1'], ['a3']],
+        p3: [['p1'], ['a2'], ['a3'], ['a7']], e4: [['e3'], ['a7']],
+        p4: [['p2'], ['p3'], ['e4'], ['a5'], ['a6']],
+    };
+    const finishStage: Record<string, number> = { p1: 9, e1: 9, a1: 10, a2: 11, a3: 11, a4: 11, a5: 12, a6: 12, e2: 11, e3: 12, a7: 12, p2: 13 };
+    const items: Item[] = raw.map((item) => ({
+        ...item, stage: finishStage[item.id] ?? item.stage, manual: 0, pin: 0,
+        preds: chain[item.id].map(([id, lag = 0]) => ({ id, type: 'FS', lag, src: 'user', reason: 'تسلسل المشروع التجريبي', status: 'accepted' })),
+        rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'db',
+    }));
+    // Freeze the demo calendar. Updates to the shared holiday pack must not move this example.
+    const holidays = ['2027-01-07', '2027-01-25', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-25', '2027-05-01', '2027-05-03', '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18', '2027-06-06', '2027-06-30', '2027-07-23', '2027-08-14', '2027-10-06'];
+    return { demoSeed: DEMO_SEED, start: '2026-12-06', weekend: [5, 6], items, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
 }
 
-export const SAMPLE: Project = { ...makeSample(), holidayPack: { on: true, off: [], opt: [] } };
+export const DEMO_SEED = 'demo-2026-12-v1';
+export const SAMPLE: Project = makeSample();
 
 export function emptyProject(): Project {
     return { start: '2026-12-06', weekend: [5, 6], items: [], whatIf: null, rulesV: RULES_VERSION };
