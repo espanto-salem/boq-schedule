@@ -889,6 +889,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
             lastLs = ls.get(item.id) || 0; lastLf = lf.get(item.id) || 0;
         }
     }
+    const importedCal = Array.isArray((project as unknown as { calendars?: unknown[] }).calendars) && ((project as unknown as { calendars?: unknown[] }).calendars as unknown[]).length > 0;
     const out: Computed[] = items.map((item) => {
         // صف التعديل بياخد مدة البند اللي بيشرحه — مش صفر مع امتداد أيام على التواريخ
         const d = adjust.has(item.id)
@@ -896,15 +897,21 @@ export function compute(project: Project, constraints?: Record<string, number>):
             : (dur.get(item.id) as number);
         const start = adjust.has(item.id) ? (anchorEs.get(item.id) || 0) : (es.get(item.id) || 0);
         const finish = adjust.has(item.id) ? (anchorEf.get(item.id) || 0) : (ef.get(item.id) || 0);
+        // شرط ثابت في المخرجات لكل صف: مدة أي نشاط 1 يوم على الأقل، والنهاية مبتقلش عن البداية أبدًا.
+        // الشاشات كلها بتحسب تاريخ النهاية بـ(ef - 1)، فالحارس هنا بيغطي الجدول والبنود والجانت والتصدير مع بعض.
+        // المشاريع المستوردة بتقاويم بند-بند (startISO/endISO) تواريخها من الملف ومبتتلمسش — الحارس للصفوف اللي بنحسبها
+        const imported = importedCal;
+        const durSafe = imported ? d : (item.milestone ? 0 : Math.max(1, Math.round(d)));
+        const finishSafe = imported ? finish : (item.milestone ? start + 1 : Math.max(start + durSafe, Math.round(finish)));
         // صف التعديل بياخد سماحية البند اللي بيشرحه، مش سماحية محسوبة على صفر مدة
         const lateStart = adjust.has(item.id) ? (anchorLs.get(item.id) ?? 0) : (ls.get(item.id) || 0);
         const lateFinish = adjust.has(item.id) ? (anchorLf.get(item.id) ?? 0) : (lf.get(item.id) || 0);
         const tf = Math.max(0, Math.round(lateStart - start));
         return {
             ...item,
-            dur: d,
+            dur: durSafe,
             es: start,
-            ef: finish,
+            ef: finishSafe,
             ls: lateStart,
             lf: lateFinish,
             tf,
@@ -953,7 +960,8 @@ export function compute(project: Project, constraints?: Record<string, number>):
         const openEnds = out.filter((item) => !adjust.has(item.id) && !item.milestone && !hasSucc.has(item.id));
         if (openEnds.length > 1) {
             finishId = '__finish';
-            // المعلَم يقف على آخر يوم شغل فعلي، عشان تاريخ التسليم يطابق تاريخ نهاية المشروع المعروض
+            // المعلَم على حد نهاية المشروع: بدايته = نهايته، وef = es + 1 عشان كل الشاشات اللي بتحسب
+            // تاريخ النهاية بـ(ef - 1) تطلع نفس اليوم مش اليوم اللي قبله
             const at = Math.max(0, Math.round(total) - 1);
             const milestone: Computed = {
                 ...(openEnds[0] as Computed),
@@ -963,9 +971,9 @@ export function compute(project: Project, constraints?: Record<string, number>):
                 milestone: true,
                 dur: 0,
                 es: at,
-                ef: at,
+                ef: at + 1,
                 ls: at,
-                lf: at,
+                lf: at + 1,
                 tf: 0,
                 ff: 0,
                 critical: true,
