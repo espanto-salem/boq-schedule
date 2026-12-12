@@ -1247,6 +1247,16 @@ export function App() {
             if (entry) pushVersion(entry.id, { ...entry.project, name: entry.name || entry.project.name });
         } catch (e) { void e; }
     };
+    // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
+    const lastEditFor = (entry: { id: string; savedAt?: number }): number => {
+        if (entry.savedAt && entry.savedAt > 0) return entry.savedAt;
+        try {
+            const snaps = loadVersions(entry.id) || [];
+            let best = 0;
+            snaps.forEach((snap) => { const t = Date.parse(snap.at || ''); if (Number.isFinite(t) && t > best) best = t; });
+            return best;
+        } catch (e) { void e; return 0; }
+    };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
     // لو الكتابة ما اتأكدتش خلال 15 ثانية، بنقول للمستخدم بصراحة بدل ما يفضل «لسه ما اتأكدش» للأبد
     // علامة إن التطبيق فتح المشروع فعلاً — بيستخدمها مسار التحديث التلقائي في main.tsx عشان ميعملش reload في نص الفتح
@@ -2195,7 +2205,7 @@ export function App() {
                 <span className="boq-crow-main">
                     <b>{r.name || 'مشروع بدون اسم'}</b>
                     {r.ownerEmail ? <em>متشارك من {r.ownerEmail}</em> : <em>في قائمة مشاريعك</em>}
-                    {local?.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(local.savedAt)}</em> : null}
+                    {lastEditFor(local) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(local))}</em> : null}
                     {local ? <em>مفتوح على الجهاز ده</em> : null}
                     {cRowErr === r.id ? <em className="boq-export-msg is-err" role="alert">مقدرناش نجيب المشروع من السحابة — جرّب تاني <button type="button" className="boq-linkbtn" onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>حاول تاني</button></em> : null}
                 </span>
@@ -3926,7 +3936,7 @@ export function App() {
                                 {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
-                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
+                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{lastEditFor(entry) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(entry))}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>

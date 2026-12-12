@@ -136,7 +136,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
-        driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [driverText], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
+        driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
@@ -169,6 +169,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'long-lag': return one(n, 'علاقة واحدة بتأخير أكتر من 5 أيام عمل', '# علاقات بتأخير أكتر من 5 أيام عمل', 'علاقتين بتأخير أكتر من 5 أيام عمل', '# علاقة بتأخير أكتر من 5 أيام عمل');
             case 'high-float': return one(n, `بند واحد بسماحية أكتر من ${highFloatLimit} يوم`, `# بنود بسماحية أكتر من ${highFloatLimit} يوم`, `بندين بسماحية أكتر من ${highFloatLimit} يوم`, `# بند بسماحية أكتر من ${highFloatLimit} يوم`);
             case 'unplaced': return one(n, 'بند واحد من مرحلة لاحقة بيبدأ من غير سابق', '# بنود من مراحل لاحقة بتبدأ من غير سابق', 'بندين من مراحل لاحقة بيبدأوا من غير سابق', '# بند من مراحل لاحقة بيبدأ من غير سابق');
+            case 'end-driver': return n === 1 ? 'نهاية المشروع بقت من بند إنتاجيته مش واقعية' : '# بند بيحددوا نهاية المشروع بإنتاجية مش واقعية';
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
         }

@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1440,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1000);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(2500);
+// نضيف مشروع تاني عشان نبدّل
+await p.evaluate(()=>{const k='boq.projects.v1';const o=JSON.parse(localStorage.getItem(k)||'{}');const first=o.list[0];const second=JSON.parse(JSON.stringify(first));second.id='proj2';second.name='مشروع تاني';second.savedAt=1700000000000;o.list.push(second);localStorage.setItem(k,JSON.stringify(o))});
+await p.reload({waitUntil:'networkidle2'});await W(3000);
+const rd=async()=>p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}');const r=(o.list||[]).find(e=>e.id===o.current)||o.list[0];return {cur:o.current, id:r.id, savedAt:r.savedAt||0, name:r.name}});
+const pick=async(name)=>p.evaluate((n)=>{const sels=[...document.querySelectorAll('select')];const s=sels.find(s=>[...s.options].some(o=>(o.textContent||'').trim()===n));if(!s)return false;const o=[...s.options].find(o=>(o.textContent||'').trim()===n);s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true},name);
+const a0=await rd();
+await W(800); await pick('مشروع تاني'); await W(3000);
+const b1=await rd();
+await pick('مشروع تجريبي'); await W(3000);
+const a1=await rd();
+console.log(JSON.stringify({a0, b1, a1, movedOnSwitch: a0.savedAt !== a1.savedAt}, null, 1));
+await b.close();
