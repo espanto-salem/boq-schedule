@@ -3522,8 +3522,11 @@ export function App() {
         const cur = libRef.current.current;
         const entry = libRef.current.list.find((e) => e.id === cur && !e.broken);
         if (!entry) return;
-        // مشروع مربوط بحساب: بنفتحه بس لما يبان في قايمة مشاريع الحساب الحالي — مش مشروع حساب تاني على نفس الجهاز
-        if (entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return;
+        // مين صاحب المشروع؟ مربوط بحساب = لازم يبان في قايمة الحساب اللي داخل دلوقتي.
+        // مش مربوط بحساب = مشروع الجهاز، وبنفتحه تلقائيًا للضيف بس — لو داخل بحساب مش بنفتحه،
+        // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز.
+        const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
+        if (!owned) return;
         resumeRef.current = true;
         setChosenFlag(true);
         openEntry(entry.id);
@@ -3661,7 +3664,8 @@ export function App() {
                 <p className="boq-caption">{(() => {
                     const cur = libRef.current.current;
                     const entry = libRef.current.list.find((e) => e.id === cur);
-                    if (entry && !entry.broken && entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return 'المشروع اللي كان مفتوح مربوط بحساب تاني على الجهاز ده — اختار من مشاريعك تحت.';
+                    if (entry && !entry.broken && entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return 'المشروع اللي كان مفتوح مربوط بحساب تاني على الجهاز ده — اختار من مشاريعك تحت، أو افتحه من «مكتبة المشاريع».';
+                    if (entry && !entry.broken && !entry.cloudId && cUser) return 'المشروع اللي كان مفتوح محفوظ على الجهاز بس ومش مربوط بحسابك — افتحه من اللي تحت لو بتاعك، أو ابدأ مشروع جديد.';
                     if (entry && entry.broken) return 'المشروع اللي كان مفتوح مش قادرين نقراه دلوقتي — اختار مشروع تاني من تحت، وبياناته زي ما هي على الجهاز.';
                     return 'مفيش مشروع مفتوح على الجهاز ده — اختار مشروع من اللي تحت، أو ابدأ واحد جديد.';
                 })()}</p>
