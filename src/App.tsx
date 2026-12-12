@@ -3533,6 +3533,8 @@ export function App() {
     const autoOpenKey = useRef<string | null>(null);
     // آخر مشروع محفوظ في الحساب بيتقرا مرة واحدة لكل حساب — الإفكت بيتنادي كذا مرة مع تحديث قايمة السحابة
     const lastProjCache = useRef<{ uid: string; p: Promise<string> } | null>(null);
+    // الخروج بيرجّع الحارس لأوله: الدخول التاني لنفس الحساب لازم يستكمل من جديد
+    useEffect(() => { if (!cUser) { autoOpenKey.current = null; lastProjCache.current = null; } }, [cUser]);
     const getLastProjectCached = (u: User): Promise<string> => {
         if (!cm) return Promise.resolve('');
         const c = lastProjCache.current;
