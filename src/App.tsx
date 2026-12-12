@@ -16,6 +16,7 @@ const Assistant = lazy(() => import('./Assistant').then((m) => ({ default: m.Ass
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM, scheduleQuality, approvalState } from './quality';
+import { sessionLostWhy } from './authmsg';
 import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
 import { applyWeekend } from './weekend';
@@ -1198,8 +1199,19 @@ export function App() {
     const newProjRef = useRef<{ name: string } | null>(null);
     // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
     const fileImported = useRef<Set<string>>(new Set());
+    // بصمة آخر كتابة: نفس المحتوى ما بيعملش كتابة تانية — مفيش savedAt بيتحرك ولا إصدار جديد بيتسجل من مجرد فتح
+    const lastWriteFp = useRef<string>('');
+    const projectFp = (lib: Lib): string => {
+        try {
+            const row = lib.list.find((e) => e.id === lib.current) || lib.list[0];
+            if (!row) return '';
+            return JSON.stringify([row.id, row.name || '', row.cloudId || '', row.project]);
+        } catch (e) { void e; return ''; }
+    };
     const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean }) => {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
+        const fp = projectFp(next);
+        if (fp && fp === lastWriteFp.current) return;
         try {
             // أي صف كان متخزن واختفى من الكتابة الجديدة — جهاز أو سحابة — لازم يبقى وراه مسح صريح
             const known = new Set(libRef.current.list.map((e) => e.id));
@@ -1222,6 +1234,7 @@ export function App() {
         } catch (e) { void e; }
         // كل حفظ بيسجّل وقته على المشروع الحالي — المكتبة بتعرضه بدل المعرّف الخام
         next = { ...next, list: next.list.map((e) => (e.id === next.current ? { ...e, savedAt: Date.now() } : e)) };
+        lastWriteFp.current = fp || projectFp(next);
         libRef.current = next;
         setLibState(next);
         if (ready && !libBroken) setLibStored(next);
@@ -1263,12 +1276,7 @@ export function App() {
             // الرسالة بتسمّي السبب الحقيقي: لو السجل لسه على الجهاز، عمرنا ما بنقول إن المتصفح مسحه
             // الأول: الحالة اللي بنقدر نثبتها. «المتصفح مسح الدخول» مش بنقولها إلا لو إحنا online
             // ومفيش سجل خالص — مش لما الطلب يفشل والتوكن لسه موجود أو ضاع بسبب الشبكة.
-            if (!online) why = 'النت قطع. سجّل الدخول تاني لما يرجع، ومشاريعك على الجهاز زي ما هي.';
-            else if (!hasAuthRecord && authWhy === 'no-store') why = 'المتصفح مسح بيانات الدخول من الجهاز (مساحة تخزين أو تصفح خاص). سجّل الدخول تاني ومشاريع حسابك ترجع.';
-            else if (!hasAuthRecord && !authWhy) why = 'الجلسة انتهت والجهاز مش لاقي بيانات دخول محفوظة — ممكن تكون اتمسحت مع مساحة المتصفح، وممكن صلاحية الجلسة خلصت. سجّل الدخول تاني ومشاريع حسابك ترجع.';
-            else if (authWhy === 'restore-failed' || hasAuthRecord) why = 'الدخول مش راضي يرجع من الجهاز ده (صلاحية الجلسة أو الشبكة). مشاريعك على الجهاز زي ما هي — جرّب تحديث الصفحة، ولو فضلت كده سجّل الدخول تاني.';
-            else if (skewMin >= 5) why = `ساعة الجهاز مش مظبوطة (فارقة ${skewMin} دقيقة)، ودي بتخلّي الدخول ينتهي. ظبّط الساعة وسجّل الدخول تاني — مشاريعك على الجهاز زي ما هي.`;
-            else why = 'انتهت صلاحية الدخول (يمكن دخلت من جهاز تاني أو كلمة السر اتغيرت). مشاريعك على الجهاز زي ما هي، وسجّل الدخول تاني ومشاريع حسابك ترجع.';
+            why = sessionLostWhy({ online, hasAuthRecord, authWhy, skewMin });
             try {
                 const raw = localStorage.getItem('boq.authlog.v1');
                 const prevLog = raw ? JSON.parse(raw) : [];
