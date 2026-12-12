@@ -1,4 +1,3 @@
-import kb from './data/link-kb.json';
 import type { Item, LinkType, Project } from './boq';
 import { autoSequence, wouldCycle } from './boq';
 
@@ -7,37 +6,43 @@ import { categoryFuzzy } from './kbfuzzy';
 import { activityCategory } from './kbcats';
 import { recognize } from './recognize';
 
-type Kb = { pairs: { from: string; to: string; projects: number; type: string; type_share: number }[]; projects_total?: number; activities_total?: number };
-const KB = kb as unknown as Kb;
-const KB_MIN = ((kb as unknown as { min_projects?: number }).min_projects || 3);
-/** إجماليات القاعدة اللي بتظهر في كروت المراجعة كمصدر الاقتراح */
-export const KB_TOTALS = {
-    pairs: KB.pairs.length,
-    projects: (kb as unknown as { projects_total?: number }).projects_total || 65,
-    activities: (kb as unknown as { activities_total?: number }).activities_total || 126762,
-};
+type Kb = { pairs: { from: string; to: string; projects: number; type: string; type_share: number }[]; projects_total?: number; activities_total?: number; min_projects?: number };
+/** إجماليات القاعدة اللي بتظهر في كروت المراجعة كمصدر الاقتراح — أرقام ثابتة عشان الملف نفسه ما يتحمّلش مع الباندل */
+export const KB_TOTALS = { pairs: 590, projects: 65, activities: 126762 };
 
 // خريطة الفئة → أقوى سوابقها في القاعدة (بعدد المشاريع)
 const PRED_OF = new Map<string, { from: string; projects: number; type: string; share: number }[]>();
-for (const p of KB.pairs) {
-    const list = PRED_OF.get(p.to) || [];
-    list.push({ from: p.from, projects: p.projects, type: p.type, share: p.type_share });
-    PRED_OF.set(p.to, list);
-}
-for (const list of PRED_OF.values()) list.sort((a, b) => b.projects - a.projects);
-
 // دعم كل زوج فئات: عدد المشاريع اللي ظهر فيها، ونوع العلاقة الغالب
 const projCount = new Map<string, number>();
 const typeOf = new Map<string, string>();
-for (const p of KB.pairs) {
-    const k = `${p.from}>${p.to}`;
-    projCount.set(k, p.projects);
-    if (!typeOf.has(k) || p.projects >= (projCount.get(k) || 0)) typeOf.set(k, p.type);
-}
-
 // ترتيب الفئات زي اللي اتقاس في الـholdout: عدد مرات ظهور الفئة كهدف (الأقل الأول)
 const TARGET_COUNT = new Map<string, number>();
-for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) + 1);
+let KB_MIN = 3;
+let kbReady = false;
+let kbLoading: Promise<void> | null = null;
+
+// قاعدة التسلسل 52 كيلو بيانات ثابتة: بتتحمّل أول ما حد يطلب اقتراح، مش مع فتح التطبيق
+function ensureKb(): Promise<void> {
+    if (kbReady) return Promise.resolve();
+    if (!kbLoading) {
+        kbLoading = import('./data/link-kb.json').then((mod) => {
+            const kb = (mod.default || mod) as unknown as Kb;
+            KB_MIN = kb.min_projects || 3;
+            for (const p of kb.pairs) {
+                const list = PRED_OF.get(p.to) || [];
+                list.push({ from: p.from, projects: p.projects, type: p.type, share: p.type_share });
+                PRED_OF.set(p.to, list);
+                const k = `${p.from}>${p.to}`;
+                projCount.set(k, p.projects);
+                if (!typeOf.has(k) || p.projects >= (projCount.get(k) || 0)) typeOf.set(k, p.type);
+                TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) + 1);
+            }
+            for (const list of PRED_OF.values()) list.sort((a, b) => b.projects - a.projects);
+            kbReady = true;
+        });
+    }
+    return kbLoading;
+}
 
 /**
  * اقتراح علاقات من قاعدة التسلسل المشحونة — كمقترحات (proposed) مش روابط معتمدة.
@@ -45,7 +50,8 @@ for (const p of KB.pairs) TARGET_COUNT.set(p.to, (TARGET_COUNT.get(p.to) || 0) +
  */
 type Prop = { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string };
 
-export function kbProposals(project: Project, catFn?: (n: string) => string | null, diag?: Map<string, { id: string; s: number }[]>, opts?: { pool?: 'window' | 'all'; top?: number }): Project {
+export async function kbProposals(project: Project, catFn?: (n: string) => string | null, diag?: Map<string, { id: string; s: number }[]>, opts?: { pool?: 'window' | 'all'; top?: number }): Promise<Project> {
+    await ensureKb();
     // التصنيف: تصنيف المستخدم اليدوي الأول، وبعده القاموس، وبعده التقريب (نفس عدّاد الفهم بالظبط)
     const cf = catFn || ((n: string) => recognize(n)?.cat || activityCategory(n) || categoryFuzzy(n)?.cat || null);
     const items = project.items;
