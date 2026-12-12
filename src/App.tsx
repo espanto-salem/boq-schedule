@@ -38,6 +38,7 @@ import {
 import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { applyLib, findEntry, libKey, upsertEntry, withGlobal, type LibEntry as ProdEntry } from './prodlib';
+import { GLOBAL_PROD } from './globalseed';
 import type { Remote, Role, User } from './cloud';
 import { ADMIN_UID } from './cloudids';
 const AdminPanel = lazy(() => import('./AdminPanel').then((m) => ({ default: m.AdminPanel })));
@@ -360,6 +361,8 @@ function Editor(props: {
 }) {
     const { item, project } = props;
     const [confirming, setConfirming] = useState(false);
+    // أثر تطبيق قيمة القاعدة: بنحسبه قبل التطبيق ونعرضه للمستخدم — مفيش كتابة على المشروع من غير ضغطته
+    const [driftImpact, setDriftImpact] = useState<{ total: number; cal: number; end: string; dTotal: number; dCal: number; dEnd: string } | null>(null);
     const [delay, setDelay] = useState(project.whatIf && project.whatIf.id === item.id ? project.whatIf.days : 5);
     const others = project.items.filter((other) => other.id !== item.id);
     const preds = (item.preds || []).filter((pred) => project.items.some((other) => other.id === pred.id));
@@ -422,6 +425,32 @@ function Editor(props: {
             <NumberField label="عمالة يومياً" value={item.workers || 0} badge={item.workers > 0 ? { text: 'محددة', est: false, tip: 'العدد اللي كتبته أنت هو المستخدم في العمالة والتكلفة' } : { text: 'تقدير', est: true, tip: `تقدير النظام: عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم — اكتب رقم لو عندك عدد مختلف` }} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={item.workers > 0 ? 'محددة: العدد اللي كتبته هو المستخدم' : `تقدير: الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} = ${workersOf(item)} عامل — اكتب رقم لو مختلف`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * crewSizeOf(item.trade), basis: `عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
             <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
+            {(() => {
+                // البند اللي إنتاجيته من القاعدة: لو القاعدة اتغيّرت بعده، بنقول للمستخدم بالرقم وبنستنى ضغطته
+                if (item.prodSrc !== 'lib') return null;
+                const entry = findEntry(GLOBAL_PROD, item.name, item.unit);
+                if (!entry) return null;
+                const prodDiff = Math.abs((entry.prod || 0) - (item.prod || 0)) > 1e-9;
+                const crewDiff = Math.abs((entry.crew || 0) - (item.crew || 0)) > 1e-9;
+                if (!prodDiff && !crewDiff) return null;
+                const applyIt = () => set({ prod: entry.prod, crew: entry.crew });
+                const showImpact = () => {
+                    try {
+                        const base = compute(project);
+                        const next = compute({ ...project, items: project.items.map((x) => (x.id === item.id ? { ...x, prod: entry.prod, crew: entry.crew } : x)) });
+                        const endOf = (sch: { total: number }) => fmtDate(dateFor(project.start, Math.max(0, sch.total - 1), project.weekend));
+                        setDriftImpact({ total: base.total, cal: base.calTotal || base.total, end: endOf(base), dTotal: next.total, dCal: next.calTotal || next.total, dEnd: endOf(next) });
+                    } catch (e) { void e; }
+                };
+                return <div className="boq-libdrift" role="status">
+                    <span>قيمة القاعدة اتغيّرت: الإنتاجية {item.prod} → <b>{entry.prod}</b>{crewDiff ? ` · الطاقم ${item.crew} → ${entry.crew}` : ''}. البند ده متحفظ بقيمته القديمة.</span>
+                    {driftImpact ? <>
+                        <span className="boq-libdrift-impact">لو طبّقتها: تاريخ النهاية <bdi dir="ltr">{driftImpact.end}</bdi> → <b><bdi dir="ltr">{driftImpact.dEnd}</bdi></b> · المدة {driftImpact.total} → <b>{driftImpact.dTotal}</b> يوم عمل{driftImpact.cal !== driftImpact.total || driftImpact.dCal !== driftImpact.dTotal ? ` (${driftImpact.cal} → ${driftImpact.dCal} تقويمي)` : ''}</span>
+                        <button type="button" className="boq-btn is-primary" onClick={applyIt}>طبّقها</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setDriftImpact(null)}>سيبها زي ما هي</button>
+                    </> : <button type="button" className="boq-btn is-primary" onClick={showImpact}>شوف الأثر قبل التطبيق</button>}
+                </div>;
+            })()}
             <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `من قاعدة أسعارك${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
             <details className="boq-details"><summary>تقسيم التكلفة: مواد / عمالة / معدات {splitOf(item).est ? <i className="boq-badge is-est" title="نسب استرشادية حسب التخصص — عدّلها">تقدير</i> : null}</summary>
                 {(() => {
