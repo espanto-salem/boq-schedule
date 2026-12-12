@@ -56,8 +56,10 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الإعفاء القديم كان بالمرحلة، فكان بيعفي أي بند في أول مرحلة — يعني بندين بيبدأوا يوم واحد
     // من غير سابق كانوا بيعدّوا، وواحد منهم ناقصه رابط.
     const noPred = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0);
-    const firstByStart = noPred.slice().sort((a, b) => (a.es ?? 0) - (b.es ?? 0))[0] || null;
-    const unplaced = noPred.filter((item) => item !== firstByStart);
+    // مش بنستنتج مين «أول بند» من ترتيب الصفوف: البند من غير سابق لازم يكون معلّم صراحةً
+    // إنه نقطة بداية معتمدة (entry). غير كده يظهر كملاحظة مع العلاج، عشان ما نسمحش لبند تايه يعدّي
+    // بالغلط، وما نسقّفش جدول شغال على جبهتين بشكل غلط.
+    const unplaced = noPred.filter((item) => !(item as unknown as { entry?: boolean }).entry);
     // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
     // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
     // أطول فترة معالجة معروفة في قاعدة المعرفة: الفارق اللي جواها انتظار معالجة، مش بند ناقص.
@@ -186,7 +188,7 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     // الحلقة والرابط المعكوس والبند المعزول بقوا بيسقّفوا الدرجة نفسها (تحت 90)، فمش محتاجين حكم تاني بيتخانق مع الرقم
     if (cnt('absurd-duration')) hard.push(`المدة الكلية أكتر من ${ABSURD_DAYS_PER_ITEM} يوم عمل للبند`);
     // بند من مرحلة لاحقة من غير سابق: مفيش اعتماد قبل ما يتربط — ده اللي بيمنع البند العايم من إنه يعدّي
-    if (cnt('unplaced')) hard.push(`${cnt('unplaced')} بند من مرحلة لاحقة بيبدأ من غير سابق — اربطه من «تعديل العلاقات» أو بـ«اربطهم تلقائي»`);
+    if (cnt('unplaced')) hard.push(`${cnt('unplaced')} بند بيبدأ من غير سابق ومش معلّم كنقطة بداية — اربطه من «تعديل العلاقات»، أو علّم عليه «نقطة بداية معتمدة» لو هو فعلًا بداية جبهة عمل`);
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
     const rev: string[] = [];
     if (cnt('no-logic')) rev.push(`${cnt('no-logic')} بند معزول من غير سابق ولا لاحق`);

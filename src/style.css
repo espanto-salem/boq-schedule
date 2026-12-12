@@ -386,13 +386,9 @@ body { background: var(--ds-page); }
     box-shadow: 0 14px 34px -26px rgba(31,42,68,.5);
 }
 .boq-sec h2, .boq-sec h3 { position: relative; }
-.boq-sec h2::before, .boq-sec h3::before {
-    content: counter(boqsec, arabic-indic);
-    display: inline-grid; place-items: center; width: 30px; height: 30px; margin-inline-end: 10px;
-    border-radius: 10px; font-family: inherit; font-size: 15px; font-weight: 600; color: #ffffff;
-    background: linear-gradient(135deg, var(--ds-accent), #c95f5b); vertical-align: middle;
-    box-shadow: 0 6px 14px -6px rgba(201,95,91,.8);
-}
+/* أرقام الأقسام بالعدّاد كانت بتطلع غلط: «١» شاردة و«٢» متكررة على أربع أقسام في الإعدادات.
+   العنوان بيوصف نفسه، والترقيم الحقيقي في شريط الخطوات — فشلنا البادج بدل رقم غلط. */
+.boq-sec h2::before, .boq-sec h3::before { content: none; }
 #root > * { counter-reset: boqsec; }
 
 .boq-gantt { border-radius: 16px; background: linear-gradient(180deg, var(--ds-bg1), var(--ds-raised)); box-shadow: inset 0 0 0 1px var(--ds-hairline); }

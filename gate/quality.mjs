@@ -9,7 +9,7 @@ const run = (items) => { const p = { ...emptyProject(), start: '2027-01-03', ite
 const kinds = (r) => r.issues.map((i) => i.kind).sort();
 
 // 1) جدول سليم: سلسلة متصلة من غير مشاكل
-let r = run([mk('A', 5), mk('B', 3, [{ id: 'A', type: 'FS', lag: 0 }]), mk('C', 4, [{ id: 'B', type: 'FS', lag: 0 }])]);
+let r = run([mk('A', 5, [], { entry: true }), mk('B', 3, [{ id: 'A', type: 'FS', lag: 0 }]), mk('C', 4, [{ id: 'B', type: 'FS', lag: 0 }])]);
 chk('سلسلة سليمة — مفيش ملاحظات', r.issues.length, 0);
 chk('سلسلة سليمة — درجة 100', r.score, 100);
 
@@ -47,3 +47,32 @@ const empty = scheduleQuality(compute(emptyProject()), emptyProject());
 chk('مشروع فاضي', [empty.issues.length, typeof empty.score], [0, 'number']);
 
 console.log(`QUALITY-GATE defects: ${bad}`);
+
+// 9) بدايتين معتمدتين على جبهتين: لازم يعدّوا الاتنين، ونفس النتيجة لو ترتيب الصفوف اتقلب
+{
+  const a = mk('A', 5, [], { entry: true });
+  const b = mk('B', 4, [], { entry: true, trade: 'electrical' });
+  const c = mk('C', 3, [{ id: 'A', type: 'FS', lag: 0 }]);
+  const d = mk('D', 2, [{ id: 'B', type: 'FS', lag: 0 }], { trade: 'electrical' });
+  const r1 = run([a, b, c, d]);
+  const r2 = run([d, c, b, a]);
+  chk('بدايتين معتمدتين — مفيش unplaced', r1.issues.some((i) => i.kind === 'unplaced'), false);
+  chk('بدايتين معتمدتين — الدرجة 100', r1.score, 100);
+  chk('بدايتين معتمدتين — ترتيب معكوس بنفس النتيجة', r2.score, r1.score);
+  chk('بدايتين معتمدتين — نفس الملاحظات', kinds(r2), kinds(r1));
+}
+
+// 10) بدايتين من غير أي توثيق (حالة الأنترلوك): لازم يتوقفوا، ونفس النتيجة بترتيب معكوس
+{
+  const a = mk('A', 5);
+  const b = mk('B', 4, [], { trade: 'electrical' });
+  const c = mk('C', 3, [{ id: 'A', type: 'FS', lag: 0 }]);
+  const d = mk('D', 2, [{ id: 'B', type: 'FS', lag: 0 }], { trade: 'electrical' });
+  const r1 = run([a, b, c, d]);
+  const r2 = run([d, c, b, a]);
+  const n1 = r1.issues.find((i) => i.kind === 'unplaced')?.count || 0;
+  const n2 = r2.issues.find((i) => i.kind === 'unplaced')?.count || 0;
+  chk('بدايتين من غير توثيق — الاتنين بيتوقفوا', n1, 2);
+  chk('بدايتين من غير توثيق — نفس العدد بترتيب معكوس', n2, n1);
+  chk('بدايتين من غير توثيق — مش صالح للاعتماد', r1.score <= 89, true);
+}

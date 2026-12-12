@@ -64,7 +64,14 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             <p className="boq-muted" style={{ margin: '2px 0 10px' }}>عدّل سوابق البند ولواحقه هنا بس. التعديل بيتطبق بزرار «حفظ التعديلات وتطبيقها» بس — لو قفلت النافذة من غير ما تدوسه، مفيش حاجة هتتغير. وأي علاقة تخص بند تاني مش بتتلمس من هنا.</p>
 
             <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>السوابق — {preds.length}</h3>
-            {preds.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p> : null}
+            {preds.length === 0 ? <>
+                <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p>
+                {/* نقطة بداية لازم تتسجل في البيانات: الجدول مش بيستنتجها من ترتيب الصفوف */}
+                <label className="boq-field" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 8px' }}>
+                    <input type="checkbox" checked={!!(me as unknown as { entry?: boolean }).entry} onChange={(e) => setDraft((list) => list.map((x) => x.id !== itemId ? x : { ...x, entry: e.target.checked }))} />
+                    <span>نقطة بداية معتمدة — البند ده بداية جبهة عمل، مسموح له يبدأ من غير سابق</span>
+                </label>
+            </> : null}
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>
                 <select className="boq-input boq-reltype" value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
