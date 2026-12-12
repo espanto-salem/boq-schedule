@@ -15,7 +15,7 @@ export function sessionLostNotice(a: { online: boolean; hasAuthRecord: boolean; 
             const unit = a.skewMin >= 3 && a.skewMin <= 10 ? 'دقايق' : 'دقيقة';
             return {
                 title: 'ساعة الجهاز مش مظبوطة',
-                reason: `ساعة الجهاز ${dir}${a.skewDir ? ` ${a.skewMin} ${unit}` : ` (فارقة ${a.skewMin} ${unit})`} — ممكن ده اللي بيمنع الدخول. شغّل «الوقت التلقائي» في إعدادات الموبايل وجرّب تاني، ومشاريعك على الجهاز زي ما هي.`,
+                reason: `${dir}${a.skewDir ? ` ${a.skewMin} ${unit}` : ` (فارقة ${a.skewMin} ${unit})`} — ممكن ده اللي بيمنع الدخول. شغّل «الوقت التلقائي» في إعدادات الموبايل وجرّب تاني، ومشاريعك على الجهاز زي ما هي.`,
             };
         }
         return {
