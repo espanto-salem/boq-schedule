@@ -471,7 +471,7 @@ body { margin: 0; padding: 0; }
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
             {!noItems ? <div className="boq-fixbar">
-                <button type="button" className="boq-btn is-primary boq-fixall" disabled={!quality.issues.some((entry) => !INFORMATIONAL.includes(entry.kind)) || !onChange} title={batchCount ? '' : 'مفيش إصلاح تلقائي في اللي فاضل — اللي فاضل معلومات'} onClick={startFixAll}>✦ صلح كل الملاحظات{batchCount ? ` (${batchCount})` : ''}</button>
+                <button type="button" className="boq-btn is-primary boq-fixall" disabled={!onChange} title={batchCount ? '' : 'مفيش إصلاح تلقائي في اللي فاضل — اضغط وشوف السبب'} onClick={startFixAll}>✦ صلح كل الملاحظات{batchCount ? ` (${batchCount})` : ''}</button>
             </div> : null}
             {!noItems && quality.issues.length ? <ul className="boq-issues">
                 {quality.issues.map((entry) => <li key={entry.kind}>
