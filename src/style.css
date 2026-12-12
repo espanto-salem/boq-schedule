@@ -3960,3 +3960,4 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
 
 /* سطر «بيمنع الاعتماد» في كارت الربط الناقص: لازم يبان كحكم مش كملاحظة */
 .boq-blockline { display: block; margin: 6px 0 2px; color: var(--ds-red, #b42318); font-weight: 700; }
+.boq-ob-choice.is-first{border-color:#e36d42}

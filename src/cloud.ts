@@ -257,6 +257,13 @@ export async function saveLibCloud(u: User, json: string) { await set(ref(db, `b
 export async function loadLibCloud(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/lib`)); return s.exists() ? String(s.val()) : null; }
 export async function indexRename(u: User, id: string, name: string) { await update(ref(db, `boq/users/${u.uid}/index/${id}`), { name }); await syncMeta(u); }
 
+// آخر مشروع فتحه صاحبه من أي جهاز: بيتكتب مع كل فتحة، وبيتقرا بعد الدخول على جهاز جديد
+// عشان التطبيق يفتح المشروع على طول بدل ما يقف على «تحب تبدأ إزاي؟» من غير أي حركة.
+export async function getLastProject(u: User): Promise<string> {
+    try { const v = await dbGet(u, `boq/users/${u.uid}/lastProject`); return typeof v === 'string' ? v : ''; } catch (e) { void e; return ''; }
+}
+export async function setLastProject(u: User, id: string) { try { await dbPut(u, `boq/users/${u.uid}/lastProject`, id); } catch (e) { void e; } }
+
 export async function saveProfile(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/profile`), json); }
 export async function loadProfile(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/profile`)); return s.exists() ? String(s.val()) : null; }
 

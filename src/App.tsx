@@ -2072,6 +2072,7 @@ export function App() {
         }
         setOpenId(null);
         commit({ current: id, list: libRef.current.list.concat([entry]) }, true);
+        void cm.setLastProject(cUser, cid);
         setCMsg(`اتفتح «${r.name}» (${roleTxt}).`);
         setLibOpen(false);
         setPage('items');
@@ -3528,22 +3529,47 @@ export function App() {
     // استكمال تلقائي: لو فيه مشروع مفتوح قبل كده، التطبيق بيفتحه بدل ما يقف على «تحب تبدأ إزاي؟»
     // بعد الدخول بالحساب كان بيقف على قايمة مشاريع من غير أي رسالة — والمستخدم فاكر إن التطبيق معلّق.
     const resumeRef = useRef(false);
+    const resumeCloudRef = useRef(false);
+    // آخر مشروع محفوظ في الحساب بيتقرا مرة واحدة لكل حساب — الإفكت بيتنادي كذا مرة مع تحديث قايمة السحابة
+    const lastProjCache = useRef<{ uid: string; p: Promise<string> } | null>(null);
+    const getLastProjectCached = (u: User): Promise<string> => {
+        if (!cm) return Promise.resolve('');
+        const c = lastProjCache.current;
+        if (c && c.uid === u.uid) return c.p;
+        const p = cm.getLastProject(u);
+        lastProjCache.current = { uid: u.uid, p };
+        return p;
+    };
     useEffect(() => {
         if (!ready || !loaded) return;
         if (!(cUser || guestOn) || chosenFlag || setupOpen) return;
         if (resumeRef.current) return;
         const cur = libRef.current.current;
         const entry = libRef.current.list.find((e) => e.id === cur && !e.broken);
-        if (!entry) return;
-        // مين صاحب المشروع؟ مربوط بحساب = لازم يبان في قايمة الحساب اللي داخل دلوقتي.
-        // مش مربوط بحساب = مشروع الجهاز، وبنفتحه تلقائيًا للضيف بس — لو داخل بحساب مش بنفتحه،
-        // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز.
-        const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
-        if (!owned) return;
-        resumeRef.current = true;
-        setChosenFlag(true);
-        openEntry(entry.id);
-    }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows]);
+        if (entry) {
+            // مين صاحب المشروع؟ مربوط بحساب = لازم يبان في قايمة الحساب اللي داخل دلوقتي.
+            // مش مربوط بحساب = مشروع الجهاز، وبنفتحه تلقائيًا للضيف بس — لو داخل بحساب مش بنفتحه،
+            // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز.
+            const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
+            if (!owned) return;
+            resumeRef.current = true;
+            setChosenFlag(true);
+            openEntry(entry.id);
+            return;
+        }
+        // مفيش مشروع على الجهاز (جهاز جديد أو متصفح جديد): الحساب نفسه بيفتكر آخر مشروع فتحه،
+        // فبنجيبه ونفتحه بدل ما الشاشة تقف على «تحب تبدأ إزاي؟» والعبد يفتكر إن التطبيق معلّق.
+        if (!cUser || !cm || !cloudLoaded || resumeCloudRef.current) return;
+        resumeCloudRef.current = true;
+        void (async () => {
+            const last = await getLastProjectCached(cUser);
+            const inList = (id: string) => !!id && cRows.some((r) => r.id === id);
+            const target = inList(last) ? last : (cRows.length === 1 ? cRows[0].id : '');
+            if (!target) return; // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
+            const ok = await openShared(target);
+            if (ok) { resumeRef.current = true; setChosenFlag(true); }
+        })();
+    }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows, cloudLoaded]);
 
     const authPending = cUser === undefined && !authWaitOver;
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
@@ -3680,10 +3706,14 @@ export function App() {
                     if (entry && !entry.broken && entry.cloudId && !cRows.some((r) => r.id === entry.cloudId)) return 'المشروع اللي كان مفتوح مربوط بحساب تاني على الجهاز ده — اختار من مشاريعك تحت، أو افتحه من «مكتبة المشاريع».';
                     if (entry && !entry.broken && !entry.cloudId && cUser) return 'المشروع اللي كان مفتوح محفوظ على الجهاز بس ومش مربوط بحسابك — افتحه من اللي تحت لو بتاعك، أو ابدأ مشروع جديد.';
                     if (entry && entry.broken) return 'المشروع اللي كان مفتوح مش قادرين نقراه دلوقتي — اختار مشروع تاني من تحت، وبياناته زي ما هي على الجهاز.';
+                    if (cUser) return cloudLoaded && cRows.length === 0
+                        ? 'حسابك لسه مفيهوش مشاريع — ابدأ «مشروع جديد» أو جرّب «مشروع تجريبي»، وأي مشروع تعمله هيفتح هنا لوحده من أي جهاز.'
+                        : 'مفيش مشروع اتفتح على الجهاز ده قبل كده — اختار مشروع من حسابك تحت، أو ابدأ واحد جديد.';
                     return 'مفيش مشروع مفتوح على الجهاز ده — اختار مشروع من اللي تحت، أو ابدأ واحد جديد.';
                 })()}</p>
+                {cUser && !cloudLoaded && <p className="boq-caption" role="status">بنجيب مشاريعك من حسابك…</p>}
                 <div className="boq-ob-choices">
-                    <button type="button" className="boq-ob-choice" onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف مقايستك.</span></button>
+                    <button type="button" className={`boq-ob-choice${!lib.list.length && !(cUser && cRows.length) ? ' is-first' : ''}`} onClick={() => { setSu({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' }); setSetupOpen(true); }}><b>مشروع جديد</b><span>ابدأ مشروعك بالاسم والتواريخ، وبعدين ضيف مقايستك.</span></button>
                     <button type="button" className="boq-ob-choice" onClick={enterDemo}><b>مشروع تجريبي</b><span>مشروع جاهز بجدول وبنود عشان تجرّب كل حاجة قبل ما تبدأ.</span></button>
                 </div>
                 <SectorTemplates onApply={applyTemplate} />
