@@ -4059,3 +4059,6 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 .boq-enddriver b { color: var(--ds-ink); font-weight: 600; }
 .boq-enddriver.is-risk { border-color: #f3c0b8; background: #fff5f3; }
 .boq-enddriver-risk { color: #b42318; font-weight: 600; }
+
+/* شارة الرابط المستنتج: التطبيق استنتج العلاقة من ترتيب المقايسة، والمستخدم لازم يعرف */
+.boq-badge.is-inferred { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; font-weight: 600; }

@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1440,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1000);
+await p.evaluate((proj)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'r1',list:[{id:'r1',name:'مقايسة الخصوص غير مسعرة',project:proj,savedAt:Date.now()}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(3500);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>(x.textContent||'').trim()==='التحليل');b&&b.click()});await W(3500);
+const m=await p.evaluate(()=>{const t=document.body.innerText;const i=t.indexOf('جودة الجدول');return {block:t.slice(i,i+400).replace(/\n+/g,' | '), hasSeq:/بتسليم المشروع بس/.test(t)}});
+console.log(JSON.stringify(m,null,1));
+await p.evaluate(()=>{const el=[...document.querySelectorAll('*')].find(x=>(x.textContent||'').includes('بتسليم المشروع بس')&&x.children.length===0); el&&el.scrollIntoView({block:'center'})});
+await W(700);
+await p.screenshot({path:'/downloads/mobile/split-1440.png'});
+await b.close();

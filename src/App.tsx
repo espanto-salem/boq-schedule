@@ -4878,6 +4878,7 @@ export function App() {
                             {item.sec ? <em className="boq-secchip" title={item.sec}>{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
+                            {item.preds.some((p) => (p as { inferred?: boolean }).inferred) ? <i className="boq-badge is-inferred" title="التطبيق استنتج إن البند ده بييجي بعد البند اللي قبله في نفس القسم — من ترتيب المقايسة. تقدر تغيّره من مراجعة العلاقات">رابط مستنتج</i> : null}
                             {item.prodSrc === 'est' ? <i className="boq-badge is-est" title="إنتاجية البند تقدير مبدئي بالوحدة، راجعها">تقدير مبدئي</i> : null}
                             <em className="boq-ichev" role="img" aria-label={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'} title={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}>⋯</em>
                             <button

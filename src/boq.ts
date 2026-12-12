@@ -5,7 +5,7 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested' }
+export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested'; /** رابط استنتجه التطبيق من ترتيب المقايسة (مش المستخدم) — بيتعلّم ويظهر في مراجعة العلاقات */ inferred?: boolean }
 
 export function linkOrigin(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 'continuity' | 'dependency' | 'user' | 'file' {
     if (p.src === 'user') return 'user';
@@ -669,6 +669,8 @@ export interface Schedule {
     cycle: boolean;
     cycleIds: string[];
     criticalIds: string[];
+    /** بنود اتوصلت برابط مستنتج من ترتيب القسم (مش من المستخدم) */
+    inferredLinkIds?: string[];
     /** البند اللي تاريخ نهاية المشروع جاي منه فعلًا — الشاشة لازم تقول اسمه */
     endDriverId?: string;
     /** معلَم «تسليم المشروع» اللي بيتولد تلقائي لما فيه أكتر من نهاية مفتوحة */
@@ -816,6 +818,31 @@ export function compute(project: Project, constraints?: Record<string, number>):
         preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested' && !adjust.has(pred.id)));
     });
 
+    // استنتاج الترتيب داخل القسم: البند اللي من غير سابق، ومش معلّم كبداية معتمدة، بيتوصل بالبند اللي قبله
+    // في نفس القسم — مبدأ المقايسة المصرية إن البنود جوه القسم مرتبة بترتيب التنفيذ. الرابط بيتعلّم «مستنتج»
+    // عشان المستخدم يعرف إن التطبيق استنتجه، ويقدر يغيّره من مراجعة العلاقات.
+    const inferredIds: string[] = [];
+    const importedCal = Array.isArray((project as unknown as { calendars?: unknown[] }).calendars) && ((project as unknown as { calendars?: unknown[] }).calendars as unknown[]).length > 0;
+    const importedAsIs = !!(project as unknown as { importedAsIs?: boolean }).importedAsIs;
+    if (!importedCal && !importedAsIs) {
+        const lastInSec = new Map<string, string>();
+        for (const item of items) {
+            if (adjust.has(item.id)) continue;
+            const sec = String(item.sec || '').trim();
+            const cur = preds.get(item.id) || [];
+            if (!cur.length && !item.entry && sec && lastInSec.has(sec)) {
+                const prev = lastInSec.get(sec) as string;
+                // ممنوع الاستنتاج يعمل حلقة: لو البند الحالي سابق للبند اللي قبله في الشبكة، منربطهمش
+                const cycle = prev === item.id || reachesPred(items, prev, item.id);
+                if (!cycle) {
+                    preds.set(item.id, [{ id: prev, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استنتاج ترتيب القسم: البند اللي قبله في نفس القسم', inferred: true, status: 'accepted' as const }]);
+                    inferredIds.push(item.id);
+                }
+            }
+            if (sec) lastInSec.set(sec, item.id);
+        }
+    }
+
     // Kahn topological order; whatever is left sits in a cycle and has its links dropped.
     const indegree = new Map<string, number>();
     items.forEach((item) => indegree.set(item.id, (preds.get(item.id) || []).length));
@@ -897,7 +924,6 @@ export function compute(project: Project, constraints?: Record<string, number>):
             lastLs = ls.get(item.id) || 0; lastLf = lf.get(item.id) || 0;
         }
     }
-    const importedCal = Array.isArray((project as unknown as { calendars?: unknown[] }).calendars) && ((project as unknown as { calendars?: unknown[] }).calendars as unknown[]).length > 0;
     const out: Computed[] = items.map((item) => {
         // صف التعديل بياخد مدة البند اللي بيشرحه — مش صفر مع امتداد أيام على التواريخ
         // صف التعديل السعري مش نشاط: مالوش مدة ومبيتحركش في الزمن — بيقف على بداية البند اللي بيشرحه
@@ -916,6 +942,8 @@ export function compute(project: Project, constraints?: Record<string, number>):
         const tf = Math.max(0, Math.round(lateStart - start));
         return {
             ...item,
+            // البند اللي اتوصل برابط مستنتج لازم يظهر بيه في الشاشة عشان المستخدم يشوف إن التطبيق استنتجه
+            ...(inferredIds.includes(item.id) ? { preds: preds.get(item.id) || item.preds } : {}),
             dur: durSafe,
             es: start,
             ef: finishSafe,
@@ -993,7 +1021,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
             out.push(milestone);
         }
     }
-    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId, finishId };
+    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId, finishId, inferredLinkIds: inferredIds };
 }
 
 const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

@@ -153,7 +153,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
         issue('unplaced', unplaced, 'بنود من مرحلة لاحقة بتبدأ من غير أي سابق: الجدول مش جاهز للاعتماد قبل ما تتربط'),
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
-        issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
+        issue('high-float', highFloat, `بنود بسماحية واسعة (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج، وده مرونة مش عيب — بتقدر تتأجل من غير ما تأثر على التسليم`),
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
         driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
         issue('prod-rule', prodRule, 'بنود إنتاجيتها جاية من قاعدة الأسعار ومطلعاليها مدة طويلة لكمية صغيرة: قيمة الإنتاجية في القاعدة غالبًا غلط — صحّحها في قاعدة الأسعار عشان متتكررش في أي مشروع تاني'),
@@ -165,6 +165,9 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
     const dismissed = new Set<string>(project.qDismissed || []);
     const shown = issues.filter((entry) => !dismissed.has(entry.kind));
+    // الجملة الملخّصة بتتكلم عن الملاحظات اللي بتخصم من الدرجة بس — ملاحظات زي «سماحية واسعة» مش عيب
+    // ومينفعش تتقرا كأنها مشكلة في تقرير بيتسلّم لعميل
+    const named = shown.filter((entry) => !INFORMATIONAL.includes(entry.kind));
     const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'milestone-only' ? 1 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
@@ -200,11 +203,11 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
     // الأهم مش الأكتر عددًا: الحلقة المقفولة هي السبب الجذري، فتتسمّى الأول
     const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'absurd-prod' ? 2 : kind === 'no-logic' ? 3 : kind === 'unplaced' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
-    const top = shown.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
-    const why = top && shown.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
-    const summary = shown.length === 0
+    const top = named.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
+    const why = top && named.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
+    const summary = named.length === 0
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `في الجدول ${joinAr(shown.map(phrase))}، من أصل ${items.length} بند.${why}`;
+        : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${items.length} بند.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
     const scoreNote = blocking.length ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
     return { score, issues: shown, total: items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
