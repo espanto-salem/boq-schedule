@@ -2167,6 +2167,8 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-box.is-dragging { cursor: grabbing; }
 .gm-row { direction: ltr; display: flex; align-items: center; cursor: pointer; }
 .gm-row.is-sel { background: rgba(37, 99, 235, .08); }
+.gm-row.is-picked { background: rgba(60,120,220,.16); outline: 2px solid rgba(60,120,220,.55); outline-offset: -2px; }
+.gm-linkhint { display: flex; align-items: center; gap: 6px; padding: 8px 10px; font-size: 13px; font-weight: 600; color: var(--ds-ink); background: rgba(60,120,220,.10); border-radius: 10px; margin: 6px 0; }
 .gm-name { position: sticky; left: 0; z-index: 3; width: 136px; min-width: 136px; height: 100%; display: flex; align-items: center; padding: 0 6px; font-size: 13px; background: var(--card, #fff); border-inline-end: 1px solid var(--line, #e2e8f0); overflow: hidden; }
 /* لينك تعديل الاسم جوه السايدبار الغامق: لون فاتح وإلا مش بيتقري */
 html body .boq-side-proj .boq-linkbtn { color: #c9d5ea; text-decoration: underline; text-underline-offset: 3px; }
@@ -2350,7 +2352,24 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
 }
 /* 2) أدوات تحديد البنود في شريط الروابط: مخفية على الموبايل عشان «افصل الكل» و«رجّع الروابط» يفضلوا متاحين */
 .boq-lk-sel { display: contents; }
-@media (max-width: 700px) { .boq-lk-sel { display: none !important; } }
+/* الموبايل: أدوات الربط تظهر تحت بعضها بعرض الشاشة — من غيرها مفيش طريقة تربط بندين من التليفون */
+@media (max-width: 700px) {
+    .boq-linkbar { align-items: stretch; }
+    .boq-linkbar > * { flex: 1 1 100%; min-width: 0; }
+    .boq-lk-sel { display: flex !important; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+    .boq-lk-sel > * { width: 100%; min-width: 0; }
+    .boq-lk-sel select, .boq-lk-sel .boq-btn, .boq-lk-sel .boq-lag input { min-height: 42px; }
+    .boq-lk-sel .boq-lag { display: flex; align-items: center; gap: 8px; }
+    .boq-lk-sel .boq-lag input { width: 84px; }
+    .boq-lk-sel .boq-lk-pair { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+    .boq-lk-sel .boq-lk-pair > * { width: 100%; }
+    .boq-lk-sel .boq-linkedit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .boq-lk-sel .boq-linkedit-row > * { flex: 1 1 100%; }
+    .boq-lk-sel .boq-linkedit-list { max-height: 46vh; overflow: auto; }
+    /* أزرار شريط الربط: هدف لمس كامل وحد واضح — «is-quiet» من غير حد بيبان كنص مش زرار */
+    .boq-linkbar .boq-btn { min-height: 44px; }
+    .boq-linkbar .boq-btn.is-quiet { border-color: var(--ds-hairline); }
+}
 /* 3) أهداف لمس 34px على التابلت (768/1024) */
 @media (max-width: 1024px) {
     .boq-btn, .boq-pill, .boq-chip, .boq-sorttog button, .boq-linkbtn, .boq-x { min-height: 34px; }

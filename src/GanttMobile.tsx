@@ -11,6 +11,10 @@ interface Props {
     schedule: Schedule;
     project: Project;
     todayIndex: number;
+    /** وضع تعديل العلاقات: الضغط على الصف بيحدد البند بدل ما يفتح تفاصيله */
+    linkMode?: boolean;
+    selected?: string[];
+    onToggle?: (id: string) => void;
 }
 
 const ROW_H = 60;
@@ -29,7 +33,7 @@ function cut(name: string, n = 14): string {
 
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle }: Props) {
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
@@ -170,6 +174,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
             {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
+            {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `محدد ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">
@@ -191,7 +196,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
             >
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}`} style={openId === it.id ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
+                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } if (linkMode && onToggle) { onToggle(it.id); return; } setSelId(it.id); }}>
                         <div className="gm-name" dir="rtl" title={it.name}>
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
                             {/* المدة والبداية/النهاية في الصف: الزيارة الميدانية تقرا الرقم من غير ما تفتح البند */}
