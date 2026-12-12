@@ -619,6 +619,42 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
 ];
 
 
+// نسخ احتياطي قديمة الإصدار الحالي مش بيقراها: مش بنمسحها لوحدنا — بنقولها ونسيبه هو يقرر
+const OLD_BAK_KEEP = 'boq.backup.v1';
+function kbTxt(kb: number): string {
+    if (kb >= 1024) return `${(kb / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 })} م.ب`;
+    return `${Math.max(1, Math.round(kb))} ك.ب`;
+}
+function OldBackupsNote() {
+    const scan = () => {
+        const keys: string[] = [];
+        let bytes = 0;
+        try {
+            for (let i = 0; i < localStorage.length; i += 1) {
+                const k = localStorage.key(i);
+                if (!k || !k.startsWith('boq.backup.') || k === OLD_BAK_KEEP) continue;
+                keys.push(k);
+                bytes += (localStorage.getItem(k) || '').length;
+            }
+        } catch (e) { void e; }
+        return keys.length ? { keys, kb: Math.round(bytes / 1024) } : null;
+    };
+    const [info, setInfo] = useState<{ keys: string[]; kb: number } | null>(() => scan());
+    const [ask, setAsk] = useState(false);
+    if (!info) return null;
+    const n = info.keys.length;
+    return <Callout title="فيه بيانات نسخ احتياطي قديمة التطبيق مش بيستخدمها" tone="note">
+        <Paragraph>{`على جهازك ${n === 1 ? 'نسخة احتياطية قديمة واحدة' : `${n} نسخ احتياطي قديمة`} بحجم ${kbTxt(info.kb)}، الإصدار الحالي مش بيقراها ومش بيستخدمها في استرجاع أي مشروع. مش بنمسحها لوحدنا — دي بياناتك وانت اللي تقرر.`}</Paragraph>
+        <div className="boq-tools">
+            {ask
+                ? <><span className="boq-muted">{`هتمسح ${n === 1 ? 'النسخة دي' : `${n} نسخ`} نهائيًا من الجهاز. مشروع حالي مش هيتأثر.`}</span>
+                    <button type="button" className="boq-btn is-danger" onClick={() => { try { info.keys.forEach((k) => localStorage.removeItem(k)); } catch (e) { void e; } setInfo(scan()); setAsk(false); }}>أيوه، امسحها</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setAsk(false)}>إلغاء</button></>
+                : <button type="button" className="boq-btn" onClick={() => setAsk(true)}>امسح البيانات القديمة</button>}
+        </div>
+    </Callout>;
+}
+
 function GanttLazy({ children }: { children: React.ReactNode }) {
     const [ready, setReady] = React.useState(false);
     React.useEffect(() => { const t = window.setTimeout(() => setReady(true), 60); return () => window.clearTimeout(t); }, []);
@@ -3890,6 +3926,7 @@ export function App() {
             <Paragraph>{libSaved.message}</Paragraph>
             <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>
         </Callout> : null}
+        <OldBackupsNote />
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
             {libRepair.length ? <Paragraph>{`الصفوف اللي مقدرناش نقراها: ${libRepair.join(' · ')}. سايبينها في المكتبة باسمها، ومش بنكتب على التخزين طول ما هي موجودة.`}</Paragraph> : null}

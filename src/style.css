@@ -2374,6 +2374,8 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
     /* أزرار شريط الربط: هدف لمس كامل وحد واضح — «is-quiet» من غير حد بيبان كنص مش زرار */
     .boq-linkbar .boq-btn { min-height: 44px; }
     .boq-linkbar .boq-btn.is-quiet { border-color: var(--ds-hairline); }
+    /* القاعدة العامة بتشيل حدود الأزرار الهادية؛ جوه شريط الربط على التليفون لازم تبان أزرار */
+    html body .boq-linkbar .boq-btn.is-quiet { border: 1px solid var(--ds-hairline) !important; background: var(--ds-raised) !important; padding: 8px 12px !important; min-height: 44px !important; box-sizing: border-box; }
     .boq-lk-count { font-size: 14px; padding: 2px 0; }
     /* مسح كل الروابط: بلوك لوحده تحت خط فاصل، بعيد عن أدوات الربط اليومية */
     .boq-lk-danger { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--ds-hairline); margin-top: 12px; padding-top: 12px; }
