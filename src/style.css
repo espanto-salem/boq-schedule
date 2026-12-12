@@ -3309,9 +3309,10 @@ html:root { --ds-side-item: #DCE6F4; --ds-side-muted: #BCCDE3; }
 .boq-side .boq-menu button:not(.is-on) { color: #DCE6F4; }
 .boq-side .boq-menu button:not(.is-on) i { opacity: 1; }
 .boq-side .boq-menu-cap { color: #BCCDE3; }
-.boq-side .boq-side-proj label { color: #C9D6E8; }
+.boq-side .boq-side-proj label { color: var(--ds-side-muted, #c9d6e8); }
 .boq-side .boq-btn:not(.is-primary):not(.is-danger) { color: #EAF1FA; }
-.boq-side .boq-side-note, .boq-side small { color: #C9D6E8; }
+/* لون فاتح ثابت كان بيطلع على سايدبار فاتح بنسبة تباين 1.3:1 — بقى بيتبع ثيم السايدبار */
+.boq-side .boq-side-note, .boq-side small { color: var(--ds-side-muted, #c9d6e8); }
 
 /* ---- تثبيت عمود أسماء البنود في الجانت (بلاغ مصطفى 13:20) ---- */
 .boq-gantt .boq-glabel { position: sticky; left: 0; z-index: 4; background: var(--ds-bg1); }

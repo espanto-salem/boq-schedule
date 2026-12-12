@@ -140,8 +140,9 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
         const csv = '\uFEFF' + ['البند,الوحدة,السعر,التاريخ,القطاع,المصدر'].concat(db.map((e) => [esc(e.name), esc(e.unit), e.rate, e.date, esc(e.sec || DEF_SEC), esc(e.ref || '')].join(','))).join('\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'قاعدة-أسعار.csv'; a.click();
     };
-    return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({db.length} بند)</summary>
-        <p className="boq-muted">القاعدة دي مشتركة لكل مشاريعك على الجهاز ده، ومحفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). صدّر نسخة CSV لو عايز تحتفظ بيها.</p>
+    const sharedCount = GLOBAL_PRICES.length;
+    return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({db.length} بند عندك{sharedCount ? ` + ${sharedCount} في القاعدة المشتركة` : ''})</summary>
+        <p className="boq-muted">اللي تحت دي أسعارك انت، محفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). النظام كمان بيطابق على قاعدة مشتركة فيها {sharedCount} بند (مقايسة محطة الفردوس) وبتظهر في مصدر السعر — مش بتتعدل من هنا. صدّر نسخة CSV لو عايز تحتفظ بأسعارك.</p>
         <div className="boq-pdbfilter">
             <input className="boq-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في القاعدة…" aria-label="ابحث في قاعدة الأسعار" />
             <select className="boq-input is-short" value={fsec} onChange={(e) => setFsec(e.target.value)} aria-label="فلتر القطاع">
@@ -158,7 +159,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
                 <input className="boq-input boq-pdbref" value={e.ref || ''} placeholder="المصدر (مقايسة/مرجع)" aria-label={`مصدر سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, ref: ev.target.value } : x)))} />
                 <button type="button" className="boq-lpdel" aria-label="امسح من القاعدة" onClick={() => commit(db.filter((_, j) => j !== i))}>×</button>
             </div>)}
-            {!db.length && <p className="boq-muted">القاعدة فاضية. أي مقايسة ترفعها وفيها أسعار بتتضاف هنا تلقائي، وتقدر تعدّل السعر أو تمسحه.</p>}
+            {!db.length && <p className="boq-muted">لسه مفيش أسعار بتاعتك هنا. أي مقايسة ترفعها وفيها أسعار بتتضاف تلقائي، وتقدر تعدّل السعر أو تمسحه. المطابقة دلوقتي شغالة على القاعدة المشتركة ({sharedCount} بند).</p>}
         </div>
         <div className="boq-pdbadd">
             <input className="boq-input" value={nn} onChange={(e) => setNn(e.target.value)} placeholder="اسم بند جديد" aria-label="اسم البند" />
