@@ -4007,3 +4007,8 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
 .boq-propcard .boq-proptitle { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .boq-propcard .boq-proptitle > span:first-child { font-weight: 700; }
 .boq-propcard .boq-proptitle .boq-proprec { margin-inline-start: 0; }
+
+/* شاشة واسعة: اسم البند ياخد سطر تالت بدل ما يتقص */
+@media (min-width: 1200px) {
+  .boq-gantt .boq-gname { -webkit-line-clamp: 3; }
+}
