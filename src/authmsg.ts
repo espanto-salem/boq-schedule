@@ -1,10 +1,15 @@
 // سبب قطع الجلسة — دالة نقية عشان تتختبر: مفيش ادعاء مش مثبت، والترتيب مقصود
 export type AuthWhy = 'no-store' | 'restore-failed' | null;
-export function sessionLostWhy(a: { online: boolean; hasAuthRecord: boolean; authWhy: AuthWhy; skewMin: number }): string {
+export function sessionLostWhy(a: { online: boolean; hasAuthRecord: boolean; authWhy: AuthWhy; skewMin: number; skewDir?: 'behind' | 'ahead' }): string {
     if (!a.online) return 'النت قطع. سجّل الدخول تاني لما يرجع، ومشاريعك على الجهاز زي ما هي.';
     if (!a.hasAuthRecord && a.authWhy === 'no-store') return 'المتصفح مسح بيانات الدخول من الجهاز (مساحة تخزين أو تصفح خاص). سجّل الدخول تاني ومشاريع حسابك ترجع.';
     if (!a.hasAuthRecord && !a.authWhy) return 'الجلسة انتهت والجهاز مش لاقي بيانات دخول محفوظة — ممكن تكون اتمسحت مع مساحة المتصفح، وممكن صلاحية الجلسة خلصت. سجّل الدخول تاني ومشاريع حسابك ترجع.';
+    // ساعة غلط على أندرويد سبب شائع لفشل الدخول — لازم تبان مع الخطوة، وبصيغة «ممكن» لأننا مش متأكدين
+    if (a.skewMin >= 2) {
+        const dir = a.skewDir === 'behind' ? 'متأخرة' : a.skewDir === 'ahead' ? 'متقدمة' : 'مش مظبوطة';
+        const unit = a.skewMin >= 3 && a.skewMin <= 10 ? 'دقايق' : 'دقيقة';
+        return `ساعة الجهاز ${dir}${a.skewDir ? ` ${a.skewMin} ${unit}` : ` (فارقة ${a.skewMin} ${unit})`} — ممكن ده اللي بيمنع الدخول. شغّل «الوقت التلقائي» في إعدادات الموبايل وجرّب تاني، ومشاريعك على الجهاز زي ما هي.`;
+    }
     if (a.authWhy === 'restore-failed' || a.hasAuthRecord) return 'الدخول مش راضي يرجع من الجهاز ده (صلاحية الجلسة أو الشبكة). مشاريعك على الجهاز زي ما هي — جرّب تحديث الصفحة، ولو فضلت كده سجّل الدخول تاني.';
-    if (a.skewMin >= 5) return `ساعة الجهاز مش مظبوطة (فارقة ${a.skewMin} دقيقة)، ودي بتخلّي الدخول ينتهي. ظبّط الساعة وسجّل الدخول تاني — مشاريعك على الجهاز زي ما هي.`;
     return 'انتهت صلاحية الدخول (يمكن دخلت من جهاز تاني أو كلمة السر اتغيرت). مشاريعك على الجهاز زي ما هي، وسجّل الدخول تاني ومشاريع حسابك ترجع.';
 }
