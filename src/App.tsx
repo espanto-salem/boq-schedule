@@ -3912,7 +3912,7 @@ export function App() {
             </nav>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
-                    <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
+                    <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار{"\u00A0"}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
         </aside>
         <main className="boq-main">
             {cUser && !isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
@@ -4564,7 +4564,7 @@ export function App() {
             })()}
             {!ckHidden && (() => {
                 const ck: [string, boolean][] = [
-                    [project.items.length === 0 ? 'ارفع المقاييسة أو ابدأ بالبنود' : (project.items.some((it) => !(it.rate > 0)) || project.items.some((it) => !((it.stage || '') + '').trim())) ? `كمّل البنود: ${[project.items.filter((it) => !(it.rate > 0)).length ? `${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : '', project.items.filter((it) => !((it.stage || '') + '').trim()).length ? `${project.items.filter((it) => !((it.stage || '') + '').trim()).length} من غير قسم` : ''].filter(Boolean).join(' و ')}` : 'ارفع المقاييسة أو ابدأ بالبنود', project.items.length > 0 && project.items.every((it) => it.rate > 0) && project.items.every((it) => ((it.stage || '') + '').trim())],
+                    [project.items.length === 0 ? 'ارفع المقايسة أو ابدأ بالبنود' : (project.items.some((it) => !(it.rate > 0)) || project.items.some((it) => !((it.stage || '') + '').trim())) ? `كمّل البنود: ${[project.items.filter((it) => !(it.rate > 0)).length ? `${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : '', project.items.filter((it) => !((it.stage || '') + '').trim()).length ? `${project.items.filter((it) => !((it.stage || '') + '').trim()).length} من غير قسم` : ''].filter(Boolean).join(' و ')}` : 'ارفع المقايسة أو ابدأ بالبنود', project.items.length > 0 && project.items.every((it) => it.rate > 0) && project.items.every((it) => ((it.stage || '') + '').trim())],
                     ['راجع العلاقات بين البنود', project.items.some((it) => (it.preds || []).some((x) => x.status !== 'proposed')) && !(linkAudit && linkAudit.length > 0)],
                     ['شوف الجدول والمسار الحرج', stepIdx > 3 || page === 'progress' || page === 'schedule'],
                     ['سجّل الإنجاز الفعلي في المتابعة', project.items.some((it) => it.progress != null)],
@@ -5375,7 +5375,7 @@ export function App() {
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
         </div>, document.body)}
         {createPortal(<div className="boq-verbar">
-            <span className="boq-ver" dir="ltr" title={`رقم البناء الكامل: ${typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}`}>نسخة {typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}</span>
+            <span className="boq-ver" dir="ltr" title={`رقم البناء الكامل: ${typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}`}>نسخة{"\u00A0"}{typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}</span>
             <button type="button" className={`boq-verupd${newVer ? ' is-new' : ''}`} title="تحديث حقيقي: يمسح نسخة الكاش القديمة وينزّل آخر نسخة من السيرفر" onClick={() => {
                 if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return;
                 void hardUpdate();
