@@ -4049,3 +4049,7 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   /* على الموبايل التواريخ والمدة في سطرها؛ خلايا الأعمدة التانية بتضاعف ارتفاع الصف */
   html body .boq-irow:not(.is-head) > .boq-icell[data-label] { display: none; }
 }
+
+/* اسم البند كامل في أول سطر من شيت التفاصيل (الصف نفسه بيقصّ على سطرين) */
+.boq-ifullname { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.boq-ifullname b { font-weight: 600; }

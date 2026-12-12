@@ -4878,6 +4878,7 @@ export function App() {
                     </div>
                     {item.id === openId && open ? <div className="boq-idetail" aria-label="تفاصيل البند">
             {/* التواريخ أول حاجة في التفاصيل: صف الموبايل مش بيعرضها، فأول ما البند يتفتح لازم تبان */}
+            <div className="boq-ifullname"><b>{open.code ? `${open.code} · ` : ''}{open.name}</b></div>
             <div className="boq-idates">
                 <span>من <bdi dir="ltr">{fmtDate(itemStart(project, open))}</bdi></span>
                 <span>إلى <bdi dir="ltr">{fmtDate(itemFinish(project, open))}</bdi></span>
