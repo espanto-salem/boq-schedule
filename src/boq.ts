@@ -785,14 +785,23 @@ export function durLabel(schedule: { total: number; calTotal?: number }): string
     return schedule.calTotal && Math.round(schedule.calTotal) !== w ? `${w} يوم عمل · ${Math.round(schedule.calTotal)} يوم تقويمي` : `${w} يوم عمل`;
 }
 
+/** صف تعديل سعري على بند سابق («شرح البند السابق»، «علاوة على البند السابق»…) — مش نشاط بيتجدول. */
+export function isAdjustmentName(name: string): boolean {
+    const t = String(name || '').trim();
+    return /^(شرح|علاوة|إضافة|اضافة)\s+(على\s+)?(البند|بند)/.test(t) || /^كما\s+سبق/.test(t) || /^البند\s+السابق/.test(t);
+}
+
 export function compute(project: Project, constraints?: Record<string, number>): Schedule {
     const items = project.items;
     const byId = new Map(items.map((item) => [item.id, item] as [string, Item]));
-    const dur = new Map(items.map((item) => [item.id, durationOf(item)] as [string, number]));
+    // صفوف التعديل السعري مالهاش مدة ومالهاش علاقات: بتفضل في المقايسة والتكلفة، بس مش أنشطة في الشبكة
+    const adjust = new Set(items.filter((item) => isAdjustmentName(item.name)).map((item) => item.id));
+    const dur = new Map(items.map((item) => [item.id, adjust.has(item.id) ? 0 : durationOf(item)] as [string, number]));
     const preds = new Map<string, Pred[]>();
     items.forEach((item) => {
         // مقترحات قاعدة التسلسل ('suggested') مش بتدخل حساب الجدول قبل اعتماد المهندس
-        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested'));
+        if (adjust.has(item.id)) { preds.set(item.id, []); return; }
+        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested' && !adjust.has(pred.id)));
     });
 
     // Kahn topological order; whatever is left sits in a cycle and has its links dropped.

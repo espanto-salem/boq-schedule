@@ -1,6 +1,7 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks, DEFAULT_CURING } from './logic';
+import { isAdjustmentName } from './boq';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
@@ -36,7 +37,7 @@ export const ABSURD_DAYS_PER_ITEM = 120;
 const nameOf = (item: Computed) => (item.code ? `${item.code} ${item.name}` : item.name);
 
 export function scheduleQuality(schedule: Schedule, project: Project): QualityReport {
-    const items = schedule.items || [];
+    const items = (schedule.items || []).filter((item) => !isAdjustmentName((item as unknown as { name?: string }).name || ''));
     const total = Math.max(1, schedule.total || 1);
     const byId = new Map(items.map((item) => [item.id, item]));
     const successors = new Map<string, number>();
@@ -96,7 +97,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         ids: list.map((it) => it.id),
     };
     // فحص العلاقات نفسه (حلقات مقفولة وروابط معكوسة) لازم يدخل في الدرجة، وإلا الجدول بيطلع «سليم» وفيه عيب قاتل
-    const logic = auditLinks(project);
+    // فحص العلاقات بيتشغّل على البنود بس — صفوف التعديل السعري مالهاش علاقات أصلًا
+    const logic = auditLinks({ ...(project as object), items: (project.items || []).filter((item) => !isAdjustmentName(item.name)) } as typeof project);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');
     const dayZero = logic.filter((entry) => entry.kind === 'dayzero');
