@@ -4042,6 +4042,18 @@ export function App() {
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
 
+        {project.items.length > 0 ? (() => {
+            // التقويم لازم يبان: 7 أيام في الأسبوع أو صفر عطلة جوه المدى بيغيّروا تاريخ النهاية بالشهور
+            const wd = project.weekend && project.weekend.length ? 7 - project.weekend.length : 7;
+            const inRange = holDeduct.hit.length;
+            return <div className="boq-calstrip" dir="rtl">
+                <span>التقويم: <b>{wd} أيام في الأسبوع</b></span>
+                <span>عطل رسمية جوه مدى المشروع: <b>{inRange}</b></span>
+                {wd === 7 ? <span className="boq-calwarn">مفيش يوم راحة أسبوعي في التقويم — التواريخ محسوبة أيام متصلة.</span> : null}
+                {inRange === 0 ? <span className="boq-calwarn">مفيش عطلة رسمية جوه مدى المشروع — العطل المحمّلة كلها بره سنينه.</span> : null}
+            </div>;
+        })() : null}
+
         {project.items.length > 0 && holDeduct.hit.length > 0 ? <details className="boq-note boq-holn">
             <summary>المدة مطروح منها {holDeduct.hit.length} يوم إجازة رسمية — شوف الأيام</summary>
             <p className="boq-caption">الأيام دي أيام عمل اتشالت من المدة. تاريخ الانتهاء بيتحرك بأيام تقويمية أكتر منها، لأن الإجازة بتزحزح الشغل اللي بعدها على أيام تقويمية كمان — عشان كده ممكن تشوف فرق بين عدد الإجازات وحركة النهاية.</p>
