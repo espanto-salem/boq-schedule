@@ -2352,6 +2352,11 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
 }
 /* 2) أدوات تحديد البنود في شريط الروابط: مخفية على الموبايل عشان «افصل الكل» و«رجّع الروابط» يفضلوا متاحين */
 .boq-lk-sel { display: contents; }
+/* سطر الاختيار: بيقول عدد البنود المختارة برقم، وبعدين الخطوة الجاية */
+.boq-lk-count { font-size: 13px; font-weight: 600; color: var(--ds-ink); }
+/* مسح كل روابط المشروع: بلوك لوحده مفصول بخط، مش زرار جنب أدوات الربط */
+.boq-lk-danger { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; padding-inline-start: 14px; border-inline-start: 1px solid var(--ds-hairline); }
+.boq-lk-danger-t { font-size: 12px; color: var(--ds-ink-3); }
 /* الموبايل: أدوات الربط تظهر تحت بعضها بعرض الشاشة — من غيرها مفيش طريقة تربط بندين من التليفون */
 @media (max-width: 700px) {
     .boq-linkbar { align-items: stretch; }
@@ -2369,6 +2374,16 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
     /* أزرار شريط الربط: هدف لمس كامل وحد واضح — «is-quiet» من غير حد بيبان كنص مش زرار */
     .boq-linkbar .boq-btn { min-height: 44px; }
     .boq-linkbar .boq-btn.is-quiet { border-color: var(--ds-hairline); }
+    .boq-lk-count { font-size: 14px; padding: 2px 0; }
+    /* مسح كل الروابط: بلوك لوحده تحت خط فاصل، بعيد عن أدوات الربط اليومية */
+    .boq-lk-danger { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--ds-hairline); margin-top: 12px; padding-top: 12px; }
+    .boq-lk-danger-t { font-size: 12.5px; font-weight: 700; color: var(--ds-ink-3); }
+    /* رأس جدول البنود ما يظهرش فوق الكروت (display:flex !important فوقه كان بيلغيه) */
+    .boq-irow.is-head { display: none !important; }
+    /* زرار حذف البند: بعيد شوية عن «⋯» عشان اللمسة الغلط */
+    .boq-idel { margin-inline-start: 14px; }
+    /* «تراجع» في التوست: هدف لمس واضح */
+    .boq-toast .boq-linkbtn { min-height: 34px; display: inline-flex; align-items: center; font-size: 15px; }
 }
 /* 3) أهداف لمس 34px على التابلت (768/1024) */
 @media (max-width: 1024px) {

@@ -1410,14 +1410,19 @@ export function App() {
         const latest = libRef.current;
         commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
-    // حذف بند من أي مكان (قايمة البنود أو تفاصيل البند): بيشيل البند وأي علاقة بتشاور عليه
+    // حذف بند من أي مكان (قايمة البنود أو تفاصيل البند): بيشيل البند وأي علاقة بتشاور عليه.
+    // مفيش سؤال «متأكد؟» على التليفون: البند بيترجع بزرار «تراجع» في نفس اللحظة،
+    // فاللمسة الغلط ما بتضيّعش بند ولا بتسأل مرتين على نفس البند.
     const delItem = (gone: string) => {
+        const back = project;
         const it = project.items.find((x) => x.id === gone);
+        const name = it ? it.name : 'بند';
         const kept = project.items.filter((x) => x.id !== gone);
         const dangling = kept.reduce((acc, x) => acc + (x.preds || []).filter((pr) => pr.id === gone).length, 0);
         update({ ...project, items: kept.map((x) => ((x.preds || []).some((pr) => pr.id === gone) ? { ...x, preds: (x.preds || []).filter((pr) => pr.id !== gone) } : x)), whatIf: null });
         setImportNote('');
-        setToast(dangling ? `اتشال «${it ? it.name : 'بند'}»، ومعاه ${arRel(dangling)} كانت بتشاور عليه.` : `اتشال «${it ? it.name : 'بند'}».`);
+        setToast(dangling ? `اتشال «${name}» ومعاه ${arRel(dangling)} كانت بتشاور عليه` : `اتشال «${name}»`);
+        setUndo(() => () => { projectRef.current = back; update(back); setToast(`رجّعنا «${name}» زي ما كان`); });
         setDelAsk('');
         setOpenId(null);
     };
@@ -4118,7 +4123,7 @@ export function App() {
                     <span className="boq-lk-sel">
                         <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
-                        <span className="boq-muted">{sel.length ? `محدد ${arBand(sel.length)}` : 'اختار البنود اللي عايز تربطها'}</span>
+                        <span className="boq-lk-count" role="status">{sel.length ? `عدد البنود المختارة: ${sel.length}` : 'مفيش بند مختار — اضغط على بند في الجدول'}</span>
                         {sel.length === 2 ? (() => {
                             const o = orderedSel();
                             const from = pairSwap ? o[1] : o[0];
@@ -4153,8 +4158,11 @@ export function App() {
                         <button type="button" className="boq-btn is-quiet" disabled={sel.length < 2} onClick={clearSelLinks}>افصل العلاقات المحددة</button>
                         <button type="button" className="boq-btn is-quiet" disabled={!sel.length} onClick={() => setSel([])}>إلغاء التحديد</button>
                     </span>
-                    <button type="button" className={`boq-btn${clearAllAsk ? ' is-danger' : ' is-quiet'}`} onClick={clearAllLinks}>{clearAllAsk ? 'أيوه، افصل الكل' : 'افصل كل روابط المشروع'}</button>
-                    {clearAllAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => { setClearAllAsk(false); setLkMsg(''); }}>إلغاء</button> : null}
+                    <span className="boq-lk-danger">
+                        <span className="boq-lk-danger-t">{clearAllAsk ? 'متأكد؟ ده هيفصل كل روابط المشروع' : 'مسح روابط المشروع كلها'}</span>
+                        <button type="button" className={`boq-btn${clearAllAsk ? ' is-danger' : ' is-quiet'}`} onClick={clearAllLinks}>{clearAllAsk ? 'أيوه، افصل الكل' : 'افصل كل روابط المشروع'}</button>
+                        {clearAllAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => { setClearAllAsk(false); setLkMsg(''); }}>إلغاء</button> : null}
+                    </span>
                 </>}
                 {linkBak && <button type="button" className="boq-btn is-quiet" onClick={restoreLinkBak}>رجّع الروابط اللي اتفصلت ({arRel(linkBak.n)})</button>}
                 {lkMsg && <p className={`boq-export-msg ${lkErr ? 'is-err' : 'is-ok'}`} role={lkErr ? 'alert' : 'status'}>{lkMsg}</p>}
@@ -4642,11 +4650,11 @@ export function App() {
                             <em className="boq-ichev" role="img" aria-label={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'} title={item.id === openId ? 'اقفل التفاصيل' : 'تفاصيل البند'}>⋯</em>
                             <button
                                 type="button"
-                                className={`boq-idel${delAsk === item.id ? ' is-ask' : ''}`}
-                                title={delAsk === item.id ? 'اضغط تاني عشان تحذفه نهائيًا' : 'حذف البند'}
+                                className="boq-idel"
+                                title="حذف البند — تقدر ترجّعه بزر «تراجع»"
                                 aria-label={`حذف «${item.name}»`}
-                                onClick={(event) => { event.stopPropagation(); if (delAsk === item.id) delItem(item.id); else setDelAsk(item.id); }}
-                            >{delAsk === item.id ? 'متأكد؟' : '×'}</button></span>
+                                onClick={(event) => { event.stopPropagation(); delItem(item.id); }}
+                            >×</button></span>
                         {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" data-label={col.label}>{col.render(item, project)}</span>)}
                     </div>
                     {item.id === openId && open ? <div className="boq-idetail" aria-label="تفاصيل البند">
