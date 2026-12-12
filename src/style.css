@@ -3941,3 +3941,19 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
 .boq-gpan-note .boq-btn { padding: 5px 9px; font-size: 12px; }
 
 .boq-sim-gap-count { margin: 0; color: var(--ds-ink); font-size: 13px; }
+
+/* ===== زر «سجّل الدخول» في كارت الضيف: كان أبيض على أزرار فاتحة فيبان معطّل ===== */
+/* الكارت جوّه السايدبار الغامق، ولونه بيورّث الأبيض — فبنفرض لون الزر وحدوده صريح */
+html body .boq-side .boq-trial .boq-btn,
+html body .boq-trial.is-guest .boq-btn {
+    background: #1d6b58 !important;
+    border: 1px solid #145243 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    min-height: 40px;
+    padding: 8px 16px;
+}
+html body .boq-side .boq-trial .boq-btn:hover,
+html body .boq-trial.is-guest .boq-btn:hover { background: #175a4a !important; }
+/* الحالة المعطّلة تفضل مقروءة بدل ما تختفي */
+html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; background: #e9edf3 !important; border-color: #cfd6e2 !important; }
