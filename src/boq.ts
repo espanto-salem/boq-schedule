@@ -1297,12 +1297,9 @@ function makeSample(): Project {
         { id: 'c2', code: 'C02', trade: 'civil', name: 'خرسانة عادية (نظافة) للقواعد', unit: 'م3', qty: 45, crew: 1, prod: 30, stage: 2 },
         { id: 'c3', code: 'C03', trade: 'civil', name: 'حديد تسليح القواعد واللبشة', unit: 'طن', qty: 18, crew: 1, prod: 2.5, stage: 3 },
         { id: 'c4', code: 'C04', trade: 'civil', name: 'خرسانة مسلحة للقواعد', unit: 'م3', qty: 120, crew: 1, prod: 20, stage: 4 },
-        { id: 'c9', code: 'C05أ', trade: 'civil', name: 'معالجة الخرسانة وفك الشدات — القواعد', unit: 'م2', qty: 140, crew: 1, prod: 20, stage: 5 },
         { id: 'c8', code: 'C05', trade: 'civil', name: 'عزل الأساسات والقواعد', unit: 'م2', qty: 520, crew: 2, prod: 60, stage: 5 },
         { id: 'c5', code: 'C06', trade: 'civil', name: 'خرسانة مسلحة الأعمدة', unit: 'م3', qty: 55, crew: 1, prod: 12, stage: 6 },
-        { id: 'c10', code: 'C06أ', trade: 'civil', name: 'معالجة الخرسانة وفك الشدات — الأعمدة', unit: 'م2', qty: 140, crew: 1, prod: 20, stage: 6 },
         { id: 'c6', code: 'C07', trade: 'civil', name: 'خرسانة مسلحة الأسقف والبلاطات', unit: 'م3', qty: 150, crew: 2, prod: 15, stage: 7 },
-        { id: 'c11', code: 'C07أ', trade: 'civil', name: 'معالجة الخرسانة وفك الشدات — الأسقف', unit: 'م2', qty: 140, crew: 1, prod: 20, stage: 7 },
         { id: 'c7', code: 'C08', trade: 'civil', name: 'مباني الطوب للحوائط', unit: 'م2', qty: 1450, crew: 3, prod: 20, stage: 8 },
         { id: 'a1', code: 'A01', trade: 'arch', name: 'محارة الحوائط والأسقف', unit: 'م2', qty: 2600, crew: 3, prod: 30, stage: 9 },
         { id: 'a2', code: 'A02', trade: 'arch', name: 'بلاط الأرضيات', unit: 'م2', qty: 480, crew: 2, prod: 14, stage: 10 },
@@ -1323,10 +1320,10 @@ function makeSample(): Project {
     const SAMPLE_RATES: Record<string, number> = { 'م3': 2500, 'م2': 250, 'م.ط': 120, 'طن': 38000, 'عدد': 1800 };
     // أسعار الديمو جاية من قاعدة الأسعار — بنوسمها بمصدرها الحقيقي، فبتتحسب تقديري وبتوري ميزة المصدر بدل ما تخبيها
     // The demo is a published example, not new input for the automatic linker.
-    // المعالجة وفك الشدات بقت بنود حقيقية بدل فارق تأخير مخفي: الفجوة اللي مالهاش بند بتتقري كبند ناقص.
+    // Working-day lags here are demo assumptions for concrete curing before follow-on work.
     const chain: Record<string, readonly (readonly [string, number?])[]> = {
         c1: [], c2: [['c1']], c3: [['c2']], c4: [['c3']],
-        c9: [['c4']], c8: [['c4', 3]], c5: [['c9'], ['c2']], c10: [['c5']], c6: [['c10']], c11: [['c6']], c7: [['c11']],
+        c8: [['c4', 3]], c5: [['c4', 7], ['c2']], c6: [['c5', 7]], c7: [['c6', 7]],
         p1: [['c7']], e1: [['c7']], a1: [['p1'], ['e1']],
         a2: [['a1'], ['c8']], a3: [['a1'], ['c8']], a4: [['a1']],
         a5: [['a2']], a6: [['a2']], e2: [['a1'], ['e1']], e3: [['e2']],
