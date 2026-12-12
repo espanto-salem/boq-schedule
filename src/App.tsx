@@ -619,6 +619,19 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
 ];
 
 
+// سطر واحد في الكارتين (البنود والجدول) بيقول إن البنود دي بتمنع الاعتماد — نفس الحساب، مفيش نسختين
+function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: number }[]; schedule: { items: { id: string; stage?: number }[] } }) {
+    const minStage = schedule.items.length ? Math.min(...schedule.items.map((it) => it.stage ?? 0)) : 0;
+    const blocked = noPred.filter((it) => {
+        const calc = schedule.items.find((x) => x.id === it.id);
+        return (calc?.stage ?? 0) > minStage;
+    });
+    if (!blocked.length) return null;
+    const n = blocked.length;
+    const word = n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
+    return <b className="boq-blockline">{`وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
+}
+
 // نسخ احتياطي قديمة الإصدار الحالي مش بيقراها: مش بنمسحها لوحدنا — بنقولها ونسيبه هو يقرر
 const OLD_BAK_KEEP = 'boq.backup.v1';
 function kbTxt(kb: number): string {
@@ -4142,6 +4155,7 @@ export function App() {
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
                 {orph.noPred.length ? `${arBand(orph.noPred.length)} من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${arBand(orph.noSucc.length)} من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
+                <NoLinkGateLine noPred={orph.noPred} schedule={schedule} />{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
@@ -4318,6 +4332,7 @@ export function App() {
             const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
             return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
                 {orph.noPred.length ? `${arBand(orph.noPred.length)} من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${arBand(orph.noSucc.length)} من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
+                <NoLinkGateLine noPred={orph.noPred} schedule={schedule} />{' '}
                 <button type="button" className="boq-btn is-primary" onClick={() => {
                     const r = enforceLogic(project);
                     if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }

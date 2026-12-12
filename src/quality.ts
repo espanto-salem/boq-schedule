@@ -4,7 +4,7 @@ import { auditLinks } from './logic';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -50,6 +50,10 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const openFinish = items.filter((item) => !item.milestone && (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
     const finishHasSucc = items.filter((item) => item.milestone && (successors.get(item.id) || 0) > 0);
     const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
+    // بند من مرحلة لاحقة من غير أي سابق: ده مش ملاحظة، ده الجدول مش جاهز. أول مرحلة في المشروع مش بتتحسب
+    // (الحفر مالهوش سابق بحكم التعريف)، وأي مرحلة بعدها لازم تتربط بحاجة قبلها.
+    const minStage = items.length ? Math.min(...items.map((item) => item.stage ?? 0)) : 0;
+    const unplaced = items.filter((item) => !item.milestone && (item.stage ?? 0) > minStage && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0);
     // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
     // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
     const gapDefect = (item: { preds?: { id: string; lag?: number }[] }) => (item.preds || []).some((pred) => {
@@ -99,6 +103,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('open-start', openStart, 'بنود بتبدأ من غير سابق: ممكن تتحرك من غير ما تستنى حاجة، فراجع لو ليها سابق منطقي'),
         issue('open-finish', [...openFinish, ...finishHasSucc], 'بنود بتخلص قبل نهاية المشروع من غير لاحق: مش مربوطة بأي بند بعدها — أو معلَم نهاية بيتربط بعده بند'),
         issue('no-logic', noLogic, 'بنود ملهاش سابق ولا لاحق خالص (منطق ناقص)'),
+        issue('unplaced', unplaced, 'بنود من مرحلة لاحقة بتبدأ من غير أي سابق: الجدول مش جاهز للاعتماد قبل ما تتربط'),
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
@@ -115,7 +120,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // حلقة مقفولة معناها الجدول نفسه مش محسوب، فالدرجة مينفعش تبقى عالية
     const baseAfterCycle = schedule.cycle ? Math.min(baseScore, 30) : baseScore;
     // أي ملاحظة مانعة للاعتماد (حلقة، رابط معكوس، مدة مستحيلة) بتحط سقف على الدرجة نفسها، فالرقم مايخالفش الحكم
-    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'dayzero' || entry.kind === 'no-logic');
+    const blocking = shown.filter((entry) => entry.kind === 'cycle' || entry.kind === 'reversed' || entry.kind === 'dayzero' || entry.kind === 'no-logic' || entry.kind === 'unplaced');
     const score = blocking.length ? Math.min(baseAfterCycle, BLOCKED_SCORE_CAP) : baseAfterCycle;
     // قاعدة العدد بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق المفرد تاني بعد الرقم
     const one = (n: number, single: string, many: string, dual = '', big = '') => (n === 1 ? single : n === 2 && dual ? dual : n > 10 && big ? big.replace('#', String(n)) : many.replace('#', String(n)));
@@ -131,13 +136,14 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'no-logic': return one(n, 'بند واحد معزول من غير سابق ولا لاحق', '# بنود معزولة من غير سابق ولا لاحق', 'بندين معزولين من غير سابق ولا لاحق', '# بند معزولين من غير سابق ولا لاحق');
             case 'long-lag': return one(n, 'علاقة واحدة بتأخير أكتر من 5 أيام عمل', '# علاقات بتأخير أكتر من 5 أيام عمل', 'علاقتين بتأخير أكتر من 5 أيام عمل', '# علاقة بتأخير أكتر من 5 أيام عمل');
             case 'high-float': return one(n, `بند واحد بسماحية أكتر من ${highFloatLimit} يوم`, `# بنود بسماحية أكتر من ${highFloatLimit} يوم`, `بندين بسماحية أكتر من ${highFloatLimit} يوم`, `# بند بسماحية أكتر من ${highFloatLimit} يوم`);
+            case 'unplaced': return one(n, 'بند واحد من مرحلة لاحقة بيبدأ من غير سابق', '# بنود من مراحل لاحقة بتبدأ من غير سابق', 'بندين من مراحل لاحقة بيبدأوا من غير سابق', '# بند من مراحل لاحقة بيبدأ من غير سابق');
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
         }
     };
     const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
     // الأهم مش الأكتر عددًا: الحلقة المقفولة هي السبب الجذري، فتتسمّى الأول
-    const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
+    const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'no-logic' ? 3 : kind === 'unplaced' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
     const top = shown.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
     const why = top && shown.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = shown.length === 0
@@ -161,6 +167,8 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     const hard: string[] = [];
     // الحلقة والرابط المعكوس والبند المعزول بقوا بيسقّفوا الدرجة نفسها (تحت 90)، فمش محتاجين حكم تاني بيتخانق مع الرقم
     if (cnt('absurd-duration')) hard.push(`المدة الكلية أكتر من ${ABSURD_DAYS_PER_ITEM} يوم عمل للبند`);
+    // بند من مرحلة لاحقة من غير سابق: مفيش اعتماد قبل ما يتربط — ده اللي بيمنع البند العايم من إنه يعدّي
+    if (cnt('unplaced')) hard.push(`${cnt('unplaced')} بند من مرحلة لاحقة بيبدأ من غير سابق — اربطه من «تعديل العلاقات» أو بـ«اربطهم تلقائي»`);
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
     const rev: string[] = [];
     if (cnt('no-logic')) rev.push(`${cnt('no-logic')} بند معزول من غير سابق ولا لاحق`);

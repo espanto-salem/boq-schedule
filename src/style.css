@@ -3957,3 +3957,6 @@ html body .boq-side .boq-trial .boq-btn:hover,
 html body .boq-trial.is-guest .boq-btn:hover { background: #175a4a !important; }
 /* الحالة المعطّلة تفضل مقروءة بدل ما تختفي */
 html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; background: #e9edf3 !important; border-color: #cfd6e2 !important; }
+
+/* سطر «بيمنع الاعتماد» في كارت الربط الناقص: لازم يبان كحكم مش كملاحظة */
+.boq-blockline { display: block; margin: 6px 0 2px; color: var(--ds-red, #b42318); font-weight: 700; }
