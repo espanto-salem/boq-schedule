@@ -3897,3 +3897,9 @@ html body .boq-libtable.is-lib .boq-input { min-width: 64px; }
     .boq-sim-trade li { flex-direction: column; align-items: flex-start; gap: 2px; }
     .boq-sim-demand-nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
+
+/* Keep the full relation label visible and keep long reasons on their own line. */
+.boq-linkbar select, .boq-lktable.is-links td[data-l="النوع"] select { min-inline-size: min(11.5rem, 100%); max-inline-size: 100%; padding-inline: .55rem 1.6rem; }
+.boq-rel-reason { display: block; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.boq-gpan-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
+.boq-gpan-note .boq-btn { padding: 5px 9px; font-size: 12px; }

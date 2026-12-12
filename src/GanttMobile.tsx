@@ -169,6 +169,7 @@ export function GanttMobile({ schedule, project, view, todayIndex }: Props) {
                 ))}
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
+            {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">

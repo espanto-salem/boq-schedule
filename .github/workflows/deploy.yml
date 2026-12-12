@@ -21,6 +21,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Check the published demo schedule
+        run: |
+          npx --no-install esbuild .fh/demo-gate.ts --bundle --platform=node --outfile=/tmp/gadwal-demo-gate.cjs --log-level=error
+          node /tmp/gadwal-demo-gate.cjs
       - run: node build.mjs
       - run: npx -y firebase-tools@latest hosting:sites:create gadwal --project mira-39d2d --token "$FIREBASE_TOKEN" || echo "site gadwal already exists"
         env:

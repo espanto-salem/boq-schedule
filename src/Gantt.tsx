@@ -1067,7 +1067,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     <option value="">أسهم بند…</option>
                     {rows.filter((entry) => entry.kind === 'item').map((entry) => entry.kind === 'item' ? <option key={entry.item.id} value={entry.item.id}>{entry.item.code ? `${entry.item.code} ` : ''}{entry.item.name.slice(0, 38)}</option> : null)}
                 </select></div> : null}
-        {narrow ? <p className="boq-ghint">اسحب الرسم يمين وشمال تشوف باقي المدة، وزر «ملء الشاشة» بيدي الرسم الشاشة كلها.</p> : null}
+        {boxW > 0 && (narrow || trackPx + labCap > boxW + 1) ? <div className="boq-gpan-note" dir="rtl">
+            <p className="boq-ghint">الجدول مكمل برّه الشاشة. اسحب بالعرض أو استخدم الأزرار.</p>
+            <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: -Math.max(120, el.clientWidth - namePx - 32) }); }}>← فترة أقدم</button>
+            <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: Math.max(120, el.clientWidth - namePx - 32) }); }}>فترة أحدث →</button>
+        </div> : null}
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
@@ -1215,7 +1219,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     onClick={(event) => { if (linkMode) event.stopPropagation(); }}
                                     onPointerCancel={(event) => { if (linkMode) setLinkDrag(null); else endDrag(event); }}
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
-                                    title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية`}
+                                    title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية وتثبيت البند على اليوم الجديد`}
                                 >
                                     {pct(row.item.dur, span) >= 6 ? <em>{row.item.dur}</em> : null}
                                     {onStretch ? <span

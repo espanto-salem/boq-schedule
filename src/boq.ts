@@ -6,6 +6,19 @@ export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
 export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested' }
+
+export function linkOrigin(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 'continuity' | 'dependency' | 'user' | 'file' {
+    if (p.src === 'user') return 'user';
+    if (p.ruleRef === 'CONTINUITY' || (p.src === 'rules' && p.reason === 'قفل فراغ في الجدول')) return 'continuity';
+    return p.src === 'rules' || p.src === 'kb' || p.src === 'ai' ? 'dependency' : 'file';
+}
+export function automaticLinkNote(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): string {
+    const origin = linkOrigin(p);
+    if (origin === 'continuity') return `استمرارية الجدول: ${p.reason || 'اتضاف علشان يقفل فراغ في أيام الشغل'}`;
+    if (origin === 'dependency') return p.reason ? `قاعدة ربط: ${p.reason}` : 'رابط تلقائي قديم، مفيش سبب متسجل له';
+    return '';
+}
+
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
 /** ساعات الشغل الفعلية لتقويم بريمافيرا (بالدقايق من بداية اليوم): dow بمفتاح 1=الأحد..7=السبت، وexc بتاريخ ISO (فاضي = إجازة) */
 export interface CalHours { dow: Record<string, [number, number][]>; exc: Record<string, [number, number][]> }
@@ -346,7 +359,7 @@ export function closeScheduleGaps(project: Project, maxIter = 24): { project: Pr
         cur = {
             ...cur,
             items: cur.items.map((x) => (x.id === after.id
-                ? { ...x, preds: (x.preds || []).concat([{ id: before.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'قفل فراغ في الجدول', conf: 'high' as const, status: 'approved' as const }]) }
+                ? { ...x, preds: (x.preds || []).concat([{ id: before.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'قفل فراغ في الجدول', ruleRef: 'CONTINUITY', conf: 'high' as const, status: 'accepted' as const }]) }
                 : x)),
         };
         closed += 1;

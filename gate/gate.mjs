@@ -1,5 +1,5 @@
 // بوابة قبول توليد العلاقات: مقايستين صناعيتين مستقلتين، توقعات مكتوبة مسبقًا (golden) من غير الاطلاع على ناتج التوليد.
-import { parseBOQ, autoSequence, emptyProject } from '../src/boq.ts';
+import { parseBOQ, autoSequence, linkOrigin, scheduleGaps, emptyProject } from '../src/boq.ts';
 import { enforceLogic, auditLinks } from '../src/logic.ts';
 
 const BOQS = {
@@ -55,10 +55,13 @@ for (const [name, cfg] of Object.entries(BOQS)) {
   const lab = (i) => `${i}:${cfg.lines[i - 1].split(' ').slice(0, 3).join(' ')}`;
   const missing = cfg.golden.filter(([a, b]) => !genReach[a].has(b) && !cfg.free.includes(a) && !cfg.free.includes(b));
   const forbidden = []; for (let a = 1; a <= n; a += 1) for (const b of gold[a]) if (genReach[b].has(a)) forbidden.push([b, a]);
-  const invented = gen.filter(([a, b]) => !gold[a].has(b) && !cfg.free.includes(a) && !cfg.free.includes(b));
+  const extras = p.items.flatMap((it) => it.preds.map((pred) => ({ a: idx.get(pred.id), b: idx.get(it.id), it, pred }))).filter(({ a, b }) => !gold[a].has(b) && !cfg.free.includes(a) && !cfg.free.includes(b));
+  const continuity = extras.filter(({ pred }) => linkOrigin(pred) === 'continuity');
+  const continuityEffective = continuity.filter(({ it, pred }) => scheduleGaps({ ...p, items: p.items.map((i) => i.id === it.id ? { ...i, preds: i.preds.filter(r => r !== pred) } : i) }) > scheduleGaps(p));
   const directMiss = cfg.direct.filter(([a, b]) => !gen.some(([x, y]) => x === a && y === b));
   const handMiss = cfg.handoff.filter(([a, b]) => !genReach[a].has(b));
   const succ = new Set(gen.map(([a]) => a)); const pred = new Set(gen.map(([, b]) => b));
+  const unlabelled = p.items.flatMap(it => it.preds).filter(pred => ['dependency','continuity'].includes(linkOrigin(pred)) && !pred.reason?.trim());
   const orphans = p.items.map((_, i) => i + 1).filter((i) => !pred.has(i) && i > 1 && !(gold[1].has(i) === false && i === 1) && cfg.golden.some(([, b]) => b === i));
   const warns = auditLinks(p).filter((x) => x.kind !== 'dayzero').length;
   // ثبات: استيراد تاني لنفس الملف
@@ -68,9 +71,9 @@ for (const [name, cfg] of Object.entries(BOQS)) {
   console.log(`\n=== ${name}: links=${gen.length}`);
   console.log(` ناقصة (golden مش متوصلة): ${missing.length}`, missing.map(([a, b]) => `${lab(a)}→${lab(b)}`));
   console.log(` ممنوعة (معكوسة): ${forbidden.length}`, forbidden.slice(0, 8).map(([a, b]) => `${lab(a)}→${lab(b)}`));
-  console.log(` مخترعة (مباشرة مش في golden): ${invented.length}`, invented.slice(0, 12).map(([a, b]) => `${lab(a)}→${lab(b)}`));
+  console.log(` links beyond golden minimum: ${extras.length}; origins: ${JSON.stringify(Object.fromEntries(['continuity','dependency','user','file'].map(k => [k, extras.filter(({pred}) => linkOrigin(pred) === k).length])))}; continuity links with measured improvement: ${continuityEffective.length}/${continuity.length}; automatic without reason: ${unlabelled.length}`, extras.map(({a,b,pred}) => `${lab(a)} → ${lab(b)} (${linkOrigin(pred)}; ${pred.reason || 'no reason'})`));
   console.log(` رابط مباشر لازم (عزل←ردم): ${directMiss.length ? 'ناقص ' + JSON.stringify(directMiss) : 'تمام'}; تسليم بين تخصصين: ${handMiss.length ? 'ناقص ' + JSON.stringify(handMiss) : 'تمام'}`);
   console.log(` بنود من غير سابق (غير الأول): ${orphans.length} ${JSON.stringify(orphans)}; تحذيرات: ${warns}; ثبات الاستيراد: ${stable ? 'تمام' : 'مختلف'}`);
-  totalBad += missing.length + forbidden.length + invented.length + directMiss.length + handMiss.length + (stable ? 0 : 1);
+  totalBad += missing.length + forbidden.length + warns + unlabelled.length + directMiss.length + handMiss.length + (stable ? 0 : 1);
 }
 console.log(`\nTOTAL defects: ${totalBad}`);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { wouldCycle } from './boq';
+import { automaticLinkNote, wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -231,7 +231,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
                                 <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'file' ? 'من الملف — محتاجة اعتمادك' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>
                             </div>
-                            {row.pred.reason && <div className="boq-muted" style={{ fontSize: 13, marginBottom: 6 }}>السبب: {row.pred.reason}</div>}
+                            {automaticLinkNote(row.pred) && <div className="boq-muted boq-rel-reason">{automaticLinkNote(row.pred)}</div>}
                             {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}
                             {flagFor(row).map((f, i) => <div key={i} className="boq-warn" style={{ fontSize: 13, marginBottom: 6 }}>ملاحظة المدقق: {f.why}</div>)}
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

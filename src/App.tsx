@@ -31,8 +31,8 @@ import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive, dynImport } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
-    jsonFor, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
-    type Computed, type Item, type LinkType, type Project,
+    jsonFor, automaticLinkNote, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
+    type Computed, type Item, type LinkType, type Pred, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
@@ -1107,7 +1107,7 @@ export function App() {
         };
         const announce = (rows: LibEntry[]) => {
             if (!rows.length) return;
-            setToast(`رجّعنا ${rows.length} مشروع من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
+            setToast(`رجّعنا ${arProj(rows.length)} من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
         };
         if (fromLib) {
             const rows = recoverRows(fromLib.list.map((entry) => entry.id));
@@ -1152,7 +1152,7 @@ export function App() {
             const lost = Array.from(known).filter((id) => !next.list.some((e) => e.id === id));
             if (lost.length && !(opts && opts.allowShrink)) {
                 const names = libRef.current.list.filter((e) => lost.includes(e.id)).map((e) => e.name || 'مشروع بدون اسم');
-                setToast(`وقفنا حفظ كان هيشيل ${lost.length} مشروع من على جهازك (${names.slice(0, 3).join(' · ')}${names.length > 3 ? ' …' : ''}). المشاريع زي ما هي، ولو عايز تشيل واحد امسحه بنفسك.`);
+                setToast(`وقفنا حفظ كان هيشيل ${arProj(lost.length)} من على جهازك (${names.slice(0, 3).join(' · ')}${names.length > 3 ? ' …' : ''}). المشاريع زي ما هي، ولو عايز تشيل واحد امسحه بنفسك.`);
                 return;
             }
         } catch (e) { void e; }
@@ -1494,7 +1494,7 @@ export function App() {
             const raw = localStorage.getItem('boq.backup.v1');
             const bk = raw ? JSON.parse(raw) as { at: string; lib: Lib } : null;
             if (!bk || !bk.lib || !Array.isArray(bk.lib.list) || !bk.lib.list.length) { window.alert('مفيش نسخة احتياطية محفوظة لسه. بتتحفظ تلقائياً قبل كل استيراد أو استرجاع.'); return; }
-            if (!window.confirm(`هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${bk.lib.list.length} مشروع). المشاريع الحالية هتتبدل. تكمّل؟`)) return;
+            if (!window.confirm(`هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${arProj(bk.lib.list.length)}). المشاريع الحالية هتتبدل. تكمّل؟`)) return;
             commit(bk.lib, true);
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
@@ -1564,7 +1564,7 @@ export function App() {
         if (!cloudLock()) return;
         const nid = uid();
         // W-5: مفيش نسختين بنفس الاسم — لو الاسم متاخد نزوّد رقم
-        const taken = new Set(libRef.current.list.map((x) => x.name));
+        const taken = new Set(libRef.current.list.map((x) => (x.name || '').trim()).concat(cRows.map((x) => (x.name || '').trim())));
         let copyName = `${src.name} (نسخة)`;
         let cn = 2;
         while (taken.has(copyName)) { copyName = `${src.name} (نسخة ${cn})`; cn += 1; }
@@ -2748,7 +2748,7 @@ export function App() {
                     // الصحي والكهرباء شغل متوازي: مفيش رابط بينهم
                     const parallel = (x: string, y: string) => (x === 'plumbing' && y === 'electrical') || (x === 'electrical' && y === 'plumbing');
                     if (parallel(predIt.trade, curIt.trade)) { linksRejected += 1; continue; }
-                    const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag, src: 'ai' as const }]) } : x)) };
+                    const trial: Project = { ...cur2, items: cur2.items.map((x) => (x.id === it.id ? { ...x, preds: x.preds.concat([{ id: p.id, type: p.type, lag: p.lag, src: 'ai' as const, reason: 'اقتراح التقدير التلقائي بعد مراجعة ترتيب المراحل', conf: 'med' as const, status: 'proposed' as const }]) } : x)) };
                     if (compute(trial).total <= Math.ceil(baseTotal * 1.02)) cur2 = trial;
                 }
             }
@@ -3065,7 +3065,7 @@ export function App() {
             const repNote = repairs.length
                 ? ` اتصلح ${arVal(valueRepairs.length)}${linkRepairs.length ? ` واتجاهلت ${arRel(linkRepairs.length)} مش سليمة (لبند مش موجود أو للبند نفسه)` : ''}: ${repairs.slice(0, 5).join('، ')}${repairs.length > 5 ? `، وغيرهم ${repairs.length - 5}` : ''}. راجع القيم دي قبل ما تعتمد الجدول.`
                 : '';
-            setFileMsg(`اتفتح ${entries.length} مشروع من الملف${data.prodLib && data.prodLib.length ? ' ومعاهم مكتبة الإنتاجية' : ''}.${repNote}`);
+            setFileMsg(`اتفتح ${arProj(entries.length)} من الملف${data.prodLib && data.prodLib.length ? ' ومعاهم مكتبة الإنتاجية' : ''}.${repNote}`);
         } catch (error) {
             setFileMsg(`مقدرتش أفتح الملف: ${String((error as Error).message || error)}`);
         }
@@ -3667,7 +3667,8 @@ export function App() {
                 {!premiumOn && trial.phase === 'active' ? <small className="boq-trial-after">لما التجربة تخلص: الميزات بتتقفل وكل بياناتك بتفضل موجودة ومقروءة. الاشتراك بيتم بالتواصل معانا على واتساب — مفيش خصم تلقائي ومفيش بطاقة.</small> : null}
                 {!premiumOn ? <>
                     <div className="boq-trial-cta">
-                        <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
+                        <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+                        <small>ابعت لصاحب التطبيق على واتساب. بعد الاتفاق هيفعّل الاشتراك على حسابك يدويًا. مفيش مدة رد ثابتة معلنة.</small>
                     </div>
                 </> : null}
             </div>}
@@ -3708,6 +3709,7 @@ export function App() {
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
                 <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />{net ? 'فيه تعديلات محلية — هتترفع للسحابة خلال ثانية' : 'مفيش نت — التعديلات محفوظة على جهازك، وهتترفع أول ما الشبكة ترجع'}</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
+                {!(cloudOn && current.cloudId) && <button type="button" className="boq-linkbtn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>}
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
@@ -3728,7 +3730,7 @@ export function App() {
         </div>}
         {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
-                            <div className="boq-modal-head"><h2>مكتبة المشاريع</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
+                            <div className="boq-modal-head"><h2>مكتبة المشاريع ({arProj(lib.list.length)})</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</p>
                             {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={goAuth}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
@@ -3736,7 +3738,7 @@ export function App() {
                                 {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
-                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
+                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{entry.savedAt ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(entry.savedAt)}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
@@ -3870,11 +3872,13 @@ export function App() {
             {cUser && !isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
                 <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
                 <div className="boq-trial-cta">
-                    <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك</a>
+                    <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك على واتساب</a>
+                        <small>ابعت لصاحب التطبيق على واتساب. بعد الاتفاق هيفعّل الاشتراك على حسابك يدويًا. مفيش مدة رد ثابتة معلنة.</small>
                 </div>
             </div> : null}
         {libSaved && typeof libSaved.message === 'string' && /مش محفوظ/.test(libSaved.message) ? <Callout title="المتصفح مش بيحفظ على الجهاز دلوقتي" tone="warning">
             <Paragraph>{libSaved.message}</Paragraph>
+            <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>
         </Callout> : null}
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
@@ -4137,7 +4141,7 @@ export function App() {
                                     const pred = byId.get(p.id);
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
-                                        <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}</span>
+                                        <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
                                         <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
@@ -4288,8 +4292,8 @@ export function App() {
                 setRelAiBusy(false);
                 setAffected(null);
             };
-            const rows: { from: string; to: string; type: LinkType; lag: number; src?: 'ai' | 'rules' | 'user' }[] = [];
-            project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src }); }));
+            const rows: { from: string; to: string; type: LinkType; lag: number; src?: Pred['src']; reason?: string; ruleRef?: string }[] = [];
+            project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src, reason: p.reason, ruleRef: p.ruleRef }); }));
             const q = lkFilter.trim();
             const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
             const order = (() => {
@@ -4347,7 +4351,7 @@ export function App() {
                         <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
                         <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted">{r.src === 'ai' ? 'تلقائي' : r.src === 'rules' ? 'قواعد هندسية' : r.src === 'user' ? 'إدخالك' : '—'}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted">{automaticLinkNote(r) || (r.src === 'user' ? null : 'من الملف')}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}

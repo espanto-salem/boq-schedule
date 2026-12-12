@@ -34,26 +34,6 @@ type Props = {
 
 const NO_SEC = 'من غير قسم';
 // عدّاد بسيط: 1 ثانية، ease-out — وبيبقى ثابت على الرقم لو المستخدم طالب حركة أقل
-const REDUCED = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function useCount(target: number, ms = 1000): number {
-    const [value, setValue] = useState(REDUCED ? target : 0);
-    useEffect(() => {
-        if (REDUCED || !Number.isFinite(target)) { setValue(target); return; }
-        let raf = 0;
-        const start = performance.now();
-        const tick = (now: number) => {
-            const p = Math.min(1, (now - start) / ms);
-            const eased = 1 - Math.pow(1 - p, 3);
-            setValue(target * eased);
-            if (p < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [target, ms]);
-    return value;
-}
-
-
 const short = (value: number): string => {
     if (!Number.isFinite(value)) return '0';
     if (Math.abs(value) >= 1e6) return `${+(value / 1e6).toFixed(1)} مليون`;
@@ -90,9 +70,6 @@ type PrintToggles = { kpi: boolean; curve: boolean; cost: boolean; labor: boolea
 
 export default function Dashboard({ project, schedule, an, title, onOpenItem, onGoPage, onApprove, onApplyCloseout, onChange }: Props) {
     const [sec, setSec] = useState<string>('all');
-    // دخول السكلتون: 600ms بس، والأرقام محسوبة بالفعل — مش استنظار وهمي
-    const [skel, setSkel] = useState(!REDUCED);
-    useEffect(() => { if (!skel) return; const t = window.setTimeout(() => setSkel(false), 600); return () => window.clearTimeout(t); }, [skel]);
     const [asTable, setAsTable] = useState(false);
     const [printOpen, setPrintOpen] = useState(false);
     const [paper, setPaper] = useState<'A4' | 'A3'>('A4');
@@ -281,7 +258,6 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     // ── شريط النظرة العامة (شكل Vela): مخروط الأقسام + التكلفة + كارت غامق ──
     // كل رقم من محرك الجدول/التكلفة نفسه: مفيش رقم مزوّر ولا نسبة مخترعة
     const totalCost = an.totalCost || 0;
-    const totalShown = useCount(hasPrices ? totalCost : 0);
 
     const funnelCols = useMemo(() => {
         // مخروط الأقسام كان بيرسم أول ٥ أقسام بس، فأي قسم سادس كان بيفضل بره المجموع
@@ -307,7 +283,6 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const critAll = useMemo(() => filtered.filter((item) => item.critical), [filtered]);
     const critUnpriced = useMemo(() => critAll.filter((item) => !((item.rate || 0) > 0 || (item.extraCost || 0) > 0)), [critAll]);
     const critCost = useMemo(() => critAll.reduce((sum, item) => sum + costOf(item), 0), [critAll]);
-    const critShown = useCount(hasPrices ? critCost : 0);
     const legendRows = useMemo(() => {
         const head = costBySection.slice(0, 3).map(([name, cost], i) => ({
             name, cost, color: palette[i % palette.length], pct: 0,
@@ -440,7 +415,7 @@ body { margin: 0; padding: 0; }
             <span>{sec === 'all' ? 'كل الأقسام' : sec} · {new Date().toLocaleDateString('ar-EG')}</span>
         </div>
 
-        {inc.kpi ? <div className={`boq-vz${skel ? ' is-skel' : ''}`}>
+        {inc.kpi ? <div className="boq-vz">
             <div className="boq-vz-card boq-vz-funnel">
                 <div className="boq-vz-head">
                     <b>توزيع التكلفة على الأقسام</b>
@@ -459,7 +434,7 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-total">
                 <div className="boq-vz-head"><b>{project.items.some((it) => !(it.rate > 0)) ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'}</b><span className="boq-vz-hint">{project.items.length} بند{project.items.some((it) => !(it.rate > 0)) ? ` · ${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : ''}</span></div>
-                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalShown) : 'غير مسجل'}</b>
+                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalCost) : 'غير مسجل'}</b>
                 {hasPrices ? <span className="boq-vz-unit">ج.م · تقديرية من المقايسة</span> : null}
                 <span className={`boq-vz-chip${hasPrices ? '' : ' is-muted'}`}>{hasPrices ? `${costBySection.length} أقسام · ${critItems.length} على أطول مسار حرج` : 'البنود من غير أسعار'}</span>
                 {hasPrices && legendRows.length ? <>
@@ -475,7 +450,7 @@ body { margin: 0; padding: 0; }
             <div className="boq-vz-card boq-vz-dark">
                 <span className="boq-vz-dbadge">جدول</span>
                 {hasPrices ? <span className="boq-vz-dlabel">تكلفة البنود الحرجة{critUnpriced.length ? ' (جزئي)' : ''}</span> : null}
-                <b className="boq-vz-dbig">{hasPrices ? money(critShown) : `${critAll.length} بند`}</b>
+                <b className="boq-vz-dbig">{hasPrices ? money(critCost) : `${critAll.length} بند`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
                 <p className="boq-vz-dnote">{critAll.length} بند حرج{critUnpriced.length ? ` · ${critUnpriced.length} من غير سعر (مش داخل الرقم)` : ' · كلهم مسعّرين'}</p>
                 <p className="boq-vz-dnote">منهم {critItems.length} على أطول مسار حرج</p>

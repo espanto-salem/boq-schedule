@@ -253,11 +253,11 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const g = byElem.get(e) || { rebar: [], concrete: [] };
         g[k].push(it); byElem.set(e, g);
     });
-    const addPred = (to: Item, from: Item) => {
+    const addPred = (to: Item, from: Item, reason = 'استكمال شبكة العلاقات: البند كان من غير سابق/لاحق كافي') => {
         if (to.preds.some((p) => p.id === from.id) || from.id === to.id) return;
         const target = byId(to.id) as Item;
         if (reaches(items, from.id, to.id) || illogicalLink(from, to, ctx)) return; // دورة أو رابط مخالف للمنطق
-        target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0, src: 'rules', reason: 'استكمال شبكة العلاقات: البند كان من غير سابق/لاحق كافي', conf: 'low', status: 'proposed' } as Pred]);
+        target.preds = target.preds.concat([{ id: from.id, type: 'FS', lag: 0, src: 'rules', reason, conf: 'low', status: 'proposed' } as Pred]);
         added += 1;
         linked.push(`«${to.name}» بعد «${from.name}»`);
     };
@@ -382,6 +382,17 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         if (cur3.preds.some((p) => { const s = byId(p.id); return s && /حفر|ردم|تسوية|دك|قواعد|لبشة/.test(s.name); })) continue;
         const soil = items.filter((x) => /حفر|ردم|تسوية|دك/.test(x.name));
         if (soil[0]) addPred(cur3, soil[0]);
+    }
+    // Mount the pump after its concrete support is ready, not merely after the building shell.
+    const pumpMount = /(?:تركيب|تثبيت).{0,45}(?:مضخ|طلمب)/;
+    const pumpBase = /(?:قاعدة|قواعد|أساس|اساس).{0,45}(?:مضخ|طلمب)|(?:مضخ|طلمب).{0,45}(?:قاعدة|قواعد|أساس|اساس)/;
+    const pours = items.filter((item) => /خرسان|صب/.test(item.name) && !/تكسير|إزالة|ازالة|هدم/.test(item.name));
+    const floor = pours.filter((item) => /أرضي[هةات]|ارض[يى][هةات]|أرضيات|ارضيات/.test(item.name));
+    const dedicated = pours.filter((item) => pumpBase.test(item.name));
+    const soleSupport = dedicated.length === 1 ? dedicated[0] : !dedicated.length && floor.length === 1 && /مخزن|مستودع|هنجر|warehouse/i.test(floor[0].name) ? floor[0] : undefined;
+    if (soleSupport) for (const item of items) {
+        if (pumpMount.test(item.name) && !/إزالة|ازالة|فك|اختبار/.test(item.name) && !reachesFast(item.id, soleSupport.id))
+            addPred(item, soleSupport, 'تركيب المضخات بعد تجهيز قاعدتها الخرسانية أو الأرضية الخرسانية الحاملة');
     }
     return { project: kbPass(refineLinks({ ...project, items })), removed, added, links: linked };
 }
