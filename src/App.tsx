@@ -1597,6 +1597,7 @@ export function App() {
         return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loaded]);
+    const [demoRefreshAsk, setDemoRefreshAsk] = useState<string[] | null>(null);
     const currentDemo = () => libRef.current.list.find((e) => !e.cloudId && !e.broken && e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE));
     // ديمو قديم متخزن (من بيلد أقدم): لو محدش عدّله بنحدّثه في مكانه، ولو عدّله بنسأله الأول
     const staleDemos = () => libRef.current.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED);
@@ -4060,6 +4061,21 @@ export function App() {
                         <small>ابعت لصاحب التطبيق على واتساب. بعد الاتفاق هيفعّل الاشتراك على حسابك يدويًا. مفيش مدة رد ثابتة معلنة.</small>
                 </div>
             </div> : null}
+        {(() => {
+            // نسخة تجريبية قديمة عدّلها المستخدم: ممنوع نكتب عليها من نفسنا — بنعرض عليه التحديث وبنستنى ضغطته
+            const staleEdited = lib.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED && demoWasEdited(e));
+            if (!staleEdited.length) return null;
+            const ids = staleEdited.map((e) => e.id);
+            const asking = !!demoRefreshAsk && demoRefreshAsk.join(',') === ids.join(',');
+            return <Callout title="فيه نسخة تجريبية أحدث" tone="note">
+                <Paragraph>{`النسخة التجريبية اللي على جهازك من بيلد أقدم (${arProj(staleEdited.length)})، وفيها تعديلاتك — فمش بنلمسها من نفسنا. لو حدّثتها هستبدل النسخة التجريبية بس، ومشاريعك التانية زي ما هي.`}</Paragraph>
+                {asking
+                    ? <><Paragraph>متأكد؟ التعديلات اللي عملتها في النسخة التجريبية هتتشال.</Paragraph>
+                        <button type="button" className="boq-btn is-primary" onClick={() => { refreshDemo(ids); setDemoRefreshAsk(null); }}>أيوه، حدّثها</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => setDemoRefreshAsk(null)}>لا، سيبها</button></>
+                    : <button type="button" className="boq-btn is-primary" onClick={() => setDemoRefreshAsk(ids)}>حدّث النسخة التجريبية</button>}
+            </Callout>;
+        })()}
         {libSaved && typeof libSaved.message === 'string' && /مش محفوظ/.test(libSaved.message) ? <Callout title="المتصفح مش بيحفظ على الجهاز دلوقتي" tone="warning">
             <Paragraph>{libSaved.message}</Paragraph>
             <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>
