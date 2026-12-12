@@ -4068,3 +4068,5 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 .boq-libdrift b { color: #78350f; }
 
 .boq-libdrift-impact { flex: 1 1 100%; color: #78350f; }
+
+.boq-libdriftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }

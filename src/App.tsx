@@ -4877,6 +4877,15 @@ export function App() {
             <span className="boq-muted">«اقترح العلاقات بس» بيضيف السوابق من مراحل البنود كمقترحات بس، وعلاقاتك اللي عملتها بإيدك بتفضل زي ما هي، وبعدها النظام بيراجع الترتيب كله ويقترح خطته في معاينة تعتمدها أو تستغني عنها. الأرقام تقديرية مبنية على معدلات إنتاج شائعة في السوق المصري، راجعها وعدّلها حسب طاقمك وموقعك قبل ما تعتمد الجدول.</span>
             {(() => { void aiLogTick; const log = readAiLog(current.id); return log.length ? <details className="boq-details"><summary>سجل تغييرات النظام على المشروع ده ({log.length})</summary><ul className="boq-issues">{log.map((e, i) => <li key={i}><b>{fmtLogAt(e.at)}</b> — {e.text}</li>)}</ul></details> : null; })()}
 
+            {(() => {
+                // فرق القاعدة لازم يبان على مستوى المشروع مش بند بند
+                const drifted = project.items.filter((x) => x.prodSrc === 'lib' && (() => { const e = findEntry(GLOBAL_PROD, x.name, x.unit); return !!e && (Math.abs((e.prod || 0) - (x.prod || 0)) > 1e-9 || Math.abs((e.crew || 0) - (x.crew || 0)) > 1e-9); })());
+                if (!drifted.length) return null;
+                return <p className="boq-note is-warn boq-libdriftbar" role="status">
+                    <span>{drifted.length === 1 ? 'بند واحد قيمته مختلفة عن قاعدة الأسعار' : `${arBand(drifted.length)} بند قيمتهم مختلفة عن قاعدة الأسعار`} — القيمة المتخزنة في المشروع هي اللي محسوبة، والقاعدة اتغيّرت بعدها.</span>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { setItemQ(''); pick(drifted[0].id); }}>شوفه</button>
+                </p>;
+            })()}
             <div className="boq-itemtools">
                 <input className="boq-input" value={itemQ} onChange={(event) => setItemQ(event.target.value)} placeholder="ابحث في البنود بالاسم أو الكود…" aria-label="ابحث في البنود" />
                 <button type="button" className={`boq-gtool${colsOpen ? ' is-on' : ''}`} aria-expanded={colsOpen} onClick={() => setColsOpen(!colsOpen)}>الأعمدة</button>

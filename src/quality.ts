@@ -2,10 +2,12 @@
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks, DEFAULT_CURING } from './logic';
 import { isAdjustmentName } from './boq';
+import { findEntry } from './prodlib';
+import { GLOBAL_PROD } from './globalseed';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only' | 'lib-drift';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -109,6 +111,15 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         const unit = (item as unknown as { unit?: string }).unit || '';
         return src === 'lib' && (item.dur || 0) >= 30 && qty <= 10 && (unit === 'عدد' || unit === 'مقطوعية');
     });
+    // قيمة قديمة من قاعدة الأسعار: البند متحفظ بقيمة مختلفة عن القاعدة الحالية — بيظهر على مستوى المشروع
+    // عشان المستخدم يعرف من غير ما يفتح البند بالبند. وزن خفيف: القرار قراره ومش عيب في الجدول.
+    const libDrift = items.filter((item) => {
+        if ((item as unknown as { prodSrc?: string }).prodSrc !== 'lib') return false;
+        const e = findEntry(GLOBAL_PROD, item.name, (item as unknown as { unit?: string }).unit);
+        if (!e) return false;
+        return Math.abs((e.prod || 0) - ((item as unknown as { prod?: number }).prod || 0)) > 1e-9
+            || Math.abs((e.crew || 0) - ((item as unknown as { crew?: number }).crew || 0)) > 1e-9;
+    });
     const highFloatLimit = Math.max(5, Math.round(total * 0.2));
     const highFloat = items.filter((item) => (item.tf || 0) > highFloatLimit);
     // مدة صفر في بند مش معلم = بتكسر منطق التسلسل، فبتتحسب؛ المعلم مقصود ومش عيب
@@ -157,6 +168,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
         driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
         issue('prod-rule', prodRule, 'بنود إنتاجيتها جاية من قاعدة الأسعار ومطلعاليها مدة طويلة لكمية صغيرة: قيمة الإنتاجية في القاعدة غالبًا غلط — صحّحها في قاعدة الأسعار عشان متتكررش في أي مشروع تاني'),
+        issue('lib-drift', libDrift, 'بنود قيمتها متحفظة من نسخة قديمة من قاعدة الأسعار: افتح البند وشوف الأثر قبل ما تطبّق القيمة الجديدة'),
         issue('milestone-only', milestoneOnly, 'بنود متوصلة بتسليم المشروع بس: مفيش علاقة عمل حقيقية ببند بعدها — الربط بين التخصصات هو اللي بيقفلها'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
@@ -195,6 +207,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'unplaced': return one(n, 'بند واحد من مرحلة لاحقة بيبدأ من غير سابق', '# بنود من مراحل لاحقة بتبدأ من غير سابق', 'بندين من مراحل لاحقة بيبدأوا من غير سابق', '# بند من مراحل لاحقة بيبدأ من غير سابق');
             case 'end-driver': return n === 1 ? 'نهاية المشروع بقت من بند إنتاجيته مش واقعية' : '# بند بيحددوا نهاية المشروع بإنتاجية مش واقعية';
             case 'milestone-only': return one(n, 'بند واحد متوصل بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس', 'بندين متوصلين بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس');
+            case 'lib-drift': return one(n, 'بند واحد قيمته مختلفة عن قاعدة الأسعار', '# بنود قيمتها مختلفة عن قاعدة الأسعار', 'بندين قيمتهم مختلفة عن قاعدة الأسعار', '# بند قيمتها مختلفة عن قاعدة الأسعار');
             case 'prod-rule': return one(n, 'بند إنتاجيته من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', 'بندين إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية');
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
