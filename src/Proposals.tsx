@@ -19,7 +19,7 @@ function cheapFast(p: Project): FastestPlan {
     return { project: r.project, rows: [], total: sch.total, changed: r.changed, end: dateFor(r.project.start, Math.max(0, sch.total - 1), r.project.weekend) };
 }
 
-interface Option { key: 'fast' | 'balanced' | 'safe'; title: string; project: Project; changed: number; premium: number; days: number; end: Date; delta: number; costDelta: number; pros: string; cons: string }
+interface Option { key: 'fast' | 'balanced' | 'safe'; title: string; project: Project; changed: number; premium: number; days: number; end: Date; delta: number; /** فرق تاريخ النهاية بالتقويم — نفس التاريخ اللي الكارت بيطبعه */ calDelta: number; costDelta: number; pros: string; cons: string }
 
 function boost(project: Project, factor: number, minDur: number, passes: number): { project: Project; changed: Set<string> } {
     let cur = project; const changed = new Set<string>();
@@ -180,7 +180,11 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             const s = compute(applied);
             const premium = ref.items.reduce((sum, it) => (r.changed.has(it.id) && key !== 'safe' ? sum + costOf(it) * PREMIUM : sum), 0);
             const delta = s.total - baseSch.total;
-            return { key, title, project: applied, changed: r.changed.size, premium, days: s.total, end: dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend), delta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
+            const end = dateFor(ref.start, Math.max(0, s.total - 1), ref.weekend);
+            const baseEnd = dateFor(ref.start, Math.max(0, baseSch.total - 1), ref.weekend);
+            // فرق التاريخ نفسه (تقويم) — هو اللي المستخدم بيحسبه لما يطرح «النهاية» من «النهاية»
+            const calDelta = baseEnd && end ? Math.round((end.getTime() - baseEnd.getTime()) / 86400000) : delta;
+            return { key, title, project: applied, changed: r.changed.size, premium, days: s.total, end, delta, calDelta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
         };
         const heuristic = (): Option[] => [
             mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
@@ -216,7 +220,10 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     } else if (bal.delta === 0 && fast.delta === 0) { rec = 'safe'; why = 'التسريع مش بيوفر وقت هنا، فالأمان أحسن.'; }
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
-    const fmtDelta = (d: number) => (d === 0 ? <span>نفس المدة</span> : d < 0 ? <b className="boq-good">أسرع بـ {-d} يوم</b> : <b className="boq-bad">أبطأ بـ {arDay(d)}</b>);
+    // فرق تاريخ النهاية (تقويم) — نفس الرقم اللي بيطلع لو المستخدم طرح التاريخين المكتوبين على الكارت
+    const fmtCalDelta = (d: number) => (d === 0 ? <span>نفس تاريخ النهاية</span> : d < 0 ? <b className="boq-good">بينتهي أبدر بـ {-d} يوم</b> : <b className="boq-bad">بينتهي أبعد بـ {arDay(d)}</b>);
+    // وفرق أيام العمل في المدد بيتقال صريح باسمه، عشان مفيش رقمين بيتخانقوا على نفس المعنى
+    const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">{Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'} في المدد</span>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
     const liveSch = compute(project);
 
@@ -260,7 +267,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
                     <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
-                    <span className="boq-propnum">{arDay(o.days)} عمل</span><span>{fmtDelta(o.delta)}</span>
+                    <span className="boq-propnum">{arDay(o.days)} عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>

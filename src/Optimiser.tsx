@@ -209,9 +209,10 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
         <div className="boq-sub">منحنى الوقت والتكلفة</div>
         <Paragraph>كل نقطة خطة كاملة ممكن تنفيذها: أيام العمل في الأفقي، وتكلفة العمالة في الرأسي. دوس على أي نقطة تشوف تفاصيلها وتنزّل خطة أطقمها.</Paragraph>
         <FrontierChart points={out.frontier} sel={sel} onSelect={setSel} />
+        <p className="boq-muted">الأرقام دي من بحث الأطقم في الشاشة دي. محرك الضغط الكامل في شاشة البدائل بيزوّد أطقم على المسار الحرج كله، فممكن يوصل لرقم أقل — وده الرقم اللي بيتعرض هناك.</p>
         <div className="boq-legend2">
             <span><i style={{ background: 'var(--ds-ink)' }} />خطتك الحالية ({base.finish} يوم · {money(base.money || 0)} ج.م)</span>
-            <span><i style={{ background: '#c63f0a' }} />أسرع خطة لقيناها ({fastest.finish} يوم · {money(fastest.money || 0)} ج.م)</span>
+            <span><i style={{ background: '#c63f0a' }} />أسرع نقطة في البحث ده — أكتر أطقم ({fastest.finish} يوم · {money(fastest.money || 0)} ج.م)</span>
             <span><i style={{ background: '#5c76ad' }} />باقي النقاط ({out.frontier.length - 2})</span>
         </div>
 
