@@ -718,7 +718,9 @@ td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 .boq-ai{margin-inline-start:8px;padding:1px 8px;font:inherit;font-size:.72rem;border:1px solid #8aa;border-radius:999px;background:var(--ds-raised,#eef6f4);color:var(--ds-teal,#2a6f62);cursor:pointer}
 .boq-ai:hover{background:#d9ece7}
 .boq-sug{display:block;color:var(--ds-teal);background:color-mix(in srgb, var(--ds-teal) 14%, transparent);border-radius:8px;padding:6px 10px;margin-top:4px;font-style:normal}
-td select, .boq-table2 select { min-width: 10.5em; }
+td select, .boq-table2 select { min-width: 13em; }
+/* نوع العلاقة لازم يبان كامل: «نهاية ← بداية (FS)» كان بيتقص عند 10.5em */
+.boq-addlink select, .boq-linkbar select { min-width: 13em; }
 select { text-overflow: clip; }
 @media (max-width: 700px) { .boq-demolink { display: none; } }
 .boq-fix{display:block;color:#b42318;font-size:.78rem;margin-top:2px}
