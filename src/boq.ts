@@ -300,7 +300,9 @@ export function durationOf(item: Item): number {
 }
 
 /** أيام عمل من غير أي بند شغال = فراغ. بنقفل كل فراغ برابط FS من آخر بند خلص قبله لأول بند هيبدأ بعده */
-export function closeScheduleGaps(project: Project, maxIter = 24): { project: Project; closed: number; left: number } {
+export type GapReason = 'pinned' | 'lag' | 'cycle' | 'linked' | 'unreachable';
+export interface GapLeft { day: number; reason: GapReason }
+export function closeScheduleGaps(project: Project, maxIter = 24): { project: Project; closed: number; left: number; gaps: GapLeft[] } {
     const gapsOf = (p: Project) => {
         const sch = compute(p);
         const total = Math.max(1, sch.total);
@@ -315,16 +317,32 @@ export function closeScheduleGaps(project: Project, maxIter = 24): { project: Pr
     };
     let cur = project;
     let closed = 0;
+    const why = new Map<number, GapReason>();
+    // سبب إن الفراغ ما اتقفلش: مفيش بند قبله أو بعده، أو الرابط هيعمل حلقة، أو البند اللي بعده مثبّت، أو الفراغ جاي من فارق انتظار هو طلبه
+    const reasonFor = (p: Project, sch: ReturnType<typeof compute>, gap: number): GapReason => {
+        const before = sch.items.filter((x) => x.ef <= gap && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
+        const after = sch.items.filter((x) => x.es >= gap).sort((a, b) => a.es - b.es)[0];
+        if (!before || !after || before.id === after.id) return 'unreachable';
+        if ((after.pin || 0) > 0) return 'pinned';
+        const spans = p.items.some((it) => (it.preds || []).some((pr) => pr.lag > 0 && pr.id !== it.id));
+        if (spans) return 'lag';
+        if (reachesPred(p.items, before.id, after.id)) return 'cycle';
+        return 'linked';
+    };
     for (let i = 0; i < maxIter; i += 1) {
         const { sch, days } = gapsOf(cur);
         if (!days.length) break;
         const gap = days[0];
         const before = sch.items.filter((x) => x.ef <= gap && x.dur > 0).sort((a, b) => b.ef - a.ef)[0];
         const after = sch.items.filter((x) => x.es >= gap).sort((a, b) => a.es - b.es)[0];
-        if (!before || !after || before.id === after.id) break;
-        if (reachesPred(cur.items, before.id, after.id)) break; // الرابط ده هيعمل حلقة
+        if (!before || !after || before.id === after.id) { why.set(gap, 'unreachable'); break; }
+        // مثبّت: الحركة بتاعته بيد المستخدم — مفيش رابط بيتحط عشان نزحزحه
+        if ((after.pin || 0) > 0) { why.set(gap, 'pinned'); break; }
+        // الفراغ مش لازق في آخر بند خلص: يعني حاجة تانية (فارق انتظار أو سابق تاني) هي اللي مأخّرة اللي بعده — ده انتظار مقصود، مش فراغ يتقفل
+        if (before.ef < gap) { why.set(gap, 'lag'); break; }
+        if (reachesPred(cur.items, before.id, after.id)) { why.set(gap, 'cycle'); break; }
         const exists = cur.items.find((x) => x.id === after.id)?.preds?.some((p) => p.id === before.id);
-        if (exists) break;
+        if (exists) { why.set(gap, 'linked'); break; }
         cur = {
             ...cur,
             items: cur.items.map((x) => (x.id === after.id
@@ -333,7 +351,9 @@ export function closeScheduleGaps(project: Project, maxIter = 24): { project: Pr
         };
         closed += 1;
     }
-    return { project: cur, closed, left: gapsOf(cur).days.length };
+    const rest = gapsOf(cur).days;
+    const gaps: GapLeft[] = rest.map((d) => ({ day: d, reason: why.get(d) || reasonFor(cur, gapsOf(cur).sch, d) }));
+    return { project: cur, closed, left: rest.length, gaps };
 }
 export function autoSequence(project: Project): Project {
     const refined = applyCrossRules(refineLinks(autoSequenceBase(project)));
