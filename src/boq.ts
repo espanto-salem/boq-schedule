@@ -947,7 +947,9 @@ export function compute(project: Project, constraints?: Record<string, number>):
     let finishId: string | undefined;
     if (!cycle && out.length) {
         const hasSucc = new Set<string>();
-        out.forEach((item) => (item.preds || []).forEach((pred) => { if (pred && pred.id) hasSucc.add(pred.id); }));
+        // صفوف التعديل السعري مش أنشطة في الشبكة، فسابقها المعلن مش بيعتبر لاحق حقيقي لأي بند
+        // (كانت بتخلي بند 7 يبان «ليه لاحق» وهو مش متوصل بأي نشاط)
+        out.forEach((item) => { if (adjust.has(item.id)) return; (item.preds || []).forEach((pred) => { if (pred && pred.id) hasSucc.add(pred.id); }); });
         const openEnds = out.filter((item) => !adjust.has(item.id) && !item.milestone && !hasSucc.has(item.id));
         if (openEnds.length > 1) {
             finishId = '__finish';

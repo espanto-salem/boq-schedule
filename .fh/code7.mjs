@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { compute, isAdjustmentName } from '../src/boq';
+const proj = JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const raw = proj.items;
+const seven = raw.filter(i=>(i.code||'')==='7');
+const sevenIds = new Set(seven.map(i=>i.id));
+const refs = raw.filter(i=>(i.preds||[]).some(p=>sevenIds.has(p.id))).map(i=>({code:i.code, name:(i.name||'').slice(0,40), isAdjust:isAdjustmentName(i.name||''), preds:(i.preds||[]).filter(p=>sevenIds.has(p.id)).map(p=>({type:p.type,status:p.status,lag:p.lag}))}));
+const s = compute(proj);
+const comp7 = s.items.filter(i=>sevenIds.has(i.id)).map(i=>({id:i.id, code:i.code, dur:i.dur, es:i.es, ef:i.ef, succ: s.items.filter(x=>(x.preds||[]).some(p=>p.id===i.id)).map(x=>x.code||x.id)}));
+console.log(JSON.stringify({sevenCount:seven.length, sevenIds:[...sevenIds], referencedBy:refs, computed:comp7}, null, 1));
