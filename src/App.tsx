@@ -3564,10 +3564,12 @@ export function App() {
         void (async () => {
             const last = await getLastProjectCached(cUser);
             const inList = (id: string) => !!id && cRows.some((r) => r.id === id);
-            const target = inList(last) ? last : (cRows.length === 1 ? cRows[0].id : '');
-            if (!target) return; // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
+            let target = inList(last) ? last : (cRows.length === 1 ? cRows[0].id : '');
+            // ولا مرة اتفتح مشروع على البيلد الجديد: بنفتح أحدث مشروع في الحساب بالتاريخ
+            if (!target && cRows.length > 1 && cm) target = await cm.newestProjectId(cUser, cRows.map((r) => r.id));
+            if (!target) { resumeCloudRef.current = false; return; } // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
             const ok = await openShared(target);
-            if (ok) { resumeRef.current = true; setChosenFlag(true); }
+            if (ok) { resumeRef.current = true; setChosenFlag(true); } else resumeCloudRef.current = false;
         })();
     }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows, cloudLoaded]);
 

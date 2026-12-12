@@ -263,6 +263,15 @@ export async function getLastProject(u: User): Promise<string> {
     try { const v = await dbGet(u, `boq/users/${u.uid}/lastProject`); return typeof v === 'string' ? v : ''; } catch (e) { void e; return ''; }
 }
 export async function setLastProject(u: User, id: string) { try { await dbPut(u, `boq/users/${u.uid}/lastProject`, id); } catch (e) { void e; } }
+// أول دخول على جهاز جديد ومفيش «آخر مشروع» محفوظ بعد: بنجيب أحدث مشروع في الحساب من updatedAt
+// (القراءة خفيفة — قيمة واحدة لكل صف، وبتتقرا بالتوازي).
+export async function newestProjectId(u: User, ids: string[]): Promise<string> {
+    const rows = await Promise.all(ids.map(async (id) => {
+        try { const v = await dbGet(u, `boq/projects/${id}/updatedAt`); return { id, t: typeof v === 'number' ? v : 0 }; } catch (e) { void e; return { id, t: 0 }; }
+    }));
+    rows.sort((a, b) => b.t - a.t);
+    return rows.length && rows[0].t > 0 ? rows[0].id : '';
+}
 
 export async function saveProfile(u: User, json: string) { await set(ref(db, `boq/users/${u.uid}/profile`), json); }
 export async function loadProfile(u: User): Promise<string | null> { const s = await get(ref(db, `boq/users/${u.uid}/profile`)); return s.exists() ? String(s.val()) : null; }
