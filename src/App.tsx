@@ -1080,15 +1080,20 @@ export function App() {
         const recoverRows = (haveIds: string[]): LibEntry[] => {
             const rows: LibEntry[] = [];
             try {
+                // النسخة الاحتياطية بتتقري بس لما يكون فيه صف تايه محتاج اسمه. قراءتها على كل فتح
+                // كانت بتدفع تمن فك 700 ك.ب من JSON في كل مرة من غير أي فايدة لما المكتبة سليمة.
+                const orphans = orphanVersionIds(haveIds);
                 const backupNames = new Map<string, string>();
-                try {
-                    const rawBak = localStorage.getItem('boq.backup.v1');
-                    const bak = rawBak ? JSON.parse(rawBak) : null;
-                    const bakList = bak && bak.lib && Array.isArray(bak.lib.list) ? bak.lib.list : [];
-                    bakList.forEach((row: { id?: string; name?: string }) => { if (row && row.id && row.name) backupNames.set(row.id, row.name); });
-                } catch (e) { void e; }
+                if (orphans.length) {
+                    try {
+                        const rawBak = localStorage.getItem('boq.backup.v1');
+                        const bak = rawBak ? JSON.parse(rawBak) : null;
+                        const bakList = bak && bak.lib && Array.isArray(bak.lib.list) ? bak.lib.list : [];
+                        bakList.forEach((row: { id?: string; name?: string }) => { if (row && row.id && row.name) backupNames.set(row.id, row.name); });
+                    } catch (e) { void e; }
+                }
                 const demoItems = JSON.stringify((SAMPLE.items || []).map((i) => i.name));
-                orphanVersionIds(haveIds).forEach((id) => {
+                orphans.forEach((id) => {
                     const snaps = loadVersions(id);
                     const snap = snaps.length ? snaps[snaps.length - 1] : null;
                     if (!snap || snap.project == null) return;
