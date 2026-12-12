@@ -1,0 +1,27 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 900 });
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find(x => /جرّب بدون حساب/.test(x.textContent||''))?.click(); });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find(x => /مشروع تجريبي/.test(x.textContent||''))?.click(); });
+await W(1600);
+const measure = async (label, sel) => p.evaluate(({label, sel}) => {
+  const parse=(c)=>{const m=c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null;};
+  const lum=(rgb)=>{const f=(v)=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};return 0.2126*f(rgb[0])+0.7152*f(rgb[1])+0.0722*f(rgb[2]);};
+  const bgOf=(el)=>{let e=el;while(e){const c=parse(getComputedStyle(e).backgroundColor);if(c&&c[3]>0.5)return c;e=e.parentElement;}return [255,255,255,1];};
+  const els=[...document.querySelectorAll(sel)].slice(0,3);
+  return els.map(el=>{const cs=getComputedStyle(el);const fg=parse(cs.color);const bg=bgOf(el);if(!fg)return null;
+    const L1=lum(fg),L2=lum(bg);const ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+    return {label, txt:(el.textContent||'').trim().slice(0,26), size:cs.fontSize, color:cs.color, bg:`rgb(${bg.slice(0,3).join(',')})`, ratio:Math.round(ratio*100)/100};}).filter(Boolean);
+}, {label, sel});
+const out = [];
+out.push(...await measure('kpi-label', '.boq-kpi-label'));
+out.push(...await measure('kpi-note', '.boq-kpi-note'));
+out.push(...await measure('side-note', '.boq-side .boq-note, .boq-side small'));
+out.push(...await measure('gantt-hint', '.boq-ghint, .boq-gantt .boq-caption'));
+console.log(JSON.stringify(out, null, 1));
+await b.close();

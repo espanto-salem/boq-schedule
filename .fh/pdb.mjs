@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 900 });
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(1000);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find(x => /جرّب بدون حساب/.test(x.textContent||''))?.click(); });
+await W(1000);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find(x => /مشروع تجريبي/.test(x.textContent||''))?.click(); });
+await W(1600);
+await p.evaluate(() => { const b=[...document.querySelectorAll('button')].find(x => (x.textContent||'').trim()==='التكلفة'); b?.click(); });
+await W(1800);
+const txt = await p.evaluate(() => { const t=document.body.innerText; const i=t.indexOf('قاعدة'); return {pdb:(t.match(/قاعدة بيانات الأسعار[^\n]{0,40}/)||[])[0]||null, empty:/القاعدة فاضية/.test(t), fromDb:(t.match(/من قاعدة أسعارك/g)||[]).length}; });
+console.log(JSON.stringify(txt));
+await b.close();

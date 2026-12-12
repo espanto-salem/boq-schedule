@@ -221,7 +221,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     // فرق تاريخ النهاية (تقويم) — نفس الرقم اللي بيطلع لو المستخدم طرح التاريخين المكتوبين على الكارت
-    const fmtCalDelta = (d: number) => (d === 0 ? <span>نفس تاريخ النهاية</span> : d < 0 ? <b className="boq-good">بينتهي أبدر بـ {-d} يوم</b> : <b className="boq-bad">بينتهي أبعد بـ {arDay(d)}</b>);
+    const fmtCalDelta = (d: number) => (d === 0 ? <span>نفس تاريخ النهاية</span> : d < 0 ? <b className="boq-good">بينتهي أبكر بـ {-d} يوم</b> : <b className="boq-bad">بينتهي أبعد بـ {arDay(d)}</b>);
     // وفرق أيام العمل في المدد بيتقال صريح باسمه، عشان مفيش رقمين بيتخانقوا على نفس المعنى
     const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">{Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'} في المدد</span>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);

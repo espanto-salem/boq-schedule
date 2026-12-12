@@ -1,0 +1,40 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(1300);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(1300);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /مشروع تجريبي/.test(x.textContent || ''))?.click(); });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'افتح')?.click(); });
+await W(2200);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'تعديل العلاقات')?.click(); });
+await W(900);
+const bar = await p.evaluate(() => {
+    const sel = document.querySelector('.boq-lk-sel');
+    const r = sel?.getBoundingClientRect();
+    const kids = [...(sel?.children || [])].map((e) => { const b2 = e.getBoundingClientRect(); return { tag: e.tagName.toLowerCase(), cls: e.className.toString().slice(0, 26), w: Math.round(b2.width), h: Math.round(b2.height) }; });
+    return { selBox: r && { w: Math.round(r.width), h: Math.round(r.height) }, disp: sel && getComputedStyle(sel).display, kids, iw: innerWidth, sw: document.documentElement.scrollWidth };
+});
+await p.evaluate(() => document.querySelector('.boq-linkbar')?.scrollIntoView({ block: 'center' }));
+await W(500);
+await p.screenshot({ path: '/downloads/mobile/60-linkbar-fixed.png' });
+// اختار بندين من الجانت
+await p.evaluate(() => document.querySelector('.gm-row')?.scrollIntoView({ block: 'center' }));
+await W(500);
+const rows = await p.$$('.gm-row');
+const tapRow = async (i) => { const bx = await rows[i].boundingBox(); await p.touchscreen.tap(bx.x + bx.width / 2, bx.y + Math.min(30, bx.height / 2)); await W(600); };
+await tapRow(0); await tapRow(2);
+const pair = await p.evaluate(() => ({ txt: document.querySelector('.boq-lk-pair')?.innerText?.trim() || null, picked: document.querySelectorAll('.gm-row.is-picked').length, hint: document.querySelector('.gm-linkhint')?.textContent?.trim() || null }));
+await p.screenshot({ path: '/downloads/mobile/61-link-pair.png' });
+// اربط
+const linked = await p.evaluate(() => { const btn = [...document.querySelectorAll('.boq-lk-pair button')].find((x) => /اربط بالاتجاه/.test(x.textContent || '')); btn?.click(); return !!btn; });
+await W(1200);
+const after = await p.evaluate(() => ({ toast: document.querySelector('.boq-toast')?.textContent?.trim() || null, msg: document.querySelector('.boq-export-msg')?.textContent?.trim() || null, picked: document.querySelectorAll('.gm-row.is-picked').length }));
+await p.screenshot({ path: '/downloads/mobile/62-linked.png' });
+console.log(JSON.stringify({ bar, pair, linked, after }, null, 1));
+await b.close();

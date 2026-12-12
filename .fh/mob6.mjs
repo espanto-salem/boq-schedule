@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(1400);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(1400);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /مشروع تجريبي/.test(x.textContent || ''))?.click(); });
+await W(1000);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'افتح')?.click(); });
+await W(2200);
+const info = await p.evaluate(() => {
+    const gm = [...document.querySelectorAll('[class*="gm-"]')];
+    const cls = [...new Set(gm.map((e) => e.className.toString()))].slice(0, 25);
+    const bar = gm.find((e) => /bar/.test(e.className.toString()));
+    const scroller = gm.find((e) => { const s = getComputedStyle(e); return s.overflowX === 'auto' || s.overflowX === 'scroll'; });
+    return { cls, hasBar: !!bar, barBox: bar ? (() => { const r = bar.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })() : null, scrollerCls: scroller?.className?.toString().slice(0, 40) || null };
+});
+await p.evaluate(() => document.querySelector('[class*="gm-row"]')?.scrollIntoView({ block: 'center' }));
+await W(600);
+await p.screenshot({ path: '/downloads/mobile/24-gantt-rows.png' });
+console.log(JSON.stringify(info, null, 1));
+await b.close();

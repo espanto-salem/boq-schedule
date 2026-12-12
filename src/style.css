@@ -4018,3 +4018,34 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
 .boq-calstrip b { color: var(--ds-ink); }
 .boq-calstrip .boq-calwarn { color: #8a4b00; font-weight: 600; }
 html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
+
+/* ===== موبايل: جدول البنود كصفوف مقروءة (اسم كامل + تواريخ + مدة) من غير سكرول أفقي ===== */
+.boq-idates-row { display: none; }
+@media (max-width: 700px) {
+  html body .boq-itable { overflow-x: visible; }
+  html body .boq-irow:not(.is-head) { padding: 6px 10px !important; min-height: 0 !important; gap: 2px 10px !important; }
+  html body .boq-irow .boq-icell.is-name { flex: 1 1 100%; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; overflow: hidden; }
+  html body .boq-irow .boq-icell.is-name > b {
+    display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2 !important;
+    overflow: hidden; white-space: normal !important; flex: 1 1 auto; min-width: 0; line-height: 1.35; font-size: 13.5px;
+  }
+  html body .boq-irow .boq-icell.is-name > .boq-ichev { margin-inline-start: 0; }
+  /* شريحة القسم في صف الموبايل بتاخد سطر كامل وتطوّل الكارت من غير داعي */
+  html body .boq-irow .boq-icell.is-name > .boq-secchip { display: none; }
+  html body .boq-irow .boq-icell.is-name > b { flex: 0 1 auto; }
+  /* «⋯» و«×» في الصف بيلفّوا سطر لوحدهم ويطوّلوا الكارت — الضغط على الصف نفسه بيفتح التفاصيل */
+  html body .boq-irow .boq-icell.is-name > .boq-ichev,
+  html body .boq-irow .boq-icell.is-name > .boq-idel { display: none; }
+  .boq-irow .boq-idates-row { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; font-size: 13px; color: var(--ds-ink-2); direction: ltr; justify-content: flex-start; }
+  .boq-irow .boq-idates-row bdi { font-variant-numeric: tabular-nums; }
+  .boq-irow .boq-idates-arrow { color: var(--ds-ink-3); }
+  .boq-irow .boq-idates-dur { color: var(--ds-ink-3); margin-inline-start: auto; direction: rtl; }
+  /* كروت المؤشرات: المخطط ما يوسّعش الصف لبره الشاشة */
+  .boq-kpi-spark, .boq-kpi-spark svg, .boq-kpi-spark canvas { max-width: 100% !important; width: 100% !important; }
+  /* كروت المؤشرات: شبكة 2×2 بتدخل الشاشة بدل صف بيسحب بره الحاوية */
+  html body .boq-kpis { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto !important; overflow: visible !important; gap: 8px !important; }
+  html body .boq-kpis > .boq-kpi { min-width: 0 !important; width: auto !important; flex: 1 1 auto !important; }
+  html body .boq-kpis .boq-kpi-note { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; }
+  /* على الموبايل التواريخ والمدة في سطرها؛ خلايا الأعمدة التانية بتضاعف ارتفاع الصف */
+  html body .boq-irow:not(.is-head) > .boq-icell[data-label] { display: none; }
+}

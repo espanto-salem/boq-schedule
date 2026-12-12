@@ -1,0 +1,2 @@
+import {SAMPLE,compute,itemFinish,setHolidays} from '../src/boq';import {auditLinks,strictStage,enforceLogic} from '../src/logic';import {effectiveHolidays} from '../src/egHolidays';
+setHolidays(effectiveHolidays(SAMPLE));const r=compute(SAMPLE);console.log(JSON.stringify({hol:effectiveHolidays(SAMPLE).filter(x=>x>='2026-12-06'&&x<'2028'),total:r.total,critical:r.items.filter(i=>i.critical).length,rows:r.items.map(i=>[i.code,strictStage(i.name),i.es,i.ef,i.preds.map(p=>[p.id,p.type,p.lag])]),audit:auditLinks(SAMPLE),fix:enforceLogic(SAMPLE).links},null,0));

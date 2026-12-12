@@ -1,0 +1,35 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 900 });
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find(x => /جرّب بدون حساب/.test(x.textContent||''))?.click(); });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find(x => /مشروع تجريبي/.test(x.textContent||''))?.click(); });
+await W(2500);
+await p.evaluate(()=>window.scrollTo(0,600)); await W(800);
+const opened = await p.evaluate(() => { const b=[...document.querySelectorAll('button')].find(x => /^تعديل علاقات/.test(x.getAttribute('aria-label')||'')); b?.click(); return !!b; });
+await W(1500);
+const at1440 = await p.evaluate(() => {
+  const s=document.querySelector('select.boq-reltype');
+  return s?{w:Math.round(s.getBoundingClientRect().width), txt:s.options[s.selectedIndex].textContent}:null;
+});
+await p.screenshot({ path: '/downloads/mobile/relmgr-1440.png' });
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await W(900);
+const at390 = await p.evaluate(() => {
+  const s=document.querySelector('select.boq-reltype');
+  if(!s) return null;
+  const cv=document.createElement('canvas').getContext('2d'); const cs=getComputedStyle(s);
+  cv.font=`${cs.fontSize} ${cs.fontFamily}`;
+  const need=Math.ceil(cv.measureText(s.options[s.selectedIndex].textContent).width);
+  const avail=Math.round(s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 22);
+  s.scrollIntoView({block:'center'});
+  return {w:Math.round(s.getBoundingClientRect().width), need, avail, fits: need<=avail};
+});
+await W(600);
+await p.screenshot({ path: '/downloads/mobile/relmgr-390.png' });
+console.log(JSON.stringify({opened, at1440, at390}));
+await b.close();

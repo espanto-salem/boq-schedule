@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+await W(1300);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(1300);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /مشروع تجريبي/.test(x.textContent || ''))?.click(); });
+await W(900);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'افتح')?.click(); });
+await W(2000);
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'تعديل العلاقات')?.click(); });
+await W(800);
+const m = await p.evaluate(() => {
+    const bar = document.querySelector('.boq-linkbar');
+    const r = bar?.getBoundingClientRect();
+    const kids = [...(bar?.querySelectorAll(':scope > *, .boq-lk-sel > *') || [])].map((el) => {
+        const b2 = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return { cls: el.className.toString().slice(0, 40), tag: el.tagName.toLowerCase(), w: Math.round(b2.width), h: Math.round(b2.height), l: Math.round(b2.left), r: Math.round(b2.right), t: Math.round(b2.top), disp: s.display, vis: s.visibility, off: b2.right < 0 || b2.left > innerWidth };
+    });
+    return { barBox: r && { w: Math.round(r.width), h: Math.round(r.height), l: Math.round(r.left), t: Math.round(r.top) }, kids, iw: innerWidth, sw: document.documentElement.scrollWidth };
+});
+await p.evaluate(() => document.querySelector('.boq-linkbar')?.scrollIntoView({ block: 'center' }));
+await W(500);
+await p.screenshot({ path: '/downloads/mobile/33-linkbar.png' });
+console.log(JSON.stringify(m, null, 1));
+await b.close();

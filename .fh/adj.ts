@@ -1,0 +1,14 @@
+import { SAMPLE, compute, setHolidays } from '../src/boq';
+import { scheduleQuality, approvalState } from '../src/quality';
+import { effectiveHolidays } from '../src/egHolidays';
+setHolidays(effectiveHolidays(SAMPLE));
+const base = () => JSON.parse(JSON.stringify(SAMPLE));
+const q = (p: any) => { const c: any = compute(p); const r: any = scheduleQuality(c, p); const a: any = approvalState(r, 90); return {total: c.total, crit: (c.criticalIds||[]).length, score: r.score, label: a.label, kinds: (r.issues||[]).map((i:any)=>`${i.kind} x${i.count}`)}; };
+const plain = base();
+const withAdj = base();
+withAdj.items.push({ id: 'adj1', code: 'X1', trade: 'civil', name: 'شرح البند السابق ولكن سمك 30 سم', unit: 'م3', qty: 45, crew: 1, prod: 1, stage: 2, manual: 0, pin: 0, preds: [], rate: 0, rateSrc: 'file' });
+const withAdjLinked = base();
+withAdjLinked.items.push({ id: 'adj2', code: 'X2', trade: 'civil', name: 'علاوة على البند السابق', unit: 'م3', qty: 10, crew: 1, prod: 0.2, stage: 1, manual: 0, pin: 0, preds: [{ id: 'c1', type: 'FS', lag: 0, src: 'file', status: 'accepted' }], rate: 0, rateSrc: 'file' });
+console.log('plain        ', JSON.stringify(q(plain)));
+console.log('with adj     ', JSON.stringify(q(withAdj)));
+console.log('adj linked   ', JSON.stringify(q(withAdjLinked)));

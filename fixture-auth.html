@@ -1,0 +1,21 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/main.css"></head>
+<body style="background:#eef3f8;min-height:100vh">
+<script type="module">
+import { sessionLostNotice } from '/fixture-authmsg.js';
+const cases = [
+  { online:false, hasAuthRecord:true, authWhy:'restore-failed', skewMin:0 },
+  { online:true, hasAuthRecord:false, authWhy:'no-store', skewMin:0 },
+  { online:true, hasAuthRecord:false, authWhy:null, skewMin:0 },
+  { online:true, hasAuthRecord:true, authWhy:'restore-failed', skewMin:0 },
+  { online:true, hasAuthRecord:true, authWhy:'restore-failed', skewMin:12, skewDir:'behind' },
+];
+const i = Math.max(0, Math.min(4, parseInt(new URLSearchParams(location.search).get('i')||'0',10)));
+const el = document.createElement('div');
+el.className = 'boq-toast';
+el.setAttribute('role','status');
+const n = sessionLostNotice(cases[i]);
+el.textContent = n.title + ': ' + n.reason;
+document.body.appendChild(el);
+window.__fx = el.textContent;
+</script></body></html>

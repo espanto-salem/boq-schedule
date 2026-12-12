@@ -163,7 +163,8 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         start: /^\d{4}-\d{2}-\d{2}$/.test(project.start || '') ? project.start : SAMPLE.start,
         weekend: Array.isArray(project.weekend) ? project.weekend : [5, 6],
         whatIf: project.whatIf || null,
-        demoSeed: project.demoSeed === DEMO_SEED ? DEMO_SEED : undefined,
+        // بنحتفظ بأي بصمة ديمو قديمة عشان نعرف نرقّيها؛ مش بنرميها لو مختلفة عن الحالية
+        demoSeed: typeof project.demoSeed === 'string' && project.demoSeed ? project.demoSeed : undefined,
         rulesV: clampN(project.rulesV, 0, 999, 0),
         holidays: Array.isArray(project.holidays) ? project.holidays : [],
         // تقاويم المشروع المستوردة من بريمافيرا: normalize كان بيرميها فالحساب كان بيرجع لتقويم واحد
@@ -1263,12 +1264,20 @@ export function App() {
 
     // الجلسة اللي بتنتهي لوحدها (اتصال أو صلاحية دخول) لازم تتقال — مش تتغيّر الحالة في السكات
     const prevUserRef = useRef<{ seen: boolean; wasUser: boolean }>({ seen: false, wasUser: false });
+    const cUserRef = useRef<User | null | undefined>(cUser);
+    cUserRef.current = cUser;
     useEffect(() => {
         if (cUser === undefined) return;
         const prev = prevUserRef.current;
         prevUserRef.current = { seen: true, wasUser: cUser !== null };
         if (!prev.seen) return;
         if (prev.wasUser && cUser === null && !explicitOutRef.current) {
+            // ممنوع نقول «الجلسة خلصت» لمجرد لحظة عبور في حالة الدخول: بنستنى شوية ونتأكد إن مفيش توكن فعلاً.
+            window.setTimeout(() => {
+            if (cUserRef.current !== null) return;
+            try { if (cm?.auth?.currentUser) return; } catch (e) { void e; }
+            try { if (cm?.hasStoredAuth && cm.hasStoredAuth()) return; } catch (e) { void e; }
+            if (cUserRef.current !== null) return;
             // ليه الجلسة اتقطعت؟ بنقول السبب اللي نقدر نثبته بدل «حصلت مشكلة»
             let hasAuthRecord = false;
             try { for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i) || ''; if (k.indexOf('firebase:authUser:') === 0) { hasAuthRecord = true; break; } } } catch (e) { void e; }
@@ -1286,6 +1295,7 @@ export function App() {
                 localStorage.setItem('boq.authlog.v1', JSON.stringify((Array.isArray(prevLog) ? prevLog : []).concat([entry]).slice(-5)));
             } catch (e) { void e; }
             setToast(`${sessionLostNotice({ online, hasAuthRecord, authWhy, skewMin }).title}: ${why}`);
+            }, 6000);
         }
         if (cUser !== null) explicitOutRef.current = false;
     }, [cUser]);
@@ -1574,7 +1584,28 @@ export function App() {
             commit(bk.lib, true);
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
+    useEffect(() => {
+        if (!loaded) return undefined;
+        // بنعيد الفحص كام مرة بعد التحميل لأن المكتبة بتوصل بعد أول رسم
+        let tries = 0;
+        const id = window.setInterval(() => {
+            tries += 1;
+            const clean = staleDemos().filter((e) => !demoWasEdited(e)).map((e) => e.id);
+            if (clean.length) { refreshDemo(clean); window.clearInterval(id); return; }
+            if (tries >= 20) window.clearInterval(id);
+        }, 500);
+        return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loaded]);
     const currentDemo = () => libRef.current.list.find((e) => !e.cloudId && !e.broken && e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE));
+    // ديمو قديم متخزن (من بيلد أقدم): لو محدش عدّله بنحدّثه في مكانه، ولو عدّله بنسأله الأول
+    const staleDemos = () => libRef.current.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED);
+    const demoWasEdited = (e: LibEntry) => Array.isArray(e.project.log) && e.project.log.length > 0;
+    const refreshDemo = (ids: string[]) => {
+        const lib = libRef.current;
+        commit({ ...lib, list: lib.list.map((e) => (ids.includes(e.id) ? { ...e, project: { ...structuredClone(SAMPLE), name: e.name } } : e)) });
+        setToast(ids.length === 1 ? 'حدّثنا النسخة التجريبية لآخر بيانات — مشاريعك التانية زي ما هي.' : `حدّثنا ${arProj(ids.length)} نسخة تجريبية قديمة — مشاريعك التانية زي ما هي.`);
+    };
     const demoName = () => {
         const base = 'مشروع تجريبي';
         const used = new Set(libRef.current.list.map((e) => e.name));
@@ -4820,6 +4851,13 @@ export function App() {
                                 aria-label={`حذف «${item.name}»`}
                                 onClick={(event) => { event.stopPropagation(); delItem(item.id); }}
                             >×</button></span>
+                        {/* على الموبايل التواريخ لازم تبان مع كل صف من غير ما تفتح البند */}
+                        <span className="boq-icell boq-idates-row">
+                            <bdi dir="ltr">{fmtDate(itemStart(project, item))}</bdi>
+                            <span className="boq-idates-arrow" aria-hidden="true">←</span>
+                            <bdi dir="ltr">{fmtDate(itemFinish(project, item))}</bdi>
+                            <span className="boq-idates-dur">{itemDurLabel(item, project)}</span>
+                        </span>
                         {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" data-label={col.label}>{col.render(item, project)}</span>)}
                     </div>
                     {item.id === openId && open ? <div className="boq-idetail" aria-label="تفاصيل البند">

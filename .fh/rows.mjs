@@ -1,0 +1,24 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const tag = process.argv[2] || 'x';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(3000);
+await W(4000);
+const m=await p.evaluate(()=>{
+  const rows=[...document.querySelectorAll('.boq-irow:not(.is-head)')];
+  const hs=rows.map(r=>Math.round(r.getBoundingClientRect().height));
+  const twoLine=rows.filter(r=>{const b=r.querySelector('.boq-icell.is-name b');return b? b.getBoundingClientRect().height>26 : false;}).length;
+  const nameW=rows[0]?.querySelector('.boq-icell.is-name b')?.getBoundingClientRect().width;
+  return {n:rows.length, min:Math.min(...hs), max:Math.max(...hs), avg:Math.round(hs.reduce((a,b)=>a+b,0)/hs.length), twoLine, nameW:Math.round(nameW||0), pageH:document.documentElement.scrollHeight};
+});
+console.log(tag, JSON.stringify(m));
+const el=await p.$('.boq-irow:not(.is-head)');
+await el.evaluate(e=>e.scrollIntoView({block:'start'}));
+await W(300);
+await p.screenshot({path:`/downloads/mobile/items-390-${tag}.png`});
+await b.close();

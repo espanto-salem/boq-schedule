@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1000);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const k='boq.projects.v1';const o=JSON.parse(localStorage.getItem(k)||'{}');const r=(o.list||[])[0];const base=r.project.items.filter(x=>!x.adjust);const out=[];for(let i=0;i<6;i++){const s=structuredClone(base[i%base.length]);s.id='Y'+i;s.code='Y'+i;s.name=s.name+' — تفاصيل تنفيذية ومواصفات فنية واعتمادات ومقاسات وكميات إضافية للبند رقم '+(i+1);out.push(s)}r.project.items=out;r.project.demoSeed=undefined;r.project.log=[{at:Date.now(),kind:'edit'}];localStorage.setItem(k,JSON.stringify(o))});
+await p.reload({waitUntil:'networkidle2'});await W(3000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>/^البنود/.test((x.textContent||'').trim()));b?.click()});await W(2000);
+const m=await p.evaluate(()=>{
+  const r=[...document.querySelectorAll('.boq-irow')].find(x=>!x.classList.contains('is-head'));
+  const parts=[...r.children].slice(0,3).map(c=>{const b=c.getBoundingClientRect();const cs=getComputedStyle(c);return {cls:c.className,h:Math.round(b.height),w:Math.round(b.width),disp:cs.display,mb:cs.marginBottom,pt:cs.paddingTop}});
+  const bb=r.querySelector('.boq-icell.is-name > b'); const bc=bb.getBoundingClientRect();
+  return {rowH:Math.round(r.getBoundingClientRect().height),nameCell:Math.round(r.firstElementChild.getBoundingClientRect().height),nameCellKids:[...r.firstElementChild.children].map(c=>c.tagName+':'+c.className+':'+Math.round(c.getBoundingClientRect().height)).join(' '),nameB:{h:Math.round(bc.height),w:Math.round(bc.width),lh:getComputedStyle(bb).lineHeight,clamp:getComputedStyle(bb).webkitLineClamp,disp:getComputedStyle(bb).display}};
+});
+console.log(JSON.stringify(m));
+await p.screenshot({path:'/downloads/mobile/rows390.png'});
+await b.close();

@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(3000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(y=>(y.textContent||'').trim()==='المزيد');b?.click();});await W(1200);
+const navTexts=await p.evaluate(()=>[...document.querySelectorAll('button,a')].map(x=>(x.textContent||'').trim()).filter(t=>/التحليل|المتابعة|الأطقم/.test(t)).slice(0,8));
+console.log('NAV', JSON.stringify(navTexts));
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(y=>(y.textContent||'').trim()==='التحليل');b?.click();});await W(2500);
+const state=await p.evaluate(()=>{
+  const btn=document.querySelector('.boq-fixall');
+  if(!btn) return {noBtn:true};
+  return {label:(btn.textContent||'').trim(), disabled:btn.disabled, title:btn.title};
+});
+console.log('BTN', JSON.stringify(state));
+await p.evaluate(()=>{document.querySelector('.boq-fixall')?.scrollIntoView({block:'center'});});
+await W(300);
+await p.evaluate(()=>{document.querySelector('.boq-fixall')?.click();});
+await W(1200);
+const modal=await p.evaluate(()=>{
+  const m=document.querySelector('.boq-modal[aria-label="صلح كل الملاحظات"]');
+  if(!m) return {noModal:true, toasts:[...document.querySelectorAll('.boq-toast,[role=status]')].map(x=>x.textContent?.slice(0,80)).slice(0,4)};
+  return {text:(m.textContent||'').trim().slice(0,400), acts:[...m.querySelectorAll('.boq-modal-acts button')].map(b=>(b.textContent||'').trim())};
+});
+console.log('MODAL', JSON.stringify(modal));
+await p.screenshot({path:'/downloads/mobile/fixall-390.png'});
+await b.close();

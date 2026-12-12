@@ -1,0 +1,10 @@
+import { SAMPLE, compute } from '../src/boq.ts';
+import { scheduleQuality, approvalState } from '../src/quality.ts';
+const p = SAMPLE;
+const s = compute(p);
+const q = scheduleQuality(s, p);
+const a = approvalState(q, 90);
+console.log('score', q.score, '| verdict', a.key, a.label);
+console.log('issues:', JSON.stringify(q.issues.map(i => ({kind:i.kind, count:i.count, text:(i.text||'').slice(0,90)})), null, 1));
+const noPred = p.items.filter(it => !(it.preds||[]).length && !it.entry);
+console.log('items without pred and without entry:', noPred.map(x => `${x.code||''} ${x.name}`.slice(0,40)));

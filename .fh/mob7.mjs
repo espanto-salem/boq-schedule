@@ -1,0 +1,43 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+const openDemo = async () => {
+    await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
+    await W(1300);
+    await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+    await W(1300);
+    await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /مشروع تجريبي/.test(x.textContent || ''))?.click(); });
+    await W(900);
+    await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'افتح')?.click(); });
+    await W(2000);
+};
+await openDemo();
+const tap = async (i) => {
+    const bars = await p.$$('.gm-bar');
+    if (!bars[i]) return null;
+    const box = await bars[i].boundingBox();
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await W(700);
+    return { i, box: { w: Math.round(box.width), h: Math.round(box.height) } };
+};
+// فعّل وضع تعديل العلاقات
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'تعديل العلاقات')?.click(); });
+await W(700);
+await p.evaluate(() => document.querySelector('.gm-row')?.scrollIntoView({ block: 'center' }));
+await W(500);
+const t1 = await tap(1);
+await p.screenshot({ path: '/downloads/mobile/30-edit-tap1.png' });
+const s1 = await p.evaluate(() => ({ bar: document.body.innerText.match(/(اتحدد|اختار|علاقة)[^\n]{0,60}/g)?.slice(0, 4) || [], sel: document.querySelectorAll('.gm-bar.is-sel, .gm-bar.is-picked, .gm-bar.is-on').length }));
+const t2 = await tap(3);
+await p.screenshot({ path: '/downloads/mobile/31-edit-tap2.png' });
+const s2 = await p.evaluate(() => ({ toast: document.querySelector('.boq-toast')?.textContent?.trim() || null, lines: document.body.innerText.match(/(علاقة|رابط)[^\n]{0,70}/g)?.slice(0, 6) || [] }));
+await openDemo();
+await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'مراجعة العلاقات')?.click(); });
+await W(1400);
+await p.screenshot({ path: '/downloads/mobile/32-review.png' });
+const s3 = await p.evaluate(() => ({ toast: document.querySelector('.boq-toast')?.textContent?.trim() || null, text: document.body.innerText.slice(0, 600) }));
+console.log(JSON.stringify({ t1, s1, t2, s2, s3 }, null, 1));
+await b.close();
