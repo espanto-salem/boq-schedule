@@ -239,6 +239,9 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             <span>مدة المشروع: <b>{liveSch.cycle ? '—' : `${durSplit(project, liveSch).work} يوم عمل`}</b>{liveSch.cycle ? null : <span> · {durSplit(project, liveSch).cal} يوم تقويمي</span>}</span>
             <span>النهاية: <b>{fmtDate(dateFor(project.start, Math.max(0, liveSch.total - 1), project.weekend))}</b></span>
         </div>
+        {baseReady && base && !baseSch.cycle && !liveSch.cycle && Math.round(baseSch.total) !== Math.round(liveSch.total)
+            ? <p className="boq-note is-warn" role="status">الجدول الرئيسي متجمّد على <b>{arDay(baseSch.total)} عمل</b>، والمشروع دلوقتي <b>{arDay(liveSch.total)} عمل</b> — يعني فيه تعديلات بعد ما بدأت المقارنة. البدائل تحت محسوبة من الرئيسي (بأرقامه هو)، مش من الوضع الحالي، عشان تقدر تقارن على أساس ثابت.</p>
+            : null}
         <p className="boq-caption">كل البدائل محسوبة من الجدول الرئيسي، فتقدر تبدّل بينهم براحتك من غير ما أرقامهم تتغيّر، وترجع للرئيسي في أي وقت. أي تعديل يدوي في أي بند بيبدأ مقارنة جديدة من الجدول اللي بعده.</p>
 
         <div className="boq-propgrid">
