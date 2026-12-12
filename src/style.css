@@ -3976,6 +3976,20 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
 @media (max-width: 700px) {
   .boq-irow:not(.is-open) { padding: 8px 12px; gap: 2px 10px; }
   html body .boq-irow:not(.is-open) .boq-icell.is-name b { -webkit-line-clamp: 1; }
-  .boq-irow:not(.is-open) .boq-icell[data-label] { flex: 0 1 auto; font-size: 12px; }
+  .boq-irow:not(.is-open) .boq-icell[data-label] { flex: 0 1 auto; font-size: 11px; gap: 2px 6px; }
   .boq-irow:not(.is-open) .boq-icell[data-label]::before { font-size: 11px; }
+}
+
+/* الموبايل: أزرار الصف كانت واخدة ~170px من عرض الشاشة فالاسم يلف سطرين.
+   زر الحذف بيتشال من الصف (الحذف من شيت التفاصيل)، و«⋯» بقت أيقونة صغيرة. */
+@media (max-width: 700px) {
+  .boq-irow:not(.is-open) .boq-idel { display: none; }
+  .boq-irow .boq-ichev { width: 18px; min-width: 18px; font-size: 15px; margin-inline-start: 4px; }
+  .boq-irow:not(.is-open) .boq-icell.is-name { gap: 4px 6px; }
+  .boq-irow:not(.is-open) .boq-icell.is-name b { flex: 1 1 auto; min-width: 0; }
+}
+@media (max-width: 700px) {
+  /* التواريخ أوسع خانة (204px) وهي موجودة في الجانت وفي تفاصيل البند — بنشيلها من صف الموبايل
+     عشان كل صف يبقى سطرين بالظبط (اسم + كمية/مدة) بارتفاع واحد. */
+  .boq-irow:not(.is-open) .boq-icell[data-label="من / إلى"] { display: none; }
 }
