@@ -5,7 +5,7 @@ import { loadLearned } from './learn';
 import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
-import Dashboard from './Dashboard';
+const Dashboard = lazy(() => import('./Dashboard'));
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
@@ -4882,7 +4882,7 @@ export function App() {
         <Optimiser project={project} update={update} />
         </section>}
 
-        {page === 'analysis' && <Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} />}
+        {page === 'analysis' && <Suspense fallback={<p className="boq-muted">بنحمّل شاشة التحليل…</p>}><Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} /></Suspense>}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />
