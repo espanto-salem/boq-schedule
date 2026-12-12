@@ -3993,3 +3993,12 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
      عشان كل صف يبقى سطرين بالظبط (اسم + كمية/مدة) بارتفاع واحد. */
   .boq-irow:not(.is-open) .boq-icell[data-label="من / إلى"] { display: none; }
 }
+
+/* التواريخ في أول شيت التفاصيل */
+.boq-idates { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: 13px; color: var(--ds-ink-2); font-variant-numeric: tabular-nums; }
+.boq-idates b { color: var(--ds-ink); }
+@media (max-width: 700px) {
+  /* «المدة: 6 أيام» ← «6 أيام» (الليبل كان بياكل عرض في سطر الصف) */
+  .boq-irow:not(.is-open) .boq-icell[data-label="المدة"]::before { content: none; }
+  .boq-idates { font-size: 14px; gap: 6px 18px; }
+}
