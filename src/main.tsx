@@ -109,6 +109,9 @@ try {
             setInterval(() => {
                 if (!pending || typing() || Date.now() - lastTouch < 20000) return;
                 if (typeof hasPendingEdits === 'function' && hasPendingEdits()) return;
+                // ممنوع نعمل reload والتطبيق لسه بيفتح مشروع: كل reload بيرجّع «بنفتح المشروع…» من الأول،
+                // وده بيقتل أي قياس للفتح وبيخلي المستخدم يستنى من جديد. نستنى لحد ما التطبيق يبقى جاهز.
+                if ((window as unknown as { __boqReady?: boolean }).__boqReady !== true) return;
                 pending = false;
                 try { sessionStorage.setItem('boq.sw.reloaded', '1'); } catch (e) { /* ignore */ }
                 location.reload();

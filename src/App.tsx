@@ -1233,6 +1233,10 @@ export function App() {
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
     // لو الكتابة ما اتأكدتش خلال 15 ثانية، بنقول للمستخدم بصراحة بدل ما يفضل «لسه ما اتأكدش» للأبد
+    // علامة إن التطبيق فتح المشروع فعلاً — بيستخدمها مسار التحديث التلقائي في main.tsx عشان ميعملش reload في نص الفتح
+    useEffect(() => {
+        if (current.project.items.length) (window as unknown as { __boqReady?: boolean }).__boqReady = true;
+    }, [current.project.items.length]);
     const [ackSlow, setAckSlow] = useState(false);
     useEffect(() => {
         const cid = current.cloudId;
