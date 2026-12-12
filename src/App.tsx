@@ -16,7 +16,7 @@ const Assistant = lazy(() => import('./Assistant').then((m) => ({ default: m.Ass
 import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from './ai';
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM, scheduleQuality, approvalState } from './quality';
-import { sessionLostWhy } from './authmsg';
+import { sessionLostNotice } from './authmsg';
 import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions } from './versions';
 import { mergeProjects } from './merge';
 import { applyWeekend } from './weekend';
@@ -1276,14 +1276,14 @@ export function App() {
             // الرسالة بتسمّي السبب الحقيقي: لو السجل لسه على الجهاز، عمرنا ما بنقول إن المتصفح مسحه
             // الأول: الحالة اللي بنقدر نثبتها. «المتصفح مسح الدخول» مش بنقولها إلا لو إحنا online
             // ومفيش سجل خالص — مش لما الطلب يفشل والتوكن لسه موجود أو ضاع بسبب الشبكة.
-            why = sessionLostWhy({ online, hasAuthRecord, authWhy, skewMin });
+            why = sessionLostNotice({ online, hasAuthRecord, authWhy, skewMin }).reason;
             try {
                 const raw = localStorage.getItem('boq.authlog.v1');
                 const prevLog = raw ? JSON.parse(raw) : [];
                 const entry = { at: Date.now(), why, online, skewMin, ua: (typeof navigator === 'undefined' ? '' : navigator.userAgent).slice(0, 140) };
                 localStorage.setItem('boq.authlog.v1', JSON.stringify((Array.isArray(prevLog) ? prevLog : []).concat([entry]).slice(-5)));
             } catch (e) { void e; }
-            setToast(`الجلسة خلصت لوحدها: ${why}`);
+            setToast(`${sessionLostNotice({ online, hasAuthRecord, authWhy, skewMin }).title}: ${why}`);
         }
         if (cUser !== null) explicitOutRef.current = false;
     }, [cUser]);
