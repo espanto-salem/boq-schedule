@@ -1,0 +1,10 @@
+import { SAMPLE, compute, isAdjustmentName } from '../src/boq';
+import { scheduleQuality } from '../src/quality';
+const p = structuredClone(SAMPLE);
+const items = p.items.filter(x => !isAdjustmentName(x.name));
+const last = items[items.length - 1];
+items.push({ id: 'FC2', code: '16-2', name: 'تركيب صناديق حريق', unit: 'عدد', qty: 4, prod: 0.03, crew: 2, prodSrc: 'lib', trade: last.trade, stage: last.stage, preds: [{ id: last.id, type: 'FS', lag: 0 }] });
+p.items = items;
+const rep = scheduleQuality(compute(p), p);
+const pr = rep.issues.find(i => i.kind === 'prod-rule');
+console.log(JSON.stringify({ has: !!pr, count: pr?.count, text: pr?.text?.slice(0, 120), score: rep.score }));

@@ -5,7 +5,7 @@ import { isAdjustmentName } from './boq';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -90,6 +90,14 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const driverDur = driver ? (driver.dur || 0) : 0;
     const driverBad = !!driver && !driverManual && driverDur >= 45 && (driverProd <= 0 || driverProd * Math.max(1, driverCrew) < 1);
     const driverText = driver ? `${nameOf(driver)} — ${driverDur} يوم، إنتاجيته ${driverProd || 0} × طاقم ${driverCrew || 0}، وهو اللي بيحدد تاريخ النهاية. إما صحّح الإنتاجية، أو علّمه بند توريد طويل الأجل وحدد مدة التوريد بدل الإنتاجية` : '';
+    // حارس على مستوى قاعدة الأسعار: قيمة إنتاجية بتطلّع مدة طويلة لبند بكمية صغيرة = القيمة غلط،
+    // والمشكلة مش في البند ده بس — أي قيمة غلط في القاعدة بتطلّع نفس العيب في أي مشروع.
+    const prodRule = items.filter((item) => {
+        const src = (item as unknown as { prodSrc?: string }).prodSrc;
+        const qty = (item as unknown as { qty?: number }).qty || 0;
+        const unit = (item as unknown as { unit?: string }).unit || '';
+        return src === 'lib' && (item.dur || 0) >= 30 && qty <= 10 && (unit === 'عدد' || unit === 'مقطوعية');
+    });
     const highFloatLimit = Math.max(5, Math.round(total * 0.2));
     const highFloat = items.filter((item) => (item.tf || 0) > highFloatLimit);
     // مدة صفر في بند مش معلم = بتكسر منطق التسلسل، فبتتحسب؛ المعلم مقصود ومش عيب
@@ -137,6 +145,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
         issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
         driverBad && driver ? { kind: 'end-driver' as QualityKind, text: driverText, count: 1, items: [], short: `نهاية المشروع جاية من ${nameOf(driver)} بمدة ${driverDur} يوم`, ids: [driver.id] } : null,
+        issue('prod-rule', prodRule, 'بنود إنتاجيتها جاية من قاعدة الأسعار ومطلعاليها مدة طويلة لكمية صغيرة: قيمة الإنتاجية في القاعدة غالبًا غلط — صحّحها في قاعدة الأسعار عشان متتكررش في أي مشروع تاني'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
