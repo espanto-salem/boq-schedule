@@ -3297,7 +3297,8 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
   .boq-kpis .boq-kpi { flex: 0 0 auto; min-width: 116px; }
   .boq-kpis .boq-kpi-value { font-size: 17px; }
   .boq-kpis .boq-kpi-note { font-size: 12px; max-width: 148px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .boq-kpis.is-page-items, .boq-kpis.is-page-analysis { display: none !important; }
+  /* الكروت كانت مخفية على الموبايل في «البنود» و«التحليل» — يعني المدة والنهاية والبنود الحرجة والإجمالي مش موجودين على أول شاشة */
+  .boq-kpis.is-page-items, .boq-kpis.is-page-analysis { display: flex !important; }
   .boq-kpihint { display: none; }
   .boq-tools { flex-wrap: wrap; }
   .boq-tools .boq-pills { flex-wrap: wrap; }
