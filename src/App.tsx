@@ -3528,8 +3528,9 @@ export function App() {
     useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 20000); return () => window.clearTimeout(t); }, []);
     // استكمال تلقائي: لو فيه مشروع مفتوح قبل كده، التطبيق بيفتحه بدل ما يقف على «تحب تبدأ إزاي؟»
     // بعد الدخول بالحساب كان بيقف على قايمة مشاريع من غير أي رسالة — والمستخدم فاكر إن التطبيق معلّق.
-    const resumeRef = useRef(false);
-    const resumeCloudRef = useRef(false);
+    // استكمال تلقائي بعد الدخول: مرة واحدة لكل حساب (أو للضيف) — مش مرة واحدة للصفحة كلها،
+    // عشان لو حد خرج ودخل تاني الشاشة ما تقفش على «تحب تبدأ إزاي؟» من غير أي حركة.
+    const autoOpenKey = useRef<string | null>(null);
     // آخر مشروع محفوظ في الحساب بيتقرا مرة واحدة لكل حساب — الإفكت بيتنادي كذا مرة مع تحديث قايمة السحابة
     const lastProjCache = useRef<{ uid: string; p: Promise<string> } | null>(null);
     const getLastProjectCached = (u: User): Promise<string> => {
@@ -3543,7 +3544,8 @@ export function App() {
     useEffect(() => {
         if (!ready || !loaded) return;
         if (!(cUser || guestOn) || chosenFlag || setupOpen) return;
-        if (resumeRef.current) return;
+        const key = cUser ? cUser.uid : 'guest';
+        if (autoOpenKey.current === key) return;
         const cur = libRef.current.current;
         const entry = libRef.current.list.find((e) => e.id === cur && !e.broken);
         if (entry) {
@@ -3552,24 +3554,24 @@ export function App() {
             // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز.
             const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
             if (!owned) return;
-            resumeRef.current = true;
+            autoOpenKey.current = key;
             setChosenFlag(true);
             openEntry(entry.id);
             return;
         }
         // مفيش مشروع على الجهاز (جهاز جديد أو متصفح جديد): الحساب نفسه بيفتكر آخر مشروع فتحه،
-        // فبنجيبه ونفتحه بدل ما الشاشة تقف على «تحب تبدأ إزاي؟» والعبد يفتكر إن التطبيق معلّق.
-        if (!cUser || !cm || !cloudLoaded || resumeCloudRef.current) return;
-        resumeCloudRef.current = true;
+        // فبنجيبه ونفتحه بدل ما الشاشة تقف على «تحب تبدأ إزاي؟» والمستخدم يفتكر إن التطبيق معلّق.
+        if (!cUser || !cm || !cloudLoaded) return;
+        autoOpenKey.current = key;
         void (async () => {
             const last = await getLastProjectCached(cUser);
             const inList = (id: string) => !!id && cRows.some((r) => r.id === id);
             let target = inList(last) ? last : (cRows.length === 1 ? cRows[0].id : '');
-            // ولا مرة اتفتح مشروع على البيلد الجديد: بنفتح أحدث مشروع في الحساب بالتاريخ
+            // ولا مرة اتفتح مشروع على البيلد ده: بنفتح أحدث مشروع في الحساب بتاريخ آخر تعديل
             if (!target && cRows.length > 1 && cm) target = await cm.newestProjectId(cUser, cRows.map((r) => r.id));
-            if (!target) { resumeCloudRef.current = false; return; } // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
+            if (!target) { autoOpenKey.current = null; return; } // مفيش حاجة نفتحها — شاشة الاختيار بتقول الكلام ده بنفسها
             const ok = await openShared(target);
-            if (ok) { resumeRef.current = true; setChosenFlag(true); } else resumeCloudRef.current = false;
+            if (ok) setChosenFlag(true); else autoOpenKey.current = null;
         })();
     }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows, cloudLoaded]);
 
