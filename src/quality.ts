@@ -4,7 +4,7 @@ import { auditLinks, DEFAULT_CURING } from './logic';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -52,8 +52,12 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (successors.get(item.id) || 0) === 0 && items.length > 1);
     // بند من مرحلة لاحقة من غير أي سابق: ده مش ملاحظة، ده الجدول مش جاهز. أول مرحلة في المشروع مش بتتحسب
     // (الحفر مالهوش سابق بحكم التعريف)، وأي مرحلة بعدها لازم تتربط بحاجة قبلها.
-    const minStage = items.length ? Math.min(...items.map((item) => item.stage ?? 0)) : 0;
-    const unplaced = items.filter((item) => !item.milestone && (item.stage ?? 0) > minStage && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0);
+    // الإعفاء بقى أضيق: أول نشاط واحد بس (الأول بدايةً) هو اللي مسموح له يبدأ من غير سابق.
+    // الإعفاء القديم كان بالمرحلة، فكان بيعفي أي بند في أول مرحلة — يعني بندين بيبدأوا يوم واحد
+    // من غير سابق كانوا بيعدّوا، وواحد منهم ناقصه رابط.
+    const noPred = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0);
+    const firstByStart = noPred.slice().sort((a, b) => (a.es ?? 0) - (b.es ?? 0))[0] || null;
+    const unplaced = noPred.filter((item) => item !== firstByStart);
     // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
     // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
     // أطول فترة معالجة معروفة في قاعدة المعرفة: الفارق اللي جواها انتظار معالجة، مش بند ناقص.
@@ -67,6 +71,13 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         return lag > 5 && lag > Math.max(1, P?.dur || 0);
     });
     const longLags = items.filter(gapDefect);
+    // إنتاجية مستحيلة: بند معدّيته أقل من عُشر الافتراضي لوحدته = رقم مش حقيقي، ومينفعش يحدد نهاية المشروع
+    const DEFAULT_PROD: Record<string, number> = { 'م3': 25, 'م2': 20, 'م.ط': 30, 'طن': 2, 'عدد': 4 };
+    const absurdProd = items.filter((item) => {
+        const base = DEFAULT_PROD[(item as unknown as { unit?: string }).unit || ''] || 0;
+        const prod = (item as unknown as { prod?: number }).prod || 0;
+        return base > 0 && prod > 0 && prod < base * 0.1;
+    });
     const highFloatLimit = Math.max(5, Math.round(total * 0.2));
     const highFloat = items.filter((item) => (item.tf || 0) > highFloatLimit);
     // مدة صفر في بند مش معلم = بتكسر منطق التسلسل، فبتتحسب؛ المعلم مقصود ومش عيب
@@ -111,6 +122,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('unplaced', unplaced, 'بنود من مرحلة لاحقة بتبدأ من غير أي سابق: الجدول مش جاهز للاعتماد قبل ما تتربط'),
         issue('long-lag', longLags, 'علاقات فارقها أطول من مدة البند اللي قبلها: الفجوة مش وقت شغل، فغالبًا بند ناقص أو رابط غلط'),
         issue('high-float', highFloat, `بنود بسماحية عالية (أكتر من ${highFloatLimit} يوم): مش على المسار الحرج وممكن تتأجل من غير ما تأثر`),
+        issue('absurd-prod', absurdProd, 'بنود بإنتاجية مستحيلة: المعدّل أقل من عُشر الافتراضي لوحدتها — راجع الكمية أو الطقم أو الإنتاجية قبل ما تعتمد الجدول'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
     ].filter(Boolean) as QualityIssue[];
@@ -118,7 +130,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
     const dismissed = new Set<string>(project.qDismissed || []);
     const shown = issues.filter((entry) => !dismissed.has(entry.kind));
-    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'absurd-prod' ? 4 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
@@ -135,6 +147,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'cycle': return one(n, 'حلقة دائرية واحدة', '# حلقات دائرية', 'حلقتين دائريتين', '# حلقة دائرية');
             case 'reversed': return one(n, 'علاقة معكوسة واحدة', '# علاقات معكوسة', 'علاقتين معكوستين', '# علاقة معكوسة');
             case 'absurd-duration': return entry.short || 'المدة الكلية مش منطقية';
+            case 'absurd-prod': return entry.short || 'إنتاجية مستحيلة';
             case 'dayzero': return one(n, 'بند من مرحلة لاحقة بيبدأ أول يوم من غير سابق', '# بنود من مراحل لاحقة بتبدأ أول يوم من غير سابق', 'بندين من مراحل لاحقة بيبدأوا أول يوم من غير سابق', '# بند من مراحل لاحقة بيبدأوا أول يوم من غير سابق');
             case 'open-start': return one(n, 'بند واحد بيبدأ من غير سابق', '# بنود بتبدأ من غير سابق', 'بندين بيبدأوا من غير سابق', '# بند بيبدأوا من غير سابق');
             case 'open-finish': return one(n, 'بند واحد بيخلص من غير لاحق', '# بنود بتخلص من غير لاحق', 'بندين بيخلصوا من غير لاحق', '# بند بيخلصوا من غير لاحق');
@@ -148,7 +161,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     };
     const joinAr = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join('، ')} و${parts[parts.length - 1]}`);
     // الأهم مش الأكتر عددًا: الحلقة المقفولة هي السبب الجذري، فتتسمّى الأول
-    const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'no-logic' ? 3 : kind === 'unplaced' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
+    const rank = (kind: QualityKind) => kind === 'cycle' ? 0 : kind === 'reversed' ? 1 : kind === 'absurd-duration' ? 2 : kind === 'absurd-prod' ? 2 : kind === 'no-logic' ? 3 : kind === 'unplaced' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 4 : 5;
     const top = shown.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
     const why = top && shown.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = shown.length === 0
@@ -177,6 +190,7 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
     const rev: string[] = [];
     if (cnt('no-logic')) rev.push(`${cnt('no-logic')} بند معزول من غير سابق ولا لاحق`);
+    if (cnt('absurd-prod')) rev.push(`${cnt('absurd-prod')} بند بإنتاجية أقل من عُشر الافتراضي لوحدته — رقم مش حقيقي، ومينفعش يحدد نهاية المشروع`);
     const openEnds = cnt('open-start') + cnt('open-finish');
     if (openEnds / n >= REVIEW_SHARE) rev.push(`${openEnds} طرف مفتوح (${pct(openEnds)}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
     if (cnt('long-lag') / n >= REVIEW_SHARE) rev.push(`${cnt('long-lag')} بند بعلاقة تأخير أكتر من 5 أيام (${pct(cnt('long-lag'))}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);

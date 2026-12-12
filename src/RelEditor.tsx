@@ -67,12 +67,12 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
             {preds.length === 0 ? <p className="boq-muted" style={{ margin: '0 0 6px' }}>مفيش سوابق — البند ده بيبدأ لوحده.</p> : null}
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(byId.get(p.id))}</span>
-                <select className="boq-input" style={{ width: 'auto' }} value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                <select className="boq-input boq-reltype" value={p.type} onChange={(e) => patchPred(p.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                 <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-365} max={365} value={p.lag} onChange={(e) => { const raw = Math.round(Number(e.target.value) || 0); const cl = Math.max(-365, Math.min(365, raw)); setLagNote(cl !== raw ? `أقصى فارق ±365 يوم عمل — القيمة ${raw} اتقصّت لـ ${cl}.` : ''); patchPred(p.id, { lag: cl }); }} aria-label="فارق الأيام" />
                 <button type="button" className="boq-btn is-quiet" onClick={() => dropPred(p.id)}>امسح</button>
             </div>)}
             <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
-                <select className="boq-input" style={{ width: 'auto' }} value={addPred} onChange={(e) => setAddPred(e.target.value)} aria-label="أضف سابق">
+                <select className="boq-input boq-reltype" value={addPred} onChange={(e) => setAddPred(e.target.value)} aria-label="أضف سابق">
                     <option value="">أضف سابق…</option>
                     {predOpts.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
                 </select>
@@ -85,13 +85,13 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
                 const link = s.preds.filter((p) => p.id === itemId)[0];
                 return <div key={s.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
                     <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{label(s)}</span>
-                    <select className="boq-input" style={{ width: 'auto' }} value={link ? link.type : 'FS'} onChange={(e) => patchSucc(s.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                    <select className="boq-input boq-reltype" value={link ? link.type : 'FS'} onChange={(e) => patchSucc(s.id, { type: e.target.value as LinkType })} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                     <input className="boq-input boq-mini" dir="ltr" style={{ direction: 'ltr', textAlign: 'center' }} type="number" min={-365} max={365} value={link ? link.lag : 0} onChange={(e) => { const raw = Math.round(Number(e.target.value) || 0); const cl = Math.max(-365, Math.min(365, raw)); setLagNote(cl !== raw ? `أقصى فارق ±365 يوم عمل — القيمة ${raw} اتقصّت لـ ${cl}.` : ''); patchSucc(s.id, { lag: cl }); }} aria-label="فارق الأيام" />
                     <button type="button" className="boq-btn is-quiet" onClick={() => dropSucc(s.id)}>امسح</button>
                 </div>;
             })}
             <div className="boq-tools" style={{ gap: 8, marginBottom: 12 }}>
-                <select className="boq-input" style={{ width: 'auto' }} value={addSucc} onChange={(e) => setAddSucc(e.target.value)} aria-label="أضف لاحق">
+                <select className="boq-input boq-reltype" value={addSucc} onChange={(e) => setAddSucc(e.target.value)} aria-label="أضف لاحق">
                     <option value="">أضف لاحق…</option>
                     {succOpts.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
                 </select>
