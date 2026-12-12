@@ -3555,9 +3555,9 @@ export function App() {
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
             {stage === 'stalled' && <>
-                <h1 className="boq-ob-h">بنتأكد من جلستك… الشبكة بطيئة</h1>
-                <p className="boq-p">مشروعك وبياناتك زي ما هي. سيب الصفحة زي ما هي ولسه بنحاول — أول ما الجلسة تتأكد المشروع بيفتح لوحده.</p>
-                <button type="button" className="boq-btn is-primary" onClick={() => { window.location.reload(); }}>حاول تاني دلوقتي</button>
+                <h1 className="boq-ob-h">الشبكة بطيئة شوية</h1>
+                <p className="boq-p">مفيش حاجة ضاعت — مشروعك وبياناتك زي ما هي. سيب الصفحة زي ما هي ولسه بنحمّل، والمشروع هيفتح لوحده أول ما الشبكة تلحق.</p>
+                <button type="button" className="boq-btn is-primary" onClick={() => { window.location.reload(); }}>حمّل تاني دلوقتي</button>
             </>}
             {stage === 'auth' && <>
                 {steps(1)}
