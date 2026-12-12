@@ -4002,3 +4002,8 @@ html body .boq-btn:disabled { opacity: 1 !important; color: #4a5464 !important; 
   .boq-irow:not(.is-open) .boq-icell[data-label="المدة"]::before { content: none; }
   .boq-idates { font-size: 14px; gap: 6px 18px; }
 }
+
+/* عنوان كارت البديل + البادج: فليكس بجاب مضمون — قبل كده كانوا inline والبادج كان بيركب على آخر حرف */
+.boq-propcard .boq-proptitle { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.boq-propcard .boq-proptitle > span:first-child { font-weight: 700; }
+.boq-propcard .boq-proptitle .boq-proprec { margin-inline-start: 0; }

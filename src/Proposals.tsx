@@ -259,7 +259,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             {options.map((o) => {
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
-                    <b>{o.title}{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
+                    <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
                     <span className="boq-propnum">{arDay(o.days)} عمل</span><span>{fmtDelta(o.delta)}</span>
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
