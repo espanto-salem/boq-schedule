@@ -4390,7 +4390,7 @@ export function App() {
             const ready = !st.hardBlock && pd.blocking === 0;
             const nWord = (n: number, one: string, two: string, few: string, many: string) => n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
             return <div className={`boq-scorecard${ready ? ' is-ready' : ' is-notready'}`} role="status" aria-label="الدرجة والحالة">
-                <div className="boq-scorecard-g"><b>{project.items.length ? scoreText(q.score) : '—'}</b><span>من 100</span></div>
+                <div className="boq-scorecard-g"><b>{project.items.length ? q.score.toFixed(1) : '—'}</b><span>من 100</span></div>
                 <div className="boq-scorecard-s">
                     <strong>{!project.items.length ? 'مفيش بنود لسه' : st.hardBlock ? 'غير صالح للاعتماد' : pd.blocking > 0 ? 'مش جاهز للاعتماد' : 'جاهز للاعتماد'}</strong>
                     <span>{!project.items.length ? 'ابدأ من تاب البنود عشان الدرجة تتحسب'
