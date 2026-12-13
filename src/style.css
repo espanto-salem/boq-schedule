@@ -829,6 +829,7 @@ html.boq-pdfmode .boq-table-wrap, html.boq-pdfmode .boq-itable, html.boq-pdfmode
 .boq-depsentence { flex: 1; font-size: 14px; line-height: 1.7; min-width: 260px; }
 .boq-depcard small { overflow-wrap: anywhere; }
 .boq-lktype { min-width: 132px; min-height: 44px; }
+@media (max-width: 480px) { html body .boq-lktable .boq-lktype, html body .boq-linkbar .boq-lktype { min-width: 44px; width: auto; } }
 .boq-lktable td[data-l="النوع"] .boq-lktype, .boq-linkbar .boq-lktype { min-height: 44px; }
 .boq-lktable .boq-lktype { min-width: 172px; }
 .boq-holin { color: #b54708; font-weight: 700; }
