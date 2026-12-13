@@ -1,14 +1,8 @@
-import { SAMPLE, compute, dateFor, isAdjustmentName } from '../src/boq.ts';
-const p = JSON.parse(JSON.stringify(SAMPLE));
-const anchor = p.items.find(x => x.code === 'C01') || p.items[0];
-const adj = { ...JSON.parse(JSON.stringify(anchor)), id: 'adj-1', code: '3.1', name: 'علاوة على البند السابق — اختبار', preds: [], manual: 0, manualSet: true };
-const i = p.items.indexOf(anchor);
-p.items.splice(i + 1, 0, adj);
-const s = compute(p);
-const fmt = (n) => { const d = dateFor(p.start, n, p.weekend); return d ? d.toISOString().slice(0,10) : '—'; };
-for (const code of ['C01', '3.1']) {
-  const it = s.items.find(x => x.code === code);
-  if (!it) continue;
-  console.log(code, '| dur', it.dur, '| es', it.es, 'ef', it.ef, '| start', fmt(it.es), '| end', fmt(Math.max(it.es, it.ef - 1)), '| tf', it.tf);
-}
-console.log('isAdj(3.1):', isAdjustmentName('علاوة على البند السابق — اختبار'));
+import { readFileSync } from 'node:fs';
+import { compute } from '/tmp/wt9/src/boq.ts';
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const sch=compute(proj);
+sch.items.filter(i=>i.dur>0 && /علاوة|علاوه/.test(i.name||'')).forEach(i=>{
+  const n=i.name||''; const at=n.indexOf('علاو');
+  console.log(`\ndur=${i.dur} code=${i.code} | ${n.slice(0,60)} ... [علاوة عند ${at}] ... ${n.slice(Math.max(0,at-40),at+70)}`);
+});

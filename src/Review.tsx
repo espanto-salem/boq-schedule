@@ -217,6 +217,10 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
                 const total = proposed.length + noPred.length;
                 // طابور القرارات: قرار واحد في المرة، بعدّاد واضح — عشان المستخدم مايعتمدش من غير ما يقرا
+                if (qIdx >= total) return <div className="boq-queue is-done" role="status">
+                    <div className="boq-queue-head"><b>خلصت — مفيش قرارات معلّقة</b><span>الجداول جاهز للمراجعة</span></div>
+                    <div className="boq-queue-acts" style={{ marginTop: 8 }}><button type="button" className="boq-btn is-primary" onClick={() => setQIdx(0)}>رجوع لأول قرار</button></div>
+                </div>;
                 const i = Math.min(qIdx, total - 1);
                 const isLink = i < proposed.length;
                 const cur = isLink ? proposed[i] : null;
@@ -234,13 +238,13 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                             <div className="boq-queue-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { act(cur, 'accept'); setQIdx(i + 1); }}>اعتمد</button>
                                 <button type="button" className="boq-btn" onClick={() => { act(cur, 'reject'); setQIdx(i + 1); }}>ارفض</button>
-                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx((i + 1) % total)}>اللي بعده</button>
+                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx(i + 1)}>اللي بعده</button>
                             </div>
                         </> : lonely ? <>
                             <p className="boq-queue-main">«{short(lonely.name, 110)}» مفيش له بند سابق — بيبدأ من أول المشروع.</p>
                             <p className="boq-queue-why">القرار: لو ده مش بداية فعلية، حدد البند اللي بيسبقه من «تعديل العلاقات»، أو علّمه كبداية معتمدة.</p>
                             <div className="boq-queue-acts">
-                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx((i + 1) % total)}>اللي بعده</button>
+                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx(i + 1)}>اللي بعده</button>
                             </div>
                         </> : null}
                     </div>

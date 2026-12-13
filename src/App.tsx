@@ -3448,8 +3448,10 @@ export function App() {
         const log = project.log || [];
         const priced = log.filter((e) => /سعر|أسعار|تسعير|تكلفة/.test(e.text));
         const last = priced[priced.length - 1] || log[log.length - 1];
-        if (last) return `${isoToDmy(last.at)} (آخر تعديل)`;
-        return `${isoToDmy(project.start)} (تاريخ بداية المشروع)`;
+        // تاريخ فاضي أو مش صالح مايتكتبش في السطر — بننزل للبديل بدل ما يظهر «(آخر تعديل)» لوحده
+        const ok = (v?: string) => { const t = v ? isoToDmy(v) : ''; return /^\d/.test(t) ? t : ''; };
+        if (last) { const d = ok(last.at); if (d) return `${d} (آخر تعديل)`; }
+        return `${ok(project.start) || '—'} (تاريخ بداية المشروع)`;
     }, [project.ratesDate, project.log, project.start]);
     const missingRates = project.items.filter((item) => !item.rate).length;
     const [importGaps, setImportGaps] = useState<{ noRate: string[]; noQty: string[] } | null>(null);
@@ -4182,17 +4184,17 @@ export function App() {
             const inRange = holDeduct.hit.length;
             // مصدر العطل لازم يبان: تقويم رسمي مفعّل، ولا أيام مضافة بإيد المستخدم
             const packOn = !!(project.holidayPack && project.holidayPack.on);
-            const holWord = packOn ? 'عطل رسمية (تقويم مصري)' : 'أيام عطلة مضافة بإيدك';
+            const holWord = packOn ? 'عطل رسمية' : 'عطل بإيدك';
             return <div className="boq-calstrip" dir="rtl">
                 <span>التقويم: <b>{wd} أيام في الأسبوع</b></span>
-                <span>{holWord} جوه مدى المشروع: <b>{inRange}</b></span>
+                <span title={packOn ? 'محسوبة من التقويم المصري الرسمي' : 'أيام عطلة أضفتها بإيدك — التقويم الرسمي مقفول على المشروع ده'}>{holWord} جوه مدى المشروع: <b>{inRange}</b></span>
                 {wd === 7 ? <span className="boq-calwarn">مفيش يوم راحة أسبوعي في التقويم — التواريخ محسوبة أيام متصلة.</span> : null}
                 {inRange === 0 ? <span className="boq-calwarn">{packOn ? 'مفيش عطلة رسمية جوه مدى المشروع — العطل المحمّلة كلها بره سنينه.' : 'مفيش أيام عطلة مضافة جوه مدى المشروع.'}</span> : null}
             </div>;
         })() : null}
 
         {project.items.length > 0 && holDeduct.hit.length > 0 ? <details className="boq-note boq-holn">
-            <summary>المدة مطروح منها {holDeduct.hit.length} يوم إجازة رسمية — شوف الأيام</summary>
+            <summary>المدة مطروح منها {holDeduct.hit.length} يوم {(project.holidayPack && project.holidayPack.on) ? 'إجازة رسمية' : 'عطلة مضافة بإيدك'} — شوف الأيام</summary>
             <p className="boq-caption">الأيام دي أيام عمل اتشالت من المدة. تاريخ الانتهاء بيتحرك بأيام تقويمية أكتر منها، لأن الإجازة بتزحزح الشغل اللي بعدها على أيام تقويمية كمان — عشان كده ممكن تشوف فرق بين عدد الإجازات وحركة النهاية.</p>
             <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
         </details> : null}
@@ -4410,7 +4412,7 @@ export function App() {
                 const n = sugg + noPred;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
-                    <span><b>فاضل {n} قرار</b> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}.</span>
+                    <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}</span>.</span>
                     <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
             })()}
@@ -5140,7 +5142,7 @@ export function App() {
                 <div className="boq-stat"><span>{`متوسط الصرف الشهري${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{an.months.length ? `${money(an.totalCost / an.months.length)} ج.م` : '0'}</b>{priceSplit.none ? <small className="boq-muted">من المسعّر بس</small> : null}</div>
                 <div className="boq-stat"><span>{`أعلى شهر صرف${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{an.months.length && an.totalCost > 0 ? `${money(Math.max(...an.months.map((row) => row.cost)))} ج.م` : '—'}</b>{an.months.length ? <small className="boq-muted">{(an.months.slice().sort((x, y) => y.cost - x.cost)[0] || { label: '' }).label}{priceSplit.none ? ' · من المسعّر بس' : ''}</small> : null}</div>
                 <div className="boq-stat"><span>{`تكلفة يوم العمل${priceSplit.none ? ' (جزئي)' : ''}`}</span><b>{schedule.total ? `${money(an.totalCost / schedule.total)} ج.م` : '0'}</b>{priceSplit.none ? <small className="boq-muted">من المسعّر بس</small> : null}</div>
-                {priceSplit.none ? <p className="boq-note" style={{ flexBasis: '100%' }}>{`التلات أرقام اللي فوق محسوبة من التكلفة المسعّرة بس: ${arBand(priceSplit.none)} من ${schedule.items.length} بند من غير سعر ومش داخل الحساب، فالمتوسط وأعلى شهر وتكلفة يوم العمل أقل من الحقيقة — مش رقم نهائي.`}</p> : null}
+                {priceSplit.none ? <p className="boq-note" style={{ flexBasis: '100%' }}>{`التلات أرقام اللي فوق محسوبة من التكلفة المسعّرة بس: ${arBand(priceSplit.none)} من ${schedule.itemCount || schedule.items.length} بند من غير سعر ومش داخل الحساب، فالمتوسط وأعلى شهر وتكلفة يوم العمل أقل من الحقيقة — مش رقم نهائي.`}</p> : null}
             </div>
             {(() => {
                 // F10: التدفق الشهري كامل (شهر/مبلغ/تراكمي) + تحذير تركيز لو شهر واحد فوق 50%
