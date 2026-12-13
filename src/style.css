@@ -4695,3 +4695,12 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
   html body .boq-delay-add { grid-template-columns: minmax(0, 1fr) !important; }
   html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .boq-delay-add input, html body .boq-delay-add select, html body .boq-delay-add textarea, html body .boq-delay-add button { width: 100% !important; }
 }
+
+/* شرط ميوز 8.5 — اسم البند في قايمة البنود يظهر كامل من غير «…» (القايمة هي المحتوى، والسطر بيطول) */
+@media (max-width: 700px) {
+  html body .boq-irow .boq-icell.is-name { align-items: flex-start; }
+  html body .boq-irow .boq-icell.is-name > b { -webkit-line-clamp: unset !important; display: block !important; overflow: visible !important; white-space: normal !important; max-height: none !important; }
+}
+@media (min-width: 701px) {
+  html body .boq-itable .boq-icell.is-name, html body .boq-itable .boq-icell.is-name > b { -webkit-line-clamp: unset !important; display: block !important; overflow: visible !important; white-space: normal !important; max-height: none !important; text-overflow: clip !important; }
+}
