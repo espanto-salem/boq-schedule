@@ -138,8 +138,9 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
  * تسلسل كامل: قواعد المراحل زي ما هي، وبعدين مقترحات القاعدة بتغلب على قواعد المراحل
  * في البنود اللي القاعدة عندها سابق واضح ليها (دقة القاعدة أعلى من قواعد المراحل على الـholdout).
  */
-export function sequenceWithKb(project: Project): Project {
-    const kbp = kbProposals(project);
+export async function sequenceWithKb(project: Project): Promise<Project> {
+    // kbProposals غير متزامنة (بتحمّل القاعدة) — من غير await هنا كانت بترجع Promise والكود بيقرا .items منه
+    const kbp = await kbProposals(project);
     const seq = autoSequence(project);
     const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string }>();
     for (const it of kbp.items) {

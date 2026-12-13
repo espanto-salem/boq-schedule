@@ -3100,7 +3100,7 @@ export function App() {
         // استيراد/إنشاء: ربط بالقواعد ← تدقيق ← اعتماد آلي كامل من غير تدخل المستخدم (طلب المالك)
         // 1) القاعدة المتعلَّمة بتربط الأول (sequenceWithKb جوّه بتعمل autoSequence بعدين القاعدة بتغلب في البنود اللي عندها سابق واضح)
         // 2) enforceLogic بعدها بيمسك أي رابط معكوس أو دورة ويرفضه — تحقق مش أساس
-        const kbSeq = sequenceWithKb({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) });
+        const kbSeq = await sequenceWithKb({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) });
         const next = finalizeFreshProject(enforceLogic(kbSeq).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
