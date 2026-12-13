@@ -4943,3 +4943,10 @@ html body .boq-issues.is-scroll { max-height: 240px; overflow: auto; }
 /* زرار الحذف في قاعدة الأسعار: هدف لمس 44×44 وradius زي باقي الأزرار */
 html body .boq-lpdel { min-width: 44px !important; width: 44px !important; min-height: 44px !important; height: 44px !important; border-radius: 10px !important; }
 html body .boq-pdbrow .boq-lpdel { flex: 0 0 44px !important; }
+/* حقل سعر البند في قاعدة الأسعار: نفس شكل باقي الحقول (كان من غير كلاس) */
+html body .boq-pdbrate {
+  height: 44px !important; min-height: 44px !important; box-sizing: border-box !important;
+  border: 1px solid var(--ds-line, #d7e0ec) !important; border-radius: 16px !important;
+  background: var(--ds-bg1, #fdfcfb) !important; padding: 0 10px !important;
+  font: inherit !important; color: inherit !important; text-align: center;
+}
