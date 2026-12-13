@@ -1277,7 +1277,9 @@ export function App() {
         } catch (e) { void e; }
     };
     // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
-    const lastEditFor = (entry: { id: string; savedAt?: number }): number => {
+    const lastEditFor = (entry?: { id?: string; savedAt?: number } | null): number => {
+        // مشروع سحابي مش متخزن على الجهاز = مفيش صف محلي، ومينفعش نقرا savedAt من غير صف
+        if (!entry || !entry.id) return 0;
         if (entry.savedAt && entry.savedAt > 0) return entry.savedAt;
         try {
             const snaps = loadVersions(entry.id) || [];
