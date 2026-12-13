@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
+import { pendingDecisions as pendingDecisionsOf, Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality, approvalState, planRepair, applyRepair, INFORMATIONAL, type RepairPlan, type QualityKind } from './quality';
 import { planCloseout, FAR_GAP_SHARE } from './closeout';
@@ -199,14 +199,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const lateBlock = delayDays > 0;
     const [delayPlan, setDelayPlan] = useState('');
     // قرارات معلّقة = روابط مقترحة محتاجة اعتماد + بنود من غير سابق — الاعتماد مايتمش وهما موجودين
-    // نفس مصدر كارت التحليل بالظبط: الجدول المحسوب (schedule.items) مش بنود المشروع الخام،
-    // فالصفوف اللي الجدول بيستبعدها (زي صفوف العلاوات) مش بتتحسب قرار هنا وبتظهر ملاحظة هناك.
-    const pendingDecisions = useMemo(() => {
-        const ids = new Set(schedule.items.map((it) => it.id));
-        const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-        const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => ids.has(pr.id)).length).length;
-        return sugg + noPred;
-    }, [project.items, schedule.items]);
+    // مصدر واحد للعدّ: نفس دالة الشريط والطابور والتصدير — المانع (بنود من غير سابق) بس
+    const pendingDecisions = useMemo(() => pendingDecisionsOf(project).blocking, [project.items]);
     const canApproveNow = pendingDecisions === 0 && !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {

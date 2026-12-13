@@ -5000,7 +5000,7 @@ export function App() {
                         onClick={() => pick(item.id)}
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
-                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
+                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name} style={winW <= 480 ? { display: 'block', WebkitLineClamp: 'unset' as unknown as number, WebkitBoxOrient: 'initial' as unknown as 'vertical', overflow: 'visible', height: 'auto', maxHeight: 'none' } : undefined}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip" title={item.sec}>{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
@@ -5654,7 +5654,7 @@ export function App() {
             return <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
-                {(() => { const pend = project.items.reduce((a, it) => a + (it.preds || []).filter((pr) => pr.status === 'suggested').length, 0) + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length; return pend > 0 ? <div className="boq-export-msg is-warn" role="alert">
+                {(() => { const pend = pendingDecisions(project).blocking; return pend > 0 ? <div className="boq-export-msg is-warn" role="alert">
                     <b>فاضل {pend} قرار معلّق قبل الاعتماد.</b>
                     <br />التصدير مش هيتوقف، بس اللي هيستلم الملف هيشوف قرارات لسه محتاجة قرارك — زي بوابة الاعتماد بالظبط.
                 </div> : null; })()}
