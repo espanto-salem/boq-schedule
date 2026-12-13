@@ -5003,3 +5003,26 @@ html body .boq-deptag-btn { max-width: 96px; overflow: hidden; text-overflow: el
 html body .boq-linkedit-pair,
 html body .boq-deptag-btn,
 html body .boq-lkname { white-space: normal !important; overflow: hidden !important; display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; text-overflow: ellipsis !important; }
+
+
+/* ≤1024: حد أدنى 44 لكل عنصر تحكم في الواجهة (مش تخطيط موبايل) — ما عدا عناصر صف الجانت المدمجة */
+@media (max-width: 1024px) {
+  html body .boq-btn,
+  html body .boq-pill,
+  html body .boq-linkbtn,
+  html body .boq-userchip,
+  html body .boq-step,
+  html body .boq-ai,
+  html body .boq-icobtn,
+  html body .boq-input,
+  html body select,
+  html body input[type="text"],
+  html body input[type="number"],
+  html body input[type="date"] { min-height: 44px; }
+  html body .boq-btn,
+  html body .boq-pill,
+  html body .boq-icobtn,
+  html body .boq-userchip { min-width: 44px; padding-block: 8px; }
+  html body .boq-lk-sel select,
+  html body .boq-linkbar select { min-width: 44px; }
+}
