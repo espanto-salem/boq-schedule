@@ -1881,14 +1881,14 @@ export function App() {
                 if (wasLast) {
                     commit({ current: snap.id, list: cur.list.map((x) => (x.id === snap.id ? snap : x)) }, false, { allowShrink: false });
                     try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
-                    setToast(`رجّعنا محتوى «${ask.name}»${snaps.length ? ` ومعاه ${snaps.length === 1 ? 'نسخة واحدة' : `${arBand(snaps.length)} نسخة`} محفوظة` : ''}.`);
+                    setToast(`رجّعنا محتوى «${ask.name}»${snaps.length ? ` ومعاه ${arNoun(snaps.length, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')} محفوظة` : ''}.`);
                     return;
                 }
                 setToast('المشروع موجود في المكتبة خلاص.'); return;
             }
             commit({ current: snap.id, list: cur.list.concat([snap]) }, false, { allowShrink: false });
             try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
-            setToast(`رجّعنا «${ask.name}»${snaps.length ? ` ومعاه ${snaps.length === 1 ? 'نسخة واحدة' : `${arBand(snaps.length)} نسخة`} محفوظة` : ''}.`);
+            setToast(`رجّعنا «${ask.name}»${snaps.length ? ` ومعاه ${arNoun(snaps.length, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')} محفوظة` : ''}.`);
         });
     };
     // مسح النسخة اللي على الجهاز بس — نفس المسار اللي المكتبة بتستخدمه
@@ -1944,7 +1944,7 @@ export function App() {
                 const droppedIds = orphanVersionIds(ids).filter((id) => !keepContent.includes(id));
                 const removed = sweepVersions(ids.concat(keepContent));
                 if (removed > 0) {
-                    setToast(`اتشال سجل نسخ ${arBand(removed)} مشروع لأنه كان لقطة فاضية من غير بنود (${droppedIds.slice(0, 3).join('، ')}${droppedIds.length > 3 ? '…' : ''}) — الرجوع ليه مش ممكن بعد كده. نزّل نسخة احتياطية لو محتاجهم.`);
+                    setToast(`اتشال سجل نسخ ${arProj(removed)} لأنه كان لقطة فاضية من غير بنود (${droppedIds.slice(0, 3).join('، ')}${droppedIds.length > 3 ? '…' : ''}) — الرجوع ليه مش ممكن بعد كده. نزّل نسخة احتياطية لو محتاجهم.`);
                 }
             } catch (e) { void e; }
         };
@@ -4555,10 +4555,10 @@ export function App() {
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
                 <button type="button" className="boq-btn is-primary" onClick={() => {
-                    if (!window.confirm(`هيترجع ${importDiff.length} بند لتواريخ الملف بدل تواريخ الحساب، والجدول هيتغير. متأكد؟`)) return;
+                    if (!window.confirm(`هيترجع ${arBand(importDiff.length)} لتواريخ الملف بدل تواريخ الحساب، والجدول هيتغير. متأكد؟`)) return;
                     const back = project;
                     update({ ...project, items: project.items.map((it) => { const d = importDiff.find((x) => x.id === it.id); return d ? { ...it, pin: Math.max(0, workIndexFor(project.start, d.fileStart, project.weekend)) } : it; }) });
-                    setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)} بند.`);
+                    setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)}.`);
                     setUndo(() => () => { projectRef.current = back; update(back); setToast('رجّعنا الجدول زي ما كان قبل «رجّع أرقام الملف».'); });
                 }}>رجّع أرقام الملف</button>
             </div>
@@ -5104,7 +5104,7 @@ export function App() {
                 const drifted = project.items.filter((x) => x.prodSrc === 'lib' && (() => { const e = findEntry(GLOBAL_PROD, x.name, x.unit); return !!e && (Math.abs((e.prod || 0) - (x.prod || 0)) > 1e-9 || Math.abs((e.crew || 0) - (x.crew || 0)) > 1e-9); })());
                 if (!drifted.length) return null;
                 return <p className="boq-note is-warn boq-libdriftbar" role="status">
-                    <span>{drifted.length === 1 ? 'بند واحد قيمته مختلفة عن قاعدة الأسعار' : `${arBand(drifted.length)} بند قيمتهم مختلفة عن قاعدة الأسعار`} — القيمة المتخزنة في المشروع هي اللي محسوبة، والقاعدة اتغيّرت بعدها.</span>
+                    <span>{drifted.length === 1 ? 'بند واحد قيمته مختلفة عن قاعدة الأسعار' : `${arBand(drifted.length)} قيمتهم مختلفة عن قاعدة الأسعار`} — القيمة المتخزنة في المشروع هي اللي محسوبة، والقاعدة اتغيّرت بعدها.</span>
                     <button type="button" className="boq-btn is-quiet" onClick={() => { setItemQ(''); pick(drifted[0].id); }}>شوفه</button>
                 </p>;
             })()}
