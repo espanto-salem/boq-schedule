@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/synth.json','utf8'));
+const port=process.argv[2], tag=process.argv[3];
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'سينث',project:proj}]}));
+await p.goto(`http://127.0.0.1:${port}/?r=`+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2600);
+const r=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' ');
+ const m=t.match(/فاضل\s*(\d+)\s*قرار/); const s=t.match(/(\d+)\s*رابط مقترح/);
+ const ready=/جاهز للاعتماد/.test(t);
+ const proposed=[...document.querySelectorAll('button')].map(x=>(x.textContent||'').trim()).find(x=>/^المقترحة/.test(x));
+ return {blocking:m?m[1]:null, suggested:s?s[1]:null, ready, proposedTab:proposed||null};});
+console.log(tag, JSON.stringify(r));
+await b.close();

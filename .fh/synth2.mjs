@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/synth.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'سينث',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2600);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-120&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(1800);
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(x=>/مراجعة العلاقات/.test(x.textContent||'')); el&&el.click();}); await W(1800);
+console.log(JSON.stringify(await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' ');
+ const m=t.match(/فاضل\s*(\d+)\s*قرار/); const s=t.match(/و\s*(\d+)\s*رابط مقترح/);
+ return {sugbar:m?m[1]:null, suggested:s?s[1]:null, tabs:[...document.querySelectorAll('button')].map(x=>(x.textContent||'').trim()).filter(x=>/^(المقترحة|من الملف|اعتمدتها|الكل)/.test(x))};})));
+await b.close();

@@ -1564,7 +1564,9 @@ export function pendingDecisions(project: { items: { entry?: boolean; milestone?
     const items = (project && project.items) || [];
     let links = 0;
     items.forEach((it) => {
-        (it.preds || []).forEach((p) => { if (p.status === 'suggested' || p.status === 'proposed') links += 1; });
+        // اقتراح لنفس الرابط الموجود أصلًا من الملف = تأكيد مش قرار: الرابط بيحكم الجدول بالفعل
+        const fileKeys = new Set((it.preds || []).filter((p) => !p.status).map((p) => `${p.id}|${p.type}`));
+        (it.preds || []).forEach((p) => { if ((p.status === 'suggested' || p.status === 'proposed') && !fileKeys.has(`${p.id}|${p.type}`)) links += 1; });
     });
     const lonely = items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
     // blocking = بنود مش مربوط بسابق (بتمنع الاعتماد). suggested = روابط مقترحة (مكانها الطابور)

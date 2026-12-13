@@ -55,8 +55,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     }, [project.items, byId]);
     // الرابط الجاي من الملف أو من المهندس مالوش status — ده رابط حقيقي معتمد، مش مقترح
     // الرابط الجاي من الملف مالوش status: ده مش «معتمد منك» — بنسميه «من الملف» ونحسبه لوحده
+    // اقتراح لنفس الرابط الموجود أصلًا من الملف = تأكيد مش قرار: الرابط شغال في الجدول بالفعل
+    const dupOfFile = (r: RelRow) => ((r.item.preds || []).some((p) => p !== r.pred && !p.status && p.id === r.pred.id && p.type === r.pred.type));
     const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' => {
         const st = linkStatus(r.pred);
+        if (st !== 'accepted' && dupOfFile(r)) return 'file';
         return st === 'accepted' ? 'accepted' : st === 'proposed' ? (r.pred.status === 'suggested' ? 'suggested' : 'proposed') : 'file';
     };
     // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
