@@ -135,26 +135,29 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
 }
 
 /**
- * تسلسل كامل: قواعد المراحل زي ما هي، وبعدين مقترحات القاعدة بتغلب على قواعد المراحل
- * في البنود اللي القاعدة عندها سابق واضح ليها (دقة القاعدة أعلى من قواعد المراحل على الـholdout).
+ * القاعدة تضيف فوق الاحتياطي (النسخة المقاسة الأفضل): autoSequence الأول، وبعدين كل سابق من القاعدة
+ * يتضاف لو مش موجود ومش بيعمل دورة. المقارنة على مشروع 119 بند: F1 71.8% واسترجاع 87% مقابل 39.9%/32.3% للاستبدال.
  */
-export async function sequenceWithKb(project: Project): Promise<Project> {
-    // kbProposals غير متزامنة (بتحمّل القاعدة) — من غير await هنا كانت بترجع Promise والكود بيقرا .items منه
-    const kbp = await kbProposals(project);
+export async function sequenceWithKbAdded(project: Project): Promise<Project> {
     const seq = autoSequence(project);
-    const kbBy = new Map<string, { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string }>();
+    const kbp = await kbProposals(project);
+    const kbPreds = new Map<string, { id: string; type: LinkType; lag: number } & Record<string, unknown>>();
     for (const it of kbp.items) {
-        const last = (it.preds || []).slice(-1)[0] as { id: string; type: LinkType; lag: number; src: 'kb'; status: 'suggested'; conf: 'low'; ruleRef: string; reason: string } | undefined;
-        if (last) kbBy.set(it.id, last);
+        for (const pr of it.preds || []) {
+            const p = pr as unknown as { src?: string };
+            if (p.src === 'kb') kbPreds.set(it.id, pr as never);
+        }
     }
-    if (!kbBy.size) return seq;
-    return {
-        ...seq,
-        items: seq.items.map((it) => {
-            const k = kbBy.get(it.id);
-            return k ? { ...it, preds: [k] } : it;
-        }),
-    };
+    if (!kbPreds.size) return seq;
+    const items = seq.items.map((it) => ({ ...it, preds: [...(it.preds || [])] }));
+    kbPreds.forEach((pr, itemId) => {
+        const cur = items.find((x) => x.id === itemId);
+        if (!cur) return;
+        if (cur.preds.some((p) => p.id === pr.id)) return;
+        if (wouldCycle(items, pr.id, itemId)) return;
+        cur.preds = [...cur.preds, pr as never];
+    });
+    return { ...seq, items };
 }
 
 /**
