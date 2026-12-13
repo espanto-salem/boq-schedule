@@ -4524,21 +4524,7 @@ export function App() {
         {unpinDialog}
         {deleteAskDialog}
 
-        {schedule.cycle && (() => {
-            const loop = findCyclePath(project.items, schedule.cycleIds);
-            const nameOf = (id: string) => { const it = project.items.find((entry) => entry.id === id); return it ? (it.code ? `${it.code} · ${it.name}` : it.name) : id; };
-            return <Callout title="فيه اعتمادية دائرية (حلقة مقفولة)" tone="danger">
-                الحلقة هي: {loop.map(nameOf).join(' ← ')}. مؤشرات المدة والانتهاء والحرجة واقفة لحد ما الحلقة تتفك، والتصدير مقفول. امسح أي رابط من دول بنقرة واحدة عشان تفكها:{' '}
-                <span className="boq-chips" style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-                    {loop.slice(0, -1).map((succId, i) => {
-                        const predId = loop[i + 1];
-                        return <button key={`${succId}-${predId}`} type="button" className="boq-chip" title="امسح الرابط ده" onClick={() => deleteLink(succId, predId)}>
-                            {nameOf(succId)} بعد {nameOf(predId)} <span>×</span>
-                        </button>;
-                    })}
-                </span>
-            </Callout>;
-        })()}
+        {/* الحلقة بقت جزء من إجراء الإصلاح الواحد فوق — مش تنبيه تاني */}
 
         {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
             <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(project.items.length)}): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.</p>
