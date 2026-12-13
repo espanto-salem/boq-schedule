@@ -44,6 +44,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const [selId, setSelId] = useState<string | null>(null);
     // صف مفتوح بالكامل: الاسم كامل والأرقام كلها، والقفل تاني بنفس السهم. عمود الاسم ما بيعرضش
     const [openId, setOpenId] = useState<string | null>(null);
+    const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
     const boxRef = useRef<HTMLDivElement>(null);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
     const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
@@ -165,9 +166,10 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const endOf = (it: Computed) => dateOf(it.es + Math.max(1, it.dur) - 1);
 
     return (
-        <div className="gm-root" dir="ltr">
+        <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
             <div className="gm-zooms" dir="rtl">
                 <span className="gm-count">{schedule.itemCount || items.length} بند</span>
+                <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
                 {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
@@ -202,7 +204,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             >
                 <div style={{ height: topPad }} />
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
+                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id || fullNames ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
                         <div className="gm-name" dir="rtl" title={it.name}>
                             {linkMode && onToggle ? <button type="button" className={`gm-pick${selected?.includes(it.id) ? ' is-on' : ''}`} aria-pressed={!!selected?.includes(it.id)} aria-label={selected?.includes(it.id) ? 'شيل البند من الاختيار' : 'اختار البند للربط'} onClick={(e) => { e.stopPropagation(); onToggle(it.id); }}>{selected?.includes(it.id) ? '✓' : ''}</button> : null}
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>

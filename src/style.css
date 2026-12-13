@@ -4825,3 +4825,20 @@ html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item > .boq-gname 
 html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gnum.is-wbs { padding: 0 3px 0 5px !important; overflow: visible !important; }
 /* رقم البند في عمود 28px: الخط كان أوسع من الخلية (31-39px محتوى) */
 html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gnum.is-wbs { padding: 0 2px !important; font-size: 12px !important; letter-spacing: -0.2px !important; overflow: visible !important; }
+
+/* «أسماء كاملة» في قائمة الموبايل: نفس الزرار بنفس الحالة، والاسم كامل والصف بيكبر */
+html body .boq-gantt.is-fullnames .boq-glrow { height: auto !important; min-height: 0 !important; }
+html body .boq-gantt.is-fullnames .boq-glname { display: block !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; overflow: visible !important; white-space: normal !important; max-height: none !important; text-overflow: clip !important; }
+html body .boq-gantt .boq-glist .boq-gtool.is-wide { display: inline-flex !important; align-items: center; gap: 6px; padding: 0 10px !important; min-height: 44px !important; height: 44px !important; }
+html body .boq-gantt .boq-glist .boq-gtool.is-wide .boq-icobtn-lbl { color: inherit !important; font-size: 12.5px; }
+html[data-boq-theme="light"] body .boq-gantt .boq-glist .boq-gtool.is-wide { color: #26374f !important; }
+html[data-boq-theme="light"] body .boq-gantt .boq-glist .boq-gtool.is-wide.is-on { background: #172b4d !important; border-color: #172b4d !important; color: #ffffff !important; }
+html[data-boq-theme="dark"] body .boq-gantt .boq-glist .boq-gtool.is-wide { color: #c4d0e2 !important; }
+html[data-boq-theme="dark"] body .boq-gantt .boq-glist .boq-gtool.is-wide.is-on { background: #edf3ff !important; border-color: #edf3ff !important; color: #121e31 !important; }
+
+/* «أسماء كاملة» على الموبايل (GanttMobile): نفس الزرار بنفس الحالة، والاسم كامل والصف بيكبر */
+html body .gm-root .gm-zooms .gm-namesbtn { display: inline-flex !important; align-items: center; gap: 4px; min-height: 44px !important; height: 44px !important; padding: 0 10px !important; font-size: 12px !important; white-space: nowrap; }
+html body .gm-root.is-fullnames .gm-row { height: auto !important; min-height: 44px !important; align-items: flex-start !important; }
+html body .gm-root.is-fullnames .gm-name { height: auto !important; min-height: 44px !important; align-items: flex-start !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+html body .gm-root.is-fullnames .gm-name-t { display: block !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; overflow: visible !important; white-space: normal !important; max-height: none !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+html body .gm-root.is-fullnames .gm-name-t { padding-bottom: 3px !important; }
