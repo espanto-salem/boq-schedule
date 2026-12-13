@@ -4248,7 +4248,7 @@ export function App() {
                 const n = pend.total;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
-                    فاضل <b>{n === 1 ? 'قرار واحد' : n === 2 ? 'قرارين' : `${n} قرارات`}</b> · ابدأ
+                    <b>الطابور</b> · فاضل {n === 1 ? 'قرار واحد' : n === 2 ? 'قرارين' : `${n} قرارات`} ←
                 </button>;
             })()}
         </div>}
