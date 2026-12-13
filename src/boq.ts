@@ -671,6 +671,8 @@ export interface Schedule {
     criticalIds: string[];
     /** بنود اتوصلت برابط مستنتج من ترتيب القسم (مش من المستخدم) */
     inferredLinkIds?: string[];
+    /** عدد بنود المقايسة المخزّنة — من غير معلَم التسليم المولّد، عشان الأرقام المعروضة تطابق المقايسة */
+    itemCount?: number;
     /** البند اللي تاريخ نهاية المشروع جاي منه فعلًا — الشاشة لازم تقول اسمه */
     endDriverId?: string;
     /** معلَم «تسليم المشروع» اللي بيتولد تلقائي لما فيه أكتر من نهاية مفتوحة */
@@ -1021,7 +1023,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
             out.push(milestone);
         }
     }
-    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId, finishId, inferredLinkIds: inferredIds };
+    return { items: out, total, cycle, cycleIds, criticalIds, endDriverId, finishId, inferredLinkIds: inferredIds, itemCount: items.length };
 }
 
 const DAY_NAMES = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

@@ -223,7 +223,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${items.length} بند.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
     const scoreNote = blocking.length ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
-    return { score, issues: shown, total: items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
+    return { score, issues: shown, total: schedule.itemCount || items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
 }
 
 // حالة الاعتماد: بتتحسب من نفس قائمة الملاحظات، ومعادلة الدرجة نفسها ما اتغيرتش.

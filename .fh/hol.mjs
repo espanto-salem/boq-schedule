@@ -1,7 +1,9 @@
-import { EG_HOLIDAYS } from '../src/egHolidays.ts';
-const win = { from: '2026-12-09', to: '2027-01-12' };
-const want = /coptmas-2027|jan25-2027/;
-for (const h of EG_HOLIDAYS.filter(h => want.test(h.id))) {
-  const inside = h.dates.filter(d => d >= win.from && d <= win.to);
-  console.log(h.id, '|', h.name, '| dates:', h.dates.join(','), '| inside project window:', inside.length ? inside.join(',') : 'NO');
-}
+import { readFileSync } from 'node:fs';
+import { compute, dateFor } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+const proj = JSON.parse(readFileSync('/tmp/musong.json','utf8'));
+const hol = effectiveHolidays(proj);
+const s = compute(proj);
+const on = compute({ ...proj, holidayPack: { on: true, off: [], opt: [] } });
+const fmt = (sch) => dateFor(proj.start, Math.max(0, sch.total-1), proj.weekend).toISOString().slice(0,10);
+console.log(JSON.stringify({holidaysUsed: hol, totalAsStored: s.total, calAsStored: s.calTotal, endAsStored: fmt(s), totalIfAllHolidaysOn: on.total, endIfAllOn: fmt(on)}, null, 1));

@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { compute, dateFor, setHolidays } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+const proj = JSON.parse(readFileSync('/tmp/musong.json','utf8'));
+const fmt = (sch) => dateFor(proj.start, Math.max(0, sch.total-1), proj.weekend).toISOString().slice(0,10);
+setHolidays(effectiveHolidays(proj));
+const a = compute(proj);
+const aEnd = fmt(a);
+setHolidays(effectiveHolidays({ ...proj, holidayPack: { on: true, off: [], opt: [] } }));
+const b = compute(proj);
+const bEnd = fmt(b);
+const has = (d) => effectiveHolidays({ ...proj, holidayPack: { on: true, off: [], opt: [] } }).includes(d);
+console.log(JSON.stringify({stored:{total:a.total, cal:a.calTotal, end:aEnd}, allOn:{total:b.total, cal:b.calTotal, end:bEnd}, jan7InAllOn: has('2027-01-07'), jan7InStored: effectiveHolidays(proj).includes('2027-01-07')}));

@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { compute, dateFor, setHolidays, isAdjustmentName } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+const proj = JSON.parse(readFileSync('/tmp/musong.json','utf8'));
+setHolidays(effectiveHolidays(proj));
+const fmt = (sch) => dateFor(proj.start, Math.max(0, sch.total-1), proj.weekend).toISOString().slice(0,10);
+const a = compute(proj);
+const b = compute({ ...proj, importedAsIs: true });
+const adj = (proj.items||[]).filter(x=>isAdjustmentName(x.name||'')).map(x=>x.code);
+console.log(JSON.stringify({withInference:{total:a.total,end:fmt(a),inferred:(a.inferredLinkIds||[]).length}, withoutInference:{total:b.total,end:fmt(b)}, adjustCodes:adj}));

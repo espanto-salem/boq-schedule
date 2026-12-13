@@ -2394,7 +2394,7 @@ export function App() {
     </div> : null;
     const divPicker = divList.length > 1 ? <div className="boq-divbar" role="group" aria-label="أقسام المقايسة">
         <span>القسم:</span>
-        <button type="button" className={divF ? '' : 'is-on'} aria-pressed={!divF} onClick={() => setDivF('')}>كل الأقسام ({schedule.items.length})</button>
+        <button type="button" className={divF ? '' : 'is-on'} aria-pressed={!divF} onClick={() => setDivF('')}>كل الأقسام ({schedule.itemCount || schedule.items.length})</button>
         {divList.map((d) => <button key={d.name || 'none'} type="button" className={divF === d.name ? 'is-on' : ''} aria-pressed={divF === d.name} onClick={() => setDivF(divF === d.name ? '' : d.name)} title={d.sum > 0 ? `${arBand(d.n)} · ${money(d.sum)} ج.م` : `${arBand(d.n)}`}>{d.name || 'بلا قسم'} ({d.n})</button>)}
     </div> : null;
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
@@ -2435,7 +2435,7 @@ export function App() {
     const report = [
         `تقرير جدول: ${current.name}`,
         `البداية: ${fmtFull(parseISO(project.start))} | النهاية: ${fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} | المدة: ${durText(project, schedule)}`,
-        `عدد البنود: ${schedule.items.length} | الحرجة: ${schedule.criticalIds.length}`,
+        `عدد البنود: ${schedule.itemCount || schedule.items.length} | الحرجة: ${schedule.criticalIds.length}`,
         `ذروة العمالة: ${an.peakWorkers} عامل | إجمالي عامل/يوم: ${money(an.manDays)}`,
         an.totalCost > 0 ? `إجمالي التكلفة: ${money(an.totalCost)} ج.م` : 'التكلفة: لسه مفيش أسعار',
         `الإنجاز المخطط حتى ${an.statusDate}: ${an.plannedNow.toFixed(1)}% | الفعلي: ${an.actualNow.toFixed(1)}%`,
@@ -2447,7 +2447,7 @@ export function App() {
     ].join('\n');
     const csv = useMemo(() => (page === 'settings' ? csvFor(schedule, project) : ''), [page, schedule, project]);
     const json = jsonFor(project, schedule);
-    const criticalShare = schedule.items.length ? Math.round((schedule.criticalIds.length / schedule.items.length) * 100) : 0;
+    const criticalShare = (schedule.itemCount || schedule.items.length) ? Math.round((schedule.criticalIds.length / (schedule.itemCount || schedule.items.length)) * 100) : 0;
     const whatIfItem = project.whatIf ? baseline.items.find((item) => item.id === project.whatIf?.id) : undefined;
     const delta = simulated ? simulated.total - baseline.total : 0;
 
@@ -4144,7 +4144,7 @@ export function App() {
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${durSplit(project, schedule).cal} يوم تقويمي`} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} icon="end" />
-            <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.items.length)}`} tone="critical" icon="crit" />
+            <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
 
