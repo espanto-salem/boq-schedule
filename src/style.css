@@ -4865,7 +4865,6 @@ html body .gm-root.is-fullnames .gm-name { align-self: stretch !important; align
 }
 @media (max-width: 860px) {
   body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-tools,
-  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-linkbar,
   body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top-acts,
   body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-sec > h2,
   body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-sech { display: none !important; }
