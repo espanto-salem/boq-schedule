@@ -5202,8 +5202,8 @@ export function App() {
                     <div className="boq-table-wrap"><table className="boq-table is-cash">
                         <thead><tr><th>الشهر</th><th>الصرف (ج.م)</th><th>التراكمي (ج.م)</th></tr></thead>
                         <tbody>
-                            {months.map((m) => <tr key={m.key}><td className="is-month">{m.label}</td><td dir="ltr">{money(m.cost)}</td><td dir="ltr">{money(m.cum)}</td></tr>)}
-                            <tr><td><b>الإجمالي</b></td><td dir="ltr"><b>{money(sum)}</b></td><td dir="ltr"><b>{money(months[months.length - 1].cum)}</b></td></tr>
+                            {months.map((m) => <tr key={m.key}><td className="is-month" data-k="الشهر">{m.label}</td><td data-k="الصرف" dir="ltr">{money(m.cost)}</td><td data-k="التراكمي" dir="ltr">{money(m.cum)}</td></tr>)}
+                            <tr className="is-total"><td data-k="الشهر"><b>الإجمالي</b></td><td data-k="الصرف" dir="ltr"><b>{money(sum)}</b></td><td data-k="التراكمي" dir="ltr"><b>{money(months[months.length - 1].cum)}</b></td></tr>
                         </tbody>
                     </table></div>
                 </>;

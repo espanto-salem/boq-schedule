@@ -4349,3 +4349,17 @@ html body .gm-zoomsel { display: none; }
   html body .boq-main.boq-pg-items .boq-closing { margin-top: 8px !important; }
   html body .boq-main.boq-pg-items .boq-group > * { margin-block: 6px; }
 }
+@media (max-width: 480px) {
+  /* جدول التدفق الشهري (is-cash) كمان كروت — مكانش فيه جدول <table> ظاهر على التكلفة */
+  html body .boq-table-wrap .boq-table.is-cash { display: block; width: 100%; border: 0; background: transparent; }
+  html body .boq-table-wrap .boq-table.is-cash thead { display: none; }
+  html body .boq-table-wrap .boq-table.is-cash tbody { display: block; }
+  html body .boq-table-wrap .boq-table.is-cash tr { display: block; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); padding: 8px 10px; margin: 0 0 8px; }
+  html body .boq-table-wrap .boq-table.is-cash td { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; border: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html body .boq-table-wrap .boq-table.is-cash td::before { content: attr(data-k); color: var(--ds-ink-3); font-size: 12px; font-weight: 500; }
+  html body .boq-table-wrap .boq-table.is-cash td.is-month { font-weight: 700; font-size: 14px; border-bottom: 1px dashed var(--ds-hairline); margin-bottom: 4px; padding-bottom: 6px; }
+  html body .boq-table-wrap .boq-table.is-cash tr.is-total { border-color: var(--ds-ink-3); background: var(--ds-bg1); }
+}
+@media (max-width: 480px) {
+  html body .boq-table-wrap .boq-table.is-cash td.is-month::before { content: none; }
+}
