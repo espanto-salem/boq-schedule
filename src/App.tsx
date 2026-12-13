@@ -24,7 +24,7 @@ import { fileBase } from './filename';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
-import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar, markDeleted } from './ui';
+import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar, markDeleted, DELETED_KEY } from './ui';
 import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
@@ -1164,7 +1164,9 @@ export function App() {
             try {
                 // النسخة الاحتياطية بتتقري بس لما يكون فيه صف تايه محتاج اسمه. قراءتها على كل فتح
                 // كانت بتدفع تمن فك 700 ك.ب من JSON في كل مرة من غير أي فايدة لما المكتبة سليمة.
-                const orphans = orphanVersionIds(haveIds);
+                // المشروع اللي المستخدم مسحه بنفسه مايرجعش أبدًا من سجل النسخ — قايمة المسح هي الفيصل
+                const deletedIds = (() => { try { const raw = localStorage.getItem(DELETED_KEY); const arr = raw ? JSON.parse(raw) : []; return new Set<string>(Array.isArray(arr) ? arr : []); } catch (e) { void e; return new Set<string>(); } })();
+                const orphans = orphanVersionIds(haveIds).filter((id) => !deletedIds.has(id));
                 const backupNames = new Map<string, string>();
                 if (orphans.length) {
                     try {
@@ -1853,6 +1855,9 @@ export function App() {
         }
         const rest = latest.list.filter((x) => x.id !== id);
         commit({ current: latest.current === id ? rest[0].id : latest.current, list: rest }, false, { allowShrink: true });
+        // المسح لازم يثبت على التخزين فورًا: الكتابة العادية مؤجّلة 600ms، ولو الصفحة اتقفلت
+        // أو اتعمل ريفريش في النافذة دي التخزين بيرجع القايمة القديمة ومعاها الصف الممسوح
+        try { localStorage.setItem('boq.projects.v1', JSON.stringify(libRef.current)); } catch (e) { void e; }
     };
     const deleteEntry = (id: string) => {
         const latest = libRef.current;
