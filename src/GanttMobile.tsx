@@ -209,6 +209,8 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             {/* المدة والبداية/النهاية في الصف: الزيارة الميدانية تقرا الرقم من غير ما تفتح البند */}
                             <span className="gm-meta"><bdi>{it.dur} يوم</bdi> · <bdi dir="ltr">{dmy(it.es)} → {dmy(Math.max(it.es, it.ef - 1))}</bdi></span>
                             {openId === it.id ? <span className="gm-more">النهاية {endOf(it)}{it.critical ? ' · مسار حرج' : ''}</span> : null}
+                            {/* عمود الاسم 3 سطور بالقصد؛ الطريق للاسم الكامل لازم يبقى ظاهر ومقاسه 44 */}
+                            {openId === it.id ? <button type="button" className="gm-fullname" onClick={(e) => { e.stopPropagation(); setSelId(it.id); }}>اقرأ الاسم كامل</button> : null}
                             {/* سهم صغير: بيفتح الصف كامل (اسم كامل + أرقام) وبيقفله تاني — من غير ما يوسّع العمود */}
                             {openId === it.id ? <button type="button" className="gm-chev gm-chev-top" aria-label="اقفل تفاصيل الصف" onClick={(e) => { e.stopPropagation(); setOpenId(null); }}>▴</button> : null}
                             <button type="button" className="gm-chev" aria-expanded={openId === it.id} aria-label={openId === it.id ? 'اقفل تفاصيل الصف' : 'افتح تفاصيل الصف'} onClick={(e) => { e.stopPropagation(); setOpenId(openId === it.id ? null : it.id); }}>{openId === it.id ? '▴' : '▾'}</button>
