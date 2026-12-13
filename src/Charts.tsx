@@ -49,7 +49,8 @@ export function BarChart(props: {
     values: number[]; ticks: Tick[]; color: string; label: string; line?: number[]; lineColor?: string; lineLabel?: string;
 }) {
     const [box, W] = useWidth();
-    const PAD = { l: 44, r: props.line ? 46 : 12, t: 16, b: 30 };
+    // المحور التاني (خط) محتاج عرض أكبر للأرقام زي «11.25 مليون» — كان مقصوص على 390
+    const PAD = { l: W < 420 ? 66 : 44, r: props.line ? (W < 420 ? 80 : 62) : 12, t: 16, b: 30 };
     const n = Math.max(1, props.values.length);
     const max = tightMax(Math.max(...props.values, 0));
     const lineMax = props.line ? tightMax(Math.max(...props.line, 0)) : 1;
@@ -82,7 +83,7 @@ export function BarChart(props: {
 // Planned S-curve (cumulative %) with the actual point at the status date.
 export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number; actual: number; planned: number; hasActual?: boolean }) {
     const [box, W] = useWidth();
-    const PAD = { l: W < 420 ? 52 : 44, r: 12, t: 16, b: 30 };
+    const PAD = { l: W < 420 ? 66 : 44, r: 12, t: 16, b: 30 };
     const n = Math.max(2, props.cum.length + 1); // الصفر + نقطة نهاية كل فترة: مفيش قفزة رأسية في أول المنحنى
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;
