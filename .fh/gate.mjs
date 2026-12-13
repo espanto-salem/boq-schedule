@@ -1,0 +1,22 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const items=proj.items.map(it=>it);
+const secs={}; items.forEach((it,i)=>{const k=it.sec||''; if(!secs[k]) secs[k]=[]; secs[k].push(i)});
+const names=Object.keys(secs).filter(k=>k); const linked=new Set();
+items.forEach(it=>(it.preds||[]).forEach(q=>{linked.add(it.id+'|'+q.id); linked.add(q.id+'|'+it.id)}));
+let added=0;
+for(let k=0;k+1<names.length&&added<3;k++){const a=items[secs[names[k]].at(-1)];const bi=secs[names[k+1]][0];if(linked.has(a.id+'|'+items[bi].id))continue;items[bi]={...items[bi],preds:[...(items[bi].preds||[]),{id:a.id,type:'FS',lag:0,src:'kb',status:'suggested',conf:'low',ruleRef:'XSEC',reason:'تسلسل الأقسام'}]};added++;}
+const pj={...proj,items};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((x)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'g1',list:[{id:'g1',name:'مقايسة',project:x}]}))},pj);
+await p.reload({waitUntil:'networkidle2'});await W(3800);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='التحليل'); b&&b.click()});await W(2500);
+const out=await p.evaluate(()=>{const ap=document.querySelector('.boq-approve'); const btn=[...document.querySelectorAll('.boq-approve button')].find(b=>/اعتماد/.test(b.textContent||'')); return {approveText:ap?ap.innerText.replace(/\s+/g,' ').slice(0,320):null, btnDisabled:btn?btn.disabled:null, btnLabel:btn?btn.textContent.trim():null}});
+console.log(JSON.stringify(out,null,1));
+await b.close();

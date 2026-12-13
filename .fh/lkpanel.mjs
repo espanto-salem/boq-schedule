@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((x)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'l1',list:[{id:'l1',name:'مقايسة',project:x}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(3600);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='الجدول'); b&&b.click()});await W(2000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/تعديل العلاقات/.test(x.textContent||'')); b&&b.click()});await W(1500);
+const out=await p.evaluate(()=>{
+  const rows=[...document.querySelectorAll('.boq-lktable tbody tr')].slice(0,6).map(r=>{const tds=[...r.querySelectorAll('td')]; return tds.map(t=>(t.textContent||'').trim()).slice(0,5)});
+  const sel=document.querySelector('.boq-lktable select'); const empty=rows.filter(r=>r[4]==='').length;
+  return {rows:rows.length, sample:rows.slice(0,4), emptySrc:empty, selW:sel?Math.round(sel.getBoundingClientRect().width):null};
+});
+console.log(JSON.stringify(out,null,1));
+const tbl=await p.$('.boq-lktable'); if(tbl) await tbl.screenshot({path:'/downloads/lktable.png'});
+await b.close();

@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>/مشروع تجريبي/.test(x.textContent||'')); b&&b.click();});await W(2500);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='التحليل'); b&&b.click()});await W(2600);
+const out=await p.evaluate(()=>{const ap=document.querySelector('.boq-approve'); const btn=[...document.querySelectorAll('.boq-approve button')].find(b=>/اعتماد/.test(b.textContent||'')); return {text:ap?ap.innerText.replace(/\s+/g,' ').slice(0,400):null, disabled:btn?btn.disabled:null, label:btn?btn.textContent.trim():null}});
+console.log(JSON.stringify(out,null,1));
+await b.close();

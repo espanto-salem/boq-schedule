@@ -4201,6 +4201,7 @@ export function App() {
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
         {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">الإجمالي المسعّر (مش نهائي): <b>{money(priceSplit.conf + priceSplit.est)} ج.م</b> = مؤكد <b>{money(priceSplit.conf)} ج.م</b> + تقديري <b>{money(priceSplit.est)} ج.م</b>{priceSplit.none ? ` · و${arBand(priceSplit.none)} من غير سعر مش داخل الإجمالي` : ''}. الرقم ده مش نهائي ومينفعش يتعتمد كأنه كذلك.</p> : null}
 
+        {(() => { return null; })()}
         {stepIdx >= 0 && <div className="boq-steps-wrap">
             <nav className="boq-steps" aria-label="خطوات المشروع">
                 {steps.map((s, i) => <button key={s.id} type="button" className={`boq-step${page === s.id ? ' is-on' : ''}${stepIdx > i ? ' is-done' : ''}`} aria-current={page === s.id ? 'step' : undefined} onClick={() => goStep(s.id)}><b>{s.n}</b><span>{s.label}</span></button>)}
@@ -4209,6 +4210,16 @@ export function App() {
                 ? <button type="button" className="boq-btn is-primary boq-stepnext" onClick={() => goStep(project.items.length ? nextStep.id : 'items')}>{project.items.length ? `الخطوة اللي بعدها: ${nextStep.label} ←` : 'ارفع المقايسة الأول ←'}</button>
                 : <span className="boq-stepdone">آخر خطوة في المسار</span>}
             <span className="boq-stepmini">خطوة {stepIdx + 1} من {steps.length} · {steps[stepIdx].label}</span>
+            {winW < 700 && (() => {
+                // على الموبايل: شريط القرارات بيدخل في نفس سطر الخطوات — من غير ما ياكل ارتفاع من الجدول
+                const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
+                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+                const n = sugg + noPred;
+                if (!n) return null;
+                return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
+                    فاضل <b>{n}</b> قرار · ابدأ القرارات
+                </button>;
+            })()}
         </div>}
 
         {importGaps && (importGaps.noRate.length > 0 || importGaps.noQty.length > 0) && <Callout title="بنود ناقصها بيانات (من الملف)" tone="warning">
@@ -4405,8 +4416,7 @@ export function App() {
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}
             </div>
-            {(() => {
-                // سطح ظاهر للمقترحات: المستخدم لازم يشوف إن فيه مقترحات مستنية مراجعته، مش يلاقيها في زرار مخفي
+            {winW >= 700 ? (() => {
                 const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
                 const n = sugg + noPred;
@@ -4415,7 +4425,7 @@ export function App() {
                     <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}</span>.</span>
                     <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
-            })()}
+            })() : null}
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ تعديل العلاقات مفعّل (اضغط للإيقاف)' : 'تعديل العلاقات'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
@@ -4662,9 +4672,9 @@ export function App() {
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>
                         <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
-                        <td data-l="النوع"><select value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
+                        <td data-l="النوع"><select className="boq-lktype" value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted">{automaticLinkNote(r) || (r.src === 'user' ? null : 'من الملف')}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted">{automaticLinkNote(r) || (r.src === 'user' ? 'إدخالك أنت' : r.src === 'kb' ? 'قاعدة التسلسل' : r.src === 'rules' ? 'قواعد المرحلة' : r.src === 'file' ? 'من الملف' : 'معتمدة')}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}

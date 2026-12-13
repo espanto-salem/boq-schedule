@@ -198,7 +198,13 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const delayDays = project.deadline && finishISO ? Math.round((Date.parse(finishISO) - Date.parse(project.deadline)) / 86400000) : 0;
     const lateBlock = delayDays > 0;
     const [delayPlan, setDelayPlan] = useState('');
-    const canApproveNow = !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
+    // قرارات معلّقة = روابط مقترحة محتاجة اعتماد + بنود من غير سابق — الاعتماد مايتمش وهما موجودين
+    const pendingDecisions = useMemo(() => {
+        const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
+        const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+        return sugg + noPred;
+    }, [project.items]);
+    const canApproveNow = pendingDecisions === 0 && !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {
         const total = Math.max(1, schedule.total);
@@ -535,11 +541,13 @@ body { margin: 0; padding: 0; }
             </div> : null}
             {onApprove ? <div className="boq-approve">
                 {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {scoreText(approved.score)}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
-                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {scoreText(quality.score)} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : <p className="boq-note">الدرجة {scoreText(quality.score)} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
+                    {pendingDecisions > 0 && !astate.hardBlock ? <p className="boq-note is-warn" role="status">الحالة: <b>مش جاهز للاعتماد</b> — فاضل {pendingDecisions} قرار معلّق. الدرجة {scoreText(quality.score)} من {QUALITY_GATE}، بس الجدول فيه قرارات لسه محتاجة قرارك.</p> : null}
+                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {scoreText(quality.score)} من {QUALITY_GATE}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : pendingDecisions > 0 ? null : <p className="boq-note">الدرجة {scoreText(quality.score)} عدّت العتبة {QUALITY_GATE}. اكتب اسم المعتمِد واضغط اعتماد.</p>}
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
                     {needOv ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
                     {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
-                    <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={!canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : needOv ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(needOv ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : needOv ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
+                    {pendingDecisions > 0 ? <p className="boq-note is-err" role="alert">فاضل <b>{pendingDecisions}</b> قرار قبل الاعتماد — {pendingDecisions === 1 ? 'قرار واحد' : `${pendingDecisions} قرارات`} لسه محتاجة قرارك (روابط مقترحة أو بنود من غير سابق)، والاعتماد مقفول لحد ما تحسمها. <button type="button" className="boq-linkbtn" onClick={() => onGoPage?.('schedule')}>راجعهم</button></p> : null}
+                    <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={pendingDecisions > 0 ? 'فاضل قرارات معلّقة — راجعها الأول' : !canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : needOv ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(needOv ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : needOv ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
                 </div>}
             </div> : null}
         </div>

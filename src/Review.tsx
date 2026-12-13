@@ -217,10 +217,17 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
                 const total = proposed.length + noPred.length;
                 // طابور القرارات: قرار واحد في المرة، بعدّاد واضح — عشان المستخدم مايعتمدش من غير ما يقرا
-                if (qIdx >= total) return <div className="boq-queue is-done" role="status">
-                    <div className="boq-queue-head"><b>خلصت — مفيش قرارات معلّقة</b><span>الجداول جاهز للمراجعة</span></div>
-                    <div className="boq-queue-acts" style={{ marginTop: 8 }}><button type="button" className="boq-btn is-primary" onClick={() => setQIdx(0)}>رجوع لأول قرار</button></div>
-                </div>;
+                if (qIdx >= total) {
+                    // «خلصت» معناها إن العدّاد بقى صفر فعلًا — مش إن المستخدم شافهم. غير كده بنقول الحقيقة
+                    return total === 0
+                        ? <div className="boq-queue is-done" role="status">
+                            <div className="boq-queue-head"><b>خلصت — مفيش قرارات معلّقة</b><span>الجدول جاهز للمراجعة</span></div>
+                        </div>
+                        : <div className="boq-queue is-done" role="status">
+                            <div className="boq-queue-head"><b>شوفت الـ{total} كلهم — فاضل {total} قرار لسه محتاج قرارك</b><span>العدّاد لسه {total}</span></div>
+                            <div className="boq-queue-acts" style={{ marginTop: 8 }}><button type="button" className="boq-btn is-primary" onClick={() => setQIdx(0)}>رجّعني للأول</button></div>
+                        </div>;
+                }
                 const i = Math.min(qIdx, total - 1);
                 const isLink = i < proposed.length;
                 const cur = isLink ? proposed[i] : null;

@@ -4111,6 +4111,9 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-main.boq-pg-schedule .boq-kpi-value { font-size: 19px; }
   .boq-main.boq-pg-schedule .boq-kpi-note { display: none; }
   .boq-main.boq-pg-schedule .boq-kpihint { display: none; }
+  /* على الموبايل شريط القرارات بقى حبة جوه سطر الخطوات — صفر ارتفاع زيادة */
+  .boq-sugpill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid #c7d7fe; background: #eff4ff; color: #1d2939; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .boq-sugpill b { font-variant-numeric: tabular-nums; }
   /* شريط القرارات سطر واحد على الموبايل — بلوك كبير بيزحّق أول صف الجانتش تحت الشاشة */
   .boq-main.boq-pg-schedule .boq-sugbar { padding: 6px 8px; margin: 4px 0; font-size: 12px; gap: 6px; border-radius: 10px; flex-wrap: nowrap; }
   .boq-main.boq-pg-schedule .boq-sugbar .boq-sugbar-d { display: none; }

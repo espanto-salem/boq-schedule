@@ -1472,7 +1472,8 @@ function makeSample(): Project {
     });
     // Freeze the demo calendar. Updates to the shared holiday pack must not move this example.
     const holidays = ['2027-01-07', '2027-01-25', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-25', '2027-05-01', '2027-05-03', '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18', '2027-06-06', '2027-06-30', '2027-07-23', '2027-08-14', '2027-10-06'];
-    return { demoSeed: DEMO_SEED, start: '2026-12-06', weekend: [5, 6], items: withSuggest, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
+    // الديمو بيبدأ في المستقبل عشان مايقراش كإنه متأخر — التاريخ ثابت مع الـseed عشان المثال مايتغيّرش
+    return { demoSeed: DEMO_SEED, start: '2027-01-03', weekend: [5, 6], items: withSuggest, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
 }
 
 export const DEMO_SEED = 'demo-2026-12-v1';
