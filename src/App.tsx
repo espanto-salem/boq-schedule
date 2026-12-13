@@ -1238,7 +1238,7 @@ export function App() {
             return JSON.stringify([row.id, row.name || '', row.cloudId || '', row.project]);
         } catch (e) { void e; return ''; }
     };
-    const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean }) => {
+    const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean; noVersion?: boolean }) => {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
         // مفيش كتابة لو المحتوى زي اللي متخزن فعلًا (مش زي اللي في الذاكرة: أول بذر للديمو لازم يتكتب)
         const fp = projectFp(next);
@@ -1271,9 +1271,10 @@ export function App() {
         setLibState(next);
         if (ready && !libBroken) setLibStored(next);
         // سجل نسخ: لقطة للمشروع الحالي (بتمنع التكرار وبتعمل فاصل دقيقة بين اللقطات)
+        // فتح مشروع من المكتبة مش تعديل: مفيش لقطة جديدة لما noVersion
         try {
             const entry = next.list.find((row) => row.id === next.current);
-            if (entry) pushVersion(entry.id, { ...entry.project, name: entry.name || entry.project.name });
+            if (entry && !(opts && opts.noVersion)) pushVersion(entry.id, { ...entry.project, name: entry.name || entry.project.name });
         } catch (e) { void e; }
     };
     // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
@@ -1579,7 +1580,7 @@ export function App() {
         setOpenId(null);
         setConfirmClear(false);
         setConfirmDelete(false);
-        commit({ ...libRef.current, current: id });
+        commit({ ...libRef.current, current: id }, false, { noVersion: true });
     };
     // فتح مشروع من المكتبة: بنقفل المكتبة، بنروح لأول تاب، وبنأكد للمستخدم باسم المشروع
     const openEntry = (id: string) => {

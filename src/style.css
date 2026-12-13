@@ -2187,7 +2187,7 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
   .gm-name { padding: 0 4px; }
   .gm-name-t { font-size: 12px; line-height: 1.25; }
   /* على الموبايل مفيش هوفر: زرار فتح الصف لازم يبان عشان الاسم المقصوص يتقري كامل */
-  .gm-name .gm-chev { display: inline-flex; flex: 0 0 auto; }
+  .gm-row .gm-name .gm-chev { display: inline-flex; flex: 0 0 auto; width: 44px; height: 40px; }
   .gm-meta { font-size: 9px; }
 }
 .gm-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; white-space: normal; word-break: break-word; }
@@ -3657,6 +3657,7 @@ html[data-boq-theme="dark"] .gm-meta, html[data-boq-theme="onyx"] .gm-meta { col
 .gm-name { position: sticky; }
 .gm-name .gm-chev { position: absolute; inset-inline-start: 3px; bottom: 2px; width: 18px; height: 16px; padding: 0; border: 0; background: transparent; color: #94a3b8; font-size: 11px; line-height: 1; cursor: pointer; }
 .gm-row.is-open .gm-name-t { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.gm-row.is-open .gm-name-t { padding-bottom: 3px; }
 .gm-row.is-open .gm-name { align-self: stretch; overflow: visible; }
 .gm-more { font-size: 9.5px; line-height: 1.3; color: #475569; font-variant-numeric: tabular-nums; }
 html[data-boq-theme="dark"] .gm-more, html[data-boq-theme="onyx"] .gm-more { color: #cbd5e1; }
