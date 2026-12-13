@@ -4950,3 +4950,7 @@ html body .boq-pdbrate {
   background: var(--ds-bg1, #fdfcfb) !important; padding: 0 10px !important;
   font: inherit !important; color: inherit !important; text-align: center;
 }
+/* تاجات العلاقات: مختصرة (رقم + نوع) والاسم الكامل في شيت عند الدوس */
+html body .boq-deptag-btn { cursor: pointer; font: inherit; min-height: 28px; padding: 2px 8px; border: 1px solid var(--ds-hairline, #e5ebf3); background: var(--ds-bg1, #fdfcfb); color: inherit; }
+@media (max-width: 479px) { html body .boq-deptag-btn { min-height: 44px; min-width: 44px; } }
+html body .boq-deptag-btn { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2507,6 +2507,7 @@ export function App() {
     }, [project.items, project.start, project.weekend, schedule.items]);
     const [importDiffOpen, setImportDiffOpen] = useState(false);
     const [importDiffLimit, setImportDiffLimit] = useState(50);
+    const [depSheet, setDepSheet] = useState<{ title: string; rows: { name: string; meta: string }[] } | null>(null);
     const todayIndex = useMemo(() => {
         const todayIso = todayISO();
         if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayIso + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
@@ -4827,8 +4828,8 @@ export function App() {
                                 <span className={`boq-lkname${lkExpand.includes(it.id) ? ' is-open' : ''}`} title={nm(it.id)}>{nm(it.id)}</span>
                                 {nm(it.id).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes(it.id) ? prev.filter((x) => x !== it.id) : prev.concat([it.id]))}>{lkExpand.includes(it.id) ? 'أقل' : 'عرض الكل'}</button> : null}
                             </td>
-                            <td data-l="السوابق">{myPreds.length ? <>{myPreds.slice(0, 2).map((p) => <span key={p.id} className="boq-deptag" title={`${nm(p.id)} · ${p.type}${p.lag ? `+${p.lag}` : ''}`}>{nm(p.id)} · {p.type}{p.lag ? `+${p.lag}` : ''}</span>)}{myPreds.length > 4 ? <span className="boq-deptag boq-deptag-more" title={myPreds.slice(2).map((p) => nm(p.id)).join(' · ')}>و{myPreds.length - 2} غيرهم</span> : null}</> : <small className="boq-muted">مفيش</small>}</td>
-                            <td data-l="اللواحق">{mySuccs.length ? <>{mySuccs.slice(0, 2).map((s) => <span key={s.id} className="boq-deptag" title={nm(s.id)}>{nm(s.id)}</span>)}{mySuccs.length > 4 ? <span className="boq-deptag boq-deptag-more" title={mySuccs.slice(2).map((s) => nm(s.id)).join(' · ')}>و{mySuccs.length - 2} غيرهم</span> : null}</> : <small className="boq-muted">مفيش</small>}</td>
+                            <td data-l="السوابق">{myPreds.length ? <>{myPreds.slice(0, 2).map((p, i) => <button key={p.id} type="button" className="boq-deptag boq-deptag-btn" title={`${nm(p.id)} · ${p.type}${p.lag ? `+${p.lag}` : ''}`} onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''}` })) })}>{i + 1} · {p.type}{p.lag ? `+${p.lag}` : ''}</button>)}{myPreds.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''}` })) })}>و{myPreds.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
+                            <td data-l="اللواحق">{mySuccs.length ? <>{mySuccs.slice(0, 2).map((s, i) => <button key={s.id} type="button" className="boq-deptag boq-deptag-btn" title={nm(s.id)} onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>{i + 1}</button>)}{mySuccs.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>و{mySuccs.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
                             <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>{winW <= 480 ? 'تعديل' : 'تعديل العلاقات'}</button></td>
                         </tr>;
                     })}</tbody></table></div>
@@ -5866,6 +5867,14 @@ export function App() {
         </div>, document.body)}
         {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
+        </div>, document.body)}
+        {depSheet && createPortal(<div className="boq-modal" role="dialog" aria-label={depSheet.title} onClick={() => setDepSheet(null)}>
+            <div className="boq-modal-in" onClick={(e) => e.stopPropagation()}>
+                <h3 className="boq-h3">{depSheet.title}</h3>
+                <p className="boq-muted" style={{ fontSize: 13 }}>الأسماء كاملة — التاج في الجدول مختصر عشان ميقصّش.</p>
+                <ul className="boq-issues is-scroll">{depSheet.rows.map((r, i) => <li key={i}><b>{i + 1}</b> — {r.name} <span className="boq-muted">({r.meta})</span></li>)}</ul>
+                <button type="button" className="boq-btn is-primary" onClick={() => setDepSheet(null)}>اقفل</button>
+            </div>
         </div>, document.body)}
         {staleBlock && createPortal(<div className="boq-offlinebar is-back is-stale" role="alert">
             <span>تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة من شغلك الأول.</span>
