@@ -782,7 +782,7 @@ export function App() {
     const explicitOutRef = useRef(false);
     // فرق ساعة الجهاز عن السيرفر — ساعة غلط بتخلّي تجديد الدخول يفشل نهائي وFirebase بيسجّل خروج
     const clockSkewRef = useRef(0);
-    useEffect(() => { loadedRef.current = loaded; if (loaded && !bootIds.current.size) libRef.current.list.forEach((e) => bootIds.current.add(e.id)); }, [loaded]);
+    useEffect(() => { loadedRef.current = loaded; }, [loaded]);
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
     const [libRepair, setLibRepair] = useState<string[]>([]);
@@ -1275,8 +1275,6 @@ export function App() {
     }, [ready, libStored, stored, loaded]);
 
     const freshIds = useRef<Set<string>>(new Set());
-    // المشاريع اللي كانت موجودة في التخزين وقت الفتح: مش «جديدة»، فالمدقق ممنوع يكتب فوقها
-    const bootIds = useRef<Set<string>>(new Set());
     // مشروع جديد من ملف: ما بيتعملش غير لما المستخدم يأكد الاستيراد من شاشة المراجعة
     const newProjRef = useRef<{ name: string } | null>(null);
     // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
@@ -1517,7 +1515,7 @@ export function App() {
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
-            const isFresh = freshIds.current.has(current.id) && !fileImported.current.has(current.id) && !bootIds.current.has(current.id);
+            const isFresh = freshIds.current.has(current.id) && !fileImported.current.has(current.id);
             if (!isFresh && (fixed.added || fixed.removed)) {
                 // مشروع محفوظ بيتفتح: ما نغيّرش علاقاته من نفسنا، نعرض الاقتراح بس
                 const base = auditLinks(p);
@@ -1714,15 +1712,7 @@ export function App() {
     const currentDemo = () => libRef.current.list.find((e) => !e.cloudId && !e.broken && e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE));
     // ديمو قديم متخزن (من بيلد أقدم): لو محدش عدّله بنحدّثه في مكانه، ولو عدّله بنسأله الأول
     const staleDemos = () => libRef.current.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED);
-    // «اتعدّل» مش معناه سجل تعديلات بس: أي فرق عن الديمو الأصلي (روابط، أنواع، مدد، بداية) يبقى تعديل
-    // وكان بيتمسح قبل كده لأن الشرط كان بيسأل على log بس — تعديل نوع علاقة كان بيضيع مع كل reload.
-    const demoWasEdited = (e: LibEntry) => {
-        if (Array.isArray(e.project.log) && e.project.log.length > 0) return true;
-        try {
-            const strip = (p: Project) => { const c = { ...(p as unknown as Record<string, unknown>) }; delete c.demoSeed; delete c.name; delete c.log; delete c.whatIf; return JSON.stringify(c); };
-            return strip(e.project) !== strip(SAMPLE as unknown as Project);
-        } catch { return true; }
-    };
+    const demoWasEdited = (e: LibEntry) => Array.isArray(e.project.log) && e.project.log.length > 0;
     const refreshDemo = (ids: string[]) => {
         const lib = libRef.current;
         commit({ ...lib, list: lib.list.map((e) => (ids.includes(e.id) ? { ...e, project: { ...structuredClone(SAMPLE), name: e.name } } : e)) });
