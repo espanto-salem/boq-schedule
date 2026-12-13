@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, wouldCycle } from './boq';
+import { automaticLinkNote, compute, wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -147,6 +147,25 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : '');
     };
     const proposedTotal = proposed.length + (audit?.missing?.length || 0);
+    // أثر المقترحات قبل الاعتماد: لو اعتمدت المعروض كله، النهاية والحرجة بيروحوا فين؟ وفيه حلقة؟
+    // ده مش زرار اعتماد جماعي — ده تحذير بيمنع الاعتماد الأعمى
+    const impact = useMemo(() => {
+        const list = proposed.filter((r) => r.pred.status === 'suggested' || r.pred.status === 'proposed');
+        if (!list.length) return null;
+        const keys = new Set(list.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
+        const items = project.items.map((it) => ({
+            ...it,
+            preds: it.preds.map((p) => (keys.has(`${it.id}|${p.id}|${p.type}`) ? { ...p, status: 'accepted' as const } : p)),
+        }));
+        const before = compute(project);
+        const after = compute({ ...project, items });
+        return {
+            n: list.length,
+            t0: Math.round(before.total), t1: Math.round(after.total),
+            c0: before.criticalIds.length, c1: after.criticalIds.length,
+            cycle: !!after.cycle,
+        };
+    }, [project, proposed]);
     // «اعتماد الكل» بيعد اللي يستاهل اعتماد جماعي بس — المقترحات منخفضة الثقة بتتعرض كفكرة وتتعمد فردي
     const acceptCount = proposed.filter((r) => r.pred.conf !== 'low').length + (audit?.missing?.length || 0);
 
@@ -195,7 +214,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
-                <button type="button" className="boq-btn is-primary" disabled={!acceptCount} onClick={acceptShown}>اعتماد الكل ({acceptCount})</button>
+                {/* مفيش اعتماد جماعي: الاعتماد واحد واحد بحرس حلقة — أثر الاعتماد كله معروض كتحذير */}
+                {impact ? <span className={`boq-impact${impact.cycle || impact.t1 < impact.t0 ? ' is-bad' : ''}`}>
+                    لو اعتمدت الـ{impact.n} المعروضين كلهم: النهاية {impact.t0} ← {impact.t1} يوم عمل · الحرجة {impact.c0} ← {impact.c1}
+                    {impact.cycle ? ' · هيطلع حلقة دائرية — مفيش اعتماد جماعي، اعتمد واحد واحد' : ''}
+                </span> : null}
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
             {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق النظام: {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}

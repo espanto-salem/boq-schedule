@@ -4400,6 +4400,15 @@ export function App() {
                     <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
                 </div>}
             </div>
+            {(() => {
+                // سطح ظاهر للمقترحات: المستخدم لازم يشوف إن فيه مقترحات مستنية مراجعته، مش يلاقيها في زرار مخفي
+                const n = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
+                if (!n) return null;
+                return <div className="boq-sugbar" role="status">
+                    <span>فيه <b>{n}</b> رابط مقترح مستني مراجعتك — مش داخل حساب الجدول قبل ما تعتمده.</span>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>راجعهم</button>
+                </div>;
+            })()}
             <div className="boq-linkbar">
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ تعديل العلاقات مفعّل (اضغط للإيقاف)' : 'تعديل العلاقات'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>

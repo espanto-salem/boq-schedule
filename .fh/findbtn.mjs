@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1440,height:1000});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(700);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(800);
+await p.evaluate((proj)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'p1',list:[{id:'p1',name:'مقايسة الخصوص',project:proj}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(4500);
+const out=await p.evaluate(()=>({page:(document.querySelector('.boq-top h1')||{}).textContent, hasText:document.body.innerText.includes('اقترح العلاقات'), rel:[...document.querySelectorAll('button')].map(x=>(x.textContent||'').trim()).filter(t=>/علاق/.test(t)).slice(0,10)}));
+console.log(JSON.stringify(out));
+await b.close();

@@ -4075,6 +4075,10 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 
 /* على الموبايل: البدائل مقفولة في سطر، وشرح سبب النهاية مقصوص في سطرين — عشان أول صف جدول يبان بدري */
 .boq-mobacc-sum { display: none; }
+.boq-impact { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ds-ink-2); background: var(--ds-raised); border: 1px solid var(--ds-hairline); border-radius: 999px; padding: 6px 10px; }
+.boq-impact.is-bad { color: #b42318; border-color: #f0b4ae; background: #fef3f2; }
+.boq-sugbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border: 1px solid #c7d7fe; background: #eff4ff; border-radius: 12px; font-size: 13px; color: #1d2939; }
+.boq-sugbar b { font-variant-numeric: tabular-nums; }
 /* موبايل: على تبويب الجدول خلّي الجانتش أول حاجة في الشاشة */
 @media (max-width: 480px) {
   .boq-main.boq-pg-schedule { display: flex; flex-direction: column; }
