@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Computed, type Project, type Schedule, arBand } from './boq';
+import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Computed, type Project, type Schedule, arBand, arRel } from './boq';
 
 // جانت الموبايل المبسّط: عمود اسم ضيق على الشمال + بارات على خط زمني أفقي.
 // البنود بترسم بنافذة (virtualization) عشان 4000 بند تفضل سريعة على الموبايل.
@@ -44,11 +44,17 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const [boxW, setBoxW] = useState(360);
     const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 104 : 152));
     const [selId, setSelId] = useState<string | null>(null);
+    // الشيت (تفاصيل البند) بقى طبقة منفصلة عن الاختيار: الاختيار بيفضل بعد ما تقفل الشيت
+    // عشان أسهم البند المختار تفضل ظاهرة على الجانت
+    const [sheetOpen, setSheetOpen] = useState(false);
     // صف مفتوح بالكامل: الاسم كامل والأرقام كلها، والقفل تاني بنفس السهم. عمود الاسم ما بيعرضش
     const [openId, setOpenId] = useState<string | null>(null);
     const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
     const [viewOpen, setViewOpen] = useState(false);
+    // أسهم العلاقات: الافتراضي «علاقات البند المختار بس»، وزرار «كل الأسهم» بيفتح اللي في الشاشة بسقف
+    const [allArrows, setAllArrows] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
+    const arrowMsRef = useRef(0);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
     const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
     const skipClickRef = useRef(false);
@@ -168,6 +174,74 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const dateOf = (i: number) => { if (view && cal.length) return fmtDate(new Date(cal[Math.max(0, Math.min(i, cal.length - 1))] + 'T00:00:00Z')); const d = dateFor(project.start, i, weekend); return d ? fmtDate(d) : '—'; };
     const endOf = (it: Computed) => dateOf(it.es + Math.max(1, it.dur) - 1);
 
+    // ===== أسهم العلاقات (موبايل) =====
+    // الرسم بيغطي الصفوف المرسومة بس (نافذة الـvirtualization)، فالتكلفة ثابتة مهما كبر المشروع.
+    // المحور LTR زي البارات: x بيكبر مع الوقت، فالأسهم بتمشي من الشمال لليمين.
+    const ARROW_CAP = 60;
+    const winItems = items.slice(first, last);
+    // الأسهم لصفوف الشاشة بس (±2 صف) — السهم اللي رايح لصف بره الشاشة بيرسم خط طويل ملهوش لازمة
+    const visFirst = Math.max(first, Math.floor(scrollTop / ROW_H) - 2);
+    const visLast = Math.min(last, Math.ceil((scrollTop + boxH) / ROW_H) + 2);
+    const rowOf = new Map<string, number>();
+    winItems.forEach((it, i) => rowOf.set(it.id, i));
+    const barStart = (it: Computed) => nameW + it.es * dayW;
+    const barEnd = (it: Computed) => nameW + it.es * dayW + Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW);
+    const yOf = (it: Computed) => (rowOf.get(it.id) as number) * ROW_H + ROW_H / 2;
+    const arrowT0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relMilestone = 0; let relOff = 0; let relCap = 0;
+    const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean }[] = [];
+    if (virt) {
+        type Cand = { to: Computed; from: Computed; type: string; ctrl: number; hot: boolean };
+        const cand: Cand[] = [];
+        items.forEach((to) => {
+            (to.preds || []).forEach((pr) => {
+                if ((pr as { status?: string }).status === 'suggested') { relSuggested += 1; return; }
+                relTotal += 1;
+                const from = byId.get(pr.id);
+                if (!from) { relMissing += 1; return; }
+                if (from.milestone || to.milestone) { relMilestone += 1; return; }
+                const tRow = rowOf.get(to.id); const fRow = rowOf.get(pr.id);
+                if (tRow === undefined || fRow === undefined) { relOff += 1; return; }
+                const tAbs = first + tRow; const fAbs = first + fRow;
+                if (tAbs < visFirst || tAbs >= visLast || fAbs < visFirst || fAbs >= visLast) { relOff += 1; return; }
+                const pick = allArrows || (!!selId && (to.id === selId || pr.id === selId));
+                if (!pick) return;
+                const lt = pr.type || 'FS';
+                cand.push({ to, from, type: lt, ctrl: (lt === 'FS' || lt === 'FF' ? from.ef : from.es) + (pr.lag || 0), hot: !!(from.critical && to.critical) });
+            });
+        });
+        const best = new Map<string, number>();
+        cand.forEach((c) => { const cur = best.get(c.to.id); if (cur === undefined || c.ctrl > cur) best.set(c.to.id, c.ctrl); });
+        // الأهم الأول (حرج، وبعدين السهم المحرّك) عشان السقف ما يقطعش أهم العلاقات
+        cand.sort((a, b) => (Number(b.hot) - Number(a.hot))
+            || (Number(Math.abs((best.get(b.to.id) as number) - b.ctrl) < 0.001) - Number(Math.abs((best.get(a.to.id) as number) - a.ctrl) < 0.001))
+            || (a.to.es - b.to.es));
+        if (cand.length > ARROW_CAP) relCap = cand.length - ARROW_CAP;
+        const lanes = new Map<number, number>();
+        cand.slice(0, ARROW_CAP).forEach((c) => {
+            const x1 = c.type === 'SS' || c.type === 'SF' ? barStart(c.from) : barEnd(c.from);
+            const x2 = c.type === 'FF' || c.type === 'SF' ? barEnd(c.to) : barStart(c.to);
+            const y1 = yOf(c.from); const y2 = yOf(c.to);
+            const up = y2 < y1;
+            const k = Math.round(x2 / 8);
+            const n = lanes.get(k) || 0; lanes.set(k, n + 1);
+            const fan = Math.max(-3, Math.min(3, n)) * 1.4;
+            const cy = (up ? y1 - ROW_H * 0.34 : y1 + ROW_H * 0.34) + fan;
+            const ye = y2 + (up ? 7 : -7);
+            arrows.push({ head: up ? 'up' : 'down', hot: c.hot, drive: Math.abs((best.get(c.to.id) as number) - c.ctrl) < 0.001, pts: [[x1, y1], [x1, cy], [x2, cy], [x2, ye]] });
+        });
+    }
+    arrowMsRef.current = typeof performance !== 'undefined' ? performance.now() - arrowT0 : 0;
+    if (typeof window !== 'undefined') (window as unknown as { __gmArrowMs?: number }).__gmArrowMs = arrowMsRef.current;
+    const relDrawn = arrows.length;
+    const relHidden = Math.max(0, relTotal - relDrawn);
+    const hiddenWhy = [relOff ? 'طرف بره الشاشة' : '', relCap ? `سقف ${ARROW_CAP}` : '', relMilestone ? 'بند معلم' : '', relMissing ? 'سابق مش موجود' : ''].filter(Boolean).join(' · ');
+    const arrowText = !virt
+        ? `${arRel(relTotal)} معتمدة · الأسهم مقفولة وانت فاتح صف (اقفل الصف ترجع)`
+        : (!allArrows && !selId)
+            ? `${arRel(relTotal)} معتمدة · اختار بند تشوف علاقاته${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`
+            : `${arRel(relTotal)} معتمدة · ${arRel(relDrawn)} ظاهرة${relHidden ? ` · ${arRel(relHidden)} مش مرسومة${hiddenWhy ? ` (${hiddenWhy})` : ''}` : ''}${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`;
+
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
             <div className="gm-zooms" dir="rtl">
@@ -183,6 +257,10 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 </select>
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
+            <div className="gm-arrowbar" dir="rtl">
+                <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
+                <span className="gm-arrcount">{arrowText}</span>
+            </div>
             {viewOpen ? <div className="gm-viewpop" role="menu" aria-label="نوع العرض والدليل" dir="rtl">
                 <div className="gm-viewpop-row">
                     <button type="button" role="menuitemradio" aria-checked={!view || view === 'gantt'} className={`boq-pill${!view || view === 'gantt' ? ' is-on' : ''}`} onClick={() => { onView?.('gantt'); setViewOpen(false); }}>جانت</button>
@@ -214,8 +292,24 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 onPointerLeave={onDragEnd}
             >
                 <div style={{ height: topPad }} />
+                {virt && arrows.length ? (
+                    <svg className="gm-arrows" aria-hidden="true" width={nameW + trackW} height={winItems.length * ROW_H} viewBox={`0 0 ${nameW + trackW} ${winItems.length * ROW_H}`} style={{ top: topPad }}>
+                        {arrows.map((a, i) => {
+                            const last = a.pts[a.pts.length - 1];
+                            const head = a.head === 'up'
+                                ? `${last[0]},${last[1]} ${last[0] - 4},${last[1] + 7} ${last[0] + 4},${last[1] + 7}`
+                                : `${last[0]},${last[1]} ${last[0] - 4},${last[1] - 7} ${last[0] + 4},${last[1] - 7}`;
+                            return (
+                                <g key={`${a.pts[0][0]}-${i}`} className={`gm-arrow${a.hot ? ' is-hot' : ''}${a.drive ? ' is-drive' : ''}`}>
+                                    <polyline points={a.pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ')} />
+                                    <polygon points={head} />
+                                </g>
+                            );
+                        })}
+                    </svg>
+                ) : null}
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id || fullNames ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); }}>
+                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id || fullNames ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); setSheetOpen(true); }}>
                         <div className="gm-name" dir="rtl" title={it.name}>
                             {linkMode && onToggle ? <button type="button" className={`gm-pick${selected?.includes(it.id) ? ' is-on' : ''}`} aria-pressed={!!selected?.includes(it.id)} aria-label={selected?.includes(it.id) ? 'شيل البند من الاختيار' : 'اختار البند للربط'} onClick={(e) => { e.stopPropagation(); onToggle(it.id); }}>{selected?.includes(it.id) ? '✓' : ''}</button> : null}
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
@@ -223,7 +317,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             <span className="gm-meta"><bdi>{it.dur} يوم</bdi> · <bdi dir="ltr">{dmy(it.es)} → {dmy(Math.max(it.es, it.ef - 1))}</bdi></span>
                             {openId === it.id ? <span className="gm-more">النهاية {endOf(it)}{it.critical ? ' · مسار حرج' : ''}</span> : null}
                             {/* عمود الاسم 3 سطور بالقصد؛ الطريق للاسم الكامل لازم يبقى ظاهر ومقاسه 44 */}
-                            {openId === it.id ? <button type="button" className="gm-fullname" onClick={(e) => { e.stopPropagation(); setSelId(it.id); }}>اقرأ الاسم كامل</button> : null}
+                            {openId === it.id ? <button type="button" className="gm-fullname" onClick={(e) => { e.stopPropagation(); setSelId(it.id); setSheetOpen(true); }}>اقرأ الاسم كامل</button> : null}
                             {/* سهم صغير: بيفتح الصف كامل (اسم كامل + أرقام) وبيقفله تاني — من غير ما يوسّع العمود */}
                             {openId === it.id ? <button type="button" className="gm-chev gm-chev-top" aria-label="اقفل تفاصيل الصف" onClick={(e) => { e.stopPropagation(); setOpenId(null); }}>▴</button> : null}
                             <button type="button" className="gm-chev" aria-expanded={openId === it.id} aria-label={openId === it.id ? 'اقفل تفاصيل الصف' : 'افتح تفاصيل الصف'} onClick={(e) => { e.stopPropagation(); setOpenId(openId === it.id ? null : it.id); }}>{openId === it.id ? '▴' : '▾'}</button>
@@ -240,12 +334,12 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 ))}
                 <div style={{ height: botPad }} />
             </div>
-            {sel ? (
-                <div className="gm-sheet-back" onClick={() => setSelId(null)}>
+            {sel && sheetOpen ? (
+                <div className="gm-sheet-back" onClick={() => setSheetOpen(false)}>
                     <div className="gm-sheet" dir="rtl" role="dialog" aria-label="تفاصيل البند" onClick={(e) => e.stopPropagation()}>
                         <div className="gm-sheet-head">
                             <b>{sel.name || 'بند بدون اسم'}</b>
-                            <button type="button" className="boq-x" aria-label="اقفل" onClick={() => setSelId(null)}>×</button>
+                            <button type="button" className="boq-x" aria-label="اقفل" onClick={() => setSheetOpen(false)}>×</button>
                         </div>
                         <div className="gm-sheet-grid">
                             <span>البداية</span><b>{dateOf(sel.es)}</b>

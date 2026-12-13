@@ -5044,3 +5044,14 @@ html body .boq-lkname { white-space: normal !important; overflow: hidden !import
   html body .boq-gantt .boq-gbody > .boq-glabel.is-item { min-height: 44px !important; align-items: center !important; }
   html body .boq-gantt .boq-gbody > .boq-gtrack { min-height: 44px !important; }
 }
+
+/* أسهم العلاقات في جانت الموبايل: طبقة SVG فوق الصفوف، مش أهداف لمس */
+.gm-arrows { position: absolute; left: 0; pointer-events: none; z-index: 2; overflow: visible; }
+.gm-arrow polyline { fill: none; stroke: #2563eb; stroke-width: 1.5; stroke-opacity: .55; stroke-linejoin: round; }
+.gm-arrow polygon { fill: #2563eb; fill-opacity: .7; }
+.gm-arrow.is-drive polyline { stroke-opacity: .9; }
+.gm-arrow.is-hot polyline { stroke: #d62836; stroke-opacity: .9; }
+.gm-arrow.is-hot polygon { fill: #d62836; fill-opacity: .95; }
+.gm-arrowbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line, #e2e8f0); }
+.gm-arrowbar .boq-pill { min-height: 44px; min-width: 44px; }
+.gm-arrcount { font-size: 12.5px; color: var(--muted, #64748b); }
