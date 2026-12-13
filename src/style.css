@@ -2186,7 +2186,8 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
   .gm-head-name, .gm-name { width: 140px; min-width: 140px; }
   .gm-name { padding: 0 4px; }
   .gm-name-t { font-size: 12px; line-height: 1.25; }
-  .gm-name .gm-chev { display: none; }
+  /* على الموبايل مفيش هوفر: زرار فتح الصف لازم يبان عشان الاسم المقصوص يتقري كامل */
+  .gm-name .gm-chev { display: inline-flex; flex: 0 0 auto; }
   .gm-meta { font-size: 9px; }
 }
 .gm-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; white-space: normal; word-break: break-word; }
