@@ -4648,3 +4648,14 @@ html[data-boq-theme="blue"] {
   --ds-side-input-ink: #12233f; --ds-side-on-bg: #dce8f9; --ds-side-on-ink: #24488a;
   color-scheme: light;
 }
+
+/* 390/360 — كروت الجدول: كانت مقصوصة (القيمة فوق اللابل والنوت مخفي) في ‎v202612131203 كمان.
+   هنا بتترجع بنفس شكل كروت التكلفة/الإنتاجية: لابل + قيمة + نوت، وارتفاع طبيعي. */
+@media (max-width: 700px) {
+  html body .boq-main.boq-pg-schedule .boq-kpis { max-height: none !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { max-height: none !important; min-height: 0 !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { flex: 0 0 auto !important; width: auto !important; min-width: 152px !important; padding: 9px 10px !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-label { font-size: 11px; line-height: 1.35; white-space: nowrap; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 19px !important; line-height: 1.2; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-note { display: block !important; font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
+}
