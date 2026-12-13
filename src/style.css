@@ -4724,3 +4724,9 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
 /* اختيار المشروع جوه «المزيد» على الموبايل — بدل ما تنزل 3000px لآخر الصفحة */
 .boq-moresel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin: 0 0 6px; border-radius: 12px; background: var(--ds-raised); border: 1px solid var(--ds-hairline); }
 .boq-moresel select { width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--ds-line); background: var(--ds-bg1); color: var(--ds-ink); font: inherit; padding-inline: 10px; }
+
+/* أفوردنس التوسيع في جانت الموبايل: كان سهم 18×16 شفاف — بقى زرار 44×44 بحدود ظاهرة */
+@media (max-width: 700px) {
+  html body .boq-gantt .gm-name .gm-chev { position: static; transform: none; width: 44px; height: 44px; min-width: 44px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: var(--ds-raised); color: var(--ds-ink); display: inline-flex; align-items: center; justify-content: center; }
+  html body .boq-gantt .gm-row.is-open .gm-name .gm-chev { background: var(--ds-ink); color: var(--ds-bg1); border-color: var(--ds-ink); }
+}
