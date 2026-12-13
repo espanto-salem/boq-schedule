@@ -1,21 +1,32 @@
 import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
 const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const mod=JSON.parse(JSON.stringify(proj));
+const it=mod.items.find(x=>x.code==='16-1'); it.prod=1; it.crew=2;
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage();
-await p.setViewport({width:1440,height:900,deviceScaleFactor:1});
-await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(2500);
-const tabs=await p.evaluate(()=>[...document.querySelectorAll('nav button, .boq-nav button, aside button')].map(x=>(x.textContent||'').trim()).slice(0,12));
-console.log('TABS', JSON.stringify(tabs));
-const nav=await p.evaluate(()=>{
-  const b=[...document.querySelectorAll('button,a')].find(x=>/✦/.test(x.textContent||''));
-  if(b){b.click();return (b.textContent||'').trim().slice(0,24);}
-  return null;
-});
-console.log('NAV', JSON.stringify(nav));
-await W(3000);
-const k=await p.evaluate(()=>({labels:[...document.querySelectorAll('.boq-sim-kpi-label')].map(x=>(x.textContent||'').trim()), nums:[...document.querySelectorAll('.boq-sim-num,.boq-sim-run')].map(x=>(x.textContent||'').trim())}));
-console.log('KPI', JSON.stringify(k));
-await p.screenshot({path:'/downloads/mobile/sim-1440.png'});
+async function measure(data,label){
+  const ctx=await b.createBrowserContext();
+  const p=await ctx.newPage(); await p.setViewport({width:1280,height:1000});
+  const seed=JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:data}]});
+  await p.evaluateOnNewDocument((s)=>{ try{ localStorage.setItem('boq.projects.v1', s); }catch(e){} }, seed);
+  await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(1000);
+  await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1200);
+  await p.reload({waitUntil:'networkidle2'});await W(5500);
+  const kpis=await p.evaluate(()=>[...document.querySelectorAll('.boq-kpi')].map(c=>c.innerText.replace(/\n/g,' | ')));
+  const rows=await p.evaluate(()=>[...document.querySelectorAll('.gm-row')].map(r=>[(r.querySelector('.gm-name-t')||{}).textContent?.trim().slice(0,24), (r.querySelector('.gm-meta')||{}).textContent?.trim()]));
+  await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/المزيد/.test(x.textContent||'')); b&&b.click()});await W(700);
+  await p.evaluate(()=>{const s=[...document.querySelectorAll('button,a,li')].find(x=>(x.textContent||'').trim()==='التحليل'); s&&s.click()});await W(2800);
+  const txt=await p.evaluate(()=>document.body.innerText);
+  const issues=await p.evaluate(()=>[...document.querySelectorAll('.boq-issues li .boq-issue-text')].map(x=>x.textContent.trim().slice(0,60)).slice(0,8));
+  const score=(txt.match(/الدرجة [\d.]+[^\n]{0,40}/)||[])[0];
+  const absurd=(txt.match(/إنتاجية[^\n]{0,60}/)||[])[0]||null;
+  await ctx.close();
+  return {label, kpis, score, absurd, rows, issues};
+}
+const before=await measure(proj,'before');
+const after=await measure(mod,'after');
+const mb=new Map(before.rows), ma=new Map(after.rows);
+const changed=[...mb.keys()].filter(k=>ma.get(k)!==mb.get(k)).map(k=>({item:k, before:mb.get(k), after:ma.get(k)}));
+console.log(JSON.stringify({before:{kpis:before.kpis,score:before.score,absurd:before.absurd,issues:before.issues,rowCount:before.rows.length},after:{kpis:after.kpis,score:after.score,absurd:after.absurd,issues:after.issues,rowCount:after.rows.length},changedCount:changed.length,changed:changed.slice(0,10)},null,1));
 await b.close();
