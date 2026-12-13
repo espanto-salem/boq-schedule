@@ -635,7 +635,7 @@ td[data-l="المصدر"],th:has(+ th){white-space:nowrap}
 @media(max-width:700px){.boq-lib-add{grid-template-columns:1fr 1fr}.boq-lib-add>:first-child,.boq-lib-add>:nth-child(5),.boq-lib-add>button{grid-column:1/-1}
 .boq-libtable thead{display:none}.boq-libtable tr{display:block;border:1px solid var(--ds-line);color:var(--ds-ink);border-radius:10px;margin:8px 0;padding:6px}.boq-libtable td{display:flex;justify-content:space-between;gap:8px;padding:4px 6px;border:0}.boq-libtable td[data-l]::before{content:attr(data-l);color:var(--ds-ink-3);font-size:13px}}
 .boq-linkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.boq-linkbar select,.boq-lag input{min-height:38px}.boq-lag input{width:64px}
+.boq-linkbar select,.boq-lag input{min-height:44px}.boq-lag input{width:64px}
 .boq-gbody .is-sel{background:rgba(60,120,220,.16)!important;outline:2px solid rgba(60,120,220,.55);outline-offset:-2px}
 .boq-gbody .is-target{background:rgba(30,160,90,.22)!important}
 .boq-lkacts{white-space:nowrap}
