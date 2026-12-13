@@ -4954,3 +4954,15 @@ html body .boq-pdbrate {
 html body .boq-deptag-btn { cursor: pointer; font: inherit; min-height: 28px; padding: 2px 8px; border: 1px solid var(--ds-hairline, #e5ebf3); background: var(--ds-bg1, #fdfcfb); color: inherit; }
 @media (max-width: 479px) { html body .boq-deptag-btn { min-height: 44px; min-width: 44px; } }
 html body .boq-deptag-btn { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* مدير العلاقات على الموبايل: النوع والفارق بعرض كافي، والاسم كامل بيلتف ومفتوح بلمسة */
+@media (max-width: 479px) {
+  html body .boq-linkedit-row { display: grid !important; grid-template-columns: 1fr !important; gap: 6px !important; align-items: stretch !important; }
+  html body .boq-linkedit-row > .boq-linkedit-pair { grid-column: 1 / -1 !important; width: 100% !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: start !important; min-height: 44px !important; line-height: 1.5 !important; }
+  html body .boq-linkedit-row > select { min-width: 96px !important; width: auto !important; min-height: 44px !important; font-size: 13px !important; }
+  html body .boq-linkedit-row > input { min-width: 96px !important; min-height: 44px !important; }
+  html body .boq-linkedit-src { white-space: normal !important; }
+}
+/* الجدول التفصيلي على الموبايل: الليبل والقيمة بيلتفوا بدل ما يتقصّوا بنقط */
+@media (max-width: 479px) {
+  html body .boq-tr > span[data-label] { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}

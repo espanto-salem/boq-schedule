@@ -4622,7 +4622,7 @@ export function App() {
                                     const pred = byId.get(p.id);
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
-                                        <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
+                                        <button type="button" className="boq-linkedit-pair boq-deptag-btn" onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: pred?.name || p.id, meta: 'سابق' }, { name: succ.name, meta: 'لاحق' }] })}>{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</button>
                                         <span className="boq-linkedit-src" data-l="المصدر">{linkSourceLabel(p)}<span className="boq-lksrc-st"> · {linkStatusLabel(p)}</span></span>
                                         <select value={p.type} title={LINK_LABEL[p.type]} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>

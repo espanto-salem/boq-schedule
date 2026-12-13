@@ -1,0 +1,57 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const FILE='/downloads/his119.xlsx';
+const out={};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900,deviceScaleFactor:2});
+const dialogs=[]; p.on('dialog', async d=>{ dialogs.push(d.message().slice(0,180)); await d.accept(); });
+await p.evaluateOnNewDocument(()=>{ try{ localStorage.clear(); localStorage.setItem('boq.theme.v1','light'); }catch(e){} });
+await p.goto('https://gadwal.web.app/?r='+Date.now(),{waitUntil:'networkidle2'});await W(1000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+const goTab=async(t)=>{await p.evaluate((t)=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>20&&q.height>15;}); const el=c.find(x=>(x.textContent||'').trim()===t); el&&el.click();},t); await W(1800);};
+await goTab('البنود');
+await p.evaluate(()=>{document.querySelectorAll('details').forEach(d=>{d.open=true;});}); await W(600);
+const inputs=await p.$$('input[type=file]');
+await inputs[0].uploadFile(FILE);
+await W(7000);
+out.modal=await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); if(!m) return null; return {text:(m.innerText||'').slice(0,400).replace(/\n/g,' | '), btns:[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).slice(0,8)};});
+// السطور المترددة جوه المراجعة
+out.unresolved=await p.evaluate(()=>{
+  const num=(document.body.innerText.match(/مترددة مش هتتضاف:\s*(\d+)/)||[])[1]||null;
+  const d=[...document.querySelectorAll('details')].find(x=>/مترددة/.test(x.textContent||''));
+  if(!d) return {num, found:false};
+  d.open=true; return {num, found:true, rendered:d.querySelectorAll('.boq-issues li').length};
+});
+out.step1=await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); if(!m) return null; const b=[...m.querySelectorAll('button')].find(x=>/مشروع جديد باسم الملف/.test(x.textContent||'')); if(b){b.click(); return b.textContent.trim();} return null;});
+await W(8000);
+out.review=await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); const t=(document.body.innerText||''); const num=(t.match(/مترددة مش هتتضاف:\s*(\d+)/)||[])[1]||null; const d=[...document.querySelectorAll('details')].find(x=>/مترددة/.test(x.textContent||'')); if(d)d.open=true; return {modal:!!m, btns:m?[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).slice(0,8):[], num, rendered:d?d.querySelectorAll('.boq-issues li').length:null};});
+out.confirm=await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); if(!m) return null; const b=[...m.querySelectorAll('button')].find(x=>/استورد|أكد|تأكيد|كمّل|موافق|تم/.test(x.textContent||'')); if(b){b.click(); return b.textContent.trim();} return null;});
+await W(9000);
+const readP=()=>p.evaluate(()=>{const st=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}'); const cur=st.current; const prj=(st.list||[]).find(e=>e.id===cur)?.project||{}; return {cur, name:(st.list||[]).find(e=>e.id===cur)?.name, items:(prj.items||[]).length, pins:(prj.items||[]).filter(x=>x.pin!=null).length};});
+out.afterImport=await readP();
+// نغيّر مدة أول بند عشان الحساب يختلف عن الملف
+await goTab('البنود');
+await p.evaluate(()=>{document.querySelectorAll('details').forEach(d=>{d.open=true;});}); await W(600);
+const durInp=await p.evaluateHandle(()=>{const els=[...document.querySelectorAll('input')].filter(e=>/مدة/.test(e.getAttribute('aria-label')||'')); return els[0]||null;});
+const de=durInp.asElement();
+if(de){ await de.click({clickCount:3}); await de.type('45'); await p.keyboard.press('Tab'); await W(2500); }
+out.durChanged=!!de;
+await goTab('الجدول');
+await p.evaluate(()=>{document.querySelectorAll('details').forEach(d=>{d.open=true;});}); await W(1500);
+out.diffHead=await p.evaluate(()=>{const btn=[...document.querySelectorAll('button')].find(x=>/شوف الفروق/.test(x.textContent||'')); if(!btn) return {found:false}; btn.click(); const t=(document.body.innerText.match(/الجدول بعد الحساب مختلف عن الملف في (\d+) بند/)||[])[1]||null; return {found:true, count:t};});
+await W(1500);
+const diffState=async()=>p.evaluate(()=>{const tbl=[...document.querySelectorAll('table')].find(t=>/بعد الحساب/.test(t.textContent||'')); if(!tbl) return null; const rows=tbl.querySelectorAll('tbody tr'); const cell=rows[0]?.querySelector('td'); const cs=cell?getComputedStyle(cell):null; const more=[...document.querySelectorAll('button')].find(x=>/عرض المزيد/.test(x.textContent||'')); return {rows:rows.length, ws:cs?cs.whiteSpace:'', cellH:cell?Math.round(cell.getBoundingClientRect().height):0, more:more?more.textContent.trim():null};});
+out.diff1=await diffState();
+await p.evaluate(()=>{const m=[...document.querySelectorAll('button')].find(x=>/عرض المزيد/.test(x.textContent||'')); m&&m.click();}); await W(1200);
+out.diff2=await diffState();
+await p.screenshot({path:'/downloads/diff-1280.png'});
+out.before=await readP();
+out.restoreClicked=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/رجّع أرقام الملف/.test(x.textContent||'')); if(b){b.click(); return true;} return false;});
+await W(2000);
+out.after=await (async()=>{const r=await readP(); const toast=await p.evaluate(()=>{const t=document.querySelector('.boq-toast'); return {txt:(t?.innerText||'').slice(0,90), undo:[...(t?.querySelectorAll('button')||[])].map(x=>x.textContent.trim())};}); return {...r, ...toast};})();
+out.undoClicked=await p.evaluate(()=>{const b=[...document.querySelectorAll('.boq-toast button')].find(x=>/تراجع/.test(x.textContent||'')); if(b){b.click(); return true;} return false;});
+await W(2000);
+out.afterUndo=await (async()=>{const r=await readP(); const t=await p.evaluate(()=>(document.querySelector('.boq-toast')?.innerText||'').slice(0,80)); return {...r, toast:t};})();
+out.dialogs=dialogs;
+console.log(JSON.stringify(out,null,1));
+await b.close();
