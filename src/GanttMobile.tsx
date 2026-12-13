@@ -171,6 +171,10 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
+                {/* موبايل: المقياس select واحد بارتفاع 44 بدل أربع پيلات — مواصفة 390 */}
+                <select className="boq-input gm-zoomsel" aria-label="مقياس الجدول" value={zoom} onChange={(e) => setZoom(e.target.value as ZoomKey)}>
+                    {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
+                </select>
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
             {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}

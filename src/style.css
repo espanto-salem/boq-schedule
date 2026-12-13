@@ -4246,3 +4246,16 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   html body .boq-main input.boq-input, html body .boq-main input[type="date"], html body .boq-main input[type="number"], html body .boq-main input[type="text"] { min-height: 44px !important; }
   html body .boq-main .boq-idel, html body .boq-main .boq-x { min-width: 44px !important; }
 }
+
+/* 390: التحكمات فوق الجانت تنزل من 625px لـ<=464 — سطر واحد للأزرار والپيلات والمقياس select */
+@media (max-width: 480px) {
+  html body .boq-main.boq-pg-schedule .boq-linkbar > .boq-btn { flex: 1 1 calc(50% - 4px) !important; min-width: 0; }
+  html body .boq-main.boq-pg-schedule .boq-tools { flex-wrap: wrap; gap: 4px; }
+  html body .boq-main.boq-pg-schedule .boq-tools .boq-pills { display: contents; }
+  html body .boq-main.boq-pg-schedule .boq-tools .boq-pill { flex: 0 0 auto; padding: 0 8px; font-size: 12px; }
+  html body .gm-zooms { display: flex; align-items: center; gap: 6px; }
+  html body .gm-zooms .boq-pill { display: none !important; }
+  html body .gm-zoomsel { display: block !important; min-height: 44px; flex: 1 1 auto; }
+  html body .gm-legend { font-size: 11px; }
+}
+html body .gm-zoomsel { display: none; }
