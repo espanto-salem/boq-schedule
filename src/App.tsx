@@ -760,7 +760,9 @@ export function App() {
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
     const [libRepair, setLibRepair] = useState<string[]>([]);
-    const [openId, setOpenId] = useState<string | null>(null);
+    // البند المفتوح بيتحفظ في الجلسة: أي ريلود (تحديث نسخة، رجوع من السكون) ما يقفلش البند اللي انت شغال عليه
+    const [openId, setOpenId] = useState<string | null>(() => { try { return sessionStorage.getItem('boq.openId.v1') || null; } catch (e) { void e; return null; } });
+    useEffect(() => { try { if (openId) sessionStorage.setItem('boq.openId.v1', openId); else sessionStorage.removeItem('boq.openId.v1'); } catch (e) { void e; } }, [openId]);
     const [delAsk, setDelAsk] = useState('');
     const [itemQ, setItemQ] = useState('');
     const [divF, setDivF] = useState('');
