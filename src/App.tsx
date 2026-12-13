@@ -4573,8 +4573,8 @@ export function App() {
                 <button type="button" className={`boq-btn${linkMode ? ' is-primary' : ''}`} onClick={() => { setLinkMode(!linkMode); setSel([]); setLkMsg(''); setOpenId(null); }}>{linkMode ? '✓ تعديل العلاقات مفعّل (اضغط للإيقاف)' : 'تعديل العلاقات'}</button>
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
-                    <span className="boq-lk-sel">
-                        <select value={lkType} title={LINK_LABEL[lkType]} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
+                    <span className="boq-lk-sel" data-off={sel.length ? undefined : "1"}>
+                        <select value={lkType} disabled={!sel.length} title={LINK_LABEL[lkType]} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
                         <span className="boq-lk-count" role="status">{sel.length ? `عدد البنود المختارة: ${sel.length}` : 'مفيش بند مختار — اضغط على بند في الجدول'}</span>
                         {sel.length === 2 ? (() => {

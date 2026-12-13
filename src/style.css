@@ -4682,3 +4682,7 @@ html body .boq-railbtn { width: 44px; height: 44px; min-width: 44px; min-height:
 html[data-boq-theme="light"] { --ds-ink-3: #5A6B80; --ds-ink-4: #64748B; }
 /* تباين ثانوي في الفاتح: --ds-side-muted كان #8492A6 = 3.0:1 */
 html[data-boq-theme="light"] { --ds-side-muted: #5A6B80; }
+
+/* بانل تعديل العلاقات: الكنترولز تبان مقفولة لحد ما يختار بند (كانت شكلها شغالة و«مفيش بند مختار») */
+.boq-lk-sel[data-off] { opacity: .5; }
+.boq-lk-sel[data-off] select, .boq-lk-sel[data-off] input, .boq-lk-sel[data-off] .boq-lag, .boq-lk-sel[data-off] .boq-mini { pointer-events: none; }
