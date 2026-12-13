@@ -4441,6 +4441,23 @@ export function App() {
                 </div>
             </Callout>
             : <p className="boq-note" role="status">العلاقات سليمة — مفيش دورة ولا رابط معكوس ولا رابط لبند مش موجود.</p>)}
+        {page === 'schedule' && project.items.length > 0 && (() => {
+            // تفاصيل «الربط ناقص» مطوية — بنود من غير سابق طبيعي في أي مقايسة، فمش تنبيه
+            const orph = orphMemo;
+            const succIds = new Set(orph.noSucc.map((x) => x.id));
+            const both = orph.noPred.filter((it) => succIds.has(it.id));
+            if (!orph.noPred.length && !orph.noSucc.length) return null;
+            const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
+            return <details className="boq-details" id="boq-orphfold"><summary>{`تفاصيل الربط: ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من غير سابق أو لاحق`}</summary>
+                <p className="boq-note">{orph.noPred.length ? `${arBand(orph.noPred.length)} من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${arBand(orph.noSucc.length)} من غير بند بعده` : ''}{(orph.noPred.length || orph.noSucc.length) && names ? ` — زي: ${names}` : ''}.</p>
+                <button type="button" className="boq-btn is-quiet" onClick={() => {
+                    const r = enforceLogic(project);
+                    if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
+                    update(r.project);
+                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}.`);
+                }}>اربطهم تلقائي بالقواعد الهندسية</button>
+            </details>;
+        })()}
 
         {aiLinkDone ? <Callout title="الربط التلقائي خلص" tone="note">
             <div className="boq-aidone">خلصت بنجاح ✓</div>
@@ -4531,23 +4548,7 @@ export function App() {
             <button type="button" className="boq-btn is-primary" disabled={schedAsk} onClick={() => setSchedAsk(true)}>{schedAsk ? 'بنحسب الجدول الزمني…' : 'احسب الجدول'}</button>
         </div>}
 
-        {page === 'items' && !aiBusy && !schedule.cycle && (() => {
-            const orph = orphMemo;
-            const succIds = new Set(orph.noSucc.map((x) => x.id));
-            const both = orph.noPred.filter((it) => succIds.has(it.id));
-            if (!orph.noPred.length && !orph.noSucc.length) return null;
-            const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
-            return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
-                {orph.noPred.length ? `${arBand(orph.noPred.length)} من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${arBand(orph.noSucc.length)} من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
-                <NoLinkGateLine noPred={orph.noPred} schedule={schedule} />{' '}
-                <button type="button" className="boq-btn is-primary" onClick={() => {
-                    const r = enforceLogic(project);
-                    if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
-                    update(r.project);
-                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}. ${r.links.slice(0, 3).join('، ')}${r.added > 3 ? ' وغيرهم' : ''}`);
-                }}>اربطهم تلقائي بالقواعد الهندسية</button>
-            </Callout>;
-        })()}
+        {/* «الربط ناقص» بقى سطر تفصيلي جوّه إجراء العلاقات الواحد — مش كارت تنبيه */}
 
         {page === 'schedule' && <section className="boq-sec" id="boq-deadline">
 
@@ -4734,23 +4735,7 @@ export function App() {
         </Group>
         </section>}
 
-        {page === 'schedule' && !aiBusy && !schedule.cycle && (() => {
-            const orph = orphMemo;
-            const succIds = new Set(orph.noSucc.map((x) => x.id));
-            const both = orph.noPred.filter((it) => succIds.has(it.id));
-            if (!orph.noPred.length && !orph.noSucc.length) return null;
-            const names = Array.from(new Set(orph.noPred.concat(orph.noSucc))).slice(0, 5).map((it) => (it.code ? `${it.code} · ${it.name}` : it.name)).join('، ');
-            return <Callout title={`الربط ناقص في ${arBand(orph.noPred.length + orph.noSucc.length - both.length)} من الجدول`} tone="warning">
-                {orph.noPred.length ? `${arBand(orph.noPred.length)} من غير بند قبله` : ''}{orph.noPred.length && orph.noSucc.length ? ' و' : ''}{orph.noSucc.length ? `${arBand(orph.noSucc.length)} من غير بند بعده` : ''}: {names}{orph.noPred.length + orph.noSucc.length - both.length > 5 ? ' وغيرهم' : ''}. البنود اللي مش مربوطة بباقي الجدول بتبوّظ حساب المسار الحرج والسماحيات.{' '}
-                <NoLinkGateLine noPred={orph.noPred} schedule={schedule} />{' '}
-                <button type="button" className="boq-btn is-primary" onClick={() => {
-                    const r = enforceLogic(project);
-                    if (r.added === 0 && r.removed === 0) { setToast('مفيش رابط منطقي اتعمل — راجع المراحل يدوياً.'); return; }
-                    update(r.project);
-                    setToast(`اتصلّحت العلاقات: اتعمل ${r.added} رابط جديد${r.removed ? ` واتشال ${r.removed} رابط مخالف للتسلسل` : ''}. ${r.links.slice(0, 3).join('، ')}${r.added > 3 ? ' وغيرهم' : ''}`);
-                }}>اربطهم تلقائي بالقواعد الهندسية</button>
-            </Callout>;
-        })()}
+        {/* «الربط ناقص» بقى سطر تفصيلي جوّه إجراء العلاقات الواحد */}
 
         {page === 'schedule' && <section className="boq-sec">
         {(() => {
