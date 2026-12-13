@@ -5468,7 +5468,7 @@ export function App() {
                     <button type="button" className="boq-btn" onClick={addHoliday} disabled={!holidayInput}>+ أضف إجازة</button>
                 </div>
                 <div className="boq-chips2">
-                    {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}<button type="button" aria-label="شيل الإجازة" onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
+                    {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}{hitSet.has(day) ? <b className="boq-holin"> · جوه المدة</b> : null}<button type="button" aria-label="شيل الإجازة" onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
                     {!(project.holidays || []).length ? <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em> : <em className="boq-muted">إجازات مضافة ({(project.holidays || []).length}) — دوس × عشان تشيل أي إجازة.</em>}
                 </div>
             </div>
