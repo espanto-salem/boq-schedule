@@ -4783,3 +4783,24 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
 @media (max-width: 860px) {
   html body .boq-kpis > .boq-kpi { max-height: none !important; height: auto !important; }
 }
+
+/* «أسماء كاملة»: كل اسم بند يبان كامل، الصف بيكبر على قد الاسم، والأشرطة والتواريخ بتتوسّط */
+html body .boq-gantt .boq-icobtn.is-wide { width: auto !important; min-width: 44px !important; padding: 0 10px !important; gap: 6px; display: inline-flex !important; align-items: center; font-size: 12.5px; }
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item,
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item.is-open { min-height: 40px !important; height: auto !important; align-items: center !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item > .boq-gname {
+  display: block !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important;
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  height: auto !important; max-height: none !important; min-height: 0 !important;
+  line-height: 1.4 !important; overflow-wrap: anywhere; align-self: center;
+}
+html body .boq-gantt.is-fullnames .boq-gtrack, html body .boq-gantt.is-fullnames .boq-gbar, html body .boq-gantt.is-fullnames .boq-gmsmark { align-self: center; }
+@media (max-width: 860px) {
+  html body .boq-gantt .boq-icobtn.is-wide { min-height: 44px !important; padding: 0 8px !important; }
+  html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { font-size: 12px; }
+}
+/* الحاوية الداخلية لصف البند كانت صفّها ثابت 41px فالاسم الكامل بيطلع بره الصف */
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item { grid-auto-rows: auto !important; grid-template-rows: auto !important; align-items: center !important; }
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item > .boq-gname { align-self: center !important; }
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item { max-height: none !important; }
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { height: auto !important; max-height: none !important; align-self: stretch !important; }
