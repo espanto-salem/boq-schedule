@@ -4075,11 +4075,11 @@ export function App() {
                         // في السايدبار الأسماء لوحدها مش كفاية: اسمين متكررين بيبقوا متطابقين، وجنبهم زرار مسح
                         const same = lib.list.filter((x) => x.name === entry.name);
                         const idx = same.findIndex((x) => x.id === entry.id) + 1;
-                        const n = (entry.project?.items || []).length;
-                        const le = lastEditFor(entry);
-                        return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''} · ${n} بند${le ? ` · آخر تعديل ${lastEditLabel(le)}` : ''}`}</option>;
+                        // السيلكت الأصلي بيقص النص، فبنسيب الاسم + رقم التكرار بس، والعدّاد والتاريخ تحت السيلكت
+                        return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''}`}</option>;
                     })}
                 </select>
+                {(() => { const cur = lib.list.find((e) => e.id === current.id) || lib.list[0]; const n = (cur?.project?.items || []).length; const le = lastEditFor(cur); return <span className="boq-caption boq-projmeta">{n} بند{le ? ` · آخر تعديل ${lastEditLabel(le)}` : ''}</span>; })()}
                 {renOpen
                     ? <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" autoFocus onBlur={() => setRenOpen(false)} />
                     : <button type="button" className="boq-linkbtn" onClick={() => setRenOpen(true)}>تغيير اسم المشروع</button>}
