@@ -4932,3 +4932,11 @@ html body select:not([class]) {
   color: inherit !important; font: inherit !important;
   padding: 3px 8px !important;
 }
+html body .is-wrap2 { white-space: normal !important; line-height: 1.6; max-width: 460px; }
+html body .boq-issues.is-scroll { max-height: 240px; overflow: auto; }
+/* على الموبايل: حقل التاريخ وزرار التقويم في سطر واحد — الزرار 44×44 والحقل بياخد الباقي */
+@media (max-width: 479px) {
+  html body .boq-delay-add > .boq-datef { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; height: 44px !important; width: 100% !important; }
+  html body .boq-delay-add > .boq-datef > input[type="text"] { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; height: 44px !important; }
+  html body .boq-delay-add > .boq-datef > .boq-cal-btn { flex: 0 0 44px !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; }
+}

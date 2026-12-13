@@ -2506,6 +2506,7 @@ export function App() {
         return out;
     }, [project.items, project.start, project.weekend, schedule.items]);
     const [importDiffOpen, setImportDiffOpen] = useState(false);
+    const [importDiffLimit, setImportDiffLimit] = useState(50);
     const todayIndex = useMemo(() => {
         const todayIso = todayISO();
         if (ganttView && ganttView.dates.length) return Math.round((Date.parse(todayIso + 'T00:00:00Z') - Date.parse(ganttView.dates[0] + 'T00:00:00Z')) / 86400000);
@@ -4198,7 +4199,7 @@ export function App() {
                                 {importReview.skipped.length ? <li>صفوف مااتضافتش: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
-                                {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b> — {importReview.unresolved.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}{importReview.unresolved.length > 3 ? ' وغيرهم' : ''}</li> : null}
+                                {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b><details className="boq-details" style={{ marginTop: 6 }}><summary>اعرضهم كلهم ({importReview.unresolved.length})</summary><ul className="boq-issues is-scroll">{importReview.unresolved.map((row, i) => <li key={i}>{row}</li>)}</ul></details></li> : null}
                             </ul>
                             {(() => {
                                 const check = validateImport(importReview.items);
@@ -4552,12 +4553,18 @@ export function App() {
             الأرقام دي محسوبة من التطبيق بعد إعادة حساب CPM، ومش مطابقة لتواريخ الملف اللي استوردته. لو الملف هو المرجع، رجّع أرقامه.
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
-                <button type="button" className="boq-btn is-primary" onClick={() => { update({ ...project, items: project.items.map((it) => { const d = importDiff.find((x) => x.id === it.id); return d ? { ...it, pin: Math.max(0, workIndexFor(project.start, d.fileStart, project.weekend)) } : it; }) }); setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)} بند.`); }}>رجّع أرقام الملف</button>
+                <button type="button" className="boq-btn is-primary" onClick={() => {
+                    if (!window.confirm(`هيترجع ${importDiff.length} بند لتواريخ الملف بدل تواريخ الحساب، والجدول هيتغير. متأكد؟`)) return;
+                    const back = project;
+                    update({ ...project, items: project.items.map((it) => { const d = importDiff.find((x) => x.id === it.id); return d ? { ...it, pin: Math.max(0, workIndexFor(project.start, d.fileStart, project.weekend)) } : it; }) });
+                    setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)} بند.`);
+                    setUndo(() => () => { projectRef.current = back; update(back); setToast('رجّعنا الجدول زي ما كان قبل «رجّع أرقام الملف».'); });
+                }}>رجّع أرقام الملف</button>
             </div>
             {importDiffOpen ? <div className="boq-table-wrap"><table className="boq-table is-cash">
                 <thead><tr><th>البند</th><th>من الملف</th><th>بعد الحساب</th></tr></thead>
-                <tbody>{importDiff.slice(0, 40).map((d) => <tr key={d.id}><td className="is-month">{d.code ? d.code + ' · ' : ''}{d.name.slice(0, 40)}</td><td dir="ltr">{d.fileStart}{d.fileEnd ? ` → ${d.fileEnd}` : ''}</td><td dir="ltr">{d.calcStart} → {d.calcEnd}</td></tr>)}</tbody>
-            </table></div> : null}
+                <tbody>{importDiff.slice(0, importDiffLimit).map((d) => <tr key={d.id}><td className="is-month is-wrap2">{d.code ? d.code + ' · ' : ''}{d.name}</td><td dir="ltr">{d.fileStart}{d.fileEnd ? ` → ${d.fileEnd}` : ''}</td><td dir="ltr">{d.calcStart} → {d.calcEnd}</td></tr>)}</tbody>
+            </table>{importDiff.length > importDiffLimit ? <div className="boq-tools" style={{ marginTop: 8 }}><button type="button" className="boq-btn" onClick={() => setImportDiffLimit(importDiffLimit + 50)}>عرض المزيد ({importDiff.length - importDiffLimit} فاضل)</button></div> : null}</div> : null}
         </Callout>}
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
         <Group label="الجدول الزمني" heading>
@@ -4859,7 +4866,7 @@ export function App() {
                 <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم تلقائيًا ولا يدوي؟</p>
                 <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => void relAi(affected)}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => { if (!window.confirm(`اربطهم تلقائيًا: هيتربط ${affected.length} بند من غير ما تراجع كل رابط لوحده، والروابط هتتضاف كمقترحات محتاجة اعتماد. تكمّل؟`)) return; void relAi(affected); }}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
                     <button type="button" className="boq-btn" onClick={() => { const ids = affected; setAffected(null); setRelEdit({ ids, at: 0, detect: false }); }}>أربطهم يدوي</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setAffected(null)}>سيبهم زي ما هما</button>
                 </div>
@@ -5758,7 +5765,7 @@ export function App() {
             <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button><div className="boq-moresel"><span className="boq-caption">المشروع الحالي</span><select value={current.id} aria-label="اختار المشروع" onChange={(event) => { switchTo(event.target.value); setMoreOpen(false); }}>{lib.list.map((entry) => { const same = lib.list.filter((x) => x.name === entry.name); const idx = same.findIndex((x) => x.id === entry.id) + 1; return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''}`}</option>; })}</select></div></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}<button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setLibOpen(true); }}><i><NavIco k="projects" /></i><span>مكتبة المشاريع</span></button></div>
             </>, document.body)}
         </nav>
-        {toast ? <div className="boq-toast" role="status">{toast}{undo && !staleBlock ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
+        {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { if (staleBlock) { setToast('التراجع ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر — شغلك اللي في التاب التاني ما اتغيّرش.'); return; } const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));

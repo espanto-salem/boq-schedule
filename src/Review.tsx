@@ -121,20 +121,33 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     };
 
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
+    const [skippedLinks, setSkippedLinks] = useState<{ to: string; from: string; type: string; why: string }[]>([]);
+    const [skippedOpen, setSkippedOpen] = useState(false);
     const acceptShown = () => {
-        // المقترحات منخفضة الثقة (قاعدة التسلسل/الأنشطة) بتتعرض كفكرة وبتتعمد واحدة واحدة بس
-        const targets = rows.filter((r) => isProposal(statusOf(r)) && r.pred.conf !== 'low');
+        // كل المقترحات بما فيهم منخفضة الثقة — بس بعد تأكيد صريح بيقول العدد وإن منهم أقل ثقة
+        const targets = rows.filter((r) => isProposal(statusOf(r)));
+        const lowCount = targets.filter((r) => r.pred.conf === 'low').length;
         // اقتراحات مدقق النظام جزء من «المقترحة» — بتتعرض في قسم لوحدها، فلازم تتحسب في الزر وتتعتمد معاها بضغطة
         const aiList = audit?.missing || [];
         const total = targets.length + aiList.length;
         if (!total) return;
-        if (!window.confirm(`اعتماد كل العلاقات المقترحة (${total}) مرة واحدة؟ كل علاقة هتتسجل في سجل الملاحظات.`)) return;
+        const msg = `اعتماد جماعي: هيتعمد ${total} علاقة مرة واحدة، وكل واحدة هتتسجل في سجل الملاحظات.`
+            + (lowCount ? ` منهم ${lowCount} علاقة أقل ثقة (قاعدة التسلسل/الأنشطة) — تقدر تعتمدهم فردي لو تحب.` : '')
+            + ' أي علاقة هتعمل حلقة مقفولة في الجدول هتتخطى ومش هتتعمد. تكمّل؟';
+        if (!window.confirm(msg)) return;
+        setSkippedLinks([]);
+        setSkippedOpen(false);
         const keys = new Set<string>();
         const acceptedTargets: RelRow[] = [];
         let skipped = 0;
+        const skippedRows: { to: string; from: string; type: string; why: string }[] = [];
         for (const r of targets) {
             const k = `${r.item.id}|${r.pred.id}|${r.pred.type}`;
-            if (wouldCycle(activeItems(keys), r.pred.id, r.item.id)) { skipped++; continue; }
+            if (wouldCycle(activeItems(keys), r.pred.id, r.item.id)) {
+                skipped++;
+                skippedRows.push({ to: r.item.name, from: r.predItem ? r.predItem.name : r.pred.id, type: r.pred.type, why: 'لو اتعمدت هتعمل حلقة مقفولة (كل بند يستنى التاني)' });
+                continue;
+            }
             keys.add(k); acceptedTargets.push(r);
         }
         let items = project.items.map((it) => ({
@@ -144,7 +157,13 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         const entries: FeedbackEntry[] = acceptedTargets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
         aiList.forEach((m) => {
             const actNow = items.map((it) => ({ ...it, preds: (it.preds || []).filter((p) => p.status !== 'suggested') }));
-            if (wouldCycle(actNow, m.from, m.to)) { skipped += 1; return; }
+            if (wouldCycle(actNow, m.from, m.to)) {
+                skipped += 1;
+                const toName = project.items.find((x) => x.id === m.to)?.name || m.to;
+                const fromName = project.items.find((x) => x.id === m.from)?.name || m.from;
+                skippedRows.push({ to: toName, from: fromName, type: 'FS', why: 'اقتراح مدقق النظام — هيعمل حلقة مقفولة' });
+                return;
+            }
             items = items.map((it) => it.id !== m.to ? it : {
                 ...it,
                 preds: it.preds.some((p) => p.id === m.from)
@@ -155,7 +174,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         });
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat(entries) });
         if (audit) setAudit({ ...audit, missing: [] });
-        setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : '');
+        setSkippedLinks(skippedRows);
+        setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : `اتعمد ${acceptedTargets.length} علاقة.`);
     };
     // رفض جماعي للاقتراحات: ضغطة واحدة تشيل كل المقترحات، وتراجع يرجّعها
     const suggestedTotal = project.items.reduce((sum, it) => sum + (it.preds || []).filter((p) => p.status === 'suggested' || p.status === 'proposed').length, 0);
@@ -236,7 +256,23 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
                 فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود مش مربوط بسابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
-            {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
+            {localIssues.length ? (() => {
+                // تجميع الملاحظات بالسبب: نفس السبب في 11 بند يتعرض مرة واحدة + قايمة أسماء تفتح
+                const groups = new Map<string, string[]>();
+                localIssues.forEach((it) => {
+                    const txt = it.text;
+                    const cut = txt.indexOf('»');
+                    const why = cut > 0 ? txt.slice(cut + 1).replace(/^\s*[،,]?\s*/, '') : txt;
+                    const who = cut > 0 ? txt.slice(0, cut + 1) : '';
+                    const arr = groups.get(why) || [];
+                    arr.push(who);
+                    groups.set(why, arr);
+                });
+                return <details className="boq-details"><summary>{localIssues.length} ملاحظة من الفحص المحلي — {groups.size === 1 ? 'كلهم نفس السبب' : `${groups.size} أسباب`}</summary>
+                    <ul className="boq-issues">{[...groups.entries()].map(([why, who], k) => <li key={k}><b>{who.length === 1 ? 'ملاحظة واحدة' : `${who.length} ملاحظة`}:</b> {why}
+                        {who.length ? <details className="boq-details" style={{ marginTop: 4 }}><summary>اعرض البنود ({who.length})</summary><ul className="boq-issues is-scroll">{who.map((w, j) => <li key={j}>{w || '—'}</li>)}</ul></details> : null}
+                    </li>)}</ul></details>;
+            })() : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
             {(proposed.length + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length) > 0 && (() => {
                 // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند مش مربوط بسابق محتاج يتوصل
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
@@ -291,6 +327,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>اعتمدتها بنفسي ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
+                {proposedTotal > 0 ? <button type="button" className="boq-btn is-quiet" onClick={acceptShown}>اعتماد كل المقترحات ({proposedTotal})</button> : null}
                 {suggestedTotal > 0 && !bulkRejectAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => setBulkRejectAsk(true)}>ارفض كل الاقتراحات ({suggestedTotal})</button> : null}
                 {bulkRejectAsk ? <span className="boq-impact is-bad">هتشيل <b>{suggestedTotal}</b> اقتراح مرة واحدة — علاقاتك الأصلية مش هتتأثر. <button type="button" className="boq-btn is-danger" onClick={doBulkReject}>أيوه، ارفضهم كلهم</button> <button type="button" className="boq-linkbtn" onClick={() => setBulkRejectAsk(false)}>إلغاء</button></span> : null}
                 {bulkRejectUndo ? <button type="button" className="boq-linkbtn" onClick={undoBulkReject}>تراجع عن الرفض الجماعي</button> : null}
@@ -316,6 +353,10 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 </div>
             )}
             {note && <p className="boq-warn" style={{ fontSize: 13, margin: '4px 0 8px' }}>{note}</p>}
+            {skippedLinks.length ? <div style={{ margin: '0 0 8px' }}>
+                <button type="button" className="boq-linkbtn" aria-expanded={skippedOpen} onClick={() => setSkippedOpen(!skippedOpen)}>{skippedOpen ? 'اقفل' : 'شوف اللي اتخطى'} ({skippedLinks.length})</button>
+                {skippedOpen ? <ul className="boq-issues is-scroll">{skippedLinks.map((x, i) => <li key={i}>«{short(x.to, 70)}» بعد «{short(x.from, 70)}» ({x.type}) — {x.why}</li>)}</ul> : null}
+            </div> : null}
             {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : filter === 'file' ? 'كل الروابط إما معتمدة منك أو مقترحة — مفيش روابط جاية من الملف لوحدها.' : 'مفيش علاقات هنا.'}</p>}
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
                 {shown.map((row, i) => {
