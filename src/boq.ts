@@ -26,7 +26,7 @@ export function linkStatus(p: { status?: string }): 'accepted' | 'proposed' | 'f
     if (s === 'proposed' || s === 'suggested') return 'proposed';
     return 'file';
 }
-export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string> = { accepted: 'معتمدة', proposed: 'مقترحة', file: 'من الملف' };
+export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string> = { accepted: 'معتمدة', proposed: 'مقترحة', file: 'مش معتمدة' };
 export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
 /** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
 export function linkSourceLabel(p: { src?: string }): string {

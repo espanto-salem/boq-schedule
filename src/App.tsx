@@ -320,7 +320,7 @@ const KPI_ICO: Record<string, React.ReactNode> = {
     cost: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.7 0-3 .9-3 2.4 0 3.1 6 1.7 6 4.5 0 1.5-1.3 2.5-3 2.5-1.3 0-2.3-.5-2.8-1.4M12 6v1.8M12 16.2V18" /></>,
 };
 
-function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string }) {
+function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string; action?: React.ReactNode }) {
     const vref = useRef<HTMLElement | null>(null);
     // الرقم لازم يظهر كامل: لو أعرض من الكارت، نصغّر الخط لحد ما يتساع (مش بنقص أرقام أبدًا)
     useLayoutEffect(() => {
@@ -341,7 +341,7 @@ function Kpi(props: { label: string; value: string; note: string; tone?: 'critic
         <div className="boq-kpi-body">
             <span className="boq-kpi-label">{props.label}</span>
             <strong className="boq-kpi-value" ref={vref}>{props.value}</strong>
-            <span className="boq-kpi-note">{props.note}</span>
+            <span className="boq-kpi-note">{props.note}</span>{props.action ? <span className="boq-kpi-act">{props.action}</span> : null}
         </div>
     </div>;
 }
@@ -4170,7 +4170,7 @@ export function App() {
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مش صالحة للاعتماد — البند اللي بيحددها إنتاجيته مش واقعية' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مبدئي — مستني تصحيح بند واحد' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
@@ -4222,7 +4222,7 @@ export function App() {
                 const n = sugg + noPred;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
-                    فاضل <b>{n}</b> قرار · ابدأ القرارات
+                    فاضل <b>{n === 1 ? 'قرار واحد' : n === 2 ? 'قرارين' : `${n} قرارات`}</b> · ابدأ
                 </button>;
             })()}
         </div>}
@@ -4464,7 +4464,7 @@ export function App() {
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
                                         <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
-                                        <span className="boq-linkedit-src" data-l="المصدر">{linkSourceLabel(p)}{linkSourceLabel(p) === linkStatusLabel(p) ? null : <span className="boq-lksrc-st"> · {linkStatusLabel(p)}</span>}</span>
+                                        <span className="boq-linkedit-src" data-l="المصدر">{linkSourceLabel(p)}<span className="boq-lksrc-st"> · {linkStatusLabel(p)}</span></span>
                                         <select value={p.type} title={LINK_LABEL[p.type]} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
@@ -4682,7 +4682,7 @@ export function App() {
                         <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
                         <td data-l="النوع"><select className="boq-lktype" title={LINK_LABEL[r.type]} value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted">{linkSourceLabel(r)}{linkSourceLabel(r) === linkStatusLabel(r) ? null : <span className="boq-lksrc-st"> · {linkStatusLabel(r)}</span>}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted">{linkSourceLabel(r)}<span className="boq-lksrc-st"> · {linkStatusLabel(r)}</span></small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}

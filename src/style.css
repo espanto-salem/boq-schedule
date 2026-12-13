@@ -4153,3 +4153,7 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .gm-head-name, .gm-name { width: 176px; min-width: 176px; }
   .gm-name-t { -webkit-line-clamp: 3; font-size: 11.5px; line-height: 1.2; }
 }
+/* خانة القرارات على الموبايل: النص كان بيتقطع — سطرين بأمان بدل قص */
+.boq-sugpill { white-space: normal; line-height: 1.2; text-align: center; }
+.boq-kpi-act { display: block; margin-top: 4px; }
+.boq-kpi-fix { font-size: 11px; padding: 2px 8px; }

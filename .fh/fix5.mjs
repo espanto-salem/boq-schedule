@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+async function open(w,h){
+  const p=await b.newPage(); await p.setViewport({width:w,height:h,isMobile:w<600});
+  await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+  await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+  await p.evaluate((x)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'l1',list:[{id:'l1',name:'مقايسة',project:x}]}))},proj);
+  await p.reload({waitUntil:'networkidle2'});await W(4500);
+  await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='الجدول'); b&&b.click()});await W(2600);
+  return p;
+}
+const p=await open(1280,900);
+const kpi=await p.evaluate(()=>{const c=[...document.querySelectorAll('.boq-kpi')].find(x=>/تاريخ الانتهاء/.test(x.textContent||'')); return c?{txt:c.innerText.replace(/\n/g,' | '), btn:!!c.querySelector('.boq-kpi-fix')}:null;});
+await p.evaluate(()=>{const c=[...document.querySelectorAll('.boq-kpi')].find(x=>/تاريخ الانتهاء/.test(x.textContent||'')); c&&c.scrollIntoView({block:'center'})});await W(500);
+await p.screenshot({path:'/downloads/fix5-enddate.png'});
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/تعديل العلاقات/.test(x.textContent||'')); b&&b.click()});await W(1600);
+await p.evaluate(()=>{const d=[...document.querySelectorAll('details')].find(x=>/تعديل العلاقات الموجودة/.test(x.textContent||'')); if(d) d.open=true});await W(1200);
+const src=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-linkedit-row')]; const r=rows[1]||rows[0]; if(!r) return {noRows:rows.length};
+ r.scrollIntoView({block:'center'}); const s=r.querySelector('.boq-linkedit-src');
+ return {n:rows.length, txt:s.textContent.trim(), vals:[...new Set(rows.map(x=>x.querySelector('.boq-linkedit-src').textContent.trim()))].slice(0,4)};});
+await W(500); await p.screenshot({path:'/downloads/fix5-links.png'});
+await p.close();
+const m=await open(390,844);
+const pill=await m.evaluate(()=>{const b=document.querySelector('.boq-sugpill'); if(!b) return null; const r=b.getBoundingClientRect(); return {txt:b.innerText.replace(/\n/g,' | '), w:Math.round(r.width), h:Math.round(r.height), clipped:b.scrollWidth>b.clientWidth+1};});
+await m.evaluate(()=>{document.querySelector('.boq-sugpill')?.scrollIntoView({block:'center'})});await W(500);
+await m.screenshot({path:'/downloads/fix5-mobile.png'});
+console.log(JSON.stringify({kpi,src,pill},null,1));
+await b.close();
