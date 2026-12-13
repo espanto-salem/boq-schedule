@@ -31,6 +31,10 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
     const timer = useRef<number>(0);
     // فشل الحفظ على الجهاز (مساحة ممتلئة أو تخزين مقفول) لازم يتقال — مش يتسكت عنه
     const [writeErr, setWriteErr] = useState(false);
+    // تاب تاني كتب المفتاح ده بعد ما إحنا قفلنا آخر قراءة — التعديل هنا يبقى مش محفوظ وبنقولها
+    const [conflict, setConflict] = useState(false);
+    // بصمة آخر قراءة/كتابة للمفتاح: قبل أي كتابة بنقارنها بالمخزّن عشان ما نكتبش فوق شغل تاب أحدث
+    const lastSeen = useRef<string | null>(null);
     const flush = useCallback(() => {
         if (!pending.current) return;
         const v = pending.current.v; pending.current = null; window.clearTimeout(timer.current);
@@ -51,8 +55,34 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
                 }
             } catch (e) { void e; }
         }
-        try { localStorage.setItem(key, JSON.stringify(out)); setWriteErr(false); } catch (e) { setWriteErr(true); }
+        try {
+            const payload = JSON.stringify(out);
+            const cur = localStorage.getItem(key) ?? '';
+            // حد تاني كتب المفتاح من بعد آخر قراءة/كتابة عندنا: مانكتبش فوق شغله
+            if (lastSeen.current !== null && cur !== lastSeen.current) {
+                setConflict(true);
+                return;
+            }
+            localStorage.setItem(key, payload);
+            lastSeen.current = payload;
+            setConflict(false);
+            setWriteErr(false);
+        } catch (e) { setWriteErr(true); }
     }, [key]);
+    // أول قراءة: بنثبت البصمة على اللي في التخزين وقت الفتح
+    useEffect(() => {
+        try { lastSeen.current = localStorage.getItem(key) ?? ''; } catch (e) { void e; }
+    }, [key]);
+    // تاب تاني كتب: بنتبنى القيمة الجديدة بدل ما نفضل بحالة قديمة ونكتبها فوقه بعدين
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== key) return;
+            lastSeen.current = event.newValue ?? '';
+            try { setValue(event.newValue ? JSON.parse(event.newValue) : initial); } catch (e) { void e; }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [key, initial]);
     useEffect(() => {
         const h = () => flush();
         window.addEventListener('pagehide', h); window.addEventListener('beforeunload', h);
@@ -65,7 +95,7 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(flush, 600);
     }, [flush]);
-    return [value, set, { ready: true, message: writeErr ? 'المتصفح رفض يحفظ على الجهاز (مساحة ممتلئة أو التخزين مقفول). آخر تغيير ظاهر على الشاشة بس ومش محفوظ — نزّل نسخة من المشروع قبل ما تقفل الصفحة.' : 'الشغل بيتحفظ على جهازك في المتصفح، ومحدش تاني بيشوفه.' }];
+    return [value, set, { ready: true, message: conflict ? 'فيه تاب تاني عدّل بعد ما فتحت الصفحة دي — عشان مانكتبش فوق شغله، تعديلك هنا مش محفوظ. اعمل ريفريش وكرّر التعديل.' : writeErr ? 'المتصفح رفض يحفظ على الجهاز (مساحة ممتلئة أو التخزين مقفول). آخر تغيير ظاهر على الشاشة بس ومش محفوظ — نزّل نسخة من المشروع قبل ما تقفل الصفحة.' : 'الشغل بيتحفظ على جهازك في المتصفح، ومحدش تاني بيشوفه.' }];
 }
 
 export function Group({ label, children }: { label: string; heading?: boolean; children?: React.ReactNode }) {
