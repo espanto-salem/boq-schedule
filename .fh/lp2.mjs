@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1100,height:820,deviceScaleFactor:2});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1200);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>/مشروع تجريبي/.test(x.textContent||'')); b&&b.click();});await W(2500);
+const clip=async(tab,sel,file)=>{
+  if(tab) await p.evaluate((t)=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()===t); b&&b.click()},tab);
+  await W(2400);
+  const box=await p.evaluate((s)=>{const e=document.querySelector(s); if(!e) return null; e.scrollIntoView({block:'start'}); const r=e.getBoundingClientRect(); return {x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}},sel);
+  await W(600);
+  const box2=await p.evaluate((s)=>{const e=document.querySelector(s); const r=e.getBoundingClientRect(); return {x:Math.round(Math.max(0,r.left)),y:Math.round(Math.max(0,r.top)),width:Math.round(r.width),height:Math.min(Math.round(r.height), 700)}},sel);
+  await p.screenshot({path:file, clip:{x:box2.x,y:box2.y,width:box2.width,height:box2.height}});
+  return box2;
+};
+console.log('gantt', JSON.stringify(await clip('الجدول','#boq-s1','/downloads/lp2-gantt.png')));
+console.log('cost', JSON.stringify(await clip('التكلفة','#boq-s7','/downloads/lp2-cost.png')));
+console.log('track', JSON.stringify(await clip('المتابعة','#boq-s8','/downloads/lp2-track.png')));
+await b.close();

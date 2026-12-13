@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1000,height:760,deviceScaleFactor:2});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(1200);
+const imgs=await p.evaluate(()=>[...document.querySelectorAll('img')].map(i=>({src:i.currentSrc||i.src, w:Math.round(i.getBoundingClientRect().width), h:Math.round(i.getBoundingClientRect().height), vis:i.getBoundingClientRect().width>0})));
+console.log(JSON.stringify(imgs.filter(i=>/lp-/.test(i.src)),null,1));
+const bad=await p.evaluate(()=>/غير صالح/.test(document.body.innerText));
+console.log('hasBad',bad);
+await p.screenshot({path:'/downloads/landing-check.png', fullPage:false});
+await b.close();

@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:900,height:542,deviceScaleFactor:2});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1200);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>/مشروع تجريبي/.test(x.textContent||'')); b&&b.click();});await W(2500);
+const shot=async(tab,file)=>{
+  if(tab) await p.evaluate((t)=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()===t); b&&b.click()},tab);
+  await W(2200);
+  await p.evaluate(()=>window.scrollTo(0,0));await W(400);
+  await p.screenshot({path:file});
+};
+await shot('الجدول','/downloads/lp-new-gantt.png');
+await shot('التكلفة','/downloads/lp-new-cost.png');
+await shot('المتابعة','/downloads/lp-new-track.png');
+const txt=await p.evaluate(()=>/غير صالح/.test(document.body.innerText));
+console.log('hasBad',txt);
+await b.close();
