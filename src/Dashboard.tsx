@@ -280,7 +280,8 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     }, [costBySection, totalCost, critBySection]);
     const critItems = useMemo(() => filtered.filter((item) => item.critical && pathIds.has(item.id)), [filtered, pathIds]);
     // الرقم بيغطي كل البنود الحرجة (مش أطول مسار بس) — عشان العدد والرقم يتكلموا عن نفس المجموعة
-    const critAll = useMemo(() => filtered.filter((item) => item.critical), [filtered]);
+    // المعلَم المحسوب («تسليم المشروع») صف على الشاشة بس، مش بند مقايسة — مش داخل عدّاد الحرجة
+    const critAll = useMemo(() => filtered.filter((item) => item.critical && item.id !== schedule.finishId), [filtered, schedule.finishId]);
     const critUnpriced = useMemo(() => critAll.filter((item) => !((item.rate || 0) > 0 || (item.extraCost || 0) > 0)), [critAll]);
     const critCost = useMemo(() => critAll.reduce((sum, item) => sum + costOf(item), 0), [critAll]);
     const legendRows = useMemo(() => {
@@ -454,7 +455,7 @@ body { margin: 0; padding: 0; }
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
                 <p className="boq-vz-dnote">{critAll.length} بند حرج{critUnpriced.length ? ` · ${critUnpriced.length} من غير سعر (مش داخل الرقم)` : ' · كلهم مسعّرين'}</p>
                 <p className="boq-vz-dnote">منهم {critItems.length} على أطول مسار حرج</p>
-                {(() => { const zero = schedule.items.filter((it) => it.critical).length; const extra = zero - critItems.length; return extra > 0 ? <p className="boq-vz-dnote">وفيه {extra} حرجة على مسارات موازية</p> : null; })()}
+                {(() => { const zero = schedule.items.filter((it) => it.critical && it.id !== schedule.finishId).length; const extra = zero - critItems.length; return extra > 0 ? <p className="boq-vz-dnote">وفيه {extra} حرجة على مسارات موازية</p> : null; })()}
                 <div className="boq-vz-dbtns">
                     {onGoPage ? <button type="button" className="boq-vz-pill" onClick={() => onGoPage('items')}>راجع البنود</button> : null}
                     {onGoPage ? <button type="button" className="boq-vz-ghost" onClick={() => onGoPage('schedule')}>الخطة</button> : null}
@@ -609,7 +610,7 @@ body { margin: 0; padding: 0; }
             <div className="boq-dash-card boq-counts">
                 <div className="boq-dash-card-head"><b>أعداد المشروع</b><span>{sec === 'all' ? 'كل الأقسام' : sec}</span></div>
                 <div className="boq-counts-grid">
-                    <div><b>{schedule.items.length}</b><span>بند في الجدول</span></div>
+                    <div><b>{schedule.itemCount || schedule.items.length}</b><span>بند في الجدول</span></div>
                     <div><b>{sections.length}</b><span>قسم في المقايسة</span></div>
                     <div><b>{critAll.length}</b><span>بند حرج (سماحية صفر)</span></div>
                     <div><b>{Math.round(schedule.total)}</b><span>يوم عمل</span></div>

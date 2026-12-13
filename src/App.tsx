@@ -2373,7 +2373,10 @@ export function App() {
     // أقسام المقايسة زي ما جت في الملف (أعمال مكافحة الحريق، الكهرباء...) — عشان تتأكد إن كل حاجة اتستوردت
     const divList = (() => {
         const map = new Map<string, { n: number; sum: number }>();
+        // العدّاد بيعُد بنود المقايسة بس: المعلَم المحسوب وصفوف العلاوات مش بنود
+        const counted = new Set(project.items.map((it) => it.id));
         schedule.items.forEach((it) => {
+            if (!counted.has(it.id)) return;
             const key = it.sec || '';
             const at = map.get(key) || { n: 0, sum: 0 };
             at.n += 1; at.sum += (it.qty || 0) * (it.rate || 0);
@@ -4442,7 +4445,7 @@ export function App() {
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
-                        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({schedule.items.length} بند): مش بنرسم الجانت تلقائيًا عشان الصفحة والتبويبات تفضل سريعة. البنود كلها موجودة في جدول البنود وفي التصدير.</p>
+                        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({schedule.itemCount || schedule.items.length} بند): مش بنرسم الجانت تلقائيًا عشان الصفحة والتبويبات تفضل سريعة. البنود كلها موجودة في جدول البنود وفي التصدير.</p>
                         <button type="button" className="boq-btn" disabled={ganttBusy} onClick={() => { if (ganttBusy) return; setGanttBusy(true); window.setTimeout(() => { setGanttAll(true); window.setTimeout(() => setGanttBusy(false), 600); }, 60); }}>{ganttBusy ? `بترسم الجانت… (${arBand(schedule.items.length)})` : 'ارسم الكل (بطيء)'}</button>
                     </div>
                     : <GanttLazy><Gantt
@@ -4976,7 +4979,7 @@ export function App() {
 
         {page === 'schedule' && <section className="boq-sec" id="boq-s4">
         <Group label="الجدول التفصيلي" heading>
-            <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.items.length} بند)</summary>
+            <details className="boq-details" id="boq-detail-table"><summary>اعرض الجدول التفصيلي للبنود ({schedule.itemCount || schedule.items.length} بند)</summary>
             <input className="boq-input" value={schedQ} onChange={(event) => setSchedQ(event.target.value)} placeholder="ابحث في الجدول بالاسم أو الكود…" aria-label="ابحث في الجدول التفصيلي" />
             {sortToggle}
             {divPicker}{secMergeBar}

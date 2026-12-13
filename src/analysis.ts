@@ -191,7 +191,7 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
         const best = Array.from(mp.entries()).sort((x, y) => y[1] - x[1])[0];
         return { label: m.label, cost: m.cost, pct: totalCost > 0 ? (m.cost / totalCost) * 100 : 0, item: best ? best[0] : '' };
     });
-    return { costCoverage: { priced: pricedCount, total: schedule.items.length }, total, workers, equip, cost, cum, actualDur, topMonths, totalCost, byCost, manDays, peakWorkers, peakDay, peakEquip, statusIdx, plannedNow, actualNow, spi, late, months, statusDate };
+    return { costCoverage: { priced: pricedCount, total: schedule.itemCount || schedule.items.length }, total, workers, equip, cost, cum, actualDur, topMonths, totalCost, byCost, manDays, peakWorkers, peakDay, peakEquip, statusIdx, plannedNow, actualNow, spi, late, months, statusDate };
 }
 
 export function money(value: number): string {
