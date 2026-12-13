@@ -2187,9 +2187,10 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 @media (max-width: 430px) {
   /* الموبايل: عمود الاسم أوسع، والاسم سطرين بحجم أصغر، وسهم الفتح مش جوه العمود
      (كان بيغطي آخر كلمة ويخلي الاسم يتقرا 2–3 حروف) */
-  .gm-head-name, .gm-name { width: 140px; min-width: 140px; }
+  .gm-head-name, .gm-name { width: 172px; min-width: 172px; }
   .gm-name { padding: 0 4px; }
-  .gm-name-t { font-size: 12px; line-height: 1.25; }
+  /* 3 سطور بدل 2: اسم البند في الصف الأول كان بيتقص («مكعب حرفي…») */
+  .gm-name-t { font-size: 11.5px; line-height: 1.2; -webkit-line-clamp: 3; }
   /* على الموبايل مفيش هوفر: زرار فتح الصف لازم يبان عشان الاسم المقصوص يتقري كامل */
   /* مربع اختيار الربط: التحديد بحتة لوحده، ودوسة الصف بتفتح التفاصيل */
   .gm-pick { flex: 0 0 auto; width: 26px; height: 26px; margin-inline-end: 6px; border: 1.5px solid var(--ds-hairline); border-radius: 7px; background: #fff; color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
@@ -4144,3 +4145,11 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
    من غير flex على الصف: السبب (small) جوه زوج العلاقة بيلتف سطر تحت، فالصف بيفضل زي ما هو. */
 .boq-linkedit-row > .boq-linkedit-src { border-inline-start: 1px solid var(--ds-hairline); padding-inline-start: 8px; margin-inline-start: 8px; }
 .boq-linkedit-row > .boq-linkedit-pair > .boq-rel-reason { margin-inline-start: 8px; }
+
+.boq-lksrc-st { font-size: 11px; color: var(--ds-ink-3); }
+
+/* موبايل: اسم البند في الصف المقفول كان بيتقص («مكعب حرفي…») — عمود أوسع و3 سطور */
+@media (max-width: 430px) {
+  .gm-head-name, .gm-name { width: 176px; min-width: 176px; }
+  .gm-name-t { -webkit-line-clamp: 3; font-size: 11.5px; line-height: 1.2; }
+}

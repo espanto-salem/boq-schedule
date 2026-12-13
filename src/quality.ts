@@ -222,7 +222,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
         : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${items.length} بند.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
-    const scoreNote = blocking.length ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
+    const scoreNote = blocking.length && baseAfterCycle > BLOCKED_SCORE_CAP ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
     return { score, issues: shown, total: schedule.itemCount || items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
 }
 

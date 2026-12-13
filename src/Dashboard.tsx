@@ -201,7 +201,7 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     // قرارات معلّقة = روابط مقترحة محتاجة اعتماد + بنود من غير سابق — الاعتماد مايتمش وهما موجودين
     const pendingDecisions = useMemo(() => {
         const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-        const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+        const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
         return sugg + noPred;
     }, [project.items]);
     const canApproveNow = pendingDecisions === 0 && !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);

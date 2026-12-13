@@ -4217,7 +4217,7 @@ export function App() {
             {winW < 700 && (() => {
                 // على الموبايل: شريط القرارات بيدخل في نفس سطر الخطوات — من غير ما ياكل ارتفاع من الجدول
                 const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
                 const n = sugg + noPred;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
@@ -4422,7 +4422,8 @@ export function App() {
             </div>
             {winW >= 700 ? (() => {
                 const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
+                const minStageNum = schedule.items.length ? Math.min(...schedule.items.map((it) => it.stage ?? 0)) : 0;
                 const n = sugg + noPred;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
@@ -4435,7 +4436,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>مراجعة العلاقات</button>
                 {linkMode && <>
                     <span className="boq-lk-sel">
-                        <select value={lkType} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                        <select value={lkType} title={LINK_LABEL[lkType]} onChange={(e) => setLkType(e.target.value as LinkType)} aria-label="نوع العلاقة">{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={lkLag} onCommit={(n) => setLkLag(n)} aria-label="فارق أيام" /> يوم</label><SugBtn get={() => ({ value: 0, basis: 'علاقة نهاية ← بداية عادية من غير فاصل. استخدم فاصل بس لمعالجة الخرسانة (7 أيام) أو انتظار توريد' })} apply={(v) => setLkLag(v)} />
                         <span className="boq-lk-count" role="status">{sel.length ? `عدد البنود المختارة: ${sel.length}` : 'مفيش بند مختار — اضغط على بند في الجدول'}</span>
                         {sel.length === 2 ? (() => {
@@ -4461,8 +4462,8 @@ export function App() {
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
                                         <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
-                                        <span className="boq-linkedit-src" data-l="المصدر" title={linkSourceLabel(p)}>{linkStatusLabel(p)}</span>
-                                        <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
+                                        <span className="boq-linkedit-src" data-l="المصدر">{linkSourceLabel(p)}{linkSourceLabel(p) === linkStatusLabel(p) ? null : <span className="boq-lksrc-st"> · {linkStatusLabel(p)}</span>}</span>
+                                        <select value={p.type} title={LINK_LABEL[p.type]} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(succ.id, p.id)}>امسح الرابط</button>
@@ -4677,9 +4678,9 @@ export function App() {
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>
                         <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
-                        <td data-l="النوع"><select className="boq-lktype" value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
+                        <td data-l="النوع"><select className="boq-lktype" title={LINK_LABEL[r.type]} value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted" title={linkSourceLabel(r)}>{linkStatusLabel(r)}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted">{linkSourceLabel(r)}{linkSourceLabel(r) === linkStatusLabel(r) ? null : <span className="boq-lksrc-st"> · {linkStatusLabel(r)}</span>}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}
