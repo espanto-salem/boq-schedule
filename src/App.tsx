@@ -683,7 +683,7 @@ function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: nu
     const word = n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
     const total = noPred.length;
     const totWord = total === 1 ? 'بند واحد' : total === 2 ? 'بندين' : total <= 10 ? `${total} بنود` : `${total} بند`;
-    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} من غير سابق — ${word} منهم من مرحلة لاحقة — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
+    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} مش مربوطين بسابق — ${word} منهم بيبدأوا بعد بداية المشروع — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
 }
 
 function GanttLazy({ children }: { children: React.ReactNode }) {
@@ -4334,7 +4334,7 @@ export function App() {
             const orph = orphMemo;
             const warn = linkAudit ? linkAudit.filter((i) => i.kind === 'cycle' || i.kind === 'reversed').length : 0;
             return <Callout title="فحص العلاقات بعد الاستيراد" tone={warn ? 'warning' : 'note'}>
-                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود من غير سابق: {orph.noPred.length}. {warn ? `علاقات معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش علاقات معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
+                اتولّد {all.length} علاقة ({cnt('rules')} بقواعد هندسية، {cnt('ai')} تلقائيًا، {cnt('user')} من إدخالك). بنود مش مربوطة بسابق: {orph.noPred.length}. {warn ? `علاقات معكوسة أو دائرية: ${warn} — راجعها تحت.` : 'مفيش علاقات معكوسة ولا دائرية.'} راجع الجدول بنفسك قبل ما تعتمده: الأرقام دي مبنية على قواعد تسلسل عامة مش على رسوماتك.
                 <div className="boq-audit-act">
                     <button type="button" className="boq-btn is-primary" onClick={() => { setLkOpen(true); setPage('schedule'); window.setTimeout(() => document.getElementById('boq-relmgr')?.scrollIntoView({ block: 'start' }), 150); }}>راجع كل العلاقات</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setRelReview(false)}>تمام</button>
@@ -4540,7 +4540,7 @@ export function App() {
                 const n = pend.blocking;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
-                    <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}</span>.</span>
+                    <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند مش مربوط بسابق` : ''}` : ''}</span>.</span>
                     <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
             })() : null}
@@ -4853,7 +4853,7 @@ export function App() {
                 {rulesOpen && <Callout title="إزاي بيبني التطبيق الترتيب والعلاقات؟" tone="note">
                 الخطة الأولى بيبنيها النظام من نص كل بند ومعناه التنفيذي، وبتوصلك في معاينة تعتمدها أو تستغني عنها — مفيش خطة بتتطبّق من غير ضغطة منك.{' '}
                 تحتها قواعد تنفيذ ثابتة شغالة كصمام أمان: حفر وتجهيز ← خرسانة عادية ← حديد وقواعد ← أعمدة ← أسقف ← مباني ← عزل ← محارة ← بلاط وأرضيات ← دهانات ونجارة ← تركيبات ونقاط ← اختبارات وتسليم. حديد أي عنصر قبل صبّته، وبين الصبّات فترة المعالجة اللي بتحددها من الإعدادات. أي رابط يخالف الترتيب ده مبيدخلش الجدول حتى لو اتقترح تلقائيًا.{' '}
-                وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم من غير سابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من تعديل العلاقات.{' '}
+                وبعدها مراجعة تلقائية بتفحص الخطة (حلقات مقفولة، علاقات معكوسة، بنود بتبدأ من أول يوم مش مربوطة بسابق، بنود وصفها مش واضح) وبتطلعها في كارت «علاقات محتاجة مراجعة» لتعتمدها أو تظبطها من تعديل العلاقات.{' '}
                 لو خدمة التقدير التلقائي مش متاحة ساعتها، القواعد الهندسية بتبني الخطة لوحدها فوراً ومتوقفش شغلك.
                 <KbPanel />
             </Callout>}

@@ -47,9 +47,9 @@ const KIND_LABEL: Record<string, string> = {
     'duplicate-name': 'بنود بنفس الاسم متكررة',
     'long-lag': 'علاقات فارقها أطول من مدة البند اللي قبلها',
     'open-finish': 'بنود بتخلص من غير لاحق',
-    'dayzero': 'بنود من مراحل لاحقة بتبدأ أول يوم من غير سابق',
-    'open-start': 'بنود بتبدأ من غير سابق',
-    'no-logic': 'بنود معزولة من غير سابق ولا لاحق',
+    'dayzero': 'بنود بتبدأ أول يوم ومش مربوطة بسابق',
+    'open-start': 'بنود بتبدأ بعد بداية المشروع ومش مربوطة بسابق',
+    'no-logic': 'بنود معزولة — مفيش سابق ولا لاحق',
     cycle: 'روابط دائرية (حلقة مقفولة)',
     reversed: 'روابط معكوسة',
     'absurd-duration': 'مدة كلية مش منطقية',
@@ -203,6 +203,34 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const pendingDecisions = useMemo(() => pendingDecisionsOf(project).blocking, [project.items]);
     // الاقتراحات مش مانعة للاعتماد، بس لازم تتقال عشان القارئ مايفتكرش إن مفيش حاجة تانية في الطابور
     const suggestedCount = useMemo(() => pendingDecisionsOf(project).suggested, [project.items]);
+    // أسماء الموانع الحقيقية اللي واقفة في طريق الاعتماد — من الملاحظات نفسها، مش قايمة احتمالات
+    const blockerNames = useMemo(() => {
+        const kinds = ['cycle', 'reversed', 'dayzero', 'no-logic', 'unplaced', 'end-driver', 'absurd-prod'];
+        const clip = (s: string) => { const x = (s || '').replace(/\s+/g, ' ').trim(); return x.length > 44 ? `${x.slice(0, 44).trim()}…` : x; };
+        const label = (issue: { kind: string; count: number; items?: string[]; short?: string; text?: string }): string => {
+            const first = clip((issue.items || [])[0] || issue.short || issue.text || '');
+            const name = first ? `«${first}»` : '';
+            switch (issue.kind) {
+                case 'cycle': return 'فيه حلقة دائرية في العلاقات لازم تتفك';
+                case 'reversed': return `${issue.count === 1 ? 'علاقة معكوسة واحدة' : `${issue.count} علاقات معكوسة`}`;
+                case 'end-driver': return `${name} نهاية المشروع معلّقة عليه — مش رقم صالح للاعتماد`;
+                case 'absurd-prod': return `${name} إنتاجيته مش واقعية للوحدة`;
+                case 'no-logic': return `${name} معزول — مفيش سابق ولا لاحق`;
+                case 'dayzero': return `${name} بيبدأ أول يوم ومش مربوط بسابق`;
+                case 'unplaced': return `${name} بيبدأ بعد البداية ومش مربوط بسابق`;
+                default: return name || 'قرار محتاج مراجعتك';
+            }
+        };
+        const seen = new Set<string>();
+        const out: string[] = [];
+        quality.issues.filter((issue) => kinds.includes(issue.kind)).forEach((issue) => {
+            const l = label(issue as unknown as { kind: string; count: number; items?: string[]; short?: string; text?: string });
+            if (!l || seen.has(l)) return;
+            seen.add(l);
+            out.push(l);
+        });
+        return out.slice(0, 3);
+    }, [quality.issues]);
     const canApproveNow = pendingDecisions === 0 && !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {
@@ -546,7 +574,7 @@ body { margin: 0; padding: 0; }
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
                     {needOv ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
                     {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
-                    {pendingDecisions > 0 ? <p className="boq-note is-err" role="alert">فاضل <b>{pendingDecisions}</b> قرار قبل الاعتماد — {pendingDecisions === 1 ? 'قرار واحد' : `${pendingDecisions} قرارات`} لسه محتاجة قرارك (روابط مقترحة أو بنود من غير سابق)، والاعتماد مقفول لحد ما تحسمها. <button type="button" className="boq-linkbtn" onClick={() => onGoPage?.('schedule')}>راجعهم</button>{suggestedCount > 0 ? <span className="boq-muted"> · +{suggestedCount === 1 ? 'اقتراح واحد' : suggestedCount === 2 ? 'اقتراحين' : suggestedCount <= 10 ? `${suggestedCount} اقتراحات` : `${suggestedCount} اقتراح`} في الطابور (مش مانعين للاعتماد)</span> : null}</p> : null}
+                    {pendingDecisions > 0 ? <p className="boq-note is-err" role="alert">فاضل <b>{pendingDecisions === 1 ? 'قرار واحد' : `${pendingDecisions} قرارات`}</b> قبل الاعتماد: {blockerNames.length ? blockerNames.join(' · ') : `${suggestedCount === 1 ? 'رابط مقترح واحد' : `${suggestedCount} روابط مقترحة`} محتاجة قرارك`}. والاعتماد مقفول لحد ما تحسمها. <button type="button" className="boq-linkbtn" onClick={() => onGoPage?.('schedule')}>راجعهم</button>{suggestedCount > 0 ? <span className="boq-muted"> · +{suggestedCount === 1 ? 'اقتراح واحد' : suggestedCount === 2 ? 'اقتراحين' : suggestedCount <= 10 ? `${suggestedCount} اقتراحات` : `${suggestedCount} اقتراح`} في الطابور (مش مانعين للاعتماد)</span> : null}</p> : null}
                     <button type="button" className="boq-btn is-primary" disabled={!canApproveNow} title={pendingDecisions > 0 ? 'فاضل قرارات معلّقة — راجعها الأول' : !canApproveNow ? (lateBlock && delayPlan.trim().length < 20 ? 'اكتب قرار التأخير الموثق الأول' : needOv ? 'اكتب الاسم وسبب التجاوز' : 'اكتب اسم المعتمِد') : 'اعتماد'} onClick={() => onApprove({ at: new Date().toISOString(), score: quality.score, by: approver.trim(), ...(needOv ? { reason: ovReason.trim() } : {}), ...(lateBlock ? { delayPlan: delayPlan.trim() } : {}) })}>{lateBlock ? 'اعتماد بتأخير موثق' : needOv ? 'اعتماد بتجاوز' : 'اعتماد الجدول'}</button>
                 </div>}
             </div> : null}
