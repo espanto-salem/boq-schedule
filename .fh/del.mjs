@@ -1,0 +1,35 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:950});
+const lib={current:'a',list:[{id:'a',name:'مشروع أ',project:proj},{id:'b',name:'مشروع ب',project:{...proj,name:'ب'}},{id:'c',name:'مشروع ج',project:{...proj,name:'ج'}}]};
+await p.evaluateOnNewDocument((s)=>{try{ if(!localStorage.getItem('__sd')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('boq.versions.v1:b',JSON.stringify([{at:new Date().toISOString(),project:{...JSON.parse(s).list[1].project}}])); localStorage.setItem('__sd','1'); } }catch(e){}},JSON.stringify(lib));
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(1000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1500);
+const listLen=async()=>p.evaluate(()=>{const l=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}'); return (l.list||[]).map(x=>x.name);});
+const before=await listLen();
+// افتح المكتبة وامسح «مشروع ب»
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/مكتبة المشاريع/.test(x.textContent||'')); b&&b.click()});await W(1000);
+const asked=await p.evaluate(()=>{
+  const rows=[...document.querySelectorAll('.boq-librow')];
+  const row=rows[1];
+  if(!row) return 'norow:'+rows.length;
+  const del=[...row.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='مسح');
+  if(!del) return 'nodel'; del.click(); return 'clicked-del';
+});
+await W(1800);
+const conf=await p.evaluate(()=>{const backs=[...document.querySelectorAll('.boq-modal-back')]; const dlg=backs.map(b=>b.innerText).find(t=>/هتمسح/.test(t||'')); if(!dlg) return 'nodlg:'+backs.length; const m=backs.find(b=>/هتمسح/.test(b.innerText||'')); const b=[...m.querySelectorAll('button')].find(x=>/أيوه، امسح/.test(x.textContent||'')); if(!b) return 'noconf:'+JSON.stringify([...m.querySelectorAll('button')].map(x=>x.textContent.trim())); b.click(); return 'confirmed';});
+await W(1500);
+const after=await listLen();
+const vers=await p.evaluate(()=>!!localStorage.getItem('boq.versions.v1:b'));
+const deleted=await p.evaluate(()=>localStorage.getItem('boq.deleted.v1'));
+const undoClick=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='تراجع'); if(!b) return 'noundo'; b.click(); return 'undo';});
+await W(1500);
+const afterUndo=await listLen();
+const versBack=await p.evaluate(()=>{const v=localStorage.getItem('boq.versions.v1:b'); try{return v?JSON.parse(v).length:0}catch(e){return -1}});
+await p.reload({waitUntil:'networkidle2'});await W(4000);
+const afterReload=await listLen();
+console.log(JSON.stringify({before,after,afterReload,versLeft:vers,undoClick,afterUndo,versBack},null,1));
+await b.close();

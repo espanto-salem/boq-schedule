@@ -1237,7 +1237,10 @@ export function App() {
         try {
             const row = lib.list.find((e) => e.id === lib.current) || lib.list[0];
             if (!row) return '';
-            return JSON.stringify([row.id, row.name || '', row.cloudId || '', row.project]);
+            // البصمة لازم تشمل شكل المكتبة كلها، مش المشروع الحالي بس — وإلا مسح مشروع مش هو الحالي
+            // بيبان كأن مفيش تغيير، والكتابة بتترفض، والمشروع بيفضل في المكتبة بعد «امسح»
+            const shape = lib.list.map((e) => `${e.id}:${e.name || ''}:${e.cloudId || ''}`).join('|');
+            return JSON.stringify([lib.current, shape, row.project]);
         } catch (e) { void e; return ''; }
     };
     const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean; noVersion?: boolean }) => {
