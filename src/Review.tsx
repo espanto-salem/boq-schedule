@@ -97,7 +97,10 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             if (action === 'reject') return { ...it, preds: it.preds.filter((p) => !(p.id === row.pred.id && p.type === row.pred.type && (p.status === 'proposed' || p.status === 'suggested'))) };
             return { ...it, preds: it.preds.map((p) => (p.id === row.pred.id && p.type === row.pred.type ? { ...p, status: 'accepted' as const } : p)) };
         });
+        // لو الرابط كان موجود أصلًا من الملف، الاعتماد بيسجّل موافقتك بس ومش بيغيّر الجدول — لازم نقولها صريح
+        const existedBefore = !row.pred.status;
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action }, items);
+        if (action === 'accept' && existedBefore) setNote('الرابط ده كان موجود أصلًا من الملف وشغّال في الجدول — الاعتماد سجّل موافقتك بس، فالتواريخ مش هتتغير.');
     };
     const modify = (row: RelRow, type: LinkType, lag: number) => {
         if (wouldCycle(activeItems(), row.pred.id, row.item.id)) {
@@ -279,8 +282,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             })()}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
-                <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — مش معتمدة منك ({fromFile.length})</button>
-                <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — شغّالة ({fromFile.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>اعتمدتها بنفسي ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
                 {suggestedTotal > 0 && !bulkRejectAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => setBulkRejectAsk(true)}>ارفض كل الاقتراحات ({suggestedTotal})</button> : null}
