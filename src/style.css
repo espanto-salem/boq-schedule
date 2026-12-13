@@ -4842,3 +4842,6 @@ html body .gm-root.is-fullnames .gm-row { height: auto !important; min-height: 4
 html body .gm-root.is-fullnames .gm-name { height: auto !important; min-height: 44px !important; align-items: flex-start !important; padding-top: 6px !important; padding-bottom: 6px !important; }
 html body .gm-root.is-fullnames .gm-name-t { display: block !important; -webkit-line-clamp: unset !important; -webkit-box-orient: initial !important; overflow: visible !important; white-space: normal !important; max-height: none !important; text-overflow: clip !important; overflow-wrap: anywhere; }
 html body .gm-root.is-fullnames .gm-name-t { padding-bottom: 3px !important; }
+/* صف طويل على الموبايل: عمود الشرائط بيرجع يتوسّط رأسيًا (كان height:100% مش بيتحسب على صف auto) */
+html body .gm-root.is-fullnames .gm-row { align-items: center !important; }
+html body .gm-root.is-fullnames .gm-name { align-self: stretch !important; align-items: flex-start !important; }
