@@ -4659,3 +4659,12 @@ html[data-boq-theme="blue"] {
   html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 19px !important; line-height: 1.2; }
   html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-note { display: block !important; font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
 }
+
+/* المتابعة @≤700 — فورم «سجل التأخيرات» كان جدول أعمدة ثابتة (150+220+180+140+72) جوه 342px،
+   فالحقول بتطلع بره الشاشة (x = -436). هنا بقى عمود واحد بعرض الشاشة. */
+@media (max-width: 700px) {
+  html body .boq-delay-add { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .boq-delay-add input, html body .boq-delay-add select, html body .boq-delay-add textarea, html body .boq-delay-add button { width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; }
+}
+/* الإنتاجية — تلميح «وحدة كل 2 يوم» كان 10px (سطر مكسور) جوه خلية 150px */
+html body .boq-cellsug .boq-cellhint { white-space: normal; flex: 0 0 auto; min-width: 56px; }

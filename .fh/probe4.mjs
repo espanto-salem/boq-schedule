@@ -1,0 +1,34 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const mk=async(width)=>{const p=await b.newPage(); await p.setViewport({width,height:900,isMobile:width<700,deviceScaleFactor:1});
+ await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+ await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(700);
+ await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400); return p;};
+const tab=async(p,t)=>{await p.evaluate((txt)=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-120&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()===txt); el&&el.click();},t); await W(1500);};
+// 390: delay form + tap targets
+let p=await mk(390);
+await tab(p,'المتابعة');
+console.log('DELAY390', JSON.stringify(await p.evaluate(()=>{const el=document.querySelector('.boq-delay-add'); if(!el) return {none:true};
+ const q=el.getBoundingClientRect(); const cs=getComputedStyle(el);
+ const kids=[...el.querySelectorAll('*')].slice(0,10).map(k=>{const r=k.getBoundingClientRect(); return {tag:k.tagName,cls:k.className.toString().slice(0,22),w:Math.round(r.width),x:Math.round(r.x)};});
+ return {w:Math.round(q.width),x:Math.round(q.x),disp:cs.display,fw:cs.flexWrap,grid:cs.gridTemplateColumns,kids};})));
+console.log('TAPS390', JSON.stringify(await p.evaluate(()=>{const small=[...document.querySelectorAll('button,[role=button]')].filter(e=>{const q=e.getBoundingClientRect(); const cs=getComputedStyle(e); return q.width>0&&q.height>0&&cs.visibility!=='hidden'&&(q.height<44||q.width<44);}).slice(0,14).map(e=>{const q=e.getBoundingClientRect(); return {t:(e.textContent||'').trim().slice(0,12)||e.getAttribute('aria-label')||e.className.toString().slice(0,18), w:Math.round(q.width),h:Math.round(q.height),cls:e.className.toString().slice(0,24)};});
+ return small;})));
+await p.close();
+// 1280: prod hint + analysis clipping
+p=await mk(1280);
+await tab(p,'الإنتاجية');
+console.log('PROD1280', JSON.stringify(await p.evaluate(()=>{const el=[...document.querySelectorAll('*')].find(x=>/وحدة كل/.test(x.textContent||'')&&x.children.length===0); if(!el) return {none:true}; const q=el.getBoundingClientRect(); const cs=getComputedStyle(el); const par=el.parentElement; const pq=par.getBoundingClientRect();
+ return {w:Math.round(q.width),h:Math.round(q.height),x:Math.round(q.x),y:Math.round(q.y),cls:el.className.toString().slice(0,30),tag:el.tagName,par:{cls:par.className.toString().slice(0,30),w:Math.round(pq.width),disp:getComputedStyle(par).display,gtc:getComputedStyle(par).gridTemplateColumns}, ws:cs.whiteSpace, ow:cs.overflowWrap};})));
+await tab(p,'المتابعة');
+await p.close();
+p=await mk(1280);
+await tab(p,'الجدول');
+const an=await p.evaluate(()=>{const el=[...document.querySelectorAll('button,a')].find(x=>/التحليل/.test(x.textContent||'')); if(el){el.click(); return true;} return false;});
+await W(1600);
+console.log('ANALYSIS1280', JSON.stringify(await p.evaluate(()=>{const cells=[...document.querySelectorAll('*')].filter(e=>e.children.length===0 && /أعمال إعتيادية|أعمال مكافحة|أعمال مكافح/.test(e.textContent||''));
+ return cells.slice(0,4).map(e=>{const q=e.getBoundingClientRect(); return {t:(e.textContent||'').trim().slice(0,20),w:Math.round(q.width),sw:e.scrollWidth,cw:e.clientWidth,cls:e.className.toString().slice(0,24),par:e.parentElement.className.toString().slice(0,24)};});})));
+await p.close(); await b.close();
