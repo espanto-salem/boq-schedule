@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,isMobile:true});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((x)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'l1',list:[{id:'l1',name:'مقايسة',project:x}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(4000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/المزيد/.test(x.textContent||'')); b&&b.click()});await W(700);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a,li')].find(x=>(x.textContent||'').trim()==='إعدادات المشروع'); b&&b.click()});await W(2500);
+await p.keyboard.press('Escape');await W(500);
+await p.evaluate(()=>{const s=[...document.querySelectorAll('.boq-chips2 > span')].find(x=>x.querySelector('.boq-holin')); if(s) s.scrollIntoView({block:'center'});});await W(600);
+const out=await p.evaluate(()=>{
+  const txt=document.body.innerText;
+  const kpi=(txt.match(/عطل رسمية جوه مدى المشروع: (\d+)/)||[])[1];
+  const man=[...document.querySelectorAll('.boq-chips2 > span')];
+  const tagged=man.filter(s=>s.querySelector('.boq-holin')).map(s=>s.textContent.replace('×','').trim());
+  const untag=man.filter(s=>!s.querySelector('.boq-holin')).map(s=>s.textContent.replace('×','').trim());
+  const notes=[...document.querySelectorAll(".boq-note,.boq-caption")].map(e=>e.textContent.trim()).filter(x=>/إجازة|عطل/.test(x)).slice(0,5); return {notes, kpi, man:man.length, taggedN:tagged.length, tagged, untagN:untag.length, untagNear:untag.slice(0,6)};
+});
+console.log(JSON.stringify(out,null,1));
+await p.screenshot({path:'/downloads/hol-tags2.png'});
+await b.close();

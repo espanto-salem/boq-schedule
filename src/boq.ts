@@ -19,6 +19,20 @@ export function automaticLinkNote(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 
     return '';
 }
 
+/** حالة الرابط — نفس المصدر الوحيد اللي بتقرا منه شاشة المراجعة (statusOf) */
+export function linkStatus(p: { status?: string }): 'accepted' | 'proposed' | 'file' {
+    const s = p.status;
+    if (s === 'accepted') return 'accepted';
+    if (s === 'proposed' || s === 'suggested') return 'proposed';
+    return 'file';
+}
+export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string> = { accepted: 'معتمدة', proposed: 'مقترحة', file: 'من الملف' };
+export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
+/** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
+export function linkSourceLabel(p: { src?: string }): string {
+    return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : 'من الملف';
+}
+
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
 /** ساعات الشغل الفعلية لتقويم بريمافيرا (بالدقايق من بداية اليوم): dow بمفتاح 1=الأحد..7=السبت، وexc بتاريخ ISO (فاضي = إجازة) */
 export interface CalHours { dow: Record<string, [number, number][]>; exc: Record<string, [number, number][]> }

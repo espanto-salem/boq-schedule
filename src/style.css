@@ -827,6 +827,7 @@ html.boq-pdfmode .boq-table-wrap, html.boq-pdfmode .boq-itable, html.boq-pdfmode
 .boq-depsentence { flex: 1; font-size: 14px; line-height: 1.7; min-width: 260px; }
 .boq-depcard small { overflow-wrap: anywhere; }
 .boq-lktype { min-width: 132px; }
+.boq-lktable .boq-lktype { min-width: 172px; }
 .boq-holin { color: #b54708; font-weight: 700; }
 .boq-lktype option { white-space: nowrap; }
 .boq-deptag { font-size: 13px; color: var(--ds-ink-2); background: var(--ds-raised, #eceff4); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
@@ -4138,3 +4139,8 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-mobacc[open] .boq-mobacc-sum { margin-bottom: 8px; }
   .boq-enddriver-risk { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
+
+/* فاصل واضح بين كود العلاقة والمصدر في «تعديل العلاقات الموجودة» — كانوا لازقين في بعض */
+.boq-linkedit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.boq-linkedit-row > .boq-linkedit-pair { flex: 0 1 auto; min-width: 0; }
+.boq-linkedit-row > .boq-linkedit-src { flex: 0 0 auto; border-inline-start: 1px solid var(--ds-hairline); padding-inline-start: 8px; }

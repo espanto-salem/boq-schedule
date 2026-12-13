@@ -32,7 +32,7 @@ import { exportScreenPdf } from './screenpdf';
 import { isChunkError, newerVersionLive, dynImport } from './dynload';
 import {
     autoSequence, setHolidays, linkOrphans, rulesEstimate, compute, csvFor, dateFor, DEFAULT_PROD_BY_UNIT, durationOf, emptyProject, fmtFull, fmtShort, fmtISO, fmtDate, fmtMonth, guessStage, guessTrade, RULES_VERSION,
-    jsonFor, proposeGapClosure, automaticLinkNote, isAdjustmentName, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
+    jsonFor, proposeGapClosure, automaticLinkNote, linkStatusLabel, linkSourceLabel, isAdjustmentName, LINK_LABEL, NORMS, parseBOQ, SAMPLE, DEMO_SEED, TRADE_LABEL, TRADE_ORDER, TRADE_SHORT, TERM_TIP, UNITS, weekendLabel, workIndexFor, wouldCycle, findCyclePath, reachesPred, linkTargets, uniqueCodes, normFor,
     type Computed, type Item, type LinkType, type Pred, type Project,
 } from './boq';
 import { analyse, costOf, itemPlanned, itemStatus, money, todayISO, tsvFor, workersOf, crewSizeOf, splitOf, splitTotals } from './analysis';
@@ -660,7 +660,9 @@ function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: nu
     if (!blocked.length) return null;
     const n = blocked.length;
     const word = n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
-    return <b className="boq-blockline">{`وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
+    const total = noPred.length;
+    const totWord = total === 1 ? 'بند واحد' : total === 2 ? 'بندين' : total <= 10 ? `${total} بنود` : `${total} بند`;
+    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} من غير سابق — ${word} منهم من مرحلة لاحقة — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
 }
 
 // نسخ احتياطي قديمة الإصدار الحالي مش بيقراها: مش بنمسحها لوحدنا — بنقولها ونسيبه هو يقرر
@@ -4167,7 +4169,7 @@ export function App() {
 
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
-            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${durSplit(project, schedule).cal} يوم تقويمي`} tone="critical" main icon="dur" />
+            <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مش صالحة للاعتماد — البند اللي بيحددها إنتاجيته مش واقعية' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
@@ -4459,7 +4461,7 @@ export function App() {
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
                                         <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
-                                        <span className="boq-linkedit-src" data-l="المصدر">{automaticLinkNote(p) || (p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : 'من الملف')}</span>
+                                        <span className="boq-linkedit-src" data-l="المصدر" title={linkSourceLabel(p)}>{linkStatusLabel(p)}</span>
                                         <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
@@ -4551,7 +4553,7 @@ export function App() {
             </div>
             {project.whatIf && whatIfItem
                 ? <p className="boq-note">{delta > 0
-                    ? `«${whatIfItem.name}» +${project.whatIf.days} يوم: مش هيتغطى بالسماحية، والمشروع يتأخر ${delta} يوم.`
+                    ? `«${whatIfItem.name}» +${project.whatIf.days} يوم: مش هيتغطى بالسماحية، والمشروع يتأخر ${delta} يوم — المدة بقت ${arDay(simulated ? simulated.total : baseline.total)} عمل بدل ${arDay(baseline.total)}.`
                     : `«${whatIfItem.name}» +${project.whatIf.days} يوم: اتمتص جوه السماحية (${whatIfItem.tf} يوم) والمشروع مش بيتأثر.`}</p>
                 : <span className="boq-muted">النتيجة بتظهر هنا وفوق الجدول.</span>}
         </Group>
@@ -4677,7 +4679,7 @@ export function App() {
                         <td data-l="السابق"><span className={`boq-lkname${lkExpand.includes('rel:r.from') ? ' is-open' : ''}`} title={nm(r.from)}>{nm(r.from)}</span>{nm(r.from).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.from') ? prev.filter((x) => x !== 'rel:r.from') : prev.concat(['rel:r.from']))}>{lkExpand.includes('rel:r.from') ? 'أقل' : 'عرض الكل'}</button> : null}</td><td data-l="اللاحق"><span className={`boq-lkname${lkExpand.includes('rel:r.to') ? ' is-open' : ''}`} title={nm(r.to)}>{nm(r.to)}</span>{nm(r.to).length > 60 ? <button type="button" className="boq-btn is-quiet boq-lkmore" onClick={() => setLkExpand((prev) => prev.includes('rel:r.to') ? prev.filter((x) => x !== 'rel:r.to') : prev.concat(['rel:r.to']))}>{lkExpand.includes('rel:r.to') ? 'أقل' : 'عرض الكل'}</button> : null}</td>
                         <td data-l="النوع"><select className="boq-lktype" value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
-                        <td data-l="المصدر"><small className="boq-muted">{automaticLinkNote(r) || (r.src === 'user' ? 'إدخالك أنت' : r.src === 'kb' ? 'قاعدة التسلسل' : r.src === 'rules' ? 'قواعد المرحلة' : r.src === 'file' ? 'من الملف' : 'معتمدة')}</small></td>
+                        <td data-l="المصدر"><small className="boq-muted" title={linkSourceLabel(r)}>{linkStatusLabel(r)}</small></td>
                         <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}
@@ -5622,6 +5624,10 @@ export function App() {
             return <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
+                {(() => { const pend = project.items.reduce((a, it) => a + (it.preds || []).filter((pr) => pr.status === 'suggested').length, 0) + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length; return pend > 0 ? <div className="boq-export-msg is-warn" role="alert">
+                    <b>فاضل {pend} قرار معلّق قبل الاعتماد.</b>
+                    <br />التصدير مش هيتوقف، بس اللي هيستلم الملف هيشوف قرارات لسه محتاجة قرارك — زي بوابة الاعتماد بالظبط.
+                </div> : null; })()}
                 {blocked ? <div className="boq-export-msg is-warn" role="alert">
                     <b>الجدول ده «{ap.label}» — الاعتماد مقفول.</b>
                     <br />التصدير مش هيتوقف، بس اللي هيستلم الملف مش هيقدر يعتمد الجدول قبل ما تتحل: {ap.reasons.join('، ')}.

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, wouldCycle } from './boq';
+import { automaticLinkNote, compute, linkStatus, wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -56,9 +56,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // الرابط الجاي من الملف أو من المهندس مالوش status — ده رابط حقيقي معتمد، مش مقترح
     // الرابط الجاي من الملف مالوش status: ده مش «معتمد منك» — بنسميه «من الملف» ونحسبه لوحده
     const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' => {
-        const st = r.pred.status;
-        if (st === 'accepted' || st === 'proposed' || st === 'suggested') return st;
-        return 'file';
+        const st = linkStatus(r.pred);
+        return st === 'accepted' ? 'accepted' : st === 'proposed' ? (r.pred.status === 'suggested' ? 'suggested' : 'proposed') : 'file';
     };
     // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
     const isProposal = (st: string) => st === 'proposed' || st === 'suggested';
