@@ -1462,9 +1462,17 @@ function makeSample(): Project {
         // بدل ما تقول «من قاعدة أسعارك» والقاعدة فاضية على الجهاز.
         rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'ai' as const,
     }));
+    // الديمو لازم يوري ميزة المقترحات من أول دخول: مقترحات غير معتمدة (مش داخلة حساب الجدول)
+    const demoSuggest: Record<string, string> = { a6: 'c8', a7: 'e3', e4: 'a4', p4: 'e3' };
+    const withSuggest: Item[] = items.map((it) => {
+        const from = demoSuggest[it.id];
+        if (!from) return it;
+        if ((it.preds || []).some((p) => p.id === from)) return it;
+        return { ...it, preds: [...(it.preds || []), { id: from, type: 'FS' as LinkType, lag: 0, src: 'kb' as const, status: 'suggested' as const, conf: 'low' as const, ruleRef: 'RANK', reason: 'قاعدة التسلسل: النمط ده اتكرر في 14 مشروع منفذ — محتاج اعتمادك' }] };
+    });
     // Freeze the demo calendar. Updates to the shared holiday pack must not move this example.
     const holidays = ['2027-01-07', '2027-01-25', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-25', '2027-05-01', '2027-05-03', '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18', '2027-06-06', '2027-06-30', '2027-07-23', '2027-08-14', '2027-10-06'];
-    return { demoSeed: DEMO_SEED, start: '2026-12-06', weekend: [5, 6], items, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
+    return { demoSeed: DEMO_SEED, start: '2026-12-06', weekend: [5, 6], items: withSuggest, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
 }
 
 export const DEMO_SEED = 'demo-2026-12-v1';

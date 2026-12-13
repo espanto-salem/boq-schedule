@@ -22,6 +22,8 @@ export function loadDb(): DbEntry[] {
     } catch (e) { return []; }
 }
 export function saveDb(list: DbEntry[]): void { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { void e; } }
+/** هل قاعدة الأسعار الفعّالة (المحلية + العامة) فاضية على الجهاز ده؟ — عشان ما نقولش «من قاعدة أسعارك» وهي فاضية */
+export function dbEmpty(): boolean { try { return allDb(loadDb()).length === 0; } catch (e) { void e; return false; } }
 
 const STOP = new Set(['بالمتر', 'المسطح', 'المكعب', 'الطولي', 'بالعدد', 'بالكيلو', 'جرام', 'توريد', 'وتركيب', 'وعمل', 'عمل', 'وتنفيذ', 'تنفيذ', 'و', 'في', 'من', 'على', 'او', 'أو', 'مع', 'جميع', 'طبقا', 'طبقاً', 'حسب', 'بند', 'شامل']);
 function norm(text: string): string[] {

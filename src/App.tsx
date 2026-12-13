@@ -69,7 +69,7 @@ import logoIconDark from './assets/logo-mark-dark.svg';
 import type { AiFeature, AiUsage } from './Assistant';
 import { AI_TAB_LABEL } from './labels';
 import { ColDrag, ItemPick } from './ui';
-import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb } from './PriceDb';
+import { PriceSuggest, PriceDbPanel, BulkPricing, loadDb, saveDb, mergeIntoDb, dbEmpty } from './PriceDb';
 
 // أيقونات حالات الحفظ: جهاز = محلي بس، سحابة عليها صح = متزامن، وسبينر أثناء الحفظ
 const IcoDevice = () => (<svg className="boq-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><line x1="11" y1="18" x2="13" y2="18" /></svg>);
@@ -451,7 +451,7 @@ function Editor(props: {
                     </> : <button type="button" className="boq-btn is-primary" onClick={showImpact}>شوف الأثر قبل التطبيق</button>}
                 </div>;
             })()}
-            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `من قاعدة أسعارك${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
+            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `${dbEmpty() ? 'قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
             <details className="boq-details"><summary>تقسيم التكلفة: مواد / عمالة / معدات {splitOf(item).est ? <i className="boq-badge is-est" title="نسب استرشادية حسب التخصص — عدّلها">تقدير</i> : null}</summary>
                 {(() => {
                     const sp = splitOf(item);
@@ -4180,11 +4180,14 @@ export function App() {
             // التقويم لازم يبان: 7 أيام في الأسبوع أو صفر عطلة جوه المدى بيغيّروا تاريخ النهاية بالشهور
             const wd = project.weekend && project.weekend.length ? 7 - project.weekend.length : 7;
             const inRange = holDeduct.hit.length;
+            // مصدر العطل لازم يبان: تقويم رسمي مفعّل، ولا أيام مضافة بإيد المستخدم
+            const packOn = !!(project.holidayPack && project.holidayPack.on);
+            const holWord = packOn ? 'عطل رسمية (تقويم مصري)' : 'أيام عطلة مضافة بإيدك';
             return <div className="boq-calstrip" dir="rtl">
                 <span>التقويم: <b>{wd} أيام في الأسبوع</b></span>
-                <span>عطل رسمية جوه مدى المشروع: <b>{inRange}</b></span>
+                <span>{holWord} جوه مدى المشروع: <b>{inRange}</b></span>
                 {wd === 7 ? <span className="boq-calwarn">مفيش يوم راحة أسبوعي في التقويم — التواريخ محسوبة أيام متصلة.</span> : null}
-                {inRange === 0 ? <span className="boq-calwarn">مفيش عطلة رسمية جوه مدى المشروع — العطل المحمّلة كلها بره سنينه.</span> : null}
+                {inRange === 0 ? <span className="boq-calwarn">{packOn ? 'مفيش عطلة رسمية جوه مدى المشروع — العطل المحمّلة كلها بره سنينه.' : 'مفيش أيام عطلة مضافة جوه مدى المشروع.'}</span> : null}
             </div>;
         })() : null}
 
@@ -5193,7 +5196,7 @@ export function App() {
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
                 {schedule.items.map((item) => <div className="boq-row" key={item.id}>
-                    <span className="boq-rn">{item.name}{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'db' ? <em className="boq-est is-db">من قاعدة أسعارك</em> : null}</small></span>
+                    <span className="boq-rn">{item.name}{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'db' ? <em className={`boq-est${dbEmpty() ? '' : ' is-db'}`}>{dbEmpty() ? 'من قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}</em> : null}</small></span>
                     <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: 'manual' })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: 'manual' })} /></span>
                     <span>{money(costOf(item))}</span>
                     <div className="boq-rowx">
