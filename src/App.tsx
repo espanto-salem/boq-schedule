@@ -4243,9 +4243,9 @@ export function App() {
                 // على الموبايل: شريط القرارات بيدخل في نفس سطر الخطوات — من غير ما ياكل ارتفاع من الجدول
                 // نفس المصدر: دالة عدّ القرارات المشتركة
                 const pend = pendingDecisions(project);
-                const sugg = pend.links;
-                const noPred = pend.lonely;
-                const n = pend.total;
+                const sugg = pend.suggested;
+                const noPred = pend.blocking;
+                const n = pend.blocking;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
                     <b>الطابور</b> · فاضل {n === 1 ? 'قرار واحد' : n === 2 ? 'قرارين' : `${n} قرارات`} ←
@@ -4450,9 +4450,9 @@ export function App() {
             {winW >= 700 ? (() => {
                 // مصدر واحد للعدّ: نفس دالة طابور المراجعة — البيانات المخزّنة، مش الجدول المحسوب
                 const pend = pendingDecisions(project);
-                const sugg = pend.links;
-                const noPred = pend.lonely;
-                const n = pend.total;
+                const sugg = pend.suggested;
+                const noPred = pend.blocking;
+                const n = pend.blocking;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
                     <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}</span>.</span>

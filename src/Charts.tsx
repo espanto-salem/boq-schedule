@@ -121,7 +121,7 @@ export function SCurve(props: { cum: number[]; ticks: Tick[]; statusIdx: number;
 // EVM money S-curve: cumulative planned value with EV/AC at the status month and an EAC projection.
 export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: number; ev: number; ac: number; eac: number; bac: number }) {
     const [box, W] = useWidth();
-    const PAD = { l: 48, r: 14, t: 16, b: 30 };
+    const PAD = { l: W < 420 ? 66 : 48, r: W < 420 ? 72 : 14, t: 16, b: 30 };
     const n = Math.max(2, props.cumCost.length + 1); // نقطة الصفر + نقطة لكل شهر: المنحنى بيبدأ من الصفر من غير قفزة رأسية
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;
@@ -161,7 +161,7 @@ export function EvmCurve(props: { cumCost: number[]; ticks: Tick[]; statusIdx: n
 /** المصروف على الأرض مقابل التحصيل من المستخلصات: خطين تراكميين، والمساحة بينهم هي الفلوس المحبوسة */
 export function PayCurve(props: { spend: number[]; collect: number[]; ticks: Tick[] }) {
     const [box, W] = useWidth();
-    const PAD = { l: 48, r: 14, t: 16, b: 30 };
+    const PAD = { l: W < 420 ? 66 : 48, r: W < 420 ? 72 : 14, t: 16, b: 30 };
     const n = Math.max(2, Math.max(props.spend.length, props.collect.length) + 1);
     const iw = W - PAD.l - PAD.r;
     const ih = H - PAD.t - PAD.b;

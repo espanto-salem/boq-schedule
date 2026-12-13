@@ -215,7 +215,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند من غير سابق محتاج يتوصل
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
                 // نفس دالة الشريط والپيل — عشان الرقم مايتفرّقش بين شاشتين
-                const total = pendingDecisions(project).total;
+                const pend = pendingDecisions(project);
+                const total = pend.total;
                 // طابور القرارات: قرار واحد في المرة، بعدّاد واضح — عشان المستخدم مايعتمدش من غير ما يقرا
                 if (qIdx >= total) {
                     // «خلصت» معناها إن العدّاد بقى صفر فعلًا — مش إن المستخدم شافهم. غير كده بنقول الحقيقة
@@ -235,7 +236,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 const why = cur ? (cur.pred.reason || (cur.pred.ruleRef === 'XSEC' ? 'تسلسل الأقسام في المقايسة' : 'قاعدة التسلسل')) : '';
                 return <div className="boq-queue" role="region" aria-label="طابور القرارات">
                     <div className="boq-queue-head">
-                        <b>فاضل {total} قرار قبل ما الجدول يبقى جاهز للاعتماد</b>
+                        {/* المانع (بنود من غير سابق) هو اللي بيوقف الاعتماد؛ الاقتراحات بتتعدّ لوحدها */}
+                        <b>فاضل {pend.blocking} قرار قبل ما الجدول يبقى جاهز للاعتماد{pend.suggested ? ` · و${pend.suggested} اقتراح في الطابور` : ''}</b>
                         <span>القرار {i + 1} من {total}</span>
                     </div>
                     <div className="boq-queue-body">

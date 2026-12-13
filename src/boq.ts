@@ -1560,12 +1560,13 @@ export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين
  * قبل كده الشريط كان بيعدّ من `schedule.items` (المحسوب) والطابور من `project.items` (المخزّن)،
  * فكانوا يطلعوا رقمين مختلفين على نفس المشروع. المرجع دلوقتي هو البيانات المخزّنة بس.
  */
-export function pendingDecisions(project: { items: { entry?: boolean; milestone?: boolean; preds?: { status?: string }[] }[] }): { links: number; lonely: number; total: number } {
+export function pendingDecisions(project: { items: { entry?: boolean; milestone?: boolean; preds?: { status?: string }[] }[] }): { links: number; lonely: number; total: number; blocking: number; suggested: number } {
     const items = (project && project.items) || [];
     let links = 0;
     items.forEach((it) => {
         (it.preds || []).forEach((p) => { if (p.status === 'suggested' || p.status === 'proposed') links += 1; });
     });
     const lonely = items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
-    return { links, lonely, total: links + lonely };
+    // blocking = بنود من غير سابق (بتمنع الاعتماد). suggested = روابط مقترحة (مكانها الطابور)
+    return { links, lonely, total: links + lonely, blocking: lonely, suggested: links };
 }
