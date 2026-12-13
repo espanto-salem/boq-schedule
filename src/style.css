@@ -4896,14 +4896,16 @@ html body .gm-viewpop-legend { display: flex; align-items: center; gap: 8px; fle
 html body .boq-delay-add > select.boq-input,
 html body .boq-delay-add > input.boq-input,
 html body .boq-delay-add > .boq-datef > input[type="text"] {
-  height: 42px !important; min-height: 42px !important; box-sizing: border-box !important;
+  height: 44px !important; min-height: 44px !important; box-sizing: border-box !important;
   border: 1px solid var(--ds-line, #e4dcd6) !important;
   border-radius: 16px !important;
   background: var(--ds-bg1, #fdfcfb) !important;
   padding: 0 12px !important; font: inherit !important; color: inherit !important;
 }
 html body .boq-delay-add > select.boq-input { padding: 0 10px !important; }
-html body .boq-delay-add > .boq-datef > .boq-cal-btn { height: 42px !important; min-height: 42px !important; border-radius: 16px !important; box-sizing: border-box !important; }
+html body .boq-delay-add > .boq-datef > .boq-cal-btn { height: 44px !important; min-height: 44px !important; border-radius: 16px !important; box-sizing: border-box !important; }
+/* استثناء موثّق: حقول مدة البند داخل صفوف الجانت (.boq-gdur) ارتفاعها 18px، فبنسيبها radius 6px —
+   radius 16 على ارتفاع 18 بيبقى شكل «حبة دواء» مش حقل. قرار المالك 13 ديسمبر 2026. */
 html body .boq-delay-add > .boq-btn { height: 44px !important; min-height: 44px !important; border: 1px solid var(--ds-line, #e4dcd6) !important; border-radius: 16px !important; box-sizing: border-box !important; }
 /* توحيد شكل حقول الإدخال والقوايم على 16px في كل التطبيق (radius واحد لنفس نوع العنصر) */
 html body .boq-input,
