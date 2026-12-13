@@ -1,0 +1,41 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+// نحقن اقتراح واحد (status suggested) بين آخر بند وبند قبله عشان نجرّب «اعتماد رابط» بإيدينا
+const items=proj.items;
+let target=null;
+for(let bi=items.length-1; bi>0 && !target; bi--){
+  const B=items[bi], A=items[0];
+  if(!B||!A||B.id===A.id) continue;
+  const has=(B.preds||[]).some(p=>p.id===A.id);
+  if(has) continue;
+  target={succ:B.id,pred:A.id,succName:B.name,predName:A.name};
+  B.preds=[...(B.preds||[]),{id:A.id,type:'FS',lag:0,src:'kb',status:'suggested',conf:'med',ruleRef:'RANK',reason:'اقتراح اختبار'}];
+}
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+const stat=async()=>p.evaluate((t)=>{const lib=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}');const prj=(lib.list||[]).find(e=>e.id===(lib.current||'l1'))?.project||{};
+ const it=(prj.items||[]).find(x=>x.id===t.succ); const pr=(it?.preds||[]).find(x=>x.id===t.pred);
+ let sug=0,acc=0; (prj.items||[]).forEach(x=>(x.preds||[]).forEach(y=>{if(y.status==='suggested'||y.status==='proposed')sug++; else if(y.status==='accepted')acc++;}));
+ return {pairStatus:pr?pr.status:'MISSING', sug, acc, fb:(prj.feedback||[]).length};},target);
+await p.goto('https://gadwal.web.app/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2500);
+const s0=await stat();
+const meta=await p.evaluate(()=>document.querySelector('meta[name=boq-sha]')?.content||'');
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='مراجعة العلاقات')?.click();}); await W(1500);
+const q=await p.evaluate(()=>{const el=document.querySelector('.boq-queue'); return {head:(el?.querySelector('.boq-queue-head')?.innerText||'').replace(/\n/g,' | '), main:(el?.querySelector('.boq-queue-main')?.innerText||'').slice(0,140), btns:[...(el?.querySelectorAll('button')||[])].map(b=>b.textContent.trim())};});
+const clicked=await p.evaluate(()=>{const el=document.querySelector('.boq-queue'); const b=[...(el?.querySelectorAll('button')||[])].find(x=>x.textContent.trim()==='اعتمد'); if(b){b.click(); return true;} return false;});
+await W(1500);
+const s1=await stat();
+await p.screenshot({path:'/downloads/live-rel-accept-1.png'});
+await p.reload({waitUntil:'networkidle2'}); await W(3000);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2500);
+const s2=await stat();
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='مراجعة العلاقات')?.click();}); await W(1500);
+const q2=await p.evaluate(()=>{const el=document.querySelector('.boq-queue'); const fil=[...document.querySelectorAll('.review-panel .boq-btn')].map(b=>b.textContent.trim()).filter(t=>/اعتمدتها بنفسي|المقترحة/.test(t)); return {head:(el?.querySelector('.boq-queue-head')?.innerText||'').replace(/\n/g,' | '), filters:fil};});
+await p.screenshot({path:'/downloads/live-rel-accept-2.png'});
+console.log(JSON.stringify({meta,target:{succ:target.succName.slice(0,50),pred:target.predName.slice(0,50)},s0,q,clicked,s1,s2,q2},null,1));
+await b.close();

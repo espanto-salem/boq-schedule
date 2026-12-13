@@ -4891,3 +4891,17 @@ html body .gm-viewpop-legend { display: flex; align-items: center; gap: 8px; fle
   html body .gm-root.is-fullnames .gm-zooms .gm-namesbtn,
   html body .gm-root.is-fullnames .gm-zooms .gm-viewbtn { flex: 0 0 auto !important; }
 }
+
+/* فورم التأخيرات: كل عناصر الصف بنفس ستايل التطبيق — select وحقل التاريخ والزرار */
+html body .boq-delay-add > select.boq-input,
+html body .boq-delay-add > input.boq-input,
+html body .boq-delay-add > .boq-datef > input[type="text"] {
+  height: 42px !important; min-height: 42px !important; box-sizing: border-box !important;
+  border: 1px solid var(--ds-line, #e4dcd6) !important;
+  border-radius: var(--ds-r, 12px) !important;
+  background: var(--ds-bg1, #fdfcfb) !important;
+  padding: 0 12px !important; font: inherit !important; color: inherit !important;
+}
+html body .boq-delay-add > select.boq-input { padding: 0 10px !important; }
+html body .boq-delay-add > .boq-datef > .boq-cal-btn { height: 42px !important; min-height: 42px !important; border-radius: var(--ds-r, 12px) !important; box-sizing: border-box !important; }
+html body .boq-delay-add > .boq-btn { height: 44px !important; min-height: 44px !important; border: 1px solid var(--ds-line, #e4dcd6) !important; border-radius: var(--ds-r, 12px) !important; box-sizing: border-box !important; }
