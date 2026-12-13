@@ -4068,7 +4068,14 @@ export function App() {
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
                 <span className="boq-caption">المشروع الحالي</span>
                 <select value={current.id} onChange={(event) => switchTo(event.target.value)} aria-label="اختار المشروع">
-                    {lib.list.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                    {lib.list.map((entry) => {
+                        // في السايدبار الأسماء لوحدها مش كفاية: اسمين متكررين بيبقوا متطابقين، وجنبهم زرار مسح
+                        const same = lib.list.filter((x) => x.name === entry.name);
+                        const idx = same.findIndex((x) => x.id === entry.id) + 1;
+                        const n = (entry.project?.items || []).length;
+                        const le = lastEditFor(entry);
+                        return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''} · ${n} بند${le ? ` · آخر تعديل ${lastEditLabel(le)}` : ''}`}</option>;
+                    })}
                 </select>
                 {renOpen
                     ? <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" autoFocus onBlur={() => setRenOpen(false)} />
