@@ -4091,6 +4091,9 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-main.boq-pg-schedule .boq-kpi-value { font-size: 19px; }
   .boq-main.boq-pg-schedule .boq-kpi-note { display: none; }
   .boq-main.boq-pg-schedule .boq-kpihint { display: none; }
+  /* زرا «تعديل العلاقات» و«مراجعة العلاقات» في صف واحد على الموبايل */
+  .boq-main.boq-pg-schedule .boq-linkbar { gap: 6px; margin: 6px 0; }
+  .boq-main.boq-pg-schedule .boq-linkbar .boq-btn { flex: 1 1 calc(50% - 3px); width: auto; padding: 9px 8px; font-size: 12px; }
   .boq-main.boq-pg-schedule > .boq-mobacc { order: 8; }
 }
 @media (max-width: 700px) {
