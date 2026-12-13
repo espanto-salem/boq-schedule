@@ -5833,7 +5833,7 @@ export function App() {
         </div>;
         })()}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
-            <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ ومش هيضيع، وهيتحدّث لوحده خلال ثواني.'}</span>
+            <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ. اضغط «تحديث» لما تحب تنزّلها؛ مفيش تحديث لوحده.'}</span>
             <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
