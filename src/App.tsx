@@ -2,7 +2,7 @@ declare const __BUILD__: string;
 import { crossSectionProposals, kbProposals } from './linkkb';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
-import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
+import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -4230,10 +4230,11 @@ export function App() {
             <span className="boq-stepmini">خطوة {stepIdx + 1} من {steps.length} · {steps[stepIdx].label}</span>
             {winW < 700 && (() => {
                 // على الموبايل: شريط القرارات بيدخل في نفس سطر الخطوات — من غير ما ياكل ارتفاع من الجدول
-                const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const sids = new Set(schedule.items.map((x) => x.id));
-                const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => sids.has(pr.id)).length).length;
-                const n = sugg + noPred;
+                // نفس المصدر: دالة عدّ القرارات المشتركة
+                const pend = pendingDecisions(project);
+                const sugg = pend.links;
+                const noPred = pend.lonely;
+                const n = pend.total;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
                     فاضل <b>{n === 1 ? 'قرار واحد' : n === 2 ? 'قرارين' : `${n} قرارات`}</b> · ابدأ
@@ -4436,11 +4437,11 @@ export function App() {
                 </div>}
             </div>
             {winW >= 700 ? (() => {
-                const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const sids = new Set(schedule.items.map((x) => x.id));
-                const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => sids.has(pr.id)).length).length;
-                const minStageNum = schedule.items.length ? Math.min(...schedule.items.map((it) => it.stage ?? 0)) : 0;
-                const n = sugg + noPred;
+                // مصدر واحد للعدّ: نفس دالة طابور المراجعة — البيانات المخزّنة، مش الجدول المحسوب
+                const pend = pendingDecisions(project);
+                const sugg = pend.links;
+                const noPred = pend.lonely;
+                const n = pend.total;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
                     <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}</span>.</span>
