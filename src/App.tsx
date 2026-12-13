@@ -1264,8 +1264,8 @@ export function App() {
                 next = { ...next, current: stillThere ? next.current : (kept[0] ? kept[0].id : next.current), list: kept };
             }
         } catch (e) { void e; }
-        // كل حفظ بيسجّل وقته على المشروع الحالي — المكتبة بتعرضه بدل المعرّف الخام
-        next = { ...next, list: next.list.map((e) => (e.id === next.current ? { ...e, savedAt: Date.now() } : e)) };
+        // مفيش استامب وقت على المشروع: «آخر تعديل» بيتقرا من سجل النسخ (لقطات التغيير الحقيقي)،
+        // وsavedAt كان بيتكتب مع أي حفظ — والفتح نفسه بيعمل حفظ — فكان بيقول «اتعدّل» لمجرد الفتح
         lastWriteFp.current = fp || projectFp(next);
         libRef.current = next;
         setLibState(next);
