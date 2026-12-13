@@ -4845,3 +4845,35 @@ html body .gm-root.is-fullnames .gm-name-t { padding-bottom: 3px !important; }
 /* صف طويل على الموبايل: عمود الشرائط بيرجع يتوسّط رأسيًا (كان height:100% مش بيتحسب على صف auto) */
 html body .gm-root.is-fullnames .gm-row { align-items: center !important; }
 html body .gm-root.is-fullnames .gm-name { align-self: stretch !important; align-items: flex-start !important; }
+
+/* وضع «أسماء كاملة» على الموبايل: نطوي كروت المؤشرات والتحكمات اللي فوق الجانت عشان صفين كاملين يبانوا */
+@media (max-width: 860px) {
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-kpis,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-enddriver,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-calstrip,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-note.boq-holn,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-kpihint,
+  body:has(.gm-root.is-fullnames) .gm-legend,
+  body:has(.gm-root.is-fullnames) .boq-ghint { display: none !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top { margin-bottom: 4px !important; padding-bottom: 2px !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top h1 { font-size: 13px !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top-acts .boq-btn { min-height: 36px !important; padding: 2px 6px !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-sec { padding-top: 0 !important; margin-top: 0 !important; }
+  body:has(.gm-root.is-fullnames) .gm-zooms { margin-bottom: 2px !important; }
+  body:has(.gm-root.is-fullnames) .gm-box { height: calc(100dvh - 250px) !important; max-height: none !important; }
+}
+@media (max-width: 860px) {
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-tools,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-linkbar,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top-acts,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-sec > h2,
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-sech { display: none !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-top { min-height: 0 !important; margin-bottom: 2px !important; }
+  body:has(.gm-root.is-fullnames) .gm-zooms { min-height: 44px !important; height: 44px !important; }
+  body:has(.gm-root.is-fullnames) .gm-box { height: calc(100dvh - 249px) !important; }
+}
+@media (max-width: 860px) {
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule > .boq-top { display: none !important; }
+  body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-main { padding-top: 4px !important; }
+  body:has(.gm-root.is-fullnames) .gm-box { height: calc(100dvh - 239px) !important; }
+}
