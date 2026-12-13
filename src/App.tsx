@@ -1167,7 +1167,7 @@ export function App() {
     }, [netBackMsg]);
     useEffect(() => {
         // تاب تاني عدّل بعدنا → الكتابة اترفضت: نقولها للمستخدم على طول بدل ما تعديله يضيع في صمت
-        const onBlocked = () => setToast('تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة احتياطية الأول.');
+        const onBlocked = () => setStaleBlock(true);
         window.addEventListener('boq:writeblocked', onBlocked);
         window.addEventListener('boq:writeblocked', () => setStaleBlock(true));
         return () => window.removeEventListener('boq:writeblocked', onBlocked);
