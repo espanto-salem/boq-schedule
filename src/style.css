@@ -827,6 +827,7 @@ html.boq-pdfmode .boq-table-wrap, html.boq-pdfmode .boq-itable, html.boq-pdfmode
 .boq-depsentence { flex: 1; font-size: 14px; line-height: 1.7; min-width: 260px; }
 .boq-depcard small { overflow-wrap: anywhere; }
 .boq-lktype { min-width: 132px; }
+.boq-holin { color: #b54708; font-weight: 700; }
 .boq-lktype option { white-space: nowrap; }
 .boq-deptag { font-size: 13px; color: var(--ds-ink-2); background: var(--ds-raised, #eceff4); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
 .boq-depdel { flex: none; }
@@ -2383,6 +2384,8 @@ html[data-boq-theme="dark"] .boq-gtrack.is-group { background-color: rgba(255,25
     .boq-lk-sel .boq-lk-pair > * { width: 100%; }
     .boq-lk-sel .boq-linkedit-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .boq-lk-sel .boq-linkedit-row > * { flex: 1 1 100%; }
+    .boq-lk-sel .boq-linkedit-src { flex: 0 0 auto; font-size: 11px; color: var(--ds-ink-3); }
+    .boq-linkedit-src { font-size: 12px; color: var(--ds-ink-3); white-space: nowrap; }
     .boq-lk-sel .boq-linkedit-list { max-height: 46vh; overflow: auto; }
     /* أزرار شريط الربط: هدف لمس كامل وحد واضح — «is-quiet» من غير حد بيبان كنص مش زرار */
     .boq-linkbar .boq-btn { min-height: 44px; }
@@ -4112,6 +4115,13 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-main.boq-pg-schedule .boq-kpi-note { display: none; }
   .boq-main.boq-pg-schedule .boq-kpihint { display: none; }
   /* على الموبايل شريط القرارات بقى حبة جوه سطر الخطوات — صفر ارتفاع زيادة */
+  .boq-main.boq-pg-schedule .boq-stepmini { display: none; }
+  /* شريط التبويبات تحت بيغطي التنقل، فشرايط الخطوات مش محتاجة تاخد سطرين فوق */
+  .boq-main.boq-pg-schedule .boq-steps { display: none; }
+  /* الزرار والحبة في سطر واحد بنص العرض كل واحد */
+  .boq-main.boq-pg-schedule .boq-steps-wrap > .boq-stepnext,
+  .boq-main.boq-pg-schedule .boq-steps-wrap > .boq-sugpill { flex: 1 1 0; width: auto; min-width: 0; height: 34px; padding: 0 10px; font-size: 12px; }
+  .boq-main.boq-pg-schedule .boq-steps-wrap { flex-wrap: nowrap; gap: 6px; }
   .boq-sugpill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid #c7d7fe; background: #eff4ff; color: #1d2939; font-size: 11px; font-weight: 600; white-space: nowrap; }
   .boq-sugpill b { font-variant-numeric: tabular-nums; }
   /* شريط القرارات سطر واحد على الموبايل — بلوك كبير بيزحّق أول صف الجانتش تحت الشاشة */

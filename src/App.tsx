@@ -3441,6 +3441,8 @@ export function App() {
             .map((d) => { const n = nameOf.get(d); return { d, label: n ? n.name : 'إجازة مضافة', approx: !!(n && n.approx) }; });
         return { hit: rows };
     }, [project, end]);
+    // مجموعة أيام العطل اللي جوه مدة المشروع — بتستخدمها إعدادات العطل عشان تعلّم الأيام المحسوبة
+    const hitSet = useMemo(() => new Set(holDeduct.hit.map((r) => r.d)), [holDeduct.hit]);
     const exportCtx = { name: current.name, project, schedule, an, zoom };
     // تاريخ الأسعار: مستحيل يبقى «مش متسجّل» — آخر تاريخ سعر، وإلا آخر تعديل، وإلا بداية المشروع
     const ratesDateLabel = useMemo(() => {
@@ -4457,6 +4459,7 @@ export function App() {
                                     const tag = (x?: { code?: string; name?: string }) => (x?.code || (x?.name || '').slice(0, 16) || '?');
                                     return <div key={`${p.id}>${succ.id}`} className="boq-linkedit-row">
                                         <span className="boq-linkedit-pair">{tag(pred)} → {tag(succ)}{automaticLinkNote(p) ? <small className="boq-muted boq-rel-reason">{automaticLinkNote(p)}</small> : null}</span>
+                                        <span className="boq-linkedit-src" data-l="المصدر">{automaticLinkNote(p) || (p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : 'من الملف')}</span>
                                         <select value={p.type} aria-label={`نوع العلاقة ${tag(pred)} → ${tag(succ)}`} onChange={(e) => editLink(succ.id, p.id, { type: e.target.value as LinkType })}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}</select>
                                         <label className="boq-lag">فارق <DNum className="boq-input boq-mini" min={-3650} max={3650} value={p.lag || 0} onCommit={(n) => editLink(succ.id, p.id, { lag: n })} aria-label="فارق أيام" /> يوم</label>
                                         <button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(succ.id, p.id)} title="يقلب الاتجاه: اللاحق يبقى سابق، ولو ده بيعمل حلقة بنرفض ونقول السبب">↔ اعكس</button>
@@ -5451,7 +5454,9 @@ export function App() {
                             const on = h.optional ? pk.opt.includes(h.id) : !pk.off.includes(h.id);
                             const toggle = () => update({ ...project, holidayPack: h.optional ? { ...pk, opt: on ? pk.opt.filter((x) => x !== h.id) : pk.opt.concat([h.id]) } : { ...pk, off: on ? pk.off.concat([h.id]) : pk.off.filter((x) => x !== h.id) } });
                             const first = fmtDate(parseISO(h.dates[0])); const last = fmtDate(parseISO(h.dates[h.dates.length - 1]));
-                            return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{on ? '✓ ' : ''}{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}</button>;
+                            // كام يوم من العطلة دي جوه مدة المشروع فعلًا — الرقم اللي بيتخصم
+                            const inside = h.dates.filter((d) => hitSet.has(d)).length;
+                            return <button key={h.id} type="button" className={`boq-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={toggle} title={h.approx ? 'تاريخ تقريبي' : 'تاريخ ثابت'}>{on ? '✓ ' : ''}{h.name} · {first}{h.dates.length > 1 ? ` ← ${last}` : ''}{h.approx ? ' (تقريبي)' : ''}{inside > 0 ? <b className="boq-holin"> · {inside} جوه المدة</b> : null}</button>;
                         })}
                     </div>
                 </> : null}

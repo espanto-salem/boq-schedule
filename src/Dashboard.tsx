@@ -473,7 +473,7 @@ body { margin: 0; padding: 0; }
         {inc.kpi && onGoPage && actualNow == null ? <div className="boq-dash-cta"><span>كارت الإنجاز الفعلي فاضي لأن مفيش تقدم متسجل لسه.</span> <button type="button" className="boq-btn is-primary" onClick={() => onGoPage('progress')}>سجّل التقدم من المتابعة</button></div> : null}
 
         <div className="boq-dash-card boq-quality">
-            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${scoreText(quality.score)}/100 · ${astate.label}`}</span></div>
+            <div className="boq-dash-card-head"><b>جودة الجدول</b><span>{noItems ? 'مفيش بنود لسه' : `الدرجة ${scoreText(quality.score)}/100 · ${pendingDecisions > 0 && !astate.hardBlock ? 'مبدئيًا — مش جاهز' : astate.label}`}</span></div>
             {!noItems && quality.scoreNote ? <p className="boq-note is-warn" role="status">{quality.scoreNote}</p> : null}
             <p className="boq-dash-empty">{noItems ? 'ضيف بنود الأول، وبعدها الدرجة دي هتقولك إيه اللي محتاج ضبط في الجدول.' : quality.summary}</p>
             <details className="boq-qhelp"><summary>إزاي الدرجة دي بتتحسب؟</summary><p className="boq-muted">الدرجة من 100 بتنزل بحسب نوع الملاحظات المذكورة تحت وعدد البنود المتأثرة. أكتر خصم للبنود اللي من غير أي علاقة ربط، وبعدها البنود المفتوحة البداية أو النهاية، وبعدها باقي الملاحظات (تأخير طويل، عوم عالي). كل ما تعالج ملاحظة الدرجة بتعلى.</p></details>
