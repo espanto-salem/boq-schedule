@@ -378,6 +378,27 @@ function Editor(props: {
     };
     const computed = durationOf(item);
     const active = project.whatIf && project.whatIf.id === item.id ? project.whatIf : null;
+    // القراءة والتعديل حاجتين منفصلتين: البند بيفتح على عرض مقروء، والتعديل ورا زرار «تعديل البند»
+    const [editing, setEditing] = useState(false);
+    if (!editing) return <div className="boq-editor is-read">
+        <div className="boq-editor-head">
+            <strong>{item.code ? `${item.code} · ` : ''}{item.name}</strong>
+            <button type="button" className="boq-x" onClick={props.onClose} aria-label="إغلاق">×</button>
+        </div>
+        <div className="boq-readgrid">
+            <span>الرمز</span><b>{item.code || '—'}</b>
+            <span>النشاط</span><b>{item.trade || '—'}</b>
+            <span>الكمية</span><b>{`${item.qty} ${item.unit || ''}`.trim() || '—'}</b>
+            <span>المدة</span><b>{itemDurLabel(item, project)}</b>
+            <span>من</span><b><bdi dir="ltr">{fmtDate(itemStart(project, item))}</bdi></b>
+            <span>إلى</span><b><bdi dir="ltr">{fmtDate(itemFinish(project, item))}</bdi></b>
+            <span>المرحلة</span><b>{String(item.stage)}</b>
+            {item.rate > 0 ? <><span>سعر الوحدة</span><b>{money(item.rate)}</b></> : null}
+        </div>
+        <div className="boq-tools">
+            <button type="button" className="boq-btn" onClick={() => setEditing(true)}>تعديل البند</button>
+        </div>
+    </div>;
 
     return <div className="boq-editor">
         <div className="boq-editor-head">
@@ -663,42 +684,6 @@ function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: nu
     const total = noPred.length;
     const totWord = total === 1 ? 'بند واحد' : total === 2 ? 'بندين' : total <= 10 ? `${total} بنود` : `${total} بند`;
     return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} من غير سابق — ${word} منهم من مرحلة لاحقة — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
-}
-
-// نسخ احتياطي قديمة الإصدار الحالي مش بيقراها: مش بنمسحها لوحدنا — بنقولها ونسيبه هو يقرر
-const OLD_BAK_KEEP = 'boq.backup.v1';
-function kbTxt(kb: number): string {
-    if (kb >= 1024) return `${(kb / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 })} م.ب`;
-    return `${Math.max(1, Math.round(kb))} ك.ب`;
-}
-function OldBackupsNote() {
-    const scan = () => {
-        const keys: string[] = [];
-        let bytes = 0;
-        try {
-            for (let i = 0; i < localStorage.length; i += 1) {
-                const k = localStorage.key(i);
-                if (!k || !k.startsWith('boq.backup.') || k === OLD_BAK_KEEP) continue;
-                keys.push(k);
-                bytes += (localStorage.getItem(k) || '').length;
-            }
-        } catch (e) { void e; }
-        return keys.length ? { keys, kb: Math.round(bytes / 1024) } : null;
-    };
-    const [info, setInfo] = useState<{ keys: string[]; kb: number } | null>(() => scan());
-    const [ask, setAsk] = useState(false);
-    if (!info) return null;
-    const n = info.keys.length;
-    return <Callout title="فيه بيانات نسخ احتياطي قديمة التطبيق مش بيستخدمها" tone="note">
-        <Paragraph>{`على جهازك ${n === 1 ? 'نسخة احتياطية قديمة واحدة' : `${n} نسخ احتياطي قديمة`} بحجم ${kbTxt(info.kb)}، الإصدار الحالي مش بيقراها ومش بيستخدمها في استرجاع أي مشروع. مش بنمسحها لوحدنا — دي بياناتك وانت اللي تقرر.`}</Paragraph>
-        <div className="boq-tools">
-            {ask
-                ? <><span className="boq-muted">{`هتمسح ${n === 1 ? 'النسخة دي' : `${n} نسخ`} نهائيًا من الجهاز. مشروع حالي مش هيتأثر.`}</span>
-                    <button type="button" className="boq-btn is-danger" onClick={() => { try { info.keys.forEach((k) => localStorage.removeItem(k)); } catch (e) { void e; } setInfo(scan()); setAsk(false); }}>أيوه، امسحها</button>
-                    <button type="button" className="boq-btn is-quiet" onClick={() => setAsk(false)}>إلغاء</button></>
-                : <button type="button" className="boq-btn" onClick={() => setAsk(true)}>امسح البيانات القديمة</button>}
-        </div>
-    </Callout>;
 }
 
 function GanttLazy({ children }: { children: React.ReactNode }) {
@@ -1142,10 +1127,20 @@ export function App() {
         return () => window.clearTimeout(t);
     }, [netBackMsg]);
     useEffect(() => {
-        const onNew = (e: Event) => setNewVer(String((e as CustomEvent).detail || '1'));
+        const onNew = (e: Event) => {
+            const v = String((e as CustomEvent).detail || '1');
+            setNewVer(v);
+            // ريلود تلقائي مرة واحدة بس، وفقط لو مفيش أي شغل غير محفوظ (نفس تعريف editPending — مصدر واحد)
+            if (editPending) return;
+            let done: string | null = null;
+            try { done = sessionStorage.getItem('boq.autoupdate'); } catch (err) { void err; }
+            if (done === v) return;
+            try { sessionStorage.setItem('boq.autoupdate', v); } catch (err) { void err; }
+            window.location.replace(`${window.location.pathname}?u=${Date.now()}`);
+        };
         window.addEventListener('boq:newversion', onNew);
         return () => window.removeEventListener('boq:newversion', onNew);
-    }, []);
+    }, [editPending]);
     const [picked, setPicked] = useState<SectionId[]>(SECTIONS.map((entry) => entry.id));
     const [orphanAsk, setOrphanAsk] = useState<{ kind: 'xlsx' | 'pdf'; ids: string[] } | null>(null);
     const [dupAsk, setDupAsk] = useState<{ name: string; id: string; project: Project; clamped: boolean; notes: string; cloud?: boolean } | null>(null);
@@ -3432,6 +3427,45 @@ export function App() {
         setMergePreview(null);
     };
 
+    // دفعة «اقترح العلاقات بس»: تأكيد صريح قبل التنفيذ + تراجع يرجّع الحالة اللي قبلها بالظبط
+    const [bulkLinksAsk, setBulkLinksAsk] = useState(false);
+    const [bulkLinksUndo, setBulkLinksUndo] = useState<Project | null>(null);
+    const runBulkSuggest = () => {
+        const before = projectRef.current;
+        void kbProposals(before).then((s0) => {
+            const sug = crossSectionProposals(s0);
+            let added = 0;
+            const items = sug.items.map((it) => {
+                const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id));
+                const preds = (it.preds || []).filter((p) => {
+                    if (p.status !== 'suggested') return true;
+                    const k = p.id;
+                    if (dedup.has(k)) { added -= 1; return false; }
+                    dedup.add(k); added += 1; return true;
+                });
+                return preds.length === (it.preds || []).length ? it : { ...it, preds };
+            });
+            if (added <= 0) {
+                setImportNote('مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.');
+                return;
+            }
+            setBulkLinksUndo(before);
+            const next = { ...sug, items };
+            update(next); projectRef.current = next;
+            const found = auditLinks(next);
+            setLinkAudit(found);
+            setImportNote(`اتكتب ${added} صف علاقة جديد في قايمة العلاقات كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».`);
+        });
+    };
+    const undoBulkLinks = () => {
+        if (!bulkLinksUndo) return;
+        projectRef.current = bulkLinksUndo;
+        update(bulkLinksUndo);
+        setLinkAudit(auditLinks(bulkLinksUndo));
+        setBulkLinksUndo(null);
+        setImportNote('اتلغت الدفعة ورجعنا للحالة اللي قبلها بالظبط — مفيش أي اقتراح من الدفعة دي اتسجل.');
+    };
+
     const undoMerge = () => {
         if (!mergeUndo) return;
         projectRef.current = mergeUndo;
@@ -3745,6 +3779,18 @@ export function App() {
         setUnpinAsk(false);
         setToast(`شيلنا التثبيت من ${n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`} — الجدول اتحسب من جديد.`);
     };
+    const bulkDialog = bulkLinksAsk ? createPortal(<div className="boq-modal-back" onClick={() => setBulkLinksAsk(false)}>
+        <div className="boq-modal" role="dialog" aria-label="اقترح العلاقات بس" onClick={(event) => event.stopPropagation()}>
+            <div className="boq-modal-head"><h2>اقتراح علاقات</h2><button type="button" className="boq-x" aria-label="إغلاق" onClick={() => setBulkLinksAsk(false)}>×</button></div>
+            <p className="boq-note">هيضيف <b>مقترحات علاقات</b> من قاعدة التسلسل على البنود اللي مفيهاش سابق.</p>
+            <p className="boq-note is-warn"><b>دي مقترحات مش تعديل:</b> مدد البنود وعلاقاتك الحالية ما بتتغيرش، والمقترحات <b>مش داخلة حساب الجدول</b> قبل ما تعتمدها من «مراجعة العلاقات».</p>
+            <p className="boq-note">ممكن تضيف عدد كبير من الصفوف مرة واحدة (مشروع كبير = مئات الاقتراحات). وبعد التنفيذ تقدر ترجّع الحالة اللي قبلها بزر «تراجع عن الدفعة».</p>
+            <div className="boq-tools">
+                <button type="button" className="boq-btn is-primary" onClick={() => { setBulkLinksAsk(false); runBulkSuggest(); }}>أيوه، اقترح العلاقات</button>
+                <button type="button" className="boq-btn is-quiet" onClick={() => setBulkLinksAsk(false)}>إلغاء</button>
+            </div>
+        </div>
+    </div>, document.body) : null;
     const unpinDialog = unpinAsk ? createPortal(<div className="boq-modal-back" onClick={() => setUnpinAsk(false)}>
         <div className="boq-modal" role="dialog" aria-label="شيل التثبيت من البنود" onClick={(e) => e.stopPropagation()}>
             <div className="boq-modal-head"><h2>شيل التثبيت</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setUnpinAsk(false)}>×</button></div>
@@ -4174,7 +4220,6 @@ export function App() {
             <Paragraph>{libSaved.message}</Paragraph>
             <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>
         </Callout> : null}
-        <OldBackupsNote />
         {libBroken && <Callout title="مشاريعك المحفوظة لسه على جهازك — بس مقدرناش نقراها دلوقتي" tone="warning">
             <Paragraph>مش بنعرض مشروع تاني مكان مشاريعك ومش بنكتب على بياناتك. جرّب تحديث الصفحة الأول، ولو المشكلة فضلت نزّل نسخة خام من بياناتك واحتفظ بيها قبل أي حاجة تانية.</Paragraph>
             {libRepair.length ? <Paragraph>{`الصفوف اللي مقدرناش نقراها: ${libRepair.join(' · ')}. سايبينها في المكتبة باسمها، ومش بنكتب على التخزين طول ما هي موجودة.`}</Paragraph> : null}
@@ -4367,6 +4412,7 @@ export function App() {
         </div>, document.body)}
 
         {cloudDeleteDialog}
+        {bulkDialog}
         {unpinDialog}
         {deleteAskDialog}
 
@@ -4920,7 +4966,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" title="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" aria-label="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" title="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" aria-label="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" title="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" aria-label="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" className="boq-btn is-quiet" onClick={() => { void kbProposals(project).then((s0) => { const sug = crossSectionProposals(s0); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }); }}>اقترح العلاقات بس</button>
+                <button type="button" title="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" aria-label="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" className="boq-btn is-quiet" onClick={() => setBulkLinksAsk(true)}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
@@ -4938,6 +4984,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={() => void downloadImportTemplate()}>نزّل نموذج فاضي (xlsx)</button>
             </div>
             {importNote ? <p ref={noteRef} role="alert" className={`boq-note${/(ما قدرتش|مقدرتش|مفيش بنود|أكبر من|ما لقيتش|الكمية)/.test(importNote) ? ' is-err' : ''}`}>{importNote}</p> : null}
+            {bulkLinksUndo ? <div className="boq-note is-merge-undo"><span>الدفعة دي كتبت صفوف علاقة كمقترح — تقدر ترجّع الحالة اللي قبلها بالظبط.</span><button type="button" className="boq-btn is-quiet" onClick={undoBulkLinks}>تراجع عن الدفعة</button></div> : null}
             {mergeUndo ? <div className="boq-note is-merge-undo"><span>عايز ترجع زي الأول؟ نسخة ما قبل التحديث محفوظة.</span><button type="button" className="boq-btn is-quiet" onClick={undoMerge}>تراجع عن تحديث المقايسة</button></div> : null}
             {aiBusy && aiProg ? <AiBar label="النظام بيشتغل على الخطة…" prog={aiProg} onCancel={() => { cancelAi.current = true; setImportNote('بيلغي بعد الدفعة الحالية…'); }} /> : null}
             {aiDoneNote ? <div className="boq-aidone">خلصت بنجاح ✓ <small>{aiDoneNote}</small></div> : null}
@@ -5654,8 +5701,8 @@ export function App() {
             return <div className="boq-modal-back" onClick={() => { if (!exporting) setExportOpen(false); }}>
             <div className="boq-modal" role="dialog" aria-label="تصدير" onClick={(event) => event.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تصدير</h2><button type="button" className="boq-x" aria-label="اقفل" disabled={exporting} onClick={() => setExportOpen(false)}>×</button></div>
-                {(() => { const pend = pendingDecisions(project).blocking; return pend > 0 ? <div className="boq-export-msg is-warn" role="alert">
-                    <b>فاضل {pend} قرار معلّق قبل الاعتماد.</b>
+                {(() => { const pd = pendingDecisions(project); const pend = pd.blocking; const sugg = pd.suggested; return pend > 0 ? <div className="boq-export-msg is-warn" role="alert">
+                    <b>فاضل {pend} قرار معلّق قبل الاعتماد.</b>{sugg > 0 ? <><br /><span className="boq-muted">+{sugg === 1 ? 'اقتراح واحد' : sugg === 2 ? 'اقتراحين' : sugg <= 10 ? `${sugg} اقتراحات` : `${sugg} اقتراح`} في الطابور — مش مانعين للاعتماد.</span></> : null}
                     <br />التصدير مش هيتوقف، بس اللي هيستلم الملف هيشوف قرارات لسه محتاجة قرارك — زي بوابة الاعتماد بالظبط.
                 </div> : null; })()}
                 {blocked ? <div className="boq-export-msg is-warn" role="alert">

@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2200);
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='البنود'); t&&t.click();});await W(2800);
+const r=await p.evaluate(()=>{
+  const nav=document.querySelector('.boq-tabbar').getBoundingClientRect();
+  const cand=[...document.querySelectorAll('.boq-main *')].filter(e=>/حفر في اى نوع|بالمتر المكعب/.test(e.textContent||'')&&(e.textContent||'').length<400&&e.children.length<8);
+  const first=cand[0]||null; const fr=first?first.getBoundingClientRect():null;
+  const v=document.querySelector('.boq-verbar'); const vr=v?v.getBoundingClientRect():null;
+  return {navTop:Math.round(nav.top), firstRow: fr?{top:Math.round(fr.top),bottom:Math.round(fr.bottom),visible:fr.bottom<=nav.top,txt:(first.textContent||'').trim().replace(/\s+/g,' ').slice(0,50)}:null, verbar:vr?{top:Math.round(vr.top),bottom:Math.round(vr.bottom)}:null};
+});
+await p.screenshot({path:'/downloads/v390-8-items.png'});
+console.log(JSON.stringify(r,null,1));
+await b.close();

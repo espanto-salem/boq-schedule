@@ -816,7 +816,7 @@ html.boq-pdfmode .boq-table-wrap, html.boq-pdfmode .boq-itable, html.boq-pdfmode
 
 /* ---------- شريط توفر نسخة جديدة ---------- */
 .boq-updatebar { position: fixed; top: 0; right: 0; left: 0; z-index: 1300; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; background: #166e4b; color: #ffffff; padding: 10px 16px; font-size: 14px; box-shadow: 0 3px 14px rgba(15, 23, 42, .3); }
-.boq-updatebar button { background: var(--ds-bg1); color: #166e4b; border: 0; border-radius: 8px; padding: 8px 18px; font: inherit; font-weight: 700; min-height: 40px; cursor: pointer; }
+.boq-updatebar button { background: var(--ds-bg1); color: #166e4b; border: 0; border-radius: 8px; padding: 8px 18px; font: inherit; font-weight: 700; min-height: 44px; cursor: pointer; }
 .boq-updatebar .boq-upd-dismiss { background: transparent; color: #ffffff; border: 1px solid rgba(255,255,255,.45); width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; font-weight: 400; font-size: 17px; line-height: 1; }
 .boq-input.is-bad { border-color: var(--ds-red) !important; box-shadow: 0 0 0 3px rgba(217, 45, 32, .18); }
 .boq-badge.is-est { background: #fef3c7; color: #92400e; }
@@ -4374,4 +4374,14 @@ html body .gm-zoomsel { display: none; }
   html body .boq-namemore[open] > summary { background: var(--ds-ink); color: #fff; border-color: transparent; }
   html body .boq-namemore-b { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--ds-bg1); border: 1px solid var(--ds-hairline); font-size: 13px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
   html body .boq-namemore-b b { color: var(--ds-ink); }
+}
+
+/* عرض البند المقروء — بدون أي input، والتعديل ورا زرار صريح */
+.boq-readgrid { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; margin: 6px 0 2px; }
+.boq-readgrid span { color: var(--ds-ink-2); font-size: 13px; white-space: nowrap; }
+.boq-readgrid b { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .boq-editor.is-read .boq-editor-head strong { font-size: 15px; line-height: 1.8; white-space: normal; }
+  .boq-readgrid { gap: 5px 10px; }
+  .boq-readgrid b { font-size: 14px; }
 }

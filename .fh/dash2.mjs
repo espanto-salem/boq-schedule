@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2300);
+const tabs=await p.evaluate(()=>[...document.querySelectorAll('.boq-tabbar button')].map(b=>(b.textContent||'').trim()));
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='التحليل'); t&&t.click();});await W(3200);
+const txt=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('قرار'); return {hasAnalyze:/جودة الجدول|الدرجة/.test(t), around:i>=0?t.slice(Math.max(0,i-160),i+220):null};});
+await p.screenshot({path:'/downloads/v390-18-dash266.png'});
+console.log(JSON.stringify({tabs,txt},null,1));
+await b.close();
