@@ -4898,10 +4898,35 @@ html body .boq-delay-add > input.boq-input,
 html body .boq-delay-add > .boq-datef > input[type="text"] {
   height: 42px !important; min-height: 42px !important; box-sizing: border-box !important;
   border: 1px solid var(--ds-line, #e4dcd6) !important;
-  border-radius: var(--ds-r, 12px) !important;
+  border-radius: 16px !important;
   background: var(--ds-bg1, #fdfcfb) !important;
   padding: 0 12px !important; font: inherit !important; color: inherit !important;
 }
 html body .boq-delay-add > select.boq-input { padding: 0 10px !important; }
-html body .boq-delay-add > .boq-datef > .boq-cal-btn { height: 42px !important; min-height: 42px !important; border-radius: var(--ds-r, 12px) !important; box-sizing: border-box !important; }
-html body .boq-delay-add > .boq-btn { height: 44px !important; min-height: 44px !important; border: 1px solid var(--ds-line, #e4dcd6) !important; border-radius: var(--ds-r, 12px) !important; box-sizing: border-box !important; }
+html body .boq-delay-add > .boq-datef > .boq-cal-btn { height: 42px !important; min-height: 42px !important; border-radius: 16px !important; box-sizing: border-box !important; }
+html body .boq-delay-add > .boq-btn { height: 44px !important; min-height: 44px !important; border: 1px solid var(--ds-line, #e4dcd6) !important; border-radius: 16px !important; box-sizing: border-box !important; }
+/* توحيد شكل حقول الإدخال والقوايم على 16px في كل التطبيق (radius واحد لنفس نوع العنصر) */
+html body .boq-input,
+html body .boq-field input, html body .boq-field select, html body .boq-field textarea,
+html body .boq-tools input, html body .boq-tools select,
+html body .boq-row input, html body .boq-row select,
+html body .boq-itemtools input,
+html body .boq-lib-add input, html body .boq-lib-add select,
+html body .boq-map-f input, html body .boq-map-f select,
+html body .boq-cellsug input, html body .boq-cellsug select,
+html body .boq-pdbadd input, html body .boq-pdbadd select,
+html body .boq-pdbfilter input, html body .boq-pdbfilter select,
+html body .boq-projects input, html body .boq-projects select,
+html body .boq-side-proj input, html body .boq-side-proj select,
+html body .boq-moresel select, html body .boq-gpick-row select,
+html body .boq-chat-in input, html body .boq-paste,
+html body .boq-delay-add input, html body .boq-delay-add select,
+html body .boq-adv-ta { border-radius: 16px !important; }
+/* قوايم من غير كلاس: بتاخد نفس شكل .boq-input بدل ستايل المتصفح الخام */
+html body select:not([class]) {
+  border: 1px solid var(--ds-line, #d7e0ec) !important;
+  border-radius: 16px !important;
+  background: var(--ds-bg1, #fdfcfb) !important;
+  color: inherit !important; font: inherit !important;
+  padding: 3px 8px !important;
+}

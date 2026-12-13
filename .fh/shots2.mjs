@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2200);
+const go=async(t)=>{await p.evaluate((t)=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>20&&q.height>15;}); const el=c.find(x=>(x.textContent||'').trim()===t); el&&el.click();},t); await W(1800);};
+await go('البنود');
+// أول صف فيه select الوحدة
+const ok1=await p.evaluate(()=>{const s=document.querySelector('.boq-row select')||document.querySelector('select'); if(!s) return false; s.scrollIntoView({block:'center'}); return true;});
+await W(700); await p.screenshot({path:'/downloads/radius-items-row.png'});
+const m1=await p.evaluate(()=>{const s=document.querySelector('.boq-row select')||document.querySelector('select'); if(!s) return null; const cs=getComputedStyle(s); const r=s.getBoundingClientRect(); return {tag:s.tagName,cls:s.className,r:cs.borderTopLeftRadius,h:Math.round(r.height),w:Math.round(r.width),b:cs.borderTopColor};});
+await go('التكلفة');
+const ok2=await p.evaluate(()=>{const s=[...document.querySelectorAll('select')].find(x=>/شروط الدفع/.test(x.parentElement?.textContent||'')); if(!s) return false; s.scrollIntoView({block:'center'}); return true;});
+await W(700); await p.screenshot({path:'/downloads/radius-cost-row.png'});
+const m2=await p.evaluate(()=>{const s=[...document.querySelectorAll('select')].find(x=>/شروط الدفع/.test(x.parentElement?.textContent||'')); if(!s) return null; const cs=getComputedStyle(s); const r=s.getBoundingClientRect(); return {tag:s.tagName,cls:s.className||'(بدون كلاس)',r:cs.borderTopLeftRadius,h:Math.round(r.height),w:Math.round(r.width),b:cs.borderTopColor};});
+console.log(JSON.stringify({itemsSelect:m1,ok1,costSelect:m2,ok2}));
+await b.close();
