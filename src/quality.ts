@@ -140,7 +140,10 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     };
     // فحص العلاقات نفسه (حلقات مقفولة وروابط معكوسة) لازم يدخل في الدرجة، وإلا الجدول بيطلع «سليم» وفيه عيب قاتل
     // فحص العلاقات بيتشغّل على البنود بس — صفوف التعديل السعري مالهاش علاقات أصلًا
-    const logic = auditLinks({ ...(project as object), items: (project.items || []).filter((item) => !isAdjustmentName(item.name)) } as typeof project);
+    // جذور الشبكة من الجدول المحسوب: بند مالوش رابط داخل وبدايته = أول يوم في الجدول
+    const minEs = items.length ? Math.min(...items.map((it) => (it as unknown as { es?: number }).es || 0)) : 0;
+    const rootIds = new Set(items.filter((it) => !it.milestone && (it.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && ((it as unknown as { es?: number }).es || 0) <= minEs + 0.01).map((it) => it.id));
+    const logic = auditLinks({ ...(project as object), items: (project.items || []).filter((item) => !isAdjustmentName(item.name)) } as typeof project, rootIds);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');
     const dayZero = logic.filter((entry) => entry.kind === 'dayzero');

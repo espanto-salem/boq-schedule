@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const seed=JSON.parse(readFileSync('/tmp/repro.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify(seed));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+const sched=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('علاقات محتاجة مراجعة'); return i>=0?t.slice(i,i+200):'مفيش ملاحظات';});
+await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').includes('المزيد')); m&&m.click();});await W(800);
+await p.evaluate(()=>{const btn=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='التحليل'); btn&&btn.click();});await W(2800);
+await p.evaluate(()=>{const d=[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'')==='إغلاق'||(b.textContent||'').trim()==='×'); d&&d.click();});await W(700);
+const r=await p.evaluate(()=>{const c=document.querySelector('.boq-scorecard'); const t=document.body.innerText.replace(/\s+/g,' ');
+ const i=t.indexOf('صب 20'); return {card:c?(c.innerText||'').replace(/\s+/g,' '):null, flaggedLate: i>=0 ? t.slice(Math.max(0,i-120), i+160) : null};});
+console.log(JSON.stringify({sched,r},null,1));
+await b.close();

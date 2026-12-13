@@ -534,7 +534,7 @@ export function applyCuring(project: Project, force: boolean): Project {
 export interface LinkIssue { kind: 'cycle' | 'reversed' | 'dayzero' | 'unclassified' | 'neglag' | 'duplicate' | 'baddate'; text: string; ids?: string[] }
 
 /** مراجعة تلقائية للعلاقات بعد الاشتقاق: بترصد النقط اللي محتاجة عين المستخدم من غير ما تغيّر أي حاجة. */
-export function auditLinks(project: Project): LinkIssue[] {
+export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[] {
     const items = project.items;
     const issues: LinkIssue[] = [];
     if (!items.length) return issues;
@@ -598,7 +598,9 @@ export function auditLinks(project: Project): LinkIssue[] {
         }
     }
     // An unapproved proposal does not give a day-one orphan a predecessor.
-    orphanReport({ ...project, items: activeItems }).noPred.forEach((it) => {
+    // الجذر الحقيقي في الشبكة (مالوش رابط داخل وبدايته أول يوم في الجدول) مش «ناقص سابق»:
+    // اللي بيحسب الجدول هو اللي بيعرّف الجذور ويمرّرها هنا — مفيش استنتاج من اسم البند ولا من ترتيب الصفوف.
+    orphanReport({ ...project, items: activeItems }).noPred.filter((it) => !(rootIds && rootIds.has(it.id))).forEach((it) => {
         issues.push({ kind: 'dayzero', ids: [it.id], text: `«${clip(it.name)}» بيبدأ من أول يوم من غير أي سابق — لو لازم يستنى مرحلة أقدم، اربطه من تعديل العلاقات` });
     });
     // 4) علاقات بفارق سالب: تداخل حقيقي، مش تسريع — فحص محلي بيشتغل أوفلاين
