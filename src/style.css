@@ -4804,3 +4804,5 @@ html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item { grid-auto-r
 html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item > .boq-gname { align-self: center !important; }
 html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item { max-height: none !important; }
 html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { height: auto !important; max-height: none !important; align-self: stretch !important; }
+/* عمود الشرائط يفضل بارتفاعه الأصلي ويتوسّط رأسيًا جوه الصف الطويل، فالشرائط والتواريخ تتحاذى في النص */
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { align-self: center !important; height: 40px !important; min-height: 40px !important; max-height: 40px !important; }
