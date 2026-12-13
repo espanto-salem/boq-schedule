@@ -3475,16 +3475,21 @@ export function App() {
     const bulkSuggestPlan = async (p: Project): Promise<{ next: Project; added: number }> => {
         const s0 = await kbProposals(p);
         const sug = crossSectionProposals(s0);
-        let added = 0;
+        // العدّ = الصفوف الجديدة فعلاً: بنقارن قبل/بعد بمفتاح (بند|سابق|نوع) بدل ما نعدّ الاقتراحات الموجودة أصلًا
+        const key = (itemId: string, q: { id: string; type?: string }) => `${itemId}|${q.id}|${q.type || 'FS'}`;
+        const before = new Set<string>();
+        p.items.forEach((it) => (it.preds || []).forEach((q) => before.add(key(it.id, q))));
         const items = sug.items.map((it) => {
             const dedup = new Set((it.preds || []).filter((q) => q.status !== 'suggested').map((q) => q.id));
             const preds = (it.preds || []).filter((q) => {
                 if (q.status !== 'suggested') return true;
-                if (dedup.has(q.id)) { added -= 1; return false; }
-                dedup.add(q.id); added += 1; return true;
+                if (dedup.has(q.id)) return false;
+                dedup.add(q.id); return true;
             });
             return preds.length === (it.preds || []).length ? it : { ...it, preds };
         });
+        let added = 0;
+        items.forEach((it) => (it.preds || []).forEach((q) => { if (!before.has(key(it.id, q))) added += 1; }));
         return { next: { ...sug, items }, added };
     };
     useEffect(() => {
