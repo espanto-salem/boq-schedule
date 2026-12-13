@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+const dump=()=>p.evaluate(()=>{const raw=localStorage.getItem('boq.projects.v1'); const j=JSON.parse(raw||'{}');
+ return {len:(raw||'').length, current:j.current, ids:(j.list||[]).map(e=>e.id), name3:(j.list?.[0]?.project?.items?.[2]?.name||'').slice(0,26), keys:Object.keys(localStorage).filter(k=>k.startsWith('boq.')).slice(0,12)};});
+const d0=await dump();
+// عدّل مباشرة في التخزين من التطبيق: نستخدم محرّر البند
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='البنود'); t&&t.click();});await W(2200);
+await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-irow')].filter(r=>r.getBoundingClientRect().height>0); rows[2]?.querySelector('.boq-icell.is-name')?.click();});await W(800);
+await p.evaluate(()=>{document.querySelector('.boq-idetail .boq-tools button')?.click();});await W(700);
+await p.evaluate(()=>{const inp=[...document.querySelectorAll('.boq-idetail input[type=text]')].find(i=>(i.value||'').length>5);
+ if(!inp) return; const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(inp,'اسم-٤٢'); inp.dispatchEvent(new Event('input',{bubbles:true}));});
+await W(1600);
+const d1=await dump();
+await p.reload({waitUntil:'networkidle2'});await W(1000);
+const d2=await dump();
+await W(2500);
+const d3=await dump();
+console.log(JSON.stringify({d0,d1,d2,d3},null,1));
+await b.close();

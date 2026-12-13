@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const NEW='ZZZ-اسم-تجربة';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='البنود'); t&&t.click();});await W(2200);
+// عدّل اسم أول بند عبر محرّر البند
+await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-irow')].filter(r=>r.getBoundingClientRect().height>0); (rows.find(r=>r.getAttribute('data-iid')!=='__finish'))?.querySelector('.boq-icell.is-name')?.click();});await W(800);
+const rowId=await p.evaluate(()=>document.querySelector('.boq-irow.is-open')?.getAttribute('data-iid'));
+await p.evaluate(()=>{document.querySelector('.boq-idetail .boq-tools button')?.click();});await W(700);
+await p.evaluate((nm)=>{const inp=[...document.querySelectorAll('.boq-idetail input[type=text]')].find(i=>(i.value||'').length>5);
+ if(!inp) return; const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(inp,nm); inp.dispatchEvent(new Event('input',{bubbles:true}));},NEW);
+await W(1800);
+const scan=()=>p.evaluate((nm)=>{const hits={}; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); const v=localStorage.getItem(k)||''; hits[k]={len:v.length, has:v.includes(nm)};} return hits;},NEW);
+const before=await scan();
+await p.reload({waitUntil:'networkidle2'});await W(3000);
+const after=await scan();
+const inProject=await p.evaluate((nm)=>{const j=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}'); const pr=j.list?.[0]?.project; return pr?pr.items.some(i=>i.name===nm):null;},NEW);
+console.log(JSON.stringify({rowId,before,after,inProject},null,1));
+await b.close();

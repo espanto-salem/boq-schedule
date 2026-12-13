@@ -1144,15 +1144,9 @@ export function App() {
     }, []);
     useEffect(() => {
         const onNew = (e: Event) => {
-            const v = String((e as CustomEvent).detail || '1');
-            setNewVer(v);
-            // ريلود تلقائي مرة واحدة بس، وفقط لو مفيش أي شغل غير محفوظ (نفس تعريف editPending — مصدر واحد)
-            if (editPending) return;
-            let done: string | null = null;
-            try { done = sessionStorage.getItem('boq.autoupdate'); } catch (err) { void err; }
-            if (done === v) return;
-            try { sessionStorage.setItem('boq.autoupdate', v); } catch (err) { void err; }
-            window.location.replace(`${window.location.pathname}?u=${Date.now()}`);
+            // مفيش ريلود تلقائي خالص: الشريط بيظهر والمستخدم هو اللي يقرر.
+            // ريلود في نص شغل بيقفل البند اللي بيفتحه ويرجّعه، ومينفعش نعمل ده عليه.
+            setNewVer(String((e as CustomEvent).detail || '1'));
         };
         window.addEventListener('boq:newversion', onNew);
         return () => window.removeEventListener('boq:newversion', onNew);
