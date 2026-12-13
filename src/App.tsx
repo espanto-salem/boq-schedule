@@ -5000,7 +5000,7 @@ export function App() {
                         onClick={() => pick(item.id)}
                         onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(item.id); } }}
                     >
-                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name} >{item.code ? `${item.code} · ` : ''}{item.name}</b>{winW <= 480 && (item.name || '').length > 45 ? <details className="boq-namemore"><summary>اقرأ الاسم كامل</summary><div className="boq-namemore-b">{(() => { const w = (item.name || '').split(' '); const cut = Math.max(0, w.length - 8); return <>{w.slice(0, cut).join(' ')}{cut > 0 ? ' ' : ''}<b>{w.slice(cut).join(' ')}</b></>; })()}</div></details> : null}
+                        <span className={`boq-icell is-name${(item.name || '').length > 45 ? ' is-longname' : ''}`}><b title={item.name}>{item.code ? `${item.code} · ` : ''}{item.name}</b>
                             {item.sec ? <em className="boq-secchip" title={item.sec}>{item.sec}</em> : null}
                             {item.critical ? <i className="boq-badge is-crit">حرج</i> : null}
                             {item.preds.some((p) => p.lag < 0) ? <i className="boq-badge is-neg" title="فيه علاقة بفارق سالب — البند بيدخل في اللي قبله (تداخل)">فارق سالب</i> : null}
