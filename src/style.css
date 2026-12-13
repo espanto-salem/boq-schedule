@@ -4070,3 +4070,24 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 .boq-libdrift-impact { flex: 1 1 100%; color: #78350f; }
 
 .boq-libdriftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+
+/* على الموبايل: البدائل مقفولة في سطر، وشرح سبب النهاية مقصوص في سطرين — عشان أول صف جدول يبان بدري */
+.boq-mobacc-sum { display: none; }
+/* موبايل: على تبويب الجدول خلّي الجانتش أول حاجة في الشاشة */
+@media (max-width: 480px) {
+  .boq-main.boq-pg-schedule { display: flex; flex-direction: column; }
+  .boq-main.boq-pg-schedule > * { order: 7; }
+  .boq-main.boq-pg-schedule > .boq-top { order: 0; }
+  .boq-main.boq-pg-schedule > .boq-steps-wrap { order: 1; }
+  .boq-main.boq-pg-schedule > #boq-s1 { order: 2; }
+  .boq-main.boq-pg-schedule > #boq-deadline { order: 3; }
+  .boq-main.boq-pg-schedule > .boq-kpis { order: 4; }
+  .boq-main.boq-pg-schedule > .boq-enddriver { order: 5; }
+  .boq-main.boq-pg-schedule > .boq-calstrip { order: 6; }
+  .boq-main.boq-pg-schedule > .boq-mobacc { order: 8; }
+}
+@media (max-width: 700px) {
+  .boq-mobacc-sum { display: block; cursor: pointer; padding: 10px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); font-size: 13px; font-weight: 600; color: var(--ds-ink); }
+  .boq-mobacc[open] .boq-mobacc-sum { margin-bottom: 8px; }
+  .boq-enddriver-risk { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}

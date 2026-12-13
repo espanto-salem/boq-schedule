@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/musong.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((proj)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'m1',list:[{id:'m1',name:'مصنع سونج',project:proj,savedAt:Date.now()}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(3000);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>(x.textContent||'').trim()==='الجدول'); b&&b.click()});await W(2200);
+const m=await p.evaluate(()=>{
+  const main=document.querySelector('.boq-main');
+  const kids=[...main.children].map(c=>{const r=c.getBoundingClientRect();return {tag:c.tagName,cls:(c.className||'').toString().slice(0,40),id:c.id,top:Math.round(r.top+scrollY),h:Math.round(r.height),off:c.classList.contains('is-off'),txt:(c.textContent||'').trim().slice(0,34)}});
+  const secs=[...document.querySelectorAll('section.boq-sec')].map(s=>({id:s.id,h:Math.round(s.getBoundingClientRect().height),top:Math.round(s.getBoundingClientRect().top+scrollY),off:s.classList.contains('is-off')}));
+  const d=document.querySelector('.boq-mobacc');
+  return {kids,secs,mobacc:d?{open:d.open,h:Math.round(d.getBoundingClientRect().height),inSec:d.closest('section')?.id}:null,tabbarParent:document.querySelector('.boq-tabbar')?.parentElement?.className};
+});
+console.log(JSON.stringify(m,null,1));
+await b.close();

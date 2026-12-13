@@ -4097,7 +4097,7 @@ export function App() {
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
                     <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار{"\u00A0"}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
         </aside>
-        <main className="boq-main">
+        <main className={`boq-main boq-pg-${page}`}>
             {cUser && !isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
                 <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
                 <div className="boq-trial-cta">
@@ -4343,7 +4343,7 @@ export function App() {
             </Callout>;
         })()}
 
-        {page === 'schedule' && <section className="boq-sec">
+        {page === 'schedule' && <section className="boq-sec" id="boq-deadline">
 
             {project.deadline && schedule.items.length > 0 && (() => {
                 const diff = Math.round((end.getTime() - parseISO(project.deadline).getTime()) / 86400000);
@@ -4473,6 +4473,9 @@ export function App() {
 
         {page === 'schedule' && project.items.length > 0 && <section className="boq-sec" id="boq-prop">
         <Group label="بدايل للجدول (الأسرع / المتوازن / الأمان)" heading>
+            {/* على الموبايل البدائل بتاخد أكتر من شاشة قبل الجدول — بتتقفل في سطر واحد والجدول يطلع فوق */}
+            <details className="boq-mobacc" open={winW >= 700}>
+            <summary className="boq-mobacc-sum">بدايل الجدول (أسرع / متوازن / أمان) — اضغط تشوفها</summary>
             <Proposals
                 project={project}
                 base={propBase && propBase.id === current.id ? propBase.base : null}
@@ -4482,6 +4485,7 @@ export function App() {
                 onReset={() => { const baseProject = propBase && propBase.id === current.id ? propBase.base : project; setPropBase({ id: current.id, base: baseProject, key: null }); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: baseProject, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update({ ...baseProject, baseRef: null }, true); }}
                 onConvert={(next) => { setPropBase((prev) => (prev ? { ...prev, key: null } : prev)); try { localStorage.setItem('boq.propbase.v1', JSON.stringify({ id: current.id, base: project, key: null })); } catch { /* التخزين المحلي ممكن يكون مقفول */ } update(next, true); setImportNote('الملف كان مثبت المدد، فبقيت المدد محسوبة من الكمية والإنتاجية والأطقم. راجع النهاية والمسار الحرج.'); }}
             />
+        </details>
         </Group>
         </section>}
 
