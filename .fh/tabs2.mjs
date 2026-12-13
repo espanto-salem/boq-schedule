@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const seed=async(p,proj)=>{await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));};
+const boot=async(p)=>{await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+  await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2300);
+  await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='البنود'); t&&t.click();});await W(2400);};
+const pA=await b.newPage(); await pA.setViewport({width:390,height:844,isMobile:true});
+await seed(pA,JSON.parse(readFileSync('/tmp/live_proj.json','utf8'))); await boot(pA);
+const pB=await b.newPage(); await pB.setViewport({width:390,height:844,isMobile:true}); await boot(pB);
+const snap=(p)=>p.evaluate(()=>{const j=JSON.parse(localStorage.getItem('boq.projects.v1')); const pr=j.list.find(x=>x.id==='l1').project;
+  return {n:pr.items.length, links:pr.items.reduce((s,i)=>s+(i.preds||[]).length,0), tag:pr.items.map(i=>i.name.slice(0,12)).filter(n=>n.startsWith('تعديل'))};});
+const edit=async(p,rowIdx,newName)=>{
+  await p.evaluate((idx)=>{const rows=[...document.querySelectorAll('.boq-irow')].filter(r=>r.getBoundingClientRect().height>0); rows[idx]?.querySelector('.boq-icell.is-name')?.click();},rowIdx);await W(900);
+  await p.evaluate(()=>{document.querySelector('.boq-idetail .boq-tools button')?.click();});await W(800);
+  return p.evaluate((nm)=>{const inp=[...document.querySelectorAll('.boq-idetail input[type=text]')].find(i=>(i.value||'').length>5); if(!inp) return 'no';
+    const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(inp,nm); inp.dispatchEvent(new Event('input',{bubbles:true})); return 'ok';},newName);};
+const before=await snap(pA);
+const rB=await edit(pB,2,'تعديل-ب'); await W(2200);
+const afterB=await snap(pB);
+const rA=await edit(pA,1,'تعديل-ا'); await W(2600);
+const afterA=await snap(pA);
+const ui=await pA.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('تاب تاني'); return {guardMsg:i>=0?t.slice(i-60,i+160):null};});
+console.log(JSON.stringify({before,rB,afterB,rA,afterA,ui},null,1));
+await b.close();

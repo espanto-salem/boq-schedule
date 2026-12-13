@@ -572,6 +572,8 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 @media (min-width: 760px) { .boq-pricebox { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; } .boq-pricebox > div:first-child { min-width: 0; } .boq-pricebox .boq-tools { flex: 0 0 auto; } }
 .boq-est { font-style: normal; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; background: #fff3c4; color: #8a6500; font-size: 13px; }
 .boq-est.is-file { background: #e3f1ec; color: #2f8a76; }
+.boq-est.is-manual { background: #eef2ff; color: #3b4a8c; }
+.boq-est.is-nosrc { background: #fdecec; color: #a12a2a; }
 .boq-modal-back { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: rgba(20,26,44,.55); backdrop-filter: blur(3px); }
 .boq-modal { width: min(720px, 100%); max-height: 92vh; overflow-y: auto; background: var(--ds-bg1); color: var(--ds-ink); border: 1px solid var(--ds-line); border-radius: var(--ds-r-xxl, 22px); padding: 20px 22px 18px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.6); }
 .boq-modal.is-wide { max-width: min(880px, 96vw); }
@@ -4397,3 +4399,19 @@ html body .gm-zoomsel { display: none; }
 .boq-scorecard.is-ready .boq-scorecard-g b { color: #166e4b; }
 .boq-scorecard.is-notready .boq-scorecard-g b { color: #b42318; }
 @media (max-width: 480px) { .boq-scorecard { margin: 6px 0 10px; } .boq-scorecard-g b { font-size: 23px; } }
+
+/* شاشة التكلفة على الموبايل: صف السعر كارت مرصوص — اسم بعرض كامل، وبعده سعر/تكلفة/مصدر في سطر، وبعدهم شروط الدفع */
+@media (max-width: 480px) {
+  html body .boq-rows .boq-row:not(.is-head) { grid-template-columns: 1fr 1fr !important; gap: 6px 10px !important; padding: 10px 0 !important; align-items: start; }
+  html body .boq-rows .boq-row .boq-rn { grid-column: 1 / -1; overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.5; display: block; }
+  html body .boq-rows .boq-row .boq-rn .boq-rn-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; }
+  html body .boq-rows .boq-row .boq-rn small { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+  html body .boq-rows .boq-row .boq-rn small { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+  html body .boq-rows .boq-row .boq-rn small em.boq-est { white-space: nowrap; }
+  html body .boq-rows .boq-row > span:nth-child(2) { grid-column: 1; min-width: 0; }
+  html body .boq-rows .boq-row > span:nth-child(3) { grid-column: 2; min-width: 0; text-align: end; align-self: center; font-weight: 700; }
+  html body .boq-rows .boq-row > span:nth-child(2)::before { content: 'سعر الوحدة'; display: block; font-size: 11px; color: var(--ds-ink-3); margin-bottom: 2px; }
+  html body .boq-rows .boq-row > span:nth-child(3)::before { content: 'التكلفة'; display: block; font-size: 11px; color: var(--ds-ink-3); margin-bottom: 2px; font-weight: 400; }
+  html body .boq-rows .boq-row .boq-rowx { grid-column: 1 / -1; gap: 8px 14px; padding-bottom: 0; }
+  html body .boq-rows .boq-row.is-head { display: none; }
+}

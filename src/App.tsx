@@ -472,7 +472,7 @@ function Editor(props: {
                     </> : <button type="button" className="boq-btn is-primary" onClick={showImpact}>شوف الأثر قبل التطبيق</button>}
                 </div>;
             })()}
-            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من ملفك' : item.rateSrc === 'ai' ? 'تقدير النظام (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `${dbEmpty() ? 'قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
+            <div className="boq-formula">سعر الوحدة: {item.rate > 0 ? <><b>{money(item.rate)}</b> — المصدر: {item.rateSrc === 'file' ? 'من الملف' : item.rateSrc === 'manual' ? 'تعديل يدوي' : item.rateSrc === 'ai' ? 'تقدير السوق (راجعه قبل ما تعتمد)' : item.rateSrc === 'db' ? `${dbEmpty() ? 'قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}${item.libRef ? ` — ${item.libRef.sec}${item.libRef.ref ? ` — ${item.libRef.ref}` : ''}${item.libRef.date ? ` — ${item.libRef.date}` : ''}` : ''}` : 'إدخالك أنت'}</> : 'مفيش سعر للبند ده لسه'}.</div>
             <details className="boq-details"><summary>تقسيم التكلفة: مواد / عمالة / معدات {splitOf(item).est ? <i className="boq-badge is-est" title="نسب استرشادية حسب التخصص — عدّلها">تقدير</i> : null}</summary>
                 {(() => {
                     const sp = splitOf(item);
@@ -4382,6 +4382,23 @@ export function App() {
         {!schedule.cycle && project.items.length >= 3 && schedule.total / project.items.length > ABSURD_DAYS_PER_ITEM && <Callout title="المدة الكلية مش منطقية" tone="danger">
             الجدول طالع <b>{durText(project, schedule)}</b> على {arBand(project.items.length)} — يعني حوالي <b>{Math.round(schedule.total / project.items.length)} يوم للبند</b>. ده عادة معناه معدل إنتاجية أو عدد أطقم أقل من الحقيقي. راجع عمودي «الإنتاجية» و«الأطقم» قبل ما تعتمد الجدول.
         </Callout>}
+        {page === 'analysis' && (() => {
+            // الدرجة والحالة أول حاجة العين تشوفها في التحليل — قبل أي بلوك تاني
+            const q = scheduleQuality(schedule, project);
+            const st = approvalState(q, 90);
+            const pd = pendingDecisions(project);
+            const ready = !st.hardBlock && pd.blocking === 0;
+            const nWord = (n: number, one: string, two: string, few: string, many: string) => n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
+            return <div className={`boq-scorecard${ready ? ' is-ready' : ' is-notready'}`} role="status" aria-label="الدرجة والحالة">
+                <div className="boq-scorecard-g"><b>{project.items.length ? scoreText(q.score) : '—'}</b><span>من 100</span></div>
+                <div className="boq-scorecard-s">
+                    <strong>{!project.items.length ? 'مفيش بنود لسه' : st.hardBlock ? 'غير صالح للاعتماد' : pd.blocking > 0 ? 'مش جاهز للاعتماد' : 'جاهز للاعتماد'}</strong>
+                    <span>{!project.items.length ? 'ابدأ من تاب البنود عشان الدرجة تتحسب'
+                        : pd.blocking > 0 ? `${nWord(pd.blocking, 'قرار واحد مانع', 'قرارين مانعين', 'قرارات مانعة', 'قرار مانع')}${pd.suggested > 0 ? ` · و${nWord(pd.suggested, 'اقتراح واحد مش مانع', 'اقتراحين مش مانعين', 'اقتراحات مش مانعة', 'اقتراح مش مانع')}` : ''}`
+                        : pd.suggested > 0 ? `${nWord(pd.suggested, 'اقتراح واحد', 'اقتراحين', 'اقتراحات', 'اقتراح')} في الطابور — مش مانعين` : 'مفيش قرارات معلّقة'}</span>
+                </div>
+            </div>;
+        })()}
         {(project.rulesV ?? 0) < RULES_VERSION && !staleDismissed && !schedule.cycle && <Callout title="قواعد الجدولة اتجددت" tone="warning" more>
             المشروع ده محفوظ بإصدار محرك {project.rulesV ?? 0} والحالي {RULES_VERSION}، وأرقامه (المدة والنهاية) متثبتة زي ما اتحفظت ومش هتتغير لوحدها. المحرك الجديد فيه قواعد ترتيب هندسي محدّثة (زي: الردم بعد عزل الأساسات مش قبلها). حدّث الجدول عشان يتعاد اشتقاقه بالقواعد الجديدة. تنبيه: أي مدة كنت معدّلها بإيدك هتتصفّر.{' '}
             <button type="button" className="boq-linkbtn" onClick={() => setRulesAsk(true)}>حدّث الجدول بالقواعد الجديدة</button>{' '}
@@ -5301,7 +5318,7 @@ export function App() {
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
                 {schedule.items.map((item) => <div className="boq-row" key={item.id}>
-                    <span className="boq-rn">{item.name}{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقديري</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'db' ? <em className={`boq-est${dbEmpty() ? '' : ' is-db'}`}>{dbEmpty() ? 'من قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}</em> : null}</small></span>
+                    <span className="boq-rn"><b className="boq-rn-name">{item.name}</b>{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقدير السوق</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'manual' ? <em className="boq-est is-manual">تعديل يدوي</em> : item.rateSrc === 'db' ? <em className={`boq-est${dbEmpty() ? '' : ' is-db'}`}>{dbEmpty() ? 'من قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}</em> : <em className="boq-est is-nosrc">بدون مصدر</em>}</small></span>
                     <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: 'manual' })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: 'manual' })} /></span>
                     <span>{money(costOf(item))}</span>
                     <div className="boq-rowx">

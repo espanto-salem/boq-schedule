@@ -367,14 +367,6 @@ body { margin: 0; padding: 0; }
         return <svg className="boq-kpi-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polyline points={pts} /></svg>;
     };
     return <section className="boq-sec boq-dash" id="boq-s-dash">
-        {/* الدرجة والحالة أول حاجة العين تشوفها في التحليل */}
-        <div className={`boq-scorecard${noItems || astate.hardBlock || pendingDecisions > 0 ? ' is-notready' : ' is-ready'}`} role="status" aria-label="الدرجة والحالة">
-            <div className="boq-scorecard-g"><b>{noItems ? '—' : scoreText(quality.score)}</b><span>من 100</span></div>
-            <div className="boq-scorecard-s">
-                <strong>{noItems ? 'مفيش بنود لسه' : astate.hardBlock ? 'غير صالح للاعتماد' : pendingDecisions > 0 ? 'مش جاهز للاعتماد' : 'جاهز للاعتماد'}</strong>
-                <span>{noItems ? 'ابدأ من تاب البنود عشان الدرجة تتحسب' : pendingDecisions > 0 ? `فاضل ${pendingDecisions === 1 ? 'قرار واحد مانع' : `${pendingDecisions} قرارات مانعة`}${suggestedCount > 0 ? ` · و${suggestedCount === 1 ? 'اقتراح واحد مش مانع' : suggestedCount === 2 ? 'اقتراحين مش مانعين' : suggestedCount <= 10 ? `${suggestedCount} اقتراحات مش مانعة` : `${suggestedCount} اقتراح مش مانع`}` : ''}` : suggestedCount > 0 ? `${suggestedCount} اقتراح في الطابور — مش مانعين` : 'مفيش قرارات معلّقة'}</span>
-            </div>
-        </div>
         <div className="boq-dash-head">
             <div>
                 <h2 className="boq-dash-title">داشبورد</h2>

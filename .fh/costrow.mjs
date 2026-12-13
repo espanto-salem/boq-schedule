@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2300);
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='التكلفة'); t&&t.click();});await W(2800);
+const r=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-rows .boq-row:not(.is-head)')];
+ const f=rows[0]; if(!f) return null; const q=f.getBoundingClientRect();
+ const rn=f.querySelector('.boq-rn').getBoundingClientRect(); const pr=f.querySelector('.boq-cellsug').getBoundingClientRect(); const co=f.querySelectorAll(':scope > span')[2].getBoundingClientRect();
+ const tag=f.querySelector('.boq-rn small em.boq-est'); const tq=tag?tag.getBoundingClientRect():null;
+ return {n:rows.length, row:{w:Math.round(q.width),h:Math.round(q.height)}, name:{w:Math.round(rn.width),h:Math.round(rn.height)}, price:{w:Math.round(pr.width),x:Math.round(pr.left)}, cost:{w:Math.round(co.width),x:Math.round(co.left)}, tag:tq?{w:Math.round(tq.width),h:Math.round(tq.height),txt:tag.textContent}:null, overflow:document.documentElement.scrollWidth};});
+await p.screenshot({path:'/downloads/v390-26-costcard.png'});
+console.log(JSON.stringify(r,null,1));
+await b.close();
