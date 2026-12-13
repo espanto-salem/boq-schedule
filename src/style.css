@@ -4668,3 +4668,17 @@ html[data-boq-theme="blue"] {
 }
 /* الإنتاجية — تلميح «وحدة كل 2 يوم» كان 10px (سطر مكسور) جوه خلية 150px */
 html body .boq-cellsug .boq-cellhint { white-space: normal; flex: 0 0 auto; min-width: 56px; }
+
+/* تقييم 9.4 — كروت الجدول على الموبايل: 2×2 بدون سكرول (كانت 4×152 = 608 جوه 370 فبتقص الكارت الرابع) */
+@media (max-width: 700px) {
+  html body .boq-main.boq-pg-schedule .boq-kpis { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto !important; overflow: visible !important; overflow-x: visible !important; max-height: none !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { width: auto !important; min-width: 0 !important; max-width: none !important; flex: none !important; }
+  /* «تصدير» يبقى زرار ثانوي على الموبايل بدل ما يتكرر برتقالي تحت الهيدر */
+  html body .boq-top-acts .boq-top-export { background: transparent !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-hairline) !important; }
+}
+/* زرار توسيع القائمة الجانبية 28×28 -> 44×44 زي باقي الأيقونات */
+html body .boq-railbtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+/* تباين النص الثانوي في المظهر الفاتح: #718096 كان 3.0-3.7:1 */
+html[data-boq-theme="light"] { --ds-ink-3: #5A6B80; --ds-ink-4: #64748B; }
+/* تباين ثانوي في الفاتح: --ds-side-muted كان #8492A6 = 3.0:1 */
+html[data-boq-theme="light"] { --ds-side-muted: #5A6B80; }
