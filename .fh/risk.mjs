@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((proj)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'p1',list:[{id:'p1',name:'مقايسة الخصوص',project:proj}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(3800);
+const k=await p.evaluate(()=>{const kpis=[...document.querySelectorAll('.boq-kpi')].map(e=>e.innerText.replace(/\s+/g,' ')); const risk=document.querySelector('.boq-enddriver-risk'); return {kpis:kpis.slice(0,4), risk:risk?risk.innerText.slice(0,80):null, cls:[...document.querySelectorAll('.boq-kpi')].map(e=>e.className)}});
+console.log(JSON.stringify(k,null,1));
+await b.close();

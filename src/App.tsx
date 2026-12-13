@@ -4164,7 +4164,7 @@ export function App() {
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : `${durSplit(project, schedule).cal} يوم تقويمي`} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} icon="end" />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مش صالحة للاعتماد — البند اللي بيحددها إنتاجيته مش واقعية' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
@@ -5021,8 +5021,11 @@ export function App() {
                 <div className="boq-tr boq-th">
                     <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة (يوم)</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
                 </div>
-                {dtPageList.map((item, rowNo) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
-                    <span className="boq-seq">{rowNo + 1}</span>
+                {(() => {
+                    // المعلَم المحسوب صف على الشاشة بس — ماياخدش رقم صف، عشان الترقيم يطابق المقايسة
+                    let seq = 0;
+                    return dtPageList.map((item) => <div key={item.id} className={`boq-tr${item.critical ? ' is-critical' : ''}`}>
+                    <span className="boq-seq">{item.milestone || item.id === schedule.finishId ? '' : (seq += 1)}</span>
                     <span className="is-name" data-label="البند">{item.code ? `${item.code} · ` : ''}{item.name}{item.sec ? <small className="boq-dtsec">{item.sec}{item.sub ? ` · ${item.sub}` : ''}</small> : null}</span>
                     <span data-label="المدة">{itemDurLabel(item)}</span>
                     <span data-label="أبكر بداية ES">{fmtDate(itemStart(project, item))}<small className="boq-dayn"> (يوم {item.es + 1})</small></span>
@@ -5031,7 +5034,7 @@ export function App() {
                     <span data-label="أخر نهاية LF">{fmtDate(itemLateFinish(project, item))}<small className="boq-dayn"> (يوم {item.lf})</small></span>
                     <span data-label="سماحية كلية TF">{arDay(item.tf)}</span>
                     <span data-label="سماحية حرة FF">{arDay(item.ff)}</span>
-                </div>)}
+                </div>); })()}
                 {(() => { const total = dtFiltered.length; return total > dtShown ? <div className="boq-tr" style={{ padding: '10px 4px' }}>
                     <button type="button" className="boq-btn" onClick={() => setDtShown((n) => n + 200)}>عرض المزيد ({arBand(total - dtShown)} فاضل)</button>
                 </div> : null; })()}

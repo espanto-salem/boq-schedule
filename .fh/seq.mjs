@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
+await p.evaluate((proj)=>{localStorage.setItem('boq.projects.v1',JSON.stringify({current:'p1',list:[{id:'p1',name:'مقايسة الخصوص',project:proj}]}))},proj);
+await p.reload({waitUntil:'networkidle2'});await W(3800);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='الجدول'); b&&b.click()});await W(2000);
+await p.evaluate(()=>{const d=[...document.querySelectorAll('details')].find(x=>/الجدول التفصيلي/.test(x.textContent||'')); if(d) d.open=true});await W(1200);
+const out=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-tr')].filter(r=>!r.classList.contains('boq-th')); const seq=rows.map(r=>({n:(r.querySelector('.boq-seq')||{}).textContent, name:(r.querySelector('.is-name')||{}).textContent?.slice(0,40)})); const mil=seq.filter(x=>/تسليم المشروع/.test(x.name||'')); return {first:seq.slice(0,4), milestone:mil.slice(0,2), total:seq.length, maxNum:Math.max(...seq.map(x=>Number(x.n)||0))}});
+console.log(JSON.stringify(out,null,1));
+await b.close();
