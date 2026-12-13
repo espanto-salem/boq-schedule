@@ -4541,7 +4541,7 @@ export function App() {
                 const n = pend.blocking;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
-                    <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند مش مربوط بسابق` : ''}` : ''}</span>.</span>
+                                        <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg ? ` — و${sugg} رابط مقترح مستني قرارك` : ''}</span></span>
                     <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
             })() : null}
@@ -4847,7 +4847,7 @@ export function App() {
             projectRef.current = attempt.project;
             update(attempt.project);
             setToast(`الأيام الفاضية قلت من ${attempt.beforeCount} لـ ${attempt.afterCount}.`);
-        }} onOpenItem={(id) => { setPage('items'); setOpenId(id); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 80); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        }} onOpenItem={(id) => { setPage('items'); setOpenId(id); setItemsShown((n) => Math.max(n, 400)); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 160); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
@@ -5183,7 +5183,16 @@ export function App() {
         <Optimiser project={project} update={update} />
         </section>}
 
-        {page === 'analysis' && <Suspense fallback={<p className="boq-muted">بنحمّل شاشة التحليل…</p>}><Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => { setOpenId(id); setPage('items'); window.scrollTo({ top: 0 }); }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} /></Suspense>}
+        {page === 'analysis' && <Suspense fallback={<p className="boq-muted">بنحمّل شاشة التحليل…</p>}><Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => {
+        // نفتح البند نفسه: التاب + عرض كافي من الصفوف + تمرير للصف، مش رجوع لأول تاب
+        setOpenId(id);
+        setPage('items');
+        setItemsShown((n) => Math.max(n, 400));
+        window.setTimeout(() => {
+            const el = document.querySelector(`[data-iid="${id}"]`);
+            if (el) { el.scrollIntoView({ block: 'center' }); } else { window.scrollTo({ top: 0 }); }
+        }, 160);
+    }} onGoPage={(pg) => { setPage(pg as typeof page); window.scrollTo({ top: 0 }); }} onApprove={(a) => update({ ...project, approval: a })} onApplyCloseout={(items) => update({ ...project, items })} onChange={(next) => update({ ...project, items: next.items, qDismissed: next.qDismissed, whatIf: null })} /></Suspense>}
 
         {page === 'analysis' && <section className="boq-sec" id="boq-s-adv">
         <Advisor project={project} update={update} />

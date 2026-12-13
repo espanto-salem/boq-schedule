@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const seed=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify(seed));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2600);
+const r=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' ');
+ const nav=[...document.querySelectorAll('button,a')].map(x=>(x.textContent||'').trim()).filter(x=>x&&x.length<18).slice(0,25);
+ const i=t.indexOf('فاضل'); return {head:t.slice(0,140), nav, around:i>=0?t.slice(i-80,i+160):null, sugbar:!!document.querySelector('.boq-sugbar')};});
+console.log(JSON.stringify(r,null,1));
+await b.close();
