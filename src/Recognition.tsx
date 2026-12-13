@@ -4,6 +4,7 @@ import { CATS } from './kbcats';
 import TERMS from './data/terms-ar-en.json';
 import { recognizeAll, type Stats } from './recognize';
 import { learnLabel, learnedPersists, loadLearned, onLearnedChange } from './learn';
+import { arBand } from './boq';
 
 const LABEL = new Map<string, string>();
 for (const t of (TERMS as unknown as { terms: { cat: string; ar: string[]; en: string[] }[] }).terms) {
@@ -41,7 +42,7 @@ export function Recognition(props: { names: string[]; rev?: unknown; compact?: b
     const shown = unknown.slice(0, 150);
     return <div className="boq-note" style={{ display: 'grid', gap: 6 }} role="status" aria-label="عدّاد فهم البنود">
         <div>
-            <b>اتعرفنا على {fmt(stats.known)} من {fmt(stats.total)} بند</b>
+            <b>اتعرفنا على {fmt(stats.known)} من {arBand(fmt(stats.total))}</b>
             {unknown.length ? <> · <b>{fmt(unknown.length)} بند مش في القاموس</b></> : <> · كل البنود مفهومة</>}
             {props.prodDoc != null ? (props.fileDur ? <> · <b>{fmt(props.fileDur)}</b> بمدد من الملف{props.prodEst && props.prodEst > props.fileDur ? <> · <b>{fmt(props.prodEst - props.fileDur)}</b> بتقدير عام</> : null}</> : <> · <b>{fmt(props.prodDoc)}</b> بمعدل إنتاجية موثق · <b>{fmt(props.prodEst || 0)}</b> بتقدير عام</>) : null}
         </div>

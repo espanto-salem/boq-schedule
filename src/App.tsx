@@ -700,10 +700,10 @@ function GanttLazy({ children }: { children: React.ReactNode }) {
 function cloudSaveProgress(items: number, bytes: number, say: (m: string) => void): () => void {
     const t0 = Date.now();
     const kb = Math.max(1, Math.round(bytes / 1024));
-    say(`بيرفع المشروع للسحابة (${items} بند، ${kb} ك.ب)…`);
+    say(`بيرفع المشروع للسحابة (${arBand(items)}، ${kb} ك.ب)…`);
     const id = window.setInterval(() => {
         const sec = Math.round((Date.now() - t0) / 1000);
-        if (sec >= 2) say(`لسه بيرفع المشروع للسحابة (${items} بند، ${kb} ك.ب)… ${sec} ثانية`);
+        if (sec >= 2) say(`لسه بيرفع المشروع للسحابة (${arBand(items)}، ${kb} ك.ب)… ${sec} ثانية`);
     }, 1000);
     return () => window.clearInterval(id);
 }
@@ -1242,7 +1242,7 @@ export function App() {
         };
         const announce = (rows: LibEntry[]) => {
             if (!rows.length) return;
-            setToast(`رجّعنا ${arProj(rows.length)} من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${(r.project.items || []).length} بند)`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
+            setToast(`رجّعنا ${arProj(rows.length)} من سجل النسخ اللي كان اتشال من المكتبة: ${rows.map((r) => `${r.name} (${arBand((r.project.items || []).length)})`).slice(0, 3).join(' · ')}${rows.length > 3 ? ' …' : ''}`);
         };
         if (fromLib) {
             const rows = recoverRows(fromLib.list.map((entry) => entry.id));
@@ -4086,7 +4086,7 @@ export function App() {
                         return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''}`}</option>;
                     })}
                 </select>
-                {(() => { const cur = lib.list.find((e) => e.id === current.id) || lib.list[0]; const n = (cur?.project?.items || []).length; const le = lastEditFor(cur); return <span className="boq-caption boq-projmeta">{n} بند{le ? ` · آخر تعديل ${lastEditLabel(le)}` : ''}</span>; })()}
+                {(() => { const cur = lib.list.find((e) => e.id === current.id) || lib.list[0]; const n = (cur?.project?.items || []).length; const le = lastEditFor(cur); return <span className="boq-caption boq-projmeta">{arBand(n)}{le ? ` · آخر تعديل ${lastEditLabel(le)}` : ''}</span>; })()}
                 {renOpen
                     ? <input type="text" value={current.name} onChange={(event) => renameProject(event.target.value)} aria-label="اسم المشروع" autoFocus onBlur={() => setRenOpen(false)} />
                     : <button type="button" className="boq-linkbtn" onClick={() => setRenOpen(true)}>تغيير اسم المشروع</button>}
@@ -4124,7 +4124,7 @@ export function App() {
                             <div className="boq-liblist">
                                 {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                                    <span className="boq-libmeta">{`${(entry.project.items || []).length} بند`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
+                                    <span className="boq-libmeta">{`${arBand((entry.project.items || []).length)}`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
                                     {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{lastEditFor(entry) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(entry))}</em> : null}
                                     <div className="boq-tools">
@@ -4550,7 +4550,7 @@ export function App() {
             </details>}
         </section>}
 
-        {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${importDiff.length} بند`} tone="warning">
+        {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${arBand(importDiff.length)}`} tone="warning">
             الأرقام دي محسوبة من التطبيق بعد إعادة حساب CPM، ومش مطابقة لتواريخ الملف اللي استوردته. لو الملف هو المرجع، رجّع أرقامه.
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
@@ -4863,11 +4863,11 @@ export function App() {
         /> : null}
         {affected ? <div className="boq-modal-back" onClick={() => setAffected(null)}>
             <div className="boq-modal" role="dialog" aria-label="بنود اتأثرت" onClick={(e) => e.stopPropagation()}>
-                <div className="boq-modal-head"><h2>تعديلك أثّر على {affected.length} بند</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAffected(null)}>×</button></div>
+                <div className="boq-modal-head"><h2>تعديلك أثّر على {arBand(affected.length)}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAffected(null)}>×</button></div>
                 <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم تلقائيًا ولا يدوي؟</p>
                 <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => { if (!window.confirm(`اربطهم تلقائيًا: هيتربط ${affected.length} بند من غير ما تراجع كل رابط لوحده، والروابط هتتضاف كمقترحات محتاجة اعتماد. تكمّل؟`)) return; void relAi(affected); }}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => { if (!window.confirm(`اربطهم تلقائيًا: هيتربط ${arBand(affected.length)} من غير ما تراجع كل رابط لوحده، والروابط هتتضاف كمقترحات محتاجة اعتماد. تكمّل؟`)) return; void relAi(affected); }}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
                     <button type="button" className="boq-btn" onClick={() => { const ids = affected; setAffected(null); setRelEdit({ ids, at: 0, detect: false }); }}>أربطهم يدوي</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setAffected(null)}>سيبهم زي ما هما</button>
                 </div>
@@ -5444,7 +5444,7 @@ export function App() {
                 const weightNote = !an.byCost
                     ? 'مفيش بند مسعّر في المشروع، فمفيش وزن بالتكلفة — الأرقام فوق موزونة بالمدة: كل يوم شغل نفس الوزن.'
                     : costPartial
-                        ? `التكلفة جزئية: ${an.costCoverage.priced} من ${an.costCoverage.total} بند مسعّر بس. الوزن بالتكلفة بيغطي المسعّر، والباقي مش داخل الوزن — ما تقراهوش كوزن كامل.`
+                        ? `التكلفة جزئية: ${an.costCoverage.priced} من ${arBand(an.costCoverage.total)} مسعّرة بس. الوزن بالتكلفة بيغطي المسعّر، والباقي مش داخل الوزن — ما تقراهوش كوزن كامل.`
                         : 'الفرق بين الرقمين: «موزون بالتكلفة» بيدّي البند الغالي وزن أكبر، و«موزون بالمدة» بيدّي كل يوم شغل نفس الوزن. المخطط والفرق بيتحسبوا بالتكلفة.';
                 return <div className="boq-mini">
                     <div className="boq-stat"><span>{weightLabel}</span><b>{`${an.plannedNow.toFixed(1)}%`}</b></div>
@@ -5550,7 +5550,7 @@ export function App() {
             <div className="boq-liblist">
                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    <span className="boq-libmeta">{`${(entry.project.items || []).length} بند`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
+                    <span className="boq-libmeta">{`${arBand((entry.project.items || []).length)}`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                     <div className="boq-tools">
                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
@@ -5725,7 +5725,7 @@ export function App() {
                         const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items.length : 0;
                         return <div className="boq-verrow" key={row.at}>
                             <span>{stamp}</span>
-                            <small>{items} بند</small>
+                            <small>{arBand(items)}</small>
                             <button type="button" className="boq-btn is-quiet" onClick={() => {
                                 const found = restoreVersion(current.id, row.at);
                                 if (!found) { setToast('النسخة دي مش موجودة'); return; }
@@ -5775,7 +5775,7 @@ export function App() {
             return <div className="boq-modal-back" onClick={() => setPendingImport(null)}>
                 <div className="boq-modal boq-imp" role="dialog" aria-label="استيراد الملف" onClick={(event) => event.stopPropagation()}>
                     <div className="boq-modal-head"><h2>استيراد الملف</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setPendingImport(null)}>×</button></div>
-                    <p className="boq-map-help">الملف فيه {pendingImport.lines.length} بند، والمشروع الحالي «{current.name}» فيه {project.items.length} بند. تحب تعمل إيه؟</p>
+                    <p className="boq-map-help">الملف فيه {arBand(pendingImport.lines.length)}، والمشروع الحالي «{current.name}» فيه {arBand(project.items.length)}. تحب تعمل إيه؟</p>
                     {(() => {
                         const names = pendingImport.lines.map((l) => l.split('\t')[0]);
                         const doc = names.filter((n) => !!normFor(n)).length;

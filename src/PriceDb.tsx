@@ -5,6 +5,7 @@ import { money, todayISO } from './analysis';
 import { saneRate } from './sanity';
 import { AiBar } from './ui';
 import { GLOBAL_PRICES } from './globalseed';
+import { arBand } from './boq';
 
 /** القطاعات اللي بنصنّف بيها السعر في المكتبة — التصنيف بيوصف السعر ومش بيغيّره */
 export const SECTORS = ['سكني', 'طرق', 'بنية تحتية', 'صناعي', 'مياه وصرف', 'عام'] as const;
@@ -143,8 +144,8 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'قاعدة-أسعار.csv'; a.click();
     };
     const sharedCount = GLOBAL_PRICES.length;
-    return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({db.length} بند عندك{sharedCount ? ` + ${sharedCount} في القاعدة المشتركة` : ''})</summary>
-        <p className="boq-muted">اللي تحت دي أسعارك انت، محفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). النظام كمان بيطابق على قاعدة مشتركة فيها {sharedCount} بند (مقايسة محطة الفردوس) وبتظهر في مصدر السعر — مش بتتعدل من هنا. صدّر نسخة CSV لو عايز تحتفظ بأسعارك.</p>
+    return <details className="boq-details" id="boq-pricedb"><summary>قاعدة بيانات الأسعار ({arBand(db.length)} عندك{sharedCount ? ` + ${sharedCount} في القاعدة المشتركة` : ''})</summary>
+        <p className="boq-muted">اللي تحت دي أسعارك انت، محفوظة في المتصفح ده بس (مش على سيرفر ومش مزامنة بين الأجهزة). النظام كمان بيطابق على قاعدة مشتركة فيها {arBand(sharedCount)} (مقايسة محطة الفردوس) وبتظهر في مصدر السعر — مش بتتعدل من هنا. صدّر نسخة CSV لو عايز تحتفظ بأسعارك.</p>
         <div className="boq-pdbfilter">
             <input className="boq-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في القاعدة…" aria-label="ابحث في قاعدة الأسعار" />
             <select className="boq-input is-short" value={fsec} onChange={(e) => setFsec(e.target.value)} aria-label="فلتر القطاع">
@@ -161,7 +162,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
                 <input className="boq-input boq-pdbref" value={e.ref || ''} placeholder="المصدر (مقايسة/مرجع)" aria-label={`مصدر سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, ref: ev.target.value } : x)))} />
                 <button type="button" className="boq-lpdel" aria-label="امسح من القاعدة" onClick={() => commit(db.filter((_, j) => j !== i))}>×</button>
             </div>)}
-            {!db.length && <p className="boq-muted">لسه مفيش أسعار بتاعتك هنا. أي مقايسة ترفعها وفيها أسعار بتتضاف تلقائي، وتقدر تعدّل السعر أو تمسحه. المطابقة دلوقتي شغالة على القاعدة المشتركة ({sharedCount} بند).</p>}
+            {!db.length && <p className="boq-muted">لسه مفيش أسعار بتاعتك هنا. أي مقايسة ترفعها وفيها أسعار بتتضاف تلقائي، وتقدر تعدّل السعر أو تمسحه. المطابقة دلوقتي شغالة على القاعدة المشتركة ({arBand(sharedCount)}).</p>}
         </div>
         <div className="boq-pdbadd">
             <input className="boq-input" value={nn} onChange={(e) => setNn(e.target.value)} placeholder="اسم بند جديد" aria-label="اسم البند" />
@@ -193,14 +194,14 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
         setDone('');
         if (rates.size) {
             const differs = items.filter((it) => { const r = rates.get(it.id); return r && r > 0 && Math.abs(r - (it.rate || 0)) > 0.001; }).length;
-            if (!differs) { setPlan(null); setBusy(`قاعدة البيانات طابقت ${rates.size} بند، وأسعارها مطبّقة بالفعل — مفيش تغيير هيتطبق.`); return; }
+            if (!differs) { setPlan(null); setBusy(`قاعدة البيانات طابقت ${arBand(rates.size)}، وأسعارها مطبّقة بالفعل — مفيش تغيير هيتطبق.`); return; }
             setPlan({ rates, label: 'قاعدة بيانات الأسعار' });
-            setBusy(rates.size < items.length ? `اتطابق ${rates.size} بند مطابقة واضحة. ${items.length - rates.size} بند ما اتسعّرش عشان مفيش سعر مطابق واضح في القاعدة (أو المطابقة كانت ملتبسة).` : '');
+            setBusy(rates.size < items.length ? `اتطابق ${arBand(rates.size)} مطابقة واضحة. ${arBand(items.length - rates.size)} ما اتسعّرش عشان مفيش سعر مطابق واضح في القاعدة (أو المطابقة كانت ملتبسة).` : '');
             return;
         }
         setPlan(null);
         setBusy(source.length
-            ? `قاعدة البيانات فيها ${source.length} بند مسعّر، بس مفيش ولا بند مطابق لأسماء ووحدات المقايسة دي (${items.length} بند). جرّب «من الملف المرفوع» أو «املأ القاعدة من أسعار المشروع ده».`
+            ? `قاعدة البيانات فيها ${arBand(source.length)} مسعّرة، بس مفيش ولا بند مطابق لأسماء ووحدات المقايسة دي (${arBand(items.length)}). جرّب «من الملف المرفوع» أو «املأ القاعدة من أسعار المشروع ده».`
             : 'قاعدة بيانات الأسعار فاضية في المتصفح ده (0 بند). أسعار المشروع الحالي محفوظة في بنوده — اضغط «املأ القاعدة من أسعار المشروع ده» وهتتحوّل لقاعدة مشتركة تسعّر بيها أي مشروع تاني.');
     };
     const fromDb = () => applyFromDb(db);
@@ -212,7 +213,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
         saveDb(merged.list);
         window.dispatchEvent(new Event('boq-db-changed'));
         setBusy('');
-        setDone(`اتضاف ${merged.added} سعر جديد واتحدّث ${merged.updated} في قاعدة بيانات الأسعار (بقت ${merged.list.length} بند).`);
+        setDone(`اتضاف ${merged.added} سعر جديد واتحدّث ${merged.updated} في قاعدة بيانات الأسعار (بقت ${arBand(merged.list.length)}).`);
         applyFromDb(merged.list);
     };
     const fromFile = () => {
@@ -221,7 +222,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
         setDone('');
         if (!rates.size) { setPlan(null); setBusy('مفيش أسعار في الملف المرفوع لهذا المشروع.'); return; }
         const differs = items.filter((it) => { const r = rates.get(it.id); return r && r > 0 && Math.abs(r - (it.rate || 0)) > 0.001; }).length;
-        if (!differs) { setPlan(null); setBusy(`أسعار الملف مطبّقة بالفعل على ${rates.size} بند من ${items.length} — مفيش أي بند هيتغير، فمش محتاج تطبّق تاني.`); return; }
+        if (!differs) { setPlan(null); setBusy(`أسعار الملف مطبّقة بالفعل على ${arBand(rates.size)} من ${items.length} — مفيش أي بند هيتغير، فمش محتاج تطبّق تاني.`); return; }
         setBusy('');
         setPlan({ rates, label: 'أسعار الملف المرفوع' });
     };
@@ -257,7 +258,7 @@ export function BulkPricing({ items, totalNow, onApply, onUndo, canUndo }: {
             <div className="boq-bulkrow"><span>الإجمالي بعد التسعير</span><b>{money(totalNow + delta)} ج.م</b></div>
             <div className="boq-bulkrow"><span>الفرق</span><b className={delta < 0 ? 'is-down' : 'is-up'}>{delta > 0 ? '+' : ''}{money(delta)} ج.م</b></div>
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-primary" disabled={!changed} onClick={() => { const m = new Map<string, { rate: number; src: 'db' | 'file' | 'ai' }>(); const src: 'db' | 'file' | 'ai' = plan!.label === 'التقدير التلقائي' ? 'ai' : plan!.label === 'أسعار الملف المرفوع' ? 'file' : 'db'; items.forEach((it) => { const r = plan!.rates.get(it.id); if (r && r > 0) m.set(it.id, { rate: r, src }); }); onApply(m); setDone(`اتسعرت ${changed} بند من ${plan!.label}. الإجمالي بقى ${money(totalNow + delta)} ج.م.`); setPlan(null); }}>طبّق على {changed} بند</button>
+                <button type="button" className="boq-btn is-primary" disabled={!changed} onClick={() => { const m = new Map<string, { rate: number; src: 'db' | 'file' | 'ai' }>(); const src: 'db' | 'file' | 'ai' = plan!.label === 'التقدير التلقائي' ? 'ai' : plan!.label === 'أسعار الملف المرفوع' ? 'file' : 'db'; items.forEach((it) => { const r = plan!.rates.get(it.id); if (r && r > 0) m.set(it.id, { rate: r, src }); }); onApply(m); setDone(`اتسعرت ${arBand(changed)} من ${plan!.label}. الإجمالي بقى ${money(totalNow + delta)} ج.م.`); setPlan(null); }}>طبّق على {arBand(changed)}</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => setPlan(null)}>إلغاء</button>
             </div>
         </div> : null}

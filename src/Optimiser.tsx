@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Caption, DNum, Group, Paragraph } from './ui';
 import { money } from './analysis';
-import { dateFor, fmtDate, TRADE_LABEL, TRADE_ORDER, type Project } from './boq';
+import { dateFor, fmtDate, TRADE_LABEL, TRADE_ORDER, type Project, arBand } from './boq';
 import {
     optimise, planFromProject, peakCrews, defaultRates, defaultCrewSizes, crewPlanCsv, RATE_DEFAULT,
     type OptimiseResult, type Point,
@@ -224,7 +224,7 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
             <div className="boq-stat"><span>زيادة عن خطتك</span><b>{point.extraMoney ? `+${money(point.extraMoney)} ج.م` : 'صفر'}</b></div>
             <div className="boq-stat"><span>بنود اتكسّرت</span><b>{point.crashed.length}</b></div>
         </div>
-        <Caption>الخطة بتبدأ {startDate} وتخلص {endDate} · {point.crashed.length ? `${point.crashed.length} بند اتكسّر (طقم زيادة أو وقت إضافي)` : 'من غير أي تكسير'} · الفرق عن الحد الأدنى المضمون {pct(point.gapPct)}.</Caption>
+        <Caption>الخطة بتبدأ {startDate} وتخلص {endDate} · {point.crashed.length ? `${arBand(point.crashed.length)} اتكسّرت (طقم زيادة أو وقت إضافي)` : 'من غير أي تكسير'} · الفرق عن الحد الأدنى المضمون {pct(point.gapPct)}.</Caption>
         <div className="boq-tools">
             <button type="button" className="boq-btn is-primary" onClick={() => download(point)}>نزّل خطة الأطقم (CSV)</button>
             {sel !== 0 ? <button type="button" className="boq-btn is-quiet" onClick={() => setSel(0)}>رجّع لخطتك الحالية</button> : null}

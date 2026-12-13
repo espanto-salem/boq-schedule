@@ -637,7 +637,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
         tbl('TASKRSRC', assignRows),
         tbl('WBSMEMO', [mk(S.WBSMEMO || [], {
             wbs_memo_id: 1, proj_id: 1, memo_type_id: 1, wbs_id: 1,
-            wbs_memo: `<HTML><BODY><P>التكلفة المؤكدة: ${xNum(xSplit.conf)} EGP</P><P>التكلفة التقديرية: ${xNum(xSplit.est)} EGP</P>${xSplit.none ? `<P>${xSplit.none} بند بلا سعر (مش داخل الإجمالي)</P>` : ''}</BODY></HTML>`,
+            wbs_memo: `<HTML><BODY><P>التكلفة المؤكدة: ${xNum(xSplit.conf)} EGP</P><P>التكلفة التقديرية: ${xNum(xSplit.est)} EGP</P>${xSplit.none ? `<P>${arBand(xSplit.none)} بلا سعر (مش داخل الإجمالي)</P>` : ''}</BODY></HTML>`,
         })]),
         tbl('UDFVALUE', udfRows),
         '%E',
@@ -925,7 +925,7 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const back = kind === 'xml' ? importMspdi(text) : importXer(text);
         const gotItems = back.project.items.length;
         const gotLinks = back.project.items.reduce((s, it) => s + it.preds.length, 0);
-        if (gotItems !== wantItems) problems.push(`إعادة الاستيراد رجّعت ${gotItems} بند بدل ${wantItems}`);
+        if (gotItems !== wantItems) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} بدل ${arBand(wantItems)}`);
         if (gotLinks !== wantLinks) problems.push(`إعادة الاستيراد رجّعت ${gotLinks} علاقة بدل ${wantLinks}`);
         return { ok: !problems.length, problems, items: gotItems, links: gotLinks };
     } catch (e) {

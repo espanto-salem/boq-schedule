@@ -9,6 +9,9 @@
 
 export type LinkKind = 'FS' | 'SS' | 'FF' | 'SF';
 
+// عدّاد البنود بالعربي الصح (الوحدة/المثنى/3–10/11+) — الملف ده من غير imports من التطبيق
+const band = (n: number): string => n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
+
 export interface OptLink { id: string; type: LinkKind; lag: number }
 
 export interface OptItem {
@@ -208,7 +211,7 @@ export function compile(plan: Plan, pool: Pool, opts: OptimiseOptions = {}): Com
             preds[i] = [];
         });
         succs.forEach((list, p) => { succs[p] = list.filter((e) => !inCycle.has(e.s)); });
-        notes.push(`فيه ${cycleIds.length} بند في حلقة مقفولة — اتشالت روابطهم عشان الجدول يتحسب`);
+        notes.push(`فيه ${band(cycleIds.length)} في حلقة مقفولة — اتشالت روابطهم عشان الجدول يتحسب`);
     }
 
     const overtimeSteps = (opts.overtimeSteps || [0.15, 0.3]).slice();
@@ -242,7 +245,7 @@ export function compile(plan: Plan, pool: Pool, opts: OptimiseOptions = {}): Com
     items.forEach((it, i) => {
         if (Number.isFinite(cap[trade[i]]) && crew[i] > cap[trade[i]]) overCapacity.push(it.id);
     });
-    if (overCapacity.length) notes.push(`${overCapacity.length} بند محتاج أطقم أكتر من المتاح في مجموعته — مفيش خطة ممكنة بالأطقم دي`);
+    if (overCapacity.length) notes.push(`${band(overCapacity.length)} محتاج أطقم أكتر من المتاح في مجموعته — مفيش خطة ممكنة بالأطقم دي`);
 
     return {
         n, items, dur, crew, trade, tradeNames, cap, rate, moneyKnown,

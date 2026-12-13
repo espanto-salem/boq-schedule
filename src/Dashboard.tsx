@@ -418,7 +418,7 @@ body { margin: 0; padding: 0; }
             {noItems ? 'مفيش بنود لسه — ابدأ من تاب البنود عشان الأرقام تتحسب.' : <>
                 <span>{schedule.cycle ? 'الجدول فيه حلقة دائرية محتاجة فك' : `${schedule.total} يوم عمل`}</span>
                 <span>بينتهي {end ? fmtDate(end) : '—'}</span>
-                <span>الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : <><bdi dir="ltr">{`${plannedNow.toFixed(1)}%`}</bdi>{costPartial ? ` (موزون بالتكلفة — جزئي: ${an.costCoverage.priced} من ${an.costCoverage.total} بند مسعّر)` : ''}</>}</span>
+                <span>الإنجاز المخطط {plannedNow == null ? 'غير مسجل' : <><bdi dir="ltr">{`${plannedNow.toFixed(1)}%`}</bdi>{costPartial ? ` (موزون بالتكلفة — جزئي: ${an.costCoverage.priced} من ${arBand(an.costCoverage.total)} مسعّر)` : ''}</>}</span>
                 <span>{lateDays == null ? 'التأخير غير متاح' : lateDays > 0 ? `متأخر ${lateDays} يوم عن الخطة` : 'مطابق للخطة'}</span>
             </>}
         </p>
@@ -490,9 +490,9 @@ body { margin: 0; padding: 0; }
             <div className="boq-vz-card boq-vz-dark">
                 <span className="boq-vz-dbadge">جدول</span>
                 {hasPrices ? <span className="boq-vz-dlabel">تكلفة البنود الحرجة{critUnpriced.length ? ' (جزئي)' : ''}</span> : null}
-                <b className="boq-vz-dbig">{hasPrices ? money(critCost) : `${critAll.length} بند`}</b>
+                <b className="boq-vz-dbig">{hasPrices ? money(critCost) : `${arBand(critAll.length)}`}</b>
                 {hasPrices ? <span className="boq-vz-dunit">ج.م</span> : null}
-                <p className="boq-vz-dnote">{critAll.length} بند حرج{critUnpriced.length ? ` · ${critUnpriced.length} من غير سعر (مش داخل الرقم)` : ' · كلهم مسعّرين'}</p>
+                <p className="boq-vz-dnote">{arBand(critAll.length)} حرجة{critUnpriced.length ? ` · ${critUnpriced.length} من غير سعر (مش داخل الرقم)` : ' · كلهم مسعّرين'}</p>
                 <p className="boq-vz-dnote">منهم {critItems.length} على أطول مسار حرج</p>
                 {(() => { const zero = schedule.items.filter((it) => it.critical && it.id !== schedule.finishId).length; const extra = zero - critItems.length; return extra > 0 ? <p className="boq-vz-dnote">وفيه {extra} حرجة على مسارات موازية</p> : null; })()}
                 <div className="boq-vz-dbtns">
@@ -734,7 +734,7 @@ body { margin: 0; padding: 0; }
                         </span>
                         <span className="boq-attn-tl" aria-hidden="true"><i style={{ insetInlineStart: `${(row.item.es / Math.max(1, schedule.total)) * 100}%`, width: `${Math.max(1.5, (row.item.dur / Math.max(1, schedule.total)) * 100)}%`, background: palette[Math.max(0, sections.indexOf(sectionOf(row.item))) % palette.length] }} /></span>
                     </button>)}
-                    {attentionRest > 0 ? <p className="boq-dash-muted">وفيه {attentionRest} بند تاني محتاج انتباه — شوف صفحة المتابعة.</p> : null}
+                    {attentionRest > 0 ? <p className="boq-dash-muted">وفيه {arBand(attentionRest)} تانية محتاجة انتباه — شوف صفحة المتابعة.</p> : null}
                 </div>}
         </div> : null}
         {preview ? <div className="boq-printpreview" role="dialog" aria-label="معاينة الطباعة">

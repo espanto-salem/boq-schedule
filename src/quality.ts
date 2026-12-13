@@ -1,7 +1,7 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks, DEFAULT_CURING } from './logic';
-import { isAdjustmentName } from './boq';
+import { arBand, isAdjustmentName } from './boq';
 import { findEntry } from './prodlib';
 import { GLOBAL_PROD } from './globalseed';
 
@@ -158,7 +158,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // مدة مستحيلة = نفس سبب الكارت الأحمر، فلازم تنزل الدرجة كمان عشان الاتنين ميتناقضوش
     const perItem = items.length ? total / items.length : 0;
     const absurd = items.length >= 3 && perItem > ABSURD_DAYS_PER_ITEM;
-    const absurdText = `المدة الكلية ${total} يوم عمل على ${items.length} بند — حوالي ${Math.round(perItem)} يوم للبند، وده مستحيل عمليًا (إنتاجية أو أطقم ناقصة)`;
+    const absurdText = `المدة الكلية ${total} يوم عمل على ${arBand(items.length)} — حوالي ${Math.round(perItem)} يوم للبند، وده مستحيل عمليًا (إنتاجية أو أطقم ناقصة)`;
     const absurdShort = `المدة الكلية مش منطقية (${Math.round(perItem)} يوم للبند)`;
     const issues = [
         raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
@@ -225,8 +225,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const top = named.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
     const why = top && named.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = named.length === 0
-        ? `الجدول سليم: ${items.length} بند كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${items.length} بند.${why}`;
+        ? `الجدول سليم: ${arBand(items.length)} كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
+        : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${arBand(items.length)}.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
     const scoreNote = blocking.length && baseAfterCycle > BLOCKED_SCORE_CAP ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
     return { score, issues: shown, total: schedule.itemCount || items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };
@@ -248,11 +248,11 @@ export function approvalState(report: QualityReport, gate: number): ApprovalStat
     const endDriver = report.issues.find((i) => i.kind === 'end-driver');
     if (endDriver) hard.push(`${endDriver.short || endDriver.text} — تاريخ النهاية مش رقم صالح للاعتماد قبل ما البند ده يتصلح أو يتعلّم كتوريد طويل الأجل`);
     // بند من مرحلة لاحقة مش مربوط بسابق: مفيش اعتماد قبل ما يتربط — ده اللي بيمنع البند العايم من إنه يعدّي
-    if (cnt('unplaced')) hard.push(`${cnt('unplaced')} بند بيبدأ مش مربوط بسابق ومش معلّم كنقطة بداية — اربطه من «تعديل العلاقات»، أو علّم عليه «نقطة بداية معتمدة» لو هو فعلًا بداية جبهة عمل`);
+    if (cnt('unplaced')) hard.push(`${arBand(cnt('unplaced'))} مش مربوطين بسابق ومش معلّمين كنقطة بداية — اربطه من «تعديل العلاقات»، أو علّم عليه «نقطة بداية معتمدة» لو هو فعلًا بداية جبهة عمل`);
     if (hard.length) return { key: 'invalid', label: 'غير صالح للاعتماد', reasons: hard, hardBlock: true, needsOverride: false };
     const rev: string[] = [];
-    if (cnt('no-logic')) rev.push(`${cnt('no-logic')} بند معزول — مفيش سابق ولا لاحق`);
-    if (cnt('absurd-prod')) rev.push(`${cnt('absurd-prod')} بند بإنتاجية أقل من عُشر الافتراضي لوحدته — رقم مش حقيقي، ومينفعش يحدد نهاية المشروع`);
+    if (cnt('no-logic')) rev.push(`${arBand(cnt('no-logic'))} معزولين — مفيش سابق ولا لاحق`);
+    if (cnt('absurd-prod')) rev.push(`${arBand(cnt('absurd-prod'))} بإنتاجية أقل من عُشر الافتراضي لوحدته — رقم مش حقيقي، ومينفعش يحدد نهاية المشروع`);
     const openEnds = cnt('open-start') + cnt('open-finish');
     if (openEnds / n >= REVIEW_SHARE) rev.push(`${openEnds} طرف مفتوح (${pct(openEnds)}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);
     if (cnt('long-lag') / n >= REVIEW_SHARE) rev.push(`${cnt('long-lag')} بند بعلاقة تأخير أكتر من 5 أيام (${pct(cnt('long-lag'))}% من البنود، الحد ${Math.round(REVIEW_SHARE * 100)}%)`);

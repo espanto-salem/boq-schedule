@@ -609,6 +609,6 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
     const warnings = issues.length - blocking;
     const summary = issues.length === 0
         ? `الملف سليم: ${arBand(list.length)} من غير أي ملاحظات.`
-        : `لقيت ${issues.length} ملاحظة على ${list.length} بند: ${blocking} لازم تتصلح قبل الاستيراد و${warnings} تحذير مش مانع.`;
+        : `لقيت ${issues.length} ملاحظة على ${arBand(list.length)}: ${blocking} لازم تتصلح قبل الاستيراد و${warnings} تحذير مش مانع.`;
     return { issues, blocking, warnings, summary };
 }

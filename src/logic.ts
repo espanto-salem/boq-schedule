@@ -1,6 +1,6 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { kbPass } from './kb/wire';
-import { enTerms, findCyclePath, reachesPred } from './boq';
+import { enTerms, findCyclePath, reachesPred, arBand } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
 
@@ -623,7 +623,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
     // 6) تواريخ مستحيلة: نهاية قبل بداية
     const badDate = items.filter((it) => it.startISO && it.endISO && it.endISO < it.startISO);
     if (badDate.length) {
-        issues.push({ kind: 'baddate', ids: badDate.map((it) => it.id), text: `${badDate.length} بند تاريخ نهايته قبل بدايته: ${badDate.slice(0, 3).map((it) => `«${clip(it.name)}» (${it.startISO} ← ${it.endISO})`).join(' · ')}${badDate.length > 3 ? ' …' : ''} — مستحيل، راجع تواريخ الملف` });
+        issues.push({ kind: 'baddate', ids: badDate.map((it) => it.id), text: `${arBand(badDate.length)} تاريخ نهايتها قبل بدايتها: ${badDate.slice(0, 3).map((it) => `«${clip(it.name)}» (${it.startISO} ← ${it.endISO})`).join(' · ')}${badDate.length > 3 ? ' …' : ''} — مستحيل، راجع تواريخ الملف` });
     }
     // 7) بند وصفه مش مطابق لأي قاعدة تصنيف معروفة (ثقة منخفضة في مكانه بالتسلسل)
     const unclassified = items.filter((it) => strictStage(it.name) === null);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { compute, dateFor, durationOf, durSplit, fmtDate, type Item, type Project, arDay } from './boq';
+import { compute, dateFor, durationOf, durSplit, fmtDate, type Item, type Project, arDay, arBand } from './boq';
 import { costOf, money } from './analysis';
 import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
@@ -204,7 +204,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     }, [ref, baseSch, baseCost, ai, critList, fastReady]);
 
     if (bigAuto && !bigRun) return <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
-        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({ref.items.length} بند): مش بنحسب البدايل تلقائيًا عشان الصفحة تفضل سريعة.</p>
+        <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(ref.items.length)}): مش بنحسب البدايل تلقائيًا عشان الصفحة تفضل سريعة.</p>
         <button type="button" className="boq-btn" onClick={() => setBigRun(true)}>احسب البدايل (بطيء)</button>
     </div>;
     if (!options.length) return <p className="boq-muted">{!baseSch.cycle && ref.items.length && !fastReady ? 'بنحسب البدايل…' : 'ضيف بنود وراجع الجدول الأول عشان نقترح بدايل.'}</p>;
@@ -234,7 +234,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
             {' '}<button type="button" className="boq-btn" onClick={() => {
                 if (!convPreview) return;
-                const msg = `هيتم إلغاء تثبيت المدة في ${arDay(ref.items.length)} بند. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${arDay(baseSch.total)} لـ ${arDay(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
+                const msg = `هيتم إلغاء تثبيت المدة في ${arBand(ref.items.length)}. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${arDay(baseSch.total)} لـ ${arDay(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
                 if (!window.confirm(msg)) return;
                 onConvert({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) });
             }}>حوّل المدد لمدد محسوبة</button>
@@ -273,7 +273,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>
                     <span><span>الأثر الصافي: {fmtCost(o.costDelta)}</span></span>
-                    <span>اتعدّل: {o.changed} بند</span>
+                    <span>اتعدّل: {arBand(o.changed)}</span>
                     <p><b>المميزات:</b> {o.pros}</p>
                     <p><b>العيوب:</b> {o.cons}</p>
                     {rec === o.key ? <p className="boq-propwhy">ليه مقترح: {why}</p> : null}

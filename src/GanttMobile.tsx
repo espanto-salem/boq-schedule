@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Computed, type Project, type Schedule } from './boq';
+import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Computed, type Project, type Schedule, arBand } from './boq';
 
 // جانت الموبايل المبسّط: عمود اسم ضيق على الشمال + بارات على خط زمني أفقي.
 // البنود بترسم بنافذة (virtualization) عشان 4000 بند تفضل سريعة على الموبايل.
@@ -171,7 +171,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
             <div className="gm-zooms" dir="rtl">
-                <span className="gm-count">{schedule.itemCount || items.length} بند</span>
+                <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
                 <button type="button" className={`boq-pill gm-viewbtn${viewOpen ? ' is-on' : ''}`} aria-label="نوع العرض والدليل" aria-expanded={viewOpen} title="نوع العرض: جانت / شبكة AON + دليل الألوان" onClick={() => setViewOpen(!viewOpen)}>▤ عرض</button>
                 {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (

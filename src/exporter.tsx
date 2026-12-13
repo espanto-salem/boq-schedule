@@ -2,7 +2,7 @@ import React from 'react';
 import { effectiveHolidays } from './egHolidays';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule, durSplit } from './boq';
+import { durText, calendarDays, dateFor, fmtISO, fmtDate, fmtFull, fmtShort, MONTH_SHORT, TRADE_LABEL, TRADE_ORDER, type Computed, type Project, type Schedule, durSplit, arBand } from './boq';
 import { costOf, itemPlanned, itemStatus, money, workersOf, type Analysis } from './analysis';
 import { BarChart, SCurve, type Tick } from './Charts';
 import { Gantt } from './Gantt';
@@ -430,7 +430,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
             title: 'التدفق النقدي الشهري',
             body: an.totalCost > 0
                 ? <><div className="boq-pgrid is-4"><Stat label="إجمالي التكلفة" value={`${money(an.totalCost)} ج.م`} /><Stat label={unpriced ? 'متوسط الصرف الشهري (جزئي)' : 'متوسط الصرف الشهري'} value={`${money(an.totalCost / Math.max(1, an.months.length))} ج.م`} /><Stat label={unpriced ? 'أعلى شهر (جزئي)' : 'أعلى شهر'} value={`${money(Math.max(...an.months.map((row) => row.cost)))} ج.م`} /></div>
-                    {unpriced ? <div className="boq-pwarn">{`الأرقام دي من التكلفة المسعّرة بس — ${unpriced} بند من غير سعر مش داخل الحساب، فالمتوسط وأعلى شهر أقل من الحقيقة.`}</div> : null}
+                    {unpriced ? <div className="boq-pwarn">{`الأرقام دي من التكلفة المسعّرة بس — ${arBand(unpriced)} من غير سعر مش داخل الحساب، فالمتوسط وأعلى شهر أقل من الحقيقة.`}</div> : null}
                     <BarChart values={an.months.map((row) => row.cost)} ticks={cd.monthTicks} color="#73a89a" label="التدفق" line={an.months.map((row) => row.cum)} lineColor="#d62839" lineLabel="التراكمي" /></>
                 : <div className="boq-pwarn">مفيش أسعار في المشروع، فالتدفق النقدي مش متاح.</div>,
         });

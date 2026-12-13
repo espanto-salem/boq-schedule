@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { arBand } from './boq';
 
 // شواهد المسح: معرّفات المشاريع اللي المستخدم مسحها بنفسه — الحرس بيستخدمها عشان يفرّق بين مسح مقصود وكتابة ناقصة
 export const DELETED_KEY = 'boq.deleted.v1';
@@ -232,7 +233,7 @@ export function ItemPick({ items, value, onChange, label, placeholder }: {
         </button>
         {open ? <div className="boq-pick-panel">
             <input className="boq-input" autoFocus value={q} onChange={(event) => setQ(event.target.value)} placeholder={placeholder || 'ابحث بالاسم أو الكود…'} aria-label={label} />
-            <p className="boq-pick-count">{total ? `${total} بند${needle ? ' مطابق' : ''}${total > list.length ? ` · معروض ${list.length}` : ''}` : 'مفيش بند بالاسم أو الكود ده.'}</p>
+            <p className="boq-pick-count">{total ? `${arBand(total)}${needle ? ' مطابقة' : ''}${total > list.length ? ` · معروض ${list.length}` : ''}` : 'مفيش بند بالاسم أو الكود ده.'}</p>
             <div className="boq-pick-list" role="listbox" aria-label={label}>
                 {list.map((it) => <button key={it.id} type="button" role="option" aria-selected={it.id === value} className={`boq-pick-opt${it.id === value ? ' is-on' : ''}`} onClick={() => { onChange(it.id); setOpen(false); setQ(''); }}>
                     <b>{it.code ? `${it.code} · ` : ''}{it.name}</b>
