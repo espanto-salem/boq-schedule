@@ -4307,3 +4307,45 @@ html body .gm-zoomsel { display: none; }
   html body .gm-sheet-head b { white-space: normal !important; overflow-wrap: anywhere; word-break: break-word; text-align: start; }
   html body .gm-sheet { max-height: 62vh; }
 }
+@media (max-width: 700px) {
+  /* شريحة النسخة/التحديث كانت بتقع جوّه شريط التابات لما المتغيّر مش مضبوط */
+  html body .boq-verbar { bottom: calc(var(--boq-tabbar-h, 61px) + env(safe-area-inset-bottom, 0px) + 8px) !important; }
+  html body .boq-verupd { min-height: 44px !important; min-width: 44px !important; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px !important; }
+  html body .boq-verbar .boq-ver { display: none; }
+  /* روابط المكتبة (نسخة في حسابي / حفظ باسم / مسح / افتح) أهداف لمس 44 */
+  html body .boq-libacts button, html body .boq-librow button, html body .boq-libacts .boq-btn, html body .boq-librow .boq-btn, html body .boq-libacts a, html body .boq-librow a { min-height: 44px !important; min-width: 44px !important; }
+}
+@media (max-width: 700px) {
+  /* المتغيّر --boq-tabbar-h بيجي صغير فالشريحة كانت تقع جوّه التابات */
+  html body .boq-verbar { bottom: calc(61px + env(safe-area-inset-bottom, 0px) + 8px) !important; }
+  html body .boq-x { min-width: 44px !important; min-height: 44px !important; }
+}
+@media (max-width: 480px) {
+  /* البنود: الكارت التحذيري الطويل كان بيزق أول صنف تحت الشاشة — الصفوف الأول */
+  html body .boq-main.boq-pg-items { display: flex; flex-direction: column; }
+  html body .boq-main.boq-pg-items > .boq-sec { order: 1; }
+  html body .boq-main.boq-pg-items > .boq-enddriver,
+  html body .boq-main.boq-pg-items > .boq-calstrip,
+  html body .boq-main.boq-pg-items > .boq-note { order: 2; }
+}
+@media (max-width: 700px) {
+  /* الشريحة في التدفق آخر الصفحة (position: static) — لازم هامش سفلي يساوي التابات + 16 */
+  html body .boq-verbar { margin: 8px 12px calc(61px + env(safe-area-inset-bottom, 0px) + 16px) !important; }
+}
+@media (max-width: 480px) {
+  /* شريط الخطوات المرقّم في كل الشاشات: نسخة سطر رفيع (الپيل «فاضل N قرار» بيفضل) */
+  html body .boq-steps-wrap { padding: 2px 0; }
+  html body .boq-steps-wrap .boq-steps { display: none !important; }
+  html body .boq-steps-wrap .boq-stepmini { display: none !important; }
+  html body .boq-steps-wrap .boq-stepnext { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  /* البنود: جدول البنود (.boq-itable) الأول، وكارت المقايسة/القاموس بعده — أول صنف يبان في أول شاشة */
+  html body .boq-main.boq-pg-items .boq-group { display: flex; flex-direction: column; }
+  html body .boq-main.boq-pg-items .boq-group > .boq-itable { order: -1; }
+  html body .boq-main.boq-pg-items .boq-group > .boq-h2 { order: -2; }
+}
+@media (max-width: 480px) {
+  html body .boq-main.boq-pg-items .boq-closing { margin-top: 8px !important; }
+  html body .boq-main.boq-pg-items .boq-group > * { margin-block: 6px; }
+}

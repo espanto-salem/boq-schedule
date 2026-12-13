@@ -543,7 +543,7 @@ const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
 const readAiLog = (pid: string): { at: string; text: string }[] => { try { const v = JSON.parse(localStorage.getItem(aiLogKey(pid)) || '[]'); return Array.isArray(v) ? v.filter((e) => e && typeof e.text === 'string') : []; } catch (e) { return []; } };
 const arCount = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`);
 // «آخر تعديل» بشكل مقروء بدل معرّف سحابي خام
-const lastEditLabel = (ms: number) => new Date(ms).toLocaleString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const lastEditLabel = (ms: number) => new Date(ms).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const localStamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const appendAiLog = (pid: string, text: string) => { try { const v = readAiLog(pid); v.unshift({ at: new Date().toISOString(), text }); localStorage.setItem(aiLogKey(pid), JSON.stringify(v.slice(0, 20))); } catch (e) { void e; } };
 const fmtLogAt = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${`${d.getMinutes()}`.padStart(2, '0')}`; };
