@@ -1,6 +1,6 @@
 // تحويل قالب قطاع لمشروع جديد بالكامل — نقطة بداية يتعدل عليها، ومش بيلمس أي مشروع موجود.
 // المدد بتتحط كمدد يدوية (manualSet) لأنها وسيط من مشاريع منفذة مش إنتاجية، والمستخدم يعدلها.
-import { emptyProject, guessStage, guessTrade, type Item, type LinkType, type Pred, type Project, type Trade } from './boq';
+import { arProj, emptyProject, guessStage, guessTrade, type Item, type LinkType, type Pred, type Project, type Trade } from './boq';
 
 type Act = { id: string; ar: string; discipline: string; durationDays: number | null; appearsInProjects: number; share: number; milestone: boolean; examples: string[] };
 type Rel = { from: string; to: string; type: string; lagDays: number; support: number; share: number };
@@ -64,7 +64,7 @@ export function projectFromTemplate(t: TemplateLike, startISO: string): { projec
             type: (r.type as LinkType) || 'FS',
             lag: Math.max(0, Math.round(r.lagDays || 0)),
             src: 'rules',
-            reason: `قالب قطاع ${t.sectorAr} — الوصلة دي موجودة في ${r.support} من ${t.sampleSize} مشروع منفذ`,
+            reason: `قالب قطاع ${t.sectorAr} — الوصلة دي موجودة في ${r.support} من ${arProj(t.sampleSize)} منفّذة`,
             ruleRef: 'TPL-' + t.sector,
             conf: share >= 0.8 ? 'high' : share >= 0.5 ? 'med' : 'low',
             status: 'accepted',

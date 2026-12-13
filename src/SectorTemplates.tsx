@@ -3,7 +3,7 @@
 // كل قالب بيظهر بدرجة ثقته: عالي = قالب جاهز، متوسط = دعم أقل، منخفض = مرجع تسلسل.
 import { useState } from 'react';
 import type { TemplateLike } from './templateApply';
-import { arBand } from './boq';
+import { arBand, arProj } from './boq';
 
 type Act = { id: string; ar: string; discipline: string; durationDays: number | null; appearsInProjects: number; share: number; milestone: boolean; examples: string[] };
 type Rel = { from: string; to: string; type: string; lagDays: number; support: number; share: number };
@@ -34,7 +34,7 @@ function badge(t: Tpl): { label: string; tone: string } {
     if (t.confidence === 'عالي') return { label: 'قالب جاهز', tone: 'is-ok' };
     if (t.confidence === 'متوسط') return { label: `دعم أقل — من ${t.sampleSize} مشاريع`, tone: 'is-warn' };
     if (t.sampleSize === 0) return { label: 'مرجع تسلسل — قاعدة هندسية مش من الكوربس', tone: 'is-warn' };
-    return { label: `مرجع تسلسل — من ${t.sampleSize} مشروع`, tone: 'is-warn' };
+    return { label: `مرجع تسلسل — من ${arProj(t.sampleSize)}`, tone: 'is-warn' };
 }
 
 const days = (v: number | null) => (v === null || v === undefined ? '—' : `${Math.round(v * 10) / 10} يوم`);
@@ -62,7 +62,7 @@ export function SectorTemplates(props: { onApply?: (t: TemplateLike) => void }) 
                     <span className="boq-deptag">{b.label}</span>
                     <span className="boq-deptag">{t.activities.length} نشاط</span>
                     <span className="boq-deptag">{t.relationships.length} وصلة</span>
-                    <span className="boq-deptag">{t.sampleSize > 0 ? `${t.sampleSize} مشروع` : 'بدون عينة'}</span>
+                    <span className="boq-deptag">{t.sampleSize > 0 ? `${arProj(t.sampleSize)}` : 'بدون عينة'}</span>
                 </summary>
                 <div className="boq-muted" style={{ fontSize: 13, margin: '6px 0' }}>{HELP[t.sector]}</div>
                 <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {t.source}{t.criticalPathDays && t.sampleSize > 0 ? ` · المسار الحرج في العينة ${days(t.criticalPathDays)}` : ''}{t.sampleSize === 0 ? ' · المدد تقديرية للترتيب فقط' : ''}{t.calendar.hoursPerDay ? ` · ${t.calendar.hoursPerDay} ساعة/يوم` : ''}</div>
@@ -82,7 +82,7 @@ export function SectorTemplates(props: { onApply?: (t: TemplateLike) => void }) 
                 <div className="boq-sub">الأنشطة ({t.activities.length})</div>
                 <div style={{ maxHeight: 220, overflowY: 'auto', fontSize: 13 }}>
                     {t.activities.map((a) => <div key={a.id} style={{ padding: '2px 0' }}>
-                        {a.ar} <span className="boq-muted">— {a.discipline} · مدة وسيطة {days(a.durationDays)} · ظهر في {a.appearsInProjects} مشروع{a.milestone ? ' · محطة' : ''}</span>
+                        {a.ar} <span className="boq-muted">— {a.discipline} · مدة وسيطة {days(a.durationDays)} · ظهر في {arProj(a.appearsInProjects)}{a.milestone ? ' · محطة' : ''}</span>
                         {a.examples.length > 0 && <small className="boq-muted" style={{ display: 'block' }} dir="ltr">{a.examples.join(' / ')}</small>}
                     </div>)}
                 </div>
