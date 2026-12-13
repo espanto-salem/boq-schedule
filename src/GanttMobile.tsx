@@ -167,7 +167,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     return (
         <div className="gm-root" dir="ltr">
             <div className="gm-zooms" dir="rtl">
-                <span className="gm-count">{items.length} بند</span>
+                <span className="gm-count">{schedule.itemCount || items.length} بند</span>
                 {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
