@@ -20,6 +20,10 @@ const TARGET_COUNT = new Map<string, number>();
 let KB_MIN = 3;
 /** مفاتيح تجارب القياس (الافتراضي = السلوك المنشور). مش بتتغير في التطبيق. */
 export const KB_TUNE = { support: 'fixed20' as 'fixed20' | 'share', forward: false, relThreshold: false };
+/** سقف سوابق لكل بند بعد الربط: بيقلّل الزيادة الجوّا-قسمية. 0 = بلا سقف. */
+export const KB_CAP = { perItem: 0 };
+/** تجارب الروابط الجوّا-قسمية: وزن مكافأة نفس القسم، وأقل دعم مطلوب لزوج من نفس القسم */
+export const KB_SAME = { bonus: -0.6, minSupport: 0 };
 let kbReady = false;
 let kbLoading: Promise<void> | null = null;
 
@@ -109,7 +113,9 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
             const sameSec = (other.sec || '') && (other.sec || '') === (cur.sec || '') ? 1 : 0;
             const gap = Math.min(1, (all || KB_TUNE.forward ? Math.abs(i - j) : i - j) / 40);
             const sim = simOf(other, cur);
-            const s = W.b + W.sup * sup + W.sameCat * 0 + W.sim * sim + W.sameSec * sameSec + W.gap * gap + W.hasCat * 1;
+            const s = W.b + W.sup * sup + W.sameCat * 0 + W.sim * sim + (KB_SAME.bonus) * sameSec + W.gap * gap + W.hasCat * 1;
+            // زوج من نفس القسم: ممكن نطلب دعم أعلى (الزيادة الجوّا-قسمية هي أكبر مصدر false positives)
+            const sameSecWeak = sameSec === 1 && KB_SAME.minSupport > 0 && pairN < KB_SAME.minSupport;
             ranked.push({ it: other, c: oc, s });
         }
         ranked.sort((a, b) => b.s - a.s);
@@ -123,6 +129,7 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
             // العتبة رجعت: شيلناها بتجربة (قرار «اعمل الأصح») لكن الدقة على guhayna نزلت 8.6% < 10%،
             // وشرط القبول كان الرجوع الفوري لو أي مشروع تحت 10%.
             if (pick.s <= relCut) break;
+            if (KB_SAME.minSupport > 0) { const oc2 = cat.get(pick.it.id); const same2 = (pick.it.sec || '') && (pick.it.sec || '') === (cur.sec || ''); if (same2 && pairCount(oc2 || '', cc) < KB_SAME.minSupport) continue; }
             if (wouldCycle(items, pick.it.id, cur.id)) continue;
             const t = typeOf.get(`${pick.c}>${cc}`) || 'FS';
             const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;
@@ -224,4 +231,23 @@ export function crossSectionProposals(project: Project): Project {
     }
     if (!additions.size) return project;
     return { ...project, items: items.map((it) => (additions.has(it.id) ? { ...it, preds: [...(it.preds || []), ...additions.get(it.id)!] } : it)) };
+}
+
+/** سقف سوابق لكل بند: بنسيب الأقوى (القاعدة المتعلَّمة الأول، وبعدين قواعد المراحل بترتيب ظهورها) */
+export function capPreds(project: Project, n: number): Project {
+    if (!n || n <= 0) return project;
+    let changed = 0;
+    const items = project.items.map((it) => {
+        const preds = it.preds || [];
+        if (preds.length <= n) return it;
+        const sorted = [...preds].sort((a, b) => {
+            const sa = (a as unknown as { src?: string }).src === 'kb' ? 0 : 1;
+            const sb = (b as unknown as { src?: string }).src === 'kb' ? 0 : 1;
+            return sa - sb;
+        });
+        const kept = sorted.slice(0, n);
+        changed += preds.length - kept.length;
+        return { ...it, preds: kept };
+    });
+    return changed ? { ...project, items } : project;
 }
