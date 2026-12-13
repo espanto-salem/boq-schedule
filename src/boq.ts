@@ -30,7 +30,7 @@ export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string>
 export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
 /** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
 export function linkSourceLabel(p: { src?: string }): string {
-    return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : 'من الملف';
+    return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : p.src === 'ai' ? 'مدقق النظام' : 'من الملف';
 }
 
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
@@ -1556,7 +1556,7 @@ export const arVal = (n: number): string => arNoun(n, 'قيمة واحدة', 'ق
 export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين', 'صفوف', 'صف');
 
 /**
- * عدّاد القرارات المعلّقة — مصدر واحد: شريط القرارات (ديسكتوب)، پيل الموبايل، وطابور المراجعة.
+ * عدّاد القرارات المعلّقة — مصدر واحد للتلاتة: شريط القرارات (ديسكتوب)، پيل الموبايل، وطابور المراجعة.
  * قبل كده الشريط كان بيعدّ من `schedule.items` (المحسوب) والطابور من `project.items` (المخزّن)،
  * فكانوا يطلعوا رقمين مختلفين على نفس المشروع. المرجع دلوقتي هو البيانات المخزّنة بس.
  */
