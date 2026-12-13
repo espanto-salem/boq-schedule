@@ -513,7 +513,14 @@ body { margin: 0; padding: 0; }
                     <span className="boq-issue-acts">
                         {INFORMATIONAL.includes(entry.kind)
                             ? <button type="button" className="boq-btn boq-dismissbtn" disabled={!onChange} onClick={() => dismiss(entry.kind)}>تجاهل من التقييم</button>
-                            : <button type="button" className="boq-btn is-primary boq-fixbtn" disabled={!onChange} onClick={() => startFix(entry.kind)}>✦ صلح</button>}
+                            : (() => {
+                                const p = planRepair(entry.kind, project, quality);
+                                const auto = !!(p.pairs.length || p.lags.length || p.links.length);
+                                // مفيش إصلاح تلقائي آمن: الزرار ما يوعدش بحاجة، بيشرح ويوديك للبند
+                                return auto
+                                    ? <button type="button" className="boq-btn is-primary boq-fixbtn" disabled={!onChange} onClick={() => startFix(entry.kind)}>✦ صلح</button>
+                                    : <button type="button" className="boq-btn boq-fixbtn" disabled={!onChange} onClick={() => startFix(entry.kind)}>إزاي أصلحها؟</button>;
+                            })()}
                     </span>
                 </li>)}
             </ul> : null}
@@ -557,7 +564,7 @@ body { margin: 0; padding: 0; }
                 </>}
                 <div className="boq-modal-acts">
                     {fixPlan.manual ? <>
-                        {fixIssue?.ids?.length ? <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
+                        {fixIssue?.ids?.length ? <button type="button" className="boq-btn is-primary" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
                         <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>اقفل</button>
                     </> : <>

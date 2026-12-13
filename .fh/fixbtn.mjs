@@ -1,0 +1,26 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').includes('المزيد')); m&&m.click();});await W(800);
+await p.evaluate(()=>{const btn=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='التحليل'); btn&&btn.click();});await W(3000);
+await p.evaluate(()=>{const d=[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'')==='إغلاق'||(b.textContent||'').trim()==='×'); d&&d.click();});await W(700);
+const issues=await p.evaluate(()=>[...document.querySelectorAll('.boq-issues li')].map(li=>({txt:(li.querySelector('.boq-issue-text')?.textContent||'').replace(/\s+/g,' ').slice(0,60), act:(li.querySelector('.boq-issue-acts button')?.textContent||'').trim()})));
+const scoreBefore=await p.evaluate(()=>{const c=document.querySelector('.boq-scorecard'); return c?(c.innerText||'').replace(/\s+/g,' '):null;});
+// دوس أول «صلح»
+const clicked=await p.evaluate(()=>{const btns=[...document.querySelectorAll('.boq-fixbtn')]; if(!btns.length) return null; btns[0].click(); return (btns[0].textContent||'').trim();});
+await W(1200);
+const modal=await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-modal')].find(x=>/صلح/.test(x.getAttribute('aria-label')||'')); return m?(m.innerText||'').replace(/\s+/g,' ').slice(0,300):null;});
+const applyBtn=await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-modal')].find(x=>/صلح/.test(x.getAttribute('aria-label')||'')); if(!m) return null; const b=[...m.querySelectorAll('button')].find(x=>/طبّق|نفّذ|صلح/.test(x.textContent||'')&&!/إلغاء|اقفل/.test(x.textContent||'')); return b?(b.textContent||'').trim():null;});
+if(applyBtn) await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-modal')].find(x=>/صلح/.test(x.getAttribute('aria-label')||'')); const b=[...m.querySelectorAll('button')].find(x=>/طبّق|نفّذ|صلح/.test(x.textContent||'')&&!/إلغاء|اقفل/.test(x.textContent||'')); b&&b.click();});
+await W(2200);
+const after=await p.evaluate(()=>{const c=document.querySelector('.boq-scorecard'); const t=document.body.innerText.replace(/\s+/g,' ');
+ const note=[...document.querySelectorAll('.boq-note')].map(e=>(e.innerText||'').replace(/\s+/g,' ')).filter(x=>/اتصلحت|اتصلح/.test(x))[0]||null;
+ return {card:c?(c.innerText||'').replace(/\s+/g,' '):null, note, issues:[...document.querySelectorAll('.boq-issues li')].length};});
+console.log(JSON.stringify({issues,scoreBefore,clicked,modal,applyBtn,after},null,1));
+await b.close();
