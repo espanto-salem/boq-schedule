@@ -5218,7 +5218,7 @@ export function App() {
                 </div> : null; })()}
             </div>
             </div>
-            {(() => { const q = schedQ.trim(); const n = dtFiltered.length; const pool = schedule.items.filter((item) => !divF || (item.sec || '') === divF); return <p className="boq-caption boq-dtend">عرضنا كل {arBand(n)} من {arBand(pool.length)}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
+            {(() => { const q = schedQ.trim(); const real = dtFiltered.filter((x) => x.id !== schedule.finishId); const n = real.length; const pool = schedule.items.filter((item) => item.id !== schedule.finishId && (!divF || (item.sec || '') === divF)); return <p className="boq-caption boq-dtend">عرضنا كل {arBand(n)} من {arBand(pool.length)}{divF || q ? ` (${[divF ? `قسم «${divF}»` : '', q ? 'بعد البحث' : ''].filter(Boolean).join(' · ')})` : ''}.</p>; })()}
             </details>
             <Caption>التواريخ بتتحسب بأيام العمل: الراحة الأسبوعية، بالإضافة لـ{holDeduct.hit.length ? `${arDay(holDeduct.hit.length)} إجازة محسوبة على المشروع` : 'مفيش أيام إجازة جوّه المدة'} {packIsOn(project) ? '· التقويم المصري الرسمي مفعّل' : '· التقويم المصري الرسمي متعطّل على المشروع ده (الأيام اللي فوق مضافين على المشروع نفسه)'}. الرقم بين القوسين هو ترتيب يوم العمل من بداية المشروع.</Caption>
         </Group>
@@ -5866,13 +5866,15 @@ export function App() {
         {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
         </div>, document.body)}
-        {depSheet && createPortal(<div className="boq-modal" role="dialog" aria-label={depSheet.title} onClick={() => setDepSheet(null)}>
+        {depSheet && createPortal(<div className="boq-modal-back" onClick={() => setDepSheet(null)}>
+        <div className="boq-modal" role="dialog" aria-label={depSheet.title} onClick={(e) => e.stopPropagation()}>
             <div className="boq-modal-in" onClick={(e) => e.stopPropagation()}>
                 <h3 className="boq-h3">{depSheet.title}</h3>
                 <p className="boq-muted" style={{ fontSize: 13 }}>الأسماء كاملة — التاج في الجدول مختصر عشان ميقصّش.</p>
                 <ul className="boq-issues is-scroll">{depSheet.rows.map((r, i) => <li key={i}><b>{i + 1}</b> — {r.name} <span className="boq-muted">({r.meta})</span></li>)}</ul>
                 <button type="button" className="boq-btn is-primary" onClick={() => setDepSheet(null)}>اقفل</button>
             </div>
+        </div>
         </div>, document.body)}
         {staleBlock && createPortal(<div className="boq-offlinebar is-back is-stale" role="alert">
             <span>تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة من شغلك الأول.</span>
