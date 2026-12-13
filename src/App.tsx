@@ -1278,9 +1278,10 @@ export function App() {
     };
     // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
     const lastEditFor = (entry?: { id?: string; savedAt?: number } | null): number => {
-        // مشروع سحابي مش متخزن على الجهاز = مفيش صف محلي، ومينفعش نقرا savedAt من غير صف
+        // «آخر تعديل» مصدره سجل النسخ (لقطة بتتسجل لما المحتوى يتغيّر فعلاً)، مش savedAt —
+        // لأن savedAt بيتحرك مع أي كتابة، والكتابة بتحصل بمجرد فتح المشروع.
+        // لو مفيش لقطة، بنرجّع 0 والسطر بيختفي بدل ما نكتب تاريخ مش تعديل.
         if (!entry || !entry.id) return 0;
-        if (entry.savedAt && entry.savedAt > 0) return entry.savedAt;
         try {
             const snaps = loadVersions(entry.id) || [];
             let best = 0;
