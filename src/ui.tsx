@@ -10,6 +10,16 @@ export function markDeleted(id: string) {
         localStorage.setItem(DELETED_KEY, JSON.stringify(next));
     } catch (e) { void e; }
 }
+// «تراجع» صريح معناه إن المشروع رجع بإرادة المستخدم — المعرّف لازم يخرج من قايمة المسح،
+// وإلا الاسترجاع (recoverRows) هيرفض يرجّعه تاني لو الصف اتشال من المكتبة لأي سبب.
+export function unmarkDeleted(id: string) {
+    try {
+        const raw = localStorage.getItem(DELETED_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        const next = (Array.isArray(arr) ? arr : []).filter((x) => x !== id);
+        localStorage.setItem(DELETED_KEY, JSON.stringify(next));
+    } catch (e) { void e; }
+}
 export function useLocalState(key: string, initial: unknown, opts?: { keepListRows?: boolean }): [unknown, (value: unknown) => void, { ready: boolean; message?: string }] {
     const [value, setValue] = useState<unknown>(() => {
         try {

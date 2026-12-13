@@ -24,7 +24,7 @@ import { fileBase } from './filename';
 import { compareBaseline, freezeBaseline } from './baseline';
 import type { SheetData } from './xlsx';
 import { ImportMapDialog } from './ImportMap';
-import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar, markDeleted, DELETED_KEY } from './ui';
+import { Callout, Caption, Closing, CopyButton, Group, Paragraph, useLocalState, useSessionState, DNum, AiBar, markDeleted, unmarkDeleted, DELETED_KEY } from './ui';
 import { RelEditor } from './RelEditor';
 import { createPortal } from 'react-dom';
 import { exportPdf, exportXlsx, preloadExportChunks, PrintPages, SECTIONS, type SectionId } from './exporter';
@@ -1827,6 +1827,8 @@ export function App() {
         deleteEntry(ask.id);
         setToast(wasLast ? `اتفضّى «${ask.name}» — كان المشروع الوحيد، فالمكتبة سايباله مكان مشروع فاضي.${ask.cloud ? ' والنسخة السحابية اتمسحت.' : ''}` : `اتمسح «${ask.name}».${ask.cloud ? ' والنسخة السحابية اتمسحت معاه — «تراجع» هيرجّعه على الجهاز بس.' : ''}`);
         setUndo(() => () => {
+            // المشروع رجع بقرار المستخدم — المعرّف يخرج من قايمة المسح في نفس اللحظة
+            unmarkDeleted(snap.id);
             const cur = libRef.current;
             if (cur.list.some((x) => x.id === snap.id)) {
                 if (wasLast) {
