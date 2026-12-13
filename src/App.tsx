@@ -4402,11 +4402,13 @@ export function App() {
             </div>
             {(() => {
                 // سطح ظاهر للمقترحات: المستخدم لازم يشوف إن فيه مقترحات مستنية مراجعته، مش يلاقيها في زرار مخفي
-                const n = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
+                const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
+                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+                const n = sugg + noPred;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
-                    <span>فيه <b>{n}</b> رابط مقترح مستني مراجعتك — مش داخل حساب الجدول قبل ما تعتمده.</span>
-                    <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>راجعهم</button>
+                    <span><b>فاضل {n} قرار</b> قبل ما الجدول يبقى جاهز للاعتماد{sugg || noPred ? ` — ${sugg ? `${sugg} رابط مقترح` : ''}${sugg && noPred ? ' و' : ''}${noPred ? `${noPred} بند من غير سابق` : ''}` : ''}.</span>
+                    <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
             })()}
             <div className="boq-linkbar">

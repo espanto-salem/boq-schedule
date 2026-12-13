@@ -43,6 +43,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
     const [note, setNote] = useState('');
+    const [qIdx, setQIdx] = useState(0);
     const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);
     const rows = useMemo(() => {
         const out: RelRow[] = [];
@@ -208,6 +209,40 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود من غير سابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
             {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
+            {(proposed.length + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length) > 0 && (() => {
+                // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند من غير سابق محتاج يتوصل
+                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
+                const total = proposed.length + noPred.length;
+                // طابور القرارات: قرار واحد في المرة، بعدّاد واضح — عشان المستخدم مايعتمدش من غير ما يقرا
+                const i = Math.min(qIdx, total - 1);
+                const isLink = i < proposed.length;
+                const cur = isLink ? proposed[i] : null;
+                const lonely = isLink ? null : noPred[i - proposed.length];
+                const why = cur ? (cur.pred.reason || (cur.pred.ruleRef === 'XSEC' ? 'تسلسل الأقسام في المقايسة' : 'قاعدة التسلسل')) : '';
+                return <div className="boq-queue" role="region" aria-label="طابور القرارات">
+                    <div className="boq-queue-head">
+                        <b>فاضل {total} قرار قبل ما الجدول يبقى جاهز للاعتماد</b>
+                        <span>القرار {i + 1} من {total}</span>
+                    </div>
+                    <div className="boq-queue-body">
+                        {isLink && cur ? <>
+                            <p className="boq-queue-main">«{short(cur.item.name, 110)}» يبدأ بعد «{short(cur.predItem ? cur.predItem.name : cur.pred.id, 110)}»؟</p>
+                            <p className="boq-queue-why">ليه ده مقترح: {why}</p>
+                            <div className="boq-queue-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => { act(cur, 'accept'); setQIdx(i + 1); }}>اعتمد</button>
+                                <button type="button" className="boq-btn" onClick={() => { act(cur, 'reject'); setQIdx(i + 1); }}>ارفض</button>
+                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx((i + 1) % total)}>اللي بعده</button>
+                            </div>
+                        </> : lonely ? <>
+                            <p className="boq-queue-main">«{short(lonely.name, 110)}» مفيش له بند سابق — بيبدأ من أول المشروع.</p>
+                            <p className="boq-queue-why">القرار: لو ده مش بداية فعلية، حدد البند اللي بيسبقه من «تعديل العلاقات»، أو علّمه كبداية معتمدة.</p>
+                            <div className="boq-queue-acts">
+                                <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx((i + 1) % total)}>اللي بعده</button>
+                            </div>
+                        </> : null}
+                    </div>
+                </div>;
+            })()}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — مش معتمدة منك ({fromFile.length})</button>
