@@ -4144,3 +4144,5 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 .boq-linkedit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .boq-linkedit-row > .boq-linkedit-pair { flex: 0 1 auto; min-width: 0; }
 .boq-linkedit-row > .boq-linkedit-src { flex: 0 0 auto; border-inline-start: 1px solid var(--ds-hairline); padding-inline-start: 8px; }
+.boq-linkedit-row > .boq-linkedit-pair { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.boq-linkedit-row > .boq-linkedit-pair > .boq-rel-reason { margin: 0; }
