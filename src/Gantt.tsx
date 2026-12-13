@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { arDay, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { useLocalState } from './ui';
 
@@ -521,8 +521,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     let relTotal = 0;
     let relHidden = 0;
     let relMissing = 0;
+    // المقترحات المعلّقة مش علاقات معتمدة: بتتعدّ لوحدها عشان الرقم ما يخلطش الاتنين
+    let relSuggested = 0;
     schedule.items.forEach((item) => {
         (item.preds || []).forEach((pred) => {
+            if ((pred as { status?: string }).status === 'suggested') { relSuggested += 1; return; }
             relTotal += 1;
             const source = byId.get(pred.id);
             if (!source) { relMissing += 1; return; }
@@ -1302,12 +1305,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — اضغط على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div>
-        {relTotal > 0 ? (relHidden + relMissing === 0
+        {relTotal > 0 || relSuggested > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{critArrowsOnly ? `وضع «الحرج بس» شغّال: الأسهم الظاهرة علاقات المسار الحرج بس. اضغط «كل الأسهم» (${relTotal} علاقة).` : allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول — الحرج منها أتقل وأغمق.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
-                علاقات مش مرسومة: {relHidden + relMissing} من {relTotal}
-                {relHidden > 0 ? ` — ${relHidden} صفوفها مطوية أو مخفية (اضغط «فتح الكل» أو «إظهار المخفي» عشان تظهر)` : ''}
-                {relMissing > 0 ? ` — ${relMissing} ببند مش موجود في الجدول` : ''}
+                {`${arRel(relTotal)} معتمدة`}{relSuggested > 0 ? ` · ${relSuggested} مقترح مش مرسوم` : ''}
+                {relHidden + relMissing > 0 ? ` · ${relHidden + relMissing} مش مرسومة` : ''}
+                {relHidden > 0 ? ` (${relHidden} صفوفها مطوية أو مخفية — اضغط «فتح الكل» أو «إظهار المخفي»)` : ''}
+                {relMissing > 0 ? ` (${relMissing} ببند مش موجود في الجدول)` : ''}
             </p>) : null}
         <p className={`boq-hint${blockMsg || linkNote?.err ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkNote ? linkNote.text : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
         </>}
