@@ -4806,3 +4806,7 @@ html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item { max-height:
 html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { height: auto !important; max-height: none !important; align-self: stretch !important; }
 /* عمود الشرائط يفضل بارتفاعه الأصلي ويتوسّط رأسيًا جوه الصف الطويل، فالشرائط والتواريخ تتحاذى في النص */
 html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { align-self: center !important; height: 40px !important; min-height: 40px !important; max-height: 40px !important; }
+/* زرار «أسماء كاملة»: في حالة التفعيل الخلفية فاتحة فلازم لون نص غامق (كان أبيض على أبيض) */
+html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { color: inherit !important; }
+html body .boq-gantt .boq-icobtn.is-wide.is-on,
+html body .boq-gantt .boq-icobtn.is-wide.is-on .boq-icobtn-lbl { color: #12304f !important; }
