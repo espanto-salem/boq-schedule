@@ -104,6 +104,8 @@ const THEMES: { id: string; label: string }[] = [
 ];
 // مظاهر قديمة اتشالت: بنحوّلها لأقرب مظهر موجود عشان اللي محفوظ عنده واحد منهم ما يتلخبطش
 const THEME_ALIAS: Record<string, string> = { onyx: 'dark', dark2: 'dark', nord: 'light', eng: 'blue' };
+// آخر مظهر فاتح (فاتح/أزرق/ترابي) عشان زرار الهيدر يرجّعك له بدل ما يرميك على «فاتح»
+let lastLightTheme = 'light';
 
 function parseISO(value: string): Date {
     const parts = value.split('-').map(Number);
@@ -860,6 +862,7 @@ export function App() {
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
+        if (theme !== 'dark') lastLightTheme = theme;
     }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
     // مشاريع محفوظة على الجهاز = مش محتاجين نطلب دخول كل مرة المتصفح يفتح من الصفر
@@ -4277,6 +4280,7 @@ export function App() {
                 <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
                 <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
                 <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير</button>
+                <button type="button" className="boq-btn boq-theme-toggle" onClick={() => setTheme(theme === 'dark' ? lastLightTheme : 'dark')} title={theme === 'dark' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الداكن'} aria-label={theme === 'dark' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الداكن'}><span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span><span>{theme === 'dark' ? 'فاتح' : 'داكن'}</span></button>
             </div>
         </header>
 

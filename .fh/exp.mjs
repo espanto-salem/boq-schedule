@@ -1,36 +1,14 @@
 import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
 const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage();
-await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
-await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
-await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(3000);await W(4000);
-const r=await p.$('.boq-irow:not(.is-head)');
-await r.click();await W(1200);
-const info=await p.evaluate(()=>{
-  const d=document.querySelector('.boq-idates');
-  const row=document.querySelector('.boq-irow:not(.is-open)');
-  return {dates:(d?.textContent||'').trim(), rowTxt:(row?.textContent||'').trim().slice(0,60)};
-});
-console.log('MOBILE', JSON.stringify(info));
-const dt=await p.$('.boq-idetail');
-if(dt){await dt.evaluate(e=>e.scrollIntoView({block:'start'}));await W(400);}
-await p.screenshot({path:'/downloads/mobile/item-open-390.png'});
-const q=await b.newPage();
-await q.setViewport({width:1440,height:900,deviceScaleFactor:1});
-await q.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await q.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
-await q.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(2000);
-await q.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(y=>(y.textContent||'').trim().startsWith('البنود'));b?.click();});await W(2000);
-const desk=await q.evaluate(()=>{
-  const txt=document.body.innerText;
-  const hasDates=/من \/ إلى/.test(txt);
-  const row=document.querySelector('.boq-irow:not(.is-head)')||document.querySelector('.boq-table tbody tr');
-  const cells=row?[...row.querySelectorAll('.boq-icell,td')].map(c=>c.getAttribute('data-label')||(c.textContent||'').trim().slice(0,18)):[];
-  return {hasDates, cells: cells.slice(0,8), rowH: row?Math.round(row.getBoundingClientRect().height):null};
-});
-console.log('DESK', JSON.stringify(desk));
-await q.screenshot({path:'/downloads/mobile/items-1440.png'});
+const p=await b.newPage(); await p.setViewport({width:1280,height:844});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2600);
+const r=await p.evaluate(()=>{const el=document.querySelector('.boq-top-export'); if(!el) return {none:true};
+ const cs=getComputedStyle(el); const q=el.getBoundingClientRect(); const parent=el.parentElement; const ps=getComputedStyle(parent);
+ return {display:cs.display, width:cs.width, minWidth:cs.minWidth, padding:cs.padding, fontSize:cs.fontSize, overflow:cs.overflow, flex:cs.flex, rect:{w:Math.round(q.width),h:Math.round(q.height)}, parent:{display:ps.display, w:Math.round(parent.getBoundingClientRect().width), overflow:ps.overflow, gap:ps.gap}};});
+console.log(JSON.stringify(r,null,1));
 await b.close();

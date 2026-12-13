@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const seed=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
+await p.evaluateOnNewDocument((s)=>{ try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('boq.projects.v1', s); sessionStorage.setItem('seeded','1'); } } catch(e){} }, JSON.stringify(seed));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+const opened=await p.evaluate(()=>{const bt=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='مراجعة العلاقات'); if(!bt) return 'no-btn'; bt.click(); return 'clicked';});
+await W(2500);
+const labels=await p.evaluate(()=>[...document.querySelectorAll('button')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,30));
+const panel=await p.evaluate(()=>!!document.querySelector('.review-panel')||!!document.querySelector('.boq-queue'));
+console.log(JSON.stringify({opened,panel,labels},null,1));
+await b.close();
