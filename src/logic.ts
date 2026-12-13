@@ -253,7 +253,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const g = byElem.get(e) || { rebar: [], concrete: [] };
         g[k].push(it); byElem.set(e, g);
     });
-    const addPred = (to: Item, from: Item, reason = 'استكمال شبكة العلاقات: البند كان من غير سابق/لاحق كافي') => {
+    const addPred = (to: Item, from: Item, reason = 'استكمال شبكة العلاقات: البند كان مش مربوط بسابق/لاحق كافي') => {
         if (to.preds.some((p) => p.id === from.id) || from.id === to.id) return;
         const target = byId(to.id) as Item;
         if (reaches(items, from.id, to.id) || illogicalLink(from, to, ctx)) return; // دورة أو رابط مخالف للمنطق
@@ -275,7 +275,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         const as = first(a, 'concrete'); const bs = first(b, 'rebar').concat(first(b, 'concrete'));
         as.forEach((x) => bs.forEach((y) => addPred(byId(y.id) as Item, byId(x.id) as Item)));
     });
-    // بند من غير سابق وهو مش أول التسلسل: اربطه بأقرب مرحلة أسبق
+    // بند مش مربوط بسابق وهو مش أول التسلسل: اربطه بأقرب مرحلة أسبق
     const byStage = new Map<number, Item[]>();
     items.forEach((o) => {
         const s2 = st.get(o.id);
@@ -302,7 +302,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
                 if (ok.length >= 3) break;
             }
             if (ok.length) {
-                ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0, src: 'rules', reason: 'البند كان من غير سابق صالح، اتربط بأقرب مرحلة سابقة منطقية', conf: 'low', status: 'proposed' } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
+                ok.forEach((o) => { items[i].preds = items[i].preds.concat([{ id: o.id, type: 'FS', lag: 0, src: 'rules', reason: 'البند كان مش مربوط بسابق صالح، اتربط بأقرب مرحلة سابقة منطقية', conf: 'low', status: 'proposed' } as Pred]); added += 1; linked.push(`«${it.name}» بعد «${o.name}»`); });
                 break;
             }
         }
@@ -642,7 +642,7 @@ export function noSuccessor(project: Project): Item[] {
     return project.items.filter((it) => !has.has(it.id) && (strictStage(it.name) || it.stage || 0) < Math.max(13, maxStage));
 }
 
-/** تقرير البنود اليتيمة: من غير سابق (عدا أول مرحلة في المشروع) ومن غير لاحق (عدا آخر مرحلة). */
+/** تقرير البنود اليتيمة: مش مربوط بسابق (عدا أول مرحلة في المشروع) ومن غير لاحق (عدا آخر مرحلة). */
 export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[] } {
     if (!project.items.length) return { noPred: [], noSucc: [] };
     const stages = project.items.map((it) => strictStage(it.name) || it.stage || 0);
@@ -653,7 +653,7 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     // أول بند في المشروع (أصغر مرحلة وأصغر ترتيب) مش ناقص ربط: هو بداية الشبكة بطبيعته
     const firstIdx = project.items.reduce((best, it, i) => (stages[i] < stages[best] ? i : best), 0);
     const noPred = project.items.filter((it, i) => i !== firstIdx && it.preds.length === 0 && stages[i] > minSt && it.pin === 0);
-    // بند من غير لاحق ومن غير سابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
+    // بند من غير لاحق ومش مربوط بسابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
     const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && it.preds.length === 0);
     return { noPred, noSucc };
 }

@@ -683,7 +683,7 @@ function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: nu
     const word = n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
     const total = noPred.length;
     const totWord = total === 1 ? 'بند واحد' : total === 2 ? 'بندين' : total <= 10 ? `${total} بنود` : `${total} بند`;
-    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} مش مربوطين بسابق — ${word} منهم بيبدأوا بعد بداية المشروع — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه من غير سابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
+    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} مش مربوطين بسابق — ${word} منهم بيبدأوا بعد بداية المشروع — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه مش مربوط بسابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
 }
 
 function GanttLazy({ children }: { children: React.ReactNode }) {
@@ -4696,12 +4696,12 @@ export function App() {
             const nm = (id: string) => { const it = project.items.find((x) => x.id === id); return it ? `${it.code ? it.code + ' · ' : ''}${it.name}` : '؟'; };
             const relView = typeof relViewRaw === 'string' ? relViewRaw : 'items';
             const applyItems = (next: Item[]) => update({ ...project, whatIf: null, items: next });
-            // بعد أي تعديل: مين البنود اللي اتأثرت؟ (اتغير مسارها، أو بقى من غير سابق، أو اتكسر تسلسلها)
+            // بعد أي تعديل: مين البنود اللي اتأثرت؟ (اتغير مسارها، أو بقى مش مربوط بسابق، أو اتكسر تسلسلها)
             const relSave = (next: Item[], editedIds: string[], detect: boolean) => {
                 applyItems(next);
                 setRelEdit(null);
                 if (!detect) return;
-                // المتأثرون: اللي اتشال منه سابق في التعديل ده، أو بقى من غير سابق، أو اتكسر تسلسله (حلقة/معكوس/بداية من يوم صفر)
+                // المتأثرون: اللي اتشال منه سابق في التعديل ده، أو بقى مش مربوط بسابق، أو اتكسر تسلسله (حلقة/معكوس/بداية من يوم صفر)
                 const beforeSet = new Set(project.items.reduce((all: string[], x) => all.concat(x.preds.map((p) => `${p.id}>${x.id}`)), []));
                 const hit = new Set<string>();
                 next.forEach((x) => { if (x.preds.some((p) => !beforeSet.has(`${p.id}>${x.id}`))) hit.add(x.id); });

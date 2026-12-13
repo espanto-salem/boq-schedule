@@ -69,7 +69,7 @@ export function RelEditor({ project, itemId, queue, onSave, onClose }: Props) {
                 {/* نقطة بداية لازم تتسجل في البيانات: الجدول مش بيستنتجها من ترتيب الصفوف */}
                 <label className="boq-field" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 8px' }}>
                     <input type="checkbox" checked={!!(me as unknown as { entry?: boolean }).entry} onChange={(e) => setDraft((list) => list.map((x) => x.id !== itemId ? x : { ...x, entry: e.target.checked }))} />
-                    <span>نقطة بداية معتمدة — البند ده بداية جبهة عمل، مسموح له يبدأ من غير سابق</span>
+                    <span>نقطة بداية معتمدة — البند ده بداية جبهة عمل، مسموح له يبدأ لوحده</span>
                 </label>
             </> : null}
             {preds.map((p) => <div key={p.id} className="boq-depcard" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>

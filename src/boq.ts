@@ -40,7 +40,7 @@ export interface Calendar { id: string; name: string; weekend: number[]; holiday
 
 export interface Item {
     ac?: number;
-    /** نقطة بداية معتمدة: البند ده مسموح له يبدأ من غير سابق لأنه بداية جبهة عمل موثّقة */
+    /** نقطة بداية معتمدة: البند ده مسموح له يبدأ مش مربوط بسابق لأنه بداية جبهة عمل موثّقة */
     entry?: boolean;
     prodOk?: boolean;
     id: string;
@@ -469,7 +469,7 @@ export function autoSequenceBase(project: Project): Project {
             }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
-            // نزول تدريجي لأقرب مرحلة سابقة فيها بنود صالحة للربط — مفيش بند في مرحلة متأخرة يبدأ من يوم 0 من غير سابق
+            // نزول تدريجي لأقرب مرحلة سابقة فيها بنود صالحة للربط — مفيش بند في مرحلة متأخرة يبدأ من يوم 0 مش مربوط بسابق
             let preds: Pred[] = [];
             if (position > 0) {
                 if (foundationSeal) {
@@ -575,7 +575,7 @@ export function linkOrphans(project: Project): Project {
             const position = stages.indexOf(item.stage);
             if (item.preds.length || position <= 0) return item;
             const targets = linkTargets(project.items, item, stages[position - 1]);
-            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استكمال تلقائي: البند كان من غير سابق، اتربط بالمرحلة السابقة', conf: 'low' as const, status: 'proposed' as const })) };
+            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استكمال تلقائي: البند كان مش مربوط بسابق، اتربط بالمرحلة السابقة', conf: 'low' as const, status: 'proposed' as const })) };
         }),
     };
 }
@@ -834,7 +834,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
         preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested' && !adjust.has(pred.id)));
     });
 
-    // استنتاج الترتيب داخل القسم: البند اللي من غير سابق، ومش معلّم كبداية معتمدة، بيتوصل بالبند اللي قبله
+    // استنتاج الترتيب داخل القسم: البند اللي مش مربوط بسابق، ومش معلّم كبداية معتمدة، بيتوصل بالبند اللي قبله
     // في نفس القسم — مبدأ المقايسة المصرية إن البنود جوه القسم مرتبة بترتيب التنفيذ. الرابط بيتعلّم «مستنتج»
     // عشان المستخدم يعرف إن التطبيق استنتجه، ويقدر يغيّره من مراجعة العلاقات.
     const inferredIds: string[] = [];
@@ -1567,6 +1567,6 @@ export function pendingDecisions(project: { items: { entry?: boolean; milestone?
         (it.preds || []).forEach((p) => { if (p.status === 'suggested' || p.status === 'proposed') links += 1; });
     });
     const lonely = items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
-    // blocking = بنود من غير سابق (بتمنع الاعتماد). suggested = روابط مقترحة (مكانها الطابور)
+    // blocking = بنود مش مربوط بسابق (بتمنع الاعتماد). suggested = روابط مقترحة (مكانها الطابور)
     return { links, lonely, total: links + lonely, blocking: lonely, suggested: links };
 }

@@ -208,11 +208,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
             </p>
             <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
-                فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود من غير سابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
+                فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود مش مربوط بسابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
             {localIssues.length ? <details className="boq-details"><summary>اعرض {localIssues.length} ملاحظة من الفحص المحلي</summary><ul className="boq-issues">{localIssues.map((it, k) => <li key={k}>{it.text}</li>)}</ul></details> : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
             {(proposed.length + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length) > 0 && (() => {
-                // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند من غير سابق محتاج يتوصل
+                // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند مش مربوط بسابق محتاج يتوصل
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
                 // نفس دالة الشريط والپيل — عشان الرقم مايتفرّقش بين شاشتين
                 const pend = pendingDecisions(project);
@@ -236,7 +236,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 const why = cur ? (cur.pred.reason || (cur.pred.ruleRef === 'XSEC' ? 'تسلسل الأقسام في المقايسة' : 'قاعدة التسلسل')) : '';
                 return <div className="boq-queue" role="region" aria-label="طابور القرارات">
                     <div className="boq-queue-head">
-                        {/* المانع (بنود من غير سابق) هو اللي بيوقف الاعتماد؛ الاقتراحات بتتعدّ لوحدها */}
+                        {/* المانع (بنود مش مربوطة بسابق) هو اللي بيوقف الاعتماد؛ الاقتراحات بتتعدّ لوحدها */}
                         <b>فاضل {pend.blocking} قرار قبل ما الجدول يبقى جاهز للاعتماد{pend.suggested ? ` · و${pend.suggested} اقتراح في الطابور` : ''}</b>
                         <span>القرار {i + 1} من {total}</span>
                     </div>
