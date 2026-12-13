@@ -20,6 +20,7 @@ const issues = auditLinks(bad);
 assert(issues.some(x => x.kind === 'reversed' && x.ids?.includes(c1.id)));
 assert(issues.some(x => x.kind === 'dayzero' && x.ids?.includes(c2.id)));
 const actual = [plan.total, plan.criticalIds.length, date(itemFinish(SAMPLE, plan.items.reduce((a,b)=>a.ef>b.ef?a:b)))];
-assert.deepEqual(actual, [166, 13, '2027-08-10']);
+// الديمو بقى يبدأ 2027-01-03 (كان 2026-12-06) عشان مايقراش كإنه متأخر — النهاية اتحركت مع البداية
+assert.deepEqual(actual, [166, 13, '2027-09-07']);
 assert(scheduleQuality(compute(bad), bad).score <= 89);
 console.log({actual, first: [date(itemStart(SAMPLE,c1)), date(itemFinish(SAMPLE,c1))], second: [date(itemStart(SAMPLE,c2)), date(itemFinish(SAMPLE,c2))], quality: scheduleQuality(plan,SAMPLE).score, malformedFindings: issues.map(x=>[x.kind,x.ids])});
