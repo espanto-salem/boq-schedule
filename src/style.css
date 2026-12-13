@@ -4363,11 +4363,13 @@ html body .gm-zoomsel { display: none; }
 @media (max-width: 480px) {
   html body .boq-table-wrap .boq-table.is-cash td.is-month::before { content: none; }
 }
+
 @media (max-width: 480px) {
-  /* اسم البند في «البنود»: مفيش قص ولا «…» على الموبايل — الاسم كامل بيلف */
-  html body .boq-icell.is-name b,
-  html body .boq-icell.is-name .boq-icell-t {
-    -webkit-line-clamp: unset !important; display: block !important; overflow: visible !important;
-    height: auto !important; max-height: none !important; white-space: normal !important;
-  }
+  /* صف البنود: سطرين + شيب «اقرأ الاسم كامل» بيفتح الاسم كامل مع تمييز آخر الكلمات */
+  html body .boq-namemore { margin-top: 2px; }
+  html body .boq-namemore > summary { list-style: none; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid var(--ds-hairline); border-radius: 999px; background: var(--ds-raised); color: var(--ds-ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+  html body .boq-namemore > summary::-webkit-details-marker { display: none; }
+  html body .boq-namemore[open] > summary { background: var(--ds-ink); color: #fff; border-color: transparent; }
+  html body .boq-namemore-b { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--ds-bg1); border: 1px solid var(--ds-hairline); font-size: 13px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
+  html body .boq-namemore-b b { color: var(--ds-ink); }
 }
