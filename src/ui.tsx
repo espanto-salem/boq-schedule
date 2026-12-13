@@ -61,6 +61,8 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
             // حد تاني كتب المفتاح من بعد آخر قراءة/كتابة عندنا: مانكتبش فوق شغله
             if (lastSeen.current !== null && cur !== lastSeen.current) {
                 setConflict(true);
+                // إشعار فوري: تعديل المستخدم اترفض، ولازم يشوف السبب مش يسيب التغيير يضيع في صمت
+                try { window.dispatchEvent(new CustomEvent('boq:writeblocked', { detail: key })); } catch (e) { void e; }
                 return;
             }
             localStorage.setItem(key, payload);

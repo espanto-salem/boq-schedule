@@ -1127,6 +1127,12 @@ export function App() {
         return () => window.clearTimeout(t);
     }, [netBackMsg]);
     useEffect(() => {
+        // تاب تاني عدّل بعدنا → الكتابة اترفضت: نقولها للمستخدم على طول بدل ما تعديله يضيع في صمت
+        const onBlocked = () => setToast('تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة احتياطية الأول.');
+        window.addEventListener('boq:writeblocked', onBlocked);
+        return () => window.removeEventListener('boq:writeblocked', onBlocked);
+    }, []);
+    useEffect(() => {
         const onNew = (e: Event) => {
             const v = String((e as CustomEvent).detail || '1');
             setNewVer(v);
