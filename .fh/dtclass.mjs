@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:1});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('https://gadwal.web.app/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2200);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>20&&q.height>15;}); const el=c.find(x=>(x.textContent||'').trim()==='البنود'); el&&el.click();}); await W(1800);
+await p.evaluate(()=>{const s=[...document.querySelectorAll('summary')].find(x=>/اعرض الجدول التفصيلي/.test(x.textContent||'')); s&&s.click();}); await W(2500);
+const info=await p.evaluate(()=>{
+  const d=document.querySelector('#boq-detail-table');
+  const counts={};
+  if(d) d.querySelectorAll('*').forEach(el=>{const c=(typeof el.className==='string'?el.className:'').split(' ')[0]; if(c) counts[c]=(counts[c]||0)+1;});
+  const top=d?[...d.children].map(x=>x.tagName+'.'+(typeof x.className==='string'?x.className:'')):[];
+  const labels=[...document.querySelectorAll('[data-label]')].length;
+  return {hasDetail:!!d, open:d?d.open:null, top, counts:Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,14), labels};
+});
+console.log(JSON.stringify(info,null,1));
+await b.close();

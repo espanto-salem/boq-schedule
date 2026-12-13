@@ -4966,3 +4966,10 @@ html body .boq-deptag-btn { max-width: 96px; overflow: hidden; text-overflow: el
 @media (max-width: 479px) {
   html body .boq-tr > span[data-label] { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 }
+/* الجدول التفصيلي على الموبايل: عمودين عريضين بدل 9 أعمدة مضغوطة (كانت 720 خلية مقصوصة من 960) */
+@media (max-width: 479px) {
+  html body .boq-tr { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) !important; }
+  html body .boq-tr > span.is-name { grid-column: 2 / -1 !important; }
+  html body .boq-tr > span[data-label] { grid-column: auto !important; min-width: 0 !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  html body .boq-tr > span[data-label="سماحية كلية TF"], html body .boq-tr > span[data-label="سماحية حرة FF"] { grid-column: auto !important; }
+}
