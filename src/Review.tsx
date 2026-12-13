@@ -255,8 +255,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 return <div className="boq-queue" role="region" aria-label="طابور القرارات">
                     <div className="boq-queue-head">
                         {/* المانع (بنود مش مربوطة بسابق) هو اللي بيوقف الاعتماد؛ الاقتراحات بتتعدّ لوحدها */}
-                        <b>فاضل {pend.blocking} قرار قبل ما الجدول يبقى جاهز للاعتماد{pend.suggested ? ` · و${pend.suggested} اقتراح في الطابور` : ''}</b>
-                        <span>القرار {i + 1} من {total}</span>
+                                                <b>{pend.blocking === 1 ? 'قرار واحد مانع' : pend.blocking === 2 ? 'قرارين مانعين' : pend.blocking <= 10 ? `${pend.blocking} قرارات مانعة` : `${pend.blocking} قرار مانع`}{pend.suggested ? ` · و${pend.suggested === 1 ? 'اقتراح واحد' : pend.suggested === 2 ? 'اقتراحين' : pend.suggested <= 10 ? `${pend.suggested} اقتراحات` : `${pend.suggested} اقتراح`} مش مانع` : ''}</b>
+                        <span>{i < pend.blocking ? (pend.blocking === 1 ? 'القرار المانع الوحيد' : `القرار المانع ${i + 1} من ${pend.blocking}`) : (pend.suggested ? `اقتراح ${i + 1 - pend.blocking} من ${pend.suggested}` : '')}</span>
                     </div>
                     <div className="boq-queue-body">
                         {isLink && cur ? <>
