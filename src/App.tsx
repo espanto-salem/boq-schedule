@@ -753,6 +753,17 @@ export function App() {
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
     const [loaded, setLoaded] = useState(false);
+    // تاب تاني كتب المكتبة: بنتبنى اللي هو كتبه بدل ما نفضل بحالة قديمة ونكتبها فوقه بعدين.
+    // (useLocalState بيستقبل الـstorage event ويحدّث libStored؛ هنا بنوصّله لحالة التطبيق الفعلية)
+    useEffect(() => {
+        if (!loadedRef.current) return;
+        let remote: Lib | null = null;
+        try { remote = normalizeLib(libStored as Lib | null, () => undefined); } catch (e) { void e; remote = null; }
+        if (!remote) return;
+        try { if (JSON.stringify(remote) === JSON.stringify(libRef.current)) return; } catch (e) { void e; }
+        libRef.current = remote;
+        setLibState(remote);
+    }, [libStored]);
     // المكتبة الحقيقية اتحمّلت؟ الكنس والحرس بيعتمدوا على ده — قبلها المكتبة فيها مشروع افتراضي واحد بس
     const loadedRef = useRef(false);
     // المستخدم خرج بنفسه؟ (عشان نعرف نفرّق بين خروج مقصود وجلسة اتقطعت)
@@ -4157,7 +4168,7 @@ export function App() {
                     : <button type="button" className="boq-btn is-primary" onClick={() => setDemoRefreshAsk(ids)}>حدّث النسخة التجريبية</button>}
             </Callout>;
         })()}
-        {libSaved && typeof libSaved.message === 'string' && /مش محفوظ/.test(libSaved.message) ? <Callout title="المتصفح مش بيحفظ على الجهاز دلوقتي" tone="warning">
+        {libSaved && typeof libSaved.message === 'string' && /مش محفوظ/.test(libSaved.message) ? <Callout title={/تاب تاني/.test(libSaved.message) ? 'فيه تاب تاني عدّل — التعديل هنا مش محفوظ' : 'المتصفح مش بيحفظ على الجهاز دلوقتي'} tone="warning">
             <Paragraph>{libSaved.message}</Paragraph>
             <button type="button" className="boq-btn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>
         </Callout> : null}
