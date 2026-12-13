@@ -221,9 +221,9 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     // فرق تاريخ النهاية (تقويم) — نفس الرقم اللي بيطلع لو المستخدم طرح التاريخين المكتوبين على الكارت
-    const fmtCalDelta = (d: number) => (d === 0 ? <span>نفس تاريخ النهاية</span> : d < 0 ? <b className="boq-good">بينتهي أبكر بـ {-d} يوم</b> : <b className="boq-bad">بينتهي أبعد بـ {arDay(d)}</b>);
+    const fmtCalDelta = (d: number) => (d === 0 ? <span>النهاية: نفس التاريخ</span> : d < 0 ? <b className="boq-good">النهاية أبكر بـ {-d} يوم تقويمي</b> : <b className="boq-bad">النهاية أبعد بـ {arDay(d)} تقويمي</b>);
     // وفرق أيام العمل في المدد بيتقال صريح باسمه، عشان مفيش رقمين بيتخانقوا على نفس المعنى
-    const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">{Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'} في المدد</span>);
+    const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">المدد: {Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'}</span>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
     const liveSch = compute(project);
 
@@ -263,11 +263,12 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
                         {!baseReady ? <span className="boq-muted">بنتأكد من الجدول المرجعي…</span> : appliedKey ? <button type="button" className="boq-btn" onClick={onReset}>ارجع للجدول الرئيسي</button> : <span className="boq-muted">ده الجدول اللي شغال عليه.</span>}
                     </>}
             </div>
+            <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 8px' }}>كل المدد بأيام العمل. الفرق في تاريخ النهاية بأيام تقويمية، ومكتوب جنبه «تقويمي».</p>
             {options.map((o) => {
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
                     <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
-                    <span className="boq-propnum">{arDay(o.days)} عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
+                    <span className="boq-propnum">{arDay(o.days)} يوم عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>

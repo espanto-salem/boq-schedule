@@ -320,7 +320,7 @@ const KPI_ICO: Record<string, React.ReactNode> = {
     cost: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.7 0-3 .9-3 2.4 0 3.1 6 1.7 6 4.5 0 1.5-1.3 2.5-3 2.5-1.3 0-2.3-.5-2.8-1.4M12 6v1.8M12 16.2V18" /></>,
 };
 
-function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string; action?: React.ReactNode }) {
+function Kpi(props: { label: string; value: string; note: string; tone?: 'critical' | 'plain'; main?: boolean; icon?: string; action?: React.ReactNode; flag?: string }) {
     const vref = useRef<HTMLElement | null>(null);
     // الرقم لازم يظهر كامل: لو أعرض من الكارت، نصغّر الخط لحد ما يتساع (مش بنقص أرقام أبدًا)
     useLayoutEffect(() => {
@@ -340,7 +340,7 @@ function Kpi(props: { label: string; value: string; note: string; tone?: 'critic
         {props.icon ? <span className="boq-kpi-ico" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{KPI_ICO[props.icon]}</svg></span> : null}
         <div className="boq-kpi-body">
             <span className="boq-kpi-label">{props.label}</span>
-            <strong className="boq-kpi-value" ref={vref}>{props.value}</strong>
+            <strong className="boq-kpi-value" ref={vref}>{props.value}{props.flag ? <i className="boq-kpi-flag">{props.flag}</i> : null}</strong>
             <span className="boq-kpi-note">{props.note}</span>{props.action ? <span className="boq-kpi-act">{props.action}</span> : null}
         </div>
     </div>;
@@ -1611,7 +1611,8 @@ export function App() {
         // بنسيب فريم واحد للرسم عشان الزرار يبان «بيفتح…» قبل ما الشاشة تتغير
         window.setTimeout(() => {
             switchTo(id);
-            setPage('items');
+            // المشروع المفتوح بيدخل على «الجدول» — هو المدخل الأساسي، مش قايمة البنود
+            setPage('schedule');
             window.scrollTo({ top: 0 });
             setLibOpen(false);
             setLibOpening('');
@@ -4003,6 +4004,7 @@ export function App() {
                             <div className="boq-liblist">
                                 {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                                    <span className="boq-libmeta">{`${(entry.project.items || []).length} بند`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
                                     {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{lastEditFor(entry) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(entry))}</em> : null}
                                     <div className="boq-tools">
@@ -4182,7 +4184,7 @@ export function App() {
         {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : (endDriverRisk && winW <= 480 ? `${fmtDate(end)} · مبدئي` : fmtDate(end))} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? (winW <= 480 ? 'مبدئي' : 'مبدئي — مستني تصحيح بند واحد') : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} flag={endDriverRisk && winW <= 480 ? 'مبدئي' : undefined} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? (winW <= 480 ? 'مبدئي' : 'مبدئي — مستني تصحيح بند واحد') : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
             <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
@@ -4683,7 +4685,7 @@ export function App() {
                             </td>
                             <td data-l="السوابق">{myPreds.length ? <>{myPreds.slice(0, 2).map((p) => <span key={p.id} className="boq-deptag" title={`${nm(p.id)} · ${p.type}${p.lag ? `+${p.lag}` : ''}`}>{nm(p.id)} · {p.type}{p.lag ? `+${p.lag}` : ''}</span>)}{myPreds.length > 4 ? <span className="boq-deptag boq-deptag-more" title={myPreds.slice(2).map((p) => nm(p.id)).join(' · ')}>و{myPreds.length - 2} غيرهم</span> : null}</> : <small className="boq-muted">مفيش</small>}</td>
                             <td data-l="اللواحق">{mySuccs.length ? <>{mySuccs.slice(0, 2).map((s) => <span key={s.id} className="boq-deptag" title={nm(s.id)}>{nm(s.id)}</span>)}{mySuccs.length > 4 ? <span className="boq-deptag boq-deptag-more" title={mySuccs.slice(2).map((s) => nm(s.id)).join(' · ')}>و{mySuccs.length - 2} غيرهم</span> : null}</> : <small className="boq-muted">مفيش</small>}</td>
-                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>تعديل العلاقات</button></td>
+                            <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>{winW <= 480 ? 'تعديل' : 'تعديل العلاقات'}</button></td>
                         </tr>;
                     })}</tbody></table></div>
             </> : <>
@@ -5392,6 +5394,7 @@ export function App() {
             <div className="boq-liblist">
                 {lib.list.map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    <span className="boq-libmeta">{`${(entry.project.items || []).length} بند`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                     <span className={`boq-savebadge${(cloudOn && entry.cloudId) ? ' is-cloud' : ''}`}>{(cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : <><IcoDevice />على جهازك بس</>}</span>
                     <div className="boq-tools">
                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}

@@ -30,7 +30,7 @@ export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string>
 export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
 /** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
 export function linkSourceLabel(p: { src?: string }): string {
-    return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : 'من الملف';
+    return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : p.src === 'ai' ? 'مدقق النظام' : 'من الملف';
 }
 
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }

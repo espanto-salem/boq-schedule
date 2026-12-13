@@ -4162,3 +4162,87 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-kpi.is-oneshort .boq-kpi-note { white-space: nowrap; }
 }
 .boq-kpi-fix { font-size: 11px; padding: 1px 7px; vertical-align: baseline; }
+/* صف المكتبة: عدد البنود وآخر تعديل — بيفرّق بين المشاريع اللي بنفس الاسم */
+.boq-libmeta { display: block; font-size: 11px; color: var(--ds-ink-3); margin: 2px 0 4px; }
+/* علم صغير جوّه كارت المؤشر (زي «مبدئي») بدل ما يزوّد طول الرقم ويكسر السطر على الموبايل */
+.boq-kpi-flag { font-style: normal; font-size: 0.5em; font-weight: 700; color: var(--ds-ink-3); margin-inline-start: 4px; vertical-align: middle; }
+
+/* الموبايل: كروت المؤشرات في «البنود» و«التحليل» كانت بتتضغط لعرض 45px فالرقم يتقص —
+   بتفضل بعرض مقروء والصف بيتسكرول أفقي بدل ما يقص */
+@media (max-width: 480px) {
+  html body .boq-kpis.is-page-items, html body .boq-kpis.is-page-analysis {
+    display: grid !important; grid-template-columns: none; grid-auto-flow: column;
+    grid-auto-columns: minmax(152px, max-content); overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  html body .boq-kpis.is-page-items .boq-kpi, html body .boq-kpis.is-page-analysis .boq-kpi { flex: 0 0 auto; min-width: 152px; }
+}
+
+/* مواصفة 390: كروت المؤشرات سطر أفقي واحد بارتفاع <= 96 مع مؤشر تمرير ظاهر */
+@media (max-width: 480px) {
+  html body .boq-kpis { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden; gap: 8px; padding-bottom: 6px; height: auto; max-height: 96px; }
+  html body .boq-kpis .boq-kpi { flex: 0 0 auto !important; width: 156px; min-width: 156px; max-height: 92px; padding: 9px 10px; gap: 4px; }
+  html body .boq-kpis .boq-kpi-value { font-size: 19px; line-height: 1.15; }
+  html body .boq-kpis .boq-kpi-note { font-size: 11px; }
+  html body .boq-kpis::-webkit-scrollbar { height: 5px; }
+  html body .boq-kpis::-webkit-scrollbar-thumb { background: rgba(31,42,68,.35); border-radius: 4px; }
+  html body .boq-kpis::-webkit-scrollbar-track { background: rgba(31,42,68,.08); border-radius: 4px; }
+  /* أهداف اللمس 44 في كل الشاشات */
+  html body .boq-main .boq-btn, html body .boq-main .boq-x, html body .boq-main .gm-pick,
+  html body .boq-main select, html body .boq-main summary, html body .boq-modal .boq-btn,
+  html body .boq-modal .boq-x, html body .boq-modal select,
+  html body .boq-main .boq-pill, html body .boq-main .boq-chip, html body .boq-main .boq-linkbtn,
+  html body .boq-main .boq-sorttog button, html body .boq-main .boq-pills button, html body .boq-main .boq-chips button { min-height: 44px !important; }
+  html body .boq-main .gm-pick { min-width: 44px !important; }
+  html body .boq-main .boq-idel { min-width: 44px !important; min-height: 44px !important; height: 44px !important; }
+  html body .boq-top-acts .boq-btn { min-height: 44px !important; }
+  /* محرر علاقات البند: شيت من تحت يخلي الجدول باين */
+  .boq-modal-back { padding: 0 !important; place-items: end center !important; background: rgba(20,26,44,.22) !important; }
+  .boq-modal[aria-label="تعديل علاقات البند"] { width: 100% !important; max-width: 100% !important; max-height: 58vh !important; border-radius: 18px 18px 0 0 !important; padding: 14px 14px calc(64px + env(safe-area-inset-bottom,0px)) !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-main .gm-chev { min-height: 44px !important; min-width: 44px !important; }
+  html body .boq-main .boq-callout-more { min-height: 44px !important; min-width: 44px !important; }
+}
+
+/* 390: شريط العنوان والأزرار في سطر واحد — عشان صفين جانت كاملين يبانوا فوق الناف */
+@media (max-width: 480px) {
+  html body .boq-top { flex-wrap: nowrap !important; align-items: center; gap: 6px; margin-bottom: 6px; }
+  html body .boq-top h1 { font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; margin: 0; }
+  html body .boq-top-acts { flex: 0 0 auto; flex-wrap: nowrap !important; gap: 4px; }
+  html body .boq-top-acts .boq-btn { padding: 4px 6px !important; font-size: 12px !important; }
+}
+
+/* 390: شريط خطوات الإعداد كان 44px ومكرر مع التابات — نسخة سطر رفيع */
+@media (max-width: 480px) {
+  html body .boq-steps-wrap { padding: 2px 0; margin: 0 0 4px; }
+  html body .boq-steps-wrap .boq-steps, html body .boq-steps-wrap .boq-step { min-height: 26px; height: 26px; font-size: 11px; padding: 0 6px; }
+  html body .boq-steps-wrap .boq-step b { width: 16px; height: 16px; font-size: 10px; }
+  html body .boq-kpis .boq-kpi { max-height: 88px !important; }
+  html body .boq-main .boq-ai { min-height: 44px !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-kpis { max-height: 74px !important; padding-bottom: 4px !important; }
+  html body .boq-kpis .boq-kpi { max-height: 70px !important; padding: 7px 10px !important; }
+  html body .boq-kpis .boq-kpi-value { font-size: 18px !important; }
+  html body .boq-top { margin-bottom: 2px !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-railbtn { min-width: 44px !important; min-height: 44px !important; width: 44px !important; height: 44px !important; }
+  html body .boq-side .boq-btn, html body .boq-side button, html body .boq-side select, html body .boq-side a { min-height: 44px !important; }
+  html body .boq-drawer button, html body .boq-drawer .boq-btn, html body .boq-drawer select { min-height: 44px !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-main { padding-bottom: 124px !important; }
+}
+@media (max-width: 480px) {
+  /* الجدول يفضل واضح ورا شيت المحرر: بدون بلور */
+  .boq-modal-back { backdrop-filter: none !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-main .boq-sugpill, html body .boq-main .boq-vz-pill, html body .boq-main .boq-vz-ghost,
+  html body .boq-main .boq-linkbtn, html body .boq-main .boq-sugbar button, html body .boq-main .boq-chip,
+  html body .boq-main .boq-chips button, html body .boq-main .boq-chips2 span, html body .boq-main .boq-sorttog button { min-height: 44px !important; }
+  html body .boq-main .boq-linkbtn { min-width: 44px !important; }
+  html body .boq-main input.boq-input, html body .boq-main input[type="date"], html body .boq-main input[type="number"], html body .boq-main input[type="text"] { min-height: 44px !important; }
+  html body .boq-main .boq-idel, html body .boq-main .boq-x { min-width: 44px !important; }
+}

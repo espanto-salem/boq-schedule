@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, linkStatus, wouldCycle } from './boq';
+import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -297,10 +297,11 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                                 {props.startClipped && props.startClipped.has(row.item.id) ? <span className="boq-warn" style={{ fontSize: 12, marginInlineStart: 8 }}>الفارق اتقصّ عند بداية المشروع — مفيش جدولة قبل بداية المشروع</span> : null}
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0', fontSize: 12 }}>
-                                <span className="boq-deptag">{SRC_LABEL[row.pred.src || 'file']}</span>
+                                <span className="boq-deptag">{linkSourceLabel(row.pred)}</span>
+                                <span className="boq-deptag">{linkStatusLabel(row.pred)}</span>
                                 {row.pred.conf && <span className="boq-deptag">{CONF_LABEL[row.pred.conf]}</span>}
                                 {row.pred.ruleRef && <span className="boq-deptag">مرجع: {row.pred.ruleRef}</span>}
-                                <span className="boq-deptag">{st === 'accepted' ? 'معتمدة' : st === 'file' ? 'من الملف — محتاجة اعتمادك' : st === 'suggested' ? 'مقترحة من قاعدة التسلسل' : 'مقترحة'}</span>
+                                
                             </div>
                             {automaticLinkNote(row.pred) && <div className="boq-muted boq-rel-reason">{automaticLinkNote(row.pred)}</div>}
                             {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}
