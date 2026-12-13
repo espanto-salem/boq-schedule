@@ -1714,7 +1714,15 @@ export function App() {
     const currentDemo = () => libRef.current.list.find((e) => !e.cloudId && !e.broken && e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE));
     // ديمو قديم متخزن (من بيلد أقدم): لو محدش عدّله بنحدّثه في مكانه، ولو عدّله بنسأله الأول
     const staleDemos = () => libRef.current.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED);
-    const demoWasEdited = (e: LibEntry) => Array.isArray(e.project.log) && e.project.log.length > 0;
+    // «اتعدّل» مش معناه سجل تعديلات بس: أي فرق عن الديمو الأصلي (روابط، أنواع، مدد، بداية) يبقى تعديل
+    // وكان بيتمسح قبل كده لأن الشرط كان بيسأل على log بس — تعديل نوع علاقة كان بيضيع مع كل reload.
+    const demoWasEdited = (e: LibEntry) => {
+        if (Array.isArray(e.project.log) && e.project.log.length > 0) return true;
+        try {
+            const strip = (p: Project) => { const c = { ...(p as unknown as Record<string, unknown>) }; delete c.demoSeed; delete c.name; delete c.log; delete c.whatIf; return JSON.stringify(c); };
+            return strip(e.project) !== strip(SAMPLE as unknown as Project);
+        } catch { return true; }
+    };
     const refreshDemo = (ids: string[]) => {
         const lib = libRef.current;
         commit({ ...lib, list: lib.list.map((e) => (ids.includes(e.id) ? { ...e, project: { ...structuredClone(SAMPLE), name: e.name } } : e)) });
