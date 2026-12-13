@@ -22,6 +22,9 @@ function legacySrc(ref: string) {
 }
 function sourceLine(ref?: string): string {
     if (!ref) return '';
+    // مراجع المقترحات الجديدة: قاعدة التسلسل المشحونة، وجسر الأقسام — لازم يبان مصدر لكل صف
+    if (ref === 'RANK') return `قاعدة التسلسل: ${KB_TOTALS.pairs} نمط من ${KB_TOTALS.projects} مشروع منفذ`;
+    if (ref === 'XSEC') return 'تسلسل الأقسام في المقايسة (ترتيب البنود في المستند)';
     if (ref === 'SEQ') return `من قاعدة التسلسل: ${KB_TOTALS.pairs} نمط من ${KB_TOTALS.projects} مشروع منفذ · ${KB_TOTALS.activities.toLocaleString('en-US')} نشاط`;
     const r = ruleById(ref);
     const src = r ? r.src : legacySrc(ref);
@@ -295,7 +298,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 {st !== 'accepted' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
                                 <button type="button" className="boq-linkbtn" onClick={() => act(row, 'reject')}>رفض</button>
-                                <select className="boq-input" style={{ width: 'auto', padding: '2px 6px' }} value={row.pred.type} onChange={(e) => modify(row, e.target.value as LinkType, row.pred.lag)}>
+                                <select className="boq-input boq-lktype" style={{ width: 'auto', minWidth: 132, padding: '2px 6px' }} value={row.pred.type} onChange={(e) => modify(row, e.target.value as LinkType, row.pred.lag)}>
                                     {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                                 </select>
                                 <input className="boq-input" style={{ width: 64, padding: '2px 6px' }} type="number" min={-365} max={365} value={row.pred.lag}
