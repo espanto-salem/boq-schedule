@@ -13,8 +13,9 @@ await p.reload({waitUntil:'networkidle2'});await W(3400);
 await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='الجدول'); b&&b.click()});await W(2000);
 const m=await p.evaluate(()=>{
   const R=s=>{const e=document.querySelector(s); return e?{t:Math.round(e.getBoundingClientRect().top+scrollY),h:Math.round(e.getBoundingClientRect().height)}:null};
-  const kids=[...document.querySelectorAll('.boq-steps-wrap > *')].map(e=>({c:e.className,h:Math.round(e.getBoundingClientRect().height),w:Math.round(e.getBoundingClientRect().width)}));
-  return {kids, top:R('.boq-top'), steps:R('.boq-steps-wrap'), kpis:R('.boq-kpis'), s1:R('#boq-s1'), first:R('.gm-row,.boq-grow'), tabbar:R('.boq-tabbar')};
+  const kids=[...document.querySelectorAll('.boq-steps-wrap > *')].map(e=>{const cs=getComputedStyle(e); return {c:e.className,h:Math.round(e.getBoundingClientRect().height),w:Math.round(e.getBoundingClientRect().width),flex:cs.flex,width:cs.width,disp:cs.display}});
+  const wrap=document.querySelector('.boq-steps-wrap'); const wcs=wrap?getComputedStyle(wrap):null;
+  return {kids, wrapFlex:wcs?wcs.flexWrap+' '+wcs.display:null, top:R('.boq-top'), steps:R('.boq-steps-wrap'), kpis:R('.boq-kpis'), s1:R('#boq-s1'), first:R('.gm-row,.boq-grow'), tabbar:R('.boq-tabbar')};
 });
 console.log(JSON.stringify(m));
 await b.close();
