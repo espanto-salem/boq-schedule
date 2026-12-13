@@ -4720,3 +4720,7 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
   html body .boq-useravatar, html body .boq-useravatar.is-big { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 17px; }
 }
 @media (max-width: 700px) { html body .boq-userchip { padding-block: 2px; } }
+
+/* اختيار المشروع جوه «المزيد» على الموبايل — بدل ما تنزل 3000px لآخر الصفحة */
+.boq-moresel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin: 0 0 6px; border-radius: 12px; background: var(--ds-raised); border: 1px solid var(--ds-hairline); }
+.boq-moresel select { width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--ds-line); background: var(--ds-bg1); color: var(--ds-ink); font: inherit; padding-inline: 10px; }

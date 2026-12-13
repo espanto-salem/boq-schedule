@@ -103,7 +103,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         // لو الرابط كان موجود أصلًا من الملف، الاعتماد بيسجّل موافقتك بس ومش بيغيّر الجدول — لازم نقولها صريح
         const existedBefore = !row.pred.status;
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action }, items);
-        if (action === 'accept' && existedBefore) setNote('الرابط ده كان موجود أصلًا من الملف وشغّال في الجدول — الاعتماد سجّل موافقتك بس، فالتواريخ مش هتتغير.');
+        const tail = ' «تراجع» بيرجّع العلاقة، لكن سطر السجل بيفضل محفوظ (السجل append-only).';
+        if (action === 'accept' && existedBefore) setNote('الرابط ده كان موجود أصلًا من الملف وشغّال في الجدول — الاعتماد سجّل موافقتك بس، فالتواريخ مش هتتغير.' + tail);
+        else setNote((action === 'accept' ? 'اتسجّل الاعتماد.' : 'اتشال الاقتراح.') + tail);
     };
     const modify = (row: RelRow, type: LinkType, lag: number) => {
         if (wouldCycle(activeItems(), row.pred.id, row.item.id)) {
