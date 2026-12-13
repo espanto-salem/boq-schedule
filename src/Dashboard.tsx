@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { pendingDecisions as pendingDecisionsOf, Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item } from './boq';
+import { pendingDecisions as pendingDecisionsOf, Project, Schedule, TERM_TIP, TRADE_LABEL, TRADE_ORDER, Trade, arBand, dateFor, fmtDate, criticalPath, durText, type Item, arRel } from './boq';
 import { Analysis, costOf, money, workersOf, itemPlanned } from './analysis';
 import { scheduleQuality, approvalState, planRepair, applyRepair, INFORMATIONAL, type RepairPlan, type QualityKind } from './quality';
 import { planCloseout, FAR_GAP_SHARE } from './closeout';
@@ -540,7 +540,7 @@ body { margin: 0; padding: 0; }
             {fixPlan ? <div className="boq-modal" role="dialog" aria-label={bulk ? 'صلح كل الملاحظات' : 'صلح'}>
                 <div className="boq-modal-head"><h2>{bulk ? 'صلح كل الملاحظات' : 'صلح'}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => { setFixPlan(null); setBulk(false); }}>×</button></div>
                 {fixPlan.manual ? <p className="boq-p">{fixPlan.manual}</p> : <>
-                    {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length + (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length)} إصلاح: {[fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : '', fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : '', (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length) ? `${fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length} رابط جديد` : ''].filter(Boolean).join(' و')}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
+                    {bulk ? <p className="boq-p">الدفعة فيها {fixPlan.pairs.length + fixPlan.lags.length + (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length)} إصلاح: {[fixPlan.pairs.length ? `${fixPlan.pairs.length} اتجاه رابط` : '', fixPlan.lags.length ? `${fixPlan.lags.length} فارق رابط` : '', (fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length) ? `${arRel(fixPlan.defaults && fixPlan.defaults.length ? fixPlan.defaults.length : fixPlan.links.length)} جديد` : ''].filter(Boolean).join(' و')}. «تراجع» واحد بيرجّع الدفعة كلها.</p> : null}
                     {fixPlan.pairs.length ? <>
                         <p className="boq-p">{fixPlan.pairs.length === 1 ? 'هقلب رابط واحد لاتجاهه الصح' : fixPlan.pairs.length === 2 ? 'هقلب رابطين لاتجاههم الصح' : `هقلب ${fixPlan.pairs.length} روابط لاتجاهها الصح`} — دي العلاقات اللي هتتغير بالظبط:</p>
                         <ul className="boq-issues">{fixPlan.pairs.map((pr) => <li key={pr.a + pr.b}><span className="boq-issue-text">«{shortName(pr.bName)}» سابق «{shortName(pr.aName)}» (بدل العكس) — نفس النوع {pr.type}{pr.lag ? ` والفارق ${pr.lag} يوم` : ''}</span></li>)}</ul>

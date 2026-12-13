@@ -203,8 +203,8 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     // أمانة الاستيراد: أي علاقة اتشالت أو اتغيّرت لازم تتقال بالعدد
     let selfRel = 0; let missingRel = 0;
     rows.forEach((row) => row.preds.forEach((p) => { if (p.key === row.key) selfRel += 1; else if (!ids.has(p.key)) missingRel += 1; }));
-    if (selfRel) notes.push(`${selfRel} علاقة بند بيشاور على نفسه اتشالت من الاستيراد.`);
-    if (missingRel) notes.push(`${missingRel} علاقة بتشاور على بند مش موجود في الملف اتشالت من الاستيراد.`);
+    if (selfRel) notes.push(`${arRel(selfRel)} بند بيشاور على نفسه اتشالت من الاستيراد.`);
+    if (missingRel) notes.push(`${arRel(missingRel)} بتشاور على بند مش موجود في الملف اتشالت من الاستيراد.`);
     {
         // حلقة دائرية: الاستيراد بيحصل زي ما هو، بس بنقول البنود المشتركة
         const indeg = new Map<string, number>(); const succ = new Map<string, string[]>();
@@ -915,7 +915,7 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
                 Array.from(t.getElementsByTagName('PredecessorLink')).forEach((l) => { if (!uids.has(l.getElementsByTagName('PredecessorUID')[0]?.textContent || '')) badPred += 1; });
             });
             if (missing) problems.push(`${missing} حقل إلزامي ناقص (UID/Name/Start/Finish/Duration)`);
-            if (badPred) problems.push(`${badPred} علاقة بتشاور على بند مش موجود`);
+            if (badPred) problems.push(`${arRel(badPred)} بتشاور على بند مش موجود`);
             if (!doc.getElementsByTagName('Resource').length || !doc.getElementsByTagName('Assignment').length) problems.push('الموارد أو التخصيصات ناقصة في الملف');
             if (tasks.some((t) => !t.getElementsByTagName('Baseline').length)) problems.push('بند من غير Baseline');
             if (tasks.length < wantItems) problems.push('عدد البنود في الملف أقل من المشروع');
@@ -926,7 +926,7 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const gotItems = back.project.items.length;
         const gotLinks = back.project.items.reduce((s, it) => s + it.preds.length, 0);
         if (gotItems !== wantItems) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} بدل ${arBand(wantItems)}`);
-        if (gotLinks !== wantLinks) problems.push(`إعادة الاستيراد رجّعت ${gotLinks} علاقة بدل ${wantLinks}`);
+        if (gotLinks !== wantLinks) problems.push(`إعادة الاستيراد رجّعت ${arRel(gotLinks)} بدل ${wantLinks}`);
         return { ok: !problems.length, problems, items: gotItems, links: gotLinks };
     } catch (e) {
         problems.push('فشل فحص الملف: ' + String((e as Error).message || e));

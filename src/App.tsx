@@ -1,5 +1,5 @@
 declare const __BUILD__: string;
-import { crossSectionProposals, kbProposals } from './linkkb';
+import { crossSectionProposals, kbProposals, primeKb, sequenceWithKb } from './linkkb';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
 import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions } from './boq';
@@ -1511,7 +1511,7 @@ export function App() {
         // المشاريع الكبيرة: مراجعة العلاقات التلقائية بتتأجل. enforceLogic على 2000 بند بياخد عشرات الثواني
         // وعلى المشروع المحفوظ أصلاً هي بتقترح بس ومش بتغيّر حاجة، فمفيش داعي ندفع التمن ده عند الفتح.
         // المستخدم يشغّلها بنفسه من تبويب البنود («اربطهم تلقائي بالقواعد الهندسية»).
-        if (p.items.length > BIG_DEFER) { setLinkAudit(null); return; }
+        if (p.items.length > BIG_DEFER) { setLinkAudit(auditLinks(p)); return; }
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
@@ -2655,10 +2655,10 @@ export function App() {
         setLkErr(false);
         if (added && lag < 0) {
             setLkErr(true);
-            setLkMsg(`تحذير: الفارق السالب (${lag} يوم عمل) معناه تداخل — اللاحق هيبدأ قبل ما السابق يخلص. اتعمل ${added} رابط كده زي ما طلبت؛ شيل الإشارة السالبة لو مش قاصد.`);
+            setLkMsg(`تحذير: الفارق السالب (${lag} يوم عمل) معناه تداخل — اللاحق هيبدأ قبل ما السابق يخلص. اتعمل ${arRel(added)} كده زي ما طلبت؛ شيل الإشارة السالبة لو مش قاصد.`);
             return;
         }
-        setLkMsg(added ? `اتعمل ${added} رابط${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped - selfs ? `، واتخطّى ${skipped - selfs} لأنهم هيعملوا حلقة مقفولة` : ''}${selfs ? `، واتشال ${selfs} رابط كان بيوصل البند بنفسه` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
+        setLkMsg(added ? `اتعمل ${arRel(added)}${flipped ? `، وعكسنا اتجاه ${flipped} منهم عشان الاتجاه التاني كان هيعمل حلقة مقفولة` : ''}${skipped - selfs ? `، واتخطّى ${skipped - selfs} لأنهم هيعملوا حلقة مقفولة` : ''}${selfs ? `، واتشال ${arRel(selfs)} كان بيوصل البند بنفسه` : ''}.` : 'الربط ده مرفوض: هيعمل حلقة مقفولة (البند التاني أصلاً من سوابق البند ده) أو البندين نفس البند.');
     };
     const toggleSel = (id: string) => setSel((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ربط تلقائي تلقائيًا للبنود المعلّقة في كارت المراجعة — بنفس تحقق الربط اليدوي (حلقات/ترتيب تنفيذ/صحي وكهرباء)
@@ -3028,7 +3028,7 @@ export function App() {
                 setAiPend({ proj: finalProj, before: beforeAi, rows: rows.slice(0, 8), changed: rows.length, t0: compute(beforeAi).total, t1: compute(after).total, summary, links: linksAdded, durChanged, prodChanged, issues: auditLinks(finalProj) });
                 setAiDoneNote('تقدير الخطة جاهز للمعاينة.');
                 window.clearTimeout(aiDoneTimer.current); aiDoneTimer.current = window.setTimeout(() => setAiDoneNote(''), 9000);
-                setImportNote(`${prefix}التقدير التلقائي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${linksAdded} رابط جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
+                setImportNote(`${prefix}التقدير التلقائي جاهز للمعاينة: المدة الكلية من ${compute(beforeAi).total} لـ ${compute(after).total} يوم، و${arRel(linksAdded)} جديد${linksRemoved ? ` (صافي ${netTxt} بعد شيل ${linksRemoved})` : ''}، و${changeTxt}. لسه ما اتطبّقش — راجعه وطبّقه أو استغنى عنه.`);
             } catch (e) { void e; }
             return;
         } catch (error) {
@@ -3083,8 +3083,10 @@ export function App() {
         setProdProps((cur) => cur.filter((x) => x !== pr));
     };
 
-    const applyImport = (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; newProj?: { name: string } }) => {
+    const applyImport = async (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; newProj?: { name: string } }) => {
         setImportReview(null);
+        // القاعدة المتعلَّمة هي الأساس: بنحمّلها قبل الربط بدل ما نربط بقواعد المراحل ونستنى المستخدم يدوس زرار
+        try { await primeKb(); } catch (e) { void e; }
         const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
         const leftNote = leftOver.length
             ? ` ${leftOver.length} سطر مش بند واضح (من غير كمية أو وحدة) ما اتضافش ومش داخل في الجدول ولا التكلفة: ${leftOver.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}${leftOver.length > 3 ? ' وغيرهم' : ''}.`
@@ -3096,7 +3098,10 @@ export function App() {
         if (priced.length) { const merged = mergeIntoDb(loadDb(), priced.map((row) => ({ ...row, src: 'file' as const })), todayISO()); saveDb(merged.list); dbSeed = { added: merged.added, updated: merged.updated, total: merged.list.length }; }
         // نفس التصحيحات الهندسية اللي بيطبقها زر «قدّر بالقواعد الهندسية» عشان الاستيراد وإعادة الاشتقاق يطلعوا نفس النتيجة دايماً
         // استيراد/إنشاء: ربط بالقواعد ← تدقيق ← اعتماد آلي كامل من غير تدخل المستخدم (طلب المالك)
-        const next = finalizeFreshProject(enforceLogic(autoSequence({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) })).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
+        // 1) القاعدة المتعلَّمة بتربط الأول (sequenceWithKb جوّه بتعمل autoSequence بعدين القاعدة بتغلب في البنود اللي عندها سابق واضح)
+        // 2) enforceLogic بعدها بيمسك أي رابط معكوس أو دورة ويرفضه — تحقق مش أساس
+        const kbSeq = sequenceWithKb({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) });
+        const next = finalizeFreshProject(enforceLogic(kbSeq).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         if (rev.newProj) {
@@ -4588,7 +4593,7 @@ export function App() {
                 const n = pend.blocking;
                 if (!n) return null;
                 return <div className="boq-sugbar" role="status">
-                                        <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg ? ` — و${sugg} رابط مقترح مستني قرارك` : ''}</span></span>
+                                        <span><b>فاضل {n} قرار</b><span className="boq-sugbar-d"> قبل ما الجدول يبقى جاهز للاعتماد{sugg ? ` — و${arRel(sugg)} مقترحة مستني قرارك` : ''}</span></span>
                     <button type="button" className="boq-btn is-primary" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>ابدأ القرارات</button>
                 </div>;
             })() : null}
@@ -4834,7 +4839,7 @@ export function App() {
                         </tr>;
                     })}</tbody></table></div>
             </> : <>
-                <Caption>{rows.length} علاقة في المشروع{shown.length !== rows.length ? `، معروض ${shownRows.length} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
+                <Caption>{arRel(rows.length)} في المشروع{shown.length !== rows.length ? `، معروض ${shownRows.length} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links rel-table">
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>

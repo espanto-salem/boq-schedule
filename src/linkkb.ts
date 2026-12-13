@@ -22,6 +22,8 @@ let kbReady = false;
 let kbLoading: Promise<void> | null = null;
 
 // قاعدة التسلسل 52 كيلو بيانات ثابتة: بتتحمّل أول ما حد يطلب اقتراح، مش مع فتح التطبيق
+/** تحميل القاعدة قبل أي مسار ربط تلقائي — المحرك بيعتمد عليها كأساس، مش كاقتراح اختياري */
+export function primeKb(): Promise<void> { return ensureKb(); }
 function ensureKb(): Promise<void> {
     if (kbReady) return Promise.resolve();
     if (!kbLoading) {

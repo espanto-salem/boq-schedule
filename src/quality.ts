@@ -1,7 +1,7 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks, DEFAULT_CURING } from './logic';
-import { arBand, isAdjustmentName } from './boq';
+import { arBand, isAdjustmentName, arRel } from './boq';
 import { findEntry } from './prodlib';
 import { GLOBAL_PROD } from './globalseed';
 
@@ -441,9 +441,9 @@ export function applyRepair(project: Project, plan: RepairPlan): { items: Projec
     const n = plan.pairs.length;
     const m = plan.lags.length;
     const k = plan.links.length;
-    const skipNote = skipped ? ` ${skipped} رابط اتجاهه بيعمل حلقة في التسلسل فمتضافش.` : '';
+    const skipNote = skipped ? ` ${arRel(skipped)} اتجاهه بيعمل حلقة في التسلسل فمتضافش.` : '';
     if (k) return { items, note: (k === 1 ? 'اتضاف رابط واحد للبند اللي كان معلّق — الدرجة اتحدّثت.' : `اتضافت ${k} روابط للبنود اللي كانت معلّقة — الدرجة اتحدّثت.`) + skipNote };
-    if (m && n) return { items, note: `اتصلح ${n + m} حاجة: اتحوّل اتجاه ${n} رابط واتقصّر فارق ${m} رابط لصفر — الدرجة اتحدّثت.` };
+    if (m && n) return { items, note: `اتصلح ${n + m} حاجة: اتحوّل اتجاه ${arRel(n)} واتقصّر فارق ${arRel(m)} لصفر — الدرجة اتحدّثت.` };
     if (m) return { items, note: m === 1 ? 'اتقصّر فارق رابط واحد لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.' : `اتقصّرت ${m} فروق روابط لصفر — الدرجة اتحدّثت، والبنود اللاحقة اتحركت.` };
     return { items, note: n === 1 ? 'اتقلبت علاقة واحدة لاتجاهها الصح — الدرجة اتحدّثت.' : `اتقلبت ${n} علاقات لاتجاهها الصح — الدرجة اتحدّثت.` };
 }

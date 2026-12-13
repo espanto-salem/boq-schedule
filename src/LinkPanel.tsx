@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { TERM_TIP, LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project } from './boq';
+import { TERM_TIP, LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project, arRel } from './boq';
 import { illogicalLink } from './sanity';
 
 interface Props {
@@ -58,7 +58,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
             added += 1;
         });
         if (added) setItems(cur);
-        setMsg(added ? `اتعمل ${added} رابط${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'مفيش رابط اتعمل: الاختيارات هتعمل حلقة مقفولة.');
+        setMsg(added ? `اتعمل ${arRel(added)}${skipped ? `، واتخطّى ${skipped} لأنهم هيعملوا حلقة مقفولة` : ''}.` : 'مفيش رابط اتعمل: الاختيارات هتعمل حلقة مقفولة.');
         setPicker(null); setChosen([]);
     };
 

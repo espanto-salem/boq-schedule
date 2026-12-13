@@ -1,6 +1,7 @@
 import React from 'react';
 import { KB_CATEGORIES, KB_REFERENCES, RESOURCE_DEP_RULES, refsByCategory } from './kb/library';
 import { KB_VERSION, PRECEDENCE_RULES, STAGE_RULES, STAGE_SPECIAL, CROSS_RULES, CURING_RULES, CUR_INSULATION_LAG, CUR_BACKFILL_LAG, PROD_RULES, REF_DURATIONS, CORPUS_PRIORS, CORPUS_TOTALS, type KBMeta, type CorpusPrior } from './kb';
+import { arRel } from './boq';
 
 const STATUS_LABEL: Record<string, string> = { verified: 'موثقة', 'expert-reviewed': 'راجعها خبير', general: 'معرفة عامة', unverified: 'غير موثقة' };
 const TYPE_LABEL: Record<string, string> = { hard: 'صارمة', soft: 'مرنة' };
@@ -55,7 +56,7 @@ export function KbPanel() {
         <RuleGroup title="معدلات الإنتاجية الموثقة" rules={PROD_RULES} />
         <RuleGroup title="مدد مرجعية منشورة (محطات CNG/وقود)" rules={REF_DURATIONS} />
         <PriorGroup title="مقدمات من مشاريع منفذة (مش حقيقة — تقبل التعديل)" rules={CORPUS_PRIORS} />
-        <p className="boq-muted">دي مش قواعد تسلسل ولا مدد مقررة: أرقام مقاسة على {CORPUS_TOTALS.projects} مشروع منفذ ({CORPUS_TOTALS.activities.toLocaleString('en-US')} نشاط، {CORPUS_TOTALS.relationships.toLocaleString('en-US')} علاقة). بتتقرا كتوقع أولي بس — قواعد ملف المستخدم وأي تعديل يدوي يكسبوا عليها دايمًا.</p>
+        <p className="boq-muted">دي مش قواعد تسلسل ولا مدد مقررة: أرقام مقاسة على {CORPUS_TOTALS.projects} مشروع منفذ ({CORPUS_TOTALS.activities.toLocaleString('en-US')} نشاط، {arRel(CORPUS_TOTALS.relationships.toLocaleString('en-US'))}). بتتقرا كتوقع أولي بس — قواعد ملف المستخدم وأي تعديل يدوي يكسبوا عليها دايمًا.</p>
 
         <div className="boq-sub">أقسام قاعدة المعرفة ({KB_CATEGORIES.length})</div>
         {KB_CATEGORIES.map((c) => <div className="boq-depcard" key={c.id}>

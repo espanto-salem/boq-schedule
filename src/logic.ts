@@ -1,6 +1,6 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { kbPass } from './kb/wire';
-import { enTerms, findCyclePath, reachesPred, arBand } from './boq';
+import { enTerms, findCyclePath, reachesPred, arBand, arRel } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
 
@@ -610,7 +610,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
     items.forEach((it) => realP(it).forEach((p) => { if (p.lag < 0) negs.push({ to: it.id, from: p.id, lag: p.lag }); }));
     if (negs.length) {
         const first = negs.slice(0, 3).map((n) => `«${nameOf2(n.to)}» بيدخل في «${nameOf2(n.from)}» بـ ${Math.abs(n.lag)} يوم`).join(' · ');
-        issues.push({ kind: 'neglag', ids: negs.map((n) => n.to), text: `${negs.length} علاقة بفارق سالب (تداخل): ${first}${negs.length > 3 ? ' …' : ''} — الفارق السالب مش تسريع، البند اللاحق بيبدأ قبل ما السابق يخلص` });
+        issues.push({ kind: 'neglag', ids: negs.map((n) => n.to), text: `${arRel(negs.length)} بفارق سالب (تداخل): ${first}${negs.length > 3 ? ' …' : ''} — الفارق السالب مش تسريع، البند اللاحق بيبدأ قبل ما السابق يخلص` });
     }
     // 5) نفس الزوج (سابق/لاحق) متكرر أكتر من مرة
     const seenPair = new Map<string, number>();

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, pendingDecisions, wouldCycle } from './boq';
+import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, pendingDecisions, wouldCycle, arRel } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -131,8 +131,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         const aiList = audit?.missing || [];
         const total = targets.length + aiList.length;
         if (!total) return;
-        const msg = `اعتماد جماعي: هيتعمد ${total} علاقة مرة واحدة، وكل واحدة هتتسجل في سجل الملاحظات.`
-            + (lowCount ? ` منهم ${lowCount} علاقة أقل ثقة (قاعدة التسلسل/الأنشطة) — تقدر تعتمدهم فردي لو تحب.` : '')
+        const msg = `اعتماد جماعي: هيتعمد ${arRel(total)} مرة واحدة، وكل واحدة هتتسجل في سجل الملاحظات.`
+            + (lowCount ? ` منهم ${arRel(lowCount)} أقل ثقة (قاعدة التسلسل/الأنشطة) — تقدر تعتمدهم فردي لو تحب.` : '')
             + ' أي علاقة هتعمل حلقة مقفولة في الجدول هتتخطى ومش هتتعمد. تكمّل؟';
         if (!window.confirm(msg)) return;
         setSkippedLinks([]);
@@ -175,7 +175,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         props.onChange({ ...project, items, feedback: (project.feedback || []).concat(entries) });
         if (audit) setAudit({ ...audit, missing: [] });
         setSkippedLinks(skippedRows);
-        setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : `اتعمد ${acceptedTargets.length} علاقة.`);
+        setNote(skipped ? `اتعمد ${arRel(acceptedTargets.length)}، و${arRel(skipped)} سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : `اتعمد ${arRel(acceptedTargets.length)}.`);
     };
     // رفض جماعي للاقتراحات: ضغطة واحدة تشيل كل المقترحات، وتراجع يرجّعها
     const suggestedTotal = project.items.reduce((sum, it) => sum + (it.preds || []).filter((p) => p.status === 'suggested' || p.status === 'proposed').length, 0);
@@ -401,7 +401,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         const it = byId.get(f.itemId); const pr = byId.get(f.predId);
                         return (
                             <div key={i} className="boq-muted" style={{ fontSize: 12, padding: '3px 0' }}>
-                                {ACTION_LABEL[f.action]} علاقة «{short(it ? it.name : f.itemId, 60)}» بعد «{short(pr ? pr.name : f.predId, 60)}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
+                                {ACTION_LABEL[f.action]} «{short(it ? it.name : f.itemId, 60)}» بعد «{short(pr ? pr.name : f.predId, 60)}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
                             </div>
                         );
                     })}
