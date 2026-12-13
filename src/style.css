@@ -4730,3 +4730,53 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
   html body .boq-gantt .gm-name .gm-chev { position: static; transform: none; width: 44px; height: 44px; min-width: 44px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: var(--ds-raised); color: var(--ds-ink); display: inline-flex; align-items: center; justify-content: center; }
   html body .boq-gantt .gm-row.is-open .gm-name .gm-chev { background: var(--ds-ink); color: var(--ds-bg1); border-color: var(--ds-ink); }
 }
+
+/* الجانت ≥1024: اسم البند يلفّ على سطرين بدل سطر واحد مقصوص بـ«…» (الصف 40px) */
+@media (min-width: 1024px) {
+  html body .boq-gantt .boq-glabel.is-item .boq-gname {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: clip;
+    line-height: 1.35; word-break: normal; overflow-wrap: anywhere;
+  }
+  html body .boq-gantt .boq-glabel.is-item { min-height: 40px; height: auto; }
+}
+
+/* القاعدة اللي كانت بتفرض سطر واحد بـ!important (html body … gbody > .boq-glabel.is-item > .boq-gname)
+   بتتغلب هنا: سطرين على ≥1024 وارتفاع صف 40px */
+@media (min-width: 1024px) {
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gname {
+    display: -webkit-box !important; -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important; white-space: normal !important;
+    overflow: hidden !important; text-overflow: clip !important; line-height: 1.35 !important;
+    word-break: normal; overflow-wrap: anywhere;
+    height: auto !important; min-height: 35px !important; max-height: 35px !important; align-self: center;
+  }
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item { min-height: 40px !important; height: auto !important; align-items: center; }
+}
+
+/* صف البند المفتوح في الجانت: الاسم كامل بدون قص */
+@media (min-width: 1024px) {
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item.is-open > .boq-gname {
+    -webkit-line-clamp: unset !important; max-height: none !important; height: auto !important;
+  }
+  html body .boq-gantt .boq-gbody > .boq-glabel.is-item.is-open { height: auto !important; min-height: 40px !important; }
+}
+
+/* صف المؤشرات على الموبايل: شبكة 2×2 في كل الصفحات (كان سطر بيتسحب وكارت رابع بره الشاشة وكارت متضغّط) */
+@media (max-width: 860px) {
+  html body .boq-kpis,
+  html body .boq-kpis.is-page-items,
+  html body .boq-kpis.is-page-analysis {
+    display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important; grid-auto-columns: auto !important;
+    overflow: visible !important; gap: 8px !important; padding-bottom: 0 !important;
+    scroll-snap-type: none !important; -webkit-mask-image: none !important; mask-image: none !important;
+  }
+  html body .boq-kpis > .boq-kpi { min-width: 0 !important; width: auto !important; flex: 0 0 auto !important; scroll-snap-align: none !important; }
+  html body .boq-kpis .boq-kpi-note { max-width: none !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}
+
+/* الحاوية كانت بارتفاع صف واحد (74px) فالصف التاني من الشبكة بيطلع فوق الكارت اللي بعدها */
+@media (max-width: 860px) {
+  html body .boq-kpis { height: auto !important; max-height: none !important; min-height: 0 !important; }
+}
