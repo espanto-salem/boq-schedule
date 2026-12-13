@@ -127,7 +127,7 @@ export function CashTerms({ project, update, an }: { project: Project; update: (
             <p className="boq-muted">إجمالي المصروف {money(an.totalCost)} ج.م · إجمالي التحصيل الصافي {money(coll[coll.length - 1] || 0)} ج.م (شامل الضريبة اللي بتتورّد للمصلحة، مش فلوس بتفضل معاك). المصروف هنا توزيع تكلفة الخطة على الشهور — لو مسجّل تكلفة فعلية للبنود، الفعلي هو المرجع.</p>
             <div className="boq-scroll"><table className="boq-table2">
                 <thead><tr><th>الشهر</th><th>المستخلص</th><th>خصم الدفعة المقدمة</th><th>استقطاع</th><th>ضريبة</th><th>الصافي المتوقع</th></tr></thead>
-                <tbody>{rows.map((r) => <tr key={r.label}><td>{r.label}</td><td>{money(r.gross)}</td><td>{money(r.adv)}</td><td>{money(r.ret)}</td><td>{money(r.tax)}</td><td>{money(r.net)}{r.note ? <small> ({r.note})</small> : null}</td></tr>)}</tbody>
+                <tbody>{rows.map((r) => <tr key={r.label}><td data-k="الشهر" className="is-k">{r.label}</td><td data-k="المستخلص">{money(r.gross)}</td><td data-k="خصم الدفعة المقدمة">{money(r.adv)}</td><td data-k="استقطاع">{money(r.ret)}</td><td data-k="ضريبة">{money(r.tax)}</td><td data-k="الصافي المتوقع">{money(r.net)}{r.note ? <small> ({r.note})</small> : null}</td></tr>)}</tbody>
             </table></div>
             <p className="boq-note">أعلى 3 دفعات صافية: {top.map((r) => `${r.label} (${money(r.net)})`).join('، ')}.</p>
         </> : <p className="boq-note">حط نسب الدفعة المقدمة والاستقطاع والضريبة علشان يتحسب الصافي لكل مستخلص.</p>}

@@ -4259,3 +4259,36 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   html body .gm-legend { font-size: 11px; }
 }
 html body .gm-zoomsel { display: none; }
+
+/* 390 — الجدول: التحكمات فوق الجانت <= 464px. عنوان القسم وشريط الخطوات مكررين مع شريط التابات، فبيتشالوا هنا بس */
+@media (max-width: 480px) {
+  /* شريط الخطوات المرقّم بيتشال، لكن پيل «فاضل N قرار» جواه لازم يفضل — شرط المواصفة */
+  html body .boq-main.boq-pg-schedule .boq-steps-wrap .boq-steps { display: none !important; }
+  html body .boq-main.boq-pg-schedule .boq-steps-wrap .boq-stepmini { display: none !important; }
+  html body .boq-main.boq-pg-schedule .boq-sec > .boq-group > .boq-h2 { display: none !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis { max-height: 62px !important; }
+  html body .boq-main.boq-pg-schedule .boq-top h1 { font-size: 13px !important; }
+}
+@media (max-width: 480px) {
+  html body .boq-main.boq-pg-schedule .boq-kpis { max-height: 56px !important; }
+  html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { max-height: 52px !important; padding: 5px 9px !important; }
+  html body .boq-main.boq-pg-schedule .boq-top { margin-bottom: 0 !important; }
+  html body .boq-main.boq-pg-schedule .boq-ghint { margin: 2px 0 0 !important; }
+}
+
+/* 390: المستخلصات كروت — كل مبلغ على سطر واحد بعنوانه، مش جدول منهار بعناوين مقطّعة */
+@media (max-width: 480px) {
+  html body .boq-scroll .boq-table2 { display: block; width: 100%; border: 0; background: transparent; }
+  html body .boq-scroll .boq-table2 thead { display: none; }
+  html body .boq-scroll .boq-table2 tbody { display: block; }
+  html body .boq-scroll .boq-table2 tr { display: block; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); padding: 8px 10px; margin: 0 0 8px; }
+  html body .boq-scroll .boq-table2 td { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; border: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html body .boq-scroll .boq-table2 td::before { content: attr(data-k); color: var(--ds-ink-3); font-size: 12px; font-weight: 500; flex: 0 0 auto; }
+  html body .boq-scroll .boq-table2 td.is-k { font-weight: 700; font-size: 14px; border-bottom: 1px dashed var(--ds-hairline); margin-bottom: 4px; padding-bottom: 6px; }
+  html body .boq-scroll .boq-table2 td.is-k::before { content: none; }
+}
+@media (max-width: 480px) {
+  /* اسم البند جوه كارت الشهر: بيلف بدل ما يمدّ الجدول 4800px */
+  html body .boq-scroll .boq-table2 td[data-k="أكبر بند فيه"] { white-space: normal; overflow-wrap: anywhere; text-align: end; }
+  html body .boq-scroll .boq-table2 td[data-k="أكبر بند فيه"]::before { flex: 0 0 auto; }
+}

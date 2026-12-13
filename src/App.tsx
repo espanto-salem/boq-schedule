@@ -5224,10 +5224,10 @@ export function App() {
                     <div className="boq-scroll">
                         <table className="boq-table2">
                             <thead><tr><th>الشهر</th><th>صرف الشهر</th><th>التراكمي</th><th>%</th></tr></thead>
-                            <tbody>{an.months.map((row) => <tr key={row.key}><td>{row.label}</td><td>{money(row.cost)}</td><td>{money(row.cum)}</td><td>{Math.round((row.cum / an.totalCost) * 100)}%</td></tr>)}</tbody>
+                            <tbody>{an.months.map((row) => <tr key={row.key}><td data-k="الشهر" className="is-k">{row.label}</td><td data-k="صرف الشهر">{money(row.cost)}</td><td data-k="التراكمي">{money(row.cum)}</td><td data-k="% التراكمي">{Math.round((row.cum / an.totalCost) * 100)}%</td></tr>)}</tbody>
                         </table>
                     </div>
-                    {an.topMonths.length ? <><div className="boq-sub">أعلى 3 دفعات شهرية</div><div className="boq-scroll"><table className="boq-table2"><thead><tr><th>الشهر</th><th>المبلغ</th><th>% من الإجمالي</th><th>أكبر بند فيه</th></tr></thead><tbody>{an.topMonths.map((m) => <tr key={m.label}><td>{m.label}</td><td>{money(m.cost)}</td><td>{Math.round(m.pct)}%</td><td>{m.item}</td></tr>)}</tbody></table></div><Caption>لو شهر واحد عالي بشكل مبالغ فيه، غيّر «شروط الدفع» للبند الكبير (دفعة مقدمة أو استلام مواد) عشان الصرف يتوزع.</Caption></> : null}
+                    {an.topMonths.length ? <><div className="boq-sub">أعلى 3 دفعات شهرية</div><div className="boq-scroll"><table className="boq-table2"><thead><tr><th>الشهر</th><th>المبلغ</th><th>% من الإجمالي</th><th>أكبر بند فيه</th></tr></thead><tbody>{an.topMonths.map((m) => <tr key={m.label}><td data-k="الشهر" className="is-k">{m.label}</td><td data-k="المبلغ">{money(m.cost)}</td><td data-k="% من الإجمالي">{Math.round(m.pct)}%</td><td data-k="أكبر بند فيه">{m.item}</td></tr>)}</tbody></table></div><Caption>لو شهر واحد عالي بشكل مبالغ فيه، غيّر «شروط الدفع» للبند الكبير (دفعة مقدمة أو استلام مواد) عشان الصرف يتوزع.</Caption></> : null}
                 </>
                 : <p className="boq-note">لسه مفيش أسعار. اكتب سعر الوحدة في الجدول تحت وهيظهر الرسم والتدفق النقدي.</p>}
             <CashTerms project={project} update={update} an={an} />
