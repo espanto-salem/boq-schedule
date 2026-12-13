@@ -1554,3 +1554,18 @@ export const arRel = (n: number): string => arNoun(n, 'علاقة واحدة', '
 export const arProj = (n: number): string => arNoun(n, 'مشروع واحد', 'مشروعين', 'مشاريع', 'مشروع');
 export const arVal = (n: number): string => arNoun(n, 'قيمة واحدة', 'قيمتين', 'قيم', 'قيمة');
 export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين', 'صفوف', 'صف');
+
+/**
+ * عدّاد القرارات المعلّقة — مصدر واحد: شريط القرارات (ديسكتوب)، پيل الموبايل، وطابور المراجعة.
+ * قبل كده الشريط كان بيعدّ من `schedule.items` (المحسوب) والطابور من `project.items` (المخزّن)،
+ * فكانوا يطلعوا رقمين مختلفين على نفس المشروع. المرجع دلوقتي هو البيانات المخزّنة بس.
+ */
+export function pendingDecisions(project: { items: { entry?: boolean; milestone?: boolean; preds?: { status?: string }[] }[] }): { links: number; lonely: number; total: number } {
+    const items = (project && project.items) || [];
+    let links = 0;
+    items.forEach((it) => {
+        (it.preds || []).forEach((p) => { if (p.status === 'suggested' || p.status === 'proposed') links += 1; });
+    });
+    const lonely = items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+    return { links, lonely, total: links + lonely };
+}

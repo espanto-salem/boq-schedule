@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, linkStatus, wouldCycle } from './boq';
+import { pendingDecisions, automaticLinkNote, compute, linkStatus, wouldCycle } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
@@ -214,7 +214,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             {(proposed.length + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length) > 0 && (() => {
                 // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند من غير سابق محتاج يتوصل
                 const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
-                const total = proposed.length + noPred.length;
+                // نفس دالة الشريط والپيل — عشان الرقم مايتفرّقش بين شاشتين
+                const total = pendingDecisions(project).total;
                 // طابور القرارات: قرار واحد في المرة، بعدّاد واضح — عشان المستخدم مايعتمدش من غير ما يقرا
                 if (qIdx >= total) {
                     // «خلصت» معناها إن العدّاد بقى صفر فعلًا — مش إن المستخدم شافهم. غير كده بنقول الحقيقة
