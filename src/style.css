@@ -4686,3 +4686,12 @@ html[data-boq-theme="light"] { --ds-side-muted: #5A6B80; }
 /* بانل تعديل العلاقات: الكنترولز تبان مقفولة لحد ما يختار بند (كانت شكلها شغالة و«مفيش بند مختار») */
 .boq-lk-sel[data-off] { opacity: .5; }
 .boq-lk-sel[data-off] select, .boq-lk-sel[data-off] input, .boq-lk-sel[data-off] .boq-lag, .boq-lk-sel[data-off] .boq-mini { pointer-events: none; }
+
+/* فورم «سجل التأخيرات» كان أعمدة ثابتة (150+220+180+140+72=762) فبيكسر من 360 لحد 768.
+   هنا بيبقى أعمدة مرنة بتلف، وبيتحول لعمود واحد تحت 700. */
+html body .boq-delay-add { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important; }
+html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .boq-delay-add input, html body .boq-delay-add select, html body .boq-delay-add textarea, html body .boq-delay-add button { min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; }
+@media (max-width: 700px) {
+  html body .boq-delay-add { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .boq-delay-add input, html body .boq-delay-add select, html body .boq-delay-add textarea, html body .boq-delay-add button { width: 100% !important; }
+}
