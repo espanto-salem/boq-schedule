@@ -4810,3 +4810,18 @@ html body .boq-gantt.is-fullnames .boq-gbody > .boq-gtrack { align-self: center 
 html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { color: inherit !important; }
 html body .boq-gantt .boq-icobtn.is-wide.is-on,
 html body .boq-gantt .boq-icobtn.is-wide.is-on .boq-icobtn-lbl { color: #12304f !important; }
+/* زرار «أسماء كاملة»: 44px في كل الأحوال، ونص مقروء في الحالتين وفوق الفاتح والغامق (كان كحلي على كحلي في الفاتح) */
+html body .boq-gantt .boq-icobtn.is-wide { min-height: 44px !important; height: 44px !important; color: var(--ds-ink-2) !important; background: transparent !important; }
+html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { color: inherit !important; }
+html body .boq-gantt .boq-icobtn.is-wide.is-on { background: var(--ds-ink) !important; border-color: var(--ds-ink) !important; color: var(--ds-bg1) !important; }
+/* ألوان زرار «أسماء كاملة» صريحة لكل مظهر: النص لازم يبان فوق الخلفية في الحالتين */
+html[data-boq-theme="light"] body .boq-gantt .boq-icobtn.is-wide { color: #26374f !important; border-color: #c9d4e4 !important; background: transparent !important; }
+html[data-boq-theme="light"] body .boq-gantt .boq-icobtn.is-wide.is-on { background: #172b4d !important; border-color: #172b4d !important; color: #ffffff !important; }
+html[data-boq-theme="dark"] body .boq-gantt .boq-icobtn.is-wide { color: #c4d0e2 !important; border-color: #263750 !important; background: transparent !important; }
+html[data-boq-theme="dark"] body .boq-gantt .boq-icobtn.is-wide.is-on { background: #edf3ff !important; border-color: #edf3ff !important; color: #121e31 !important; }
+html[data-boq-theme] body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { color: inherit !important; }
+/* الخلية الأخيرة اللي كانت مقصوصة 2px (18 مقابل 20) + رقم البند في عمود 28px كان بيتقص أفقيًا */
+html body .boq-gantt.is-fullnames .boq-gbody > .boq-glabel.is-item > .boq-gname { min-height: 21px !important; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gnum.is-wbs { padding: 0 3px 0 5px !important; overflow: visible !important; }
+/* رقم البند في عمود 28px: الخط كان أوسع من الخلية (31-39px محتوى) */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gnum.is-wbs { padding: 0 2px !important; font-size: 12px !important; letter-spacing: -0.2px !important; overflow: visible !important; }
