@@ -1284,10 +1284,16 @@ export function App() {
         // لو مفيش لقطة، بنرجّع 0 والسطر بيختفي بدل ما نكتب تاريخ مش تعديل.
         if (!entry || !entry.id) return 0;
         try {
-            const snaps = loadVersions(entry.id) || [];
-            let best = 0;
-            snaps.forEach((snap) => { const t = Date.parse(snap.at || ''); if (Number.isFinite(t) && t > best) best = t; });
-            return best;
+            const snaps = (loadVersions(entry.id) || []).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+            if (!snaps.length) return 0;
+            // نسخة بتساوي اللي قبلها = مفيش تغيير حقيقي (كانت بتتسجل بالفتح قبل الإصلاح) — مش تعديل
+            const sig = (v: unknown) => { try { return JSON.stringify(v); } catch (e) { void e; return ''; } };
+            let lastReal = snaps[0];
+            for (let i = 1; i < snaps.length; i += 1) {
+                if (sig(snaps[i].project) !== sig(snaps[i - 1].project)) lastReal = snaps[i];
+            }
+            const t = Date.parse(lastReal.at || '');
+            return Number.isFinite(t) ? t : 0;
         } catch (e) { void e; return 0; }
     };
     const current = lib.list.find((entry) => entry.id === lib.current) || lib.list[0];
