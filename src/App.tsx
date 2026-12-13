@@ -4354,7 +4354,10 @@ export function App() {
                     نهاية الجدول {fmtFull(end)} وميعاد التسليم {fmtFull(parseISO(project.deadline))}{diff > 0 ? '. جرّب تزوّد الأطقم في بنود المسار الحرج أو تعدّل العلاقات.' : `، وفاضل ${-diff} يوم سماحية.`}
                 </Callout>;
             })()}
-            {project.deadline && schedule.items.length > 0 && <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />}
+            {project.deadline && schedule.items.length > 0 && <details className="boq-mobacc" open={winW >= 700}>
+                <summary className="boq-mobacc-sum">خطط الضغط على المسار الحرج (أطقم / مدد / توازي) — اضغط تشوفها</summary>
+                <Deadline project={project} onApply={(next) => update(next)} compact end={end.toISOString().slice(0, 10)} />
+            </details>}
         </section>}
 
         {page === 'schedule' && importDiff.length > 0 && <Callout title={`الجدول بعد الحساب مختلف عن الملف في ${importDiff.length} بند`} tone="warning">

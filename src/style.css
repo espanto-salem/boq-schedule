@@ -4079,11 +4079,18 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
   .boq-main.boq-pg-schedule > * { order: 7; }
   .boq-main.boq-pg-schedule > .boq-top { order: 0; }
   .boq-main.boq-pg-schedule > .boq-steps-wrap { order: 1; }
-  .boq-main.boq-pg-schedule > #boq-s1 { order: 2; }
-  .boq-main.boq-pg-schedule > #boq-deadline { order: 3; }
-  .boq-main.boq-pg-schedule > .boq-kpis { order: 4; }
+  .boq-main.boq-pg-schedule > .boq-kpis { order: 2; }
+  .boq-main.boq-pg-schedule > #boq-s1 { order: 3; }
+  .boq-main.boq-pg-schedule > #boq-deadline { order: 4; }
   .boq-main.boq-pg-schedule > .boq-enddriver { order: 5; }
   .boq-main.boq-pg-schedule > .boq-calstrip { order: 6; }
+  /* كروت المشروع تفضل فوق الجدول بس مضغوطة 2×2 (~120px بدل 209) */
+  .boq-main.boq-pg-schedule .boq-kpis { gap: 6px; margin: 2px 0 8px; }
+  .boq-main.boq-pg-schedule .boq-kpi { padding: 8px 10px; border-radius: 12px; }
+  .boq-main.boq-pg-schedule .boq-kpi-label { font-size: 11px; }
+  .boq-main.boq-pg-schedule .boq-kpi-value { font-size: 19px; }
+  .boq-main.boq-pg-schedule .boq-kpi-note { display: none; }
+  .boq-main.boq-pg-schedule .boq-kpihint { display: none; }
   .boq-main.boq-pg-schedule > .boq-mobacc { order: 8; }
 }
 @media (max-width: 700px) {
