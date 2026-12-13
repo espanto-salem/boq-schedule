@@ -15,6 +15,8 @@ interface Props {
     linkMode?: boolean;
     selected?: string[];
     onToggle?: (id: string) => void;
+    /** تغيير نوع العرض (جانت / شبكة AON) من تولبار الموبايل نفسه */
+    onView?: (v: 'gantt' | 'net') => void;
 }
 
 const ROW_H = 60;
@@ -33,7 +35,7 @@ function cut(name: string, n = 14): string {
 
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView }: Props) {
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
@@ -45,6 +47,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     // صف مفتوح بالكامل: الاسم كامل والأرقام كلها، والقفل تاني بنفس السهم. عمود الاسم ما بيعرضش
     const [openId, setOpenId] = useState<string | null>(null);
     const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
+    const [viewOpen, setViewOpen] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
     const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
@@ -170,6 +173,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             <div className="gm-zooms" dir="rtl">
                 <span className="gm-count">{schedule.itemCount || items.length} بند</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
+                <button type="button" className={`boq-pill gm-viewbtn${viewOpen ? ' is-on' : ''}`} aria-label="نوع العرض والدليل" aria-expanded={viewOpen} title="نوع العرض: جانت / شبكة AON + دليل الألوان" onClick={() => setViewOpen(!viewOpen)}>▤ عرض</button>
                 {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
                     <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
                 ))}
@@ -179,6 +183,13 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 </select>
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
+            {viewOpen ? <div className="gm-viewpop" role="menu" aria-label="نوع العرض والدليل" dir="rtl">
+                <div className="gm-viewpop-row">
+                    <button type="button" role="menuitemradio" aria-checked={!view || view === 'gantt'} className={`boq-pill${!view || view === 'gantt' ? ' is-on' : ''}`} onClick={() => { onView?.('gantt'); setViewOpen(false); }}>جانت</button>
+                    <button type="button" role="menuitemradio" aria-checked={view === 'net'} className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => { onView?.('net'); setViewOpen(false); }}>شبكة AON</button>
+                </div>
+                <div className="gm-viewpop-legend"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
+            </div> : null}
             {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-head">

@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','1'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2500);
+const m=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.gm-row')]; const tall=rows.map(r=>({r, h:r.getBoundingClientRect().height})).filter(o=>o.h>80).slice(0,4);
+ return tall.map(o=>{const q=o.r.getBoundingClientRect(); const bar=o.r.querySelector('.gm-bar'); const bq=bar?bar.getBoundingClientRect():null; return {rowH:Math.round(q.height), rowMid:Math.round(q.top+q.height/2), barMid:bq?Math.round(bq.top+bq.height/2):null, off:bq?Math.round((bq.top+bq.height/2)-(q.top+q.height/2)):null};});});
+console.log(JSON.stringify(m));
+const longest=await p.evaluate(()=>{const ns=[...document.querySelectorAll('.gm-name-t')]; let best=null; ns.forEach(n=>{ if(!best||(n.textContent||'').length>(best.textContent||'').length) best=n; }); if(best) best.scrollIntoView({block:'center'}); return best?(best.textContent||'').length:0;});
+await W(500); await p.screenshot({path:'/downloads/mobile-bar-center-390.png'}); console.log('longest',longest);
+await b.close();

@@ -4645,7 +4645,7 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={() => setUnpinAsk(true)}>شوفهم وشيل التثبيت</button>
             </div>}
             {winW < 768 && view !== 'net'
-                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} />
+                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>

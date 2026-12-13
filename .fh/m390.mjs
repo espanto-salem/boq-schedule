@@ -1,27 +1,17 @@
 import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
 const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const out={};
-for(const w of [390,600]){
-  const p=await b.newPage();
-  await p.setViewport({width:w,height:844,deviceScaleFactor:2,isMobile:w<700,hasTouch:true});
-  await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
-  await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-  await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(1200);
-  await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(2500);
-  out['w'+w+'_home']=await p.evaluate(()=>({rows:document.querySelectorAll('.boq-irow').length,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}));
-  await p.screenshot({path:`/downloads/mobile/m${w}-home.png`});
-  // افتح صفحة البنود
-  const ok=await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>/^البنود|بنود المشروع/.test((x.textContent||'').trim()));if(b){b.click();return true}return false;});
-  await W(1800);
-  out['w'+w+'_items']=await p.evaluate(()=>{
-    const rows=[...document.querySelectorAll('.boq-irow')];
-    const r0=rows.find(x=>!x.classList.contains('is-head'));
-    return {clicked:true,rows:rows.length,firstRowText:r0?(r0.innerText||'').replace(/\n+/g,' | ').slice(0,160):'',firstRowH:r0?Math.round(r0.getBoundingClientRect().height):0,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth};
-  });
-  out['w'+w+'_items'].clicked=ok;
-  await p.screenshot({path:`/downloads/mobile/m${w}-items.png`,fullPage:false});
-  await p.close();
-}
-console.log(JSON.stringify(out,null,1));
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','0'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2200);
+const info=await p.evaluate(()=>{const t=document.querySelector('.boq-gtools'); const btn=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='أسماء كاملة');
+ const vg=document.querySelector('.boq-gviewtog');
+ return {hasTools:!!t, toolsDisp:t?getComputedStyle(t).display:null, toolsRect:t?JSON.stringify(t.getBoundingClientRect()):null, hasBtn:!!btn, btnRect:btn?JSON.stringify(btn.getBoundingClientRect()):null,
+  viewTog:vg?getComputedStyle(vg).display:null, gantt:!!document.querySelector('.boq-gantt'), rows:document.querySelectorAll('.boq-gbody .boq-glabel.is-item').length,
+  pills:[...document.querySelectorAll('.boq-pills .boq-pill')].map(x=>x.textContent.trim()).slice(0,8)};});
+console.log(JSON.stringify(info));
 await b.close();

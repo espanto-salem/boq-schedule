@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:844});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(700);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2200);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(1800);
+await p.evaluate(()=>{[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='أسماء كاملة')?.click();}); await W(900);
+console.log(JSON.stringify(await p.evaluate(()=>{const l=document.querySelector('.boq-gbody .boq-glabel.is-item'); const t=l.nextElementSibling; const cs=getComputedStyle(t);
+ const bars=[...t.querySelectorAll('*')].filter(e=>{const q=e.getBoundingClientRect(); return q.height>0&&q.height<40&&q.width>10;}).slice(0,3).map(e=>({cls:e.className.toString().slice(0,24),top:Math.round(e.getBoundingClientRect().top),h:Math.round(e.getBoundingClientRect().height),pos:getComputedStyle(e).position}));
+ return {track:{cls:t.className,h:cs.height,minH:cs.minHeight,maxH:cs.maxHeight,disp:cs.display,align:cs.alignSelf,rows:cs.gridTemplateRows,autoRows:cs.gridAutoRows,inline:t.getAttribute('style')?.slice(0,120)}, labH:Math.round(l.getBoundingClientRect().height), labTop:Math.round(l.getBoundingClientRect().top), trackTop:Math.round(t.getBoundingClientRect().top), bars};})));
+await b.close();

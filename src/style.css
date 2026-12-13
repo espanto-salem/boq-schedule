@@ -4877,3 +4877,17 @@ html body .gm-root.is-fullnames .gm-name { align-self: stretch !important; align
   body:has(.gm-root.is-fullnames) .boq-pg-schedule .boq-main { padding-top: 4px !important; }
   body:has(.gm-root.is-fullnames) .gm-box { height: calc(100dvh - 239px) !important; }
 }
+
+/* «عرض» في تولبار الموبايل: تبديل جانت/شبكة AON + دليل الألوان في نفس المكان */
+html body .gm-root .gm-zooms .gm-viewbtn { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-height: 44px !important; height: 44px !important; padding: 0 8px !important; font-size: 12px !important; white-space: nowrap; }
+html body .gm-viewpop { position: fixed !important; left: 12px !important; right: 12px !important; bottom: 84px !important; z-index: 9999 !important; margin: 0 !important; padding: 10px 12px !important; border: 1px solid var(--ds-hairline) !important; border-radius: 14px !important; background: var(--ds-raised, #fff) !important; box-shadow: 0 12px 32px rgba(15,23,42,.22) !important; display: flex; flex-direction: column; gap: 8px; }
+html body .gm-viewpop-row { display: flex; gap: 8px; flex-wrap: wrap; }
+html body .gm-viewpop-row .boq-pill { min-height: 44px !important; padding: 0 14px !important; }
+html body .gm-viewpop-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ds-ink-2); }
+@media (max-width: 860px) {
+  html body .gm-root.is-fullnames .gm-count { display: none !important; }
+  html body .gm-root.is-fullnames .gm-zooms { gap: 6px !important; flex-wrap: nowrap !important; overflow: visible !important; }
+  html body .gm-root.is-fullnames .gm-zooms .gm-zoomsel { min-width: 0 !important; flex: 1 1 auto !important; max-width: none !important; }
+  html body .gm-root.is-fullnames .gm-zooms .gm-namesbtn,
+  html body .gm-root.is-fullnames .gm-zooms .gm-viewbtn { flex: 0 0 auto !important; }
+}

@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','1'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2500);
+console.log(JSON.stringify(await p.evaluate(()=>{const g=(s)=>{const e=document.querySelector(s); if(!e) return null; const q=e.getBoundingClientRect(); return {top:Math.round(q.top+scrollY),h:Math.round(q.height)};};
+ const box=document.querySelector('.gm-box'); const bq=box?box.getBoundingClientRect():null; const nav=document.querySelector('.boq-nav, nav, .boq-bottom')?.getBoundingClientRect();
+ const rows=[...document.querySelectorAll('.gm-row')].map(r=>{const q=r.getBoundingClientRect(); return {top:Math.round(q.top),bot:Math.round(q.bottom),h:Math.round(q.height)};});
+ return {top:g('.boq-top'), kpis:g('.boq-kpis'), enddriver:g('.boq-enddriver'), calstrip:g('.boq-calstrip'), note:g('.boq-note.boq-holn'), s1:g('#boq-s1'), zooms:g('.gm-zooms'), legend:g('.gm-legend'), box:g('.gm-box'), boxH:bq?Math.round(bq.height):null, boxTop:bq?Math.round(bq.top):null, navTop:nav?Math.round(nav.top):null, vh:innerHeight, rows:rows.slice(0,4), scrollY:Math.round(scrollY)};})));
+await p.screenshot({path:'/downloads/fold-after-390.png'});
+await b.close();

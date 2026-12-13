@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-120&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='البنود'); el&&el.click();}); await W(1800);
+const rows=()=>p.evaluate(()=>{const lib=JSON.parse(localStorage.getItem('boq.projects.v1')); const pr=lib.list.find(e=>e.id===lib.current)||lib.list[0];
+ let n=0; (pr.project.items||[]).forEach(it=>(it.preds||[]).forEach(q=>{if(q.status==='suggested'||q.status==='proposed')n++;})); return n;});
+const openRead=async()=>{await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'').startsWith('يقترح علاقات')); el&&el.click();}); await W(3500);
+ return p.evaluate(()=>{const m=document.querySelector('.boq-modal[role=dialog]'); if(!m) return null; const t=m.innerText.replace(/\s+/g,' '); const c=t.match(/هيضيف\s*(\d+)|مفيش اقتراحات/); return c?(c[1]||'0'):t.slice(0,90);});};
+const confirm=async()=>{await p.evaluate(()=>{const el=[...document.querySelectorAll('.boq-modal button')].find(x=>/أيوه/.test(x.textContent||'')); el&&el.click();}); await W(3000);};
+console.log('run1 count', await openRead()); await confirm(); console.log('rows after run1', await rows());
+console.log('run2 count', await openRead()); await confirm(); console.log('rows after run2', await rows());
+await b.close();

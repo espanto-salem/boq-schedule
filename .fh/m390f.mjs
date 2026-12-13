@@ -1,24 +1,22 @@
 import puppeteer from 'puppeteer-core';
-const W = (ms) => new Promise(r => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
-const p = await b.newPage();
-await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
-await p.goto('http://127.0.0.1:8897/?r=' + Date.now(), { waitUntil: 'networkidle2' });
-await W(1100);
-await p.evaluate(() => { [...document.querySelectorAll('button,a')].find(x => /جرّب بدون حساب/.test(x.textContent||''))?.click(); });
-await W(1100);
-await p.evaluate(() => { [...document.querySelectorAll('button')].find(x => /مشروع تجريبي/.test(x.textContent||''))?.click(); });
-await W(1800);
-const info = await p.evaluate(() => {
-  const k=document.querySelector('.boq-kpis');
-  if(!k) return {exists:false};
-  const cs=getComputedStyle(k); const r=k.getBoundingClientRect();
-  const parent=k.parentElement; const pcs=parent?getComputedStyle(parent):null;
-  return {exists:true, display:cs.display, visibility:cs.visibility, opacity:cs.opacity, overflow:cs.overflow,
-    w:Math.round(r.width), h:Math.round(r.height), top:Math.round(r.top), cards:k.children.length,
-    parentCls:parent?parent.className:null, parentDisplay:pcs?pcs.display:null, parentOverflow:pcs?pcs.overflow:null,
-    scrollW:k.scrollWidth, clientW:k.clientWidth};
-});
-console.log(JSON.stringify(info));
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','0'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2500);
+const before=await p.evaluate(()=>{const btn=document.querySelector('button[aria-label="أسماء كاملة"]'); const ns=[...document.querySelectorAll('.gm-name-t')]; const q=btn?btn.getBoundingClientRect():null;
+ return {btn:q?{w:Math.round(q.width),h:Math.round(q.height),pressed:btn.getAttribute('aria-pressed')}:null, rows:document.querySelectorAll('.gm-row').length, total:ns.length, clip:ns.filter(n=>n.scrollHeight>n.clientHeight+1).length};});
+await p.evaluate(()=>{document.querySelector('button[aria-label="أسماء كاملة"]')?.click();}); await W(1200);
+const after=await p.evaluate(()=>{const ns=[...document.querySelectorAll('.gm-name-t')]; const btn=document.querySelector('button[aria-label="أسماء كاملة"]'); const q=btn?btn.getBoundingClientRect():null;
+ let best=null; ns.forEach(n=>{ if(!best||(n.textContent||'').length>(best.textContent||'').length) best=n; });
+ if(best) best.scrollIntoView({block:'center'});
+ const row=best?best.closest('.gm-row'):null;
+ return {btn:q?{w:Math.round(q.width),h:Math.round(q.height),pressed:btn.getAttribute('aria-pressed')}:null, total:ns.length, clip:ns.filter(n=>n.scrollHeight>n.clientHeight+1).length, longest:best?{len:(best.textContent||'').length, ell:/…/.test(best.textContent||''), h:Math.round(best.getBoundingClientRect().height), rowH:row?Math.round(row.getBoundingClientRect().height):null}:null, docSW:document.documentElement.scrollWidth};});
+await W(500);
+await p.screenshot({path:'/downloads/mobile-fullnames-390.png'});
+console.log(JSON.stringify({before,after}));
 await b.close();

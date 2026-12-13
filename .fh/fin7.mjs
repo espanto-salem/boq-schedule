@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const seed={current:'a',list:[{id:'a',name:'مقايسة الخصوص غير مسعرة',project:proj,savedAt:Date.now()},{id:'b',name:'مقايسة الخصوص غير مسعرة',project:proj,savedAt:Date.now()-86400000},{id:'c',name:'مشروع تجريبي',project:proj,savedAt:Date.now()-2*86400000}]};
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:1280,height:900,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify(seed));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+const r=await p.evaluate(()=>{const s=document.querySelector('.boq-side-proj'); const q=s.getBoundingClientRect(); return {x:Math.round(q.x),y:Math.round(q.y),w:Math.round(q.width),h:Math.round(q.height),opts:[...s.querySelectorAll('option')].map(o=>o.text)};});
+await p.screenshot({path:'/downloads/fin-sidebar-1280.png',clip:{x:Math.max(0,r.x-12),y:Math.max(0,r.y-16),width:Math.min(420,r.w+24),height:r.h+40}});
+console.log(JSON.stringify(r));
+await b.close();

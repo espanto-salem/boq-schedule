@@ -1,34 +1,30 @@
 import puppeteer from 'puppeteer-core';
 import { readFileSync } from 'node:fs';
 const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const proj=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
-const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,100)));
-await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
-await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2300);
-const out={};
-// 4) زرار تحديث
-out.verupd=await p.evaluate(()=>{const b=document.querySelector('.boq-verupd'); if(!b) return null; const q=b.getBoundingClientRect(); return {w:Math.round(q.width),h:Math.round(q.height)};});
-// 1) التحليل: كارت الدرجة أول حاجة
-await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').includes('المزيد')); m&&m.click();});await W(900);
-await p.evaluate(()=>{const btn=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='التحليل'); btn&&btn.click();});await W(3200);
-await p.evaluate(()=>{const d=[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'')==='إغلاق'||(b.textContent||'').trim()==='×'); d&&d.click();});await W(900);
-out.score=await p.evaluate(()=>{const c=document.querySelector('.boq-scorecard'); if(!c) return null; const q=c.getBoundingClientRect(); return {top:Math.round(q.top),bottom:Math.round(q.bottom),txt:(c.innerText||'').replace(/\s+/g,' '),inFirstScreen:q.bottom<=844};});
-await p.screenshot({path:'/downloads/v390-24-analysis-score.png'});
-// 2) الطابور/المراجعة
-await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').includes('المزيد')); m&&m.click();});await W(800);
-await p.evaluate(()=>{const btn=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='المتابعة'); btn&&btn.click();});await W(3000);
-out.queue=await p.evaluate(()=>{const h=document.querySelector('.boq-queue-head'); const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('مانع'); return {head:h?(h.innerText||'').replace(/\s+/g,' '):null, around:i>=0?t.slice(Math.max(0,i-90),i+120):null};});
-// 3) البنود: 3 سطور + ارتفاع الصف
-await p.evaluate(()=>{const m=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').includes('المزيد')); m&&m.click();});await W(800);
-await p.evaluate(()=>{const btn=[...document.querySelectorAll('.boq-tabbar button,button,a')].find(b=>(b.textContent||'').trim()==='البنود'); btn&&btn.click();});await W(2800);
-out.items=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-irow')].filter(r=>r.getBoundingClientRect().height>0);
-  const hs=rows.map(r=>Math.round(r.getBoundingClientRect().height));
-  const b=rows[0]?.querySelector('.boq-icell.is-name b'); const cs=b?getComputedStyle(b):null;
-  return {n:rows.length, maxH:Math.max(...hs), firstH:hs[0], clamp:cs?cs.webkitLineClamp:null, clipped:rows.filter(r=>{const x=r.querySelector('.boq-icell.is-name b'); return x&&x.scrollHeight>x.clientHeight+1;}).length};});
-await p.screenshot({path:'/downloads/v390-25-items3lines.png'});
-out.errs=errs;
-console.log(JSON.stringify(out,null,1));
-await b.close();
+const mk=async(w,h,mob)=>{const p=await b.newPage(); await p.setViewport({width:w,height:h,isMobile:!!mob,deviceScaleFactor:2});
+ await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+ await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+ await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500); return p;};
+const tab=async(p,t)=>{await p.evaluate((t)=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()===t); el&&el.click();},t); await W(1600);};
+const p=await mk(390,844,true);
+const r={};
+for (const t of ['الجدول','البنود','التكلفة','الإنتاجية','المتابعة']) { await tab(p,t);
+  r[t]=await p.evaluate(()=>{const k=document.querySelector('.boq-kpis'); if(!k) return 'none'; const cs=getComputedStyle(k);
+    const cards=[...k.querySelectorAll('.boq-kpi')].map(c=>{const q=c.getBoundingClientRect(); const n=c.querySelector('.boq-kpi-value, b'); return {w:Math.round(q.width),x:Math.round(q.x),right:Math.round(q.right),clipX:getComputedStyle(c).overflowX,sw:c.scrollWidth,cw:c.clientWidth};});
+    return {cw:k.clientWidth,sw:k.scrollWidth,ov:cs.overflowX,disp:cs.display,gtc:cs.gridTemplateColumns,cards,docSW:document.documentElement.scrollWidth};});
+}
+console.log(JSON.stringify(r,null,0));
+await tab(p,'المتابعة'); await p.screenshot({path:'/downloads/kpis-390-follow.png',clip:{x:0,y:0,width:390,height:520}});
+await p.close();
+const d=await mk(1280,844,false); await tab(d,'الجدول');
+const bf=await d.evaluate(()=>{const ro=document.querySelector('.boq-gbody .boq-glabel.is-item'); const n=ro.querySelector('.boq-gname'); const k=document.querySelector('.boq-kpis');
+ return {rowH:Math.round(ro.getBoundingClientRect().height),clamp:getComputedStyle(n).webkitLineClamp,nameH:Math.round(n.getBoundingClientRect().height),nameW:Math.round(n.getBoundingClientRect().width),kpiW:k?Math.round(k.getBoundingClientRect().width):0};});
+await d.evaluate(()=>{document.querySelector('.boq-gbody .boq-glabel.is-item').click();}); await W(900);
+const af=await d.evaluate(()=>{const ro=[...document.querySelectorAll('.boq-gbody .boq-glabel.is-item')].find(x=>x.classList.contains('is-open')); if(!ro) return 'no-open'; const n=ro.querySelector('.boq-gname');
+ return {rowH:Math.round(ro.getBoundingClientRect().height),clamp:getComputedStyle(n).webkitLineClamp,nameH:Math.round(n.getBoundingClientRect().height),scrollH:n.scrollHeight};});
+console.log('OPEN',JSON.stringify(bf),JSON.stringify(af));
+await d.evaluate(()=>{const ro=[...document.querySelectorAll('.boq-gbody .boq-glabel.is-item')].find(x=>x.classList.contains('is-open')); ro&&ro.click();}); await W(600);
+await d.screenshot({path:'/downloads/gantt-1280-final.png',clip:{x:0,y:0,width:1280,height:760}});
+await d.close(); await b.close();

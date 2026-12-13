@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync(process.argv[2]||'/tmp/sec.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:900,isMobile:true,deviceScaleFactor:1});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+const r=await p.evaluate(()=>{const bar=document.querySelector('.boq-divbar'); if(!bar) return {none:true};
+ const btns=[...bar.querySelectorAll('button')].map(x=>{const q=x.getBoundingClientRect(); return {t:x.textContent.trim().slice(0,14),w:Math.round(q.width),h:Math.round(q.height)};});
+ const u=document.querySelector('.boq-userchip'); const uq=u?u.getBoundingClientRect():null;
+ return {n:btns.length, btns:btns.slice(0,4), minH:Math.min(...btns.map(b=>b.h)), user:uq?{w:Math.round(uq.width),h:Math.round(uq.height)}:null};});
+console.log(JSON.stringify(r));
+await b.close();

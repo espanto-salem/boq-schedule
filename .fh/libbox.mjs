@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:900,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); sessionStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(800);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button,a')].find(x=>/مكتبة المشاريع/.test(x.textContent||'')); el&&el.click();}); await W(1800);
+const r=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-librow')];
+ if(!rows.length) return {none:true};
+ const row=rows[0]; const rq=row.getBoundingClientRect();
+ const empties=[...row.querySelectorAll('*')].filter(e=>!(e.textContent||'').trim() && e.children.length===0 && e.tagName!=='INPUT' && e.tagName!=='BUTTON')
+  .map(e=>{const q=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {tag:e.tagName,cls:e.className.toString().slice(0,26),w:Math.round(q.width),h:Math.round(q.height),y:Math.round(q.y-rq.y),bg:cs.backgroundColor,br:cs.borderRadius};}).filter(x=>x.w>40&&x.h>20);
+ return {rowW:Math.round(rq.width),rowH:Math.round(rq.height),empties:empties.slice(0,6), html:row.innerHTML.slice(0,300)};});
+console.log(JSON.stringify(r).slice(0,1200));
+const q=await p.evaluate(()=>{const row=document.querySelector('.boq-librow'); const r2=row.getBoundingClientRect(); return {y:Math.round(r2.y),h:Math.round(r2.height)};});
+await p.screenshot({path:'/downloads/librow-390.png',clip:{x:0,y:Math.max(0,q.y-20),width:390,height:Math.min(500,q.h+60)}});
+await b.close();
