@@ -1,0 +1,22 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
+const NEW='ZZZ-اسم-تجربة';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
+// البذرة مرة واحدة بس: علم في sessionStorage
+await p.evaluateOnNewDocument((s)=>{ try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('boq.projects.v1', s); sessionStorage.setItem('seeded','1'); } } catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='البنود'); t&&t.click();});await W(2200);
+await p.evaluate(()=>{const rows=[...document.querySelectorAll('.boq-irow')].filter(r=>r.getBoundingClientRect().height>0); (rows.find(r=>r.getAttribute('data-iid')!=='__finish'))?.querySelector('.boq-icell.is-name')?.click();});await W(800);
+await p.evaluate(()=>{document.querySelector('.boq-idetail .boq-tools button')?.click();});await W(700);
+await p.evaluate((nm)=>{const inp=[...document.querySelectorAll('.boq-idetail input[type=text]')].find(i=>(i.value||'').length>5); if(!inp) return; const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(inp,nm); inp.dispatchEvent(new Event('input',{bubbles:true}));},NEW);
+await W(1800);
+const before=await p.evaluate((nm)=>(localStorage.getItem('boq.projects.v1')||'').includes(nm),NEW);
+await p.reload({waitUntil:'networkidle2'});await W(3200);
+const after=await p.evaluate((nm)=>(localStorage.getItem('boq.projects.v1')||'').includes(nm),NEW);
+const shown=await p.evaluate((nm)=>{const t=document.body.innerText; return t.includes(nm);},NEW);
+console.log(JSON.stringify({before,after,shown}));
+await b.close();

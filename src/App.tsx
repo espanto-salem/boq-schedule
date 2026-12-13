@@ -716,6 +716,30 @@ function AiConsentRow() {
 
 // تحديث حقيقي: يشيل الـservice worker ويمسح الكاشات وينزّل آخر نسخة — ده مسار الريلود الوحيد اللي المستخدم بيكلكه
 async function hardUpdate(): Promise<void> {
+    // قبل أي ريلود: نطلب من التطبيق يفلش أي كتابة معلّقة ونستنى شوية، ونقارن التخزين قبل/بعد.
+    // لو الكتابة ماوصلتش، بنقف وبنقول للمستخدم ينزّل نسخة احتياطية بدل ما نريلود ونضيّع شغله.
+    const snapshot = () => { try { return JSON.stringify(Object.keys(localStorage).filter((k) => k.startsWith('boq.')).sort().map((k) => [k, (localStorage.getItem(k) || '').length])); } catch (e) { void e; return ''; } };
+    const flushAll = () => {
+        try { document.dispatchEvent(new Event('visibilitychange')); } catch (e) { void e; }
+        try { window.dispatchEvent(new Event('pagehide')); } catch (e) { void e; }
+        try { window.dispatchEvent(new Event('beforeunload')); } catch (e) { void e; }
+    };
+    const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+    flushAll();
+    await wait(250);
+    const first = snapshot();
+    flushAll();
+    await wait(250);
+    const second = snapshot();
+    if (first !== second) {
+        // لسه بيتكتب — نستنى جولة كمان قبل ما نقرر
+        flushAll();
+        await wait(400);
+        if (snapshot() !== second) {
+            window.alert('فيه حفظ لسه بيتم. استنى ثانية وحاول تاني — أو نزّل نسخة احتياطية الأول من «المزيد ← نسخة احتياطية».');
+            return;
+        }
+    }
     try {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map((r) => r.unregister()));
