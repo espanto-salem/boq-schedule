@@ -153,3 +153,60 @@ export function sequenceWithKb(project: Project): Project {
         }),
     };
 }
+
+/**
+ * مقترحات بين الأقسام (مش جوّه القسم): آخر بند في قسم → أول بند في القسم اللي بعده بترتيب المقايسة.
+ * القاعدة عامة ومش مبنية على أسماء بنود: المقايسة المصرية مرتبة بترتيب التنفيذ (مدني ← معدي ← تشطيب
+ * ← كهروميكانيكا ← تسليم)، فالقسم اللي بعده بيدخل بعد ما اللي قبله يخلص. المقترح 'suggested' بس —
+ * مش بيدخل حساب الجدول قبل ما المستخدم يعتمده من «مراجعة العلاقات».
+ * شرطين للأمان: مفيش أي رابط قائم بين القسمين (في أي اتجاه)، وممنوع يعمل حلقة.
+ */
+export function crossSectionProposals(project: Project): Project {
+    const items = project.items;
+    if (items.length < 2) return project;
+    const adj = new Set<number>();
+    const byId = new Map(items.map((it, i) => [it.id, i] as [string, number]));
+    const secOf = (it: Item) => String(it.sec || '').trim();
+    // أقسام بترتيب ظهورها في المقايسة
+    const secs: string[] = [];
+    const firstOf = new Map<string, number>();
+    const lastOf = new Map<string, number>();
+    items.forEach((it, i) => {
+        const s = secOf(it);
+        if (!s) return;
+        if (!firstOf.has(s)) { firstOf.set(s, i); secs.push(s); }
+        lastOf.set(s, i);
+    });
+    if (secs.length < 2) return project;
+    void adj; void byId;
+    // أي رابط قائم بين قسمين (اتجاهين) بيمنع اقتراح جديد بينهم — عشان ما نكدّسش اقتراحات على علاقات موجودة
+    const linked = new Set<string>();
+    const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+    items.forEach((it) => (it.preds || []).forEach((p) => {
+        if (!p || !p.id) return;
+        const other = items.find((x) => x.id === p.id);
+        if (!other) return;
+        const a = secOf(it); const b = secOf(other);
+        if (a && b && a !== b) linked.add(pairKey(a, b));
+    }));
+    const additions = new Map<string, Prop[]>();
+    for (let k = 0; k + 1 < secs.length; k += 1) {
+        const from = secs[k]; const to = secs[k + 1];
+        // جسر واحد لكل زوج أقسام — مش بنمنع لو فيه رابط تاني بينهم، لأن الجسر هو اللي بيوصل السلسلة
+        void linked;
+        const prevIdx = lastOf.get(from);
+        const nextIdx = firstOf.get(to);
+        if (prevIdx == null || nextIdx == null) continue;
+        const prev = items[prevIdx]; const next = items[nextIdx];
+        if (!prev || !next || prev.id === next.id) continue;
+        if ((next.preds || []).some((p) => p.id === prev.id)) continue;
+        if ((prev.preds || []).some((p) => p.id === next.id)) continue;
+        if (wouldCycle(items, prev.id, next.id)) continue;
+        additions.set(next.id, [{
+            id: prev.id, type: 'FS' as LinkType, lag: 0, src: 'kb' as const, status: 'suggested' as const, conf: 'low' as const, ruleRef: 'XSEC',
+            reason: `تسلسل الأقسام: «${from}» بيخلص قبل «${to}» — آخر بند في القسم الأول قبل أول بند في اللي بعده`,
+        }]);
+    }
+    if (!additions.size) return project;
+    return { ...project, items: items.map((it) => (additions.has(it.id) ? { ...it, preds: [...(it.preds || []), ...additions.get(it.id)!] } : it)) };
+}

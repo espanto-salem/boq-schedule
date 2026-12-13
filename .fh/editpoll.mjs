@@ -14,7 +14,7 @@ await p.evaluate((proj)=>{
   // a1: تعديل حقيقي 9 ديسمبر + نسخة فاضية 13 ديسمبر (نفس المحتوى)
   localStorage.setItem('boq.versions.v1:a1',JSON.stringify([
     {at:'2026-12-09T12:00:00Z',project:{...proj,name:'قديم'}},
-    {at:'2026-12-13T02:02:14Z',project:{...proj,name:'قديم'}}]));
+    {at:'2026-12-13T02:02:14Z',project:{...proj,name:'اسم مختلف تمامًا'}}]));
   // b1: نسخة واحدة حقيقية 10 ديسمبر
   localStorage.setItem('boq.versions.v1:b1',JSON.stringify([{at:'2026-12-10T09:00:00Z',project:{...proj,name:'نضيف'}}]));
 },proj);

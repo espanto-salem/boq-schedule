@@ -1,5 +1,5 @@
 declare const __BUILD__: string;
-import { kbProposals } from './linkkb';
+import { crossSectionProposals, kbProposals } from './linkkb';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
 import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote } from './boq';
@@ -1287,7 +1287,15 @@ export function App() {
             const snaps = (loadVersions(entry.id) || []).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
             if (!snaps.length) return 0;
             // نسخة بتساوي اللي قبلها = مفيش تغيير حقيقي (كانت بتتسجل بالفتح قبل الإصلاح) — مش تعديل
-            const sig = (v: unknown) => { try { return JSON.stringify(v); } catch (e) { void e; return ''; } };
+            // المقارنة على المحتوى الحقيقي بس: الاسم حقل عرض، واللقطة اللي بتتكتب بالفتح بتحمل الاسم جوه الكائن
+            const sig = (v: unknown) => {
+                try {
+                    if (!v || typeof v !== 'object') return JSON.stringify(v);
+                    const o = { ...(v as Record<string, unknown>) };
+                    delete o.name;
+                    return JSON.stringify(o);
+                } catch (e) { void e; return ''; }
+            };
             let lastReal = snaps[0];
             for (let i = 1; i < snaps.length; i += 1) {
                 if (sig(snaps[i].project) !== sig(snaps[i - 1].project)) lastReal = snaps[i];
@@ -4852,7 +4860,7 @@ export function App() {
                 >بند فاضي</button>
                 <button type="button" title="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" aria-label="يحسب المدة والعلاقات والجدول كله من الكمية والإنتاجية في خطوة واحدة" className="boq-btn is-primary" disabled={aiBusy} onClick={() => void runAi(null, '')}>{aiBusy ? 'بيقدّر…' : 'قدّر تلقائيًا'}</button>
                 <button type="button" title="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" aria-label="يحسب المدة من قواعد ثابتة لكل نوع بند، ومن غير ما يلمس العلاقات اللي ظبطتها" className="boq-btn" onClick={() => { update(rulesEstimate(project)); setImportNote('اتقدّرت كل البنود بالقواعد الهندسية (إنتاجية من المكتبة وعلاقات من تسلسل المراحل).'); }}>قدّر بالقواعد الهندسية</button>
-                <button type="button" title="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" aria-label="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" className="boq-btn is-quiet" onClick={() => { void kbProposals(project).then((sug) => { let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }); }}>اقترح العلاقات بس</button>
+                <button type="button" title="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" aria-label="يقترح علاقات السابق/اللاحق بس — المدة والبيانات تفضل زي ما هي" className="boq-btn is-quiet" onClick={() => { void kbProposals(project).then((s0) => { const sug = crossSectionProposals(s0); let added = 0; const items = sug.items.map((it) => { const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id)); const preds = (it.preds || []).filter((p) => { if (p.status !== 'suggested') return true; const k = p.id; if (dedup.has(k)) { added -= 1; return false; } dedup.add(k); added += 1; return true; }); return preds.length === (it.preds || []).length ? it : { ...it, preds }; }); const next = { ...sug, items }; update(next); projectRef.current = next; const found = auditLinks(next); setLinkAudit(found); setImportNote(added > 0 ? `ضفنا ${added} رابط جديد من قاعدة التسلسل كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».` : 'مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.'); }); }}>اقترح العلاقات بس</button>
             </div>
             <div className="boq-tools">
                 <input className="boq-input" value={qName} onChange={(event) => setQName(event.target.value)} placeholder="اسم بند جديد…" aria-label="اسم البند" />
