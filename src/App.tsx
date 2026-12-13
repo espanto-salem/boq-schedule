@@ -817,7 +817,14 @@ export function App() {
     const [autoAuditState, setAutoAuditState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
     const auditFpRef = useRef('');
     useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => { setToast(''); setUndo(null); }, undo ? 20000 : 6000); return () => clearTimeout(t); }, [toast]);
-    const [page, setPage] = useState('schedule');
+    // التاب الحالي بيتحفظ في الجلسة: أي إعادة تحميل (تحديث نسخة، رجوع من السكون) ما ترجّعش المستخدم للجدول وهو في نص شغل
+    const [page, setPage] = useState<string>(() => {
+        try {
+            const saved = sessionStorage.getItem('boq.page.v1') || '';
+            return Object.keys(NAV_PATHS).includes(saved) ? saved : 'schedule';
+        } catch (e) { void e; return 'schedule'; }
+    });
+    useEffect(() => { try { sessionStorage.setItem('boq.page.v1', page); } catch (e) { void e; } }, [page]);
     const [railRaw, setRailRaw] = useLocalState('boq.side.rail.v1', false);
     const railPref = railRaw === true;
     const railOn = railPref && (page === 'schedule' || page === 'items');
