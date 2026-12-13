@@ -1130,6 +1130,8 @@ export function App() {
     // عدّاد بيزيد كل مرة الشبكة ترجع — بيعيد تشغيل الرفع للسحابة من غير ما المستخدم يعمل أي حاجة
     const [netBack, setNetBack] = useState(0);
     const [netBackMsg, setNetBackMsg] = useState('');
+    // تاب تاني عدّل بعدنا: الكتابة اترفضت — البانر ده بيفضل لحد ما يعمل ريفريش
+    const [staleBlock, setStaleBlock] = useState(false);
     // الشريط بياخد مساحة في التخطيط: بنقيس طوله وطول التاب بار ونحطهم في متغيرات CSS، فمفيش حاجة بتتغطى
     const offBarRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
@@ -1167,6 +1169,7 @@ export function App() {
         // تاب تاني عدّل بعدنا → الكتابة اترفضت: نقولها للمستخدم على طول بدل ما تعديله يضيع في صمت
         const onBlocked = () => setToast('تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة احتياطية الأول.');
         window.addEventListener('boq:writeblocked', onBlocked);
+        window.addEventListener('boq:writeblocked', () => setStaleBlock(true));
         return () => window.removeEventListener('boq:writeblocked', onBlocked);
     }, []);
     useEffect(() => {
@@ -5749,7 +5752,7 @@ export function App() {
             <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}<button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setLibOpen(true); }}><i><NavIco k="projects" /></i><span>مكتبة المشاريع</span></button></div>
             </>, document.body)}
         </nav>
-        {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
+        {toast ? <div className="boq-toast" role="status">{toast}{undo && !staleBlock ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
@@ -5850,6 +5853,10 @@ export function App() {
         </div>, document.body)}
         {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
             <span>{net ? netBackMsg : 'مفيش نت — كمّل شغلك عادي: كل تعديل بيتحفظ على جهازك، وأول ما الشبكة ترجع بيتزامن مع حسابك لوحده.'}</span>
+        </div>, document.body)}
+        {staleBlock && createPortal(<div className="boq-offlinebar is-back is-stale" role="alert">
+            <span>تعديلك ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر التعديل — أو نزّل نسخة من شغلك الأول.</span>
+            <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => window.location.reload()}>ريفريش</button>
         </div>, document.body)}
         {createPortal(<div className="boq-verbar">
             <span className="boq-ver" dir="ltr" title={`رقم البناء الكامل: ${typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}`}>نسخة{"\u00A0"}{typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}</span>

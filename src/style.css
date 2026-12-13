@@ -4704,3 +4704,11 @@ html body .boq-delay-add > *, html body .boq-delay-add .boq-datef, html body .bo
 @media (min-width: 701px) {
   html body .boq-itable .boq-icell.is-name, html body .boq-itable .boq-icell.is-name > b { -webkit-line-clamp: unset !important; display: block !important; overflow: visible !important; white-space: normal !important; max-height: none !important; text-overflow: clip !important; }
 }
+
+/* بانر «تاب تاني عدّل» فوق مش تحت: لازم يتشاف قبل أي حاجة تانية */
+.boq-offlinebar.is-stale { top: 0; bottom: auto; border-radius: 0 0 14px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+
+/* بانر «تاب تاني عدّل» — أحمر ومضغوط وفوق، مش أخضر زي «رجعت الشبكة» */
+.boq-offlinebar.is-stale { top: 0; bottom: auto; background: var(--ds-red, #c0392b); color: #fff; border-radius: 0 0 14px 14px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+.boq-offlinebar.is-stale > span { flex: 1 1 220px; font-size: 13px; line-height: 1.5; }
+.boq-offlinebar.is-stale > button { flex: 0 0 auto; min-height: 44px; padding-inline: 14px; background: rgba(255,255,255,.16); border-radius: 10px; color: #fff; }
