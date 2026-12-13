@@ -19,7 +19,7 @@ const typeOf = new Map<string, string>();
 const TARGET_COUNT = new Map<string, number>();
 let KB_MIN = 3;
 /** مفاتيح تجارب القياس (الافتراضي = السلوك المنشور). مش بتتغير في التطبيق. */
-export const KB_TUNE = { support: 'share' as 'fixed20' | 'share', forward: false, relThreshold: false };
+export const KB_TUNE = { support: 'fixed20' as 'fixed20' | 'share', forward: false, relThreshold: false };
 let kbReady = false;
 let kbLoading: Promise<void> | null = null;
 
