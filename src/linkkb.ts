@@ -18,6 +18,8 @@ const typeOf = new Map<string, string>();
 // ترتيب الفئات زي اللي اتقاس في الـholdout: عدد مرات ظهور الفئة كهدف (الأقل الأول)
 const TARGET_COUNT = new Map<string, number>();
 let KB_MIN = 3;
+/** مفاتيح تجارب القياس (الافتراضي = السلوك المنشور). مش بتتغير في التطبيق. */
+export const KB_TUNE = { support: 'share' as 'fixed20' | 'share', forward: false, relThreshold: false };
 let kbReady = false;
 let kbLoading: Promise<void> | null = null;
 
@@ -91,16 +93,21 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
         const all = opts?.pool === 'all';           // بركة واسعة (كل البنود) — للقياس، الافتراضي زي ما هو
         const from = Math.max(0, i - CAP);
         const ranked: { it: Item; c: string; s: number }[] = [];
-        for (let j = all ? 0 : from; j < (all ? items.length : i); j++) {
-            if (all && j === i) continue;
+        const jEnd = all || KB_TUNE.forward ? items.length : i;
+        for (let j = all ? 0 : from; j < jEnd; j++) {
+            if (j === i) continue;
             const other = items[j];
             const oc = cat.get(other.id);
             if (!oc || oc === cc) continue;                                  // نفس الفئة مش رابط مقترح
             if ((cur.preds || []).some((p) => p.id === other.id)) continue;   // موجود أصلاً
             if ((other.preds || []).some((p) => p.id === cur.id)) continue;   // اتجاه معاكس موجود
-            const sup = Math.min(1, pairCount(oc, cc) / 20);
+            const pairN = pairCount(oc, cc);
+            // fixed20 = المنشور؛ share = نسبة شرطية: كام مشروع فيه oc قبل cc من إجمالي مشاريع cc
+            const sup = KB_TUNE.support === 'share'
+                ? Math.min(1, (pairN / Math.max(1, TARGET_COUNT.get(cc) || 1)) * 2)
+                : Math.min(1, pairN / 20);
             const sameSec = (other.sec || '') && (other.sec || '') === (cur.sec || '') ? 1 : 0;
-            const gap = Math.min(1, (all ? Math.abs(i - j) : i - j) / 40);
+            const gap = Math.min(1, (all || KB_TUNE.forward ? Math.abs(i - j) : i - j) / 40);
             const sim = simOf(other, cur);
             const s = W.b + W.sup * sup + W.sameCat * 0 + W.sim * sim + W.sameSec * sameSec + W.gap * gap + W.hasCat * 1;
             ranked.push({ it: other, c: oc, s });
@@ -109,11 +116,13 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
         // تشخيص بس (مش بيأثر على الاقتراح): ترتيب المرشحين ودرجاتهم لكل بند
         if (diag) diag.set(cur.id, ranked.map((r) => ({ id: r.it.id, s: r.s })));
         const out: Prop[] = [];
+        // عتبة نسبية اختيارية: نقبل اللي فوق نسبة من أفضل درجة بدل شرط > 0 المطلق
+        const relCut = KB_TUNE.relThreshold && ranked.length ? ranked[0].s * 0.35 : 0;
         for (const pick of ranked) {
             if (out.length >= (opts?.top || 3)) break;
             // العتبة رجعت: شيلناها بتجربة (قرار «اعمل الأصح») لكن الدقة على guhayna نزلت 8.6% < 10%،
             // وشرط القبول كان الرجوع الفوري لو أي مشروع تحت 10%.
-            if (pick.s <= 0) break;
+            if (pick.s <= relCut) break;
             if (wouldCycle(items, pick.it.id, cur.id)) continue;
             const t = typeOf.get(`${pick.c}>${cc}`) || 'FS';
             const type = (['FS', 'SS', 'FF', 'SF'].includes(t) ? t : 'FS') as LinkType;

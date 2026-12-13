@@ -782,7 +782,7 @@ export function App() {
     const explicitOutRef = useRef(false);
     // فرق ساعة الجهاز عن السيرفر — ساعة غلط بتخلّي تجديد الدخول يفشل نهائي وFirebase بيسجّل خروج
     const clockSkewRef = useRef(0);
-    useEffect(() => { loadedRef.current = loaded; }, [loaded]);
+    useEffect(() => { loadedRef.current = loaded; if (loaded && !bootIds.current.size) libRef.current.list.forEach((e) => bootIds.current.add(e.id)); }, [loaded]);
     // لو المشاريع المحفوظة موجودة بس مقدرناش نقراها: بنوقف الكتابة ونقول للمستخدم، بدل ما نعرض المشروع التجريبي مكانها
     const [libBroken, setLibBroken] = useState(false);
     const [libRepair, setLibRepair] = useState<string[]>([]);
@@ -1275,6 +1275,8 @@ export function App() {
     }, [ready, libStored, stored, loaded]);
 
     const freshIds = useRef<Set<string>>(new Set());
+    // المشاريع اللي كانت موجودة في التخزين وقت الفتح: مش «جديدة»، فالمدقق ممنوع يكتب فوقها
+    const bootIds = useRef<Set<string>>(new Set());
     // مشروع جديد من ملف: ما بيتعملش غير لما المستخدم يأكد الاستيراد من شاشة المراجعة
     const newProjRef = useRef<{ name: string } | null>(null);
     // مشاريع اتفتحت من ملف MS Project/Primavera: علاقات الملف تفضل زي ما هي، والمدقق يقترح بس وميغيّرش
@@ -1515,7 +1517,7 @@ export function App() {
         try {
             const fixed = enforceLogic(p);
             let target = fixed.project;
-            const isFresh = freshIds.current.has(current.id) && !fileImported.current.has(current.id);
+            const isFresh = freshIds.current.has(current.id) && !fileImported.current.has(current.id) && !bootIds.current.has(current.id);
             if (!isFresh && (fixed.added || fixed.removed)) {
                 // مشروع محفوظ بيتفتح: ما نغيّرش علاقاته من نفسنا، نعرض الاقتراح بس
                 const base = auditLinks(p);
