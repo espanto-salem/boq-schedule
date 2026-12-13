@@ -3430,30 +3430,39 @@ export function App() {
     // دفعة «اقترح العلاقات بس»: تأكيد صريح قبل التنفيذ + تراجع يرجّع الحالة اللي قبلها بالظبط
     const [bulkLinksAsk, setBulkLinksAsk] = useState(false);
     const [bulkLinksUndo, setBulkLinksUndo] = useState<Project | null>(null);
+    // دفعة «اقترح العلاقات بس»: تعريف واحد بيحسب الرقم وبيبني الحالة الجديدة — المودال والتأكيد والتنفيذ كلهم بيقروا منه
+    const [bulkLinksCount, setBulkLinksCount] = useState<number | null>(null);
+    const bulkSuggestPlan = async (p: Project): Promise<{ next: Project; added: number }> => {
+        const s0 = await kbProposals(p);
+        const sug = crossSectionProposals(s0);
+        let added = 0;
+        const items = sug.items.map((it) => {
+            const dedup = new Set((it.preds || []).filter((q) => q.status !== 'suggested').map((q) => q.id));
+            const preds = (it.preds || []).filter((q) => {
+                if (q.status !== 'suggested') return true;
+                if (dedup.has(q.id)) { added -= 1; return false; }
+                dedup.add(q.id); added += 1; return true;
+            });
+            return preds.length === (it.preds || []).length ? it : { ...it, preds };
+        });
+        return { next: { ...sug, items }, added };
+    };
+    useEffect(() => {
+        if (!bulkLinksAsk) { setBulkLinksCount(null); return undefined; }
+        let live = true;
+        void bulkSuggestPlan(projectRef.current).then((plan) => { if (live) setBulkLinksCount(plan.added); }).catch(() => { if (live) setBulkLinksCount(null); });
+        return () => { live = false; };
+    }, [bulkLinksAsk]);
     const runBulkSuggest = () => {
         const before = projectRef.current;
-        void kbProposals(before).then((s0) => {
-            const sug = crossSectionProposals(s0);
-            let added = 0;
-            const items = sug.items.map((it) => {
-                const dedup = new Set((it.preds || []).filter((p) => p.status !== 'suggested').map((p) => p.id));
-                const preds = (it.preds || []).filter((p) => {
-                    if (p.status !== 'suggested') return true;
-                    const k = p.id;
-                    if (dedup.has(k)) { added -= 1; return false; }
-                    dedup.add(k); added += 1; return true;
-                });
-                return preds.length === (it.preds || []).length ? it : { ...it, preds };
-            });
+        void bulkSuggestPlan(before).then(({ next, added }) => {
             if (added <= 0) {
                 setImportNote('مفيش اقتراحات جديدة من قاعدة التسلسل للمشروع ده — علاقاتك الموجودة زي ما هي.');
                 return;
             }
             setBulkLinksUndo(before);
-            const next = { ...sug, items };
             update(next); projectRef.current = next;
-            const found = auditLinks(next);
-            setLinkAudit(found);
+            setLinkAudit(auditLinks(next));
             setImportNote(`اتكتب ${added} صف علاقة جديد في قايمة العلاقات كمقترح (مش بدل ولا تعديل لأي رابط أصلي). علاقاتك الأصلية ومدد البنود ما اتغيروش، والمقترحات مش داخلة حساب الجدول قبل ما تعتمدها من «مراجعة العلاقات».`);
         });
     };
@@ -3784,9 +3793,9 @@ export function App() {
             <div className="boq-modal-head"><h2>اقتراح علاقات</h2><button type="button" className="boq-x" aria-label="إغلاق" onClick={() => setBulkLinksAsk(false)}>×</button></div>
             <p className="boq-note">هيضيف <b>مقترحات علاقات</b> من قاعدة التسلسل على البنود اللي مفيهاش سابق.</p>
             <p className="boq-note is-warn"><b>دي مقترحات مش تعديل:</b> مدد البنود وعلاقاتك الحالية ما بتتغيرش، والمقترحات <b>مش داخلة حساب الجدول</b> قبل ما تعتمدها من «مراجعة العلاقات».</p>
-            <p className="boq-note">ممكن تضيف عدد كبير من الصفوف مرة واحدة (مشروع كبير = مئات الاقتراحات). وبعد التنفيذ تقدر ترجّع الحالة اللي قبلها بزر «تراجع عن الدفعة».</p>
+            <p className="boq-note">{bulkLinksCount === null ? 'بنحسب عدد الروابط اللي هتتضاف…' : bulkLinksCount === 0 ? 'مفيش اقتراحات جديدة للمشروع ده — مفيش حاجة هتتضاف.' : <>هيضيف <b>{bulkLinksCount === 1 ? 'رابط مقترح واحد' : bulkLinksCount === 2 ? 'رابطين مقترحين' : bulkLinksCount <= 10 ? `${bulkLinksCount} روابط مقترحة` : `${bulkLinksCount} رابط مقترح`}</b> في قايمة العلاقات.</>} وبعد التنفيذ تقدر ترجّع الحالة اللي قبلها بزر «تراجع عن الدفعة».</p>
             <div className="boq-tools">
-                <button type="button" className="boq-btn is-primary" onClick={() => { setBulkLinksAsk(false); runBulkSuggest(); }}>أيوه، اقترح العلاقات</button>
+                <button type="button" className="boq-btn is-primary" disabled={bulkLinksCount === 0} onClick={() => { setBulkLinksAsk(false); runBulkSuggest(); }}>أيوه، اقترح العلاقات</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => setBulkLinksAsk(false)}>إلغاء</button>
             </div>
         </div>

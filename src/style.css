@@ -2115,7 +2115,7 @@ html body .boq-note.is-err { background: #fdecec; color: #8a1c1c; border-inline-
   html body .boq-kpis { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to left, #000 88%, transparent); mask-image: linear-gradient(to left, #000 88%, transparent); }
   html body .boq-kpis > * { scroll-snap-align: start; }
   html body .boq-kpihint { display: block; margin: 2px 0 8px; text-align: center; font-size: 13px; color: var(--ds-ink-3); }
-  html body .boq-icell.is-name b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html body .boq-icell.is-name b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   html body .boq-irow.is-open .boq-icell.is-name b { -webkit-line-clamp: unset; }
   html body .boq-libtable tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding: 8px; margin: 6px 0; }
   html body .boq-libtable tbody tr > td:first-child { grid-column: 1 / -1; padding-bottom: 6px; }
@@ -2624,7 +2624,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
 .boq-verbar { position: fixed; z-index: 41; inset-inline-end: 10px; bottom: calc(var(--boq-tabbar-h, 0px) + 8px); display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--ds-hairline, #e3e8f2); border-radius: 999px; background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, .14); font-size: 11px; line-height: 1.6; }
 html[data-boq-theme="dark"] .boq-verbar { background: #181a20; border-color: #33363f; }
 .boq-ver { font-size: 11px; color: var(--ds-ink-4, #9a9497); letter-spacing: .6px; font-variant-numeric: tabular-nums; }
-.boq-verupd { font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--ds-ink-3, #7b8397); cursor: pointer; padding: 2px 4px; border-radius: 6px; text-decoration: underline; }
+.boq-verupd { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 11px; border: 0; background: transparent; color: var(--ds-ink-3, #7b8397); cursor: pointer; padding: 2px 4px; border-radius: 6px; text-decoration: underline; }
 .boq-verupd:hover { background: var(--ds-raised, #f4f6fb); }
 .boq-verupd.is-new { color: #b45309; font-weight: 700; }
 .boq-verupd.is-new::after { content: ' ●'; font-size: 8px; vertical-align: middle; }
@@ -4385,3 +4385,15 @@ html body .gm-zoomsel { display: none; }
   .boq-readgrid { gap: 5px 10px; }
   .boq-readgrid b { font-size: 14px; }
 }
+
+/* كارت الدرجة والحالة: أول حاجة في شاشة التحليل */
+.boq-scorecard { display: flex; align-items: stretch; gap: 12px; border: 1px solid var(--ds-hairline); border-radius: 14px; background: var(--ds-bg1); padding: 10px 12px; margin: 8px 0 12px; }
+.boq-scorecard-g { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; border-inline-end: 1px solid var(--ds-hairline); padding-inline-end: 12px; }
+.boq-scorecard-g b { font-size: 26px; line-height: 1.1; font-weight: 800; }
+.boq-scorecard-g span { font-size: 11px; color: var(--ds-ink-3); }
+.boq-scorecard-s { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.boq-scorecard-s strong { font-size: 15px; }
+.boq-scorecard-s span { font-size: 12.5px; color: var(--ds-ink-2); }
+.boq-scorecard.is-ready .boq-scorecard-g b { color: #166e4b; }
+.boq-scorecard.is-notready .boq-scorecard-g b { color: #b42318; }
+@media (max-width: 480px) { .boq-scorecard { margin: 6px 0 10px; } .boq-scorecard-g b { font-size: 23px; } }

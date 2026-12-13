@@ -225,7 +225,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                             <div className="boq-queue-head"><b>خلصت — مفيش قرارات معلّقة</b><span>الجدول جاهز للمراجعة</span></div>
                         </div>
                         : <div className="boq-queue is-done" role="status">
-                            <div className="boq-queue-head"><b>شوفت الـ{total} كلهم — فاضل {total} قرار لسه محتاج قرارك</b><span>العدّاد لسه {total}</span></div>
+                            <div className="boq-queue-head"><b>{pend.blocking === 1 ? 'قرار واحد مانع' : `${pend.blocking} قرارات مانعة`}{pend.suggested ? ` · و${pend.suggested === 1 ? 'اقتراح واحد' : pend.suggested === 2 ? 'اقتراحين' : pend.suggested <= 10 ? `${pend.suggested} اقتراحات` : `${pend.suggested} اقتراح`} مش مانع` : ''}</b><span>شوفت الـ{total} كلهم</span></div>
                             <div className="boq-queue-acts" style={{ marginTop: 8 }}><button type="button" className="boq-btn is-primary" onClick={() => setQIdx(0)}>رجّعني للأول</button></div>
                         </div>;
                 }
