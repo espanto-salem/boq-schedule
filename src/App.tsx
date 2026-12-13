@@ -8,7 +8,7 @@ import { humanCode } from './human';
 const Dashboard = lazy(() => import('./Dashboard'));
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
-import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, type LinkIssue } from './logic';
+import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, relationDefects, type LinkIssue } from './logic';
 import { EG_HOLIDAYS, HOLIDAY_COVERAGE, activeHolidayEntries, defaultPack, effectiveHolidays, packIsOn } from './egHolidays';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // M-1: شاشة «سلاحك السري» هي الأثقل ومش أول شاشة — بتتحمّل عند الطلب
@@ -2505,6 +2505,30 @@ export function App() {
         });
         return out;
     }, [project.items, project.start, project.weekend, schedule.items]);
+    // أعطال العلاقات الحقيقية بس — هي اللي بتظهر كتنبيه في أول الجدول (الاقتراحات مش تنبيه)
+    const relAudit = useMemo(() => auditLinks(project), [project]);
+    const relDefects = useMemo(() => relationDefects(project, relAudit), [project, relAudit]);
+    const repairRelations = () => {
+        const back = project;
+        const ids = new Set(project.items.map((i) => i.id));
+        let dropped = 0;
+        const seenPair = new Set<string>();
+        const cleaned = project.items.map((it) => {
+            const preds = (it.preds || []).filter((p) => {
+                if (!p || !p.id || p.id === it.id || !ids.has(p.id)) { dropped += 1; return false; }
+                const k = `${p.id}>${it.id}`;
+                if (seenPair.has(k)) { dropped += 1; return false; }
+                seenPair.add(k);
+                return true;
+            });
+            return preds.length === (it.preds || []).length ? it : { ...it, preds };
+        });
+        const fixed = enforceLogic({ ...project, items: cleaned }).project;
+        projectRef.current = fixed;
+        update(fixed);
+        setToast(`اتصلحت العلاقات: اتشال ${dropped} رابط بايظ${relDefects.total ? ' واتظبطت الاتجاهات' : ''}.`);
+        setUndo(() => () => { projectRef.current = back; update(back); setToast('رجّعنا العلاقات زي ما كانت قبل الإصلاح.'); });
+    };
     const [importDiffOpen, setImportDiffOpen] = useState(false);
     const [importDiffLimit, setImportDiffLimit] = useState(50);
     const [depSheet, setDepSheet] = useState<{ title: string; rows: { name: string; meta: string }[] } | null>(null);
@@ -4407,18 +4431,16 @@ export function App() {
             </div>
         </Callout>}
 
-        {linkAudit && linkAudit.length > 0 && project.items.length > 0 && page === 'schedule' && <Callout title={`علاقات محتاجة مراجعة (${linkAudit.length})`} tone="warning" more>
-            الترتيب اتبنى بقواعد التسلسل الهندسي، ودي النقط اللي محتاجة عينك قبل ما تعتمد الجدول. المشاريع الجديدة والمستوردة بتتصلح فيها المخالفات المؤكدة تلقائيًا مع إمكانية التراجع، والمشروع المحفوظ اللي بيتفتح مش بنغيّره من نفسنا — راجع وعدّل من «تعديل العلاقات» في صفحة الجدول:
-            {auditOpen ? <ul className="boq-issues">{linkAudit.map((issue, i) => <li key={i}>{issue.text}</li>)}</ul>
-                : <p className="boq-note">أهم ملاحظة: {linkAudit[0].text}</p>}
-            <div className="boq-audit-act">
-                <button type="button" className="boq-btn is-quiet" aria-expanded={auditOpen} onClick={() => setAuditOpen(!auditOpen)}>{auditOpen ? 'اقفل الملاحظات' : `اعرض الـ${linkAudit.length} ملاحظة`}</button>
-                {auditOpen ? <button type="button" className="boq-btn is-primary" disabled={aiLinkBusy || aiBusy} onClick={() => void runAutoLink()}>{aiLinkBusy ? 'النظام بيربط…' : 'اربطهم تلقائيًا'}</button> : null}
-                <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>فهمت</button>
-            </div>
-            {aiLinkBusy ? <AiBar label="النظام بيربط البنود المعلّقة…" prog={null} /> : null}
-            {aiLinkErr ? <p className="boq-note">{aiLinkErr}</p> : null}
-        </Callout>}
+        {page === 'schedule' && project.items.length > 0 && (relDefects.total > 0
+            ? <Callout title={`العلاقات فيها عطل حقيقي (${relDefects.total})`} tone="danger">
+                الحاجات دي بتمنع الجدول إنه يتحسب صح. زرار واحد بيصلّحها كلها، ولو مش عاجبك في «تراجع».
+                <ul className="boq-issues">{relDefects.items.map((d, i) => <li key={i}>{d.text}</li>)}</ul>
+                <div className="boq-audit-act">
+                    <button type="button" className="boq-btn is-primary" onClick={repairRelations}>صلّح العلاقات</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setLinkAudit(null)}>مش دلوقتي</button>
+                </div>
+            </Callout>
+            : <p className="boq-note" role="status">العلاقات سليمة — مفيش دورة ولا رابط معكوس ولا رابط لبند مش موجود.</p>)}
 
         {aiLinkDone ? <Callout title="الربط التلقائي خلص" tone="note">
             <div className="boq-aidone">خلصت بنجاح ✓</div>

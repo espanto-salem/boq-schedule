@@ -848,3 +848,27 @@ export function finalizeFreshProject(project: Project, rulesV: number, note: str
     const fb: FeedbackEntry[] = acc.accepted.map((a) => ({ ts: new Date().toISOString(), itemId: a.itemId, predId: a.predId, action: 'accept', note }));
     return { ...acc.project, rulesV, feedback: (acc.project.feedback || []).concat(fb) };
 }
+
+/** أعطال العلاقات الحقيقية بس: دورة، رابط معكوس، رابط لبند مش موجود، نوع مش متسق لنفس الزوج.
+ *  الاقتراحات (dayzero / unclassified / neglag / مقترح هيعمل حلقة) مش عطل — مش بتظهر كتنبيه. */
+export function relationDefects(project: Project, audit: LinkIssue[]): { total: number; items: { kind: string; text: string }[] } {
+    const out: { kind: string; text: string }[] = [];
+    const ids = new Set(project.items.map((i) => i.id));
+    audit.forEach((a) => { if (a.kind === 'cycle' && /حلقة مقفولة/.test(a.text)) out.push({ kind: 'cycle', text: a.text }); });
+    audit.forEach((a) => { if (a.kind === 'reversed') out.push({ kind: 'reversed', text: a.text }); });
+    let dangling = 0;
+    const pairTypes = new Map<string, Set<string>>();
+    project.items.forEach((it) => (it.preds || []).forEach((p) => {
+        if (!p || !p.id) return;
+        if (p.id === it.id || !ids.has(p.id)) { dangling += 1; return; }
+        const k = `${p.id}>${it.id}`;
+        const set = pairTypes.get(k) || new Set<string>();
+        set.add(String(p.type));
+        pairTypes.set(k, set);
+    }));
+    if (dangling) out.push({ kind: 'dangling', text: `${dangling} رابط بيشاور على بند مش موجود (أو على البند نفسه)` });
+    let clash = 0;
+    pairTypes.forEach((set) => { if (set.size > 1) clash += 1; });
+    if (clash) out.push({ kind: 'typeclash', text: `${clash} زوج علاقة متسجل بنوعين مختلفين في نفس المشروع` });
+    return { total: out.length, items: out };
+}
