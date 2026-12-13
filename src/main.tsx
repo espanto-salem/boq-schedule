@@ -91,39 +91,56 @@ declare const __BUILD__: string;
 // النسخة الجديدة بتوصل من الشبكة الأول (network-first للصفحة) — مفيش ريلود تلقائي ومفيش نسخة قديمة عالقة.
 try {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        // التعديلات توصل لوحدها — بس مش تحت إيده: مفيش reload وهو بيكتب أو لسه بيتفاعل
-        try {
-            let pending = false;
-            let lastTouch = Date.now();
-            const bump = () => { lastTouch = Date.now(); };
-            ['keydown', 'pointerdown', 'focusin', 'input'].forEach((t) => document.addEventListener(t, bump, true));
-            const typing = () => {
-                const el = document.activeElement as HTMLElement | null;
-                return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable === true);
-            };
-            if (!sessionStorage.getItem('boq.sw.reloaded')) {
-                navigator.serviceWorker.addEventListener('controllerchange', () => { pending = true; });
-            } else {
-                sessionStorage.removeItem('boq.sw.reloaded');
-            }
-            setInterval(() => {
-                if (!pending || typing() || Date.now() - lastTouch < 20000) return;
-                if (typeof hasPendingEdits === 'function' && hasPendingEdits()) return;
-                // ممنوع نعمل reload والتطبيق لسه بيفتح مشروع: كل reload بيرجّع «بنفتح المشروع…» من الأول،
-                // وده بيقتل أي قياس للفتح وبيخلي المستخدم يستنى من جديد. نستنى لحد ما التطبيق يبقى جاهز.
-                if ((window as unknown as { __boqReady?: boolean }).__boqReady !== true) return;
-                pending = false;
-                try { sessionStorage.setItem('boq.sw.reloaded', '1'); } catch (e) { /* ignore */ }
-                location.reload();
-            }, 5000);
-        } catch (e) { /* التخزين مقفول — بنكمل من غير reload تلقائي */ }
+        let lastTouch = Date.now();
+        const bump = () => { lastTouch = Date.now(); };
+        ['keydown', 'pointerdown', 'focusin', 'input'].forEach((t) => document.addEventListener(t, bump, true));
+        const typing = () => {
+            const el = document.activeElement as HTMLElement | null;
+            return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable === true);
+        };
+        const reloadOnce = (tag: string) => {
+            try { if (sessionStorage.getItem('boq.v.reloaded') === tag) return; sessionStorage.setItem('boq.v.reloaded', tag); } catch (e) { /* ignore */ }
+            location.reload();
+        };
+        const showBar = (tag: string) => {
+            if (document.getElementById('boq-newver')) return;
+            const d = document.createElement('div');
+            d.id = 'boq-newver';
+            d.setAttribute('role', 'status');
+            d.style.cssText = 'position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#172b4d;color:#fff;border-radius:12px;padding:10px 12px;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)';
+            const s = document.createElement('span');
+            s.textContent = 'فيه نسخة جديدة من التطبيق';
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = 'حدّث دلوقتي';
+            b.style.cssText = 'flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#edf3ff;color:#172b4d;font:700 13px system-ui,sans-serif;cursor:pointer';
+            b.addEventListener('click', () => { try { sessionStorage.removeItem('boq.v.reloaded'); } catch (e) { /* ignore */ } reloadOnce(tag); });
+            d.appendChild(s);
+            d.appendChild(b);
+            document.body.appendChild(d);
+        };
+        // النسخة اللي على السيرفر مقابل اللي في الإيد: لو مختلفين، الصفحة اللي اتقدّمت قديمة
+        const seen = async (early: boolean) => {
+            try {
+                const r = await fetch('/version.json?cb=' + Date.now(), { cache: 'no-store' });
+                const j = (await r.json()) as { v?: string };
+                if (!j || !j.v || j.v === __BUILD__) return;
+                if (early && !typing() && !hasPendingEdits()) { reloadOnce(j.v); return; }
+                if (typing() || hasPendingEdits() || Date.now() - lastTouch < 8000) { showBar(j.v); return; }
+                reloadOnce(j.v);
+            } catch (e) { /* مفيش نت — بنكمل بالنسخة المخزنة */ }
+        };
+        if (sessionStorage.getItem('boq.v.reloaded')) sessionStorage.removeItem('boq.v.reloaded');
+        navigator.serviceWorker.addEventListener('controllerchange', () => { void seen(false); });
         navigator.serviceWorker.register('/sw.js?v=' + __BUILD__, { updateViaCache: 'none' }).then((reg) => {
-            const check = () => { void reg.update().catch(() => undefined); };
+            void seen(true);
+            const check = () => { void reg.update().catch(() => undefined); void seen(false); };
             setInterval(check, 60000);
             document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-        }).catch(() => undefined);
+        }).catch(() => { void seen(true); });
     }
 } catch (e) { /* ignore */ }
+
 // تعديلات لسه ممكن تضيع: التطبيق بيعلّم الوقت ده كل ما المشروع أو المكتبة يتغيروا
 const hasPendingEdits = () => {
     try { return Number((window as unknown as { __boqDirtyUntil?: number }).__boqDirtyUntil || 0) > Date.now(); } catch (e) { void e; return false; }
