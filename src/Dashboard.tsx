@@ -199,11 +199,14 @@ export default function Dashboard({ project, schedule, an, title, onOpenItem, on
     const lateBlock = delayDays > 0;
     const [delayPlan, setDelayPlan] = useState('');
     // قرارات معلّقة = روابط مقترحة محتاجة اعتماد + بنود من غير سابق — الاعتماد مايتمش وهما موجودين
+    // نفس مصدر كارت التحليل بالظبط: الجدول المحسوب (schedule.items) مش بنود المشروع الخام،
+    // فالصفوف اللي الجدول بيستبعدها (زي صفوف العلاوات) مش بتتحسب قرار هنا وبتظهر ملاحظة هناك.
     const pendingDecisions = useMemo(() => {
+        const ids = new Set(schedule.items.map((it) => it.id));
         const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-        const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
+        const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => ids.has(pr.id)).length).length;
         return sugg + noPred;
-    }, [project.items]);
+    }, [project.items, schedule.items]);
     const canApproveNow = pendingDecisions === 0 && !astate.hardBlock && (needOv ? canOverride : canApprove) && (!lateBlock || delayPlan.trim().length >= 20);
 
     const curve = useMemo(() => {

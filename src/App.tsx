@@ -4217,7 +4217,8 @@ export function App() {
             {winW < 700 && (() => {
                 // على الموبايل: شريط القرارات بيدخل في نفس سطر الخطوات — من غير ما ياكل ارتفاع من الجدول
                 const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
+                const sids = new Set(schedule.items.map((x) => x.id));
+                const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => sids.has(pr.id)).length).length;
                 const n = sugg + noPred;
                 if (!n) return null;
                 return <button type="button" className="boq-sugpill" onClick={() => { setReviewOpen(true); window.setTimeout(() => document.querySelector('.review-panel')?.scrollIntoView({ block: 'start' }), 60); }}>
@@ -4422,7 +4423,8 @@ export function App() {
             </div>
             {winW >= 700 ? (() => {
                 const sugg = project.items.reduce((acc, it) => acc + (it.preds || []).filter((p) => p.status === 'suggested').length, 0);
-                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => project.items.some((x) => x.id === pr.id)).length).length;
+                const sids = new Set(schedule.items.map((x) => x.id));
+                const noPred = schedule.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).filter((pr) => sids.has(pr.id)).length).length;
                 const minStageNum = schedule.items.length ? Math.min(...schedule.items.map((it) => it.stage ?? 0)) : 0;
                 const n = sugg + noPred;
                 if (!n) return null;
