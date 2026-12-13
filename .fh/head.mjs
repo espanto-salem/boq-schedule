@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/repro.json','utf8')).list[0].project;
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
+const t=await p.evaluate(()=>{const s=document.body.innerText.replace(/\s+/g,' ');
+ const head=(s.match(/وده بيمنع اعتماد الجدول[^.]*\./)||[])[0]||null;
+ const local=(s.match(/[^ ]* مش مربوط بسابق[^ ]* [0-9]+/)||[])[0]||null;
+ const zero=/(مش مربوط بسابق)\s*0|0\s*(بنود مش مربوطة بسابق)/.test(s);
+ return {head, hasOldPhrase:/بند مش مربوط بسابق/.test(s), snippet: (s.match(/دورات[^·]{0,80}/)||[])[0]||null};});
+console.log(JSON.stringify(t,null,1));
+await b.close();

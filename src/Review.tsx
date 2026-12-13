@@ -149,6 +149,24 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         if (audit) setAudit({ ...audit, missing: [] });
         setNote(skipped ? `اتعمد ${acceptedTargets.length} علاقة، و${skipped} علاقة سيبتها من غير اعتماد لأنها كانت هتعمل حلقة مقفولة في الجدول.` : '');
     };
+    // رفض جماعي للاقتراحات: ضغطة واحدة تشيل كل المقترحات، وتراجع يرجّعها
+    const suggestedTotal = project.items.reduce((sum, it) => sum + (it.preds || []).filter((p) => p.status === 'suggested' || p.status === 'proposed').length, 0);
+    const [bulkRejectAsk, setBulkRejectAsk] = useState(false);
+    const [bulkRejectUndo, setBulkRejectUndo] = useState<Project | null>(null);
+    const doBulkReject = () => {
+        const before = project;
+        const items = project.items.map((it) => ({ ...it, preds: (it.preds || []).filter((p) => p.status !== 'suggested' && p.status !== 'proposed') }));
+        props.onChange({ ...project, items });
+        setBulkRejectUndo(before);
+        setBulkRejectAsk(false);
+        setNote(`اتشال ${suggestedTotal} اقتراح بضغطة واحدة — علاقاتك الأصلية ومدد البنود زي ما هي. تقدر ترجّعهم بزر «تراجع».`);
+    };
+    const undoBulkReject = () => {
+        if (!bulkRejectUndo) return;
+        props.onChange(bulkRejectUndo);
+        setBulkRejectUndo(null);
+        setNote('رجّعنا الاقتراحات اللي اتشالت.');
+    };
     const proposedTotal = proposed.length + (audit?.missing?.length || 0);
     // أثر المقترحات قبل الاعتماد: لو اعتمدت المعروض كله، النهاية والحرجة بيروحوا فين؟ وفيه حلقة؟
     // ده مش زرار اعتماد جماعي — ده تحذير بيمنع الاعتماد الأعمى
@@ -265,6 +283,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>المعتمدة ({accepted.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
+                {suggestedTotal > 0 && !bulkRejectAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => setBulkRejectAsk(true)}>ارفض كل الاقتراحات ({suggestedTotal})</button> : null}
+                {bulkRejectAsk ? <span className="boq-impact is-bad">هتشيل <b>{suggestedTotal}</b> اقتراح مرة واحدة — علاقاتك الأصلية مش هتتأثر. <button type="button" className="boq-btn is-danger" onClick={doBulkReject}>أيوه، ارفضهم كلهم</button> <button type="button" className="boq-linkbtn" onClick={() => setBulkRejectAsk(false)}>إلغاء</button></span> : null}
+                {bulkRejectUndo ? <button type="button" className="boq-linkbtn" onClick={undoBulkReject}>تراجع عن الرفض الجماعي</button> : null}
                 {/* مفيش اعتماد جماعي: الاعتماد واحد واحد بحرس حلقة — أثر الاعتماد كله معروض كتحذير */}
                 {impact ? <span className={`boq-impact${impact.cycle || impact.t1 < impact.t0 ? ' is-bad' : ''}`}>
                     لو اعتمدت الـ{impact.n} المعروضين كلهم: النهاية {impact.t0} ← {impact.t1} يوم عمل · الحرجة {impact.c0} ← {impact.c1}

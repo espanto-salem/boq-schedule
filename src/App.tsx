@@ -673,17 +673,18 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
 
 // سطر واحد في الكارتين (البنود والجدول) بيقول إن البنود دي بتمنع الاعتماد — نفس الحساب، مفيش نسختين
 function NoLinkGateLine({ noPred, schedule }: { noPred: { id: string; stage?: number }[]; schedule: { items: { id: string; stage?: number }[] } }) {
-    const minStage = schedule.items.length ? Math.min(...schedule.items.map((it) => it.stage ?? 0)) : 0;
-    const blocked = noPred.filter((it) => {
-        const calc = schedule.items.find((x) => x.id === it.id);
-        return (calc?.stage ?? 0) > minStage;
-    });
+    // تعريف واحد للجذر: بند مالوش رابط داخل وبدايته = أول يوم في الجدول مش «ناقص سابق».
+    // نفس القاعدة اللي الفحص المحلي بيستخدمها، فالرقمين ما يتخانقوش.
+    const startOf = (id: string) => {
+        const calc = schedule.items.find((x) => x.id === id) as unknown as { es?: number } | undefined;
+        return calc?.es || 0;
+    };
+    const minStart = schedule.items.length ? Math.min(...schedule.items.map((it) => (it as unknown as { es?: number }).es || 0)) : 0;
+    const blocked = noPred.filter((it) => startOf(it.id) > minStart + 0.01);
     if (!blocked.length) return null;
     const n = blocked.length;
     const word = n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
-    const total = noPred.length;
-    const totWord = total === 1 ? 'بند واحد' : total === 2 ? 'بندين' : total <= 10 ? `${total} بنود` : `${total} بند`;
-    return <b className="boq-blockline">{total > n ? `وده بيمنع اعتماد الجدول: ${totWord} مش مربوطين بسابق — ${word} منهم بيبدأوا بعد بداية المشروع — اربطهم أو استخدم «اربطهم تلقائي». ` : `وده بيمنع اعتماد الجدول: ${word} من مرحلة لاحقة ولسه مش مربوط بسابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
+    return <b className="boq-blockline">{`وده بيمنع اعتماد الجدول: ${word} بيبدأ بعد بداية المشروع ولسه مش مربوط بسابق — اربطه أو استخدم «اربطهم تلقائي». `}</b>;
 }
 
 function GanttLazy({ children }: { children: React.ReactNode }) {

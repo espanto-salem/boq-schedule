@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const proj=JSON.parse(readFileSync('/tmp/p266.json','utf8'));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
+await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2400);
+const counts=()=>p.evaluate(()=>{const j=JSON.parse(localStorage.getItem('boq.projects.v1')); const pr=j.list.find(x=>x.id==='l1').project; let sug=0,tot=0; pr.items.forEach(it=>{tot+=(it.preds||[]).length; (it.preds||[]).forEach(x=>{if(x.status==='suggested'||x.status==='proposed') sug++;});}); return {sug,tot};});
+// روابط → مراجعة العلاقات
+await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(b=>(b.textContent||'').trim()==='الجدول'); t&&t.click();});await W(2500);
+await p.evaluate(()=>{const bt=[...document.querySelectorAll('button,a')].find(b=>(b.textContent||'').trim()==='مراجعة العلاقات'); bt&&bt.click();});await W(2500);
+const before=await counts();
+const btn=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/ارفض كل الاقتراحات/.test(x.textContent||'')); if(!b) return null; b.click(); return (b.textContent||'').trim();});
+await W(800);
+const confirmTxt=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('مرة واحدة'); return i>=0?t.slice(Math.max(0,i-90),i+120):null;});
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/أيوه، ارفضهم/.test(x.textContent||'')); b&&b.click();});await W(1500);
+const after=await counts();
+const note=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' '); const i=t.indexOf('بضغطة واحدة'); return i>=0?t.slice(Math.max(0,i-40),i+150):null;});
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/تراجع عن الرفض الجماعي/.test(x.textContent||'')); b&&b.click();});await W(1500);
+const undone=await counts();
+await p.screenshot({path:'/downloads/v390-34-bulkreject.png'});
+console.log(JSON.stringify({btn,before,confirmTxt,after,note,undone},null,1));
+await b.close();
