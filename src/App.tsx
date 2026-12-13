@@ -5388,6 +5388,7 @@ export function App() {
         </section>}
 
         {page === 'progress' && <section className="boq-sec" id="boq-s8">
+            <p className="boq-caption boq-baseline-state" role="status">{project.baselinePlan ? `خط الأساس: مجمّد في ${fmtDate(new Date(project.baselinePlan.at))}` : 'خط الأساس: مش مثبّت — «المخطط» هنا من الخطة الحالية، والمقارنة هتتحسب أول ما تثبّته.'}</p>
         <Group label="المتابعة: الفعلي مقابل المخطط" heading>
             <Paragraph>اختار تاريخ المتابعة واكتب نسبة الإنجاز الفعلية لكل بند، والتطبيق يقارنها بالمخطط ويطلعلك البنود المتأخرة ومؤشر الأداء. البند اللي لسه ما اتسجّلش ليه إنجاز بيظهر «لم يُسجَّل بعد» ومش بيتحسب متأخر.</Paragraph>
             {project.sanityFlags && project.sanityFlags.length ? <div className="boq-callout is-warn">
