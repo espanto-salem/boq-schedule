@@ -1557,11 +1557,15 @@ export function rulesEstimate(project: Project): Project {
 
 /** عدد + معدود بالعربي: 1 مفرد، 2 مثنى، من 3 لـ10 جمع، من 11 فوق مفرد بعد الرقم */
 export function arNoun(n: number, one: string, two: string, few: string, many: string): string {
-    const v = Math.abs(Math.round(n));
+    // الرقم بيوصل أحيانًا منسّق من العرض («1,190») — Math.round على نص بفاصلة بيرجّع NaN
+    // وكان بيطبع «اتعرفنا على 1,190 من NaN بند» للمستخدم
+    const raw = typeof n === 'number' ? n : Number(String(n).replace(/[,\u066C\s]/g, ''));
+    if (!Number.isFinite(raw)) return `${String(n)} ${many}`;
+    const v = Math.abs(Math.round(raw));
     return v === 1 ? one : v === 2 ? two : v >= 3 && v <= 10 ? `${v} ${few}` : `${v} ${many}`;
 }
-export const arBand = (n: number): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
-export const arDay = (n: number): string => arNoun(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
+export const arBand = (n: number | string): string => arNoun(n, 'بند واحد', 'بندين', 'بنود', 'بند');
+export const arDay = (n: number | string): string => arNoun(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 
 /**
  * المدة المعروضة: أيام كاملة لما تكون كاملة، وأيام + ساعات لما تبقى كسرية على تقويم البند.

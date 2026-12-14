@@ -3000,7 +3000,9 @@ html body .boq-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none
 /* إجازات المشروع: الشريحة المختارة بعلامة ✓ وخلفية، والتقويم الرسمي كـ switch (parent 15:02) */
 html body .boq-pill.is-on { background: var(--ds-accent, #e0674a) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; }
 html body .boq-pill.is-on::before { content: ""; }
-html body .boq-switch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ds-line, #e6eaf2); background: var(--ds-bg1, #fff); color: var(--ds-ink-2, #334155); cursor: pointer; font: inherit; font-size: 13px; }
+html body .boq-switch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ds-line, #e6eaf2); background: var(--ds-bg1, #fff); color: var(--ds-ink-2, #334155); cursor: pointer; font: inherit; font-size: 13px; min-height: 44px; }
+/* شريحة الإجازة: زرار الشيل كان 34×40 على 390 — بقى 44×44 (بره أي @media عشان ينطبق على كل المقاسات) */
+html body .boq-chips2 > span > button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1; padding: 0; }
 html body .boq-switch .boq-switch-knob { width: 34px; height: 18px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s ease; flex: 0 0 auto; }
 html body .boq-switch .boq-switch-knob::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s ease; }
 html body .boq-switch.is-on { border-color: #1d7a4d; color: #14532d; }
@@ -3468,6 +3470,14 @@ html body .boq-side.is-rail .boq-userchip { width: 44px; height: 44px; padding: 
 html body .boq-side.is-rail .boq-railbtn { width: 28px; height: 28px; }
 html body .boq-side.is-rail .boq-userchip { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 html body .boq-side.is-rail .boq-useravatar { width: 38px; height: 38px; font-size: 15px; }
+/* وضع الـrail: حاوية المشروع مخفية، فزر السحابة كان بيطلع 0×0 ومفيش حاجة بتوجّه المستخدم ليه.
+   القاعدة هنا بره أي @media عشان تنطبق على كل المقاسات. */
+html body .boq-side.is-rail .boq-side-proj { display: flex !important; justify-content: center; width: 100% !important; padding: 0 !important; }
+html body .boq-side.is-rail .boq-side-proj > *:not(.boq-side-acts) { display: none !important; }
+html body .boq-side.is-rail .boq-side-acts { display: flex !important; justify-content: center; width: 100% !important; gap: 0 !important; padding: 0 !important; }
+html body .boq-side.is-rail .boq-side-acts > *:not(.boq-sidecloud) { display: none !important; }
+html body .boq-side.is-rail .boq-sidecloud { width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; margin: 0 auto !important; border-radius: 12px !important; font-size: 0 !important; gap: 0 !important; }
+html body .boq-side.is-rail .boq-sidecloud svg { width: 19px !important; height: 19px !important; }
 
 /* شريط النظرة العامة بشكل Vela — ألوان جدول نفسها (parent 21:50) */
 html body .boq-vz { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 14px 0 18px; align-items: stretch; }

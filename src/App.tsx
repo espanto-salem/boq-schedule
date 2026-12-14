@@ -1283,6 +1283,8 @@ export function App() {
     const fileImported = useRef<Set<string>>(new Set());
     // بصمة آخر كتابة: نفس المحتوى ما بيعملش كتابة تانية — مفيش savedAt بيتحرك ولا إصدار جديد بيتسجل من مجرد فتح
     const lastWriteFp = useRef<string>('');
+    // أكبر حجم مكتبة اتخزن بنجاح — بنستخدمه عشان مانعملش فحص مساحة مع كل تعديل صغير
+    const lastOkBytes = useRef<number>((() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })());
     const projectFp = (lib: Lib): string => {
         try {
             const row = lib.list.find((e) => e.id === lib.current) || lib.list[0];
@@ -1293,12 +1295,12 @@ export function App() {
             return JSON.stringify([lib.current, shape, row.project]);
         } catch (e) { void e; return ''; }
     };
-    const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean; noVersion?: boolean }) => {
+    const commit = (next: Lib, savedOpen = false, opts?: { allowShrink?: boolean; noVersion?: boolean }): boolean => {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
         // مفيش كتابة لو المحتوى زي اللي متخزن فعلًا (مش زي اللي في الذاكرة: أول بذر للديمو لازم يتكتب)
         const fp = projectFp(next);
         const storedFp = (() => { try { const raw = localStorage.getItem('boq.projects.v1'); return raw ? projectFp(JSON.parse(raw) as Lib) : ''; } catch (e) { void e; return ''; } })();
-        if (fp && (fp === lastWriteFp.current || fp === storedFp)) return;
+        if (fp && (fp === lastWriteFp.current || fp === storedFp)) return true;
         try {
             // أي صف كان متخزن واختفى من الكتابة الجديدة — جهاز أو سحابة — لازم يبقى وراه مسح صريح
             const known = new Set(libRef.current.list.map((e) => e.id));
@@ -1306,9 +1308,33 @@ export function App() {
             if (lost.length && !(opts && opts.allowShrink)) {
                 const names = libRef.current.list.filter((e) => lost.includes(e.id)).map((e) => e.name || 'مشروع بدون اسم');
                 setToast(`وقفنا حفظ كان هيشيل ${arProj(lost.length)} من على جهازك (${names.slice(0, 3).join(' · ')}${names.length > 3 ? ' …' : ''}). المشاريع زي ما هي، ولو عايز تشيل واحد امسحه بنفسك.`);
-                return;
+                return false;
             }
         } catch (e) { void e; }
+        // حرس واحد على كل مسارات الكتابة (استيراد، نسخة، تحديث، فتح ملف): لو المكتبة الجديدة مش هتدخل
+        // التخزين، ما نغيّرش الذاكرة ولا نكتب ولا نعرض رسالة نجاح — قبل كده كان الحرس على مسار الاستيراد بس،
+        // فمسار «اتفتح كمشروع جديد» كان بيعدّي ويكتب لقطة ويترك شاشة فيها مشروع فاضي وتوست بيقول إنه اتفتح.
+        const fitsNow = (() => {
+            try {
+                const need = JSON.stringify(next).length;
+                if (need <= lastOkBytes.current) return true;
+                const probe = '__boq_write_probe__';
+                let fits = false;
+                try { localStorage.setItem(probe, 'x'.repeat(need)); fits = true; } catch (e) { void e; }
+                try { localStorage.removeItem(probe); } catch (e) { void e; }
+                if (fits) { lastOkBytes.current = need; return true; }
+                let lo = 0; let hi = 8 * 1024 * 1024;
+                for (let i = 0; i < 10; i += 1) {
+                    const mid = Math.floor((lo + hi) / 2);
+                    try { localStorage.setItem(probe, 'x'.repeat(mid)); lo = mid; } catch { hi = mid; }
+                }
+                try { localStorage.removeItem(probe); } catch (e) { void e; }
+                // الطلب الحقيقي = المكتبة + لقطة سجل النسخ (بتتكتب بنفس الحجم بعد كده)
+                setImportSpace({ need: need * 2, free: lo });
+                return false;
+            } catch (e) { void e; return true; }
+        })();
+        if (!fitsNow) return false;
         try { if (savedOpen) throw new Error('saved'); const had = new Set(libRef.current.list.map((e) => e.id)); next.list.forEach((e) => { if (!had.has(e.id)) freshIds.current.add(e.id); }); } catch (e) { void e; }
         // ثبات الهوية: صف السحابة بيفضل بمعرّفه المحلي الأول — صف تاني بنفس cloudId مينفعش يستبدله ويسيب المستخدم فاكر إن مشروعه اتغيّر
         try {
@@ -1343,6 +1369,7 @@ export function App() {
                 }, 1500);
             }
         } catch (e) { void e; }
+        return true;
     };
     // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
     const lastEditFor = (entry?: { id?: string; savedAt?: number } | null): number => {
@@ -3329,7 +3356,7 @@ export function App() {
         const d = dupAsk; if (!d) return;
         setDupAsk(null);
         fileImported.current.add(d.id); freshIds.current.delete(d.id);
-        commit({ current: d.id, list: libRef.current.list.map((e) => (e.id === d.id ? { ...e, project: d.project } : e)) });
+        if (!commit({ current: d.id, list: libRef.current.list.map((e) => (e.id === d.id ? { ...e, project: d.project } : e)) })) { setInteropMsg(''); return; }
         setImportNote(dupNote(d.name, d, 'اتحدّث'));
         setToast(`اتحدّث «${d.name}» ببيانات الملف: ${d.project.items.length} نشاط.`);
         setInteropMsg('');
@@ -3343,7 +3370,7 @@ export function App() {
         while (taken.has(nm)) { nm = `${d.name} (${stamp} ${n})`; n += 1; }
         const id = uid(); keepNoteFor.current = id; setOpenId(null);
         fileImported.current.add(id); freshIds.current.delete(id);
-        commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: d.project }]) });
+        if (!commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: d.project }]) })) { setInteropMsg(''); return; }
         setImportNote(dupNote(nm, d, 'اتفتح كمشروع جديد'));
         setToast(`اتفتح «${nm}» كمشروع جديد: ${d.project.items.length} نشاط.`);
         setInteropMsg('');
@@ -4243,8 +4270,8 @@ export function App() {
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
-                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
-                        : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
+                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" aria-label="سجّل الدخول عشان تفتح السحابة" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
+                        : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" aria-label="احفظ المشروع في السحابة" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                     {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
             <div className="boq-verify-card">
                 <div className="boq-verify-ic" aria-hidden>✉</div>
@@ -4328,14 +4355,14 @@ export function App() {
                         </div>
                     </div>, document.body)}
                     {importSpace && createPortal(<div className="boq-modal-back" onClick={() => setImportSpace(null)}>
-                        <div className="boq-modal" role="dialog" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
+                        <div className="boq-modal" role="alertdialog" aria-live="assertive" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مساحة التخزين مش كفاية — الاستيراد ما اتنفذش</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportSpace(null)}>×</button></div>
                             <p>المشروع الجاي محتاج حوالي <b>{(importSpace.need / 1048576).toFixed(1)} ميجا</b>، والمتاح على المتصفح دلوقتي <b>{(importSpace.free / 1048576).toFixed(1)} ميجا</b>.</p>
                             {importSpace.need > 5 * 1048576
                                 ? <p><b>المشروع ده أكبر من تخزين المتصفح كله (حوالي 5 ميجا)</b> — مش هيلاقي مكان حتى لو مسحت مشاريع قديمة. سجّل الدخول عشان يتزامن مع السحابة، أو قسّم المقايسة على أكتر من ملف واستورد كل جزء في مشروع.</p>
                                 : <p>لو استوردنا، المشروع مش هيتحفظ على الجهاز وهتضيّع شغلك. قبل ما تستورد: نزّل نسخة احتياطية، امسح مشروع قديم مش محتاجه، أو سجّل الدخول عشان المشروع يتزامن مع السحابة.</p>}
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                                <button type="button" className="boq-btn is-primary" onClick={() => { downloadBackup(); setImportSpace(null); }}>نزّل نسخة احتياطية</button>
+                                <button type="button" className="boq-btn is-primary" aria-label="نزّل نسخة احتياطية من كل مشاريعك قبل الاستيراد" onClick={() => { downloadBackup(); setImportSpace(null); }}>نزّل نسخة احتياطية</button>
                                 <button type="button" className="boq-btn" onClick={() => setImportSpace(null)}>اقفل</button>
                             </div>
                         </div>
@@ -5768,7 +5795,7 @@ export function App() {
                     <button type="button" className="boq-btn" onClick={addHoliday} disabled={!holidayInput}>+ أضف إجازة</button>
                 </div>
                 <div className="boq-chips2">
-                    {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}{hitSet.has(day) ? <b className="boq-holin"> · جوه المدة</b> : null}<button type="button" aria-label="شيل الإجازة" onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
+                    {(project.holidays || []).map((day) => <span key={day}>{fmtFull(parseISO(day))}{hitSet.has(day) ? <b className="boq-holin"> · جوه المدة</b> : null}<button type="button" aria-label={`شيل إجازة ${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`} onClick={() => update({ ...project, holidays: (project.holidays || []).filter((other) => other !== day) })}>×</button></span>)}
                     {!(project.holidays || []).length ? <em className="boq-muted">مفيش إجازات مضافة. الجدول بيحسب الراحة الأسبوعية بس.</em> : <em className="boq-muted">إجازات مضافة ({(project.holidays || []).length}) — دوس × عشان تشيل أي إجازة.</em>}
                 </div>
             </div>

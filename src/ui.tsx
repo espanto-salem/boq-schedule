@@ -108,7 +108,8 @@ export function Paragraph({ children }: { children?: React.ReactNode }) { return
 export function Caption({ children }: { children?: React.ReactNode }) { return <p className="boq-caption">{children}</p>; }
 export function Callout({ title, tone, children, more }: { title: string; tone?: string; children?: React.ReactNode; more?: boolean }) {
     const [open, setOpen] = useState(false);
-    return <div className={`boq-callout is-${tone || 'note'}${more && !open ? ' is-clamped' : ''}`}>
+    const warn = tone === 'warning';
+    return <div className={`boq-callout is-${tone || 'note'}${more && !open ? ' is-clamped' : ''}`} role={warn ? 'alert' : undefined} aria-live={warn ? 'assertive' : undefined}>
         <strong>{title}</strong>
         <div>{children}</div>
         {more ? <button type="button" className="boq-callout-more" onClick={() => setOpen(!open)}>{open ? 'أقل' : 'التفاصيل'}</button> : null}
