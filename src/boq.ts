@@ -1012,6 +1012,28 @@ export function compute(project: Project, constraints?: Record<string, number>):
             if (finish >= best && finish > 0) { best = finish; endDriverId = item.id; }
         }
     }
+    // معلَم «بداية المشروع»: بيتولد تلقائي، وأي بند ملهوش سابق بيتربط بيه FS
+    // عشان مفيش بند يبقى «سايب» في أول الشبكة من غير جذر واضح.
+    let startId: string | undefined;
+    if (!cycle && out.length) {
+        const looseStarts = out.filter((it) => !adjust.has(it.id) && !it.milestone && (it.preds || []).length === 0);
+        if (looseStarts.length) {
+            startId = '__start';
+            const base = looseStarts[0] as Computed;
+            const at = 0;
+            const startMs: Computed = {
+                ...base, id: startId, code: '', name: 'بداية المشروع', milestone: true,
+                dur: 0, es: at, ef: at + 1, ls: at, lf: at + 1, tf: 0, ff: 0, critical: true,
+                preds: [], manual: 0, manualSet: true, prod: 0, qty: 0,
+            };
+            out.forEach((it, i) => {
+                if (it.id === startId || adjust.has(it.id) || it.milestone) return;
+                if ((it.preds || []).length) return;
+                out[i] = { ...it, preds: [{ id: startId, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط ببداية المشروع: البند ملهوش سابق', status: 'accepted' as const }] };
+            });
+            out.push(startMs);
+        }
+    }
     // معلَم «تسليم المشروع»: بيتولد تلقائي عشان النهاية تبقى أقصى نهاية فعلية لكل الأنشطة،
     // مش صدفة بند واحد سايب من غير لاحق. ده التغيير التلقائي الوحيد في الربط.
     let finishId: string | undefined;
@@ -1021,7 +1043,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
         // (كانت بتخلي بند 7 يبان «ليه لاحق» وهو مش متوصل بأي نشاط)
         out.forEach((item) => { if (adjust.has(item.id)) return; (item.preds || []).forEach((pred) => { if (pred && pred.id) hasSucc.add(pred.id); }); });
         const openEnds = out.filter((item) => !adjust.has(item.id) && !item.milestone && !hasSucc.has(item.id));
-        if (openEnds.length > 1) {
+        if (openEnds.length >= 1) {
             finishId = '__finish';
             // المعلَم على حد نهاية المشروع: بدايته = نهايته، وef = es + 1 عشان كل الشاشات اللي بتحسب
             // تاريخ النهاية بـ(ef - 1) تطلع نفس اليوم مش اليوم اللي قبله

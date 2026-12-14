@@ -842,11 +842,51 @@ export function autoAcceptRels(project: Project): { project: Project; accepted: 
     return { project: { ...project, items }, accepted };
 }
 
+/**
+ * معلما البداية والنهاية: كل بند ملهوش سابق بيتربط بمعلم «بداية المشروع» (FS)،
+ * وكل بند ملهوش لاحق بيتربط بمعلم «تسليم المشروع» (FS).
+ * المعلمان بنود حقيقية في المشروع (مش حساب وقت العرض) عشان العلاقات تبان في مدير العلاقات وتتحفظ.
+ * بيرجع نفس المشروع لو مفيش حاجة سايبة (مفيش كتابة زيادة).
+ */
+export function linkProjectEnds(project: Project): Project {
+    const adjust = /^(تعديل سعري|علاوة|فرق سعر)/;
+    const isAdj = (it: Item) => it.adjustment === true || adjust.test(String(it.name || ''));
+    const real = project.items.filter((it) => !it.milestone && !isAdj(it));
+    if (!real.length) return project;
+    const ids = new Set(project.items.map((it) => it.id));
+    const hasPred = new Set<string>();
+    const hasSucc = new Set<string>();
+    real.forEach((it) => {
+        (it.preds || []).forEach((p) => {
+            if (!p || !p.id || !ids.has(p.id)) return;
+            hasPred.add(it.id);
+            hasSucc.add(p.id);
+        });
+    });
+    const looseStarts = real.filter((it) => !hasPred.has(it.id));
+    const looseEnds = real.filter((it) => !hasSucc.has(it.id));
+    let items = project.items.slice();
+    const baseOf = (src: Item) => ({ ...src, code: '', dur: 0, qty: 0, rate: 0, manual: 0, manualSet: true, prod: 0, milestone: true as const });
+    if (looseStarts.length && !items.some((it) => it.id === '__start')) {
+        const ms: Item = { ...baseOf(looseStarts[0] as Item), id: '__start', name: 'بداية المشروع', preds: [] };
+        items = items.map((it) => (looseStarts.some((x) => x.id === it.id)
+            ? { ...it, preds: [{ id: '__start', type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط ببداية المشروع: البند ملهوش سابق', status: 'accepted' as const }, ...(it.preds || [])] }
+            : it));
+        items = [ms, ...items];
+    }
+    if (looseEnds.length && !items.some((it) => it.id === '__finish')) {
+        const ms: Item = { ...baseOf(looseEnds[0] as Item), id: '__finish', name: 'تسليم المشروع', preds: looseEnds.map((it) => ({ id: it.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط بنهاية المشروع: البند ملهوش لاحق', status: 'accepted' as const })) };
+        items = [...items, ms];
+    }
+    return { ...project, items };
+}
+
 // مشروع جديد أو مقايسة مستوردة بتجهز نهائيًا: اعتماد آلي لكل العلاقات المقترحة + ختم نسخة القواعد + تسجيل كل اعتماد في سجل الملاحظات
 export function finalizeFreshProject(project: Project, rulesV: number, note: string): Project {
     const acc = autoAcceptRels(project);
+    const linked = linkProjectEnds(acc.project);
     const fb: FeedbackEntry[] = acc.accepted.map((a) => ({ ts: new Date().toISOString(), itemId: a.itemId, predId: a.predId, action: 'accept', note }));
-    return { ...acc.project, rulesV, feedback: (acc.project.feedback || []).concat(fb) };
+    return { ...linked, rulesV, feedback: (linked.feedback || []).concat(fb) };
 }
 
 /** أعطال العلاقات الحقيقية بس: دورة، رابط معكوس، رابط لبند مش موجود، نوع مش متسق لنفس الزوج.
