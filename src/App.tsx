@@ -3172,7 +3172,8 @@ export function App() {
         const estItems = (() => { try { return JSON.stringify(rev.items).length; } catch { return rev.items.length * 700; } })();
         // المقيس على 1,190 بند: المشروع بعد التسلسل = 8 أضعاف حجم بنود المقايسة (روابط + سجل اعتماد)،
         // ولقطة سجل النسخ بتحمل نسخة تانية بنفس الحجم. التقدير القديم (×1.6) كان بيعدّي الاستيراد وبعدين الكتابة تفشل.
-        const needBytes = Math.round(estItems * 8) * 2 + 200000;
+        // مشروع جديد: مفيش لقطة نسخة بتتكتب، فالمطلوب حجم المشروع بس. مشروع موجود: + لقطة بنفس الحجم
+        const needBytes = Math.round(estItems * 8) * (rev.newProj ? 1 : 2) + 200000;
         if (needBytes > freeBytes) { setImportSpace({ need: needBytes, free: freeBytes }); return; }
         const beforeLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch { return 0; } })();
         setImportReview(null);
@@ -3209,8 +3210,10 @@ export function App() {
                     : { current: libRef.current.current, list: libRef.current.list.map((e) => (e.id === libRef.current.current ? { ...e, project: next } : e)) };
                 const newLib = JSON.stringify(libProbe).length;
                 const oldLib = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })();
-                // الزيادة في المكتبة + لقطة سجل النسخ (بتتكتب بعد كده بنفس حجم المشروع)
-                return Math.max(0, newLib - oldLib) + JSON.stringify([{ at: '2000-01-01T00:00:00.000Z', project: next }]).length;
+                // الزيادة في المكتبة + لقطة سجل النسخ — إلا المشروع الجديد فمفيش لقطة أولى بتتكتب
+                // (كان بيحجز مكان لقطة مش هتتكتب، فكان بيمنع استيراد بيدخل فعلاً)
+                const deltaLib = Math.max(0, newLib - oldLib);
+                return rev.newProj ? deltaLib : deltaLib + JSON.stringify([{ at: '2000-01-01T00:00:00.000Z', project: next }]).length;
             } catch (e) { void e; return 0; }
         })();
         const freeNow = (() => {
