@@ -1318,7 +1318,10 @@ export function App() {
         // فمسار «اتفتح كمشروع جديد» كان بيعدّي ويكتب لقطة ويترك شاشة فيها مشروع فاضي وتوست بيقول إنه اتفتح.
         const fitsNow = (() => {
             try {
-                const need = JSON.stringify(next).length;
+                // الحجم المطلوب = نفس الشكل اللي هيتكتب فعلاً (مضغوط) — مش الشكل اللي في الذاكرة.
+                // المقارنة بين مضغوط وغير مضغوط كانت بتخلي الفرق 113 ألف حرف على مشروع 1.5 ميجا،
+                // فالزيادة الحقيقية 250 حرف كانت بتتحسب 113,343.
+                const need = JSON.stringify(packLib(next)).length;
                 if (need <= lastOkBytes.current) return true;
                 // المطلوب هو الزيادة بس: المفتاح القديم بيتستبدل مش بيتضاف عليه.
                 // (كان بيقارن الحجم الكامل بالفراغ، فأي جلسة حجمها أكبر من فراغها كانت بتمنع حتى استيراد 3 بنود)
@@ -3186,7 +3189,8 @@ export function App() {
         // المقيس على 1,190 بند: المشروع بعد التسلسل = 8 أضعاف حجم بنود المقايسة (روابط + سجل اعتماد)،
         // ولقطة سجل النسخ بتحمل نسخة تانية بنفس الحجم. التقدير القديم (×1.6) كان بيعدّي الاستيراد وبعدين الكتابة تفشل.
         // مشروع جديد: مفيش لقطة نسخة بتتكتب، فالمطلوب حجم المشروع بس. مشروع موجود: + لقطة بنفس الحجم
-        const needBytes = Math.round(estItems * 8) * (rev.newProj ? 1 : 2) + 200000;
+        // المقيس على 1,190 بند: المشروع المضغوط ≈ 4.4× حجم بنود المقايسة (كان ×8 = حجز ضعف اللازم فبيمنع استيراد بيدخل)
+        const needBytes = Math.round(estItems * 5) * (rev.newProj ? 1 : 2) + 200000;
         if (needBytes > freeBytes) { setImportSpace({ need: needBytes, free: freeBytes }); return; }
         const beforeLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch { return 0; } })();
         setImportReview(null);
@@ -3221,7 +3225,7 @@ export function App() {
                 const libProbe = rev.newProj
                     ? { current: '__probe__', list: libRef.current.list.concat([{ id: '__probe__', name: rev.newProj.name, project: next }]) }
                     : { current: libRef.current.current, list: libRef.current.list.map((e) => (e.id === libRef.current.current ? { ...e, project: next } : e)) };
-                const newLib = JSON.stringify(libProbe).length;
+                const newLib = JSON.stringify(packLib(libProbe as unknown as Lib)).length;
                 const oldLib = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })();
                 // الزيادة في المكتبة + لقطة سجل النسخ — إلا المشروع الجديد فمفيش لقطة أولى بتتكتب
                 // (كان بيحجز مكان لقطة مش هتتكتب، فكان بيمنع استيراد بيدخل فعلاً)
