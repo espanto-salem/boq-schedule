@@ -5190,3 +5190,9 @@ html body .boq-gantt .boq-bar.is-critical.is-done, html body .boq-gantt .boq-bar
 /* الحالة تغلب لون المرحلة ولون الحرج (الحرج بيفضل باين بالإطار) */
 html body .boq-gantt .boq-bar.is-done { background: #15803d !important; }
 html body .boq-gantt .boq-bar.is-run { background: #1d4ed8 !important; }
+
+/* عمود الإنجاز % في الجانت */
+html body .boq-gantt .boq-gcol.is-prog { width: 52px; font-size: 11px; }
+
+.gm-key.is-done { background: #15803d; }
+.gm-key.is-run { background: #1d4ed8; }

@@ -163,6 +163,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         { k: 'st', label: 'البداية', note: 'البداية المبكرة (Early Start)' },
         { k: 'en', label: 'النهاية', note: 'النهاية المبكرة (Early Finish)' },
         { k: 'tf', label: 'الفائض', note: 'الفائض الكلي (Total Float)' },
+        { k: 'prog', label: 'الإنجاز %', note: 'نسبة الإنجاز المسجلة على البند' },
         { k: 'act', label: 'أدوات الصف', note: '◆ معلم و × إخفاء' },
     ];
     const toggleCol = (k: string) => {
@@ -228,7 +229,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [showMonths, setShowMonths] = useState(true);
     const [showDates, setShowDates] = useState(true);
     // على الشاشات الضيقة بنبدأ مخفيين «الكود» و«الفائض» عشان الاسم يبقى مقروء — ويرجعوا من زرار «الأعمدة» عادي
-    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, ['code', 'unit']);
+    // افتراضياً: الكود/الوحدة/المدة/الفائض مقفولين، والإنجاز % ظاهر
+    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, ['code', 'unit', 'dur', 'tf']);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
     // عرض عمود الاسم: بيتظبط لوحده على أطول اسم لحد 480px، إلا لو المستخدم سحب العمود بنفسه
@@ -884,14 +886,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const colOn = (k: string) => !hideCols.includes(k);
     // على الشاشات الواسعة عمود الاسم لازم ياخد مساحته (كان بيتكبس لـ140px لأن الليبل محدود بـ55% من الصندوق)
     const WIDE = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    const COL_W: Record<string, string> = { wbs: '36px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(95px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
-    const COL_PX: Record<string, number> = { wbs: 28, code: 26, name: fit ? 190 : 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
-    const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
+    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(95px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
+    const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
     let labCols = wantedCols.slice();
-    for (const drop of ['tf', 'en', 'st']) {
+    for (const drop of ['tf', 'prog', 'en', 'st']) {
         if (labCap > 0 && sumPx(labCols) > labCap) labCols = labCols.filter((key) => key !== drop);
     }
     const colVis = (k: string) => labCols.includes(k);
@@ -1093,6 +1095,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         <ColGrip k="dur" col={colIdx('dur')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         {colVis('st') ? <React.Fragment><span className="boq-gcol is-st" style={{ gridColumn: colIdx('st') }}>البداية</span><ColGrip k="st" col={colIdx('st')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         {colVis('en') ? <React.Fragment><span className="boq-gcol is-en" style={{ gridColumn: colIdx('en') }}>النهاية</span><ColGrip k="en" col={colIdx('en')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
+                        {colVis('prog') ? <React.Fragment><span className="boq-gcol is-prog" style={{ gridColumn: colIdx('prog') }}>الإنجاز %</span><ColGrip k="prog" col={colIdx('prog')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         {colVis('tf') ? <React.Fragment><span className="boq-gcol is-tf" style={{ gridColumn: colIdx('tf') }}>الفائض</span><ColGrip k="tf" col={colIdx('tf')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         {colVis('act') ? <span className="boq-gact-h" style={{ gridColumn: colIdx('act') }} title="تحويل البند لمعلم ◆">◆</span> : null}
                         {colVis('act2') ? <span className="boq-gact-h" style={{ gridColumn: colIdx('act2') }} title="إخفاء من الجدول ×">×</span> : null}
@@ -1164,6 +1167,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 />
                                 {colVis('st') ? <span className="boq-gcol is-st" style={{ gridColumn: colIdx('st') }} title={`البداية المبكرة: ${dstr(row.item.es)}`}>{dstrT(row.item.es)}</span> : null}
                                 {colVis('en') ? <span className="boq-gcol is-en" style={{ gridColumn: colIdx('en') }} title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstrT(row.item.ef - 1)}</span> : null}
+                                {colVis('prog') ? <span className="boq-gcol is-prog" style={{ gridColumn: colIdx('prog') }} title={`نسبة الإنجاز المسجلة: ${row.item.progress || 0}%`}>{(row.item.progress || 0) > 0 ? `${row.item.progress}%` : '—'}</span> : null}
                                 {colVis('tf') ? <span className={`boq-gcol is-tf${row.item.tf > 0 ? '' : ' is-zero'}`} style={{ gridColumn: colIdx('tf') }} title={`الفائض الكلي (Total Float): ${row.item.tf} يوم`}>{row.item.tf}</span> : null}
                                 {onMilestone && colVis('act') ? <button type="button" style={{ gridColumn: colIdx('act') }} className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
                                 {colVis('act2') ? <button type="button" style={{ gridColumn: colIdx('act2') }} className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button> : null}

@@ -256,7 +256,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                     {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
                 </select>
             </div>
-            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
+            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج (إطار أحمر) <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = حرج · {rangeTxt}</span></div>
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <span className="gm-arrcount">{arrowText}</span>
