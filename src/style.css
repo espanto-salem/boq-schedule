@@ -5106,3 +5106,23 @@ html[data-boq-theme="light"] { --ds-side-item: #1c1917 !important; --ds-side-mut
 .boq-thsort:hover { color: var(--ds-blue, #5c76ad); }
 .boq-thsort.is-on { color: var(--ds-blue, #5c76ad); }
 .boq-thsort:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 1px; border-radius: 6px; }
+
+/* مدير العلاقات: الاسم بيبان كامل (مفيش قص) وبيتفتح شيت «العلاقة كاملة» بالضغط عليه.
+   قاعدة عامة بره أي media query — القص كان -webkit-line-clamp: 2 فكان بيقطع 171 خلية. */
+html body .boq-lktable .boq-lkname,
+html body .boq-lkname {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  -webkit-box-orient: initial !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.5 !important;
+}
+html body .boq-lkname-btn {
+  width: 100%; min-height: 44px; padding: 4px 2px; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+html body .boq-lkname-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+html body .boq-lkname-btn:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 1px; border-radius: 6px; }
