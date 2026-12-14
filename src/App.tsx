@@ -1318,9 +1318,14 @@ export function App() {
             try {
                 const need = JSON.stringify(next).length;
                 if (need <= lastOkBytes.current) return true;
+                // المطلوب هو الزيادة بس: المفتاح القديم بيتستبدل مش بيتضاف عليه.
+                // (كان بيقارن الحجم الكامل بالفراغ، فأي جلسة حجمها أكبر من فراغها كانت بتمنع حتى استيراد 3 بنود)
+                const oldLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })();
+                const delta = Math.max(0, need - oldLen);
+                if (delta === 0) { lastOkBytes.current = need; return true; }
                 const probe = '__boq_write_probe__';
                 let fits = false;
-                try { localStorage.setItem(probe, 'x'.repeat(need)); fits = true; } catch (e) { void e; }
+                try { localStorage.setItem(probe, 'x'.repeat(delta)); fits = true; } catch (e) { void e; }
                 try { localStorage.removeItem(probe); } catch (e) { void e; }
                 if (fits) { lastOkBytes.current = need; return true; }
                 let lo = 0; let hi = 8 * 1024 * 1024;
@@ -1330,7 +1335,7 @@ export function App() {
                 }
                 try { localStorage.removeItem(probe); } catch (e) { void e; }
                 // الطلب الحقيقي = المكتبة + لقطة سجل النسخ (بتتكتب بنفس الحجم بعد كده)
-                setImportSpace({ need: need * 2, free: lo });
+                setImportSpace({ need: delta + need, free: lo });
                 return false;
             } catch (e) { void e; return true; }
         })();
@@ -1617,7 +1622,7 @@ export function App() {
         setToast('تمت إعادة التعديل');
     };
     const logEntry = (before: Project, after: Project) => logChange(before, after);
-    const update = (rawNext: Project, keepScen = false) => {
+    const update = (rawNext: Project, keepScen = false): boolean => {
         userEditedRef.current = libRef.current.current;
         // التعديل العادي مش بيمسح البديل المطبَّق: العلامة بتتبع المشروع مش الجلسة
         void keepScen;
@@ -1640,7 +1645,7 @@ export function App() {
             }
         }
         const latest = libRef.current;
-        commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
+        return commit({ ...latest, list: latest.list.map((entry) => (entry.id === latest.current ? { ...entry, project: next } : entry)) });
     };
     // حذف بند من أي مكان (قايمة البنود أو تفاصيل البند): بيشيل البند وأي علاقة بتشاور عليه.
     // مفيش سؤال «متأكد؟» على التليفون: البند بيترجع بزرار «تراجع» في نفس اللحظة،
@@ -3202,7 +3207,10 @@ export function App() {
                 const libProbe = rev.newProj
                     ? { current: '__probe__', list: libRef.current.list.concat([{ id: '__probe__', name: rev.newProj.name, project: next }]) }
                     : { current: libRef.current.current, list: libRef.current.list.map((e) => (e.id === libRef.current.current ? { ...e, project: next } : e)) };
-                return JSON.stringify(libProbe).length + JSON.stringify([{ at: '2000-01-01T00:00:00.000Z', project: next }]).length;
+                const newLib = JSON.stringify(libProbe).length;
+                const oldLib = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })();
+                // الزيادة في المكتبة + لقطة سجل النسخ (بتتكتب بعد كده بنفس حجم المشروع)
+                return Math.max(0, newLib - oldLib) + JSON.stringify([{ at: '2000-01-01T00:00:00.000Z', project: next }]).length;
             } catch (e) { void e; return 0; }
         })();
         const freeNow = (() => {
@@ -3218,15 +3226,18 @@ export function App() {
         })();
         if (exactNeed && exactNeed > freeNow) { setImportSpace({ need: exactNeed, free: freeNow }); return; }
         const addedCount = next.items.length - baseProj.items.length;
-        projectRef.current = next;
+        // الحارس جوه commit ممكن يمنع الكتابة — ساعتها مفيش تغيير للذاكرة ولا رسالة نجاح
+        let stored = false;
         if (rev.newProj) {
             const nid = uid();
             newProjRef.current = null;
             keepNoteFor.current = nid;
             fileImported.current.add(nid); freshIds.current.delete(nid);
             // أول لقطة لمشروع جديد = المشروع نفسه، مش محتاجة تتخزن كنسخة تانية وتاكل مساحة
-            commit({ current: nid, list: libRef.current.list.concat([{ id: nid, name: rev.newProj.name, project: next }]) }, false, { noVersion: true });
-        } else update(next);
+            stored = commit({ current: nid, list: libRef.current.list.concat([{ id: nid, name: rev.newProj.name, project: next }]) }, false, { noVersion: true });
+        } else stored = update(next);
+        if (!stored) return;
+        projectRef.current = next;
         mark('commit');
         timing.items = parsedItems.length;
         if (typeof window !== 'undefined') (window as unknown as { __importTiming?: Record<string, number> }).__importTiming = timing;
@@ -4355,7 +4366,7 @@ export function App() {
                         </div>
                     </div>, document.body)}
                     {importSpace && createPortal(<div className="boq-modal-back" onClick={() => setImportSpace(null)}>
-                        <div className="boq-modal" role="alertdialog" aria-live="assertive" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
+                        <div className="boq-modal" role="alertdialog" aria-modal="true" aria-live="assertive" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مساحة التخزين مش كفاية — الاستيراد ما اتنفذش</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportSpace(null)}>×</button></div>
                             <p>المشروع الجاي محتاج حوالي <b>{(importSpace.need / 1048576).toFixed(1)} ميجا</b>، والمتاح على المتصفح دلوقتي <b>{(importSpace.free / 1048576).toFixed(1)} ميجا</b>.</p>
                             {importSpace.need > 5 * 1048576

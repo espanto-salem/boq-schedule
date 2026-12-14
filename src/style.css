@@ -591,7 +591,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-modal-head h2 { margin: 0; font-size: 21px; color: var(--ds-ink); }
 .boq-modal .boq-muted { color: var(--ds-ink-3); }
 .boq-modal .boq-sub { color: var(--ds-ink); }
-.boq-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f2eeea; font-size: 20px; cursor: pointer; }
+.boq-x { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 50%; border: 0; background: #f2eeea; font-size: 20px; cursor: pointer; }
 .boq-modal-quick { display: flex; gap: 6px; margin-bottom: 6px; }
 .boq-export-pdfmode { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--ds-hairline); border-radius: 12px; font-size: 13px; margin: 8px 0 2px; cursor: pointer; }
 .boq-export-pdfmode input { width: 16px; height: 16px; }
