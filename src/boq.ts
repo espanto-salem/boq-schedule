@@ -503,7 +503,19 @@ export function autoSequenceBase(project: Project): Project {
 /** روابط هندسية إضافية مبنية على طبيعة البند (مش على رقم المرحلة) */
 function geoLinks(items: Item[], item: Item): Pred[] {
     const nm = item.name || '';
-    const pick = (re: RegExp, max = 3) => items.filter((o) => o.id !== item.id && re.test(o.name || '')).slice(0, max);
+    // المطابقة على موضوع البند (أول 60 حرف) مش على أي ذكر عرضي في نص طويل،
+    // والأقرب للبند (آخر بند مطابق قبله في المقايسة) مش أول 3 في القايمة،
+    // وبشرط إن مرحلة السابق أقدم فعلاً من اللاحق.
+    const meIdx = items.findIndex((o) => o.id === item.id);
+    const subj = (o: Item) => String(o.name || '').slice(0, 60);
+    const pick = (re: RegExp, max = 1) => {
+        const cand = items
+            .map((o, i) => ({ o, i }))
+            .filter((x) => x.o.id !== item.id && re.test(subj(x.o)))
+            .filter((x) => meIdx < 0 || x.i < meIdx)
+            .filter((x) => x.o.stage === undefined || item.stage === undefined || x.o.stage < item.stage);
+        return cand.slice(-max).map((x) => x.o);
+    };
     const link = (o: Item, reason: string): Pred => ({ id: o.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason, ruleRef: 'GEO', conf: 'high' as const, status: 'proposed' as const });
     const out: Pred[] = [];
     // العزل بيتعمل بعد صب العنصر اللي بيتعزل (أساسات + أسقف)
