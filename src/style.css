@@ -5055,3 +5055,10 @@ html body .boq-lkname { white-space: normal !important; overflow: hidden !import
 .gm-arrowbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line, #e2e8f0); }
 .gm-arrowbar .boq-pill { min-height: 44px; min-width: 44px; }
 .gm-arrcount { font-size: 12.5px; color: var(--muted, #64748b); }
+
+/* زر التقويم في صف التأخير: 44×44 على كل العروض (كان 38 عرض على الديسكتوب) */
+html body .boq-delay-add > .boq-datef > .boq-cal-btn {
+  width: 44px !important; min-width: 44px !important; flex: 0 0 44px !important;
+  height: 44px !important; min-height: 44px !important;
+}
+html body .boq-delay-add > .boq-datef { min-height: 44px !important; }
