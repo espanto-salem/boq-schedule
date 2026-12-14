@@ -78,7 +78,7 @@ export interface Item {
     fileRate?: number;
     /** مرجع مكتبة الأسعار وقت تطبيق السعر: القطاع والمصدر والتاريخ — بيوصف السعر ومش بيغيّره */
     libRef?: { sec: string; ref: string; date: string; name: string };
-    prodSrc?: 'lib' | 'user' | 'est' | 'rules';
+    prodSrc?: 'lib' | 'user' | 'est' | 'rules' | 'file';
     progress?: number;
     /** تاريخ بداية/نهاية فعلية زي ما اتسجلت في الملف المستورد — بتترجع زي ما هي عند التصدير */
     actStart?: string;

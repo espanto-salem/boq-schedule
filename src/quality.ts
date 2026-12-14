@@ -95,6 +95,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const absurdProd = items.filter((item) => {
         const base = DEFAULT_PROD[(item as unknown as { unit?: string }).unit || ''] || 0;
         const prod = (item as unknown as { prod?: number }).prod || 0;
+        // إنتاجية مشتقة من أيام الملف مش تقدير غلط — ماليهاش علاقة بقاعدة الأسعار
+        if ((item as unknown as { prodSrc?: string }).prodSrc === 'file') return false;
         return base > 0 && prod > 0 && prod < base * 0.1;
     });
     // البند اللي بيحدد نهاية المشروع: لو إنتاجيته مستحيلة أو مدته طويلة من إنتاجية، النهاية مش رقم صالح —
@@ -104,7 +106,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const driverCrew = driver ? ((driver as unknown as { crew?: number }).crew || 0) : 0;
     const driverManual = !!(driver as unknown as { manualSet?: boolean } | undefined)?.manualSet;
     const driverDur = driver ? (driver.dur || 0) : 0;
-    const driverBad = !!driver && !driverManual && driverDur >= 45 && (driverProd <= 0 || driverProd * Math.max(1, driverCrew) < 1);
+    const driverFromFile = !!driver && (driver as unknown as { prodSrc?: string }).prodSrc === 'file';
+    const driverBad = !!driver && !driverManual && !driverFromFile && driverDur >= 45 && (driverProd <= 0 || driverProd * Math.max(1, driverCrew) < 1);
     const driverText = driver ? `${nameOf(driver)} — ${driverDur} يوم، إنتاجيته ${driverProd || 0} × طاقم ${driverCrew || 0}، وهو اللي بيحدد تاريخ النهاية. إما صحّح الإنتاجية، أو علّمه بند توريد طويل الأجل وحدد مدة التوريد بدل الإنتاجية` : '';
     // حارس على مستوى قاعدة الأسعار: قيمة إنتاجية بتطلّع مدة طويلة لبند بكمية صغيرة = القيمة غلط،
     // والمشكلة مش في البند ده بس — أي قيمة غلط في القاعدة بتطلّع نفس العيب في أي مشروع.

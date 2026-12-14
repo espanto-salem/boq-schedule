@@ -174,6 +174,17 @@ function boqUnpack(b64: string): Record<string, unknown> | undefined {
         return Object.keys(out).length ? out : undefined;
     } catch (e) { void e; return undefined; }
 }
+// مدة الملف بترجع **إنتاجية** مش تثبيت يدوي: البند يفضل محسوب، فأي تعديل كمية يعيد حساب المدة
+// والجدول من غير ما المستخدم يدوس «قدّر تلقائيًا». prod = الكمية ÷ الأيام ⇒ نفس المدة بالحرف
+// (durationOf = ceil(qty ÷ (prod × crew))). قبل كده كان كل بند مستورد بيتعلّم manualSet
+// كأن المستخدم حدد مدته بنفسه، فتعديل الكمية ما كانش بيحرك الجدول خالص.
+// الأيام الصفر (معلم) والكسور (2.5 يوم) مالهاش إنتاجية بتطلّع نفس الرقم بالظبط، فبتفضل مثبّتة.
+function derivedDays(days: number): { manual: number; manualSet: boolean; prod: number; prodSrc?: 'file' } {
+    const d = Number(days);
+    if (!Number.isFinite(d) || d < 1 || !Number.isInteger(d)) return { manual: Math.max(0, Number.isFinite(d) ? d : 0), manualSet: true, prod: 1 };
+    return { manual: 0, manualSet: false, prod: 1 / d, prodSrc: 'file' as const };
+}
+
 function finishImport(name: string, start: string, weekend: number[], holidays: string[], rows: { key: string; name: string; days: number; startISO: string; endISO?: string; preds: { key: string; type: LinkType; lag: number; lagH?: number }[]; milestone: boolean; ord?: number; boq?: Record<string, unknown>; code?: string; cal?: string; hrs?: number; cstr?: string; cstrOn?: boolean; cstrType?: string; msKind?: 'S' | 'F'; cost?: number; sec?: string; progress?: number; actStart?: string; actEnd?: string }[], notes: string[], calendars?: Calendar[], lagCal?: 'pred' | '24h'): Imported {
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
@@ -190,7 +201,7 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
             id: ids.get(row.key) as string, code: row.code || '', trade, name: row.name, unit: 'مهمة', sec: row.sec || '', ...(row.startISO ? { fileStart: row.startISO } : {}), ...(row.endISO ? { fileEnd: row.endISO } : {}),
             // U-1: التكلفة اللي في الملف بترجع كسعر إجمالي للبند (كمية 1 × سعر = تكلفة البند)
             qty: 1, rate: Number(row.cost) > 0 ? Math.round(Number(row.cost)) : 0, crew: 1, prod: 1,
-            stage: guessStage(row.name, trade), manual: Math.max(0, row.days), manualSet: true, pin,
+            stage: guessStage(row.name, trade), ...derivedDays(row.days), pin,
             preds: row.preds.filter((p) => ids.has(p.key) && p.key !== row.key).map((p) => ({ id: ids.get(p.key) as string, type: p.type, lag: p.lag, ...(p.lagH !== undefined ? { lagH: p.lagH } : {}) })), cal: row.cal, ...(row.hrs !== undefined ? { hrs: row.hrs } : {}), cstr: row.cstr, ...(row.cstrOn && row.cstr ? { cstrOn: true } : {}), ...(row.cstrType ? { cstrType: row.cstrType } : {}), ...(row.msKind ? { msKind: row.msKind } : {}),
             // الإنجاز المسجّل في الملف بيرجع زي ما هو — استيراد بيمسح الإنجاز معناه ضياع شغل المستخدم
             ...(row.progress !== undefined ? { progress: row.progress } : {}),

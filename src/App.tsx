@@ -449,7 +449,7 @@ function Editor(props: {
             <PriceSuggest item={item} onApply={(rate, src, meta) => set({ rate: Math.max(0, rate), rateSrc: src === 'file' ? 'file' : src, libRef: src === 'db' && meta ? meta : undefined })} />
             <NumberField label="عمالة يومياً" value={item.workers || 0} badge={item.workers > 0 ? { text: 'محددة', est: false, tip: 'العدد اللي كتبته أنت هو المستخدم في العمالة والتكلفة' } : { text: 'تقدير', est: true, tip: `تقدير النظام: عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم — اكتب رقم لو عندك عدد مختلف` }} onChange={(workers) => set({ workers: Math.max(0, Math.round(workers)) })} hint={item.workers > 0 ? 'محددة: العدد اللي كتبته هو المستخدم' : `تقدير: الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} = ${workersOf(item)} عامل — اكتب رقم لو مختلف`}  suggest={() => ({ value: Math.max(1, item.crew || 1) * crewSizeOf(item.trade), basis: `عدد الأطقم (${item.crew || 1}) × ${crewSizeOf(item.trade)} عمال للطقم` })} />
             <NumberField label="معدات" value={item.equip || 0} onChange={(equip) => set({ equip: Math.max(0, Math.round(equip)) })} hint="عدد المعدات اليومي" />
-            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : 'قواعد هندسية'}.</div>
+            <div className="boq-formula">المدة = الكمية ÷ (الإنتاجية × الأطقم) = {item.qty} ÷ ({item.prod} × {item.crew}) = <b>{arDay(computed)}</b>{item.manual > 0 ? ' (مدة يدوية بتغلب على الحساب)' : ''}. المصدر: {item.prodSrc === 'lib' ? 'مكتبتك' : item.prodSrc === 'user' ? 'تعديلك' : item.prodSrc === 'est' ? 'تقدير مبدئي' : item.prodSrc === 'file' ? 'أيام الملف (مشتقة)' : 'قواعد هندسية'}.</div>
             {(() => {
                 // البند اللي إنتاجيته من القاعدة: لو القاعدة اتغيّرت بعده، بنقول للمستخدم بالرقم وبنستنى ضغطته
                 if (item.prodSrc !== 'lib') return null;
@@ -2576,7 +2576,7 @@ export function App() {
     }, [project.start, project.weekend, schedule.total, schedule.calBaseISO, schedule.calTotal]);
     // البند اللي بيحدد نهاية المشروع + هل إنتاجيته مش واقعية (نفس منطق فاحص الجودة)
     const endDriver = schedule.endDriverId ? byId.get(schedule.endDriverId) : undefined;
-    const endDriverRisk = !!endDriver && !endDriver.manualSet && (endDriver.dur || 0) >= 45 && ((endDriver.prod || 0) <= 0 || (endDriver.prod || 0) * Math.max(1, endDriver.crew || 0) < 1);
+    const endDriverRisk = !!endDriver && !endDriver.manualSet && endDriver.prodSrc !== 'file' && (endDriver.dur || 0) >= 45 && ((endDriver.prod || 0) <= 0 || (endDriver.prod || 0) * Math.max(1, endDriver.crew || 0) < 1);
     // الاستيراد: مقارنة المحسوب بأرقام الملف بند بند — مفيش بانر لو صفر فرق
     const importDiff = useMemo(() => {
         const out: { id: string; code: string; name: string; fileStart: string; fileEnd?: string; calcStart: string; calcEnd: string }[] = [];
@@ -4436,8 +4436,8 @@ export function App() {
                                 {importReview.zeroProd ? <li><b>{arBand(importReview.zeroProd)}</b> من البنود إنتاجيتها صفر في الملف، فاتحط معدل افتراضي للوحدة بدلها. راجعها.</li> : null}
                                 {importReview.zeroCrew ? <li><b>{arBand(importReview.zeroCrew)}</b> من البنود عدد أطقمها صفر في الملف، فاتحط طاقم تقديري بدله. راجعه.</li> : null}
                                 {importReview.skipped.length ? <li>صفوف مااتضافتش: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
-                                <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
-                                <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
+                                <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || it.prodSrc === 'file' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
+                                <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && it.prodSrc !== 'file' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b><details className="boq-details" style={{ marginTop: 6 }}><summary>اعرضهم كلهم ({importReview.unresolved.length})</summary><ul className="boq-issues is-scroll">{importReview.unresolved.map((row, i) => <li key={i}>{row}</li>)}</ul></details></li> : null}
                             </ul>
                             {(() => {
@@ -5921,7 +5921,7 @@ export function App() {
             })()}
         </Group>
         <Group label="سجل نسخ المشروع" heading>
-            <p className="boq-note">لقطات تلقائية بتتحفظ مع كل تعديل (آخر 20 نسخة) — تقدر ترجع لأي واحدة</p>
+            <p className="boq-note">آخر 20 نسخة بتتسجل مع التعديلات — تقدر ترجع لأي واحدة. لو مساحة الجهاز ضاقت، الحفظ بيكمل من غير لقطة وبيقولك في سطر.</p>
             {(() => {
                 const versions = loadVersions(current.id).slice(-8).reverse();
                 if (!versions.length) return <p className="boq-note">لسه مفيش نسخ محفوظة للمشروع ده — أول تعديل هيعمل نسخة.</p>;

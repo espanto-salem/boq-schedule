@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('PAGEERROR '+e.message));
+await p.evaluateOnNewDocument(()=>{ try{ if(!sessionStorage.getItem('s')){ localStorage.clear(); localStorage.setItem('boq.theme.v1','light'); sessionStorage.setItem('s','1'); } }catch(e){} });
+await p.setViewport({width:1280,height:950});
+await p.goto('http://localhost:8899/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:90000}); await W(3000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(4500);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>20&&q.height>15;}); const el=c.find(x=>(x.textContent||'').trim()==='البنود'); el&&el.click();}); await W(2200);
+const inp=await p.$('input[accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]');
+await inp.uploadFile('/downloads/big1000.xlsx');
+await p.waitForFunction(()=>{const m=document.querySelector('.boq-modal'); return m && /استيراد الملف/.test(m.textContent||'');},{timeout:60000});
+await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); const b=m&&[...m.querySelectorAll('button')].find(x=>/مشروع جديد باسم الملف/.test(x.textContent||'')); b&&b.click();});
+await p.waitForFunction(()=>{const m=document.querySelector('.boq-modal'); return m && /راجع قبل الاستيراد/.test(m.textContent||'');},{timeout:60000});
+await p.evaluate(()=>{const m=document.querySelector('.boq-modal'); const b=m&&[...m.querySelectorAll('button')].find(x=>/البنود دي/.test(x.textContent||'')); b&&b.click();});
+await W(9000);
+const dump=await p.evaluate(()=>{
+  const lib=JSON.parse(localStorage.getItem('boq.projects.v1')||'{}');
+  const e=lib.list.find(x=>x.id===lib.current); const items=e.project.items;
+  const c={}; items.forEach(i=>{const k=`ms=${i.manualSet===undefined?'undef':i.manualSet}|m=${i.manual===undefined?'undef':i.manual}`;c[k]=(c[k]||0)+1;});
+  const s=items[3]||items[1];
+  return {n:items.length, counts:Object.entries(c).slice(0,6), sample:{name:(s.name||'').slice(0,25), qty:s.qty, prod:s.prod, crew:s.crew, manual:s.manual, manualSet:s.manualSet, prodSrc:s.prodSrc, hrs:s.hrs}};
+});
+console.log(JSON.stringify(dump));
+await b.close();
