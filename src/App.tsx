@@ -3123,8 +3123,12 @@ export function App() {
                 return lo;
             } catch { return 0; }
         })();
-        const needBytes = rev.items.length * 700 + 150000;
+        // التقدير من الحجم الحقيقي للبنود بعد التسلسل (مش 700 بايت للبند): أسماء عربية طويلة
+        // + علاقات كتير + لقطة سجل نسخ بتتكتب مع الحفظ، فبنضرب في 1.6 ونضيف 200 كيلو أساس.
+        const estItems = (() => { try { return JSON.stringify(rev.items).length; } catch { return rev.items.length * 700; } })();
+        const needBytes = Math.round(estItems * 1.6) + 200000;
         if (needBytes > freeBytes) { setImportSpace({ need: needBytes, free: freeBytes }); return; }
+        const beforeLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch { return 0; } })();
         setImportReview(null);
         // القاعدة المتعلَّمة هي الأساس: بنحمّلها قبل الربط بدل ما نربط بقواعد المراحل ونستنى المستخدم يدوس زرار
         try { await primeKb(); } catch (e) { void e; }
