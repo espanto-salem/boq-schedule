@@ -3651,7 +3651,12 @@ export function App() {
     const colSortDir = String(colSortRaw || '').split(':')[1] === 'desc' ? -1 : 1;
     const colVal = (it: Computed, k: string): string | number => {
         switch (k) {
-            case 'name': return `${it.code || ''} ${it.name || ''}`.trim();
+            case 'name': {
+                // ترتيب طبيعي: الكود الرقمي بيتقارن كرقم (2 قبل 10)، والاسم بترتيبه الثانوي
+                const m = /(\d+)/.exec(String(it.code || ''));
+                const n = m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+                return `${String(n).padStart(12, '0')} ${it.name || ''}`;
+            }
             case 'trade': return TRADE_SHORT[it.trade] || '';
             case 'qty': return it.qty || 0;
             case 'dur': return it.dur || 0;
