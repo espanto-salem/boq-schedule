@@ -5096,3 +5096,7 @@ html[data-boq-theme="light"] body .boq-side nav.boq-menu button span,
 html[data-boq-theme="light"] body .boq-side nav.boq-menu button i,
 html:not([data-boq-theme]) body .boq-side nav.boq-menu button span,
 html:not([data-boq-theme]) body .boq-side nav.boq-menu button i { color: inherit !important; }
+/* القائمة الجانبية: القاعدة القديمة كانت بتلوّن الزر بـ#DCE6F4 على طول (فاتح على أبيض في الثيم الفاتح) */
+html[data-boq-theme="light"] body .boq-side .boq-menu button:not(.is-on),
+html:not([data-boq-theme]) body .boq-side .boq-menu button:not(.is-on) { color: #1c1917 !important; }
+html[data-boq-theme="light"] { --ds-side-item: #1c1917 !important; --ds-side-muted: #4a5568 !important; }
