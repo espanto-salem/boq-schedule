@@ -19,7 +19,7 @@ import { aiAuditRelations, aiEstimateAll, aiEstimatePrices, aiFixLinks } from '.
 import { readXlsxSheets, autoImport, validateImport, SUPPORTED_COLS } from './xlsx';
 import { ABSURD_DAYS_PER_ITEM, scheduleQuality, approvalState } from './quality';
 import { sessionLostNotice } from './authmsg';
-import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions } from './versions';
+import { clearVersions, loadVersions, orphanVersionIds, pushVersion, restoreVersion, sweepVersions, versionBytes, versionPlan, versionsKey, writeVersions } from './versions';
 import { mergeProjects } from './merge';
 import { applyWeekend } from './weekend';
 import { fileBase } from './filename';
@@ -1286,6 +1286,9 @@ export function App() {
     // بصمة آخر كتابة: نفس المحتوى ما بيعملش كتابة تانية — مفيش savedAt بيتحرك ولا إصدار جديد بيتسجل من مجرد فتح
     const lastWriteFp = useRef<string>('');
     // أكبر حجم مكتبة اتخزن بنجاح — بنستخدمه عشان مانعملش فحص مساحة مع كل تعديل صغير
+    // الحفظ مش بيتوقف عشان اللقطة، بس ممنوع يسكت: لو اللقطة ماتكتبتش بنقولها في سطر
+    const skipVersion = useRef(false);
+    const snapNoSpace = () => setToast('اتحفظ، بس النسخة دي ماتسجّلتش في سجل النسخ (المساحة مش كفاية).');
     const lastOkBytes = useRef<number>((() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })());
     const projectFp = (lib: Lib): string => {
         try {
@@ -1322,17 +1325,36 @@ export function App() {
                 // المقارنة بين مضغوط وغير مضغوط كانت بتخلي الفرق 113 ألف حرف على مشروع 1.5 ميجا،
                 // فالزيادة الحقيقية 250 حرف كانت بتتحسب 113,343.
                 const need = JSON.stringify(packLib(next)).length;
-                if (need <= lastOkBytes.current) return true;
                 // المطلوب هو الزيادة بس: المفتاح القديم بيتستبدل مش بيتضاف عليه.
                 // (كان بيقارن الحجم الكامل بالفراغ، فأي جلسة حجمها أكبر من فراغها كانت بتمنع حتى استيراد 3 بنود)
                 const oldLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch (e) { void e; return 0; } })();
                 const delta = Math.max(0, need - oldLen);
-                if (delta === 0) { lastOkBytes.current = need; return true; }
+                // لقطة سجل النسخ جزء من اللي بيتكتب: المفتاح بتاعها بيتستبدل، فالمطلوب زيادته بس.
+                // قبل كده الحارس ماكانش بيحسبها خالص، فالمشروع يتكتب واللقطة تفشل في السكات.
+                const snapDelta = (() => {
+                    try {
+                        const row = next.list.find((e) => e.id === next.current);
+                        if (!row || (opts && opts.noVersion)) return 0;
+                        const planned = versionPlan(row.id, { ...row.project, name: row.name || row.project.name });
+                        const nextBytes = versionBytes(planned);
+                        const curBytes = (localStorage.getItem(versionsKey(row.id)) || '').length;
+                        return Math.max(0, nextBytes - curBytes);
+                    } catch (e) { void e; return 0; }
+                })();
+                skipVersion.current = false;
+                if (delta === 0 && snapDelta === 0) { lastOkBytes.current = Math.max(lastOkBytes.current, need); return true; }
+                if (need <= lastOkBytes.current && snapDelta === 0) return true;
                 const probe = '__boq_write_probe__';
-                let fits = false;
-                try { localStorage.setItem(probe, 'x'.repeat(delta)); fits = true; } catch (e) { void e; }
-                try { localStorage.removeItem(probe); } catch (e) { void e; }
-                if (fits) { lastOkBytes.current = need; return true; }
+                const probeFits = (bytes: number): boolean => {
+                    if (bytes <= 0) return true;
+                    try { localStorage.setItem(probe, 'x'.repeat(bytes)); } catch (e) { void e; try { localStorage.removeItem(probe); } catch (e2) { void e2; } return false; }
+                    try { localStorage.removeItem(probe); } catch (e) { void e; }
+                    return true;
+                };
+                // المشروع + اللقطة داخلين: اكتب الاتنين
+                if (probeFits(delta + snapDelta)) { lastOkBytes.current = Math.max(lastOkBytes.current, need); return true; }
+                // المشروع بس داخل: احفظه، اتخطى اللقطة، وقول للمستخدم
+                if (snapDelta > 0 && probeFits(delta)) { lastOkBytes.current = Math.max(lastOkBytes.current, need); skipVersion.current = true; return true; }
                 let lo = 0; let hi = 8 * 1024 * 1024;
                 for (let i = 0; i < 10; i += 1) {
                     const mid = Math.floor((lo + hi) / 2);
@@ -1340,7 +1362,7 @@ export function App() {
                 }
                 try { localStorage.removeItem(probe); } catch (e) { void e; }
                 // الطلب الحقيقي = المكتبة + لقطة سجل النسخ (بتتكتب بنفس الحجم بعد كده)
-                setImportSpace({ need: delta + need, free: lo });
+                setImportSpace({ need: delta + snapDelta, free: lo });
                 return false;
             } catch (e) { void e; return true; }
         })();
@@ -1374,7 +1396,9 @@ export function App() {
                         const raw = localStorage.getItem('boq.projects.v1');
                         const stored = raw ? (JSON.parse(raw) as { list?: { id?: string }[] }) : null;
                         const saved = !!(stored && Array.isArray(stored.list) && stored.list.some((e) => e && e.id === snapId));
-                        if (saved) pushVersion(snapId, snapProj);
+                        if (!saved) return;
+                        if (skipVersion.current) { skipVersion.current = false; snapNoSpace(); return; }
+                        pushVersion(snapId, snapProj, { onError: snapNoSpace });
                     } catch (e) { void e; }
                 }, 1500);
             }
@@ -1931,14 +1955,14 @@ export function App() {
             if (cur.list.some((x) => x.id === snap.id)) {
                 if (wasLast) {
                     commit({ current: snap.id, list: cur.list.map((x) => (x.id === snap.id ? snap : x)) }, false, { allowShrink: false });
-                    try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
+                    if (snaps.length) writeVersions(snap.id, snaps);
                     setToast(`رجّعنا محتوى «${ask.name}»${snaps.length ? ` ومعاه ${arNoun(snaps.length, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')} محفوظة` : ''}.`);
                     return;
                 }
                 setToast('المشروع موجود في المكتبة خلاص.'); return;
             }
             commit({ current: snap.id, list: cur.list.concat([snap]) }, false, { allowShrink: false });
-            try { if (snaps.length) localStorage.setItem(`boq.versions.v1:${snap.id}`, JSON.stringify(snaps)); } catch (e) { void e; }
+            if (snaps.length) writeVersions(snap.id, snaps);
             setToast(`رجّعنا «${ask.name}»${snaps.length ? ` ومعاه ${arNoun(snaps.length, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')} محفوظة` : ''}.`);
         });
     };
