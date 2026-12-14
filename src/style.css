@@ -5126,3 +5126,35 @@ html body .boq-lkname-btn {
 }
 html body .boq-lkname-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 html body .boq-lkname-btn:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 1px; border-radius: 6px; }
+
+/* تدقيق التباين — الثيم الفاتح: كل عنصر تحت الحد (4.5:1 للنص العادي / 3:1 للكبير) اتصلح من جذره.
+   القياس بخلفية مركّبة (بما فيها التدرجات) مش background-color لوحده. قواعد عامة بره أي media query. */
+html[data-boq-theme="light"] body .boq-idel,
+html:not([data-boq-theme]) body .boq-idel { color: #5b6575 !important; }
+html[data-boq-theme="light"] body .boq-ai,
+html:not([data-boq-theme]) body .boq-ai,
+html[data-boq-theme="light"] body .boq-linkbtn,
+html:not([data-boq-theme]) body .boq-linkbtn { color: #0b6f64 !important; }
+html[data-boq-theme="light"] body .boq-vz-pill,
+html:not([data-boq-theme]) body .boq-vz-pill { background: #a8431f !important; color: #ffffff !important; }
+html[data-boq-theme="light"] body .boq-gms.is-on,
+html:not([data-boq-theme]) body .boq-gms.is-on { color: #1f7a45 !important; }
+html[data-boq-theme="light"] body .boq-step.is-on,
+html:not([data-boq-theme]) body .boq-step.is-on { background: #3b5bd9 !important; color: #ffffff !important; }
+html[data-boq-theme="light"] body .boq-step.is-done,
+html:not([data-boq-theme]) body .boq-step.is-done { color: #0f6b49 !important; }
+html[data-boq-theme="light"] body .boq-stepdone,
+html:not([data-boq-theme]) body .boq-stepdone { color: #0f6b49 !important; }
+html[data-boq-theme="light"] body .boq-vz-chip.is-muted,
+html:not([data-boq-theme]) body .boq-vz-chip.is-muted { color: #55606b !important; }
+html[data-boq-theme="light"] body .boq-caption,
+html:not([data-boq-theme]) body .boq-caption { color: #46505e !important; }
+html[data-boq-theme="light"] body .boq-bar.is-critical em,
+html:not([data-boq-theme]) body .boq-bar.is-critical em { color: #1a0d08 !important; }
+/* تكميل تدقيق التباين: الأرقام جوه خطوات التنقل (الخلفية جوه b نفسها) + رقم المدة جوه شريط المسار الحرج */
+html[data-boq-theme="light"] body .boq-step.is-on b,
+html:not([data-boq-theme]) body .boq-step.is-on b { background: #2f4bc0 !important; border-color: #2f4bc0 !important; color: #ffffff !important; }
+html[data-boq-theme="light"] body .boq-step.is-done b,
+html:not([data-boq-theme]) body .boq-step.is-done b { background: #d5ece0 !important; border-color: #d5ece0 !important; color: #0b5a3d !important; }
+html[data-boq-theme="light"] body .boq-bar.is-critical em,
+html:not([data-boq-theme]) body .boq-bar.is-critical em { color: #0a0503 !important; }
