@@ -5069,3 +5069,25 @@ html body .boq-cal-btn { width: 44px !important; min-width: 44px !important; hei
 html body .boq-datef { min-height: 44px !important; }
 html body .boq-datef > input { min-height: 44px !important; height: 44px !important; box-sizing: border-box !important; }
 html body .boq-tools > .boq-field, html body .boq-tools > .boq-field > .boq-datef { min-height: 44px !important; }
+
+/* الثيم الفاتح: نصوص القائمة الجانبية كانت أبيض على أبيض — المتغيرات --ds-side-item/--ds-side-on-*
+   ما كانتش معرّفة للثيم الفاتح، فالقائمة كانت بتقع على الافتراضي rgba(255,255,255,.8) فوق خلفية بيضاء.
+   (قاعدة بره أي media query — عشان تشتغل على كل العروض) */
+html[data-boq-theme="light"], html:not([data-boq-theme]) {
+  --ds-side-item: #1c1917;
+  --ds-side-item-hover: rgba(23, 43, 77, .07);
+  --ds-side-on-bg: #172b4d;
+  --ds-side-on-ink: #ffffff;
+}
+html[data-boq-theme="light"] body .boq-side .boq-railbtn,
+html:not([data-boq-theme]) body .boq-side .boq-railbtn {
+  color: #1c1917 !important; border-color: rgba(23, 43, 77, .18) !important; background: rgba(23, 43, 77, .06) !important;
+}
+html[data-boq-theme="light"] body .boq-side .boq-trial,
+html:not([data-boq-theme]) body .boq-side .boq-trial { color: #1c1917 !important; background: rgba(23, 43, 77, .05) !important; }
+html[data-boq-theme="light"] body .boq-side .boq-trial small,
+html:not([data-boq-theme]) body .boq-side .boq-trial small { color: #4a5568 !important; }
+html[data-boq-theme="light"] body .boq-side .boq-linkbtn,
+html:not([data-boq-theme]) body .boq-side .boq-linkbtn { color: #172b4d !important; }
+html[data-boq-theme="light"] body .boq-side .boq-caption,
+html:not([data-boq-theme]) body .boq-side .boq-caption { color: #4a5568 !important; }
