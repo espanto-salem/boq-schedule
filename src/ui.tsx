@@ -21,11 +21,14 @@ export function unmarkDeleted(id: string) {
         localStorage.setItem(DELETED_KEY, JSON.stringify(next));
     } catch (e) { void e; }
 }
-export function useLocalState(key: string, initial: unknown, opts?: { keepListRows?: boolean }): [unknown, (value: unknown) => void, { ready: boolean; message?: string }] {
+export function useLocalState(key: string, initial: unknown, opts?: { keepListRows?: boolean; pack?: (v: never) => unknown; unpack?: (v: never) => unknown }): [unknown, (value: unknown) => void, { ready: boolean; message?: string }] {
     const [value, setValue] = useState<unknown>(() => {
         try {
             const raw = localStorage.getItem(key);
-            return raw ? JSON.parse(raw) : initial;
+            if (!raw) return initial;
+            const parsed = JSON.parse(raw);
+            // القراءة بتفكّ الشكل المضغوط (أو بترجّع القديم زي ما هو)
+            return opts && opts.unpack ? (opts.unpack as (v: unknown) => unknown)(parsed) : parsed;
         } catch (e) { return initial; }
     });
     const pending = useRef<{ v: unknown } | null>(null);
@@ -57,7 +60,7 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
             } catch (e) { void e; }
         }
         try {
-            const payload = JSON.stringify(out);
+            const payload = JSON.stringify(opts && opts.pack ? (opts.pack as (v: unknown) => unknown)(out) : out);
             const cur = localStorage.getItem(key) ?? '';
             // حد تاني كتب المفتاح من بعد آخر قراءة/كتابة عندنا: مانكتبش فوق شغله
             if (lastSeen.current !== null && cur !== lastSeen.current) {
@@ -81,7 +84,10 @@ export function useLocalState(key: string, initial: unknown, opts?: { keepListRo
         const onStorage = (event: StorageEvent) => {
             if (event.key !== key) return;
             lastSeen.current = event.newValue ?? '';
-            try { setValue(event.newValue ? JSON.parse(event.newValue) : initial); } catch (e) { void e; }
+            try {
+                const parsed = event.newValue ? JSON.parse(event.newValue) : initial;
+                setValue(opts && opts.unpack && event.newValue ? (opts.unpack as (v: unknown) => unknown)(parsed) : parsed);
+            } catch (e) { void e; }
         };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);

@@ -1,5 +1,6 @@
 declare const __BUILD__: string;
 import { crossSectionProposals, kbProposals, primeKb, sequenceWithKbAdded } from './linkkb';
+import { packLib, unpackLib } from './pack';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
 import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions } from './boq';
@@ -760,7 +761,7 @@ function demoFingerprint(p: Project): string {
 
 export function App() {
     const [stored, , saved] = useLocalState('boq.project.v2', null);
-    const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null, { keepListRows: true });
+    const [libStored, setLibStored, libSaved] = useLocalState('boq.projects.v1', null, { keepListRows: true, pack: packLib as never, unpack: unpackLib as never });
     const [lib, setLibState] = useState<Lib>({ current: 'p1', list: [{ id: 'p1', name: 'مشروع تجريبي', project: structuredClone(SAMPLE) }] });
     const libRef = useRef<Lib>(lib);
     libRef.current = lib;
@@ -1299,7 +1300,7 @@ export function App() {
         // حرس: أي كتابة بتشيل مشروع من على الجهاز من غير مسح صريح بتترفض — المكتبة ما تصغرش بصمت
         // مفيش كتابة لو المحتوى زي اللي متخزن فعلًا (مش زي اللي في الذاكرة: أول بذر للديمو لازم يتكتب)
         const fp = projectFp(next);
-        const storedFp = (() => { try { const raw = localStorage.getItem('boq.projects.v1'); return raw ? projectFp(JSON.parse(raw) as Lib) : ''; } catch (e) { void e; return ''; } })();
+        const storedFp = (() => { try { const raw = localStorage.getItem('boq.projects.v1'); return raw ? projectFp(unpackLib(JSON.parse(raw) as Lib)) : ''; } catch (e) { void e; return ''; } })();
         if (fp && (fp === lastWriteFp.current || fp === storedFp)) return true;
         try {
             // أي صف كان متخزن واختفى من الكتابة الجديدة — جهاز أو سحابة — لازم يبقى وراه مسح صريح
