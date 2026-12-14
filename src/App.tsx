@@ -1329,7 +1329,19 @@ export function App() {
         // فتح مشروع من المكتبة مش تعديل: مفيش لقطة جديدة لما noVersion
         try {
             const entry = next.list.find((row) => row.id === next.current);
-            if (entry && !(opts && opts.noVersion)) pushVersion(entry.id, { ...entry.project, name: entry.name || entry.project.name });
+            // الترتيب مهم: المشروع بيتكتب الأول (600 مللي بعد النداء)، واللقطة بعده وبس لو الكتابة نجحت —
+            // قبل كده كانت اللقطة بتتكتب الأول وتاكل المساحة فتفشل كتابة المشروع نفسه
+            if (entry && !(opts && opts.noVersion)) {
+                const snapId = entry.id; const snapProj = { ...entry.project, name: entry.name || entry.project.name };
+                window.setTimeout(() => {
+                    try {
+                        const raw = localStorage.getItem('boq.projects.v1');
+                        const stored = raw ? (JSON.parse(raw) as { list?: { id?: string }[] }) : null;
+                        const saved = !!(stored && Array.isArray(stored.list) && stored.list.some((e) => e && e.id === snapId));
+                        if (saved) pushVersion(snapId, snapProj);
+                    } catch (e) { void e; }
+                }, 1500);
+            }
         } catch (e) { void e; }
     };
     // «آخر تعديل» الحقيقي: وقت الحفظ لو موجود، وإلا آخر لقطة فعلية من سجل النسخ — مفيش «—» ولا صفر
@@ -3126,12 +3138,19 @@ export function App() {
         // التقدير من الحجم الحقيقي للبنود بعد التسلسل (مش 700 بايت للبند): أسماء عربية طويلة
         // + علاقات كتير + لقطة سجل نسخ بتتكتب مع الحفظ، فبنضرب في 1.6 ونضيف 200 كيلو أساس.
         const estItems = (() => { try { return JSON.stringify(rev.items).length; } catch { return rev.items.length * 700; } })();
-        const needBytes = Math.round(estItems * 1.6) + 200000;
+        // المقيس على 1,190 بند: المشروع بعد التسلسل = 8 أضعاف حجم بنود المقايسة (روابط + سجل اعتماد)،
+        // ولقطة سجل النسخ بتحمل نسخة تانية بنفس الحجم. التقدير القديم (×1.6) كان بيعدّي الاستيراد وبعدين الكتابة تفشل.
+        const needBytes = Math.round(estItems * 8) * 2 + 200000;
         if (needBytes > freeBytes) { setImportSpace({ need: needBytes, free: freeBytes }); return; }
         const beforeLen = (() => { try { return (localStorage.getItem('boq.projects.v1') || '').length; } catch { return 0; } })();
         setImportReview(null);
+        // قياس مراحل الاستيراد (بيتخزن على window.__importTiming للقياس بس — مش بيأثر على أي حاجة)
+        const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+        const timing: Record<string, number> = {};
+        const mark = (k: string) => { if (typeof performance !== 'undefined') timing[k] = Math.round(performance.now() - t0); };
         // القاعدة المتعلَّمة هي الأساس: بنحمّلها قبل الربط بدل ما نربط بقواعد المراحل ونستنى المستخدم يدوس زرار
         try { await primeKb(); } catch (e) { void e; }
+        mark('kbPrime');
         const parsedItems = rev.items; const leftOver = rev.unresolved; const lead = rev.lead; const fromPaste = rev.fromPaste;
         const leftNote = leftOver.length
             ? ` ${leftOver.length} سطر مش بند واضح (من غير كمية أو وحدة) ما اتضافش ومش داخل في الجدول ولا التكلفة: ${leftOver.slice(0, 3).map((row) => `«${row.slice(0, 40)}${row.length > 40 ? '…' : ''}»`).join('، ')}${leftOver.length > 3 ? ' وغيرهم' : ''}.`
@@ -3145,8 +3164,32 @@ export function App() {
         // استيراد/إنشاء: ربط بالقواعد ← تدقيق ← اعتماد آلي كامل من غير تدخل المستخدم (طلب المالك)
         // 1) القاعدة المتعلَّمة بتربط الأول (sequenceWithKb جوّه بتعمل autoSequence بعدين القاعدة بتغلب في البنود اللي عندها سابق واضح)
         // 2) enforceLogic بعدها بيمسك أي رابط معكوس أو دورة ويرفضه — تحقق مش أساس
+        mark('prep');
         const kbSeq = await sequenceWithKbAdded({ ...baseProj, whatIf: null, items: baseProj.items.concat(parsedItems) });
+        mark('sequence');
         const next = finalizeFreshProject(enforceLogic(kbSeq).project, RULES_VERSION, 'اعتماد آلي عند الاستيراد');
+        mark('enforce');
+        // فحص دقيق بالحجم الحقيقي قبل أي كتابة: المكتبة بعد إضافة المشروع + لقطة سجل النسخ
+        const exactNeed = (() => {
+            try {
+                const libProbe = rev.newProj
+                    ? { current: '__probe__', list: libRef.current.list.concat([{ id: '__probe__', name: rev.newProj.name, project: next }]) }
+                    : { current: libRef.current.current, list: libRef.current.list.map((e) => (e.id === libRef.current.current ? { ...e, project: next } : e)) };
+                return JSON.stringify(libProbe).length + JSON.stringify([{ at: '2000-01-01T00:00:00.000Z', project: next }]).length;
+            } catch (e) { void e; return 0; }
+        })();
+        const freeNow = (() => {
+            try {
+                let lo = 0; let hi = 8 * 1024 * 1024; const probe = '__boq_space_probe__';
+                for (let i = 0; i < 10; i += 1) {
+                    const mid = Math.floor((lo + hi) / 2);
+                    try { localStorage.setItem(probe, 'x'.repeat(mid)); lo = mid; } catch { hi = mid; }
+                }
+                localStorage.removeItem(probe);
+                return lo;
+            } catch (e) { void e; return 0; }
+        })();
+        if (exactNeed && exactNeed > freeNow) { setImportSpace({ need: exactNeed, free: freeNow }); return; }
         const addedCount = next.items.length - baseProj.items.length;
         projectRef.current = next;
         if (rev.newProj) {
@@ -3154,9 +3197,14 @@ export function App() {
             newProjRef.current = null;
             keepNoteFor.current = nid;
             fileImported.current.add(nid); freshIds.current.delete(nid);
-            commit({ current: nid, list: libRef.current.list.concat([{ id: nid, name: rev.newProj.name, project: next }]) });
+            // أول لقطة لمشروع جديد = المشروع نفسه، مش محتاجة تتخزن كنسخة تانية وتاكل مساحة
+            commit({ current: nid, list: libRef.current.list.concat([{ id: nid, name: rev.newProj.name, project: next }]) }, false, { noVersion: true });
         } else update(next);
+        mark('commit');
+        timing.items = parsedItems.length;
+        if (typeof window !== 'undefined') (window as unknown as { __importTiming?: Record<string, number> }).__importTiming = timing;
         setLinkAudit(auditLinks(next)); setRelReview(true);
+        mark('audit');
         // مفيش أي طلب للذكاء الاصطناعي هنا: الاستيراد بيخلص بالقواعد المحلية، وأي طلب خارجي بيبدأ من زرار المستخدم
         setImportText(fromPaste && leftOver.length ? leftOver.join('\n') : '');
         const rated = parsedItems.filter((item) => item.rate && item.rate > 0).length;
@@ -4283,7 +4331,9 @@ export function App() {
                         <div className="boq-modal" role="dialog" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مساحة التخزين مش كفاية — الاستيراد ما اتنفذش</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportSpace(null)}>×</button></div>
                             <p>المشروع الجاي محتاج حوالي <b>{(importSpace.need / 1048576).toFixed(1)} ميجا</b>، والمتاح على المتصفح دلوقتي <b>{(importSpace.free / 1048576).toFixed(1)} ميجا</b>.</p>
-                            <p>لو استوردنا، المشروع مش هيتحفظ على الجهاز وهتضيّع شغلك. قبل ما تستورد: نزّل نسخة احتياطية، امسح مشروع قديم مش محتاجه، أو سجّل الدخول عشان المشروع يتزامن مع السحابة.</p>
+                            {importSpace.need > 5 * 1048576
+                                ? <p><b>المشروع ده أكبر من تخزين المتصفح كله (حوالي 5 ميجا)</b> — مش هيلاقي مكان حتى لو مسحت مشاريع قديمة. سجّل الدخول عشان يتزامن مع السحابة، أو قسّم المقايسة على أكتر من ملف واستورد كل جزء في مشروع.</p>
+                                : <p>لو استوردنا، المشروع مش هيتحفظ على الجهاز وهتضيّع شغلك. قبل ما تستورد: نزّل نسخة احتياطية، امسح مشروع قديم مش محتاجه، أو سجّل الدخول عشان المشروع يتزامن مع السحابة.</p>}
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                                 <button type="button" className="boq-btn is-primary" onClick={() => { downloadBackup(); setImportSpace(null); }}>نزّل نسخة احتياطية</button>
                                 <button type="button" className="boq-btn" onClick={() => setImportSpace(null)}>اقفل</button>
