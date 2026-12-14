@@ -7,7 +7,9 @@ const date = (d: Date) => d.toISOString().slice(0, 10);
 setHolidays(effectiveHolidays(SAMPLE));
 const plan = compute(SAMPLE);
 const c1 = plan.items.find(x => x.code === 'C01')!, c2 = plan.items.find(x => x.code === 'C02')!;
-assert.deepEqual(c1.preds, []);
+// البند الأول ملهوش سابق حقيقي — بقى مربوط بمعلم «بداية المشروع» (ربط أطراف المشروع)
+assert.deepEqual(c1.preds.filter((p) => p.id !== '__start'), []);
+assert.equal(c1.preds.filter((p) => p.id === '__start').length, 1);
 assert.deepEqual(c2.preds.map(p => [p.id, p.type, p.lag]), [[c1.id, 'FS', 0]]);
 assert.equal(c2.es, c1.ef);
 assert.deepEqual(auditLinks(SAMPLE), []);
