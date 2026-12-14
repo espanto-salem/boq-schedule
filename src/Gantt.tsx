@@ -1188,7 +1188,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     title={`التقدم: ${row.item.progress || 0}%`}
                                 /> : null}
                                 {!row.item.milestone && <span
-                                    className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
+                                    className={`boq-bar${(row.item.progress || 0) >= 100 ? ' is-done' : (row.item.progress || 0) > 0 ? ' is-run' : row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
                                     style={{ left: `${X(row.item.es)}%`, width: `max(${Math.max(pct(barDays(row.item), span), 0.9)}%, 10px)`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
                                     onPointerDown={(event) => {
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
@@ -1269,7 +1269,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const y2 = yPx(link.y2);
                             const isCrit = link.hot;
                             const stroke = isCrit ? '#FF0000' : linkColor;
-                            const strokeW = isCrit ? 1.6 : 1;
+                            const strokeW = isCrit ? 1.3 : 0.9;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
                             const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');

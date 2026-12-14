@@ -103,8 +103,8 @@ body { background: var(--ds-page); }
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    height: 13px;
-    border-radius: 3px;
+    height: 12px;
+    border-radius: 999px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -114,6 +114,10 @@ body { background: var(--ds-page); }
 }
 .boq-bar.is-normal { background: var(--ds-blue); }
 .boq-bar.is-critical { background: var(--ds-red); }
+/* ألوان الحالة: خلص أخضر · شغال أزرق · حرج زي ما هو (اللون بيتحدد من نسبة الإنجاز المسجلة فعلاً) */
+.boq-bar.is-done { background: #15803d; }
+.boq-bar.is-run { background: #1d4ed8; }
+.boq-gprog { border-radius: 999px; }
 .boq-bar em { font-style: normal; font-size: 13px; line-height: 1; color: #ffffff; }
 .boq-bar.is-open { outline: 1.5px solid var(--ds-ink); outline-offset: 1px; }
 .boq-bar.is-pinned { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55); }
@@ -2208,7 +2212,9 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-name-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; white-space: normal; word-break: break-word; }
 .gm-row.is-sel .gm-name { background: #eef4ff; }
 .gm-track { position: relative; height: 100%; flex: 0 0 auto; }
-.gm-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 12px; border-radius: 4px; opacity: .92; }
+.gm-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 11px; border-radius: 999px; opacity: .92; }
+.gm-bar.is-done { background: #15803d !important; }
+.gm-bar.is-run { background: #1d4ed8 !important; }
 .gm-bar.is-crit { outline: 1.5px solid #dc2626; }
 .gm-today { position: absolute; top: 0; bottom: 0; width: 1px; background: #dc2626; opacity: .35; }
 .gm-empty { padding: 20px 14px; text-align: center; font-weight: 700; border: 1px dashed var(--line, #cbd5e1); border-radius: 12px; margin: 8px 0; }
@@ -2466,7 +2472,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   .boq-gcol.is-tf { width: 46px; }
   .boq-gcol.is-zero { color: var(--ds-red); font-weight: 700; }
   .boq-ghead .boq-gcol { color: var(--ds-ink-3); font-weight: 700; }
-  .boq-gantt .boq-bar { height: 10px; border-radius: 3px; }
+  .boq-gantt .boq-bar { height: 11px; border-radius: 999px; }
   .boq-gantt .boq-bar em { font-size: 9px; }
   .boq-gantt .boq-basebar { height: 2px; bottom: 0; border-radius: 1px; }
   .boq-gantt .boq-grollup { height: 6px; opacity: .8; }
@@ -5168,3 +5174,8 @@ html[data-boq-theme="light"] body .boq-step.is-done b,
 html:not([data-boq-theme]) body .boq-step.is-done b { background: #d5ece0 !important; border-color: #d5ece0 !important; color: #0b5a3d !important; }
 html[data-boq-theme="light"] body .boq-bar.is-critical em,
 html:not([data-boq-theme]) body .boq-bar.is-critical em { color: #0a0503 !important; }
+
+/* أشرطة الجانت مستديرة (أعلى أولوية — فيه قواعد أقدم بتحدد 3px) */
+html body .boq-gantt .boq-bar { height: 11px !important; border-radius: 999px !important; }
+html body .boq-gantt .boq-gprog { border-radius: 999px !important; }
+html body .boq-gantt .boq-basebar { border-radius: 999px !important; }

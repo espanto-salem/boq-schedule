@@ -325,7 +325,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                         <div className="gm-track" style={{ width: trackW }}>
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                             <div
-                                className={`gm-bar${it.critical ? ' is-crit' : ''}`}
+                                className={`gm-bar${(it.progress || 0) >= 100 ? ' is-done' : (it.progress || 0) > 0 ? ' is-run' : ''}${it.critical ? ' is-crit' : ''}`}
                                 style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb') }}
                             />
                             {todayIndex >= 0 && todayIndex <= total ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
