@@ -5091,3 +5091,8 @@ html[data-boq-theme="light"] body .boq-side .boq-linkbtn,
 html:not([data-boq-theme]) body .boq-side .boq-linkbtn { color: #172b4d !important; }
 html[data-boq-theme="light"] body .boq-side .boq-caption,
 html:not([data-boq-theme]) body .boq-side .boq-caption { color: #4a5568 !important; }
+/* لافتات القائمة الجانبية: النص جوه الزر كان بلونه الخاص (أزرق فاتح) فوق خلفية بيضا في الثيم الفاتح */
+html[data-boq-theme="light"] body .boq-side nav.boq-menu button span,
+html[data-boq-theme="light"] body .boq-side nav.boq-menu button i,
+html:not([data-boq-theme]) body .boq-side nav.boq-menu button span,
+html:not([data-boq-theme]) body .boq-side nav.boq-menu button i { color: inherit !important; }
