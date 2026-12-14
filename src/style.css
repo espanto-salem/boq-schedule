@@ -5179,3 +5179,14 @@ html:not([data-boq-theme]) body .boq-bar.is-critical em { color: #0a0503 !import
 html body .boq-gantt .boq-bar { height: 11px !important; border-radius: 999px !important; }
 html body .boq-gantt .boq-gprog { border-radius: 999px !important; }
 html body .boq-gantt .boq-basebar { border-radius: 999px !important; }
+
+/* الحراجة والحالة بُعدين مستقلين: الإطار الأحمر بيفضل باين فوق أي لون حالة */
+html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 1.5px #b91c1c !important; }
+html body .boq-gantt .boq-bar.is-critical.is-done, html body .boq-gantt .boq-bar.is-critical.is-run { box-shadow: inset 0 0 0 1.5px #b91c1c !important; }
+.boq-key.is-done { background: #15803d; }
+.boq-key.is-run { background: #1d4ed8; }
+.gm-bar.is-crit { box-shadow: inset 0 0 0 1.5px #b91c1c; }
+
+/* الحالة تغلب لون المرحلة ولون الحرج (الحرج بيفضل باين بالإطار) */
+html body .boq-gantt .boq-bar.is-done { background: #15803d !important; }
+html body .boq-gantt .boq-bar.is-run { background: #1d4ed8 !important; }

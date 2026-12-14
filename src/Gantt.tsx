@@ -1188,7 +1188,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     title={`التقدم: ${row.item.progress || 0}%`}
                                 /> : null}
                                 {!row.item.milestone && <span
-                                    className={`boq-bar${(row.item.progress || 0) >= 100 ? ' is-done' : (row.item.progress || 0) > 0 ? ' is-run' : row.item.critical ? ' is-critical' : ' is-normal'}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
+                                    className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${(row.item.progress || 0) >= 100 ? ' is-done' : (row.item.progress || 0) > 0 ? ' is-run' : ''}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
                                     style={{ left: `${X(row.item.es)}%`, width: `max(${Math.max(pct(barDays(row.item), span), 0.9)}%, 10px)`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
                                     onPointerDown={(event) => {
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
@@ -1296,8 +1296,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             </div>
         </div>
         <div className="boq-legend">
-            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج</span>
+            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (إطار أحمر)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
+            <span><i className="boq-key is-done" />خلص (100% إنجاز مسجل)</span>
+            <span><i className="boq-key is-run" />جاري (إنجاز مسجل)</span>
+            <span>لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = على المسار الحرج (الاتنين مستقلين)</span>
             <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة (الفلوت الحر)</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />معلم</span>
