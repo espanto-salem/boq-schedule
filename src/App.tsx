@@ -808,6 +808,8 @@ export function App() {
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
+    // مساحة التخزين: بنقيس قبل الاستيراد ونمنعه لو مش هيتحفظ، بدل ما الشغل يضيع بعد الاستيراد
+    const [importSpace, setImportSpace] = useState<{ need: number; free: number } | null>(null);
     const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; newProj?: { name: string }; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
@@ -3108,6 +3110,21 @@ export function App() {
     };
 
     const applyImport = async (rev: { items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; newProj?: { name: string } }) => {
+        // قبل أي كتابة: هل التخزين على الجهاز هيكفي المشروع الجاي؟
+        // (localStorage بيفشل بصمت لو اتملى، وساعتها الاستيراد بيبان ناجح والبيانات بتضيع)
+        const freeBytes = (() => {
+            try {
+                let lo = 0; let hi = 8 * 1024 * 1024; const probe = '__boq_space_probe__';
+                for (let i = 0; i < 10; i += 1) {
+                    const mid = Math.floor((lo + hi) / 2);
+                    try { localStorage.setItem(probe, 'x'.repeat(mid)); lo = mid; } catch { hi = mid; }
+                }
+                localStorage.removeItem(probe);
+                return lo;
+            } catch { return 0; }
+        })();
+        const needBytes = rev.items.length * 700 + 150000;
+        if (needBytes > freeBytes) { setImportSpace({ need: needBytes, free: freeBytes }); return; }
         setImportReview(null);
         // القاعدة المتعلَّمة هي الأساس: بنحمّلها قبل الربط بدل ما نربط بقواعد المراحل ونستنى المستخدم يدوس زرار
         try { await primeKb(); } catch (e) { void e; }
@@ -4255,6 +4272,17 @@ export function App() {
                             <div className="boq-modal-acts">
                                 <button type="button" className="boq-btn is-primary" onClick={() => { const v = interopReview; setInteropReview(null); finishInterop(v.r, v.np, v.fileClamped, v.fileName, uid()); }}>افتح الملف زي ما هو</button>
                                 <button type="button" className="boq-btn" onClick={() => setInteropReview(null)}>مش دلوقتي</button>
+                            </div>
+                        </div>
+                    </div>, document.body)}
+                    {importSpace && createPortal(<div className="boq-modal-back" onClick={() => setImportSpace(null)}>
+                        <div className="boq-modal" role="dialog" aria-label="مساحة التخزين مش كفاية" onClick={(e) => e.stopPropagation()}>
+                            <div className="boq-modal-head"><h2>مساحة التخزين مش كفاية — الاستيراد ما اتنفذش</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setImportSpace(null)}>×</button></div>
+                            <p>المشروع الجاي محتاج حوالي <b>{(importSpace.need / 1048576).toFixed(1)} ميجا</b>، والمتاح على المتصفح دلوقتي <b>{(importSpace.free / 1048576).toFixed(1)} ميجا</b>.</p>
+                            <p>لو استوردنا، المشروع مش هيتحفظ على الجهاز وهتضيّع شغلك. قبل ما تستورد: نزّل نسخة احتياطية، امسح مشروع قديم مش محتاجه، أو سجّل الدخول عشان المشروع يتزامن مع السحابة.</p>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                <button type="button" className="boq-btn is-primary" onClick={() => { downloadBackup(); setImportSpace(null); }}>نزّل نسخة احتياطية</button>
+                                <button type="button" className="boq-btn" onClick={() => setImportSpace(null)}>اقفل</button>
                             </div>
                         </div>
                     </div>, document.body)}
