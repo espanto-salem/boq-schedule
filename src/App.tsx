@@ -3645,6 +3645,44 @@ export function App() {
         <button type="button" className={sortMode === 'boq' ? 'is-on' : ''} aria-pressed={sortMode === 'boq'} onClick={() => setSortRaw('boq')}>ترتيب المقايسة</button>
         <button type="button" className={sortMode === 'finish' ? 'is-on' : ''} aria-pressed={sortMode === 'finish'} onClick={() => setSortRaw('finish')}>تاريخ النهاية</button>
     </div>;
+    // فرز لكل عمود في جدول البنود: كليك على العنوان = تصاعدي، كليك تاني = تنازلي، وكليك تالت = رجوع لترتيب المقايسة
+    const [colSortRaw, setColSortRaw] = useLocalState('boq.itable.sortcol.v1', '');
+    const colSortKey = String(colSortRaw || '').split(':')[0];
+    const colSortDir = String(colSortRaw || '').split(':')[1] === 'desc' ? -1 : 1;
+    const colVal = (it: Computed, k: string): string | number => {
+        switch (k) {
+            case 'name': return `${it.code || ''} ${it.name || ''}`.trim();
+            case 'trade': return TRADE_SHORT[it.trade] || '';
+            case 'qty': return it.qty || 0;
+            case 'dur': return it.dur || 0;
+            case 'dates': return it.es;
+            case 'cost': return costOf(it);
+            case 'early': return it.es;
+            case 'late': return it.ls;
+            case 'float': return it.tf;
+            case 'preds': return (it.preds || []).length;
+            default: return '';
+        }
+    };
+    const toggleColSort = (k: string) => {
+        if (colSortKey !== k) { setColSortRaw(`${k}:asc`); return; }
+        if (colSortDir === 1) { setColSortRaw(`${k}:desc`); return; }
+        setColSortRaw('');
+    };
+    const applyColSort = <T extends Computed>(list: T[]): T[] => {
+        if (!colSortKey) return list;
+        const dir = colSortDir;
+        return list.slice().sort((a, b) => {
+            const va = colVal(a, colSortKey); const vb = colVal(b, colSortKey);
+            let r = 0;
+            if (typeof va === 'number' && typeof vb === 'number') r = va - vb;
+            else r = String(va).localeCompare(String(vb), 'ar');
+            if (r === 0) r = (orderIdx.get(a.id) ?? 0) - (orderIdx.get(b.id) ?? 0);
+            return r * dir;
+        });
+    };
+    const sortArrow = (k: string) => (colSortKey === k ? (colSortDir === 1 ? ' ▲' : ' ▼') : '');
+    const thSort = (k: string, label: string) => <button type="button" className={`boq-thsort${colSortKey === k ? ' is-on' : ''}`} aria-sort={colSortKey === k ? (colSortDir === 1 ? 'ascending' : 'descending') : 'none'} title={`فرز: ${label}`} onClick={() => toggleColSort(k)}>{label}{sortArrow(k)}</button>;
     // دفعات العرض: صفحة البنود وصفحة الإنتاجية كانت بتفرش كل البنود مرة واحدة (30 ألف بكسل على الموبايل)
     const pageChunk = winW < 700 ? 25 : 120;
     const prodChunk = winW < 700 ? 12 : 120;
@@ -3653,14 +3691,16 @@ export function App() {
     // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
     const itemsFiltered = useMemo(() => {
         const q = itemQ.trim();
-        return sortItems(schedule.items).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
-    }, [schedule, divF, itemQ]);
+        return applyColSort(sortItems(schedule.items))
+            .filter((item) => !divF || (item.sec || '') === divF)
+            .filter((item) => !q || item.name.includes(q) || item.code.includes(q) || (item.unit || '').includes(q) || (item.sec || '').includes(q) || (TRADE_SHORT[item.trade] || '').includes(q));
+    }, [schedule, divF, itemQ, sortMode, colSortRaw]);
     const itemsPageList = useMemo(() => itemsFiltered.slice(0, itemsShown), [itemsFiltered, itemsShown]);
     // نفس الحكاية لجدول البنود التفصيلي في تبويب الجدول
     const dtFiltered = useMemo(() => {
         const q = schedQ.trim();
-        return sortItems(schedule.items).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
-    }, [schedule, divF, schedQ]);
+        return applyColSort(sortItems(schedule.items)).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
+    }, [schedule, divF, schedQ, sortMode, colSortRaw]);
     const dtPageList = useMemo(() => dtFiltered.slice(0, dtShown), [dtFiltered, dtShown]);
     const prodPageList = schedule.items.slice(0, prodShown);
     useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); setDtShown(200); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
@@ -5118,8 +5158,8 @@ export function App() {
             {divPicker}{secMergeBar}
             <div className={`boq-itable${nameW > 0 ? ' is-wide' : ''}`} role="table" aria-label="جدول البنود">
                 <div className="boq-irow is-head" role="row" style={{ gridTemplateColumns: gridCols }}>
-                    <span className="boq-icell is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setItName(w)} /></span>
-                    {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{col.label}</span>)}
+                    <span className="boq-icell is-name">{thSort('name', 'البند')}<ColDrag label="عرض عمود البند" onDrag={(w) => setItName(w)} /></span>
+                    {ITEM_COLS.filter((col) => itemCols.includes(col.key)).map((col) => <span key={col.key} className="boq-icell" title={col.tip ? TERM_TIP[col.tip] : undefined}>{thSort(col.key, col.label)}</span>)}
                 </div>
                 {itemsPageList.map((item) => <React.Fragment key={item.id}>
                     <div

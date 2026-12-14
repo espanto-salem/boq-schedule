@@ -5100,3 +5100,9 @@ html:not([data-boq-theme]) body .boq-side nav.boq-menu button i { color: inherit
 html[data-boq-theme="light"] body .boq-side .boq-menu button:not(.is-on),
 html:not([data-boq-theme]) body .boq-side .boq-menu button:not(.is-on) { color: #1c1917 !important; }
 html[data-boq-theme="light"] { --ds-side-item: #1c1917 !important; --ds-side-muted: #4a5568 !important; }
+
+/* فرز أعمدة جدول البنود: العنوان زرار حقيقي (كيبورد + aria-sort) بشكل عنوان مش زرار */
+.boq-thsort { display: inline-flex; align-items: center; gap: 2px; width: 100%; min-height: 100%; padding: 4px 2px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
+.boq-thsort:hover { color: var(--ds-blue, #5c76ad); }
+.boq-thsort.is-on { color: var(--ds-blue, #5c76ad); }
+.boq-thsort:focus-visible { outline: 2px solid var(--ds-blue, #5c76ad); outline-offset: 1px; border-radius: 6px; }
