@@ -1,6 +1,7 @@
 declare const __BUILD__: string;
 import { crossSectionProposals, kbProposals, primeKb, sequenceWithKbAdded } from './linkkb';
 import { packLib, unpackLib } from './pack';
+import { hashFp, readSchedCache, writeSchedCache } from './schedcache';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
 import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions } from './boq';
@@ -2441,7 +2442,18 @@ export function App() {
         const t = window.setTimeout(() => setSchedReady(true), 50);
         return () => window.clearTimeout(t);
     }, [schedAsk]);
-    const baseline = useMemo(() => (heavyProj && !schedReady ? EMPTY_SCHEDULE : applyCalDates(project, compute(project))), [project, heavyProj, schedReady]);
+    // نتيجة آخر حساب محفوظة: أرقام صغيرة مربوطة ببصمة المشروع — بتتعرض فورًا بعد الريلوض بدل «لسه ماتحسبش»
+    const schedFp = useMemo(() => projectFp({ current: current.id, list: [{ id: current.id, name: current.name, project }] } as unknown as Lib), [project, current.id, current.name]);
+    const schedCache = useMemo(() => (heavyProj ? readSchedCache(current.id) : null), [heavyProj, current.id, schedFp]);
+    const cachedSched = useMemo(() => (schedCache && schedCache.fp === hashFp(schedFp)
+        ? ({ ...EMPTY_SCHEDULE, total: schedCache.total, itemCount: schedCache.itemCount, criticalIds: new Array(Math.max(0, schedCache.crit)).fill('') } as typeof EMPTY_SCHEDULE)
+        : null), [schedCache, schedFp]);
+    const baseline = useMemo(() => (heavyProj && !schedReady ? (cachedSched || EMPTY_SCHEDULE) : applyCalDates(project, compute(project))), [project, heavyProj, schedReady, cachedSched]);
+    useEffect(() => {
+        if (!heavyProj || !schedReady) return;
+        writeSchedCache(current.id, { fp: hashFp(schedFp), at: new Date().toISOString(), total: baseline.total, itemCount: baseline.itemCount || baseline.items.length, crit: baseline.criticalIds.length });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [heavyProj, schedReady, baseline.total, baseline.criticalIds.length, schedFp, current.id]);
     // أثر تقويم الإجازات المصري على المدة والنهاية (قبل/بعد) — بيتحسب بمقارنة نفس المشروع بقايمتين من الإجازات
     const holImpact = useMemo(() => {
         // بيتعرض في إعدادات المشروع بس — مش مستاهل نحسب جدولين زيادة مع كل تعديل من أي صفحة تانية
@@ -4713,7 +4725,9 @@ export function App() {
         {/* الحلقة بقت جزء من إجراء الإصلاح الواحد فوق — مش تنبيه تاني */}
 
         {heavyProj && !schedReady && <div className="boq-note" role="status" style={{ padding: '16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
-            <p style={{ margin: '0 0 12px', fontWeight: 700 }}>المشروع كبير ({arBand(project.items.length)}): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.</p>
+            <p style={{ margin: '0 0 12px', fontWeight: 700 }}>{cachedSched
+                ? `المشروع كبير (${arBand(project.items.length)}): الأرقام المعروضة من آخر حساب بتاريخ ${fmtFull(parseISO((schedCache ? schedCache.at : new Date().toISOString()).slice(0, 10)))}. اضغط «احسب الجدول» لتحديثها.`
+                : `المشروع كبير (${arBand(project.items.length)}): الجدول الزمني لسه ماتحسبش، والصفحة والتبويبات شغالة عادي. اضغط «احسب الجدول» — أو افتح أي تبويب محتاج أرقام وهو هيحسب لوحده.`}</p>
             <button type="button" className="boq-btn is-primary" disabled={schedAsk} onClick={() => setSchedAsk(true)}>{schedAsk ? 'بنحسب الجدول الزمني…' : 'احسب الجدول'}</button>
         </div>}
 
