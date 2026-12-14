@@ -391,7 +391,7 @@ export function proposeGapClosure(project: Project, day: number, calculate: (p: 
     if (!before || before.id === after.id) return stop(hold ? hold.kind : 'unreachable', why);
     // رابط مكرر أو معكوس هندسيًا: مش بنحاول حتى
     if (succ.preds.some((p) => p.id === before.id && p.type === 'FS' && !p.lag)) return stop(hold ? hold.kind : 'linked', why);
-    if (illogicalLink(before, after, project.items.map((it) => it.name).join(' '))) return stop(hold ? hold.kind : 'unreachable', why);
+    if (illogicalLink(before, after, ctxOf(project.items))) return stop(hold ? hold.kind : 'unreachable', why);
     const link: Pred = { id: before.id, type: 'FS', lag: 0, src: 'rules', reason: 'قفل فراغ في الجدول', ruleRef: 'CONTINUITY', conf: 'high', status: 'accepted' };
     const candidate = { ...project, items: project.items.map((it) => (it.id === succ.id ? { ...it, preds: (it.preds || []).concat(link) } : it)) };
     const next = calculate(candidate);
@@ -543,8 +543,17 @@ function geoLinks(items: Item[], item: Item): Pred[] {
 }
 
 // أقصى 4 سوابق من المرحلة اللي قبلها (نفس التخصص الأول)، عشان الجدول يفضل سريع وواضح في المقايسات الكبيرة
+const CTX = new WeakMap<object, string>();
+const ctxOf = (items: Item[]): string => {
+    const hit = CTX.get(items as unknown as object);
+    if (hit !== undefined) return hit;
+    const v = items.map((it) => it.name).join(' ');
+    CTX.set(items as unknown as object, v);
+    return v;
+};
+
 export function linkTargets(items: Item[], item: Item, earlierStage: number, cap = 4): Item[] {
-    const ctx = items.map((it) => it.name).join(' ');
+    const ctx = ctxOf(items);
     const pool = items.filter((other) => other.stage === earlierStage && other.id !== item.id && !illogicalLink(other, item, ctx));
     // الأقرب منطقياً: نفس القسم ونفس التخصص الأول، وبعدها نفس التخصص، وبعدها نفس القسم، وأخيراً الباقي
     const key = (other: Item) => (other.trade === item.trade ? 0 : 2) + (item.sec && other.sec === item.sec ? 0 : 1);
@@ -554,7 +563,7 @@ export function linkTargets(items: Item[], item: Item, earlierStage: number, cap
 /** سوابق ذكية: أقرب مرحلة سابقة في نفس التخصص (ونفس القسم الأول). لو مفيش، أقرب مرحلة في تخصص تاني.
  *  الإزالات (مرحلة 1) مش سابق لتركيبات التأسيس والتشطيب في تخصص تاني. */
 export function smartTargets(items: Item[], item: Item, cap = 3): Item[] {
-    const ctx = items.map((it) => it.name).join(' ');
+    const ctx = ctxOf(items);
     const canopy = /تغطية|صاج|مظل|معدنية|هاوسينج/;
     const itemCanopy = canopy.test((item.name || '').slice(0, 70));
     const ok = (o: Item) => o.id !== item.id && o.stage < item.stage && (o.stage > 1 || item.stage <= 3) && !illogicalLink(o, item, ctx);

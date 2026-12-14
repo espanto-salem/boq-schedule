@@ -118,16 +118,44 @@ export function auditSequencing(items: Item[]): SeqViolation[] {
 }
 
 /** هل رابط pred -> succ مخالف للمنطق الهندسي؟ (معكوس حسب القواعد، أو تأسيسات قبل عزل مكان غير مبلول) */
-export function illogicalLink(pred: Item, succ: Item, ctx?: string): boolean {
+// نتايج القواعد بتتحسب من اسم البند لوحده، والفحص بيتنادى ملايين المرات على المشاريع الكبيرة
+// (1.4 مليون زوج × ~10 قواعد × 2 regex). بنحسبها مرة واحدة لكل بند ونحتفظ بيها — نفس النتيجة بالحرف.
+type LinkProf = { a: boolean[]; aN: boolean[]; b: boolean[]; bN: boolean[]; t1p: boolean; t1s: boolean; t2p: boolean; t2s: boolean };
+const PROF = new WeakMap<object, LinkProf>();
+const profOf = (it: Item): LinkProf => {
+    const hit = PROF.get(it as unknown as object);
+    if (hit) return hit;
+    const s = rn(it);
+    const a: boolean[] = []; const aN: boolean[] = []; const b: boolean[] = []; const bN: boolean[] = [];
     for (const rule of PRECEDENCE_RULES) {
+        a.push(rule.after.test(s));
+        aN.push(rule.afterNot ? rule.afterNot.test(s) : false);
+        b.push(rule.before.test(s));
+        bN.push(rule.beforeNot ? rule.beforeNot.test(s) : false);
+    }
+    const nm = it.name || '';
+    const p: LinkProf = {
+        a, aN, b, bN,
+        t1p: /تمديد|مواسير|ماسورة|علب|كهرب|أسلاك|اسلاك|تأريض|تاريض|مصاعد|أسانسير/.test(nm),
+        t1s: /عزل|ميمبرين|بيتومين/.test(nm) && !/حمام|مطبخ|رطوبة|بدروم|سقاية/.test(nm),
+        t2p: /عزل|ميمبرين|بيتومين/.test(nm) && !/حمام|مطبخ|مطابخ|سطح|أسطح|سقف|حوائط|خزان/.test(nm),
+        t2s: /خرسانة|حديد|تسليح|أعمدة|أسقف|سلالم|كمرات|مباني|طوب|مصاعد|أسانسير/.test(nm),
+    };
+    PROF.set(it as unknown as object, p);
+    return p;
+};
+
+export function illogicalLink(pred: Item, succ: Item, ctx?: string): boolean {
+    const P = profOf(pred); const S = profOf(succ);
+    for (let i = 0; i < PRECEDENCE_RULES.length; i += 1) {
+        const rule = PRECEDENCE_RULES[i];
         if (rule.onlyIf && !(ctx && onlyIfOk(rule.onlyIf, ctx))) continue;
-        const predIsAfter = rule.after.test(rn(pred)) && !(rule.afterNot && rule.afterNot.test(rn(pred))) && !rule.before.test(rn(pred));
-        const succIsBefore = rule.before.test(rn(succ)) && !(rule.beforeNot && rule.beforeNot.test(rn(succ)));
+        const predIsAfter = P.a[i] && !P.aN[i] && !P.b[i];
+        const succIsBefore = S.b[i] && !S.bN[i];
         if (predIsAfter && succIsBefore) return true;
     }
-    if (/عزل|ميمبرين|بيتومين/.test(succ.name) && !/حمام|مطبخ|رطوبة|بدروم|سقاية/.test(succ.name)
-        && /تمديد|مواسير|ماسورة|علب|كهرب|أسلاك|اسلاك|تأريض|تاريض|مصاعد|أسانسير/.test(pred.name)) return true;
-    // عزل الأساسات مش سابق للهيكل الخرساني ولا المباني (بيتعزل بعد اللبشة وبالتوازي مع الأعمدة)
-    if (/عزل|ميمبرين|بيتومين/.test(pred.name) && !/حمام|مطبخ|مطابخ|سطح|أسطح|سقف|حوائط|خزان/.test(pred.name) && /خرسانة|حديد|تسليح|أعمدة|أسقف|سلالم|كمرات|مباني|طوب|مصاعد|أسانسير/.test(succ.name)) return true;
+    if (S.t1s && P.t1p) return true;
+    if (P.t2p && S.t2s) return true;
     return false;
 }
+
