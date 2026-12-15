@@ -1,7 +1,7 @@
 // لوحة التحكم: الصفحة الرئيسية الجديدة — نفس لغة الموك (نيلي داكن، كروت متدرّجة، أكسنت برتقالي).
 // كل رقم هنا محسوب من محرك الجدول والتكلفة الموجود. مفيش رقم من غير مصدر، ومفيش «صفر» مكان «غير مسجل».
 import React, { useMemo } from 'react';
-import { Project, Schedule, fmtDate, dateFor, arBand, type Item } from './boq';
+import { Project, Schedule, fmtDate, dateFor, arBand, TRADE_LABEL, type Item } from './boq';
 import { Analysis, costOf, money, evmOf } from './analysis';
 import { loadVersions } from './versions';
 
@@ -96,8 +96,8 @@ export function Gauge({ value, max, label, display, tone }: { value: number; max
             <circle cx="100" cy="100" r={R + 14} fill="none" stroke="rgba(122,168,255,.10)" strokeWidth="1" />
             <circle cx="100" cy="100" r={R} fill="none" stroke="rgba(122,168,255,.12)" strokeWidth="22"
                 strokeDasharray={`${arc} ${C}`} strokeLinecap="round" transform="rotate(135 100 100)" />
-            <circle cx="100" cy="100" r={R} fill="none" stroke="url(#gdGaugeGrad)" strokeWidth="22"
-                strokeDasharray={`${arc * frac} ${C}`} strokeLinecap="round" transform="rotate(135 100 100)" />
+            {frac > 0 ? <circle cx="100" cy="100" r={R} fill="none" stroke="url(#gdGaugeGrad)" strokeWidth="22"
+                strokeDasharray={`${Math.max(arc * frac, 6)} ${C}`} strokeLinecap="round" transform="rotate(135 100 100)" /> : null}
         </svg>
         <div className="gd-gauge-in"><span>{label}</span><b>{display}</b></div>
     </div>;
@@ -160,7 +160,7 @@ export function MiniGantt({ project, schedule, an, onGoPage }: { project: Projec
         const map = new Map<string, { es: number; ef: number; n: number; crit: number }>();
         schedule.items.forEach((it) => {
             if (it.id === schedule.finishId || it.milestone) return;
-            const key = (it.sec || '').trim() || NO_SEC;
+            const key = (it.sec || '').trim() || TRADE_LABEL[it.trade] || NO_SEC;
             const cur = map.get(key) || { es: Number.POSITIVE_INFINITY, ef: 0, n: 0, crit: 0 };
             cur.es = Math.min(cur.es, it.es);
             cur.ef = Math.max(cur.ef, it.ef);
@@ -388,9 +388,9 @@ export default function Home(props: HomeProps) {
             <MiniGantt project={project} schedule={schedule} an={an} onGoPage={onGoPage} />
         </div>
         <div className="gd-row gd-row-b">
-            <SCurve project={project} schedule={schedule} an={an} projectId={projectId} onGoPage={onGoPage} />
-            <QuickActions onGoPage={onGoPage} onExport={onExport} />
             <ActivityFeed project={project} snapshots={snapshots || []} />
+            <QuickActions onGoPage={onGoPage} onExport={onExport} />
+            <SCurve project={project} schedule={schedule} an={an} projectId={projectId} onGoPage={onGoPage} />
         </div>
     </div>;
 }

@@ -1746,8 +1746,8 @@ export function App() {
         // بنسيب فريم واحد للرسم عشان الزرار يبان «بيفتح…» قبل ما الشاشة تتغير
         window.setTimeout(() => {
             switchTo(id);
-            // المشروع المفتوح بيدخل على «الجدول» — هو المدخل الأساسي، مش قايمة البنود
-            setPage('schedule');
+            // المشروع المفتوح بيدخل على لوحة التحكم — هي الصفحة الرئيسية الجديدة
+            setPage('home');
             window.scrollTo({ top: 0 });
             setLibOpen(false);
             setLibOpening('');
@@ -1823,7 +1823,7 @@ export function App() {
         const existing = currentDemo();
         if (existing) {
             commit({ ...libRef.current, current: existing.id });
-            setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+            setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('home'); window.scrollTo({ top: 0 });
             setToast(`فتحنا النسخة التجريبية «${existing.name}» — ومشروعك اللي قبلها زي ما هو.`);
             return;
         }
@@ -1831,21 +1831,21 @@ export function App() {
         const nm = demoName();
         commit({ current: id, list: libRef.current.list.concat([{ id, name: nm, project: structuredClone(SAMPLE) }]) });
         setOpenId(null); setImportNote(''); setRelReview(false);
-        setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+        setDemoConfirm(false); setChosenFlag(true); setSetupOpen(false); setPage('home'); window.scrollTo({ top: 0 });
         setToast(`اتعملت النسخة التجريبية «${nm}» — ومشروعك السابق زي ما هو في المكتبة.`);
     };
     const enterDemo = () => {
         const existing = currentDemo();
         if (existing) commit({ ...libRef.current, current: existing.id });
         else { const id = uid(); commit({ current: id, list: libRef.current.list.concat([{ id, name: demoName(), project: structuredClone(SAMPLE) }]) }); }
-        setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+        setChosenFlag(true); setSetupOpen(false); setPage('home'); window.scrollTo({ top: 0 });
     };
     // بداية مشروع من قالب قطاع: مشروع جديد بالكامل، ومشروع المستخدم الحالي مش بيتلمس
     const applyTemplate = (t: TemplateLike) => {
         const { project, name } = projectFromTemplate(t, todayISO());
         const id = uid();
         commit({ current: id, list: libRef.current.list.concat([{ id, name, project }]) });
-        setChosenFlag(true); setSetupOpen(false); setPage('schedule'); window.scrollTo({ top: 0 });
+        setChosenFlag(true); setSetupOpen(false); setPage('home'); window.scrollTo({ top: 0 });
     };
     const newProjectOld = () => {
         const id = uid();

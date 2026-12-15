@@ -86,16 +86,19 @@ html[data-boq-theme="midnight"] .boq-main { max-width: 1440px; }
 /* ---------- لوحة التحكم ---------- */
 .gd-home { display: flex; flex-direction: column; gap: 16px; }
 .gd-hero {
+    --gd-hero-img: url('./assets/hero-site.webp');
     position: relative; overflow: hidden; border-radius: 20px; min-height: 236px;
     border: 1px solid #16233B; display: flex; align-items: center;
     background: linear-gradient(90deg, rgba(4,16,31,0) 0%, rgba(4,16,31,.55) 38%, rgba(4,16,31,.92) 62%, #04101F 100%);
 }
 .gd-hero-scene {
-    position: absolute; inset: 0; background-image: var(--gd-hero-img, none); background-size: cover; background-position: center left;
+    position: absolute; inset: 0; background-image: var(--gd-hero-img, none); background-size: cover; background-position: 18% 62%;
+    filter: brightness(.92) saturate(1.15) contrast(1.02);
 }
+.gd-hero-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(9,26,54,.30), rgba(60,20,80,.18)); mix-blend-mode: multiply; }
 .gd-hero-scene::after {
     content: ''; position: absolute; inset: 0;
-    background: linear-gradient(90deg, rgba(4,16,31,.15) 0%, rgba(4,16,31,.72) 34%, rgba(4,16,31,.95) 58%, #04101F 92%);
+    background: linear-gradient(90deg, rgba(4,16,31,.10) 0%, rgba(4,16,31,.55) 34%, rgba(4,16,31,.90) 56%, #04101F 86%);
 }
 .gd-hero-copy { position: relative; z-index: 1; padding: 26px 32px; width: 100%; }
 .gd-hero-copy h1 {
@@ -163,7 +166,7 @@ html[data-boq-theme="midnight"] .boq-main { max-width: 1440px; }
 /* ---------- الكروت العامة ---------- */
 .gd-row { display: grid; gap: 16px; align-items: stretch; }
 .gd-row-a { grid-template-columns: minmax(0,373fr) minmax(0,864fr); }
-.gd-row-b { grid-template-columns: minmax(0,447fr) minmax(0,397fr) minmax(0,387fr); }
+.gd-row-b { grid-template-columns: minmax(0,387fr) minmax(0,397fr) minmax(0,447fr); }
 .gd-card {
     position: relative; display: flex; flex-direction: column; min-width: 0;
     background: var(--gd-card, #0C1C33); border: 1px solid var(--gd-line, #1B2B47); border-radius: 16px;
@@ -320,3 +323,19 @@ html[data-boq-theme="midnight"] .boq-main { max-width: 1440px; }
     .gd-gantt-name { width: 84px; }
     .gd-gauge { width: 132px; height: 132px; }
 }
+
+/* ترتيب السايدبار زي الموك: لوجو ← التنقل ← المشروع ← المستخدم ← الباقة ← التصدير */
+html[data-boq-theme="midnight"] .boq-side > .boq-railbtn { order: 0; }
+html[data-boq-theme="midnight"] .boq-side > .boq-logo { order: 1; }
+html[data-boq-theme="midnight"] .boq-side > .boq-menu { order: 2; display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
+html[data-boq-theme="midnight"] .boq-side > .boq-side-proj { order: 3; }
+html[data-boq-theme="midnight"] .boq-side > .boq-usermenu { order: 4; }
+html[data-boq-theme="midnight"] .boq-side > .boq-trial { order: 5; }
+html[data-boq-theme="midnight"] .boq-side > .boq-side-export { order: 6; }
+html[data-boq-theme="midnight"] .boq-side > .boq-verline { order: 7; margin-top: auto; }
+html[data-boq-theme="midnight"] .boq-menu-cap { display: block; margin: 8px 10px 2px; }
+html[data-boq-theme="midnight"] .boq-side-export { border-radius: 12px; }
+
+/* لوحة التحكم = شاشة قرارات؛ سطور الحالة القديمة بتظهر في صفحاتها بس */
+html[data-boq-theme="midnight"] .boq-pg-home .boq-enddriver,
+html[data-boq-theme="midnight"] .boq-pg-home .boq-critnote { display: none; }
