@@ -300,13 +300,15 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-planbar" role="toolbar" aria-label="أدوات الخطة">
                 <div className="gm-zoomgroup" role="group" aria-label="مقياس الزمن">
-                {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
-                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
+                {zoomKeys.map((k) => (
+                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => { setZoom(k); try { window.localStorage.setItem('boq.gantt.zoom.v1', k); } catch { /* التخزين مقفول */ } }}>{ZOOM_LABEL[k]}</button>
                 ))}
                 </div>
+                <div className="gm-actions" role="group" aria-label="إجراءات الخطة">
                 {onSave ? <button type="button" className="gm-planbtn is-primary" disabled={!!saving} onClick={onSave}>{saving ? 'بيتحفظ…' : 'حفظ الخطة'}</button> : null}
                 {onRecompute ? <button type="button" className="gm-planbtn" onClick={onRecompute}>إعادة حساب CPM</button> : null}
                 {onAnalysis ? <button type="button" className="gm-planbtn" onClick={onAnalysis}>تحليل</button> : null}
+                </div>
             </div>
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>

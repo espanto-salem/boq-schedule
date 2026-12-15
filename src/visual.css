@@ -676,3 +676,15 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
   html[data-boq-theme="midnight"] .gm-toolrow > .gm-arrowbar,
   html[data-boq-theme="light"] .gm-toolrow > .gm-arrowbar { flex: 0 0 auto; margin: 0; }
 }
+
+/* موبايل: تلات صفوف — أدوات / مقياس / إجراءات. كل صف بيتسحب أفقيًا لوحده */
+@media (max-width: 479px) {
+  html[data-boq-theme="midnight"] .gm-planbar,
+  html[data-boq-theme="light"] .gm-planbar { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  html[data-boq-theme="midnight"] .gm-planbar > .gm-zoomgroup,
+  html[data-boq-theme="light"] .gm-planbar > .gm-zoomgroup,
+  html[data-boq-theme="midnight"] .gm-planbar > .gm-actions,
+  html[data-boq-theme="light"] .gm-planbar > .gm-actions { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  html[data-boq-theme="midnight"] .gm-planbar > .gm-actions,
+  html[data-boq-theme="light"] .gm-planbar > .gm-actions { border-top: 1px solid var(--vs-hair); padding-top: 8px; }
+}
