@@ -694,3 +694,13 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
   html[data-boq-theme="midnight"] body .gm-toolrow > .gm-legend,
   html[data-boq-theme="light"] body .gm-toolrow > .gm-legend { display: none !important; }
 }
+
+/* ---- parity مع ta3mir (فرع gantt/ta3mir-parity): صف 34px وخط 13px على الديسكتوب بس ---- */
+@media (min-width: 700px) {
+    .boq-gantt { --boq-row: 34px; }
+    .boq-gantt .boq-glabel,
+    .boq-gantt .boq-glabel.is-item,
+    .boq-gantt .boq-glabel.is-group { height: 34px; min-height: 34px; font-size: 13px; }
+    .boq-gantt .boq-glabel .boq-gname { font-size: 13px; }
+    .boq-gantt .boq-gtrack { height: 34px; min-height: 34px; }
+}

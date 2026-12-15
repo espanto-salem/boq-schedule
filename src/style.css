@@ -304,8 +304,10 @@ body { background: var(--ds-page); }
 
 @media (min-width: 700px) {
     .boq-kpis { grid-template-columns: repeat(4, 1fr); }
-    .boq-gantt { --boq-name: 230px; }
-    .boq-glabel { font-size: 12.5px; }
+    /* مطابقة ta3mir: عمود أنشطة 240px، صف 34px، خط الاسم 13px */
+    .boq-gantt { --boq-name: 240px; --boq-row: 34px; }
+    .boq-glabel { font-size: 13px; }
+    .boq-gantt .boq-glabel.is-item .boq-gname { font-size: 13px; }
     .boq-settings { grid-template-columns: 1fr 1fr; }
     .boq-pair { grid-template-columns: 1fr 1fr 1fr; }
     .boq-tr { grid-template-columns: 30px 1fr 52px 44px 44px 44px 44px 40px 40px; font-size: 13.5px; }
