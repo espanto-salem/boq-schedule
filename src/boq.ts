@@ -47,6 +47,8 @@ export interface Item {
     code: string;
     trade: Trade;
     name: string;
+    /** اختصار عرض للجانت — بيتحسب محليًا مرة واحدة وبيتخزن على البند. الاسم الأصلي في name ما بيتغيّرش */
+    shortLabel?: string;
     /** تقويم البند لما ييجي من XER (id في Project.calendars) */
     cal?: string;
     /** قيد تاريخ البدء (Constraint) اللي جه من بريمافيرا — البند ما يبدأش قبل التاريخ ده */

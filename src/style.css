@@ -148,7 +148,7 @@ body { background: var(--ds-page); }
 .boq-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--ds-ink-2); }
 .boq-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .boq-key { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
-.boq-key.is-critical { background: #b42318; }
+.boq-key.is-critical { background: #E8792B; }
 .boq-key.is-normal { background: var(--ds-blue); }
 .boq-key.is-float { height: 2px; background: rgba(31,42,68,.26); }
 .boq-key.is-today { width: 0; height: 10px; border-left: 1.5px dashed var(--ds-red); border-radius: 0; }
@@ -398,10 +398,10 @@ body { background: var(--ds-page); }
 .boq-gantt { border-radius: 16px; background: linear-gradient(180deg, var(--ds-bg1), var(--ds-raised)); box-shadow: inset 0 0 0 1px var(--ds-hairline); }
 .boq-bar { height: 15px; border-radius: 8px; box-shadow: 0 3px 8px -3px rgba(31,42,68,.45); }
 .boq-bar.is-normal { background: linear-gradient(90deg, var(--ds-blue), #7b8fd0); }
-.boq-bar.is-critical { background: linear-gradient(90deg, var(--ds-red), #ef6a4c); box-shadow: 0 3px 10px -3px rgba(214,40,57,.6); }
+.boq-bar.is-critical { background: linear-gradient(90deg, #F0913F, #E8792B); box-shadow: 0 3px 10px -3px rgba(232,121,43,.55); }
 .boq-glabel.is-group { background: linear-gradient(90deg, var(--ds-group-a, #f4eee9), var(--ds-raised)); color: var(--ds-ink); border-radius: 0 8px 8px 0; }
 .boq-gtrack.is-group { background-color: rgba(31,42,68,.04); }
-.boq-glabel.is-open .boq-gname { color: var(--ds-red); }
+.boq-glabel.is-open .boq-gname { color: #7DD3FC; }
 .boq-today { border-left-color: var(--ds-accent); opacity: .85; }
 .boq-legend { padding: 10px 12px; border-radius: 12px; background: var(--ds-raised); }
 
@@ -2196,8 +2196,8 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-head-name { width: 136px; min-width: 136px; font-size: 13px; font-weight: 700; padding: 6px 8px; color: var(--muted, #475569); }
 .gm-legend { display: flex; align-items: center; gap: 6px; padding: 6px 10px 7px; font-size: 13px; color: var(--muted, #64748b); border-bottom: 1px solid var(--line, #e2e8f0); }
 .gm-key { width: 12px; height: 8px; border-radius: 3px; display: inline-block; margin-inline-start: 6px; }
-.gm-key.is-crit { background: #d62836; }
-.gm-key.is-norm { background: #2563eb; opacity: .55; }
+.gm-key.is-crit { background: #E8792B; }
+.gm-key.is-norm { background: #94a3b8; opacity: .9; }
 .gm-legend-hint { margin-inline-start: auto; opacity: .8; }
 .gm-head-track { position: relative; overflow: hidden; flex: 1; height: 40px; }
 .gm-head-inner { position: relative; height: 40px; }
@@ -2233,7 +2233,7 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
   .gm-name-t { font-size: 11.5px; line-height: 1.2; -webkit-line-clamp: 3; }
   /* على الموبايل مفيش هوفر: زرار فتح الصف لازم يبان عشان الاسم المقصوص يتقري كامل */
   /* مربع اختيار الربط: التحديد بحتة لوحده، ودوسة الصف بتفتح التفاصيل */
-  .gm-pick { flex: 0 0 auto; width: 26px; height: 26px; margin-inline-end: 6px; border: 1.5px solid var(--ds-hairline); border-radius: 7px; background: #fff; color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .gm-pick { flex: 0 0 auto; width: 26px; height: 26px; margin-inline-end: 6px; border: 1.5px solid var(--ds-hairline); border-radius: 7px; background: var(--ds-raised, #fff); color: var(--ds-raised, #fff); font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
   .gm-pick.is-on { background: #2f6fed; border-color: #2f6fed; }
   .gm-row .gm-name .gm-chev { display: inline-flex; flex: 0 0 auto; width: 44px; height: 40px; border: 1px solid var(--ds-hairline); border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink-2); font-size: 13px; }
   .gm-row.is-open .gm-name .gm-chev { background: var(--ds-ink); color: #fff; border-color: var(--ds-ink); }
@@ -2245,8 +2245,8 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 11px; border-radius: 999px; opacity: .92; }
 .gm-bar.is-done { background: #15803d !important; }
 .gm-bar.is-run { background: #1d4ed8 !important; }
-.gm-bar.is-crit { outline: 1.5px solid #dc2626; }
-.gm-today { position: absolute; top: 0; bottom: 0; width: 1px; background: #dc2626; opacity: .35; }
+.gm-bar.is-crit { outline: 1.5px solid #E8792B; }
+.gm-today { position: absolute; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(180deg, #E8792B 0 6px, transparent 6px 11px); opacity: .9; }
 .gm-empty { padding: 20px 14px; text-align: center; font-weight: 700; border: 1px dashed var(--line, #cbd5e1); border-radius: 12px; margin: 8px 0; }
 .gm-sheet-back { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 90; display: flex; align-items: flex-end; }
 .gm-sheet { width: 100%; max-height: 70vh; overflow: auto; background: var(--card, #fff); border-radius: 16px 16px 0 0; padding: 14px 16px 22px; box-shadow: 0 -8px 24px rgba(15, 23, 42, .18); }
@@ -2521,7 +2521,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   html body .boq-gantt .boq-glabel button, html body .boq-gantt .boq-glabel input { min-height: 0 !important; height: 18px !important; }
   html body .boq-gantt .boq-bar { height: 10px; top: 4px; transform: none; border-radius: 3px; }
   html body .boq-gantt .boq-gprog { position: absolute; top: 19px; height: 5px; border-radius: 2px; background: #1d4ed8; pointer-events: none; }
-  html body .boq-gantt .boq-gprog.is-critical { background: #d62839; }
+  html body .boq-gantt .boq-gprog.is-critical { background: rgba(124, 45, 18, .85); }
   html body .boq-gantt .boq-float { top: 15px; transform: none; height: 3px; background: #FF80FF; border-top: 1px solid #000; border-bottom: 1px solid #000; }
   html body .boq-gantt .boq-mile.is-user { width: 9px; height: 9px; background: #111; border: 1px solid #111; top: 8px; }
   html body .boq-gantt .boq-mile.is-user.is-crit { background: #FF0000; border-color: #FF0000; }
@@ -2899,7 +2899,7 @@ html body .boq-gantt .boq-ghead .boq-colgrip::after { width: 2px !important; bac
 html body .boq-gantt .boq-ghead .boq-colgrip:hover::after { background: var(--ds-blue, #5c76ad) !important; width: 3px !important; }
 
 /* أسهم العلاقات: أفتح شوية عشان المشاريع الكبيرة */
-html body .boq-gantt .boq-links { opacity: 0.72; }
+html body .boq-gantt .boq-links { opacity: 1; z-index: 4; }
 
 /* صناديق AON: ٣ صفوف جوه الحدود، الاسم سطر واحد بـellipsis ومش بيتقصّ */
 html body .boq-net .boq-node { padding: 8px; gap: 2px; overflow: visible; height: auto; min-height: 76px; justify-content: center; }
@@ -3700,7 +3700,7 @@ html body .boq-counts-grid b { font-variant-numeric: tabular-nums; }
 /* جانت الموبايل: الصف بقى فيه المدة والتواريخ تحت الاسم، والاسم عمود أوسع شوية (من خط الزمن مش من ٤px/يوم) */
 .gm-name { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
 .gm-name-t { -webkit-line-clamp: 2; }
-.gm-meta { font-size: 9.5px; line-height: 1.25; color: #64748b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gm-meta { font-size: 9.5px; line-height: 1.25; color: var(--ds-ink-3, #64748b); white-space: nowrap; font-variant-numeric: tabular-nums; }
 html[data-boq-theme="dark"] .gm-meta, html[data-boq-theme="onyx"] .gm-meta { color: #94a3b8; }
 @media (max-width: 430px) { .gm-head-name, .gm-name { width: 128px; min-width: 128px; } }
 
@@ -4122,8 +4122,8 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 /* البند اللي بيحدد نهاية المشروع: الاسم ظاهر جنب التاريخ، والخطر بلون واضح */
 .boq-enddriver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); font-size: 13px; color: var(--ds-ink-2); }
 .boq-enddriver b { color: var(--ds-ink); font-weight: 600; }
-.boq-enddriver.is-risk { border-color: #f3c0b8; background: #fff5f3; }
-.boq-enddriver-risk { color: #b42318; font-weight: 600; }
+.boq-enddriver.is-risk { border-color: rgba(214, 40, 55, .45); background: rgba(214, 40, 55, .12); }
+.boq-enddriver-risk { color: var(--ds-red, #b42318); font-weight: 600; }
 
 /* شارة الرابط المستنتج: التطبيق استنتج العلاقة من ترتيب المقايسة، والمستخدم لازم يعرف */
 .boq-badge.is-inferred { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; font-weight: 600; }
@@ -5222,7 +5222,7 @@ html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 1.5px #b91c1
 html body .boq-gantt .boq-bar.is-critical.is-done, html body .boq-gantt .boq-bar.is-critical.is-run { box-shadow: inset 0 0 0 1.5px #b91c1c !important; }
 .boq-key.is-done { background: #15803d; }
 .boq-key.is-run { background: #1d4ed8; }
-.gm-bar.is-crit { box-shadow: inset 0 0 0 1.5px #b91c1c; }
+.gm-bar.is-crit { box-shadow: inset 0 0 0 1.5px #C2410C; }
 
 /* الحالة تغلب لون المرحلة ولون الحرج (الحرج بيفضل باين بالإطار) */
 html body .boq-gantt .boq-bar.is-done { background: #15803d !important; }
@@ -5239,3 +5239,245 @@ html body .boq-gantt .boq-glabel { height: var(--boq-row); min-height: var(--boq
 html body .boq-gantt .boq-gname { display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; -webkit-line-clamp: unset !important; line-height: 1.35; max-height: calc(var(--boq-row) - 2px); }
 /* إطار الحراجة يبقى مقروء من غير تقريب */
 html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 2px #b91c1c !important; }
+
+/* واجهة الجانت: سطر تسمية الزرار محتاج ارتفاع يكفي الحروف العربية — كان 12px والسطر بيحتاج 15px */
+html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { display: inline-block; line-height: 1.25; }
+
+/* رأس الجانت: خلية «البند» تاخد عرض نصها بدل ما تسيب فراغ على شمالها */
+html body .boq-gantt .boq-ghead .boq-gname { justify-self: stretch; text-align: end; }
+
+/* ===== شكل الجانت المرجعي: بارات pill، تقدم جوه البار، خط اليوم، معالم diamond، صف مختار، شيبس legend ===== */
+html body .boq-gantt .boq-bar {
+    border-radius: 999px !important;
+    box-shadow: 0 1px 6px rgba(3, 20, 45, .35);
+    overflow: hidden;
+}
+html body .boq-gantt .boq-bar.is-critical {
+    background: linear-gradient(90deg, #f08a3c, #f6b25a) !important;
+    border-color: rgba(255, 190, 120, .55) !important;
+}
+html body .boq-gantt .boq-bar.is-normal {
+    background: linear-gradient(90deg, #2fa9a0, #4fd0c4) !important;
+    border-color: rgba(120, 235, 220, .45) !important;
+}
+/* جزء التقدم جوه البار: لون أغمق بنفس العائلة */
+html body .boq-gantt .boq-gprog {
+    border-radius: 999px !important;
+    background: rgba(4, 18, 40, .55) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+    height: 62% !important;
+    top: 19% !important;
+    z-index: 2;
+}
+/* خط اليوم: برتقالي متقطع */
+html body .boq-gantt .boq-today {
+    border-left: 2px dashed #f59042 !important;
+    opacity: .95 !important;
+}
+html body .boq-gantt .boq-today-tag {
+    background: #f59042 !important;
+    color: #10233c !important;
+    border-radius: 999px !important;
+    font-weight: 700;
+    padding: 2px 8px !important;
+}
+/* المعالم: معيّن بنفسجي */
+html body .boq-gantt .boq-mile {
+    transform: rotate(45deg) !important;
+    border-radius: 2px !important;
+    background: #b79bff !important;
+    border-color: #d8caff !important;
+}
+/* الصف المختار: خلفية زرقاء شفافة + حد جانبي ملون */
+html body .boq-gantt .boq-glabel.is-sel,
+html body .boq-gantt .boq-grow.is-sel .boq-glabel {
+    background: rgba(80, 140, 255, .14) !important;
+    box-shadow: inset -3px 0 0 #4f8cff;
+}
+/* شيبس الـlegend */
+html body .boq-gantt .boq-glegend > span {
+    border: 1px solid rgba(122, 168, 255, .22);
+    border-radius: 999px;
+    padding: 3px 9px;
+    background: rgba(20, 38, 64, .6);
+    font-size: 11px;
+}
+html body .boq-gantt .boq-key { border-radius: 999px; }
+
+/* الإطار الأحمر حوالين البار: مقفول افتراضيًا، بيتفعّل من لوحة الأسهم («ميّز الحرج بلون») */
+html body .boq-gantt .boq-bar.is-critical { border-color: transparent !important; }
+html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(232, 121, 43, .95) !important; border-width: 1.5px !important; }
+
+/* كروت التحليل تحت الجدول: صف واحد بخمس كروت متساوية على الشاشات الواسعة، عمودين بنفس الترتيب تحت كده.
+   كل صف ارتفاعه واحد (grid-auto-rows: 1fr) فمفيش كارت بيرتفع لوحده. */
+html body .boq-gantt .boq-gcards { display: grid; gap: 8px; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+@media (min-width: 1100px) { html body .boq-gantt .boq-gcards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1099px) { html body .boq-gantt .boq-gcards .boq-gcard:last-child { grid-column: 1 / -1; } }
+
+/* شريط التكبير الرأسي على شمال الشارت: ＋ / المقياس / － — بره منطقة السكرول فمش بيغطي أي شريط */
+html body .boq-gantt .boq-gchartrow { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+html body .boq-gantt .boq-gchartrow > .boq-gscroll { flex: 1 1 auto; min-width: 0; }
+html body .boq-gantt .boq-gvzoom { flex: 0 0 auto; align-self: flex-start; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0; border-radius: 10px; border: 1px solid rgba(122,168,255,.18); background: rgba(16,32,56,.55); }
+html body .boq-gantt .boq-gvzoom-v { white-space: nowrap; font-size: 11px; color: var(--ds-ink-3); direction: ltr; }
+
+/* رسم العلاقات بالإيد: نقطتي بداية/نهاية على الشريط + خط بيتبع الماوس */
+html body .boq-gantt .boq-gchartrow { position: relative; }
+html body .boq-gantt .boq-gdrawlayer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+html body .boq-gantt.is-drawmode .boq-gscroll, html body .boq-gantt .boq-gchartrow.is-drawmode .boq-gscroll { cursor: crosshair; }
+html body .boq-gantt .boq-lnk-h { position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 999px; background: #0b1626; border: 2px solid rgba(170,220,255,.95); cursor: crosshair; z-index: 7; }
+html body .boq-gantt .boq-lnk-h.is-s { left: -6px; }
+html body .boq-gantt .boq-lnk-h.is-e { right: -6px; }
+html body .boq-gantt .boq-lnk-h:hover, html body .boq-gantt .boq-lnk-h.is-on { background: rgba(255,140,120,.95); border-color: #fff; }
+html body .boq-gantt .boq-gtrack.is-target { outline: 1px dashed rgba(255,140,120,.7); outline-offset: -1px; }
+
+/* الموبايل: أسهم العلاقات واضحة (≥3:1) + معاينة الرسم */
+html body .gm-arrow polyline { stroke: #7DD3FC; stroke-width: 1.5; fill: none; opacity: .85; }
+html body .gm-arrow.is-hot polyline { stroke: #7DD3FC; stroke-width: 2; opacity: 1; }
+html body .gm-arrow polygon { fill: #7DD3FC; }
+html body .gm-draw { pointer-events: none; }
+
+/* عناصر زينة على المسار متمنعش اللمس: خط النهاردة وخطوط الشهور */
+html body .gm-today, html body .gm-mline { pointer-events: none; }
+
+
+/* صف أدوات الخطة فوق الشارت — كل زر فيه بيستدعي وظيفة موجودة فعلًا */
+html body .boq-gantt .boq-gplanbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 8px; }
+html body .boq-gantt .boq-gplanbtn { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(122,168,255,.28); background: rgba(16,32,56,.6); color: var(--ds-ink); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+html body .boq-gantt .boq-gplanbtn:hover { border-color: rgba(122,168,255,.55); }
+html body .boq-gantt .boq-gplanbtn.is-primary { background: #E8792B; border-color: #E8792B; color: #0B1626; }
+html body .boq-gantt .boq-gplanbtn.is-on { border-color: #2DD4BF; color: #2DD4BF; }
+html body .boq-gantt .boq-gplanbtn[disabled] { opacity: .6; cursor: default; }
+html body .boq-gantt .boq-gplanhint { font-size: 11.5px; color: var(--ds-ink-3); }
+@media (max-width: 640px) { html body .boq-gantt .boq-gplanbtn { min-height: 44px; flex: 1 1 auto; } }
+
+/* أدوات الخطة على الجانت موبايل — نفس أفعال الديسكتوب، مساحة لمس 44px */
+html body .gm-root .gm-planbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+html body .gm-root .gm-planbtn { min-height: 44px; flex: 1 1 auto; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(122,168,255,.28); background: rgba(16,32,56,.6); color: var(--ds-ink); font-size: 12.5px; font-weight: 600; }
+html body .gm-root .gm-planbtn.is-primary { background: #E8792B; border-color: #E8792B; color: #0B1626; }
+html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
+
+
+/* قاعدة عامة: الناف بار ثابت تحت، فأي حاوية تمرير على الموبايل تسيب مساحة تحته
+   عشان آخر صف/بانل يبان كامل ومايتقطعش تحته (كان padding-bottom 64px والبار 61px بلا فاصل) */
+@media (max-width: 860px) {
+    html body { --ds-tabbar-h: 62px; }
+    html body .boq-main { padding-bottom: calc(var(--ds-tabbar-h) + 36px); }
+    html body .gm-box { padding-bottom: calc(var(--ds-tabbar-h) + 14px); scroll-padding-bottom: calc(var(--ds-tabbar-h) + 14px); }
+    html body .boq-gscroll, html body .boq-tablewrap, html body .boq-net-wrap, html body .boq-details { padding-bottom: calc(var(--ds-tabbar-h) + 10px); scroll-padding-bottom: calc(var(--ds-tabbar-h) + 10px); }
+}
+@media (max-width: 860px) {
+    html body .boq-main.boq-pg-schedule { padding-bottom: calc(var(--ds-tabbar-h) + 40px) !important; }
+}
+
+/* ===== 390: صفحة الجدول تفتح على المخطط مش على رأس طويل ===== */
+@media (max-width: 640px) {
+    /* KPIs: شريط أرقام واحد مضغوط بدل أربع كروت كبيرة */
+    html body .boq-main.boq-pg-schedule .boq-kpis { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; overflow-x: auto !important; margin: 2px 0 6px !important; padding: 0 !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { flex: 0 0 auto !important; min-width: 104px !important; padding: 6px 8px !important; border-radius: 10px !important; gap: 2px !important; overflow: hidden !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 13px !important; line-height: 1.15 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; max-width: 100% !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-note { display: none !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 10px !important; }
+    /* شرائط المخطط: هوامش أضيق، والدليل ورا زرار */
+    html body .gm-root .gm-zooms { margin: 2px 0 4px !important; padding: 0 !important; }
+    html body .gm-root .gm-arrowbar { margin: 2px 0 4px !important; gap: 6px !important; }
+    html body .gm-root .gm-arrcount { display: none !important; }
+    html body .gm-root .gm-planbar { margin: 2px 0 6px !important; }
+    html body .gm-root .gm-legendbtn { min-height: 44px !important; }
+    /* شكل الـchips: ارتفاع ثابت وعرض أدنى وحشو أفقي (كانت دواير وأشكال مختلفة) */
+    html body .gm-root .gm-zooms .boq-pill { height: 44px !important; min-width: 58px !important; padding: 0 12px !important; border-radius: 12px !important; flex: 0 0 auto !important; }
+    /* فاصل بين مجموعة العرض ومجموعة المقياس */
+    html body .gm-root .gm-zooms .gm-viewbtn { margin-inline-end: 12px !important; }
+    /* B: زرار الخطوة الجاية — حشو حقيقي بدل ما النص يلزق في الحد */
+    html body .boq-main.boq-pg-schedule .boq-stepnext { padding: 0 16px !important; min-height: 44px; }
+    /* C: بيل الطابور — سطح هادي في الوضع الليلي مش أبيض ساطع */
+    html body[data-boq-theme="midnight"] .boq-sugpill, html body .boq-sugpill { background: rgba(122,168,255,.12) !important; border-color: rgba(122,168,255,.28) !important; color: var(--ds-ink-2) !important; border-radius: 12px !important; }
+}
+@media (max-width: 640px) {
+    /* دليل الألوان: سطر واحد مضغوط بدل بلوك 87px */
+    html body .gm-root .gm-legend { padding: 6px 8px !important; font-size: 11px !important; gap: 6px !important; line-height: 1.35 !important; }
+    html body .gm-root .gm-legend-hint { font-size: 10.5px !important; }
+}
+@media (max-width: 640px) {
+    /* H: الأربع كروت كلهم في الشاشة (بما فيهم إجمالي التكلفة) */
+    html body .boq-main.boq-pg-schedule .boq-kpis { overflow-x: hidden !important; gap: 4px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { min-width: 0 !important; flex: 1 1 0 !important; padding: 5px 6px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 11.5px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 9.5px !important; }
+    /* I: الدليل صف واحد: نقطة + كلمة، والشرح ورا «؟» */
+    html body .gm-root .gm-legend { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; padding: 6px 8px !important; font-size: 11px !important; white-space: nowrap !important; overflow-x: auto !important; }
+    html body .gm-root .gm-legend .gm-key { margin-inline-end: 4px !important; }
+    html body .gm-root .gm-legendq { min-width: 28px; min-height: 28px; border-radius: 50%; border: 1px solid var(--ds-hairline); background: transparent; color: var(--ds-ink-3); font-size: 12px; line-height: 1; flex: 0 0 auto; }
+    html body .gm-root .gm-legend-hint { white-space: normal !important; font-size: 10.5px !important; flex: 1 1 auto; }
+    /* D+E: مجموعتا الاختيار مفصولتين، وشيبس بارتفاع ثابت وعرض أدنى وحشو */
+    html body .boq-pg-schedule .boq-tools .boq-pills .boq-pill { height: 44px !important; min-width: 64px !important; padding: 0 14px !important; border-radius: 12px !important; flex: 0 0 auto !important; }
+    html body .boq-pg-schedule .boq-tools .boq-pills + .boq-pills { margin-inline-start: 10px !important; padding-inline-start: 10px !important; border-inline-start: 1px solid var(--ds-hairline) !important; }
+}
+@media (max-width: 420px) {
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 10.5px !important; letter-spacing: -.2px !important; }
+}
+@media (max-width: 340px) {
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 9.5px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 8.5px !important; }
+}
+@media (max-width: 640px) {
+    /* كروت الأرقام: عمود لابل فوق قيمة، بلا أيقونة، وارتفاع يكفي السطرين (كانوا بيتداخلوا) */
+    html body .boq-main.boq-pg-schedule .boq-kpis { align-items: stretch !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: flex-start !important; gap: 1px !important; min-height: 52px !important; padding: 5px 7px !important; overflow: visible !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi > svg, html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi > i { display: none !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { order: 1 !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { order: 2 !important; }
+    /* صف الشيبس: سطر واحد بيتزحلق بدل ما ينزل سطر تاني */
+    html body .boq-pg-schedule .boq-tools .boq-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; }
+}
+@media (max-width: 640px) {
+    /* الشيبس: الحاوية كانت display:contents فمفيش فصل ولا شكل موحّد — بقت صف حقيقي */
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; overflow-x: auto !important; background: transparent !important; border-radius: 0 !important; }
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills > .boq-pill { border-radius: 12px !important; }
+    /* شيبس المقياس على مستوى الصفحة مش بتتحكم في مقياس الموبايل (المخطط له شيبس لوحده) — تتشال هنا */
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills + .boq-pills { display: none !important; }
+}
+@media (max-width: 640px) {
+    /* أيقونة الكارت هي div.boq-kpi-ico مش svg مباشر — كانت بتقع فوق الليبل */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-ico { display: none !important; }
+}
+@media (max-width: 640px) {
+    /* J: ليبل الكارت يلفّ سطرين بدل ما يتقص عند حد الكارت */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-lbl { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25 !important; }
+    /* K: كل الأرقام بلون النص الأساسي — الكورال للمشكلة الحقيقية بس (الملاحظة تحت الرقم هي اللي بتقولها) */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-value { color: var(--ds-ink) !important; }
+}
+/* L: ألوان البارات من نفس توكنز مفاتيح الليجند (رمادي=لسه، أزرق=جاري، أخضر=خلص، برتقالي=حرج) */
+html body .gm-root .gm-bar { background: #94a3b8 !important; opacity: .85; }
+html body .gm-root .gm-bar.is-run { background: #1d4ed8 !important; opacity: .95; }
+html body .gm-root .gm-bar.is-done { background: #15803d !important; opacity: .95; }
+html body .gm-root .gm-bar.is-crit { background: #E8792B !important; opacity: 1; box-shadow: inset 0 0 0 1.5px #C2410C; }
+/* M: مجموعة المقياس في صف الخطة، بارتفاع لمس 44 */
+html body .gm-root .gm-zoomgroup { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 640px) {
+    html body .gm-root .gm-zoomgroup { flex: 0 0 auto; }
+    html body .gm-root .gm-zoomgroup .boq-pill { height: 44px !important; min-width: 56px !important; padding: 0 10px !important; border-radius: 12px !important; }
+}
+
+/* توكن النجاح: قيمة واحدة لكل مظهر، والدكنى لازم تعدّي 4.5:1 على أسطح الكروت
+   (كان #05603a على #0C1C33 = 2.06:1 لأن قاعدة الداكن كانت بتستهدف data-boq-theme="dark" والمظهر اسمه midnight) */
+html { --ds-good: #05603a; }
+html[data-boq-theme="midnight"], html[data-boq-theme="dark"] { --ds-good: #7EE2B0; }
+html body .boq-good { color: var(--ds-good) !important; }
+
+@media (max-width: 400px) {
+    /* مفاتيح الليجند تفضل نقاط مش شرائط رفيعة */
+    html body .gm-root .gm-legend .gm-key { min-width: 10px !important; width: 10px !important; height: 10px !important; border-radius: 3px !important; flex: 0 0 auto !important; }
+    /* «119 بند» في سطر واحد */
+    html body .gm-root .gm-zooms .gm-count { white-space: nowrap !important; flex: 0 0 auto !important; }
+    /* علامة ↗ على كارت الرقم بتقع على الليبل — تتشال تحت 400 */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi::after { content: none !important; display: none !important; }
+    /* مكتبة المشاريع: صف أزرار مرتب بدل ما «مسح» ينزل لوحده، والحالة في سطرها */
+    html body .boq-librow .boq-tools { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important; gap: 8px !important; }
+    html body .boq-librow .boq-tools > .boq-muted { grid-column: 1 / -1 !important; display: block !important; padding: 2px 0 !important; font-size: 12px !important; }
+}
+/* ملاحظات ما قبل التنزيل: نقطة في كل سطر */
+html body .boq-exp-notes { margin: 10px 0 6px; padding: 12px 14px; border: 1px solid rgba(122,168,255,.22); border-radius: 12px; background: rgba(16,32,56,.45); }
+html body .boq-exp-notes-lead { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ds-ink); }
+html body .boq-exp-notes-list { margin: 0; padding-inline-start: 18px; }
+html body .boq-exp-notes-list li { margin: 5px 0; font-size: 12.5px; line-height: 1.7; color: var(--ds-ink-2); }
+

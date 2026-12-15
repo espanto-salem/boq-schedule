@@ -1,17 +1,35 @@
 import puppeteer from 'puppeteer-core';
 import { readFileSync } from 'node:fs';
-const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
-const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
-await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','0'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
-await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
-await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2200);
-const info=await p.evaluate(()=>{const t=document.querySelector('.boq-gtools'); const btn=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='أسماء كاملة');
- const vg=document.querySelector('.boq-gviewtog');
- return {hasTools:!!t, toolsDisp:t?getComputedStyle(t).display:null, toolsRect:t?JSON.stringify(t.getBoundingClientRect()):null, hasBtn:!!btn, btnRect:btn?JSON.stringify(btn.getBoundingClientRect()):null,
-  viewTog:vg?getComputedStyle(vg).display:null, gantt:!!document.querySelector('.boq-gantt'), rows:document.querySelectorAll('.boq-gbody .boq-glabel.is-item').length,
-  pills:[...document.querySelectorAll('.boq-pills .boq-pill')].map(x=>x.textContent.trim()).slice(0,8)};});
-console.log(JSON.stringify(info));
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const base = process.argv[2];
+const tag = process.argv[3];
+const lib = readFileSync('/tmp/khosous-lib.json', 'utf8');
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await (await b.createBrowserContext()).newPage();
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await p.goto(base + '?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(1500);
+if (tag !== 'live') await p.evaluate((j) => localStorage.setItem('boq.projects.v1', j), lib);
+await p.goto(base + '?r=m' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(3500);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(4500);
+await p.evaluate(() => { const c = [...document.querySelectorAll('button,a')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 15 && q.height > 10; }); c.find((x) => (x.textContent || '').trim() === 'الجدول')?.click(); });
+await W(4000);
+const out = await p.evaluate(() => {
+    const q = (s) => document.querySelectorAll(s).length;
+    const g = document.querySelector('.boq-gantt');
+    const list = document.querySelector('.boq-glist, .boq-glrow');
+    const bars = q('.boq-bar, .boq-glbar, .boq-gprog');
+    const svg = q('.boq-links polyline, .boq-links path');
+    const axis = q('.boq-ghead .boq-gcol, .boq-gmonths, .boq-gaxis');
+    const zoom = [...document.querySelectorAll('button')].some((x) => /تكبير المقياس|تصغير المقياس/.test(x.getAttribute('aria-label') || ''));
+    const rows = q('.boq-glrow');
+    const scrollable = [...document.querySelectorAll('.boq-gantt, .boq-glist, .boq-table, .boq-gwrap')].some((el) => el.scrollWidth > el.clientWidth + 2);
+    const dateTxt = (document.body.innerText.match(/\d{2}\/\d{2}\/\d{4}/g) || []).length;
+    return { hasGantt: !!g, hasList: !!list, rows, bars, svgLinks: svg, axisCells: axis, zoomButtons: zoom, horizontalScroll: scrollable, dateCells: dateTxt,
+        arrowPanel: [...document.querySelectorAll('button')].some((x) => /كل الأسهم/.test(x.textContent || '')) };
+});
+console.log(JSON.stringify({ tag, width: 390, ...out }));
+await p.screenshot({ path: `/downloads/m390-${tag}.png` });
 await b.close();

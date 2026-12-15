@@ -1,0 +1,17 @@
+import { DOMParser as XD } from '@xmldom/xmldom';
+(globalThis as any).DOMParser = XD;
+import { readFileSync, writeFileSync } from 'node:fs';
+import { importMspdi } from '../src/interop';
+import { setHolidays } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+import { shortLabelOf } from '../src/shortlabel';
+const xml = readFileSync(process.argv[2], 'utf8');
+const back = importMspdi(xml);
+const project = back.project;
+setHolidays(effectiveHolidays(project));
+const items = project.items;
+const lib = { current: 'p1', list: [{ id: 'p1', name: 'الخصوص', project: { ...project, items } }] };
+writeFileSync('/tmp/khosous-lib.json', JSON.stringify(lib));
+const shorts = items.filter((it) => it.shortLabel);
+const avg = shorts.length ? Math.round(shorts.reduce((c, it) => c + (it.shortLabel as string).length, 0) / shorts.length) : 0;
+console.log(JSON.stringify({ items: items.length, withShortLabel: shorts.length, avgShortChars: avg, sample: shorts.slice(0, 3).map((it) => ({ full: it.name.slice(0, 40), short: it.shortLabel })) }));

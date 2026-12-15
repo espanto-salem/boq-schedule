@@ -1,7 +1,7 @@
 // MS Project (MSPDI XML) and Primavera P6 (XER) import and export.
 import { effectiveHolidays } from './egHolidays';
 import { costOf, todayISO } from './analysis';
-import { TRADE_LABEL, arRel, arBand } from './boq';
+import { TRADE_LABEL, arRel, arBand, isAdjustmentName } from './boq';
 import { applyCalDates, prevWorkdayISO } from './calplan';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type CalHours, type Calendar, type Item, type LinkType, type Project } from './boq';
 
@@ -17,6 +17,18 @@ function ordered(project: Project) {
     const schedule = applyCalDates(project, compute(project));
     const items = schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
     return { schedule, items };
+}
+
+/**
+ * الشبكة الفعّالة: الروابط اللي دخلت حساب الجدول فعلًا. صفوف العلاوة (تعديل سعري) مش أنشطة، فـcompute بيتجاهل سوابقها
+ * وبيصفّر سوابقها هي (boq.ts سطر 849-856). المحفوظ في المشروع (item.preds) مش هو الفعّال، والتصدير بيكتب الفعّال بس.
+ */
+function adjustIds(items: { id: string; name: string }[]): Set<string> {
+    return new Set(items.filter((it) => isAdjustmentName(it.name)).map((it) => it.id));
+}
+function effPreds<T extends { id: string; preds?: Item['preds'] }>(item: T, ids: Set<string>, adj: Set<string>): Item['preds'] {
+    if (adj.has(item.id)) return [];
+    return (item.preds || []).filter((p) => p && p.id !== item.id && ids.has(p.id) && !adj.has(p.id) && p.status !== 'suggested');
 }
 
 // MSPDI (mspdi.xsd): 0=FF, 1=FS, 2=SF, 3=SS — مش ترتيبنا الداخلي، ده ترتيب المواصفة
@@ -73,6 +85,7 @@ export function exportMspdi(project: Project, name: string): string {
         });
     }
     const uid = new Map(items.map((item) => [item.id, (outline.get(item.id) as { uid: number }).uid] as [string, number]));
+    const adjSet = adjustIds(items);
     const startOf = (item: typeof items[0]) => (item.startISO ? new Date(item.startISO + 'T00:00:00Z') : dateFor(project.start, item.es, project.weekend));
     // تصدير بريمافيرا: نهاية المعلم = اليوم اللي قبل بدايته (اتفاق D-55)، والباقي آخر يوم شغل في البند
     const finishOf = (item: typeof items[0]) => {
@@ -143,7 +156,7 @@ export function exportMspdi(project: Project, name: string): string {
     const assignments = items.map((item, i) => `<Assignment><UID>${i + 1}</UID><TaskUID>${uid.get(item.id)}</TaskUID><ResourceUID>${trades.indexOf(item.trade) + 1}</ResourceUID><Cost>${Math.round(costOf(item))}</Cost><Units>${item.crew || 1}</Units></Assignment>`).join('');
     const tasks = items.map((item, i) => {
         const lagHrsOf = (p: { lag?: number; lagH?: number }) => { const base = (p.lag || 0) * hpdM(item); return typeof p.lagH === 'number' && Math.abs(p.lagH - base) < 0.01 ? p.lagH : base; };
-        const preds = (item.preds || []).filter((p) => uid.has(p.id)).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
+        const preds = effPreds(item, new Set(uid.keys()), adjSet).map((p) => `<PredecessorLink><PredecessorUID>${uid.get(p.id)}</PredecessorUID><Type>${TYPE_TO_MSP[p.type] ?? 1}</Type><CrossProject>0</CrossProject><LinkLag>${Math.round(lagHrsOf(p) * 600)}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');
         const o = outline.get(item.id) as { uid: number; on: string; lvl: number; firstOf?: string };
         let sumXml = '';
         if (o.firstOf) { const g = items.filter((x) => (x.sec || '').trim() === o.firstOf); const so = outline.get('sum:' + o.firstOf) as { uid: number; on: string }; const sMin = Math.min(...g.map((x) => startOf(x).getTime())); const sMax = Math.max(...g.map((x) => finishOf(x).getTime())); const esMin = Math.min(...g.map((x) => x.es)); const efMax = Math.max(...g.map((x) => x.ef)); sumXml = `<Task><UID>${so.uid}</UID><ID>${so.uid}</ID><Name>${esc(o.firstOf)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${so.on}</WBS><OutlineNumber>${so.on}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(new Date(sMin), '08:00:00')}</Start><Finish>${stamp(new Date(sMax), '17:00:00')}</Finish><Duration>PT${Math.max(0, efMax - esMin) * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>0</Milestone><Summary>1</Summary></Task>`; }
@@ -579,7 +592,8 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
         };
         return S.TASK.map((f) => row[f] ?? '');
     });
-    const predRows = items.flatMap((item) => (item.preds || []).filter((p) => taskId.has(p.id)).map((p) => mk(S.TASKPRED, {
+    const adjSetX = adjustIds(items);
+    const predRows = items.flatMap((item) => effPreds(item, new Set(taskId.keys()), adjSetX).map((p) => mk(S.TASKPRED, {
         task_pred_id: 0, task_id: taskId.get(item.id) as number, pred_task_id: taskId.get(p.id) as number, proj_id: 1, pred_proj_id: 1,
         pred_type: XER_PRED[p.type] || 'PR_FS',
         lag_hr_cnt: typeof p.lagH === 'number' && Math.abs(p.lagH / hpdOf(item) - (p.lag || 0)) < 0.01 ? p.lagH : (p.lag || 0) * hpdOf(item),
@@ -909,10 +923,9 @@ export function importProjectFile(filename: string, text: string): Imported {
 export { fmtISO };
 
 // فحص ملف التصدير قبل التنزيل: الحقول الإلزامية + إعادة استيراد نفس الملف ومقارنة العدد والعلاقات.
-export function validateExport(kind: 'xml' | 'xer', text: string, project: Project): { ok: boolean; problems: string[]; items: number; links: number } {
+export function validateExport(kind: 'xml' | 'xer', text: string, project: Project): { ok: boolean; problems: string[]; items: number; links: number; notes?: string[]; saved?: number; effective?: number; dates?: number } {
     const problems: string[] = [];
     const wantItems = project.items.length;
-    const wantLinks = project.items.reduce((s, it) => s + it.preds.filter((p) => project.items.some((o) => o.id === p.id)).length, 0);
     try {
         if (kind === 'xml') {
             const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -933,12 +946,66 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         } else {
             ['%T\tTASK', '%T\tTASKPRED', '%T\tPROJECT', '%T\tRSRC', '%T\tTASKRSRC'].forEach((t) => { if (!text.includes(t)) problems.push(`جدول ${t.slice(3)} ناقص في ملف XER`); });
         }
+        // عقد متوقّع مستقل: بيتبني من الشبكة الفعّالة في الجدول المحسوب، مش من اللي الكاتب كتبه. لو الكاتب نسي رابط فعّال،
+        // العقد بيطلبه والفحص بيرفض.
+        const { schedule: sch0 } = ordered(project);
+        const projIds = new Set(project.items.map((it) => it.id));
+        const adj = adjustIds(sch0.items);
+        const allIds = new Set(sch0.items.map((it) => it.id));
+        // هوية ثابتة: الناقل g=boq بيشيل رقم البند في المشروع (ord) والاستيراد بيرتّب عليه، والمعالم المحسوبة (من برّه المشروع) ord = -1 فبتيجي الأول.
+        // فالترتيب المتوقع = المحسوبة الأول بترتيبها في الجدول، وبعدها بنود المشروع بترتيبها. التطابق بالموضع، ومتأكَّد بالاسم والرمز كحارس.
+        const synthExp = sch0.items.filter((it) => !projIds.has(it.id));
+        const expOrder = synthExp.map((it) => ({ id: it.id, name: it.name, code: it.code || '' })).concat(project.items.map((it) => ({ id: it.id, name: it.name, code: it.code || '' })));
         const back = kind === 'xml' ? importMspdi(text) : importXer(text);
         const gotItems = back.project.items.length;
-        const gotLinks = back.project.items.reduce((s, it) => s + it.preds.length, 0);
-        if (gotItems !== wantItems) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} بدل ${arBand(wantItems)}`);
-        if (gotLinks !== wantLinks) problems.push(`إعادة الاستيراد رجّعت ${arRel(gotLinks)} بدل ${wantLinks}`);
-        return { ok: !problems.length, problems, items: gotItems, links: gotLinks };
+        if (gotItems !== expOrder.length) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} والمتوقع ${arBand(expOrder.length)} (${arBand(project.items.length)} + ${synthExp.length} معلم محسوب)`);
+        const map = new Map<string, string>(); const mapBack = new Map<string, string>();
+        let identityBad = 0;
+        if (gotItems === expOrder.length) {
+            back.project.items.forEach((b, k) => {
+                const e = expOrder[k];
+                if (b.name !== e.name || (b.code || '') !== e.code) identityBad += 1;
+                map.set(e.id, b.id); mapBack.set(b.id, e.id);
+            });
+            if (identityBad) problems.push(`${identityBad} بند اتغيّر اسمه أو رمزه بعد إعادة الاستيراد`);
+        }
+        const keyOf = (s0: string, p0: string, t: string, l: number) => `${s0}<-${p0}|${t}|${Math.round(l * 100) / 100}`;
+        const want = new Map<string, number>();
+        let wantLinks = 0;
+        sch0.items.forEach((it) => effPreds(it, allIds, adj).forEach((pr) => { const k = keyOf(it.id, pr.id, pr.type, pr.lag || 0); want.set(k, (want.get(k) || 0) + 1); wantLinks += 1; }));
+        const got = new Map<string, number>();
+        let gotLinks = 0;
+        back.project.items.forEach((b) => (b.preds || []).forEach((pr) => { const sId = mapBack.get(b.id); const pId = mapBack.get(pr.id); if (!sId || !pId) return; const k = keyOf(sId, pId, pr.type, pr.lag || 0); got.set(k, (got.get(k) || 0) + 1); gotLinks += 1; }));
+        let lost = 0; let extra = 0;
+        want.forEach((n, k) => { const m = got.get(k) || 0; if (m < n) lost += n - m; });
+        got.forEach((n, k) => { const m = want.get(k) || 0; if (m < n) extra += n - m; });
+        if (lost) problems.push(`${arRel(lost)} فعّالة مكتوبة في الجدول ومارجعتش بعد إعادة الاستيراد`);
+        if (extra) problems.push(`${arRel(extra)} رجعت بعد إعادة الاستيراد ومش في الشبكة الفعّالة`);
+        // تواريخ الأنشطة: الجدول المحسوب من الملف المعاد استيراده لازم يطلع نفس البداية والنهاية لكل بند
+        let dateDiff = 0; let dateCmp = 0; let milestoneShift = 0;
+        if (gotItems === expOrder.length && !identityBad) {
+            try {
+                setHolidays(effectiveHolidays(back.project));
+                const sch1 = applyCalDates(back.project, compute(back.project));
+                const by1 = new Map(sch1.items.map((it) => [it.id, it] as [string, typeof it]));
+                sch0.items.forEach((a0) => { const bId = map.get(a0.id); const b1 = bId ? by1.get(bId) : undefined; if (!b1) return; dateCmp += 1; if (a0.es !== b1.es || a0.ef !== b1.ef) {
+                    // الفرق الوحيد المفسَّر: معلم «تسليم المشروع» المحسوب بيتحط في آخر يوم (es = المدة - 1)، ولما بيتقرا من الملف بيتعامل كمعلم عادي بعد آخر بند (+1 يوم).
+                    // أي بند تاني، أو أي إزاحة غير +1 بالظبط، فرق غير مفسَّر.
+                    if (!projIds.has(a0.id) && a0.name === 'تسليم المشروع' && b1.es === a0.es + 1 && b1.ef === a0.ef + 1) milestoneShift += 1; else dateDiff += 1;
+                } });
+            } finally { setHolidays(effectiveHolidays(project)); }
+            if (dateDiff) problems.push(`${dateDiff} بند من ${dateCmp} تواريخه (بداية/نهاية) اختلفت بعد إعادة الاستيراد`);
+        }
+        // الفرق المقصود بين المحفوظ والفعّال: بيتعرض للمستخدم بالعدد قبل التنزيل، ومش بيمرّر أي فرق خارج الفئات دي
+        const savedLinks = project.items.reduce((c, it) => c + (it.preds || []).filter((q) => projIds.has(q.id)).length, 0);
+        const adjLinks = project.items.reduce((c, it) => c + (it.preds || []).filter((q) => projIds.has(q.id) && (adj.has(it.id) || adj.has(q.id))).length, 0);
+        const inferred = sch0.items.filter((it) => projIds.has(it.id) && (it.preds || []).some((q) => q.inferred)).length;
+        const notes: string[] = [];
+        if (adjLinks) notes.push(`${arRel(adjLinks)} على صفوف علاوة (تعديل سعري، مش أنشطة) ما اتكتبتش في الملف لأنها مش داخلة في حساب الجدول`);
+        if (inferred) notes.push(`${arRel(inferred)} مستنتجة من ترتيب القسم اتكتبت في الملف، وهترجع روابط عادية لو فتحته في جدول تاني`);
+        if (milestoneShift) notes.push('معلم «تسليم المشروع» المحسوب بيتقرا في البرنامج التاني بعد آخر بند بيوم واحد (نفس الأنشطة، بنفس التواريخ)');
+        if (synthExp.length) notes.push(`${synthExp.length} معلم محسوب (بداية/تسليم المشروع) اتضاف للملف`);
+        return { ok: !problems.length, problems, items: gotItems, links: gotLinks, notes, saved: savedLinks, effective: wantLinks, dates: dateCmp };
     } catch (e) {
         problems.push('فشل فحص الملف: ' + String((e as Error).message || e));
         return { ok: false, problems, items: 0, links: 0 };

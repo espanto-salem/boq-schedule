@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const ctx = await b.createBrowserContext();
+const p = await ctx.newPage();
+await p.setViewport({ width: 390, height: 900 });
+await p.goto('https://gadwal.web.app/?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(3500);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(5000);
+await p.evaluate(() => { const c = [...document.querySelectorAll('button,a')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 15 && q.height > 10; }); c.find((x) => (x.textContent || '').trim() === 'الجدول')?.click(); });
+await W(3500);
+const out = await p.evaluate(() => {
+    const counts = {};
+    ['.boq-gantt', '.boq-grow', '.boq-gname', '.boq-glabel', '.boq-gbody', '.boq-table', 'table', '.boq-rows', '.boq-row'].forEach((s) => { counts[s] = document.querySelectorAll(s).length; });
+    const g = document.querySelector('.boq-gantt');
+    const gt = g ? g.innerText.slice(0, 300).replace(/\s+/g, ' ') : null;
+    return { counts, ganttText: gt, bodyLen: document.body.innerText.length };
+});
+console.log(JSON.stringify(out));
+await b.close();

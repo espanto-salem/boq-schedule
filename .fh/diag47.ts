@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+import { compute, setHolidays } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+import { applyCalDates } from '../src/calplan';
+import { unpackLib } from '../src/pack';
+const lib = unpackLib(JSON.parse(readFileSync('/tmp/bigproj.json','utf8')));
+const e = lib.list.find((x:any)=>x.id===lib.current) || lib.list[lib.list.length-1];
+const project = e.project; setHolidays(effectiveHolidays(project));
+const sch = applyCalDates(project, compute(project));
+const ids = new Set(project.items.map((i:any)=>i.id));
+const K=(id:string,p:any)=>`${id}<-${p.id}|${p.type}|${p.lag||0}`;
+const orig=new Map<string,number>(), comp=new Map<string,number>();
+let origTotal=0, compTotal=0, compExtra=0;
+project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{ origTotal++; orig.set(K(it.id,p),(orig.get(K(it.id,p))||0)+1); }));
+sch.items.forEach((it:any)=>{ if(!ids.has(it.id)) return; (it.preds||[]).forEach((p:any)=>{ compTotal++; comp.set(K(it.id,p),(comp.get(K(it.id,p))||0)+1); }); });
+let missing=0, extra=0; const missList:string[]=[]; const extraList:string[]=[];
+orig.forEach((n,k)=>{const m=comp.get(k)||0; if(m<n){missing+=n-m; missList.push(k);}});
+comp.forEach((n,k)=>{const m=orig.get(k)||0; if(m<n){extra+=n-m; extraList.push(k);}});
+// exported (exporter filters preds whose pred uid exists in items); items list incl synthetic?
+console.log(JSON.stringify({origTotal, compTotal, missing, extra, synthItems: sch.items.filter((i:any)=>!ids.has(i.id)).map((i:any)=>[i.id,i.preds.length])}));
+console.log('missing samples', missList.slice(0,3), 'extra samples', extraList.slice(0,6));
+// categorize missing: is the successor/pred a milestone? is reversed? duplicates of equal pair different type?
+const byPair=new Map<string,string[]>(); project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{const k=it.id+'<-'+p.id; byPair.set(k,(byPair.get(k)||[]).concat(p.type+'/'+(p.lag||0)));}));
+const cyc = sch.cycle; console.log('cycle', cyc, 'cycleIds', (sch.cycleIds||[]).length);
+const missTargets=new Set(missList.map(k=>k.split('<-')[0])); console.log('missTargets', missTargets.size, 'items with preds all gone', [...missTargets].filter(id=>!(sch.items.find((i:any)=>i.id===id).preds||[]).filter((p:any)=>ids.has(p.id)).length).length);
+const tgt=project.items.find((i:any)=>i.id==='pmxogocn3128'); const ct=sch.items.find((i:any)=>i.id==='pmxogocn3128');
+console.log('orig', JSON.stringify(tgt.preds), 'comp', JSON.stringify(ct.preds), JSON.stringify({pin:tgt.pin, manual:tgt.manual, ms:tgt.milestone, stage:tgt.stage}));
+console.log('inferredLinkIds', (sch.inferredLinkIds||[]).length);
+import { isAdjustmentName } from '../src/boq';
+const adj=new Set(project.items.filter((i:any)=>isAdjustmentName(i.name)).map((i:any)=>i.id));
+let toAdj=0, fromAdj=0, other=0; const kinds=new Set<string>();
+missList.forEach(k=>{const [s,r]=k.split('<-'); const pid=r.split('|')[0]; if(adj.has(pid)) toAdj++; else if(adj.has(s)) fromAdj++; else other++;});
+console.log(JSON.stringify({adjItems:adj.size, missing_predIsAdjustment:toAdj, missing_succIsAdjustment:fromAdj, missing_other:other, adjNames:[...adj].slice(0,3).map(id=>project.items.find((i:any)=>i.id===id).name.slice(0,40))}));
+const adjLinksTotal=project.items.reduce((s:number,it:any)=>s+it.preds.filter((p:any)=>adj.has(p.id)).length,0);
+const adjOwn=project.items.filter((i:any)=>adj.has(i.id)).reduce((s:number,it:any)=>s+it.preds.length,0);
+console.log(JSON.stringify({linksWithAdjPred:adjLinksTotal, linksOnAdjItems:adjOwn}));

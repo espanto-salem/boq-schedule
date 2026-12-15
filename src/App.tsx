@@ -63,6 +63,7 @@ import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl, waPlanUrl, PLAN_BTN, PLAN_TXT, PLAN_LABEL, premiumDoc, premiumDaysLeft, premiumActive } from './pricing';
 import { trialState, trialLeftTxt, type TrialState } from './trial';
+import { shortLabelOf } from './shortlabel';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
 import lpGantt from './assets/lp-gantt.webp';
@@ -831,6 +832,8 @@ export function App() {
     const [mapGuessed, setMapGuessed] = useState(false);
     const [pendingImport, setPendingImport] = useState<{ lines: string[]; lead: string; fileName: string } | null>(null);
     const [exportNote, setExportNote] = useState('');
+    // مراجعة قبل التنزيل: الفروق المفسَّرة بين المحفوظ والفعّال بتتعرض الأول، والتنزيل بيستنى تأكيد المستخدم
+    const [expReady, setExpReady] = useState<null | { kind: 'xml' | 'xer'; text: string; file: string; mime: string; note: string; lines: string[] }>(null);
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
     const cancelAi = useRef(false);
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
@@ -847,6 +850,7 @@ export function App() {
     const [needVerify, setNeedVerify] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
+    const [saving, setSaving] = useState(false);
     // إجراء تراجع اختياري مع التوست — كل تطبيق بيقول «تم التطبيق» ويسمح بالرجوع بضغطة
     const [undo, setUndo] = useState<(() => void) | null>(null);
     const [libExpand, setLibExpand] = useState(false);
@@ -868,7 +872,19 @@ export function App() {
     const railPref = railRaw === true;
     const railOn = railPref && (page === 'schedule' || page === 'items');
     const setRail = (next: boolean) => setRailRaw(next);
-    const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'midnight'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'midnight'; } });
+    // الداكن افتراضي في كل التطبيق. مظهر قديم محفوظ (فاتح/أزرق/ترابي) ما يقلبش الشاشة لفاتح من نفسه:
+    // بنعمله ترحيل مرة واحدة لمظهر «ليلي»، وبعد كده لو المستخدم اختار فاتح بنحترم اختياره.
+    const [theme, setTheme] = useState<string>(() => {
+        try {
+            const saved = localStorage.getItem('boq.theme.v1');
+            const migrated = localStorage.getItem('boq.theme.v2');
+            if (!saved) { localStorage.setItem('boq.theme.v2', '1'); return 'midnight'; }
+            const id = THEME_ALIAS[saved] || saved;
+            if (!migrated && (id === 'light' || id === 'blue' || id === 'earth')) { localStorage.setItem('boq.theme.v2', '1'); return 'midnight'; }
+            localStorage.setItem('boq.theme.v2', '1');
+            return id;
+        } catch (e) { void e; return 'midnight'; }
+    });
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
@@ -3064,12 +3080,43 @@ export function App() {
     const keepNoteFor = useRef<string | null>(null);
     useEffect(() => { if (keepNoteFor.current && keepNoteFor.current === lib.current) { keepNoteFor.current = null; setAiCmp(null); return; } setImportNote(''); setAiCmp(null); }, [lib.current]);
 
+    // اختصار أسماء البنود للعرض: بيتحسب محليًا مرة واحدة لكل بند وبيتخزن على البند (shortLabel)، مش كل رندر.
+    // مفيش أي طلب شبكة، والأصل في item.name ما بيتغيّرش.
+    useEffect(() => {
+        const cur = libRef.current.list.find((x) => x.id === libRef.current.current) || libRef.current.list[0];
+        if (!cur) return;
+        let changed = 0;
+        const items = cur.project.items.map((it) => {
+            if (it.shortLabel !== undefined) return it;
+            const s = shortLabelOf(it.name);
+            if (s === undefined) return it;
+            changed += 1;
+            return { ...it, shortLabel: s };
+        });
+        if (!changed) return;
+        // حارس التصادم: بندين مختلفين مايطلعوش بنفس الاسم المختصر — بنضيف الكود أو تفصيلة مميزة
+        const seen = new Map<string, number>();
+        items.forEach((it) => { const k = it.shortLabel || it.name; seen.set(k, (seen.get(k) || 0) + 1); });
+        const fixed = items.map((it) => {
+            const k = it.shortLabel || it.name;
+            if ((seen.get(k) || 0) < 2) return it;
+            const tag = it.code ? ` · ${it.code}` : ` · ${String(it.name).trim().slice(-6)}`;
+            return { ...it, shortLabel: `${k}${tag}` };
+        });
+        commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === cur.id ? { ...x, project: { ...x.project, items: fixed } } : x)) });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lib.current]);
     // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)
     const [ganttAll, setGanttAll] = React.useState(false);
     // حالة رسم الجانت الكبير: الزرار يتعطّل ويقول «بترسم الجانت…» لحد ما الرسم يخلص
     const [ganttBusy, setGanttBusy] = React.useState(false);
     useEffect(() => { setGanttAll(false); }, [lib.current]);
 
+    const downloadNow = (kind: 'xml' | 'xer', text: string, file: string, mime: string) => {
+        if (kind === 'xer') downloadBytes(xerBytes(text), file, mime);
+        else downloadText(text, file, mime);
+        setExpReady(null);
+    };
     const exportChecked = (kind: 'xml' | 'xer'): void => {
         if (needCalc(() => latestExp.current.exportChecked?.(kind))) { setExportNote('بنحسب الجدول الأول عشان الملف يطلع كامل… التصدير هيكمل لوحده.'); return; }
         if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
@@ -3080,8 +3127,22 @@ export function App() {
         const slug = fileBase(current.name);
         const nowD = new Date();
         const dayStamp = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
-        if (kind === 'xer') downloadBytes(xerBytes(text), `gadwal-${slug}-${dayStamp}.xer`, 'application/octet-stream');
-        else downloadText(text, `gadwal-${slug}-${dayStamp}.xml`, 'application/xml');
+        const ext = kind === 'xer' ? 'xer' : 'xml';
+        const file = `gadwal-${slug}-${dayStamp}.${ext}`;
+        const mime = kind === 'xer' ? 'application/octet-stream' : 'application/xml';
+        // الملاحظات بتتعرض قبل التنزيل: الفروق المفسَّرة (روابط علاوة مش أنشطة، روابط مستنتجة، معالم محسوبة) والأعداد المحفوظة مقابل الداخلة في الحساب
+        const lines = (v.notes || []).slice();
+        if (typeof v.saved === 'number' && typeof v.effective === 'number') lines.unshift(`المحفوظ ${arRel(v.saved)} · الداخل في حساب الجدول ${arRel(v.effective)}`);
+        if (lines.length) {
+            const check = `الفحص راجَع ${arBand(v.items)} و${arRel(v.links)}${typeof v.dates === 'number' ? ` و${v.dates} تاريخ` : ''} بعد إعادة الاستيراد، وكله مطابق`;
+            // الملاحظات بتتعرض نقطة في كل سطر عشان تتقري قبل التأكيد، مش فقرة متلزقة
+            const points = [...lines, check].flatMap((l) => String(l).split(' · ')).map((l) => l.trim()).filter(Boolean);
+            const note = `قبل التنزيل (${ext.toUpperCase()}): ${points.join(' · ')}.`;
+            setExpReady({ kind, text, file, mime, note, lines: points });
+            setExportNote('');
+            return;
+        }
+        downloadNow(kind, text, file, mime);
         setExportNote(`اتنزّل الملف بعد فحصه: الحقول الإلزامية موجودة، وإعادة استيراد نفس الملف رجّعت ${arBand(v.items)} و${arRel(v.links)} زي المشروع. ملحوظة صريحة: فتح الملف جوه MS Project أو Primavera نفسهم مش متاح عندنا فمش مجرّب.`);
     };
 
@@ -3888,9 +3949,11 @@ export function App() {
     const trackChunk = winW < 700 ? 20 : 120;
     const trackPageList = schedule.items.slice(0, trackShown);
     // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
+    // البندين المحسوبين (__start/__finish) بيتحسبوا للـCPM بس — مالهمش لازمة كصفوف في جداول البنود
+    const isComputedRow = (it: { id: string }) => it.id === '__start' || it.id === '__finish';
     const itemsFiltered = useMemo(() => {
         const q = itemQ.trim();
-        return applyColSort(sortItems(schedule.items))
+        return applyColSort(sortItems(schedule.items)).filter((item) => !isComputedRow(item))
             .filter((item) => !divF || (item.sec || '') === divF)
             .filter((item) => !q || item.name.includes(q) || item.code.includes(q) || (item.unit || '').includes(q) || (item.sec || '').includes(q) || (TRADE_SHORT[item.trade] || '').includes(q));
     }, [schedule, divF, itemQ, sortMode, colSortRaw]);
@@ -3898,10 +3961,10 @@ export function App() {
     // نفس الحكاية لجدول البنود التفصيلي في تبويب الجدول
     const dtFiltered = useMemo(() => {
         const q = schedQ.trim();
-        return applyColSort(sortItems(schedule.items)).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
+        return applyColSort(sortItems(schedule.items)).filter((item) => !isComputedRow(item)).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
     }, [schedule, divF, schedQ, sortMode, colSortRaw]);
     const dtPageList = useMemo(() => dtFiltered.slice(0, dtShown), [dtFiltered, dtShown]);
-    const prodPageList = schedule.items.slice(0, prodShown);
+    const prodPageList = schedule.items.filter((it) => !isComputedRow(it)).slice(0, prodShown);
     useEffect(() => { setItemsShown(pageChunk); setProdShown(prodChunk); setTrackShown(trackChunk); setDtShown(200); }, [current.id, itemQ, pageChunk, prodChunk, trackChunk]);
     const toggleSec = (id: SectionId) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.concat([id])));
     // ترتيب الخطوات مشتق من نفس قايمة التنقل — ترتيب واحد في القايمة والتاب بار وشريط الخطوات
@@ -4429,7 +4492,7 @@ export function App() {
                                     : cRows.filter((r) => !uniqueLib(lib.list).some((e) => e.cloudId && e.cloudId === r.id)).map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
-                                <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
+                                <button type="button" className={`boq-btn${page === 'schedule' ? '' : ' is-primary'}`} onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                                 {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); }}>{cRefBusy ? 'بيحدّث…' : cRefMsg?.err ? 'جرّب تاني' : 'حدّث القائمة'}</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
@@ -4606,7 +4669,7 @@ export function App() {
                 if (!project.approval) alerts.push('الجدول لسه مش معتمد');
                 if (!project.baselinePlan) alerts.push('خط الأساس مش مثبّت');
                 return <span className="gd-bell">
-                    <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}>◔{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
+                    <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" title="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 17, height: 17 }}><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
                     {bellOpen ? <div className="gd-bell-pop" role="status">
                         <h4>محتاج عينك</h4>
                         {alerts.length ? alerts.map((a) => <div key={a} className="gd-bell-item" onClick={() => { setBellOpen(false); setPage('progress'); }}>• {a}</div>) : <p className="gd-bell-ok">كله تمام — مفيش حاجة معلّقة.</p>}
@@ -4643,9 +4706,9 @@ export function App() {
         {page !== 'analysis' && page !== 'home' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
-            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} flag={endDriverRisk && winW <= 480 ? 'مبدئي' : undefined} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? (winW <= 480 ? 'مستني تصحيح بند واحد' : 'مبدئي — مستني تصحيح بند واحد') : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
+            <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مبدئي — مستني تصحيح بند واحد' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
             <Kpi label="بنود حرجة" value={schedule.cycle ? '—' : `${baseline.criticalIds.length}`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : simulated ? `من ${arBand(schedule.itemCount || schedule.items.length)} · بعد التأخير المفروض: ${schedule.criticalIds.length}` : `من ${arBand(schedule.itemCount || schedule.items.length)}`} tone="critical" icon="crit" />
-            <Kpi label={priceSplit.none > 0 ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'} value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
+            <Kpi label="إجمالي البنود" value={hasPrices ? money(an.totalCost) : '—'} note={hasPrices ? (priceSplit.none > 0 ? `ج.م · ${arBand(priceSplit.none)} من غير سعر` : priceSplit.mixed ? 'ج.م · تقديرية' : 'ج.م') : 'مفيش أسعار لسه'} icon="cost" />
         </div> : null}
 
         {/* اسم البند اللي بيحدد النهاية — التاريخ مبيطلعش من الفراغ، والقرار بتاعه للمستخدم */}
@@ -4977,7 +5040,14 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={() => setUnpinAsk(true)}>شوفهم وشيل التثبيت</button>
             </div>}
             {winW < 768 && view !== 'net'
-                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView} />
+                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView}
+                    onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
+                    onEditLink={(to, from, patch) => editLink(to, from, patch)}
+                    onDeleteLink={(to, from) => deleteLink(to, from)}
+                    onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
+                    onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
+                    onAnalysis={() => setPage('analysis')}
+                    saving={saving} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
@@ -4988,7 +5058,14 @@ export function App() {
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
-                    onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
+                    onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
+                    onEditLink={(to, from, patch) => editLink(to, from, patch)}
+                    onDeleteLink={(to, from) => deleteLink(to, from)}
+                    onFreezeBaseline={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}
+                    onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
+                    onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
+                    onAnalysis={() => setPage('analysis')}
+                    saving={saving}
                     schedule={ganttSchedule}
                     project={project}
                     view={ganttView}
@@ -5506,7 +5583,7 @@ export function App() {
             <div className="boq-dtwrap" style={{ ...(dtW > 0 ? { ['--dt-name' as string]: `${dtW}px`, ['--dt-minw' as string]: `${dtW + 330}px` } : {}) }}>
             <div className="boq-table">
                 <div className="boq-tr boq-th">
-                    <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة (يوم)</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
+                    <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة (يوم)</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF} data-label="سماحية كلية TF">TF</span><span title={TERM_TIP.FF} data-label="سماحية حرة FF">FF</span>
                 </div>
                 {(() => {
                     // المعلَم المحسوب صف على الشاشة بس — ماياخدش رقم صف، عشان الترقيم يطابق المقايسة
@@ -5694,7 +5771,7 @@ export function App() {
             <CashTerms project={project} update={update} an={an} />
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
-                {schedule.items.filter((item) => item.id !== '__finish').map((item) => <div className="boq-row" key={item.id}>
+                {schedule.items.filter((item) => !String(item.id).startsWith('__')).map((item) => <div className="boq-row" key={item.id}>
                     <span className="boq-rn"><b className="boq-rn-name">{item.name}</b>{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقدير السوق</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'manual' ? <em className="boq-est is-manual">تعديل يدوي</em> : item.rateSrc === 'db' ? <em className={`boq-est${dbEmpty() ? '' : ' is-db'}`}>{dbEmpty() ? 'من قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}</em> : <em className="boq-est is-nosrc">بدون مصدر</em>}</small></span>
                     <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: 'manual' })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: 'manual' })} /></span>
                     <span>{money(costOf(item))}</span>
@@ -6165,6 +6242,14 @@ export function App() {
                     </div>
                     {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
                     {exportNote ? <p className="boq-note">{exportNote}</p> : null}
+                    {expReady ? <div className="boq-exp-notes" role="status">
+                        <p className="boq-exp-notes-lead">قبل التنزيل ({expReady.kind === 'xer' ? 'XER' : 'XML'}) — اقرأ الفروق دي الأول، وبعدين نزّل:</p>
+                        <ul className="boq-exp-notes-list">{expReady.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                    </div> : null}
+                    {expReady ? <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn is-primary" onClick={() => { const r = expReady; downloadNow(r.kind, r.text, r.file, r.mime); setExportNote(`اتنزّل الملف بعد فحصه (${r.file}).`); }}>نزّل الملف دلوقتي</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { setExpReady(null); setExportNote('مفيش حاجة اتنزّلت. الملف جاهز لما تضغط التصدير تاني.'); }}>بلاش</button>
+                    </div> : null}
                     <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (بيفتح معاينة الطباعة للصفحة اللي انت واقف عليها — احفظها PDF من المتصفح)</span></label>
                     <label className={`boq-check boq-export-pdfmode${screenPdf ? ' is-off' : ''}`}><input type="checkbox" disabled={screenPdf} checked={pdfCover} onChange={(event) => setPdfCover(event.target.checked)} /><span>أضف صفحة غلاف للـ PDF (مساحة شعار واسم المشروع وملخص) — اختياري، والشكل الافتراضي ما بيتغيرش</span></label>
                 </div>

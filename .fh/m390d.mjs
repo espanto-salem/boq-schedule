@@ -1,23 +1,29 @@
 import puppeteer from 'puppeteer-core';
-import { readFileSync } from 'node:fs';
-const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
-const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
-await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','0'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
-await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
-await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2200);
-for (let i=0;i<5;i++){ await p.evaluate(()=>{document.querySelectorAll('details').forEach(d=>{ if(!d.open) d.open=true; });}); await W(700); if(await p.evaluate(()=>document.querySelectorAll('.boq-glrow').length>0)) break; }
-console.log('step1 rows', await p.evaluate(()=>document.querySelectorAll('.boq-glrow').length), 'btn', await p.evaluate(()=>!!document.querySelector('button[aria-label="أسماء كاملة"]')));
-await p.evaluate(()=>{[...document.querySelectorAll('.boq-glist .boq-gtool')].find(b=>b.textContent.trim()==='كل البنود')?.click();}); await W(900);
-const before=await p.evaluate(()=>{const ns=[...document.querySelectorAll('.boq-glname')]; return {total:ns.length, clip:ns.filter(n=>n.scrollHeight>n.clientHeight+1).length, maxLen:Math.max(0,...ns.map(n=>(n.textContent||'').length))};});
-await p.evaluate(()=>{document.querySelector('button[aria-label="أسماء كاملة"]')?.click();}); await W(1000);
-const after=await p.evaluate(()=>{const ns=[...document.querySelectorAll('.boq-glname')]; const btn=document.querySelector('button[aria-label="أسماء كاملة"]'); const q=btn?btn.getBoundingClientRect():null;
- const rows=[...document.querySelectorAll('.boq-glrow')]; let best=null; ns.forEach(n=>{ if(!best||(n.textContent||'').length>(best.textContent||'').length) best=n; });
- if(best) best.scrollIntoView({block:'center'});
- return {total:ns.length, clip:ns.filter(n=>n.scrollHeight>n.clientHeight+1).length, btn:q?{w:Math.round(q.width),h:Math.round(q.height),pressed:btn.getAttribute('aria-pressed')}:null, longest:best?{len:(best.textContent||'').length, ell:/…/.test(best.textContent||''), h:Math.round(best.getBoundingClientRect().height)}:null, rows:rows.length};});
-await W(400);
-await p.screenshot({path:'/downloads/mobile-fullnames-390.png'});
-console.log(JSON.stringify({before,after}));
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await (await b.createBrowserContext()).newPage();
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await p.goto('http://127.0.0.1:8849/?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(3500);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(4500);
+await p.evaluate(() => { const c = [...document.querySelectorAll('button,a')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 15 && q.height > 10; }); c.find((x) => (x.textContent || '').trim() === 'الجدول')?.click(); });
+await W(4000);
+const out = await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('.boq-tr')];
+    const inRow = (re) => rows.filter((r) => r.querySelector(re)).length;
+    const bars = inRow('[class*="bar"], [class*="pill"], [class*="day"]');
+    const scrollers = [...document.querySelectorAll('*')].filter((el) => el.scrollWidth > el.clientWidth + 4 && el.clientWidth > 100).map((el) => String(el.className).slice(0, 30)).slice(0, 5);
+    return {
+        rows: rows.length,
+        rowsWithBar: bars,
+        axisDayCells: document.querySelectorAll('.boq-dayn').length,
+        svgLinks: document.querySelectorAll('.boq-links polyline, .boq-links path, svg polyline').length,
+        zoomButtons: [...document.querySelectorAll('button')].filter((x) => /تكبير|تصغير/.test(x.getAttribute('aria-label') || '')).length,
+        horizontalScrollers: scrollers,
+        relationPanel: [...document.querySelectorAll('button')].some((x) => /كل الأسهم/.test(x.textContent || '')),
+        hint: (document.body.innerText.match(/اسحب الجدول[^\n]{0,40}/) || [null])[0],
+    };
+});
+console.log(JSON.stringify(out));
 await b.close();

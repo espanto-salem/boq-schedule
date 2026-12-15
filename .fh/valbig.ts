@@ -1,0 +1,48 @@
+import { DOMParser as XD } from '@xmldom/xmldom';
+(globalThis as any).DOMParser = XD;
+import { readFileSync } from 'node:fs';
+import { setHolidays } from '../src/boq';
+import { effectiveHolidays } from '../src/egHolidays';
+import { unpackLib } from '../src/pack';
+import { exportMspdi, importMspdi } from '../src/interop';
+const lib = unpackLib(JSON.parse(readFileSync('/tmp/bigproj.json','utf8')));
+const e = lib.list.find((x:any)=>x.id===lib.current) || lib.list[lib.list.length-1];
+const project = e.project; setHolidays(effectiveHolidays(project));
+const want = project.items.reduce((s:number,it:any)=>s+it.preds.length,0);
+const text = exportMspdi(project, 'big');
+const back = importMspdi(text);
+const names = new Set(['بداية المشروع','تسليم المشروع']);
+const real = back.project.items.filter((i:any)=>!names.has(i.name));
+const got = real.reduce((s:number,i:any)=>s+i.preds.filter((p:any)=>back.project.items.find((o:any)=>o.id===p.id && !names.has(o.name))).length,0);
+console.log(JSON.stringify({name:e.name, items:project.items.length, want, got, backItems:back.project.items.length}));
+// أنواع المفقود: ازواج مكررة؟
+const pairs = new Map<string,number>(); let dup=0, selfL=0;
+project.items.forEach((it:any)=>{ const seen=new Set<string>(); it.preds.forEach((p:any)=>{ if(seen.has(p.id)) dup++; seen.add(p.id); if(p.id===it.id) selfL++; }); });
+console.log(JSON.stringify({dupPredPairsSameItem:dup, selfLinks:selfL}));
+import { validateExport } from '../src/interop';
+const v = validateExport('xml', text, project);
+console.log(JSON.stringify(v));
+// مفقود: لكل بند قارن أزواج (pred) قبل وبعد بالاسم
+const byIdName = new Map(project.items.map((i:any)=>[i.id,i.name+'|'+i.code]));
+const bIdName = new Map(back.project.items.map((i:any)=>[i.id,i.name+'|'+i.code]));
+const key=(m:any,it:any,p:any)=>(m.get(it.id)||'')+'<-'+(m.get(p.id)||'')+':'+p.type+':'+(p.lag||0);
+const a=new Map<string,number>(), bb=new Map<string,number>();
+project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{const k=key(byIdName,it,p);a.set(k,(a.get(k)||0)+1);}));
+back.project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{const k=key(bIdName,it,p);bb.set(k,(bb.get(k)||0)+1);}));
+let lost=0; const sample:string[]=[]; a.forEach((n,k)=>{const m=bb.get(k)||0; if(m<n){lost+=n-m; if(sample.length<4) sample.push(k.slice(0,70)+' x'+n+'->'+m);}});
+console.log(JSON.stringify({lost,sample, uniqueNameCollisions: project.items.length-byIdName.size}));
+const nm=new Map<string,number>(); project.items.forEach((i:any)=>nm.set(i.name+'|'+i.code,(nm.get(i.name+'|'+i.code)||0)+1)); console.log('dupNameKeys', [...nm.values()].filter(x=>x>1).length);
+const lostRows:any[]=[]; const tc:Record<string,number>={};
+project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{const k=key(byIdName,it,p); if((bb.get(k)||0)<(a.get(k)||0)){ const t=p.type+'/lag'+(p.lag||0); tc[t]=(tc[t]||0)+1; if(lostRows.length<3) lostRows.push({to:it.id,from:p.id,type:p.type,lag:p.lag,src:p.src,status:p.status}); }}));
+console.log(JSON.stringify({tc,lostRows}));
+const ex = exportMspdi(project,'big'); const id0=lostRows[0]; 
+const idx = ex.indexOf('<PredecessorUID>'); console.log('xml bytes',ex.length);
+const cnt=new Map<string,number>(); lostRows; project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{const k=key(byIdName,it,p); if((bb.get(k)||0)<(a.get(k)||0)) cnt.set(it.id,(cnt.get(it.id)||0)+1);}));
+console.log(JSON.stringify([...cnt.entries()].map(([id,n])=>[id,n,project.items.find((i:any)=>i.id===id).preds.length,project.items.find((i:any)=>i.id===id).name.slice(0,30)])));
+const ids=[...cnt.keys()]; const secs=new Map<string,number>(); ids.forEach(id=>{const s=(project.items.find((i:any)=>i.id===id).sec||'(none)'); secs.set(s,(secs.get(s)||0)+1);});
+console.log('lostItems',ids.length,JSON.stringify([...secs.entries()]));
+const all=new Map<string,number>(); project.items.forEach((i:any)=>{const s=(i.sec||'(none)'); all.set(s,(all.get(s)||0)+1);}); console.log('sections',JSON.stringify([...all.entries()]));
+// هل بند ضايع له preds اتحول لبند تاني بنفس الاسم؟ 
+const lostItem=project.items.find((i:any)=>i.id==='pmxogocls9'); console.log('item', JSON.stringify({code:lostItem.code, sec:lostItem.sec, milestone:lostItem.milestone, qty:lostItem.qty, dur:lostItem.dur}));
+const bi=back.project.items.filter((i:any)=>i.code===lostItem.code); console.log('backMatches',bi.length, JSON.stringify(bi.map((i:any)=>[i.id,i.preds.length,i.sec])));
+console.log('xmlLinks', (ex.match(/<PredecessorLink>/g)||[]).length, 'want', want);

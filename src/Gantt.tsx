@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { arBand, arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type LinkType, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { useLocalState } from './ui';
 
@@ -23,7 +23,18 @@ interface Props {
     linkMode?: boolean;
     selected?: string[];
     onToggle?: (id: string) => void;
-    onLink?: (from: string, to: string) => void;
+    onLink?: (from: string, to: string, type?: LinkType) => void;
+    /** نفس أكشن «ثبّت الخطة الحالية كخط أساس» في الإعدادات — بيتنادى من كارت المقارنة */
+    onFreezeBaseline?: () => void;
+    /** أفعال التولبار: حفظ الخطة، إعادة حساب CPM، فتح التحليل */
+    onSave?: () => void;
+    onRecompute?: () => void;
+    onAnalysis?: () => void;
+    saving?: boolean;
+    /** تعديل علاقة موجودة (النوع/الفارق) من قائمة كليك اليمين على السهم */
+    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
+    /** مسح علاقة من قائمة كليك اليمين */
+    onDeleteLink?: (to: string, from: string) => void;
 }
 
 const DAY_PX = 26;
@@ -59,14 +70,22 @@ function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     />;
 }
 
-export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline, onEditLink, onDeleteLink, onSave, onRecompute, onAnalysis, saving }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
-    const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
+    // وضع أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) · كامل · مختصر — اختيار المستخدم بيتحفظ
+    const [nameMode, setNameMode] = useState<'auto' | 'full' | 'short'>(() => {
+        try {
+            const saved = window.localStorage.getItem('boq.gantt.namemode.v1');
+            if (saved === 'full' || saved === 'short' || saved === 'auto') return saved;
+            return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1' ? 'full' : 'auto';
+        } catch { return 'auto'; }
+    });
+    const setMode = (m: 'auto' | 'full' | 'short') => { setNameMode(m); try { window.localStorage.setItem('boq.gantt.namemode.v1', m); } catch { /* التخزين مقفول */ } };
     const projKey = String((project && ((project as { id?: string }).id || (project as { name?: string }).name)) || 'default');
     const [gNameRaw] = useLocalState(`boq.gcols.${projKey}.name.v1`, 0);
     const [gNameManual, setGNameManual] = useLocalState(`boq.gcols.${projKey}.manual`, false);
@@ -392,7 +411,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const showBase = showBaseRaw === true && !!baselinePlan;
     const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
     const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 1.8);
-    const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', false);
+
     const [linkHotRaw, setLinkHotRaw] = useLocalState('boq.glink.hot.v1', false);
     const [themeTag, setThemeTag] = useState('');
     useEffect(() => {
@@ -407,9 +426,19 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const darkTheme = ['dark', 'onyx', 'eng', 'blue', 'earth'].indexOf(themeTag) !== -1;
     const linkColor = typeof linkColorRaw === 'string' && linkColorRaw !== 'auto' ? linkColorRaw : darkTheme ? '#f2f4f7' : '#111827';
     const linkW = typeof linkWidthRaw === 'number' ? Math.max(1, Math.min(6, linkWidthRaw)) : 1.1;
+    // أقل من 1024: الافتراضي «أسهم البند المحدد بس» — كل الأسهم بتكوّم خطوط على التابلت
+    const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', typeof window !== 'undefined' && window.innerWidth < 1024);
     const linkFocus = linkFocusRaw === true;
     const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
+    // رسم العلاقات بالإيد: تظهر نقطتي بداية/نهاية على الشريط اللي تحت الماوس، والسحب من نقطة يحدد نوع العلاقة
+    const [drawMode, setDrawMode] = useState(false);
+    const [barHover, setBarHover] = useState<string | null>(null);
+    const [draw, setDraw] = useState<{ from: string; side: 's' | 'e'; x0: number; y0: number; x1: number; y1: number; over: string | null; overSide: 's' | 'e' | null; bad: string | null } | null>(null);
+    const [arrowMenu, setArrowMenu] = useState<{ from: string; to: string; x: number; y: number } | null>(null);
+    const [undoLog, setUndoLog] = useState<{ kind: 'add' | 'del'; from: string; to: string; type: LinkType; lag: number }[]>([]);
+    const drawLayerRef = useRef<HTMLDivElement>(null);
+    const holdRef = useRef<number | null>(null);
     // D26: نفس فحص الحلقة المستخدم في واجهة الربط — البنود اللي الربط عليها هيعمل حلقة بتتعلم وبتتمنع
     const [blockMsg, setBlockMsg] = useState('');
     // نتيجة آخر محاولة ربط بالسحب: نجاح أو سبب الفشل (بدل ما الرسالة القديمة تفضل زي ما هي)
@@ -423,6 +452,61 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const hit = el && el.closest ? (el.closest('[data-row-id]') as HTMLElement | null) : null;
         return hit ? hit.getAttribute('data-row-id') : null;
     };
+    const nmOf = (id: string): string => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+    const barSideAt = (rowId: string, clientX: number): 's' | 'e' => {
+        const bar = rootRef.current ? (rootRef.current.querySelector(`.boq-gtrack[data-row-id="${rowId}"] .boq-bar`) as HTMLElement | null) : null;
+        if (!bar) return 's';
+        const r = bar.getBoundingClientRect();
+        return clientX < r.left + r.width / 2 ? 's' : 'e';
+    };
+    const linkTypeOf = (a: 's' | 'e', b: 's' | 'e'): LinkType => (a === 'e' ? (b === 's' ? 'FS' : 'FF') : (b === 's' ? 'SS' : 'SF'));
+    const sideName = (k: 's' | 'e'): string => (k === 's' ? 'بداية' : 'انتهاء');
+    const localPoint = (clientX: number, clientY: number) => {
+        const r = drawLayerRef.current ? drawLayerRef.current.getBoundingClientRect() : null;
+        return { x: clientX - (r ? r.left : 0), y: clientY - (r ? r.top : 0) };
+    };
+    const startDraw = (id: string, side: 's' | 'e', clientX: number, clientY: number) => {
+        const p = localPoint(clientX, clientY);
+        setBlockMsg(''); setLinkNote(null);
+        setDraw({ from: id, side, x0: p.x, y0: p.y, x1: p.x, y1: p.y, over: null, overSide: null, bad: null });
+    };
+    const moveDraw = (clientX: number, clientY: number) => {
+        setDraw((d) => {
+            if (!d) return d;
+            const p = localPoint(clientX, clientY);
+            const over = rowAt(clientX, clientY);
+            const overId = over && over !== d.from ? over : null;
+            let bad: string | null = null;
+            if (overId) {
+                const target = project.items.find((x) => x.id === overId);
+                if (target && (target.preds || []).some((pr) => pr.id === d.from)) bad = 'فيه علاقة أصلاً بين البندين';
+                else if (wouldCycle(project.items, d.from, overId)) bad = 'الربط ده بيعمل حلقة مقفولة';
+            }
+            return { ...d, x1: p.x, y1: p.y, over: overId, overSide: overId ? barSideAt(overId, clientX) : null, bad };
+        });
+    };
+    const finishDraw = (id: string, side: 's' | 'e', clientX: number, clientY: number) => {
+        setDraw(null);
+        const over = rowAt(clientX, clientY);
+        if (!over || over === id) { setBlockMsg(''); setLinkNote({ text: 'ما اتربطتش: سيبت الخط في مكان فاضي أو على نفس البند. اسحب من نقطة بداية/نهاية بند لنقطة في بند تاني.', err: true }); return; }
+        const side2 = barSideAt(over, clientX);
+        const type = linkTypeOf(side, side2);
+        const target = project.items.find((x) => x.id === over);
+        if (target && (target.preds || []).some((pr) => pr.id === id)) { setLinkNote({ text: `مش هينفع: فيه علاقة أصلاً بين «${nmOf(id)}» و«${nmOf(over)}». عدّلها بكليك يمين على السهم.`, err: true }); return; }
+        if (wouldCycle(project.items, id, over)) { setLinkNote({ text: `مش هينفع: «${nmOf(over)}» أصلاً سابق لـ «${nmOf(id)}»، فالربط ده بيعمل حلقة مقفولة.`, err: true }); return; }
+        if (!onLink) return;
+        onLink(id, over, type);
+        setUndoLog((l) => l.concat([{ kind: 'add' as const, from: id, to: over, type, lag: 0 }]).slice(-20));
+        setLinkNote({ text: `اتضافت: ${sideName(side)} ${nmOf(id)} ← ${sideName(side2)} ${nmOf(over)} (${type}) — التواريخ اتحدّثت.`, err: false });
+    };
+    const undoLink = () => {
+        const last = undoLog[undoLog.length - 1];
+        if (!last) return;
+        setUndoLog((l) => l.slice(0, -1));
+        if (last.kind === 'add') { onDeleteLink && onDeleteLink(last.to, last.from); setLinkNote({ text: `اتشالت العلاقة اللي لسه متضافه: ${nmOf(last.from)} ← ${nmOf(last.to)}.`, err: false }); }
+        else if (onLink) { onLink(last.from, last.to, last.type); setLinkNote({ text: `رجّعت العلاقة اللي اتشالت: ${nmOf(last.from)} ← ${nmOf(last.to)}.`, err: false }); }
+    };
+
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
     const monthMode = zoom === 'month';
@@ -455,8 +539,57 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     };
     const scrollRef = useRef<HTMLDivElement>(null);
     const nameRef = useRef<HTMLDivElement>(null);
+    const headNameRef = useRef<HTMLSpanElement>(null);
+    const [nameCellW, setNameCellW] = useState(0);
+    // قياس نص فعلي (canvas measureText) مش تخمين عدد حروف
+    // القياس لازم يكون بخط الخلية اللي بتتعرض فعلًا (خط صفوف البنود)، مش بخط رأس العمود — الخطين مش نفس الحجم،
+    // فكان القياس بيطلع أصغر من الرسم الحقيقي وبيسيب قطع 4 بكسل في 768.
+    const textW = (text: string): number => {
+        try {
+            const body = rootRef.current ? (rootRef.current.querySelector('.boq-gbody .boq-glabel.is-item .boq-gname') as HTMLElement | null) : null;
+            const el = body || headNameRef.current;
+            const cs = el ? getComputedStyle(el) : null;
+            const font = cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '12px system-ui';
+            const cv = (textW as unknown as { cv?: HTMLCanvasElement }).cv || ((textW as unknown as { cv?: HTMLCanvasElement }).cv = document.createElement('canvas'));
+            const ctx = cv.getContext('2d');
+            if (!ctx) return text.length * 7;
+            ctx.font = font;
+            return ctx.measureText(text).width;
+        } catch { return text.length * 7; }
+    };
+    // عرض خلية الاسم بيتحسب من نفس أرقام التخطيط (عرض الليبل ناقص باقي الأعمدة) — مش من قياس عنصر ممكن يبقى مش هو
+    const nameCellPxRef = useRef(0);
+    const nameFits = (text: string): boolean => nameCellPxRef.current > 0 && textW(text) <= nameCellPxRef.current - 34;
+    // قص عند حد كلمة لحد ما النص يدخل فعليًا — ده اللي يضمن صفر قطع في أي عرض
+    const fitTo = (text: string, w: number): string => {
+        if (w <= 0) return text;
+        if (textW(text) <= w) return text;
+        let t = text;
+        while (t.length > 4 && textW(`${t}…`) > w) t = t.slice(0, -1);
+        const sp = t.lastIndexOf(' ');
+        const base = (sp > 4 ? t.slice(0, sp) : t).replace(/[\s\-–—:،,]+$/, '');
+        return `${base}…`;
+    };
+    const labelFor = (it: { name: string; shortLabel?: string }): string => {
+        const short = it.shortLabel || shortName(it.name, '', false, 0);
+        if (nameMode === 'full') return it.name;
+        const w = Math.max(40, nameCellPxRef.current - 34);
+        if (nameMode === 'short') return fitTo(short, w);
+        if (nameFits(it.name)) return it.name;
+        return fitTo(short, w);
+    };
     const [boxW, setBoxW] = useState(0);
+    const cardsRef = useRef<HTMLDivElement>(null);
+    const [cardsW, setCardsW] = useState(0);
     const [namePx, setNamePx] = useState(0);
+    useEffect(() => {
+        const el = cardsRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(() => setCardsW(el.clientWidth));
+        ro.observe(el);
+        setCardsW(el.clientWidth);
+        return () => ro.disconnect();
+    }, []);
     useEffect(() => {
         const measure = () => {
             if (scrollRef.current) setBoxW(scrollRef.current.clientWidth);
@@ -470,6 +603,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const ro = new ResizeObserver(measure);
         if (scrollRef.current) ro.observe(scrollRef.current);
         if (nameRef.current) ro.observe(nameRef.current);
+        // عرض خلية الاسم الفعلي في صفوف الجسم (مش عرض صندوق الرأس) — ده اللي النص بيتعرض جواه
+        const bodyName = rootRef.current ? ((rootRef.current.querySelector('.boq-gbody .boq-glabel.is-item .boq-gname') || rootRef.current.querySelector('.boq-gbody .boq-gname')) as HTMLElement | null) : null;
+        const cellEl = bodyName || headNameRef.current;
+        if (cellEl) { setNameCellW(Math.round(cellEl.getBoundingClientRect().width)); ro.observe(cellEl); }
         return () => ro.disconnect();
     }, []);
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
@@ -478,7 +615,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const dragRef = useRef<{ id: string; mode: 'move' | 'resize'; startX: number; pxPerDay: number; es0: number; dur0: number } | null>(null);
 
     // التقسيم في الجانت = نفس تقسيم شيتات ملف الإكسل (item.sec)، والترتيب بأقرب بداية، وترقيم WBS ولون لكل مرحلة
-    const groups = ganttGroups(schedule).map((group) => ({ trade: group.key, rows: group.items }));
+    // مفيش بنود من عندنا: بنود المقايسة بس — أي معلَم مولّد (__start / __finish) مبيتعرضش كصف ولا بيتعدّ
+    const ownItems = schedule.items.filter((it) => !String(it.id).startsWith('__'));
+    const groups = ganttGroups({ ...schedule, items: ownItems }).map((group) => ({ trade: group.key, rows: group.items }));
     const wbs = wbsOf(schedule);
     const phaseColor = phaseColorOf(schedule);
 
@@ -509,9 +648,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const px = (day: number) => pct(Math.max(0, Math.min(day + padB, span)), span);
     const ticks = rawTicks.filter((day, index) => index === 0 || index === rawTicks.length - 1 || (Math.abs(px(day) - px(rawTicks[index - 1])) >= minGap && Math.abs(px(rawTicks[index + 1]) - px(day)) >= minGap));
 
-    const TOP_ROWS = 1; // صف معلم «بداية المشروع» فوق البنود — «نهاية المشروع» تحتها
+    const TOP_ROWS = 0; // مفيش صفوف من عندنا: الشبكة والجدول = بنود المقايسة بس، بترتيب المستخدم
     const noRows = schedule.items.length === 0;
-    const MILE_ROWS = 2;
+    const MILE_ROWS = 0;
     // بداية ونهاية شريط كل صف بند على المسار — بتتحسب مرة وتتستخدم في تمرير الأسهم من غير ما تعدي على أي شريط
     const rowSpanX = new Map<number, { a: number; b: number }>();
     rows.forEach((row, position) => {
@@ -886,13 +1025,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const colOn = (k: string) => !hideCols.includes(k);
     // على الشاشات الواسعة عمود الاسم لازم ياخد مساحته (كان بيتكبس لـ140px لأن الليبل محدود بـ55% من الصندوق)
     const WIDE = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(95px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
-    const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
+    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(160px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : (WIDE ? 160 : 150), unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
     const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
     let labCols = wantedCols.slice();
+    // على الشاشات الضيقة الأولوية لاسم البند: نشيل كود البند ورقمه والوحدة قبل ما نضغط الاسم
+    if (!WIDE) labCols = labCols.filter((k) => k !== 'code' && k !== 'wbs' && k !== 'unit');
     for (const drop of ['tf', 'prog', 'en', 'st']) {
         if (labCap > 0 && sumPx(labCols) > labCap) labCols = labCols.filter((key) => key !== drop);
     }
@@ -901,6 +1042,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const labGrid = labCols.map((key) => COL_W[key]).join(' ');
     const labMin = sumPx(labCols);
     const labPx = labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0;
+    // عرض خلية الاسم = عرض الليبل ناقص باقي الأعمدة (بعد ما labPx بيتحسب)
+    const nameCellPx = Math.max(120, (labPx > 0 ? labPx : labMin) - (sumPx(labCols) - (COL_PX['name'] || 0)));
+    nameCellPxRef.current = nameCellPx;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
@@ -972,7 +1116,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [listShown, setListShown] = useState(30);
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
     const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
-    const [critArrowsOnly, setCritArrowsOnly] = useState(false);
+    // أقل من 1024 الأسهم بتتكوّم فوق بعضها: الافتراضي «الحرج بس»، والباقي يظهر من لوحة «الأسهم» أو عند تحديد بند
+    // الافتراضي «الحرج بس» على كل العروض؛ «كل الأسهم» اختيار من لوحة الأسهم
+    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(true);
+
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
     // تابليت/موبايل: عمود التاريخ بياخد صيغة أقصر (يوم/شهر) عشان الهيدر والصفوف يبقوا بنفس العرض
@@ -985,7 +1132,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <div className="boq-tgroup" role="group" aria-label="فلتر القائمة">
             <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
             <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
-            <button type="button" className={`boq-gtool is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء كاملة</span></button>
+            <button type="button" className={`boq-gtool is-wide${nameMode !== 'auto' ? ' is-on' : ''}`} aria-label="أسماء البنود" aria-pressed={nameMode !== 'auto'} title="أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) ← كامل ← مختصر" onClick={() => setMode(nameMode === 'auto' ? 'full' : nameMode === 'full' ? 'short' : 'auto')}>⇕ <span className="boq-icobtn-lbl">{nameMode === 'full' ? 'كامل' : nameMode === 'short' ? 'مختصر' : 'تلقائي'}</span></button>
         </div>
         <p className="boq-ghint">مرتبة بتاريخ البداية. اضغط على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
@@ -1000,12 +1147,68 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}${fullNames ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
         </div> : null}
+        <div className="boq-gheadline" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, margin: '0 0 8px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--ds-ink)' }}>التخطيط المتقدم للمشروع</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--ds-ink-3)' }}>إدارة الجدول الزمني (Gantt) وتحليل المسار الحرج (CPM) — بالعربي، ومن الموبايل.</p>
+            </div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: '0 0 auto' }}>
+                <span style={{ fontSize: 11.5, color: 'var(--ds-ink-3)' }}>المشروع:</span>
+                <b style={{ fontSize: 12.5, color: 'var(--ds-ink)' }}>{String((project as { name?: string }).name || 'بدون اسم')}</b>
+            </div>
+        </div>
         {viewToggle}{listMode ? listView : <>
+        {(() => {
+            // أرقام حقيقية من الجدول المحسوب (CPM) — مفيش رقم مُقدَّر
+            const real = schedule.items.filter((it) => !it.milestone);
+            // فرق حقيقي: «مفيش إدخال خالص» ≠ «إدخال بقيمة صفر»
+            const anyProgress = real.some((it) => it.progress !== null && it.progress !== undefined);
+            const done = real.length ? Math.round(real.reduce((c, it) => c + Math.min(100, Math.max(0, Number(it.progress) || 0)) * Math.max(1, it.dur), 0) / real.reduce((c, it) => c + Math.max(1, it.dur), 0)) : 0;
+            const doneTxt = anyProgress ? `${done}%` : 'غير مسجّل';
+            const doneSub = anyProgress ? 'مرجّحة بمدة البنود' : 'مفيش نسبة منفّذة مسجّلة على أي بند';
+            const maxFloat = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
+            // البنود بتاعت المستخدم بس — أي معلَم مولّد من التطبيق مبيتعدّش
+            const ownItems = schedule.items.filter((it) => !String(it.id).startsWith('__'));
+            const miles = ownItems.filter((it) => it.milestone || it.dur === 0).length;
+            const card = (label: string, value: string, sub: string, accent: string, icon: string, iconBg: string) => (
+                <div key={label} className="boq-gkpi" style={{ background: 'linear-gradient(160deg, rgba(30,58,95,.95), rgba(18,35,60,.95))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <span aria-hidden="true" style={{ flex: 'none', width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', background: `linear-gradient(150deg, ${iconBg}, rgba(10,20,38,.85))`, border: `1px solid ${iconBg}66`, fontSize: 16, color: '#fff' }}>{icon}</span>
+                    <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: 11, color: 'var(--ds-ink-3)' }}>{label}</span>
+                        <span style={{ display: 'block', fontSize: 19, fontWeight: 700, color: accent, marginTop: 2 }}>{value}</span>
+                        <span style={{ display: 'block', fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{sub}</span>
+                    </span>
+                </div>
+            );
+            return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
+                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE', '⏳', '#7A5CFF')}
+                {card('نسبة الإنجاز', doneTxt, doneSub, '#7ED0FF', '◎', '#2F7BE5')}
+                {card('أطول مسار حر', `${arDay(maxFloat)}`, 'أكبر TF لبند من حساب CPM (مش فرق تواريخ)', '#F4A052', '↔', '#E8792B')}
+                {card('عدد المعالم', `${miles}`, `من ${ownItems.length} نشاط`, '#C9B6FF', '◆', '#38B6C4')}
+            </div>;
+        })()}
+        {(() => {
+            // سويتشات حقيقية: كل واحد مربوط بحالة موجودة فعلًا في الجانت
+            const sw = (label: string, on: boolean, set: () => void, tone: string) => (
+                <button key={label} type="button" role="switch" aria-checked={on} onClick={set} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, padding: '2px 0', cursor: 'pointer', color: 'var(--ds-ink-2)', fontSize: 11.5 }}>
+                    <span style={{ width: 34, height: 18, borderRadius: 999, background: on ? tone : 'rgba(120,140,170,.35)', position: 'relative', transition: 'background .15s', flex: 'none' }}>
+                        <span style={{ position: 'absolute', top: 2, insetInlineStart: on ? 18 : 2, width: 14, height: 14, borderRadius: 999, background: '#fff', transition: 'inset-inline-start .15s' }} />
+                    </span>
+                    {label}
+                </button>
+            );
+            return <div className="boq-gswitches" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'linear-gradient(160deg, rgba(30,58,95,.85), rgba(18,35,60,.85))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 12, padding: '8px 12px', margin: '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
+                <span style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>مفاتيح العرض</span>
+                {sw('المسار الحرج', !critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
+                {sw('الخط الأساس', showBase, () => setShowBaseRaw(!showBase), '#7c5cff')}
+                {sw('أسهم البند المحدد', linkFocus, () => setLinkFocusRaw(!linkFocus), '#2fa9a0')}
+            </div>;
+        })()}
         <div className="boq-gtools" role="toolbar" aria-label="أدوات الجانت">
             <div className="boq-tgroup">
                 <button type="button" className="boq-icobtn" aria-label="تكبير المقياس" title="تكبير المقياس" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>＋</button>
@@ -1028,6 +1231,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     <button type="button" role="menuitem" aria-pressed={critArrowsOnly} className={critArrowsOnly ? 'is-on' : ''} onClick={() => setCritArrowsOnly(!critArrowsOnly)}>{critArrowsOnly ? '✓ ' : ''}الحرج بس</button>
                     <button type="button" role="menuitem" aria-pressed={linkHot} className={linkHot ? 'is-on' : ''} onClick={() => setLinkHotRaw(!linkHot)}>{linkHot ? '✓ ' : ''}ميّز الحرج بلون</button>
                     <button type="button" role="menuitem" aria-pressed={linkFocus} className={linkFocus ? 'is-on' : ''} onClick={() => setLinkFocusRaw(!linkFocus)}>{linkFocus ? '✓ ' : ''}أسهم البند المحدد بس</button>
+                    <button type="button" role="menuitem" aria-pressed={drawMode} className={drawMode ? 'is-on' : ''} onClick={() => { setDrawMode(!drawMode); setDraw(null); setOpenPanel(null); }}>{drawMode ? '✓ ' : ''}ارسم علاقة بالإيد</button>
+                    <button type="button" role="menuitem" onClick={undoLink} disabled={!undoLog.length}>{`تراجع عن آخر علاقة${undoLog.length ? '' : ' (مفيش)'}`}</button>
                     <span className="boq-panel-h">لون الأسهم</span>
                     <div className="boq-panel-row">
                         {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
@@ -1036,6 +1241,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         <input type="color" value={linkColor} onChange={(event) => setLinkColorRaw(event.target.value)} aria-label="لون مخصص للأسهم" title="لون مخصص للأسهم" />
                     </div>
                 </div> : null}
+            </div>
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn is-wide${drawMode ? ' is-on' : ''}`} aria-label="ارسم علاقة" aria-pressed={drawMode} title="ارسم علاقة: اسحب من نقطة بداية أو نهاية شريط بند لنقطة في بند تاني — نوع العلاقة بيتحدد من الطرفين" onClick={() => { setDrawMode(!drawMode); setDraw(null); setBlockMsg(''); setLinkNote(drawMode ? null : { text: 'وضع الرسم شغّال: قرّب من أي شريط هتلاقي نقطتين — بداية (على الشمال) ونهاية (على اليمين). اسحب من نقطة لنقطة في بند تاني.', err: false }); }}>✎ <span className="boq-icobtn-lbl">ارسم علاقة</span></button>
+                {undoLog.length ? <button type="button" className="boq-icobtn" aria-label="تراجع عن آخر علاقة" title="تراجع عن آخر علاقة اتضافت أو اتشالت" onClick={undoLink}>↺</button> : null}
             </div>
             <div className="boq-tgroup">
                 <button type="button" className={`boq-icobtn${openPanel === 'cols' ? ' is-on' : ''}`} aria-label="الأعمدة" aria-expanded={openPanel === 'cols'} title="الأعمدة: إظهار/إخفاء أعمدة الجدول" onClick={() => setOpenPanel(openPanel === 'cols' ? null : 'cols')}>☰</button>
@@ -1060,7 +1269,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div> : null}
             </div>
             <div className="boq-tgroup">
-                <button type="button" className={`boq-icobtn is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص (الصف بيكبر على قد الاسم)" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء كاملة</span></button>
+                <button type="button" className={`boq-icobtn is-wide${nameMode !== 'auto' ? ' is-on' : ''}`} aria-label="أسماء البنود" aria-pressed={nameMode !== 'auto'} title="أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) ← كامل ← مختصر" onClick={() => setMode(nameMode === 'auto' ? 'full' : nameMode === 'full' ? 'short' : 'auto')}>⇕ <span className="boq-icobtn-lbl">{nameMode === 'full' ? 'كامل' : nameMode === 'short' ? 'مختصر' : 'تلقائي'}</span></button>
                 <button type="button" className={`boq-icobtn${full ? ' is-on' : ''}`} aria-label="ملء الشاشة" aria-pressed={full} title="ملء الشاشة" onClick={toggleFull}>⛶</button>
             </div>
         </div>
@@ -1082,13 +1291,33 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: -Math.max(120, el.clientWidth - namePx - 32) }); }}>← فترة أقدم</button>
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: Math.max(120, el.clientWidth - namePx - 32) }); }}>فترة أحدث →</button>
         </div> : null}
+        <div className="boq-gplanbar" role="toolbar" aria-label="أدوات الخطة">
+            {onSave ? <button type="button" className="boq-gplanbtn is-primary" disabled={!!saving} onClick={onSave}>{saving ? 'بيتحفظ…' : 'حفظ الخطة'}</button> : null}
+            {onRecompute ? <button type="button" className="boq-gplanbtn" onClick={onRecompute}>إعادة حساب CPM</button> : null}
+            {onFreezeBaseline ? <button type="button" className="boq-gplanbtn" onClick={onFreezeBaseline}>{baselinePlan ? 'تحديث الخط الأساس' : 'تثبيت الخط الأساس'}</button> : null}
+            {onAnalysis ? <button type="button" className="boq-gplanbtn" onClick={onAnalysis}>تحليل</button> : null}
+            <button type="button" className={`boq-gplanbtn${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>{critOnly ? 'كل الأنشطة' : 'الحرج بس'}</button>
+            {drawMode ? <span className="boq-gplanhint">وضع الرسم شغّال — اسحب من نقطة بداية/نهاية لبند تاني</span> : null}
+        </div>
+        <div className={`boq-gchartrow${drawMode ? ' is-drawmode' : ''}`}>
+        <div ref={drawLayerRef} className="boq-gdrawlayer" aria-hidden="true">
+            {draw ? <svg width="100%" height="100%" style={{ display: 'block' }}>
+                <line x1={draw.x0} y1={draw.y0} x2={draw.x1} y2={draw.y1} stroke={draw.bad ? '#FF6B6B' : '#2DD4BF'} strokeWidth={2} strokeDasharray={draw.bad ? '6 4' : undefined} strokeLinecap="round" />
+                <circle cx={draw.x0} cy={draw.y0} r={4.5} fill={draw.bad ? '#FF6B6B' : '#2DD4BF'} />
+                <circle cx={draw.x1} cy={draw.y1} r={4.5} fill={draw.bad ? '#FF6B6B' : '#2DD4BF'} />
+                {draw.bad ? <g>
+                    <rect x={Math.max(4, draw.x1 - 120)} y={draw.y1 + 10} width={240} height={24} rx={6} fill="#2A0E14" stroke="#FF6B6B" />
+                    <text x={Math.max(4, draw.x1 - 120) + 120} y={draw.y1 + 26} textAnchor="middle" fontSize={11} fill="#FFD9DE">{draw.bad}</text>
+                </g> : null}
+            </svg> : null}
+        </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head" style={{ gridTemplateColumns: labGrid }}>
-                        <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span>
+                        {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span> : null}
                         {showCode && colVis('code') ? <React.Fragment><span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>الكود</span><ColGrip k="code" col={colIdx('code')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
-                        <span className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
+                        <span ref={headNameRef} className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
                         <ColGrip k="name" col={colIdx('name')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         {colVis('unit') ? <span className="boq-gunit-h" style={{ gridColumn: colIdx('unit') }} title="وحدة القياس">الوحدة</span> : null}
                         <span className="boq-gdur-h" style={{ gridColumn: colIdx('dur'), justifyContent: 'center', width: 'auto' }}>المدة</span>
@@ -1107,11 +1336,6 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         <div className="boq-glabel"><span className="boq-gname">مفيش بنود</span></div>
                         <div className="boq-gtrack"><span className="boq-gnote">ضيف بنود الأول عشان يترسم الجانت.</span></div>
                     </> : <>
-                    <div className="boq-glabel is-mile"><span className="boq-gname">بداية المشروع</span></div>
-                    <div className="boq-gtrack is-mile">
-                        <span className="boq-mile is-start" style={{ left: `${X(0)}%` }} title={`بداية المشروع — ${dstr(0)}`} />
-                        <span className="boq-mdate is-start" style={{ left: `${X(0)}%`, marginLeft: '15px' }}>{dstr(0)}</span>
-                    </div>
                     </>}
                     {rows.map((row, position) => row.kind === 'group'
                         ? <React.Fragment key={`g-${row.trade}`}>
@@ -1132,9 +1356,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
-                                <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span>
+                                {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{fullNames ? row.item.name : shortName(row.item.name, '', false, 0)}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name} aria-label={row.item.name} tabIndex={0}>{labelFor(row.item)}{row.item.milestone && nameFits(row.item.name) ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
@@ -1178,7 +1402,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
                             >
-                                {showDates ? <span className="boq-gdates" style={X(row.item.es) > 60 ? { right: `${100 - X(row.item.es)}%` } : { left: `${X(row.item.ef)}%` }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
+                                {showDates ? <span className="boq-gdates" style={X(row.item.ef) > 65 ? { right: `${Math.max(0, 100 - X(row.item.es))}%`, left: 'auto' } : { left: `${X(row.item.ef)}%`, right: 'auto' }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
                                 {showMarks && row.item.milestone ? <span className={`boq-mile is-user${row.item.critical ? ' is-crit' : ''}`} style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · معلم — ${dstr(row.item.es)}`} /> : null}
                                 {showMarks && !row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
                                 {showMarks && !row.item.milestone && row.item.ff > 0 && <span
@@ -1194,17 +1418,39 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 {!row.item.milestone && <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${(row.item.progress || 0) >= 100 ? ' is-done' : (row.item.progress || 0) > 0 ? ' is-run' : ''}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
                                     style={{ left: `${X(row.item.es)}%`, width: `max(${Math.max(pct(barDays(row.item), span), 0.9)}%, 10px)`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
+                                    onPointerEnter={() => { if (drawMode) setBarHover(row.item.id); }}
+                                    onPointerLeave={() => { if (drawMode) setBarHover((h) => (h === row.item.id ? null : h)); }}
                                     onPointerDown={(event) => {
+                                        if (drawMode) {
+                                            event.stopPropagation(); event.preventDefault();
+                                            if (event.pointerType === 'touch') {
+                                                // لمس: ضغطة مطوّلة (~350ms) بتفتح الرسم من أقرب طرف، والسحب العادي بيفضل تحريك للجدول
+                                                const side = barSideAt(row.item.id, event.clientX);
+                                                const id = row.item.id;
+                                                const x = event.clientX; const y = event.clientY;
+                                                if (holdRef.current) window.clearTimeout(holdRef.current);
+                                                holdRef.current = window.setTimeout(() => { holdRef.current = null; startDraw(id, side, x, y); }, 350);
+                                                return;
+                                            }
+                                            const side = barSideAt(row.item.id, event.clientX);
+                                            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+                                            startDraw(row.item.id, side, event.clientX, event.clientY);
+                                            return;
+                                        }
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
                                         event.stopPropagation(); event.preventDefault();
                                         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
                                         setLinkDrag({ from: row.item.id, over: null });
                                     }}
                                     onPointerMove={(event) => {
+                                        if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                        if (drawMode) { if (draw) moveDraw(event.clientX, event.clientY); return; }
                                         if (linkMode) { if (linkDrag) { const over = rowAt(event.clientX, event.clientY); setLinkDrag({ from: linkDrag.from, over: over && over !== linkDrag.from ? over : null }); } return; }
                                         moveDrag(event);
                                     }}
                                     onPointerUp={(event) => {
+                                        if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                        if (drawMode) { if (draw) finishDraw(draw.from, draw.side, event.clientX, event.clientY); return; }
                                         if (linkMode) {
                                             const d = linkDrag; setLinkDrag(null);
                                             if (!d) return;
@@ -1229,7 +1475,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                         endDrag(event);
                                     }}
                                     onClick={(event) => { if (linkMode) event.stopPropagation(); }}
-                                    onPointerCancel={(event) => { if (linkMode) setLinkDrag(null); else endDrag(event); }}
+                                    onPointerCancel={(event) => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } if (drawMode) { setDraw(null); return; } if (linkMode) setLinkDrag(null); else endDrag(event); }}
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
                                     title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية وتثبيت البند على اليوم الجديد`}
                                 >
@@ -1244,19 +1490,34 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                         onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'resize'); }}
                                         title="اسحب لتغيير المدة"
                                     />
+                                    {drawMode && (barHover === row.item.id || draw?.from === row.item.id) ? <>
+                                        <span
+                                            className={`boq-lnk-h is-s${draw?.from === row.item.id && draw.side === 's' ? ' is-on' : ''}`}
+                                            role="button"
+                                            aria-label="اسحب من هنا لربط بداية بند تاني"
+                                            title="نقطة بداية البند — اسحب منها لبداية بند (SS) أو نهايته (SF)"
+                                            onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); startDraw(row.item.id, 's', event.clientX, event.clientY); }}
+                                            onPointerMove={(event) => { if (draw) moveDraw(event.clientX, event.clientY); }}
+                                            onPointerUp={(event) => { event.stopPropagation(); finishDraw(row.item.id, 's', event.clientX, event.clientY); }}
+                                            onPointerCancel={() => setDraw(null)}
+                                        />
+                                        <span
+                                            className={`boq-lnk-h is-e${draw?.from === row.item.id && draw.side === 'e' ? ' is-on' : ''}`}
+                                            role="button"
+                                            aria-label="اسحب من هنا لربط نهاية بند تاني"
+                                            title="نقطة نهاية البند — اسحب منها لبداية بند (FS) أو نهايته (FF)"
+                                            onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); startDraw(row.item.id, 'e', event.clientX, event.clientY); }}
+                                            onPointerMove={(event) => { if (draw) moveDraw(event.clientX, event.clientY); }}
+                                            onPointerUp={(event) => { event.stopPropagation(); finishDraw(row.item.id, 'e', event.clientX, event.clientY); }}
+                                            onPointerCancel={() => setDraw(null)}
+                                        />
+                                    </> : null}
                                 </span>}
                                 {!row.item.milestone && pct(row.item.dur, span) < 6
                                     ? <span className="boq-gdays" style={{ left: `${X(row.item.ef)}%` }}>{row.item.dur}</span>
                                     : null}
                             </div>
                         </React.Fragment>)}
-                    {noRows ? null : <>
-                    <div className="boq-glabel is-mile"><span className="boq-gname">نهاية المشروع</span></div>
-                    <div className="boq-gtrack is-mile">
-                        <span className="boq-mile is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-10px' }} title={`نهاية المشروع — ${dstr(total - 1)}`} />
-                        <span className="boq-mdate is-end" style={{ left: `${X(total)}%`, right: 'auto', marginLeft: '-15px', transform: 'translateY(-50%) translateX(-100%)' }}>{dstr(total - 1)}</span>
-                    </div>
-                    </>}
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
@@ -1272,16 +1533,27 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const x2 = (link.x2 / 100) * w;
                             const y2 = yPx(link.y2);
                             const isCrit = link.hot;
-                            const stroke = isCrit ? '#FF0000' : linkColor;
-                            const strokeW = isCrit ? 1.3 : 0.9;
+                            // خط واضح (≥3:1 على خلفية الصف): #7DD3FC، الحرج أقوى شوية، والسهم بيرجع من نفس اللون
+                            const stroke = isCrit ? 'rgba(125, 211, 252, 0.95)' : 'rgba(125, 211, 252, 0.72)';
+                            const strokeW = 1.5;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
                             const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');
-                            const head = link.overlap
-                                ? ``
-                                : ``;
-                            const baseOpacity = focusId && !near ? 0.16 : isCrit ? 1 : link.drive ? 0.85 : 0.5;
+                            const tipX = (link.x2 / 100) * w;
+                            const prevX = (link.overlap ? link.pts[link.pts.length - 1][0] : link.x1) / 100 * w;
+                            const dirX = tipX >= prevX ? 1 : -1;
+                            const tipY = yPx(link.y2);
+                            const head = `${tipX},${tipY} ${tipX - dirX * 6.5},${tipY - 3.6} ${tipX - dirX * 6.5},${tipY + 3.6}`;
+                            const baseOpacity = focusId && !near ? 0.12 : 1;
                             return <g key={position} opacity={baseOpacity}>
+                                <polyline
+                                    points={pts}
+                                    fill="none"
+                                    stroke="transparent"
+                                    strokeWidth={9}
+                                    style={{ pointerEvents: drawMode ? 'none' : 'stroke', cursor: 'context-menu' }}
+                                    onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
+                                />
                                 <polyline
                                     points={pts}
                                     data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: link.overlap ? link.pts : null })}
@@ -1291,20 +1563,261 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     strokeLinejoin="round"
                                     strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
+                                    style={{ pointerEvents: 'stroke', cursor: 'context-menu' }}
+                                    onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
                                 />
-                                <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: link.overlap ? 1 : 0 })} points="" fill={stroke} />
+                                <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: link.overlap ? 1 : 0 })} points={head} fill={stroke} />
                             </g>;
                         })}
                     </svg>}
                 </div>
             </div>
         </div>
+        <div className="boq-gvzoom" role="group" aria-label="تكبير المقياس">
+            <button type="button" className="boq-icobtn" aria-label="تكبير المقياس" title="تكبير المقياس" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>＋</button>
+            <span className="boq-gvzoom-v" title={`المقياس الحالي ×${scale.toFixed(2).replace(/\.00$/, '')}`}>×{scale.toFixed(2).replace(/\.00$/, '')}</span>
+            <button type="button" className="boq-icobtn" aria-label="تصغير المقياس" title="تصغير المقياس" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>－</button>
+        </div>
+        </div>
+        {(() => {
+            const real = schedule.items.filter((it) => !it.milestone);
+            const crit = schedule.items.filter((it) => it.critical && !it.milestone);
+            const maxTf = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
+            const minFf = schedule.items.length ? Math.min(...schedule.items.map((it) => it.ff || 0)) : 0;
+            const miles = schedule.items.filter((it) => !String(it.id).startsWith('__') && (it.milestone || it.dur === 0)).slice(0, 7);
+            const base = baselinePlan;
+            const baseVals = base && base.items ? Object.values(base.items) : [];
+            const baseDur = base ? (Number(base.total) || baseVals.reduce((c, it) => Math.max(c, Number(it.ef) || 0), 0)) : 0;
+            const arPaths = (n: number): string => (n === 1 ? 'مسار واحد' : n === 2 ? 'مسارين' : n <= 10 ? `${n} مسارات` : `${n.toLocaleString('en-US')} مسار`);
+            const capNum = Number((project as { capacity?: number }).capacity) || 0;
+
+            // ١) المسار الحرج المحرّك: من آخر بند حرج نرجع لسابق حرج بيحدد بدايته — كله من حسابات CPM نفسها
+            const critMap = new Map(crit.map((it) => [it.id, it] as const));
+            let tail: Computed | null = null;
+            for (const it of crit) if (!tail || it.ef > tail.ef || (it.ef === tail.ef && it.dur > tail.dur)) tail = it;
+            const chain: Computed[] = [];
+            const seenChain = new Set<string>();
+            let walk: Computed | null = tail;
+            while (walk && !seenChain.has(walk.id)) {
+                seenChain.add(walk.id);
+                chain.unshift(walk);
+                const at = walk.es;
+                const prev = (walk.preds || []).map((p) => critMap.get(p.id)).filter((x): x is Computed => !!x && x.ef <= at).sort((a, b) => b.ef - a.ef)[0];
+                walk = prev || null;
+            }
+            // مدة المسار = من بداية أول بند على المسار لآخر يوم فيه (مش مجموع المدد — فيه فراغات من اللاج/العلاقات غير FS)
+            const chainDur = chain.length ? chain[chain.length - 1].ef - chain[0].es : schedule.total;
+
+            // ٢) عدّ المسارات من شبكة العلاقات نفسها (مش تخمين): مسارات الشبكة + المسارات الحرجة (كل روابطها محرّكة)
+            const ids = new Set(real.map((it) => it.id));
+            const next = new Map<string, string[]>();
+            const indeg = new Map<string, number>();
+            real.forEach((it) => { next.set(it.id, []); indeg.set(it.id, 0); });
+            real.forEach((it) => (it.preds || []).forEach((p) => {
+                if (ids.has(p.id) && p.id !== it.id) {
+                    (next.get(p.id) as string[]).push(it.id);
+                    indeg.set(it.id, (indeg.get(it.id) || 0) + 1);
+                }
+            }));
+            const order: string[] = real.filter((it) => (indeg.get(it.id) || 0) === 0).map((it) => it.id);
+            const deg = new Map(indeg);
+            for (let i = 0; i < order.length; i += 1) {
+                const v = order[i];
+                (next.get(v) || []).forEach((w) => { const d = (deg.get(w) || 0) - 1; deg.set(w, d); if (d === 0) order.push(w); });
+            }
+            const acyclic = order.length === real.length;
+            const CAP = 1000000;
+            const cnt = new Map<string, number>();
+            order.forEach((v) => cnt.set(v, (indeg.get(v) || 0) === 0 ? 1 : 0));
+            order.forEach((v) => { const c = cnt.get(v) || 0; (next.get(v) || []).forEach((w) => cnt.set(w, Math.min(CAP, (cnt.get(w) || 0) + c))); });
+            const totalPaths = real.filter((it) => (next.get(it.id) || []).length === 0).reduce((c, it) => Math.min(CAP, c + (cnt.get(it.id) || 0)), 0);
+            const cNext = new Map<string, string[]>();
+            const cIn = new Map<string, number>();
+            crit.forEach((it) => { cNext.set(it.id, []); cIn.set(it.id, 0); });
+            crit.forEach((it) => (it.preds || []).forEach((p) => { const src = critMap.get(p.id); if (src && src.ef === it.es) { (cNext.get(src.id) as string[]).push(it.id); cIn.set(it.id, (cIn.get(it.id) || 0) + 1); } }));
+            const cOrder: string[] = crit.filter((it) => (cIn.get(it.id) || 0) === 0).map((it) => it.id);
+            const cDeg = new Map(cIn);
+            for (let i = 0; i < cOrder.length; i += 1) {
+                const v = cOrder[i];
+                (cNext.get(v) || []).forEach((w) => { const d = (cDeg.get(w) || 0) - 1; cDeg.set(w, d); if (d === 0) cOrder.push(w); });
+            }
+            const cCnt = new Map<string, number>();
+            cOrder.forEach((v) => cCnt.set(v, (cIn.get(v) || 0) === 0 ? 1 : 0));
+            cOrder.forEach((v) => { const c = cCnt.get(v) || 0; (cNext.get(v) || []).forEach((w) => cCnt.set(w, Math.min(999, (cCnt.get(w) || 0) + c))); });
+            const critPaths = crit.filter((it) => (cNext.get(it.id) || []).length === 0).reduce((c, it) => Math.min(999, c + (cCnt.get(it.id) || 0)), 0);
+
+            // ٣) الأطقم: مجموع أطقم البنود الشغّالة كل يوم (من حقل «عدد الأطقم» في كل بند)
+            const span = Math.max(1, total);
+            const perDay: number[] = new Array(span).fill(0);
+            real.forEach((it) => { const c = Math.max(0, Number(it.crew) || 0); if (!c) return; for (let d = Math.max(0, it.es); d < Math.min(span, it.ef); d += 1) perDay[d] += c; });
+            const peak = perDay.reduce((m, v) => Math.max(m, v), 0);
+            const avg = perDay.reduce((a, b) => a + b, 0) / span;
+            const overCap = capNum > 0 ? perDay.filter((v) => v > capNum).length : 0;
+            const BARS = 26;
+            const hist = Array.from({ length: BARS }, (_, i) => {
+                const a = Math.floor((i * span) / BARS);
+                const b = Math.max(a + 1, Math.floor(((i + 1) * span) / BARS));
+                let sum = 0;
+                for (let d = a; d < b && d < span; d += 1) sum += perDay[d];
+                return sum / Math.max(1, b - a);
+            });
+            const histMax = hist.reduce((m, v) => Math.max(m, v), 0);
+
+            // شبكة المسار الحرج: S ← بنود المسار (أول ٣ وآخر ٣ لو طويل) ← F
+            const wbsOf = (it: Computed): string => String(wbs.get(it.id) || it.code || it.id.slice(0, 4));
+            // نفس التتابع بالظبط للعقد وللشيبس تحتهم — مفيش قايمتين مختلفتين
+            type Flow = { t: string; full: string };
+            const mid: Flow[] = [];
+            if (chain.length <= 4) chain.forEach((it) => mid.push({ t: wbsOf(it), full: `${wbsOf(it)} · ${(it.shortLabel || it.name).slice(0, 60)}` }));
+            else {
+                const shown = [chain[0], chain[chain.length - 2], chain[chain.length - 1]];
+                mid.push({ t: wbsOf(shown[0]), full: `${wbsOf(shown[0])} · ${(shown[0].shortLabel || shown[0].name).slice(0, 60)}` });
+                mid.push({ t: `+${arBand(chain.length - 3)}`, full: `${arBand(chain.length - 3)} كمان في نفس المسار — مش عقدة واحدة، دي علامة اختصار` });
+                mid.push({ t: wbsOf(shown[1]), full: `${wbsOf(shown[1])} · ${(shown[1].shortLabel || shown[1].name).slice(0, 60)}` });
+                mid.push({ t: wbsOf(shown[2]), full: `${wbsOf(shown[2])} · ${(shown[2].shortLabel || shown[2].name).slice(0, 60)}` });
+            }
+            const flow: Flow[] = [{ t: 'S', full: 'بداية المشروع' }, ...mid, { t: 'F', full: 'نهاية المشروع' }];
+            const pathLine = chain.length ? `${chain.slice(0, 5).map((it) => it.code || it.id.slice(0, 4)).join(' ← ')}${chain.length > 5 ? ` ← +${chain.length - 5}` : ''}` : '—';
+
+            const card = (title: string, body: React.ReactNode) => (
+                <div key={title} className="boq-gcard" style={{ background: 'linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ds-ink)', marginBottom: 6 }}>{title}</div>
+                    {body}
+                </div>
+            );
+            const box = (title: string, rows: { k: string; v: string; tip?: string; one?: boolean }[], extra?: React.ReactNode) => card(title, <>
+                {extra}
+                {rows.map((r) => <div key={r.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, padding: '3px 0', borderTop: '1px solid rgba(122,168,255,.10)' }}>
+                    <span style={{ color: 'var(--ds-ink-3)' }} title={r.tip}>{r.k}</span><b title={r.tip || undefined} style={{ color: 'var(--ds-ink)', textAlign: 'end', overflowWrap: 'anywhere', minWidth: 0 }}>{r.v}</b>
+                </div>)}
+            </>);
+            // كارت عريض (على 768 بيمتد على العمودين) = صف واحد؛ كارت ضيق (خمسة في صف) = الاسم على سطرين
+            const wideCard = cardsW > 0 && cardsW < 800;
+            return <div ref={cardsRef} className="boq-gcards" style={{ marginTop: 10 }} role="group" aria-label="تحليل الجدول">
+                {box('شبكة المسار الحرج', [
+                    { k: 'مدة المسار الحرج', v: arDay(chainDur), tip: 'من بداية أول بند على المسار لآخر يوم فيه — لازم يساوي مدة المشروع' },
+                    { k: 'بنود المسار المحرّك', v: `${chain.length} من ${real.length}` },
+                    { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
+                    { k: 'أطول مسار حر (TF)', v: arDay(maxTf), tip: 'أكبر هامش كلي في المشروع — البند اللي يقدر يتأخر بالقدار ده من غير ما يحرّك النهاية' },
+                ], <>
+                    <svg viewBox="0 0 176 34" style={{ width: '100%', height: 34, display: 'block', marginBottom: 2 }} role="img" aria-label={`شبكة المسار الحرج: ${pathLine}`}>
+                        {(() => {
+                            const gap = 3;
+                            const widths = flow.map((nd) => (nd.t.startsWith('+') ? 42 : 22));
+                            const totalW = widths.reduce((a, b) => a + b, 0) + gap * (flow.length - 1);
+                            const scale = totalW > 172 ? 172 / totalW : 1;
+                            let cursor = 3;
+                            return flow.map((nd, i) => {
+                                const w = widths[i] * scale;
+                                const x = cursor;
+                                cursor += w + gap * scale;
+                                const isEnd = nd.t === 'S' || nd.t === 'F';
+                                const isSkip = nd.t.startsWith('+');
+                                const stroke = isSkip ? 'rgba(170,220,255,.5)' : isEnd ? 'rgba(170,220,255,.7)' : 'rgba(255,140,120,.85)';
+                                return <g key={`${nd.t}-${i}`}>
+                                    {i > 0 ? <line x1={x - gap * scale} y1={17} x2={x} y2={17} stroke="rgba(170,220,255,.55)" strokeWidth={1} /> : null}
+                                    <rect x={x} y={8} width={w} height={18} rx={4} fill={isSkip ? 'transparent' : isEnd ? 'rgba(122,168,255,.22)' : 'rgba(10,22,40,.85)'} stroke={stroke} strokeWidth={1} strokeDasharray={isSkip ? '3 2' : undefined}>
+                                        <title>{nd.full}</title>
+                                    </rect>
+                                    <text x={x + w / 2} y={17} textAnchor="middle" dominantBaseline="middle" fontSize={isSkip ? 7 : 8.5} fill="var(--ds-ink)" direction="ltr" unicodeBidi="isolate">{nd.t}</text>
+                                </g>;
+                            });
+                        })()}
+                    </svg>
+                </>)}
+                {box('تحليل CPM', [
+                    { k: 'مدة المشروع (CPM)', v: arDay(schedule.total) },
+                    { k: 'مدة المسار الحرج', v: arDay(chainDur) },
+                    { k: 'مسارات الشبكة', v: acyclic ? (totalPaths >= CAP ? `أكتر من ${CAP}` : arPaths(totalPaths)) : 'شبكة فيها حلقة', tip: 'عدد المسارات من بدايات الشبكة لآخرها محسوب من العلاقات المعتمدة' },
+                    { k: 'مسارات حرجة', v: acyclic ? (critPaths >= 999 ? 'أكتر من 999' : arPaths(critPaths)) : '—', tip: 'المسار الحرج = كل روابطه محرّكة (نهاية السابق = بداية اللاحق) وكل بنوده على المسار الحرج' },
+                    { k: 'أقصى هامش كلي (TF)', v: arDay(maxTf) },
+                    { k: 'أقل هامش حر (FF)', v: arDay(minFf) },
+                ])}
+                {!base ? card('مقارنة بالخط الأساس', <>
+                    <p style={{ margin: '0 0 8px', fontSize: 11.5, lineHeight: '17px', color: 'var(--ds-ink-3)' }}>مفيش خط أساس مثبّت، فمفيش انحراف بيتحسب. جمّد الخطة الحالية وبعدها أي تعديل هيتقارن بيها.</p>
+                    {onFreezeBaseline ? <button type="button" className="boq-gtool" style={{ width: '100%' }} onClick={onFreezeBaseline}>اعمل خط أساس</button> : null}
+                    <p style={{ margin: '8px 0 0', fontSize: 10.5, lineHeight: '16px', color: 'var(--ds-ink-3)' }}>هيتحسب هنا: انحراف المدة · الانتهاء المخطط والمتوقع. الانحراف المالي و SPI / CPI في تبويب المتابعة.</p>
+                </>) : box('مقارنة بالخط الأساس', [
+                    { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
+                    { k: 'انحراف المدة', v: `${schedule.total - baseDur > 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
+                    { k: 'الانتهاء المخطط', v: fmtDate(dateFor(project.start, Math.max(0, baseDur - 1), project.weekend)) },
+                    { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
+                ])}
+                {box('الموارد (الأطقم)', peak > 0
+                    ? [
+                        { k: 'أقصى أطقم في يوم', v: `${Math.round(peak * 10) / 10} طقم` },
+                        { k: 'متوسط الأطقم اليومي', v: `${Math.round(avg * 10) / 10} طقم` },
+                        { k: 'الطاقة اليومية', v: capNum > 0 ? `${capNum} طقم` : 'مش محددة' },
+                        { k: capNum > 0 ? 'أيام فوق الطاقة' : 'الاستغلال', v: capNum > 0 ? `${overCap} يوم` : 'محتاج طاقة محددة', tip: capNum > 0 ? 'أيام مجموع الأطقم فيها أكبر من الطاقة اليومية المحددة' : 'الاستغلال % بيتحسب لما تحدد الطاقة اليومية في إعدادات المشروع' },
+                    ]
+                    : [{ k: 'الحالة', v: 'مفيش أطقم مسجلة على البنود' }], peak > 0 ? (
+                        <svg viewBox="0 0 300 40" style={{ width: '100%', height: 40, display: 'block', marginBottom: 2 }} role="img" aria-label={`هيستوجرام الأطقم: أقصى ${Math.round(peak)} طقم في اليوم`}>
+                            {hist.map((v, i) => {
+                                const h = histMax > 0 ? Math.max(1, (v / histMax) * 34) : 1;
+                                const bw = 300 / BARS;
+                                return <rect key={i} x={i * bw + 0.6} y={38 - h} width={Math.max(1, bw - 1.4)} height={h} rx={1.5} fill={capNum > 0 && v > capNum ? 'rgba(255,140,120,.85)' : 'rgba(122,168,255,.7)'} />;
+                            })}
+                            <line x1={0} y1={38} x2={300} y2={38} stroke="rgba(122,168,255,.35)" strokeWidth={1} />
+                        </svg>
+                    ) : undefined)}
+                {card('المعالم الرئيسية', miles.length ? miles.slice(0, 5).map((it) => {
+                    const nm = (it.shortLabel || it.name).replace(/\s·\s\S+$/, '');
+                    return wideCard
+                        ? <div key={it.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, borderTop: '1px solid rgba(122,168,255,.10)', padding: '5px 0', fontSize: 11.5 }}>
+                            <span dir="ltr" style={{ fontWeight: 700, flex: 'none', color: 'var(--ds-ink)' }}>{String(wbs.get(it.id) || '')}</span>
+                            <span title={it.name} style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ds-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nm}</span>
+                            <span style={{ flex: 'none', fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{dstr(it.es)}</span>
+                        </div>
+                        : <div key={it.id} style={{ borderTop: '1px solid rgba(122,168,255,.10)', padding: '4px 0' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, color: 'var(--ds-ink-3)' }}>
+                                <span dir="ltr" style={{ fontWeight: 700 }}>{String(wbs.get(it.id) || '')}</span>
+                                <span>{dstr(it.es)}</span>
+                            </div>
+                            <div title={it.name} style={{ fontSize: 11.5, lineHeight: '15px', maxHeight: 30, color: 'var(--ds-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{nm}</div>
+                        </div>;
+                }) : <p style={{ margin: 0, fontSize: 11.5, color: 'var(--ds-ink-3)' }}>مفيش معالم في المشروع ده.</p>)}
+            </div>;
+        })()}
+        {arrowMenu ? (() => {
+            const succ = project.items.find((x) => x.id === arrowMenu.to);
+            const pred = succ ? (succ.preds || []).find((p) => p.id === arrowMenu.from) : undefined;
+            const cur = (pred?.type || 'FS') as LinkType;
+            const lag = Number(pred?.lag || 0);
+            const close = () => setArrowMenu(null);
+            const narrowMenu = typeof window !== 'undefined' && window.innerWidth < 600;
+            const pill = (on: boolean) => ({
+                flex: '1 1 0', minHeight: 44, minWidth: 0, padding: '8px 0', borderRadius: 8, fontWeight: 700, fontSize: 13,
+                border: `1px solid ${on ? '#2DD4BF' : '#1E3A52'}`,
+                background: on ? '#2DD4BF' : '#0B1A2B',
+                color: on ? '#06121F' : '#E6F1FF',
+                cursor: 'pointer',
+            });
+            const action = { flex: '1 1 0', minHeight: 44, padding: '8px 0', borderRadius: 8, border: '1px solid #1E3A52', background: '#0B1A2B', color: '#E6F1FF', cursor: 'pointer', fontWeight: 600 } as const;
+            return <div className="boq-linkmenu" role="dialog" aria-label="تعديل العلاقة" style={{ position: 'fixed', top: Math.max(8, Math.min(window.innerHeight - (narrowMenu ? 300 : 250), arrowMenu.y + 6)), left: Math.min(window.innerWidth - (narrowMenu ? 288 : 268), Math.max(8, arrowMenu.x)), zIndex: 70, background: '#0F2136', border: '1px solid rgba(122,168,255,.3)', borderRadius: 12, padding: 12, width: narrowMenu ? 'min(272px, calc(100vw - 16px))' : 252, boxShadow: '0 10px 30px rgba(0,0,0,.45)', direction: 'rtl' }}>
+                <div style={{ fontSize: 12, color: '#9FB6D0', marginBottom: 8 }}>{`${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)}`}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: narrowMenu ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { type: t }); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتغير نوع العلاقة لـ ${t}.`, err: false }); close(); }}>{t}</button>)}
+                </div>
+                <label style={{ display: 'block', fontSize: 11.5, color: '#9FB6D0', marginBottom: 10 }}>
+                    <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
+                    <input type="number" defaultValue={lag} min={-365} max={365} step={1}
+                        style={{ width: '100%', boxSizing: 'border-box', height: 44, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 8, color: '#E6F1FF', textAlign: 'end', padding: '0 10px', fontSize: 13, outline: 'none' }}
+                        onFocus={(event) => { event.currentTarget.style.borderColor = '#2DD4BF'; event.currentTarget.style.boxShadow = '0 0 0 2px rgba(45,212,191,.35)'; }}
+                        onBlur={(event) => { event.currentTarget.style.borderColor = '#1E3A52'; event.currentTarget.style.boxShadow = 'none'; }}
+                        onKeyDown={(event) => { if (event.key !== 'Enter') return; const v = Number((event.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { lag: v }); setLinkNote({ text: `اتغير الفارق لـ ${v} يوم.`, err: false }); close(); }} />
+                </label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" style={{ ...action, borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(arrowMenu.to, arrowMenu.from); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتشالت العلاقة ${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)} — تقدر ترجعها بـ«تراجع».`, err: false }); close(); }}>امسح العلاقة</button>
+                    <button type="button" style={action} onClick={close}>إلغاء</button>
+                </div>
+            </div>;
+        })() : null}
         <div className="boq-legend">
-            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (إطار أحمر)</span>
+            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (برتقالي)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
             <span><i className="boq-key is-done" />خلص (100% إنجاز مسجل)</span>
             <span><i className="boq-key is-run" />جاري (إنجاز مسجل)</span>
-            <span>لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = على المسار الحرج (الاتنين مستقلين)</span>
+            <span>لون الشريط = الحالة من الإنجاز المسجل · البرتقالي = على المسار الحرج (الاتنين مستقلين)</span>
             <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة (الفلوت الحر)</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />معلم</span>

@@ -607,3 +607,12 @@ html[data-boq-theme="midnight"] .boq-irow.is-head > *,
 html[data-boq-theme="light"] .boq-irow.is-head > * { white-space: nowrap; overflow: visible; text-overflow: clip; }
 html[data-boq-theme="midnight"] .boq-irow.is-head,
 html[data-boq-theme="light"] .boq-irow.is-head { min-width: 0; }
+
+/* شاشات الجدول/المتابعة/التكلفة: نصوص الدلالة على الأسطح الغامقة */
+html[data-boq-theme="midnight"] .boq-good,
+html[data-boq-theme="midnight"] .boq-legend .boq-good { color: var(--vs-good-ink); }
+html[data-boq-theme="midnight"] body .boq-gname { color: var(--vs-warn-ink); }
+html[data-boq-theme="midnight"] .boq-bar.is-critical,
+html[data-boq-theme="light"] .boq-bar.is-critical { color: var(--vs-on-accent) !important; }
+html[data-boq-theme="midnight"] .boq-lib-add .boq-btn,
+html[data-boq-theme="light"] .boq-lib-add .boq-btn { color: var(--vs-ghost-ink) !important; }
