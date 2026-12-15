@@ -23,6 +23,12 @@ export type Role = 'owner' | 'editor' | 'viewer';
 export type { User };
 
 export const ekey = (email: string) => email.trim().toLowerCase().replace(/\./g, ',');
+// سقف قاعدة البيانات على متن المشروع (devops/rtdb-rules.json: boq/projects/$pid/data/.validate → newData.val().length <= 5000000).
+// ده عدد وحدات UTF-16 في النص، مش بايت. العربي بياخد بايتين في UTF-8، فالسقف بالبايت أعلى من الرقم ده.
+export const DATA_CHAR_CAP = 5000000;
+// الحجم الحقيقي بالملي: TextEncoder بيعدّ بايتات UTF-8 فعلية (مش تقدير من عدد الحروف)
+export const utf8Bytes = (s: string): number => { try { return new TextEncoder().encode(s).length; } catch (e) { void e; return s.length * 2; } };
+export const fmtSize = (bytes: number): string => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
 /** فيه سجل دخول متخزن على الجهاز؟ — بيفرّق بين «مفيش حساب» و«الحساب موجود والاسترجاع لسه بيفشل» */
 export function hasStoredAuth(): boolean {
     try {
@@ -99,16 +105,21 @@ export function roleOf(r: Remote, u: User): Role | null {
 
 export async function createRemote(id: string, u: User, name: string, data: string) {
     const now = Date.now();
-    // المشروع والفهرس مستقلين — بينكتبوا بالتوازي عشان الحفظ يخلص بسرعة حتى على شبكة بطيئة
-    await Promise.all([
-        dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' }),
-        dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner', upd: now }),
-    ]);
+    // سقف قاعدة البيانات بيتفحص قبل أي كتابة: الرسالة بتقول الحجم المقيس بدل ما الكتابة تترفض وترجع كود غامض
+    if (data.length > DATA_CHAR_CAP) throw new Error(`TOO_LARGE ${data.length} ${utf8Bytes(data)}`);
+    // المتن الأول وبعده صف الفهرس. قبل كده الاتنين كانوا بيتكتبوا بالتوازي، فلو المتن اترفض (حجم/صلاحية) صف الفهرس
+    // كان بيفضل لوحده في المكتبة: المشروع بيبان ومش بيتفتح. دلوقتي لو المتن مااتكتبش، مفيش صف أصلاً.
+    await dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
+    try { await dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner', upd: now }); } catch (e) {
+        // المتن اتحفظ فعلاً: نرجّع خطأ واضح بدل ما نسيب صف ناقص
+        throw new Error(`INDEX_FAILED ${String((e as Error).message || e)}`);
+    }
     void syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
     return now;
 }
 export async function pushRemote(id: string, name: string, data: string) {
     const now = Date.now();
+    if (data.length > DATA_CHAR_CAP) throw new Error(`TOO_LARGE ${data.length} ${utf8Bytes(data)}`);
     await dbPatch(null, `boq/projects/${id}`, { name, data, updatedAt: now, by: clientId });
     return now;
 }
@@ -130,27 +141,51 @@ export async function confirmRemote(id: string, data: string): Promise<boolean> 
         return String((v as Remote).data || '') === data;
     } catch (e) { void e; return false; }
 }
-export async function fetchRemote(id: string): Promise<Remote | null> {
-    // REST الأول: بيرجع في أقل من ثانية. الـSDK كان بيعلّق لحد 25 ثانية على شبكات بتحجب الويب سوكت.
+export type FetchReason = 'no-auth' | 'permission' | 'not-found' | 'timeout' | 'network' | 'http' | 'corrupt';
+export type FetchResult = { ok: true; remote: Remote } | { ok: false; reason: FetchReason; detail: string };
+const reasonOf = (msg: string): FetchReason => {
+    if (msg === 'PERMISSION_DENIED') return 'permission';
+    if (msg === 'HTTP_404') return 'not-found';
+    if (/timeout|deadline/i.test(msg)) return 'timeout';
+    if (/^HTTP_/.test(msg)) return 'http';
+    return 'network';
+};
+// قراءة المشروع بحالة مفهومة. كل سبب فشل ليه اسم، بدل null صامت بيغطي ست حالات مختلفة في الواجهة
+export async function fetchRemoteEx(id: string): Promise<FetchResult> {
     const path = `boq/projects/${id}`;
     const u = auth.currentUser;
+    let restWhy: FetchResult | null = null;
     if (u) {
         try {
             const v = await restCall(u, path, 'GET');
-            return v ? (v as Remote) : null;
+            if (!v) return { ok: false, reason: 'not-found', detail: 'empty' };
+            const r = v as Remote;
+            if (typeof r.data !== 'string') return { ok: false, reason: 'corrupt', detail: 'no-data' };
+            return { ok: true, remote: r };
         } catch (e) {
             const msg = String((e as Error).message || e);
-            if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return null;
-            // مشكلة شبكة/CSP: نكمل على الـSDK
+            restWhy = { ok: false, reason: reasonOf(msg), detail: msg };
+            // صلاحية أو مش موجود: الـSDK مش هيزود حاجة
+            if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return restWhy;
         }
+    } else {
+        restWhy = { ok: false, reason: 'no-auth', detail: 'no-user' };
     }
     try {
         const s2 = await withTimeout(get(ref(db, path)), 8000);
-        return s2.exists() ? (s2.val() as Remote) : null;
+        if (!s2.exists()) return { ok: false, reason: 'not-found', detail: 'sdk-empty' };
+        const r = s2.val() as Remote;
+        if (!r || typeof r.data !== 'string') return { ok: false, reason: 'corrupt', detail: 'sdk-no-data' };
+        return { ok: true, remote: r };
     } catch (e) {
-        void e;
-        return null;
+        const msg = String((e as Error).message || e);
+        // سبب REST أوضح لو الـSDK فشل كمان
+        return restWhy && restWhy.reason !== 'no-auth' ? { ok: false, reason: restWhy.reason, detail: `${restWhy.detail} / sdk: ${msg}` } : { ok: false, reason: reasonOf(msg), detail: msg };
     }
+}
+export async function fetchRemote(id: string): Promise<Remote | null> {
+    const r = await fetchRemoteEx(id);
+    return r.ok ? r.remote : null;
 }
 // إيقاف watcher بأمان: بعد تسجيل الخروج الـref بيفضى وoff() بيرمي خطأ داخلي في SDK بيكسر شاشة العرض
 function safeOff(r: unknown) { try { if (r) off(r as never); } catch (e) { void e; } }

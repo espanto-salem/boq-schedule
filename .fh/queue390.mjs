@@ -1,0 +1,23 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const ctx=await b.createBrowserContext(); const p=await ctx.newPage();
+await p.setViewport({width:390,height:844});
+await p.goto('https://gadwal.web.app/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000}); await W(3500);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(5000);
+const sha=await p.evaluate(()=>document.querySelector('meta[name=boq-sha]')?.content);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>15&&q.height>10;}); c.find(x=>(x.textContent||'').trim()==='الجدول')?.click();}); await W(2500);
+const clicked=await p.evaluate(()=>{const el=[...document.querySelectorAll('button,a')].find(x=>/مراجعة العلاقات/.test(x.textContent||'')); if(el){el.click(); return 1;} return 0;}); await W(2500);
+const m=await p.evaluate(()=>{
+  const lum=(c)=>{const m=c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/); if(!m) return null; const f=v=>{v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}; return 0.2126*f(+m[1])+0.7152*f(+m[2])+0.0722*f(+m[3]);};
+  const bgOf=(el)=>{let e=el; while(e){const c=getComputedStyle(e).backgroundColor; const m=c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/); if(m && (m[4]===undefined||+m[4]>0.5)) return c; e=e.parentElement;} return 'rgb(255,255,255)';};
+  const q=document.querySelector('.boq-queue'); if(!q) return {found:false};
+  const out={found:true, theme:document.documentElement.getAttribute('data-boq-theme'), bg:bgOf(q)};
+  const texts=[...q.querySelectorAll('*')].filter(e=>e.children.length===0 && (e.textContent||'').trim().length>3).slice(0,40);
+  const rows=[]; texts.forEach(e=>{const fg=getComputedStyle(e).color; const L1=lum(fg), L2=lum(bgOf(e)); const hi=Math.max(L1,L2), lo=Math.min(L1,L2); rows.push({t:(e.textContent||'').trim().slice(0,22), cls:(e.className||'').toString().slice(0,18), fg, bg:bgOf(e), ratio:+(((hi+0.05)/(lo+0.05)).toFixed(2))});});
+  out.rows=rows; out.min=Math.min(...rows.map(r=>r.ratio)); const r=q.getBoundingClientRect(); out.rect={w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top)}; q.scrollIntoView({block:'start'}); return out;
+});
+await W(500);
+await p.screenshot({path:'/downloads/queue390-live.png'});
+console.log(JSON.stringify({sha,clicked,m}));
+await b.close();

@@ -564,7 +564,7 @@ function Editor(props: {
     </div>;
 }
 
-interface LibEntry { id: string; name: string; project: Project; cloudId?: string; role?: Role; savedAt?: number; /** آخر اسم شفناه من السحابة — بيهم نعرف هو غيّر الاسم هناك بنفسه ولا لأ */ cloudName?: string; /** الصف ده اتحفظ على الجهاز بس مقدرناش نقراه — بنسيبه ظاهر وممنوع نكتب فوقه */ broken?: boolean }
+interface LibEntry { id: string; name: string; project: Project; cloudId?: string; /** معرّف السحابة اللي اتحاولنا نكتبه ولسه ماتأكدش — إعادة المحاولة بتستخدمه بدل ما تعمل مستند تاني */ pendingCid?: string; role?: Role; savedAt?: number; /** آخر اسم شفناه من السحابة — بيهم نعرف هو غيّر الاسم هناك بنفسه ولا لأ */ cloudName?: string; /** الصف ده اتحفظ على الجهاز بس مقدرناش نقراه — بنسيبه ظاهر وممنوع نكتب فوقه */ broken?: boolean }
 
 // سجل تغييرات النظام لكل مشروع (محلي): كل تطبيق لخطة AI بيتسجل بسطر واحد
 const aiLogKey = (pid: string) => `boq-ailog.v1:${pid}`;
@@ -701,14 +701,22 @@ function GanttLazy({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
 }
 
+// رسالة سقف الحجم بالأرقام المقيسة: عدد الحروف اللي قاعدة البيانات بترفضه، والحجم الحقيقي بالبايت
+function fmtTooLarge(raw: string): string {
+    const p = raw.trim().split(/\s+/);
+    const chars = Number(p[1] || 0); const bytes = Number(p[2] || 0);
+    const mb = bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
+    return `حجم متنه ${chars.toLocaleString('en-US')} حرف (${mb} UTF-8)، وسقف قاعدة البيانات 5,000,000 حرف. المشروع محفوظ على جهازك — ينفع تصدّره ملف، أو نقسّمه لو السحابة اتظبطت.`;
+}
 // مؤشر تقدم للحفظ في السحابة: يوضح المرحلة وحجم المشروع، ويعدّ الثواني لو الحفظ طوّل
 function cloudSaveProgress(items: number, bytes: number, say: (m: string) => void): () => void {
     const t0 = Date.now();
-    const kb = Math.max(1, Math.round(bytes / 1024));
-    say(`بيرفع المشروع للسحابة (${arBand(items)}، ${kb} ك.ب)…`);
+    // الحجم مقيس بالبايت UTF-8 (TextEncoder) مش بعدد الحروف — العربي بياخد بايتين للحرف
+    const kb = bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
+    say(`بيرفع المشروع للسحابة (${arBand(items)}، ${kb})…`);
     const id = window.setInterval(() => {
         const sec = Math.round((Date.now() - t0) / 1000);
-        if (sec >= 2) say(`لسه بيرفع المشروع للسحابة (${arBand(items)}، ${kb} ك.ب)… ${sec} ثانية`);
+        if (sec >= 2) say(`لسه بيرفع المشروع للسحابة (${arBand(items)}، ${kb})… ${sec} ثانية`);
     }, 1000);
     return () => window.clearInterval(id);
 }
@@ -1932,20 +1940,23 @@ export function App() {
         if (!cloudLock()) return;
         setCBusy(true); setCSavingId(id); setCSideMsg(null);
         try {
-            const cid = uid() + uid();
+            // معرّف ثابت لمحاولات الحفظ: لو المحاولة فشلت بعد ما المستند اتحفظ، إعادة المحاولة بتكمل على نفس المستند
+            // بدل ما تعمل مستند وصف مكتبة جداد بنفس الاسم (ده كان سبب الصفوف المكررة)
+            const cid = entry.pendingCid || (uid() + uid());
             const data = JSON.stringify(entry.project);
             const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
-            const stopTick = cloudSaveProgress(entry.project.items.length, data.length, saySave);
+            if (!entry.pendingCid) commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, pendingCid: cid } : x)) });
+            const stopTick = cloudSaveProgress(entry.project.items.length, cm.utf8Bytes(data), saySave);
             let ts: number;
             try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); setCSaveNote(''); }
             const ack = await cm.confirmRemote(cid, data);
             if (!ack) throw new Error('unconfirmed');
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
-            commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, role: 'owner' as Role } : x)) });
+            commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, cloudId: cid, pendingCid: undefined, role: 'owner' as Role } : x)) });
             setCRows((rows) => (rows.some((r) => r.id === cid) ? rows : rows.concat([{ id: cid, name: entry.name, role: 'owner' as Role }])));
             setCMsg(`«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.`);
             setCSideMsg({ tone: 'ok', text: `«${entry.name}» اتحفظ في حسابك — أي تعديل بيتزامن أوتوماتيك.` });
-        } catch (e) { const raw = String((e as Error).message || e); const t = raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
+        } catch (e) { const raw = String((e as Error).message || e); const t = raw === 'unconfirmed' ? 'الحفظ ما اتأكدش من السيرفر — جرّب تاني.' : raw.startsWith('TOO_LARGE') ? `المشروع أكبر من سقف السحابة: ${fmtTooLarge(raw)}` : `مقدرتش أحفظ في حسابك: ${humanCode(raw)}`; cErr(t); setCSideMsg({ tone: 'err', text: t }); } finally { setCBusy(false); setCSavingId(null); }
     };
     const askDeleteEntry = (id: string) => {
         const entry = libRef.current.list.find((x) => x.id === id);
@@ -2309,13 +2320,26 @@ export function App() {
         setTimeout(() => { openingRef.current.delete(cid); }, 8000);
         setCMsg('بجيب المشروع من السحابة…');
         setCOpenRow(cid);
-        let r: Awaited<ReturnType<typeof cm.fetchRemote>> = null;
-        try { r = await cm.fetchRemote(cid); } catch (e) {
+        let got: Awaited<ReturnType<typeof cm.fetchRemoteEx>>;
+        try { got = await cm.fetchRemoteEx(cid); } catch (e) {
             setCOpenRow(null);
             cErr(`مقدرتش أجيب المشروع من السحابة: ${humanCode(String((e as Error).message || e))}`);
             return false;
         }
         setCOpenRow(null);
+        // كل سبب فشل بيتقال باسمه — قبل كده ست حالات مختلفة كانت بتطلع نفس السطر
+        if (!got.ok) {
+            const why = got.reason === 'no-auth' ? 'انت مش داخل بحساب، فمفيش صلاحية قراءة'
+                : got.reason === 'permission' ? 'الحساب مش من ضمن اللي ليهم صلاحية على المشروع ده'
+                : got.reason === 'not-found' ? 'مستند المشروع نفسه مش موجود في السحابة (ممكن يكون اتمسح من جهاز تاني) — الصف فاضل في المكتبة من محاولة حفظ ما كملتش'
+                : got.reason === 'timeout' ? 'السحابة ماردّتش في الوقت — المشروع كبير والقراءة عدّت المدة المسموحة'
+                : got.reason === 'http' ? `السحابة رفضت الطلب (${got.detail})`
+                : got.reason === 'corrupt' ? 'المستند موجود بس متن المشروع ناقص أو تالف'
+                : 'مشكلة في الاتصال بالسحابة';
+            cErr(`مقدرتش أفتح المشروع: ${why}. الصف سايبه في المكتبة — جرّب تاني، أو امسحه بنفسك.`);
+            return false;
+        }
+        const r = got.remote;
         if (!r) {
             // مفيش سبب آمن لمسح الصف: لو الصف مش موجود أو الصلاحية اتغيرت، بنقول للمستخدم ونسيبه هو اللي يقرر
             cErr('مقدرتش أجيب المشروع ده من السحابة دلوقتي (ممكن يكون اتمسح من جهاز تاني أو الصلاحية اتغيرت). الصف سايبه في المكتبة — جرّب «افتح» تاني، أو امسحه بنفسك من زر «امسح».');

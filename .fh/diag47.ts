@@ -34,3 +34,8 @@ console.log(JSON.stringify({adjItems:adj.size, missing_predIsAdjustment:toAdj, m
 const adjLinksTotal=project.items.reduce((s:number,it:any)=>s+it.preds.filter((p:any)=>adj.has(p.id)).length,0);
 const adjOwn=project.items.filter((i:any)=>adj.has(i.id)).reduce((s:number,it:any)=>s+it.preds.length,0);
 console.log(JSON.stringify({linksWithAdjPred:adjLinksTotal, linksOnAdjItems:adjOwn}));
+let kept=0, keptSuccAdj=0, keptSuccNonAdj=0, lostNonAdjSucc=0; const keptSamples:string[]=[];
+project.items.forEach((it:any)=>it.preds.forEach((p:any)=>{ if(!adj.has(p.id)) return; const k=K(it.id,p); if((comp.get(k)||0)>0){ kept++; if(adj.has(it.id)) keptSuccAdj++; else { keptSuccNonAdj++; if(keptSamples.length<3) keptSamples.push(k);} } }));
+console.log(JSON.stringify({adjPredLinks:adjLinksTotal, keptInComputed:kept, keptWhereSuccessorIsAdjustment:keptSuccAdj, keptWhereSuccessorIsNormal:keptSuccNonAdj, keptSamples}));
+// sched adjust items' dates: are adjustment items scheduled? their es/ef
+const a0=[...adj][0]; const ci=sch.items.find((i:any)=>i.id===a0); console.log('adjItem sched', JSON.stringify({es:ci.es,ef:ci.ef,dur:ci.dur,preds:ci.preds.length}));

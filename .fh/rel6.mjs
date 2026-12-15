@@ -19,6 +19,6 @@ await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/
 await W(1600);
 const panel=await p.evaluate(()=>{const dlg=document.querySelector('.boq-modal, .boq-sheet, [role=dialog]'); const t=(dlg?dlg.textContent:document.body.innerText).replace(/\s+/g,' '); const btn=[...document.querySelectorAll('button')].find(x=>/تنزيل Excel/.test(x.textContent||'')); const page=document.body.innerText.replace(/\s+/g,' '); return {panelOpen:!!dlg, warn:/ماتحسب|لسه|مش محدث|استنى/.test(t), panelSnippet:t.slice(0,120), btnDisabled:btn?btn.disabled:null, pageDays:(page.match(/مدة المشروع[^0-9]{0,24}([\d,]{1,8})/)||[])[1]||null, computing:/لسه ماتحسبش|بيتحسب/.test(page)};});
 await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/تنزيل Excel/.test(x.textContent||'')); if(b) b.click();});
-await W(15000);
+await W(35000);
 console.log(JSON.stringify({panel}));
 await b.close();

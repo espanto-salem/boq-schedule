@@ -1,0 +1,11 @@
+export const USER = { uid: 'TESTUID', email: 'test@example.com', emailVerified: true, getIdToken: async () => 'FAKE_TOKEN' };
+export const state = { user: USER as unknown };
+export const getAuth = (_a?: unknown) => ({ get currentUser() { return state.user as typeof USER | null; } });
+export const onAuthStateChanged = (_a: unknown, cb: (u: unknown) => void) => { cb(state.user); return () => undefined; };
+export const setPersistence = async () => undefined;
+export const browserLocalPersistence = 1; export const browserSessionPersistence = 2; export const inMemoryPersistence = 3;
+export const signInWithEmailAndPassword = async () => ({ user: USER });
+export const createUserWithEmailAndPassword = async () => ({ user: USER });
+export const sendEmailVerification = async () => undefined;
+export const sendPasswordResetEmail = async () => undefined;
+export const signOut = async () => undefined;

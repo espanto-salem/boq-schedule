@@ -17,7 +17,7 @@ await W(700);
 await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/^⬇?\s*تصدير$/.test((x.textContent||'').trim()))?.click();}); await W(1200);
 const clickXml=await p.evaluate(()=>{const x=[...document.querySelectorAll('button')].find(x=>/MS Project \(XML\)/.test(x.textContent||'')); x?.click(); return !!x;});
 const note0=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').match(/بنحسب الجدول[^…]*…/)?.[0]||null);
-await W(25000);
+await W(30000);
 const fin=await p.evaluate(()=>{const t=document.body.innerText.replace(/\s+/g,' ');const m=t.match(/(اتنزّل الملف[^.]*|ما اتنزّلش[^.]*|التصدير مقفول[^.]*|بنحسب الجدول الأول[^.]*)/);return m?m[0].slice(0,300):'NONOTE';});
 console.log(JSON.stringify({clickXml,note0,fin}));
 await b.close();

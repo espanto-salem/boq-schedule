@@ -1,16 +1,17 @@
 import puppeteer from 'puppeteer-core';
-import { readFileSync } from 'node:fs';
 const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
-await p.evaluateOnNewDocument((s)=>{ try{ if(!sessionStorage.getItem('seeded')){ localStorage.setItem('boq.projects.v1',s); localStorage.setItem('seeded','1'); } localStorage.setItem('boq.theme.v1','light'); localStorage.setItem('boq.gantt.fullnames.v1','0'); }catch(e){} }, JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
-await p.goto('http://127.0.0.1:8899/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2500);
-await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.top>innerHeight-140&&q.width>30&&q.height>30;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2000);
-await W(500);
-console.log(JSON.stringify(await p.evaluate(()=>{const q=(s)=>document.querySelectorAll(s).length; const txt=document.querySelector('.boq-main')?.innerText.slice(0,700);
- return {gantt:q('.boq-gantt'), tools:q('.boq-gtools'), glabel:q('.boq-glabel'), item:q('.boq-glabel.is-item'), gname:q('.boq-gname'), itable:q('.boq-itable'), irow:q('.boq-irow'),
-  main:document.querySelector('.boq-main')?.className, secs:[...document.querySelectorAll('.boq-sec')].map(s=>s.className).slice(0,4),
-  cls:txt};})));
+const p=await b.newPage();
+await p.setViewport({width:390,height:844});
+await p.goto('http://localhost:8899/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000}); await W(3000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(5000);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>15&&q.height>10;}); const el=c.find(x=>(x.textContent||'').trim()==='البنود'); el&&el.click();}); await W(2500);
+const det=await p.evaluate(()=>{
+  const flagged=[];
+  [...document.querySelectorAll('*')].forEach(e=>{const bg=getComputedStyle(e).backgroundColor; const m=bg.match(/rgba?\((\d+), (\d+), (\d+)/); if(!m) return; const [r,g,bb]=[+m[1],+m[2],+m[3]]; if(r>230&&g>230&&bb>230&&e.getBoundingClientRect().height>40) flagged.push({tag:e.tagName, cls:(e.className||'').toString().slice(0,40), bg, h:Math.round(e.getBoundingClientRect().height), txt:(e.textContent||'').replace(/\s+/g,' ').slice(0,30)});});
+  const small=[];
+  [...document.querySelectorAll('button,a,input,select,[role=button]')].forEach(e=>{const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); if(cs.display==='none'||cs.visibility==='hidden'||r.width===0) return; if(r.height<44&&r.width<44) small.push({tag:e.tagName, cls:(e.className||'').toString().slice(0,30), w:Math.round(r.width), h:Math.round(r.height), txt:(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,26)});});
+  return {flagged:flagged.slice(0,4), small:small.slice(0,4)};
+});
+console.log(JSON.stringify(det));
 await b.close();

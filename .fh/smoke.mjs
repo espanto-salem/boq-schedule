@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); const errs=[];
+p.on('pageerror',e=>errs.push('PAGEERROR '+e.message));
+p.on('console',m=>{ if(m.type()==='error') errs.push('CONSOLE '+m.text().slice(0,160)); });
+await p.evaluateOnNewDocument(()=>{ try{ localStorage.clear(); localStorage.setItem('boq.theme.v1','light'); }catch(e){} });
+await p.setViewport({width:1280,height:950});
+await p.goto('http://localhost:8899/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000}); await W(3500);
+const landing=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,160));
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(5000);
+const home=await p.evaluate(()=>({url:location.href, text:document.body.innerText.replace(/\s+/g,' ').slice(0,300), tiles:document.querySelectorAll('.boq-quick, .boq-tile, [class*=quick]').length, dash:!!document.querySelector('[class*=dash]'), night:document.documentElement.getAttribute('data-theme')||document.body.className}));
+await p.screenshot({path:'/downloads/merge-smoke-1280.png', fullPage:false});
+console.log(JSON.stringify({errs:errs.slice(0,5), landing, home}));
+await b.close();

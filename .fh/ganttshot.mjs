@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.setViewport({width:1280,height:950});
+await p.goto('http://localhost:8899/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000}); await W(3000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(5000);
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button,a')].filter(x=>{const q=x.getBoundingClientRect(); return q.width>20&&q.height>15;}); const el=c.find(x=>(x.textContent||'').trim()==='الجدول'); el&&el.click();}); await W(2000);
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button,a')].find(x=>/^جانت$/.test((x.textContent||'').trim())); el&&el.click();}); await W(3000);
+const box=await p.evaluate(()=>{window.scrollTo(0, 620); return {x:0,y:0,w:1280,h:900};});
+await W(800);
+await p.screenshot({path:'/downloads/gantt-demo-1280.png'});
+const stats=await p.evaluate(()=>({names:document.querySelectorAll('.boq-gname').length, bars:document.querySelectorAll('.boq-gtrack').length, groups:document.querySelectorAll('.boq-tgroup').length, months:document.querySelectorAll('.boq-month').length}));
+console.log(JSON.stringify({errs:errs.slice(0,2), box:box?{w:Math.round(box.w),h:Math.round(box.h)}:null, stats}));
+await b.close();
