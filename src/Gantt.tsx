@@ -1552,6 +1552,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 {box('شبكة المسار الحرج', [
                     { k: 'مدة المسار الحرج', v: arDay(chainDur), tip: 'من بداية أول بند على المسار لآخر يوم فيه — لازم يساوي مدة المشروع' },
                     { k: 'بنود المسار المحرّك', v: `${chain.length} من ${real.length}` },
+                    { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
+                    { k: 'أطول مسار حر (TF)', v: arDay(maxTf), tip: 'أكبر هامش كلي في المشروع — البند اللي يقدر يتأخر بالقدار ده من غير ما يحرّك النهاية' },
                 ], <>
                     <svg viewBox="0 0 176 34" style={{ width: '100%', height: 34, display: 'block', marginBottom: 2 }} role="img" aria-label={`شبكة المسار الحرج: ${pathLine}`}>
                         {(() => {
@@ -1589,6 +1591,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 {!base ? card('مقارنة بالخط الأساس', <>
                     <p style={{ margin: '0 0 8px', fontSize: 11.5, lineHeight: '17px', color: 'var(--ds-ink-3)' }}>مفيش خط أساس مثبّت، فمفيش انحراف بيتحسب. جمّد الخطة الحالية وبعدها أي تعديل هيتقارن بيها.</p>
                     {onFreezeBaseline ? <button type="button" className="boq-gtool" style={{ width: '100%' }} onClick={onFreezeBaseline}>اعمل خط أساس</button> : null}
+                    <p style={{ margin: '8px 0 0', fontSize: 10.5, lineHeight: '16px', color: 'var(--ds-ink-3)' }}>هيتحسب هنا: انحراف المدة · الانتهاء المخطط والمتوقع. الانحراف المالي و SPI / CPI في تبويب المتابعة.</p>
                 </>) : box('مقارنة بالخط الأساس', [
                     { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
                     { k: 'انحراف المدة', v: `${schedule.total - baseDur > 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
