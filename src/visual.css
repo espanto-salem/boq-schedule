@@ -711,3 +711,6 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
     html body .boq-gantt .boq-gbody > .boq-gtrack { height: 34px !important; min-height: 34px !important; max-height: 34px !important; }
     html body .boq-gantt .boq-gbody > .boq-glabel.is-item, html body .boq-gantt .boq-gbody > .boq-gtrack { box-sizing: border-box; }
 }
+/* parity: مفتاح خط الأساس في الليجند (بنفس لون شريط الخط الأساس) */
+.boq-key.is-base { background: #7c5cff; }
+.boq-legend.is-parity { gap: 14px; }

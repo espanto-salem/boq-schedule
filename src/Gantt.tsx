@@ -11,7 +11,7 @@ interface Props {
     schedule: Schedule;
     project: Project;
     openId: string | null;
-    zoom: 'week' | 'day' | 'month';
+    zoom: 'week' | 'day' | 'month' | 'fit' | 'quarter';
     /** ملاءمة المسار لعرض الحاوية (للطباعة): كل المشروع في العرض المتاح بدل سكرول */
     fit?: boolean;
     todayIndex: number;
@@ -510,6 +510,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
     const monthMode = zoom === 'month';
+    const quarterMode = zoom === 'quarter';
     // هوامش زمنية قبل بداية المشروع وبعد نهايته، عشان الرسم ميتقطعش عند الطرفين — نسبة من المدة بحد أدنى وأقصى
     // هامش بداية صغير (يومين-4 أيام) — كان بيوصل أسبوعين فراغ قبل بداية المشروع على المشاريع الطويلة
     const padB = Math.max(2, Math.min(4, Math.round(total * 0.02)));
@@ -1012,7 +1013,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
     const availPx = Math.max(160, boxW - namePx);
     const fitPx = Math.max(200, availPx);
-    const needPx = fit && boxW > 0 ? fitPx : Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : 7), boxW > 0 ? fitPx : 0);
+    const needPx = fit && boxW > 0 ? fitPx : Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : quarterMode ? 1.1 : 7), boxW > 0 ? fitPx : 0);
     const scaledPx = Math.round(needPx * scale);
     // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
     const rawTrack = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
@@ -1814,7 +1815,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div>
             </div>;
         })() : null}
-        <div className="boq-legend">
+        {WIDE ? <div className="boq-legend is-parity">
+            <span><i className="boq-key is-normal" />نشاط</span>
+            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />المسار الحرج</span>
+            <span title="الخطة الأصلية وقت تثبيت خط الأساس"><i className="boq-key is-base" />خط الأساس</span>
+        </div> : <div className="boq-legend">
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (برتقالي)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
             <span><i className="boq-key is-done" />خلص (100% إنجاز مسجل)</span>
@@ -1826,7 +1831,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — اضغط على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
-        </div>
+        </div>}
         {relTotal > 0 || relSuggested > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{critArrowsOnly ? `وضع «الحرج بس» شغّال: الأسهم الظاهرة علاقات المسار الحرج بس. اضغط «كل الأسهم» (${relTotal} علاقة).` : allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول — الحرج منها أتقل وأغمق.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>

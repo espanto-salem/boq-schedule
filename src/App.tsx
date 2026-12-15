@@ -812,7 +812,7 @@ export function App() {
     const COLW: Record<string, string> = { qty: '56px', dur: '88px', dates: '176px' };
     const gridCols = `${nameW > 0 ? `${nameW}px` : 'minmax(380px,1fr)'} ${itemCols.length ? itemCols.map((k) => COLW[k] || '96px').join(' ') : ''}`;
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
-    const [zoom, setZoom] = useState<'week' | 'day' | 'month'>('week');
+    const [zoom, setZoom] = useState<'week' | 'day' | 'month' | 'fit' | 'quarter'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -4961,10 +4961,11 @@ export function App() {
                     <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
                     <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
                 </div>
-                {view === 'gantt' && <div className="boq-pills">
-                    <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهري</button>
-                    <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوعي</button>
-                    <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يومي</button>
+                {view === 'gantt' && <div className="boq-pills" role="group" aria-label="مقياس العرض">
+                    <button type="button" className={`boq-pill${zoom === 'fit' ? ' is-on' : ''}`} onClick={() => setZoom('fit')}>ملاءمة</button>
+                    <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوع</button>
+                    <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهر</button>
+                    <button type="button" className={`boq-pill${zoom === 'quarter' ? ' is-on' : ''}`} onClick={() => setZoom('quarter')}>ربع سنة</button>
                 </div>}
             </div>
             {winW >= 700 ? (() => {
@@ -5071,6 +5072,7 @@ export function App() {
                     view={ganttView}
                     openId={openId}
                     zoom={zoom}
+                    fit={zoom === 'fit'}
                     todayIndex={todayIndex}
                     onPick={pick}
                     onPin={(id, pin) => {
