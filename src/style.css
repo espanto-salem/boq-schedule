@@ -2216,7 +2216,7 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-bar.is-done { background: #15803d !important; }
 .gm-bar.is-run { background: #1d4ed8 !important; }
 .gm-bar.is-crit { outline: 1.5px solid #E8792B; }
-.gm-today { position: absolute; top: 0; bottom: 0; width: 1px; background: #dc2626; opacity: .35; }
+.gm-today { position: absolute; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(180deg, #E8792B 0 6px, transparent 6px 11px); opacity: .9; }
 .gm-empty { padding: 20px 14px; text-align: center; font-weight: 700; border: 1px dashed var(--line, #cbd5e1); border-radius: 12px; margin: 8px 0; }
 .gm-sheet-back { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 90; display: flex; align-items: flex-end; }
 .gm-sheet { width: 100%; max-height: 70vh; overflow: auto; background: var(--card, #fff); border-radius: 16px 16px 0 0; padding: 14px 16px 22px; box-shadow: 0 -8px 24px rgba(15, 23, 42, .18); }
@@ -5324,3 +5324,16 @@ html body .gm-root .gm-planbar { display: flex; flex-wrap: wrap; gap: 8px; margi
 html body .gm-root .gm-planbtn { min-height: 44px; flex: 1 1 auto; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(122,168,255,.28); background: rgba(16,32,56,.6); color: var(--ds-ink); font-size: 12.5px; font-weight: 600; }
 html body .gm-root .gm-planbtn.is-primary { background: #E8792B; border-color: #E8792B; color: #0B1626; }
 html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
+
+
+/* قاعدة عامة: الناف بار ثابت تحت، فأي حاوية تمرير على الموبايل تسيب مساحة تحته
+   عشان آخر صف/بانل يبان كامل ومايتقطعش تحته (كان padding-bottom 64px والبار 61px بلا فاصل) */
+@media (max-width: 860px) {
+    html body { --ds-tabbar-h: 62px; }
+    html body .boq-main { padding-bottom: calc(var(--ds-tabbar-h) + 36px); }
+    html body .gm-box { padding-bottom: calc(var(--ds-tabbar-h) + 14px); scroll-padding-bottom: calc(var(--ds-tabbar-h) + 14px); }
+    html body .boq-gscroll, html body .boq-tablewrap, html body .boq-net-wrap, html body .boq-details { padding-bottom: calc(var(--ds-tabbar-h) + 10px); scroll-padding-bottom: calc(var(--ds-tabbar-h) + 10px); }
+}
+@media (max-width: 860px) {
+    html body .boq-main.boq-pg-schedule { padding-bottom: calc(var(--ds-tabbar-h) + 40px) !important; }
+}

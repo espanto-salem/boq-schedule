@@ -4452,7 +4452,7 @@ export function App() {
                                     : cRows.filter((r) => !uniqueLib(lib.list).some((e) => e.cloudId && e.cloudId === r.id)).map(cloudRow)}
                             </> : <p className="boq-note">وأنت مسجّل خروج مشاريع حسابك مش بتظهر هنا — بتظهر كلها أول ما تسجّل دخول.</p>}
                             <div className="boq-modal-acts">
-                                <button type="button" className="boq-btn is-primary" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
+                                <button type="button" className={`boq-btn${page === 'schedule' ? '' : ' is-primary'}`} onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                                 {cUser ? <button type="button" className="boq-btn" disabled={cRefBusy} onClick={() => { setCRefBusy(true); setCRefMsg(null); setCRefTick((t) => t + 1); }}>{cRefBusy ? 'بيحدّث…' : cRefMsg?.err ? 'جرّب تاني' : 'حدّث القائمة'}</button> : null}
                                 <button type="button" className="boq-btn" onClick={() => setLibOpen(false)}>اقفل</button>
                             </div>
