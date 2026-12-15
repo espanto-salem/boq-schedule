@@ -99,7 +99,10 @@ export function Gauge({ value, max, label, display, tone }: { value: number; max
             {frac > 0 ? <circle cx="100" cy="100" r={R} fill="none" stroke="url(#gdGaugeGrad)" strokeWidth="22"
                 strokeDasharray={`${Math.max(arc * frac, 6)} ${C}`} strokeLinecap="round" transform="rotate(135 100 100)" /> : null}
         </svg>
-        <div className="gd-gauge-in"><span>{label}</span><b>{display}</b></div>
+        <div className="gd-gauge-in">
+            <span>{label}</span><b>{display}</b>
+            {frac <= 0 ? <em>مش مسجل</em> : null}
+        </div>
     </div>;
 }
 
@@ -315,7 +318,7 @@ export function QuickActions({ onGoPage, onExport }: { onGoPage?: GoPage; onExpo
 }
 
 // آخر الأنشطة: من سجل المشروع نفسه (project.log) — مفيش لوج مخترع. لو السجل فاضي، بنقول كده.
-export function ActivityFeed({ project, snapshots }: { project: Project; snapshots: { at: string }[] }) {
+export function ActivityFeed({ project, snapshots, onStart }: { project: Project; snapshots: { at: string }[]; onStart?: () => void }) {
     const rows = useMemo(() => {
         const log = (project.log || []).slice(-4).reverse().map((row) => ({ at: row.at, text: row.text, kind: 'log' }));
         if (log.length) return log;
@@ -328,7 +331,12 @@ export function ActivityFeed({ project, snapshots }: { project: Project; snapsho
                 <span className="gd-act-text">{r.text}</span>
                 <span className="gd-act-time">{relTime(r.at)}</span>
             </li>)}
-        </ul> : <p className="gd-empty">مفيش أنشطة مسجلة على المشروع ده لسه. أي تعديل مهم بيتسجل هنا لوحده.</p>}
+        </ul> : <div className="gd-act-empty">
+            <span className="gd-act-empty-ic" aria-hidden>◷</span>
+            <b>مفيش أنشطة لسه</b>
+            <p>أول ما تعدّل حاجة في المشروع — استيراد مقايسة، تحديث الخطة، أو تسجيل إنجاز — بيتسجل هنا بوقته.</p>
+            <button type="button" className="gd-act-empty-btn" onClick={onStart}>ابدأ من البنود</button>
+        </div>}
     </Card>;
 }
 
@@ -380,7 +388,7 @@ export default function Home(props: HomeProps) {
                 sub={itemDelta != null ? `مقابل خط الأساس ${baseAt}` : 'مفيش خط أساس مثبّت للمقارنة'} />
             <Kpi tone="blue" label="نسبة التنفيذ" icon="◔"
                 value={hasProgress ? an.actualNow.toFixed(1) : '—'} unit={hasProgress ? '%' : undefined}
-                sub={hasProgress ? undefined : 'الإنجاز مش مسجل'} bar={hasProgress ? an.actualNow : 0} />
+                sub={hasProgress ? undefined : 'لسه مفيش تقدم مسجل'} bar={hasProgress ? an.actualNow : null} />
         </div>
         {durDelta != null ? <p className="gd-delta-note">فروق المدة والأنشطة محسوبة مقابل خط الأساس المجمّد في {baseAt}.</p> : null}
         <div className="gd-row gd-row-a">
@@ -388,7 +396,7 @@ export default function Home(props: HomeProps) {
             <MiniGantt project={project} schedule={schedule} an={an} onGoPage={onGoPage} />
         </div>
         <div className="gd-row gd-row-b">
-            <ActivityFeed project={project} snapshots={snapshots || []} />
+            <ActivityFeed project={project} snapshots={snapshots || []} onStart={() => onGoPage?.('items')} />
             <QuickActions onGoPage={onGoPage} onExport={onExport} />
             <SCurve project={project} schedule={schedule} an={an} projectId={projectId} onGoPage={onGoPage} />
         </div>

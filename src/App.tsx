@@ -4505,6 +4505,10 @@ export function App() {
                     <button type="button" title={entry.label} aria-label={entry.label} className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
                 </React.Fragment>))}
             </nav>
+            <div className="gd-side-undo">
+                <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
+                <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
+            </div>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
                     <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار{"\u00A0"}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
@@ -4545,39 +4549,34 @@ export function App() {
             </div>
         </Callout>}
         <header className="boq-top">
-            <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
+            <span className="gd-top-user">
+                <span className="gd-top-av" aria-hidden>{(cUser ? (prof.name || cUser.email || 'م') : (prof.name || 'ض')).trim().slice(0, 1)}</span>
+                <span className="gd-top-who">
+                    <b>{cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : (prof.name || 'ضيف'))}</b>
+                    <small>{cUser ? (prof.company || prof.title || 'مدير المشروع') : 'جرّب بدون حساب'}</small>
+                </span>
+            </span>
+            {(() => {
+                // التنبيهات من بيانات المشروع نفسها: مفيش إشعارات مخترعة
+                const alerts: string[] = [];
+                if (an.late > 0) alerts.push(`${arBand(an.late)} بند متأخر عن الخطة`);
+                const unpriced = an.costCoverage.total - an.costCoverage.priced;
+                if (unpriced > 0) alerts.push(`${arBand(unpriced)} بند من غير سعر`);
+                if (!project.approval) alerts.push('الجدول لسه مش معتمد');
+                if (!project.baselinePlan) alerts.push('خط الأساس مش مثبّت');
+                return <span className="gd-bell">
+                    <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}>◔{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
+                    {bellOpen ? <div className="gd-bell-pop" role="status">
+                        <h4>محتاج عينك</h4>
+                        {alerts.length ? alerts.map((a) => <div key={a} className="gd-bell-item" onClick={() => { setBellOpen(false); setPage('progress'); }}>• {a}</div>) : <p className="gd-bell-ok">كله تمام — مفيش حاجة معلّقة.</p>}
+                    </div> : null}
+                </span>;
+            })()}
+            <button type="button" className="gd-top-ico" onClick={() => setTheme(theme === 'midnight' ? lastLightTheme : 'midnight')} title={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'} aria-label={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'}>{theme === 'midnight' ? '☀' : '☾'}</button>
             <button type="button" className="gd-searchbtn" onClick={() => setSearchOpen(true)} aria-label="بحث سريع (Ctrl+K)">
                 <span>ابحث عن مشروع أو نشاط…</span><b className="gd-kbd">Ctrl + K</b>
             </button>
-            <div className="boq-top-acts">
-                <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
-                <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
-                <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير</button>
-                <button type="button" className="boq-btn boq-theme-toggle" onClick={() => setTheme(theme === 'midnight' ? lastLightTheme : 'midnight')} title={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'} aria-label={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'}><span aria-hidden="true">{theme === 'midnight' ? '☀' : '☾'}</span><span>{theme === 'midnight' ? 'فاتح' : 'ليلي'}</span></button>
-                {(() => {
-                    // التنبيهات من بيانات المشروع نفسها: مفيش إشعارات مخترعة
-                    const alerts: string[] = [];
-                    if (an.late > 0) alerts.push(`${arBand(an.late)} بند متأخر عن الخطة`);
-                    const unpriced = an.costCoverage.total - an.costCoverage.priced;
-                    if (unpriced > 0) alerts.push(`${arBand(unpriced)} بند من غير سعر`);
-                    if (!project.approval) alerts.push('الجدول لسه مش معتمد');
-                    if (!project.baselinePlan) alerts.push('خط الأساس مش مثبّت');
-                    return <span className="gd-bell">
-                        <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}>◔{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
-                        {bellOpen ? <div className="gd-bell-pop" role="status">
-                            <h4>محتاج عينك</h4>
-                            {alerts.length ? alerts.map((a) => <div key={a} className="gd-bell-item" onClick={() => { setBellOpen(false); setPage('progress'); }}>• {a}</div>) : <p className="gd-bell-ok">كله تمام — مفيش حاجة معلّقة.</p>}
-                        </div> : null}
-                    </span>;
-                })()}
-                <span className="gd-top-user">
-                    <span className="gd-top-av" aria-hidden>{(cUser ? (prof.name || cUser.email || 'م') : 'ض').trim().slice(0, 1)}</span>
-                    <span className="gd-top-who">
-                        <b>{cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : 'ضيف')}</b>
-                        <small>{cUser ? (premiumOn ? 'بريميوم' : 'حساب مجاني') : 'شغل محلي على جهازك'}</small>
-                    </span>
-                </span>
-            </div>
+            <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
         </header>
 
         {page === 'home' && <Suspense fallback={<p className="boq-muted">بنحمّل لوحة التحكم…</p>}><Home
