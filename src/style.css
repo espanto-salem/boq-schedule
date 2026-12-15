@@ -5215,6 +5215,7 @@ html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { display: inline-block
 
 /* رأس الجانت: خلية «البند» تاخد عرض نصها بدل ما تسيب فراغ على شمالها */
 html body .boq-gantt .boq-ghead .boq-gname { justify-self: stretch; text-align: end; }
+
 /* ===== شكل الجانت المرجعي: بارات pill، تقدم جوه البار، خط اليوم، معالم diamond، صف مختار، شيبس legend ===== */
 html body .boq-gantt .boq-bar {
     border-radius: 999px !important;
@@ -5444,3 +5445,9 @@ html body .boq-good { color: var(--ds-good) !important; }
     html body .boq-librow .boq-tools { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important; gap: 8px !important; }
     html body .boq-librow .boq-tools > .boq-muted { grid-column: 1 / -1 !important; display: block !important; padding: 2px 0 !important; font-size: 12px !important; }
 }
+/* ملاحظات ما قبل التنزيل: نقطة في كل سطر */
+html body .boq-exp-notes { margin: 10px 0 6px; padding: 12px 14px; border: 1px solid rgba(122,168,255,.22); border-radius: 12px; background: rgba(16,32,56,.45); }
+html body .boq-exp-notes-lead { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--ds-ink); }
+html body .boq-exp-notes-list { margin: 0; padding-inline-start: 18px; }
+html body .boq-exp-notes-list li { margin: 5px 0; font-size: 12.5px; line-height: 1.7; color: var(--ds-ink-2); }
+

@@ -829,6 +829,8 @@ export function App() {
     const [mapGuessed, setMapGuessed] = useState(false);
     const [pendingImport, setPendingImport] = useState<{ lines: string[]; lead: string; fileName: string } | null>(null);
     const [exportNote, setExportNote] = useState('');
+    // مراجعة قبل التنزيل: الفروق المفسَّرة بين المحفوظ والفعّال بتتعرض الأول، والتنزيل بيستنى تأكيد المستخدم
+    const [expReady, setExpReady] = useState<null | { kind: 'xml' | 'xer'; text: string; file: string; mime: string; note: string; lines: string[] }>(null);
     const [aiProg, setAiProg] = useState<{ done: number; total: number } | null>(null);
     const cancelAi = useRef(false);
     const [aiCmp, setAiCmp] = useState<{ before: Project; rows: { name: string; d0: number; d1: number; c0: number; c1: number; p0: number; p1: number; unit: string }[]; t0: number; t1: number } | null>(null);
@@ -3107,6 +3109,11 @@ export function App() {
     const [ganttBusy, setGanttBusy] = React.useState(false);
     useEffect(() => { setGanttAll(false); }, [lib.current]);
 
+    const downloadNow = (kind: 'xml' | 'xer', text: string, file: string, mime: string) => {
+        if (kind === 'xer') downloadBytes(xerBytes(text), file, mime);
+        else downloadText(text, file, mime);
+        setExpReady(null);
+    };
     const exportChecked = (kind: 'xml' | 'xer'): void => {
         if (needCalc(() => latestExp.current.exportChecked?.(kind))) { setExportNote('بنحسب الجدول الأول عشان الملف يطلع كامل… التصدير هيكمل لوحده.'); return; }
         if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
@@ -3117,8 +3124,22 @@ export function App() {
         const slug = fileBase(current.name);
         const nowD = new Date();
         const dayStamp = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
-        if (kind === 'xer') downloadBytes(xerBytes(text), `gadwal-${slug}-${dayStamp}.xer`, 'application/octet-stream');
-        else downloadText(text, `gadwal-${slug}-${dayStamp}.xml`, 'application/xml');
+        const ext = kind === 'xer' ? 'xer' : 'xml';
+        const file = `gadwal-${slug}-${dayStamp}.${ext}`;
+        const mime = kind === 'xer' ? 'application/octet-stream' : 'application/xml';
+        // الملاحظات بتتعرض قبل التنزيل: الفروق المفسَّرة (روابط علاوة مش أنشطة، روابط مستنتجة، معالم محسوبة) والأعداد المحفوظة مقابل الداخلة في الحساب
+        const lines = (v.notes || []).slice();
+        if (typeof v.saved === 'number' && typeof v.effective === 'number') lines.unshift(`المحفوظ ${arRel(v.saved)} · الداخل في حساب الجدول ${arRel(v.effective)}`);
+        if (lines.length) {
+            const check = `الفحص راجَع ${arBand(v.items)} و${arRel(v.links)}${typeof v.dates === 'number' ? ` و${v.dates} تاريخ` : ''} بعد إعادة الاستيراد، وكله مطابق`;
+            // الملاحظات بتتعرض نقطة في كل سطر عشان تتقري قبل التأكيد، مش فقرة متلزقة
+            const points = [...lines, check].flatMap((l) => String(l).split(' · ')).map((l) => l.trim()).filter(Boolean);
+            const note = `قبل التنزيل (${ext.toUpperCase()}): ${points.join(' · ')}.`;
+            setExpReady({ kind, text, file, mime, note, lines: points });
+            setExportNote('');
+            return;
+        }
+        downloadNow(kind, text, file, mime);
         setExportNote(`اتنزّل الملف بعد فحصه: الحقول الإلزامية موجودة، وإعادة استيراد نفس الملف رجّعت ${arBand(v.items)} و${arRel(v.links)} زي المشروع. ملحوظة صريحة: فتح الملف جوه MS Project أو Primavera نفسهم مش متاح عندنا فمش مجرّب.`);
     };
 
@@ -6202,6 +6223,14 @@ export function App() {
                     </div>
                     {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
                     {exportNote ? <p className="boq-note">{exportNote}</p> : null}
+                    {expReady ? <div className="boq-exp-notes" role="status">
+                        <p className="boq-exp-notes-lead">قبل التنزيل ({expReady.kind === 'xer' ? 'XER' : 'XML'}) — اقرأ الفروق دي الأول، وبعدين نزّل:</p>
+                        <ul className="boq-exp-notes-list">{expReady.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                    </div> : null}
+                    {expReady ? <div className="boq-modal-acts">
+                        <button type="button" className="boq-btn is-primary" onClick={() => { const r = expReady; downloadNow(r.kind, r.text, r.file, r.mime); setExportNote(`اتنزّل الملف بعد فحصه (${r.file}).`); }}>نزّل الملف دلوقتي</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { setExpReady(null); setExportNote('مفيش حاجة اتنزّلت. الملف جاهز لما تضغط التصدير تاني.'); }}>بلاش</button>
+                    </div> : null}
                     <label className="boq-check boq-export-pdfmode"><input type="checkbox" checked={screenPdf} onChange={(event) => setScreenPdf(event.target.checked)} /><span>PDF بنفس شكل الشاشة (بيفتح معاينة الطباعة للصفحة اللي انت واقف عليها — احفظها PDF من المتصفح)</span></label>
                     <label className={`boq-check boq-export-pdfmode${screenPdf ? ' is-off' : ''}`}><input type="checkbox" disabled={screenPdf} checked={pdfCover} onChange={(event) => setPdfCover(event.target.checked)} /><span>أضف صفحة غلاف للـ PDF (مساحة شعار واسم المشروع وملخص) — اختياري، والشكل الافتراضي ما بيتغيرش</span></label>
                 </div>
