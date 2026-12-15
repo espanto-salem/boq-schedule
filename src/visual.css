@@ -719,3 +719,4 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 .boq-gsum-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--ds-line); background: var(--ds-raised); color: var(--ds-ink-2); font-size: 13px; }
 .boq-gsum-chip b { color: var(--ds-ink); font-weight: 700; }
 .boq-gsum-chip.is-ok { border-color: rgba(46, 158, 91, .35); background: rgba(46, 158, 91, .10); color: var(--ds-good-ink, #1d7a4d); font-weight: 700; }
+.boq-gsum-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 8px; }

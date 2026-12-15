@@ -1188,6 +1188,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     </span>
                 </div>
             );
+            // parity: على الديسكتوب نفس القيم في سطر شيبس مضغوط بدل 4 كروت بارتفاع 120px
+            if (WIDE) return <div className="boq-gsum-inline" role="group" aria-label="ملخص المشروع">
+                <span className="boq-gsum-chip">المدة <b>{arDay(schedule.total)}</b></span>
+                <span className="boq-gsum-chip">الإنجاز <b>{doneTxt}</b></span>
+                <span className="boq-gsum-chip">أطول مسار حر <b>{arDay(maxFloat)}</b></span>
+                <span className="boq-gsum-chip">المعالم <b>{miles}</b></span>
+            </div>;
             return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
                 {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', 'var(--boq-gkpi-1)', '⏳', '#7A5CFF')}
                 {card('نسبة الإنجاز', doneTxt, doneSub, 'var(--boq-gkpi-2)', '◎', '#2F7BE5')}
