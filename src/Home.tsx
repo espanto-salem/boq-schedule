@@ -136,6 +136,8 @@ export function Gauge({ value, max, label, display, tone }: { value: number; max
 export function EvmCard({ project, an, onGo }: { project: Project; an: Analysis; onGo?: GoPage }) {
     const evm = useMemo(() => evmOf(project, an), [project, an]);
     const money1 = (v: number) => (v > 0 ? `${moneyShort(v)} ج.م` : 'غير مسجل');
+    // نفس مصدر شريط التكلفة: لو فيه شهور مخططة وسعر، PV رقم حقيقي (ممكن يكون صفر)
+    const hasPlan = (an.cum?.length || 0) > 0 && an.totalCost > 0;
     const ratio = (v: number) => (v > 0 ? v.toFixed(2) : 'غير مسجل');
     const rows: { k: string; v: string; good?: boolean }[] = [
         { k: 'SPI', v: ratio(evm.spi) },
@@ -149,7 +151,8 @@ export function EvmCard({ project, an, onGo }: { project: Project; an: Analysis;
         extra={<span className="gd-info" title="BAC ميزانية الإتمام، PV القيمة المخططة عند تاريخ الحالة. AC وCPI محتاجين تكلفة فعلية مسجلة">i</span>}>
         <div className="gd-evm-bare">
             <div><span>BAC — ميزانية الإتمام</span><b>{evm.bac > 0 ? `${moneyShort(evm.bac)} ج.م` : 'غير مسجل'}</b></div>
-            <div><span>PV — القيمة المخططة عند تاريخ الحالة</span><b>{evm.pv > 0 ? `${moneyShort(evm.pv)} ج.م` : 'غير مسجل'}</b></div>
+            <div><span>PV — القيمة المخططة عند تاريخ الحالة</span><b>{hasPlan ? `${moneyShort(evm.pv)} ج.م` : 'غير مسجل'}</b>
+                {hasPlan && an.statusIdx < 0 ? <em className="gd-evm-sub">تاريخ الحالة قبل أول شهر في الجدول</em> : null}</div>
         </div>
         <p className="gd-note gd-evm-note">التكلفة الفعلية مش مسجلة، فـ AC وCPI مش محسوبين.</p>
         {onGo ? <button type="button" className="gd-mini-btn gd-evm-cta" onClick={() => onGo('progress')}>سجّل التكلفة من «المتابعة»</button> : null}
@@ -473,7 +476,7 @@ export default function Home(props: HomeProps) {
                 chip={hasProgress ? { text: `${Math.abs(an.actualNow - an.plannedNow).toFixed(1)}% ${an.actualNow >= an.plannedNow ? 'قبل المخطط' : 'متأخر عن المخطط'}`, up: an.actualNow >= an.plannedNow } : null}
                 sub={hasProgress ? `المخطط عند تاريخ الحالة ${an.plannedNow.toFixed(1)}%`
                     : an.plannedNow > 0 ? `مفيش تقدم مسجل على البنود — الرقم ده المخطط حسب الجدول (${an.plannedNow.toFixed(1)}%)`
-                    : 'مفيش تقدم مسجل، والجدول لسه ما بدأش — أول ما تسجّل تقدم البنود الرقم يظهر هنا'}
+                    : 'مفيش تقدم مسجل على البنود، فالرقم صفر'}
                 bar={hasProgress ? an.actualNow : (an.plannedNow > 0 ? an.plannedNow : null)} />
         </div>
         {durDelta != null ? <p className="gd-delta-note">فروق المدة والأنشطة محسوبة مقابل خط الأساس المجمّد في {baseAt}.</p> : null}

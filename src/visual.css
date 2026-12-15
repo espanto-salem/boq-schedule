@@ -11,12 +11,12 @@ html[data-boq-theme="midnight"] {
     --vs-panel: #102A4A; --vs-panel-2: #12304F;
     --vs-hair: rgba(255,255,255,.08); --vs-hair-2: rgba(255,255,255,.14);
     --vs-side: #03142E; --vs-top: #04142B;
-    --vs-ink: #E8EEF9; --vs-ink-2: #C7D3E6; --vs-ink-3: #8FA3C0; --vs-ink-4: #6E86A6;
+    --vs-ink: #E8EEF9; --vs-ink-2: #CBD7E9; --vs-ink-3: #AFC0D8; --vs-ink-4: #93A8C4;
     --vs-orange: #F8841E; --vs-orange-2: #FFA23A; --vs-orange-ink: #0A1B31;
     --vs-violet: #6C48EC; --vs-violet-deep: #3C208C;
     --vs-cyan: #00E4C8; --vs-mint: #00F08C; --vs-blue: #269ACD; --vs-blue-2: #379EED;
     --vs-red: #EC5064; --vs-amber: #F8E060;
-    --vs-on-grad: linear-gradient(90deg, #269ACD, #5E5EA6);
+    --vs-on-grad: linear-gradient(90deg, #1C7BB0, #4B4B99);
     --vs-cta-grad: linear-gradient(180deg, #FFA23A, #F47A12);
     --vs-cta-glow: 0 8px 20px rgba(248,132,30,.35);
     --vs-shadow: 0 8px 24px rgba(0,8,24,.45);
@@ -31,12 +31,12 @@ html[data-boq-theme="light"] {
     --vs-panel: #FFFFFF; --vs-panel-2: #F7F9FD;
     --vs-hair: #E2E8F2; --vs-hair-2: #CFD9E8;
     --vs-side: #FFFFFF; --vs-top: #FFFFFF;
-    --vs-ink: #0F1B2D; --vs-ink-2: #3B4A63; --vs-ink-3: #64748B; --vs-ink-4: #64748B;
-    --vs-orange: #E87412; --vs-orange-2: #F99A3C; --vs-orange-ink: #FFFFFF;
+    --vs-ink: #0F1B2D; --vs-ink-2: #33415A; --vs-ink-3: #55637A; --vs-ink-4: #55637A;
+    --vs-orange: #E87412; --vs-orange-2: #F99A3C; --vs-orange-ink: #2A1400;
     --vs-violet: #5B34D6; --vs-violet-deep: #3B1E9E;
     --vs-cyan: #0A8F86; --vs-mint: #0B8A57; --vs-blue: #1B6EA8; --vs-blue-2: #2479B8;
     --vs-red: #C4304A; --vs-amber: #A87A08;
-    --vs-on-grad: linear-gradient(90deg, #269ACD, #5E5EA6);
+    --vs-on-grad: linear-gradient(90deg, #1C7BB0, #4B4B99);
     --vs-cta-grad: linear-gradient(180deg, #F99A3C, #E87412);
     --vs-cta-glow: 0 6px 16px rgba(232,116,18,.28);
     --vs-shadow: 0 8px 20px rgba(16,32,64,.08);
@@ -389,6 +389,7 @@ html[data-boq-theme="light"] .gd-kpi.is-blue .gd-kpi-ic { color: #1B6EA8; }
 .gd-evm-bare > div { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--vs-panel-2); border: 1px solid var(--vs-hair); }
 .gd-evm-bare span { font-size: 11.5px; color: var(--vs-ink-3); }
 .gd-evm-note { margin: 0; line-height: 1.6; }
+.gd-evm-sub { font-style: normal; font-size: 11px; color: var(--vs-ink-4); margin-top: 2px; }
 .gd-evm-cta { align-self: flex-start; white-space: nowrap; margin: 2px 0 2px; }
 .gd-evm-bare b { font-size: 18px; font-weight: 700; color: var(--vs-ink); white-space: nowrap; }
 .gd-evm-cta { margin-inline-start: 8px; }
@@ -409,3 +410,53 @@ html[data-boq-theme="light"] .gd-side-undo .boq-btn:disabled { opacity: .45; }
 .gd-top-undo .gd-top-ico { font-size: 15px; }
 .gd-top-undo .gd-top-ico:disabled { opacity: .55; cursor: default; }
 .gd-top-undo .gd-top-ico { font-size: 16px; line-height: 1; }
+
+/* كارت «المشروع الحالي» في السايدبار: يفضل كامل في الآخر ومحصلوش قص */
+@media (min-width: 861px) {
+  html[data-boq-theme="midnight"] .boq-side-proj,
+  html[data-boq-theme="light"] .boq-side-proj { position: sticky; bottom: 0; z-index: 3; }
+  html[data-boq-theme="midnight"] .boq-side-proj { background: #0B1F3A; box-shadow: 0 -12px 22px -14px rgba(3,12,26,.95); }
+  html[data-boq-theme="light"] .boq-side-proj { background: #FFFFFF; box-shadow: 0 -12px 22px -14px rgba(15,35,64,.18); }
+}
+
+/* تباين الليبلات الصغيرة: كل نص 11–13px لازم يعدي 4.5:1 على أرضية الكارت */
+html[data-boq-theme="midnight"] .boq-caption,
+html[data-boq-theme="light"] .boq-caption,
+html[data-boq-theme="midnight"] .boq-verline,
+html[data-boq-theme="light"] .boq-verline,
+html[data-boq-theme="midnight"] .boq-ver,
+html[data-boq-theme="light"] .boq-ver { color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .boq-side button,
+html[data-boq-theme="midnight"] .boq-side a,
+html[data-boq-theme="light"] .boq-side button,
+html[data-boq-theme="light"] .boq-side a { color: var(--vs-ink-2); }
+html[data-boq-theme="midnight"] .gd-cta, html[data-boq-theme="midnight"] .boq-btn.is-primary,
+html[data-boq-theme="light"] .gd-cta, html[data-boq-theme="light"] .boq-btn.is-primary { color: var(--vs-orange-ink); }
+html[data-boq-theme="midnight"] .gd-top-av { color: #0A1B31; }
+html[data-boq-theme="light"] .gd-top-av { color: #FFFFFF; }
+html[data-boq-theme="midnight"] .gd-evm-sub { color: var(--vs-ink-3); }
+
+/* ليبلات 9.5–11.5px كانت #7E8CA6 (4.26:1) — ترفع لـ ≥4.5:1 في المظهرين */
+html[data-boq-theme="midnight"] .gd-note,
+html[data-boq-theme="midnight"] .gd-gantt-axis span,
+html[data-boq-theme="midnight"] .gd-quick-label small,
+html[data-boq-theme="midnight"] .gd-empty,
+html[data-boq-theme="midnight"] .gd-quick-ic { color: var(--vs-ink-3); }
+html[data-boq-theme="light"] .gd-note,
+html[data-boq-theme="light"] .gd-gantt-axis span,
+html[data-boq-theme="light"] .gd-quick-label small,
+html[data-boq-theme="light"] .gd-empty,
+html[data-boq-theme="light"] .gd-quick-ic { color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .gd-chips button.is-on,
+html[data-boq-theme="light"] .gd-chips button.is-on { background: linear-gradient(90deg, #1B6FA8, #4A4A93); color: #FFFFFF; }
+html[data-boq-theme="light"] .gd-top-av { color: #2A1400; }
+html[data-boq-theme="light"] .boq-top input::placeholder { color: #55637A; }
+
+html[data-boq-theme="midnight"] .boq-useravatar,
+html[data-boq-theme="light"] .boq-useravatar { color: #2A1400; }
+html[data-boq-theme="midnight"] .gd-row p,
+html[data-boq-theme="light"] .gd-row p { color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .boq-top input::placeholder,
+html[data-boq-theme="light"] .boq-top input::placeholder,
+html[data-boq-theme="midnight"] .boq-search input::placeholder,
+html[data-boq-theme="light"] .boq-search input::placeholder { color: var(--vs-ink-3); }
