@@ -4194,7 +4194,7 @@ export function App() {
                         <a className="lp-start" href={waPlanUrl('monthly')} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
                         <a className="lp-start is-alt" href={waPlanUrl('yearly')} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
                     </div>
-                    <button type="button" className="lp-ghost" onClick={goLogin}>سجّل الدخول الأول</button>
+                    <button type="button" className="lp-ghost" onClick={goLogin}>ابدأ الآن</button>
                 </div>
             </section></>}
             {!landing && <aside className="boq-ob-side" aria-hidden="true">
@@ -4223,7 +4223,7 @@ export function App() {
                 <div className="boq-ob-form">
                     <label className="boq-field"><span>البريد الإلكتروني</span><input type="email" autoComplete="email" placeholder="مثال: name@mail.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} /></label>
                     <label className="boq-field"><span>كلمة السر</span><input type="password" autoComplete="current-password" placeholder="6 حروف أو أكتر" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} /></label>
-                    <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>دخول</button>
+                    <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>ادخل</button>
                     <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>إنشاء حساب</button>
                     <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت كلمة السر</button>
                 </div>
