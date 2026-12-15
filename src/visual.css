@@ -616,3 +616,7 @@ html[data-boq-theme="midnight"] .boq-bar.is-critical,
 html[data-boq-theme="light"] .boq-bar.is-critical { color: var(--vs-on-accent) !important; }
 html[data-boq-theme="midnight"] .boq-lib-add .boq-btn,
 html[data-boq-theme="light"] .boq-lib-add .boq-btn { color: var(--vs-ghost-ink) !important; }
+
+/* كروت تحليل الجدول: الخلفية كانت إنلاين غامقة في المظهرين، فالنص الغامق في الفاتح كان على غامق */
+html[data-boq-theme="midnight"] { --boq-gcard-bg: linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92)); --boq-gcard-line: rgba(122,168,255,.18); }
+html[data-boq-theme="light"] { --boq-gcard-bg: #FFFFFF; --boq-gcard-line: #DCE5F2; }

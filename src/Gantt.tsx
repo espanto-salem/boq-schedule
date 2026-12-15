@@ -1680,7 +1680,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             const pathLine = chain.length ? `${chain.slice(0, 5).map((it) => it.code || it.id.slice(0, 4)).join(' ← ')}${chain.length > 5 ? ` ← +${chain.length - 5}` : ''}` : '—';
 
             const card = (title: string, body: React.ReactNode) => (
-                <div key={title} className="boq-gcard" style={{ background: 'linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
+                <div key={title} className="boq-gcard" style={{ background: 'var(--boq-gcard-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ds-ink)', marginBottom: 6 }}>{title}</div>
                     {body}
                 </div>
