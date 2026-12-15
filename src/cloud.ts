@@ -28,6 +28,14 @@ export const ekey = (email: string) => email.trim().toLowerCase().replace(/\./g,
 export const DATA_CHAR_CAP = 5000000;
 // الحجم الحقيقي بالملي: TextEncoder بيعدّ بايتات UTF-8 فعلية (مش تقدير من عدد الحروف)
 export const utf8Bytes = (s: string): number => { try { return new TextEncoder().encode(s).length; } catch (e) { void e; return s.length * 2; } };
+// آخر N قرار مراجعة بيتحفظوا في السحابة: سجل المراجعة كان 1,596,806 حرف في مشروع 1,192 بند (39% من السقف)،
+// وبيكبر مع كل قرار. القرارات القديمة مش محتاجة تتزامن كل مرة — النسخة الكاملة بتفضل على الجهاز اللي كتبها.
+export const FEEDBACK_TAIL = 200;
+export const payloadOf = (project: unknown): string => {
+    const pr = project as { feedback?: unknown[] } | null;
+    if (!pr || !Array.isArray(pr.feedback) || pr.feedback.length <= FEEDBACK_TAIL) return JSON.stringify(project);
+    return JSON.stringify({ ...(pr as object), feedback: pr.feedback.slice(-FEEDBACK_TAIL) });
+};
 export const fmtSize = (bytes: number): string => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
 /** فيه سجل دخول متخزن على الجهاز؟ — بيفرّق بين «مفيش حساب» و«الحساب موجود والاسترجاع لسه بيفشل» */
 export function hasStoredAuth(): boolean {

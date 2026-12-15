@@ -1891,7 +1891,7 @@ export function App() {
         const m = cm;
         if (!m || !cUser || cBlocked) { setCMsg('اتعملت نسخة على جهازك. سجّل الدخول عشان النسخ تتحفظ في حسابك وتفتحها من أي جهاز.'); return; }
         const cid = uid() + uid();
-        const data = JSON.stringify(copyProject);
+        const data = cm.payloadOf(copyProject);
         setCBusy(true); setCSavingId(nid);
         void m.createRemote(cid, cUser, copyName, data).then(async (ts) => {
             const ok = await m.confirmRemote(cid, data);
@@ -1908,7 +1908,7 @@ export function App() {
         const m = cm;
         if (!m || !cUser || cBlocked) { setToast('المشروع محفوظ على جهازك. سجّل الدخول عشان يتحفظ في حسابك ويتفتح من أي جهاز.'); return; }
         if (!cid) { void enableCloudFor(current.id); return; }
-        const data = JSON.stringify(project);
+        const data = cm.payloadOf(project);
         setCMsg(null); setCSideMsg(null);
         setCBusy(true); setCSavingId(current.id);
         setAckId('');
@@ -1943,7 +1943,7 @@ export function App() {
             // معرّف ثابت لمحاولات الحفظ: لو المحاولة فشلت بعد ما المستند اتحفظ، إعادة المحاولة بتكمل على نفس المستند
             // بدل ما تعمل مستند وصف مكتبة جداد بنفس الاسم (ده كان سبب الصفوف المكررة)
             const cid = entry.pendingCid || (uid() + uid());
-            const data = JSON.stringify(entry.project);
+            const data = cm.payloadOf(entry.project);
             const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
             if (!entry.pendingCid) commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, pendingCid: cid } : x)) });
             const stopTick = cloudSaveProgress(entry.project.items.length, cm.utf8Bytes(data), saySave);
@@ -2179,7 +2179,7 @@ export function App() {
         // مفيش تغيير حقيقي: بنحدّث العلامات وبس — مفيش كتابة على المكتبة ولا savedAt بيتحرك
         if (JSON.stringify(next) === localJson) {
             revRef.current[cid] = r.updatedAt;
-            lastSent.current[cid] = JSON.stringify(np);
+            lastSent.current[cid] = cm.payloadOf(np);
             setAckId(cid);
             return;
         }
@@ -2225,7 +2225,7 @@ export function App() {
             }, 3000);
             return () => window.clearTimeout(t0);
         }
-        const data = JSON.stringify(project);
+        const data = cm.payloadOf(project);
         if (lastSent.current[cid] === data) { setSyncState('synced'); return undefined; }
         setCMsg(null); setCSideMsg(null);
         setSyncNote('بيحفظ في السحابة…');
@@ -2378,7 +2378,7 @@ export function App() {
         // هل فيه شغل على الجهاز لسه ما اترفعش للسحابة؟ لو أيوه، المسح بيضيّعه
         const local = libRef.current.list.find((x) => x.cloudId === row.id);
         const sent = lastSent.current[row.id];
-        const dirty = !!(local && sent !== undefined && sent !== JSON.stringify(local.project));
+        const dirty = !!(local && sent !== undefined && sent !== cm.payloadOf(local.project));
         setCDel({ id: row.id, name: row.name, dirty });
     };
     const doDeleteCloudRow = async (keepLocal = false) => {
@@ -2465,7 +2465,7 @@ export function App() {
         setCBusy(true); setCSavingId(libRef.current.current);
         try {
             const cid = uid() + uid();
-            const data = JSON.stringify(project);
+            const data = cm.payloadOf(project);
             const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
             const stopTick = cloudSaveProgress(project.items.length, data.length, saySave);
             let ts: number;
