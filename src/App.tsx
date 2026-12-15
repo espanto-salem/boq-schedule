@@ -3088,7 +3088,16 @@ export function App() {
             return { ...it, shortLabel: s };
         });
         if (!changed) return;
-        commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === cur.id ? { ...x, project: { ...x.project, items } } : x)) });
+        // حارس التصادم: بندين مختلفين مايطلعوش بنفس الاسم المختصر — بنضيف الكود أو تفصيلة مميزة
+        const seen = new Map<string, number>();
+        items.forEach((it) => { const k = it.shortLabel || it.name; seen.set(k, (seen.get(k) || 0) + 1); });
+        const fixed = items.map((it) => {
+            const k = it.shortLabel || it.name;
+            if ((seen.get(k) || 0) < 2) return it;
+            const tag = it.code ? ` · ${it.code}` : ` · ${String(it.name).trim().slice(-6)}`;
+            return { ...it, shortLabel: `${k}${tag}` };
+        });
+        commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === cur.id ? { ...x, project: { ...x.project, items: fixed } } : x)) });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lib.current]);
     // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)

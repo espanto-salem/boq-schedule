@@ -482,7 +482,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     };
     // عرض خلية الاسم بيتحسب من نفس أرقام التخطيط (عرض الليبل ناقص باقي الأعمدة) — مش من قياس عنصر ممكن يبقى مش هو
     const nameCellPxRef = useRef(0);
-    const nameFits = (text: string): boolean => nameCellPxRef.current > 0 && textW(text) <= nameCellPxRef.current - 20;
+    const nameFits = (text: string): boolean => nameCellPxRef.current > 0 && textW(text) <= nameCellPxRef.current - 34;
     // قص عند حد كلمة لحد ما النص يدخل فعليًا — ده اللي يضمن صفر قطع في أي عرض
     const fitTo = (text: string, w: number): string => {
         if (w <= 0) return text;
@@ -496,7 +496,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const labelFor = (it: { name: string; shortLabel?: string }): string => {
         const short = it.shortLabel || shortName(it.name, '', false, 0);
         if (nameMode === 'full') return it.name;
-        const w = Math.max(40, nameCellPxRef.current - 20);
+        const w = Math.max(40, nameCellPxRef.current - 34);
         if (nameMode === 'short') return fitTo(short, w);
         if (nameFits(it.name)) return it.name;
         return fitTo(short, w);
@@ -1028,7 +1028,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
     const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
     // أقل من 1024 الأسهم بتتكوّم فوق بعضها: الافتراضي «الحرج بس»، والباقي يظهر من لوحة «الأسهم» أو عند تحديد بند
-    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(false);
+    // الافتراضي «الحرج بس» على كل العروض؛ «كل الأسهم» اختيار من لوحة الأسهم
+    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(true);
 
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
@@ -1057,7 +1058,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -1066,7 +1067,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         {(() => {
             // أرقام حقيقية من الجدول المحسوب (CPM) — مفيش رقم مُقدَّر
             const real = schedule.items.filter((it) => !it.milestone);
-            const done = real.length ? Math.round((real.reduce((c, it) => c + Math.min(100, Math.max(0, Number(it.progress) || 0)) * Math.max(1, it.dur), 0) / real.reduce((c, it) => c + Math.max(1, it.dur), 0)) * 100) : 0;
+            // فرق حقيقي: «مفيش إدخال خالص» ≠ «إدخال بقيمة صفر»
+            const anyProgress = real.some((it) => it.progress !== null && it.progress !== undefined);
+            const done = real.length ? Math.round(real.reduce((c, it) => c + Math.min(100, Math.max(0, Number(it.progress) || 0)) * Math.max(1, it.dur), 0) / real.reduce((c, it) => c + Math.max(1, it.dur), 0)) : 0;
+            const doneTxt = anyProgress ? `${done}%` : 'غير مسجّل';
+            const doneSub = anyProgress ? 'مرجّحة بمدة البنود' : 'مفيش نسبة منفّذة مسجّلة على أي بند';
             const maxFloat = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
             const miles = schedule.items.filter((it) => it.milestone || it.dur === 0).length;
             const card = (label: string, value: string, sub: string, accent: string, icon: string, iconBg: string) => (
@@ -1081,8 +1086,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             );
             return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
                 {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE', '⏳', '#7A5CFF')}
-                {card('نسبة الإنجاز', `${done}%`, 'مرجّحة بمدة البنود', '#7ED0FF', '◎', '#2F7BE5')}
-                {card('الهامش الكلي (Float)', `${arDay(maxFloat)}`, 'أكبر هامش في الجدول', '#F4A052', '↔', '#E8792B')}
+                {card('نسبة الإنجاز', doneTxt, doneSub, '#7ED0FF', '◎', '#2F7BE5')}
+                {card('أطول مسار حر', `${arDay(maxFloat)}`, 'أكبر TF لبند من حساب CPM (مش فرق تواريخ)', '#F4A052', '↔', '#E8792B')}
                 {card('عدد المعالم', `${miles}`, `من ${schedule.items.length} نشاط`, '#C9B6FF', '◆', '#38B6C4')}
             </div>;
         })()}
@@ -1214,7 +1219,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             >
                                 {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{labelFor(row.item)}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name} aria-label={row.item.name} tabIndex={0}>{labelFor(row.item)}{row.item.milestone && nameFits(row.item.name) ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
@@ -1352,15 +1357,16 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const x2 = (link.x2 / 100) * w;
                             const y2 = yPx(link.y2);
                             const isCrit = link.hot;
-                            const stroke = isCrit ? '#FF0000' : linkColor;
-                            const strokeW = isCrit ? 1.3 : 0.9;
+                            // زي المرجع: خط رفيع فاتح (سماوي/رمادي شفاف)، والحرج بيتعلّم بالبار البرتقالي مش بخط أحمر تخين
+                            const stroke = isCrit ? 'rgba(170, 220, 255, 0.62)' : 'rgba(150, 180, 210, 0.42)';
+                            const strokeW = 1;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
                             const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');
                             const head = link.overlap
                                 ? ``
                                 : ``;
-                            const baseOpacity = focusId && !near ? 0.16 : isCrit ? 1 : link.drive ? 0.85 : 0.5;
+                            const baseOpacity = focusId && !near ? 0.12 : 1;
                             return <g key={position} opacity={baseOpacity}>
                                 <polyline
                                     points={pts}

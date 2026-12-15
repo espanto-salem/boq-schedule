@@ -5272,3 +5272,7 @@ html body .boq-gantt .boq-glegend > span {
     font-size: 11px;
 }
 html body .boq-gantt .boq-key { border-radius: 999px; }
+
+/* الإطار الأحمر حوالين البار: مقفول افتراضيًا، بيتفعّل من لوحة الأسهم («ميّز الحرج بلون») */
+html body .boq-gantt .boq-bar.is-critical { border-color: transparent !important; }
+html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(255, 120, 90, .95) !important; border-width: 1.5px !important; }
