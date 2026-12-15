@@ -468,9 +468,12 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const headNameRef = useRef<HTMLSpanElement>(null);
     const [nameCellW, setNameCellW] = useState(0);
     // قياس نص فعلي (canvas measureText) مش تخمين عدد حروف
+    // القياس لازم يكون بخط الخلية اللي بتتعرض فعلًا (خط صفوف البنود)، مش بخط رأس العمود — الخطين مش نفس الحجم،
+    // فكان القياس بيطلع أصغر من الرسم الحقيقي وبيسيب قطع 4 بكسل في 768.
     const textW = (text: string): number => {
         try {
-            const el = headNameRef.current;
+            const body = rootRef.current ? (rootRef.current.querySelector('.boq-gbody .boq-glabel.is-item .boq-gname') as HTMLElement | null) : null;
+            const el = body || headNameRef.current;
             const cs = el ? getComputedStyle(el) : null;
             const font = cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '12px system-ui';
             const cv = (textW as unknown as { cv?: HTMLCanvasElement }).cv || ((textW as unknown as { cv?: HTMLCanvasElement }).cv = document.createElement('canvas'));
@@ -1419,19 +1422,140 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             const minFf = schedule.items.length ? Math.min(...schedule.items.map((it) => it.ff || 0)) : 0;
             const miles = schedule.items.filter((it) => it.milestone || it.dur === 0).slice(0, 7);
             const base = baselinePlan;
-            const baseDur = base && Array.isArray(base.items) ? base.items.reduce((c, it) => Math.max(c, Number(it.ef) || 0), 0) : 0;
-            const box = (title: string, rows: { k: string; v: string }[]) => (
+            const baseVals = base && base.items ? Object.values(base.items) : [];
+            const baseDur = base ? (Number(base.total) || baseVals.reduce((c, it) => Math.max(c, Number(it.ef) || 0), 0)) : 0;
+            const arPaths = (n: number): string => (n === 1 ? 'مسار واحد' : n === 2 ? 'مسارين' : n <= 10 ? `${n} مسارات` : `${n.toLocaleString('en-US')} مسار`);
+            const capNum = Number((project as { capacity?: number }).capacity) || 0;
+
+            // ١) المسار الحرج المحرّك: من آخر بند حرج نرجع لسابق حرج بيحدد بدايته — كله من حسابات CPM نفسها
+            const critMap = new Map(crit.map((it) => [it.id, it] as const));
+            let tail: Computed | null = null;
+            for (const it of crit) if (!tail || it.ef > tail.ef || (it.ef === tail.ef && it.dur > tail.dur)) tail = it;
+            const chain: Computed[] = [];
+            const seenChain = new Set<string>();
+            let walk: Computed | null = tail;
+            while (walk && !seenChain.has(walk.id)) {
+                seenChain.add(walk.id);
+                chain.unshift(walk);
+                const at = walk.es;
+                const prev = (walk.preds || []).map((p) => critMap.get(p.id)).filter((x): x is Computed => !!x && x.ef <= at).sort((a, b) => b.ef - a.ef)[0];
+                walk = prev || null;
+            }
+            // مدة المسار = من بداية أول بند على المسار لآخر يوم فيه (مش مجموع المدد — فيه فراغات من اللاج/العلاقات غير FS)
+            const chainDur = chain.length ? chain[chain.length - 1].ef - chain[0].es : schedule.total;
+
+            // ٢) عدّ المسارات من شبكة العلاقات نفسها (مش تخمين): مسارات الشبكة + المسارات الحرجة (كل روابطها محرّكة)
+            const ids = new Set(real.map((it) => it.id));
+            const next = new Map<string, string[]>();
+            const indeg = new Map<string, number>();
+            real.forEach((it) => { next.set(it.id, []); indeg.set(it.id, 0); });
+            real.forEach((it) => (it.preds || []).forEach((p) => {
+                if (ids.has(p.id) && p.id !== it.id) {
+                    (next.get(p.id) as string[]).push(it.id);
+                    indeg.set(it.id, (indeg.get(it.id) || 0) + 1);
+                }
+            }));
+            const order: string[] = real.filter((it) => (indeg.get(it.id) || 0) === 0).map((it) => it.id);
+            const deg = new Map(indeg);
+            for (let i = 0; i < order.length; i += 1) {
+                const v = order[i];
+                (next.get(v) || []).forEach((w) => { const d = (deg.get(w) || 0) - 1; deg.set(w, d); if (d === 0) order.push(w); });
+            }
+            const acyclic = order.length === real.length;
+            const CAP = 1000000;
+            const cnt = new Map<string, number>();
+            order.forEach((v) => cnt.set(v, (indeg.get(v) || 0) === 0 ? 1 : 0));
+            order.forEach((v) => { const c = cnt.get(v) || 0; (next.get(v) || []).forEach((w) => cnt.set(w, Math.min(CAP, (cnt.get(w) || 0) + c))); });
+            const totalPaths = real.filter((it) => (next.get(it.id) || []).length === 0).reduce((c, it) => Math.min(CAP, c + (cnt.get(it.id) || 0)), 0);
+            const cNext = new Map<string, string[]>();
+            const cIn = new Map<string, number>();
+            crit.forEach((it) => { cNext.set(it.id, []); cIn.set(it.id, 0); });
+            crit.forEach((it) => (it.preds || []).forEach((p) => { const src = critMap.get(p.id); if (src && src.ef === it.es) { (cNext.get(src.id) as string[]).push(it.id); cIn.set(it.id, (cIn.get(it.id) || 0) + 1); } }));
+            const cOrder: string[] = crit.filter((it) => (cIn.get(it.id) || 0) === 0).map((it) => it.id);
+            const cDeg = new Map(cIn);
+            for (let i = 0; i < cOrder.length; i += 1) {
+                const v = cOrder[i];
+                (cNext.get(v) || []).forEach((w) => { const d = (cDeg.get(w) || 0) - 1; cDeg.set(w, d); if (d === 0) cOrder.push(w); });
+            }
+            const cCnt = new Map<string, number>();
+            cOrder.forEach((v) => cCnt.set(v, (cIn.get(v) || 0) === 0 ? 1 : 0));
+            cOrder.forEach((v) => { const c = cCnt.get(v) || 0; (cNext.get(v) || []).forEach((w) => cCnt.set(w, Math.min(999, (cCnt.get(w) || 0) + c))); });
+            const critPaths = crit.filter((it) => (cNext.get(it.id) || []).length === 0).reduce((c, it) => Math.min(999, c + (cCnt.get(it.id) || 0)), 0);
+
+            // ٣) الأطقم: مجموع أطقم البنود الشغّالة كل يوم (من حقل «عدد الأطقم» في كل بند)
+            const span = Math.max(1, total);
+            const perDay: number[] = new Array(span).fill(0);
+            real.forEach((it) => { const c = Math.max(0, Number(it.crew) || 0); if (!c) return; for (let d = Math.max(0, it.es); d < Math.min(span, it.ef); d += 1) perDay[d] += c; });
+            const peak = perDay.reduce((m, v) => Math.max(m, v), 0);
+            const avg = perDay.reduce((a, b) => a + b, 0) / span;
+            const overCap = capNum > 0 ? perDay.filter((v) => v > capNum).length : 0;
+            const BARS = 26;
+            const hist = Array.from({ length: BARS }, (_, i) => {
+                const a = Math.floor((i * span) / BARS);
+                const b = Math.max(a + 1, Math.floor(((i + 1) * span) / BARS));
+                let sum = 0;
+                for (let d = a; d < b && d < span; d += 1) sum += perDay[d];
+                return sum / Math.max(1, b - a);
+            });
+            const histMax = hist.reduce((m, v) => Math.max(m, v), 0);
+
+            // شبكة المسار الحرج: S ← بنود المسار (أول ٣ وآخر ٣ لو طويل) ← F
+            const nodes: { t: string; full: string }[] = [];
+            const nodeOf = (it: Computed) => ({ t: (it.code || it.id).slice(0, 6), full: `${it.code ? `${it.code} · ` : ''}${(it.shortLabel || it.name).slice(0, 60)} (${arDay(Math.max(1, it.dur))})` });
+            if (chain.length <= 4) chain.forEach((it) => nodes.push(nodeOf(it)));
+            else {
+                chain.slice(0, 1).forEach((it) => nodes.push(nodeOf(it)));
+                nodes.push({ t: `+${chain.length - 3}`, full: `+${chain.length - 3} بند في نفس المسار` });
+                chain.slice(-2).forEach((it) => nodes.push(nodeOf(it)));
+            }
+            const flow = [{ t: 'S', full: 'بداية المشروع' }, ...nodes, { t: 'F', full: 'نهاية المشروع' }];
+            const pathLine = chain.length ? `${chain.slice(0, 5).map((it) => it.code || it.id.slice(0, 4)).join(' ← ')}${chain.length > 5 ? ` ← +${chain.length - 5}` : ''}` : '—';
+
+            const box = (title: string, rows: { k: string; v: string; tip?: string }[], extra?: React.ReactNode) => (
                 <div key={title} className="boq-gcard" style={{ background: 'linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ds-ink)', marginBottom: 6 }}>{title}</div>
+                    {extra}
                     {rows.map((r) => <div key={r.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, padding: '3px 0', borderTop: '1px solid rgba(122,168,255,.10)' }}>
-                        <span style={{ color: 'var(--ds-ink-3)' }}>{r.k}</span><b style={{ color: 'var(--ds-ink)' }}>{r.v}</b>
+                        <span style={{ color: 'var(--ds-ink-3)' }} title={r.tip}>{r.k}</span><b style={{ color: 'var(--ds-ink)', textAlign: 'end', overflowWrap: 'anywhere', minWidth: 0 }}>{r.v}</b>
                     </div>)}
                 </div>
             );
-            return <div className="boq-gcards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, marginTop: 10 }} role="group" aria-label="تحليل الجدول">
+            return <div className="boq-gcards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginTop: 10, alignItems: 'stretch' }} role="group" aria-label="تحليل الجدول">
+                {box('شبكة المسار الحرج', [
+                    { k: 'مدة المسار الحرج', v: arDay(chainDur), tip: 'من بداية أول بند على المسار لآخر يوم فيه — لازم يساوي مدة المشروع' },
+                    { k: 'بنود المسار المحرّك', v: `${chain.length} من ${real.length}` },
+                ], <>
+                    <svg viewBox="0 0 176 34" style={{ width: '100%', height: 34, display: 'block', marginBottom: 2 }} role="img" aria-label={`شبكة المسار الحرج: ${pathLine}`}>
+                        {flow.map((nd, i) => {
+                            const slot = (176 - 6) / flow.length;
+                            const x = 3 + i * slot;
+                            const isEnd = nd.t === 'S' || nd.t === 'F';
+                            const w = Math.max(16, slot - 5);
+                            return <g key={`${nd.t}-${i}`}>
+                                {i > 0 ? <line x1={x - 5} y1={17} x2={x} y2={17} stroke="rgba(170,220,255,.55)" strokeWidth={1} /> : null}
+                                <rect x={x} y={8} width={w} height={18} rx={4} fill={isEnd ? 'rgba(122,168,255,.22)' : 'rgba(10,22,40,.85)'} stroke={isEnd ? 'rgba(170,220,255,.7)' : 'rgba(255,140,120,.85)'} strokeWidth={1}>
+                                    <title>{nd.full}</title>
+                                </rect>
+                                <text x={x + w / 2} y={20.5} textAnchor="middle" fontSize={8.5} fill="var(--ds-ink)">{nd.t}</text>
+                            </g>;
+                        })}
+                    </svg>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', fontSize: 10.5, color: 'var(--ds-ink-3)', marginBottom: 2 }}>
+                        <span>المسار:</span>
+                        {chain.slice(0, 5).map((it, i) => (
+                            <span key={it.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <bdi>{it.code || it.id.slice(0, 4)}</bdi>
+                                {i < Math.min(chain.length, 5) - 1 ? <span aria-hidden="true">←</span> : null}
+                            </span>
+                        ))}
+                        {chain.length > 5 ? <span>{`+${chain.length - 5}`}</span> : null}
+                    </div>
+                </>)}
                 {box('تحليل CPM', [
                     { k: 'مدة المشروع (CPM)', v: arDay(schedule.total) },
-                    { k: 'أنشطة على المسار الحرج', v: `${crit.length} من ${real.length}` },
+                    { k: 'مدة المسار الحرج', v: arDay(chainDur) },
+                    { k: 'مسارات الشبكة', v: acyclic ? (totalPaths >= CAP ? `أكتر من ${CAP}` : arPaths(totalPaths)) : 'شبكة فيها حلقة', tip: 'عدد المسارات من بدايات الشبكة لآخرها محسوب من العلاقات المعتمدة' },
+                    { k: 'مسارات حرجة', v: acyclic ? (critPaths >= 999 ? 'أكتر من 999' : arPaths(critPaths)) : '—', tip: 'المسار الحرج = كل روابطه محرّكة (نهاية السابق = بداية اللاحق) وكل بنوده على المسار الحرج' },
                     { k: 'أقصى هامش كلي (TF)', v: arDay(maxTf) },
                     { k: 'أقل هامش حر (FF)', v: arDay(minFf) },
                 ])}
@@ -1439,15 +1563,28 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     ? [
                         { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
                         { k: 'انحراف المدة', v: `${schedule.total - baseDur >= 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
-                        { k: 'تاريخ الانتهاء الحالي', v: fmtDate(dateFor(schedule.total)) },
+                        { k: 'الانتهاء المخطط', v: fmtDate(dateFor(project.start, Math.max(0, baseDur - 1), project.weekend)) },
+                        { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
                     ]
                     : [{ k: 'الحالة', v: 'مفيش خط أساس مثبّت' }])}
-                {box('المسار الحرج', [
-                    { k: 'أول نشاط حرج', v: (crit[0]?.name || '—').slice(0, 22) },
-                    { k: 'آخر نشاط حرج', v: (crit[crit.length - 1]?.name || '—').slice(0, 22) },
-                    { k: 'إجمالي مدة الأنشطة الحرجة', v: arDay(crit.reduce((c, it) => c + Math.max(1, it.dur), 0)) },
-                ])}
-                {box('المعالم الرئيسية', miles.length ? miles.map((it) => ({ k: dstr(it.es), v: (it.shortLabel || it.name).slice(0, 20) })) : [{ k: 'الحالة', v: 'مفيش معالم' }])}
+                {box('الموارد (الأطقم)', peak > 0
+                    ? [
+                        { k: 'أقصى أطقم في يوم', v: `${Math.round(peak * 10) / 10} طقم` },
+                        { k: 'متوسط الأطقم اليومي', v: `${Math.round(avg * 10) / 10} طقم` },
+                        { k: 'الطاقة اليومية', v: capNum > 0 ? `${capNum} طقم` : 'مش محددة' },
+                        { k: capNum > 0 ? 'أيام فوق الطاقة' : 'الاستغلال', v: capNum > 0 ? `${overCap} يوم` : 'محتاج طاقة محددة', tip: capNum > 0 ? 'أيام مجموع الأطقم فيها أكبر من الطاقة اليومية المحددة' : 'الاستغلال % بيتحسب لما تحدد الطاقة اليومية في إعدادات المشروع' },
+                    ]
+                    : [{ k: 'الحالة', v: 'مفيش أطقم مسجلة على البنود' }], peak > 0 ? (
+                        <svg viewBox="0 0 300 40" style={{ width: '100%', height: 40, display: 'block', marginBottom: 2 }} role="img" aria-label={`هيستوجرام الأطقم: أقصى ${Math.round(peak)} طقم في اليوم`}>
+                            {hist.map((v, i) => {
+                                const h = histMax > 0 ? Math.max(1, (v / histMax) * 34) : 1;
+                                const bw = 300 / BARS;
+                                return <rect key={i} x={i * bw + 0.6} y={38 - h} width={Math.max(1, bw - 1.4)} height={h} rx={1.5} fill={capNum > 0 && v > capNum ? 'rgba(255,140,120,.85)' : 'rgba(122,168,255,.7)'} />;
+                            })}
+                            <line x1={0} y1={38} x2={300} y2={38} stroke="rgba(122,168,255,.35)" strokeWidth={1} />
+                        </svg>
+                    ) : undefined)}
+                {box('المعالم الرئيسية', miles.length ? miles.slice(0, 5).map((it) => ({ k: dstr(it.es), v: it.shortLabel || it.name, tip: it.name })) : [{ k: 'الحالة', v: 'مفيش معالم' }])}
             </div>;
         })()}
         <div className="boq-legend">
