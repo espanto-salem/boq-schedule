@@ -760,3 +760,12 @@ html[data-boq-theme="midnight"] .boq-tag.is-idle { background: #16233B; color: #
     .boq-top .gd-top-av { width: 40px; height: 40px; }
 }
 @media (max-width: 900px) { .boq-themes { flex-wrap: wrap; } }
+
+/* شريط النسخة (boq-verbar) كان أبيض على الداكن */
+html[data-boq-theme="midnight"] .boq-verbar {
+    background: #0E1F38; border-color: #1B2B47; box-shadow: 0 2px 10px rgba(0,0,0,.45);
+}
+html[data-boq-theme="midnight"] .boq-ver { color: #6D7C93; }
+html[data-boq-theme="midnight"] .boq-verupd { color: #93A2BA; }
+html[data-boq-theme="midnight"] .boq-verupd:hover { background: #16233B; }
+html[data-boq-theme="midnight"] .boq-verupd.is-new { color: #F4A23B; }
