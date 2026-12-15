@@ -478,7 +478,27 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             return ctx.measureText(text).width;
         } catch { return text.length * 7; }
     };
-    const nameFits = (text: string): boolean => nameCellW > 0 && textW(text) <= nameCellW - 10;
+    // عرض خلية الاسم بيتحسب من نفس أرقام التخطيط (عرض الليبل ناقص باقي الأعمدة) — مش من قياس عنصر ممكن يبقى مش هو
+    const nameCellPxRef = useRef(0);
+    const nameFits = (text: string): boolean => nameCellPxRef.current > 0 && textW(text) <= nameCellPxRef.current - 20;
+    // قص عند حد كلمة لحد ما النص يدخل فعليًا — ده اللي يضمن صفر قطع في أي عرض
+    const fitTo = (text: string, w: number): string => {
+        if (w <= 0) return text;
+        if (textW(text) <= w) return text;
+        let t = text;
+        while (t.length > 4 && textW(`${t}…`) > w) t = t.slice(0, -1);
+        const sp = t.lastIndexOf(' ');
+        const base = (sp > 4 ? t.slice(0, sp) : t).replace(/[\s\-–—:،,]+$/, '');
+        return `${base}…`;
+    };
+    const labelFor = (it: { name: string; shortLabel?: string }): string => {
+        const short = it.shortLabel || shortName(it.name, '', false, 0);
+        if (nameMode === 'full') return it.name;
+        const w = Math.max(40, nameCellPxRef.current - 20);
+        if (nameMode === 'short') return fitTo(short, w);
+        if (nameFits(it.name)) return it.name;
+        return fitTo(short, w);
+    };
     const [boxW, setBoxW] = useState(0);
     const [namePx, setNamePx] = useState(0);
     useEffect(() => {
@@ -495,7 +515,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         if (scrollRef.current) ro.observe(scrollRef.current);
         if (nameRef.current) ro.observe(nameRef.current);
         // عرض خلية الاسم الفعلي في صفوف الجسم (مش عرض صندوق الرأس) — ده اللي النص بيتعرض جواه
-        const bodyName = rootRef.current ? (rootRef.current.querySelector('.boq-gbody .boq-gname') as HTMLElement | null) : null;
+        const bodyName = rootRef.current ? ((rootRef.current.querySelector('.boq-gbody .boq-glabel.is-item .boq-gname') || rootRef.current.querySelector('.boq-gbody .boq-gname')) as HTMLElement | null) : null;
         const cellEl = bodyName || headNameRef.current;
         if (cellEl) { setNameCellW(Math.round(cellEl.getBoundingClientRect().width)); ro.observe(cellEl); }
         return () => ro.disconnect();
@@ -931,6 +951,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const labGrid = labCols.map((key) => COL_W[key]).join(' ');
     const labMin = sumPx(labCols);
     const labPx = labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0;
+    // عرض خلية الاسم = عرض الليبل ناقص باقي الأعمدة (بعد ما labPx بيتحسب)
+    const nameCellPx = Math.max(120, (labPx > 0 ? labPx : labMin) - (sumPx(labCols) - (COL_PX['name'] || 0)));
+    nameCellPxRef.current = nameCellPx;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
     const monthSegs: { label: string; from: number; to: number }[] = [];
@@ -1030,7 +1053,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} data-namew={nameCellW} className={`boq-gantt${full ? ' is-full' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -1164,7 +1187,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             >
                                 {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{nameMode === 'full' ? row.item.name : nameMode === 'short' ? (row.item.shortLabel || shortName(row.item.name, '', false, 0)) : (nameFits(row.item.name) ? row.item.name : (row.item.shortLabel || shortName(row.item.name, '', false, 0)))}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{labelFor(row.item)}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"
