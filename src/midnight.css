@@ -722,3 +722,26 @@ html[data-boq-theme="midnight"] body .boq-badge.is-ok { background: rgba(58,236,
     .boq-toast { top: 6px !important; }
     .boq-app.has-toast .boq-main { padding-top: 62px; }
 }
+
+/* جانت الموبايل (gm-*): كان ماخد ألوان فاتحة ثابتة — بقى على توكنز الليلي */
+html[data-boq-theme="midnight"] {
+    --card: var(--ds-bg1); --soft: var(--ds-raised); --line: var(--ds-hairline); --muted: var(--ds-ink-3);
+}
+html[data-boq-theme="midnight"] .gm-root { background: var(--ds-bg1); border-color: var(--ds-hairline); }
+html[data-boq-theme="midnight"] .gm-zooms,
+html[data-boq-theme="midnight"] .gm-legend { background: #0A1728; border-color: var(--ds-hairline); }
+html[data-boq-theme="midnight"] .gm-head { background: #0A1728; border-color: var(--ds-hairline); }
+html[data-boq-theme="midnight"] .gm-name { background: var(--ds-bg1); border-color: var(--ds-hairline); }
+html[data-boq-theme="midnight"] .gm-name,
+html[data-boq-theme="midnight"] .gm-head-name { color: var(--ds-ink); }
+html[data-boq-theme="midnight"] .gm-row.is-sel .gm-name { background: rgba(120,160,255,.16); }
+html[data-boq-theme="midnight"] .gm-count,
+html[data-boq-theme="midnight"] .gm-tick,
+html[data-boq-theme="midnight"] .gm-legend,
+html[data-boq-theme="midnight"] .gm-meta,
+html[data-boq-theme="midnight"] .gm-more,
+html[data-boq-theme="midnight"] .gm-sheet-grid span { color: var(--ds-ink-3); }
+html[data-boq-theme="midnight"] .gm-mline { background: #1B2B47; }
+html[data-boq-theme="midnight"] .gm-pick { background: #10223B; border-color: #22344F; }
+html[data-boq-theme="midnight"] .gm-sheet { background: #0B1A2F; }
+html[data-boq-theme="midnight"] .gm-empty { border-color: #22344F; color: var(--ds-ink-2); }
