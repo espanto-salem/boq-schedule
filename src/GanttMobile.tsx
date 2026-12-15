@@ -273,6 +273,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const zoomKeys = (Object.keys(ZOOMS) as ZoomKey[]).filter((k) => !(narrow && k === 'fit'));
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
+            <div className="gm-toolrow">
             <div className="gm-zooms" dir="rtl" title="اسحب الجدول بالعرض علشان تشوف باقي المدة">
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
@@ -286,6 +287,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
                 <span className="gm-arrcount">{arrowText}</span>
+            </div>
             </div>
             {viewOpen ? <div className="gm-viewpop" role="menu" aria-label="نوع العرض والدليل" dir="rtl">
                 <div className="gm-viewpop-row">

@@ -666,3 +666,13 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 
 /* كابشن صغير سطر واحد تحت السباركلآين — KPI مش مكان لشرح */
 .gd-spark-note { display: block; font-size: 10.5px; line-height: 1.2; margin-top: 4px; color: var(--vs-ink-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* موبايل: صف واحد بيتسحب أفقيًا — شيبس المقياس + «كل الأسهم» (الديسكتوب زي ما هو) */
+@media (max-width: 479px) {
+  html[data-boq-theme="midnight"] .gm-toolrow,
+  html[data-boq-theme="light"] .gm-toolrow { display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  html[data-boq-theme="midnight"] .gm-toolrow > .gm-zooms,
+  html[data-boq-theme="light"] .gm-toolrow > .gm-zooms,
+  html[data-boq-theme="midnight"] .gm-toolrow > .gm-arrowbar,
+  html[data-boq-theme="light"] .gm-toolrow > .gm-arrowbar { flex: 0 0 auto; margin: 0; }
+}
