@@ -66,7 +66,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [hidden, setHidden] = useState<string[]>([]);
     const rootRef = useRef<HTMLDivElement>(null);
     const [full, setFull] = useState(false);
-    const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
+    // وضع أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) · كامل · مختصر — اختيار المستخدم بيتحفظ
+    const [nameMode, setNameMode] = useState<'auto' | 'full' | 'short'>(() => {
+        try {
+            const saved = window.localStorage.getItem('boq.gantt.namemode.v1');
+            if (saved === 'full' || saved === 'short' || saved === 'auto') return saved;
+            return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1' ? 'full' : 'auto';
+        } catch { return 'auto'; }
+    });
+    const setMode = (m: 'auto' | 'full' | 'short') => { setNameMode(m); try { window.localStorage.setItem('boq.gantt.namemode.v1', m); } catch { /* التخزين مقفول */ } };
     const projKey = String((project && ((project as { id?: string }).id || (project as { name?: string }).name)) || 'default');
     const [gNameRaw] = useLocalState(`boq.gcols.${projKey}.name.v1`, 0);
     const [gNameManual, setGNameManual] = useLocalState(`boq.gcols.${projKey}.manual`, false);
@@ -455,6 +463,22 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     };
     const scrollRef = useRef<HTMLDivElement>(null);
     const nameRef = useRef<HTMLDivElement>(null);
+    const headNameRef = useRef<HTMLSpanElement>(null);
+    const [nameCellW, setNameCellW] = useState(0);
+    // قياس نص فعلي (canvas measureText) مش تخمين عدد حروف
+    const textW = (text: string): number => {
+        try {
+            const el = headNameRef.current;
+            const cs = el ? getComputedStyle(el) : null;
+            const font = cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '12px system-ui';
+            const cv = (textW as unknown as { cv?: HTMLCanvasElement }).cv || ((textW as unknown as { cv?: HTMLCanvasElement }).cv = document.createElement('canvas'));
+            const ctx = cv.getContext('2d');
+            if (!ctx) return text.length * 7;
+            ctx.font = font;
+            return ctx.measureText(text).width;
+        } catch { return text.length * 7; }
+    };
+    const nameFits = (text: string): boolean => nameCellW > 0 && textW(text) <= nameCellW - 10;
     const [boxW, setBoxW] = useState(0);
     const [namePx, setNamePx] = useState(0);
     useEffect(() => {
@@ -470,6 +494,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const ro = new ResizeObserver(measure);
         if (scrollRef.current) ro.observe(scrollRef.current);
         if (nameRef.current) ro.observe(nameRef.current);
+        // عرض خلية الاسم الفعلي في صفوف الجسم (مش عرض صندوق الرأس) — ده اللي النص بيتعرض جواه
+        const bodyName = rootRef.current ? (rootRef.current.querySelector('.boq-gbody .boq-gname') as HTMLElement | null) : null;
+        const cellEl = bodyName || headNameRef.current;
+        if (cellEl) { setNameCellW(Math.round(cellEl.getBoundingClientRect().width)); ro.observe(cellEl); }
         return () => ro.disconnect();
     }, []);
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
@@ -987,7 +1015,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <div className="boq-tgroup" role="group" aria-label="فلتر القائمة">
             <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
             <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
-            <button type="button" className={`boq-gtool is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء</span></button>
+            <button type="button" className={`boq-gtool is-wide${nameMode !== 'auto' ? ' is-on' : ''}`} aria-label="أسماء البنود" aria-pressed={nameMode !== 'auto'} title="أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) ← كامل ← مختصر" onClick={() => setMode(nameMode === 'auto' ? 'full' : nameMode === 'full' ? 'short' : 'auto')}>⇕ <span className="boq-icobtn-lbl">{nameMode === 'full' ? 'كامل' : nameMode === 'short' ? 'مختصر' : 'تلقائي'}</span></button>
         </div>
         <p className="boq-ghint">مرتبة بتاريخ البداية. اضغط على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
@@ -1002,7 +1030,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} className={`boq-gantt${full ? ' is-full' : ''}${fullNames ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={nameCellW} className={`boq-gantt${full ? ' is-full' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -1062,7 +1090,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div> : null}
             </div>
             <div className="boq-tgroup">
-                <button type="button" className={`boq-icobtn is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص (الصف بيكبر على قد الاسم)" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء</span></button>
+                <button type="button" className={`boq-icobtn is-wide${nameMode !== 'auto' ? ' is-on' : ''}`} aria-label="أسماء البنود" aria-pressed={nameMode !== 'auto'} title="أسماء البنود: تلقائي (كامل لو داخل، وإلا مختصر) ← كامل ← مختصر" onClick={() => setMode(nameMode === 'auto' ? 'full' : nameMode === 'full' ? 'short' : 'auto')}>⇕ <span className="boq-icobtn-lbl">{nameMode === 'full' ? 'كامل' : nameMode === 'short' ? 'مختصر' : 'تلقائي'}</span></button>
                 <button type="button" className={`boq-icobtn${full ? ' is-on' : ''}`} aria-label="ملء الشاشة" aria-pressed={full} title="ملء الشاشة" onClick={toggleFull}>⛶</button>
             </div>
         </div>
@@ -1090,7 +1118,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     <div ref={nameRef} className="boq-glabel is-head" style={{ gridTemplateColumns: labGrid }}>
                         {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span> : null}
                         {showCode && colVis('code') ? <React.Fragment><span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>الكود</span><ColGrip k="code" col={colIdx('code')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
-                        <span className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
+                        <span ref={headNameRef} className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
                         <ColGrip k="name" col={colIdx('name')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
                         {colVis('unit') ? <span className="boq-gunit-h" style={{ gridColumn: colIdx('unit') }} title="وحدة القياس">الوحدة</span> : null}
                         <span className="boq-gdur-h" style={{ gridColumn: colIdx('dur'), justifyContent: 'center', width: 'auto' }}>المدة</span>
@@ -1136,7 +1164,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             >
                                 {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{fullNames ? row.item.name : (row.item.shortLabel || shortName(row.item.name, '', false, 0))}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{nameMode === 'full' ? row.item.name : nameMode === 'short' ? (row.item.shortLabel || shortName(row.item.name, '', false, 0)) : (nameFits(row.item.name) ? row.item.name : (row.item.shortLabel || shortName(row.item.name, '', false, 0)))}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

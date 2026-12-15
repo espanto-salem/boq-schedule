@@ -5212,3 +5212,6 @@ html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 2px #b91c1c 
 
 /* واجهة الجانت: سطر تسمية الزرار محتاج ارتفاع يكفي الحروف العربية — كان 12px والسطر بيحتاج 15px */
 html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { display: inline-block; line-height: 1.25; }
+
+/* رأس الجانت: خلية «البند» تاخد عرض نصها بدل ما تسيب فراغ على شمالها */
+html body .boq-gantt .boq-ghead .boq-gname { justify-self: end; }
