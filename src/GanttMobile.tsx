@@ -268,9 +268,6 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
                 <button type="button" className={`boq-pill gm-viewbtn${viewOpen ? ' is-on' : ''}`} aria-label="نوع العرض والدليل" aria-expanded={viewOpen} title="نوع العرض: جانت / شبكة AON + دليل الألوان" onClick={() => setViewOpen(!viewOpen)}>▤ عرض</button>
-                {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
-                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
-                ))}
                 {/* موبايل: المقياس select واحد بارتفاع 44 بدل أربع پيلات — مواصفة 390 */}
                 <select className="boq-input gm-zoomsel" aria-label="مقياس الجدول" value={zoom} onChange={(e) => setZoom(e.target.value as ZoomKey)}>
                     {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
@@ -293,6 +290,11 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             {drawMode ? <div className="gm-linkhint" role="status">وضع الرسم شغّال: اضغط مطوّل (نص ثانية) على أي شريط — هتلاقي نقطتين، بداية على الشمال ونهاية على اليمين — واسحب لنقطة في بند تاني. نوع العلاقة بيتحدد من الطرفين.</div> : null}
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-planbar" role="toolbar" aria-label="أدوات الخطة">
+                <div className="gm-zoomgroup" role="group" aria-label="مقياس الزمن">
+                {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
+                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
+                ))}
+                </div>
                 {onSave ? <button type="button" className="gm-planbtn is-primary" disabled={!!saving} onClick={onSave}>{saving ? 'بيتحفظ…' : 'حفظ الخطة'}</button> : null}
                 {onRecompute ? <button type="button" className="gm-planbtn" onClick={onRecompute}>إعادة حساب CPM</button> : null}
                 {onAnalysis ? <button type="button" className="gm-planbtn" onClick={onAnalysis}>تحليل</button> : null}
@@ -432,7 +434,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                             <div
                                 className={`gm-bar${(it.progress || 0) >= 100 ? ' is-done' : (it.progress || 0) > 0 ? ' is-run' : ''}${it.critical ? ' is-crit' : ''}`}
-                                style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb'), touchAction: drawMode ? 'none' : undefined }}
+                                style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), touchAction: drawMode ? 'none' : undefined }}
                             />
                             {todayIndex >= 0 && todayIndex <= total ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
                         </div>

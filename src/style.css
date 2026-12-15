@@ -5415,3 +5415,14 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     /* K: كل الأرقام بلون النص الأساسي — الكورال للمشكلة الحقيقية بس (الملاحظة تحت الرقم هي اللي بتقولها) */
     html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-value { color: var(--ds-ink) !important; }
 }
+/* L: ألوان البارات من نفس توكنز مفاتيح الليجند (رمادي=لسه، أزرق=جاري، أخضر=خلص، برتقالي=حرج) */
+html body .gm-root .gm-bar { background: #94a3b8 !important; opacity: .85; }
+html body .gm-root .gm-bar.is-run { background: #1d4ed8 !important; opacity: .95; }
+html body .gm-root .gm-bar.is-done { background: #15803d !important; opacity: .95; }
+html body .gm-root .gm-bar.is-crit { background: #E8792B !important; opacity: 1; box-shadow: inset 0 0 0 1.5px #C2410C; }
+/* M: مجموعة المقياس في صف الخطة، بارتفاع لمس 44 */
+html body .gm-root .gm-zoomgroup { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 640px) {
+    html body .gm-root .gm-zoomgroup { flex: 0 0 auto; }
+    html body .gm-root .gm-zoomgroup .boq-pill { height: 44px !important; min-width: 56px !important; padding: 0 10px !important; border-radius: 12px !important; }
+}
