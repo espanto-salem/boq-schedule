@@ -3947,10 +3947,10 @@ export function App() {
     const pageChunk = winW < 700 ? 25 : 120;
     const prodChunk = winW < 700 ? 12 : 120;
     const trackChunk = winW < 700 ? 20 : 120;
-    const trackPageList = schedule.items.slice(0, trackShown);
-    // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
     // البندين المحسوبين (__start/__finish) بيتحسبوا للـCPM بس — مالهمش لازمة كصفوف في جداول البنود
     const isComputedRow = (it: { id: string }) => it.id === '__start' || it.id === '__finish';
+    const trackPageList = schedule.items.filter((it) => !isComputedRow(it)).slice(0, trackShown);
+    // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
     const itemsFiltered = useMemo(() => {
         const q = itemQ.trim();
         return applyColSort(sortItems(schedule.items)).filter((item) => !isComputedRow(item))
