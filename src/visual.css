@@ -704,3 +704,10 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
     .boq-gantt .boq-glabel .boq-gname { font-size: 13px; }
     .boq-gantt .boq-gtrack { height: 34px; min-height: 34px; }
 }
+
+/* parity: صف النشاط 34px — القاعدة اللي بتحكم الارتفاع هي min-height: calc(var(--boq-row) + 18px) في style.css */
+@media (min-width: 700px) {
+    html body .boq-gantt .boq-gbody > .boq-glabel.is-item,
+    html body .boq-gantt .boq-gbody > .boq-gtrack { height: 34px !important; min-height: 34px !important; max-height: 34px !important; }
+    html body .boq-gantt .boq-gbody > .boq-glabel.is-item, html body .boq-gantt .boq-gbody > .boq-gtrack { box-sizing: border-box; }
+}
