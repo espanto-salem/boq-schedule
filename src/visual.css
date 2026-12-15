@@ -688,3 +688,9 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
   html[data-boq-theme="midnight"] .gm-planbar > .gm-actions,
   html[data-boq-theme="light"] .gm-planbar > .gm-actions { border-top: 1px solid var(--vs-hair); padding-top: 8px; }
 }
+
+/* موبايل: سطر الليجند المضغوط بيتشال — مفتاح الألوان موجود جوه «▤ عرض»، وكان بيتزنق لدوت برتقالي */
+@media (max-width: 479px) {
+  html[data-boq-theme="midnight"] body .gm-toolrow > .gm-legend,
+  html[data-boq-theme="light"] body .gm-toolrow > .gm-legend { display: none !important; }
+}
