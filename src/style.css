@@ -1881,6 +1881,8 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 /* شارة «اقتراح تلقائي»: سطر واحد دايمًا ومتتكسرش حرف حرف في الأعمدة الضيقة */
 .boq-ai { white-space: nowrap; flex: none; width: auto; max-width: none; writing-mode: horizontal-tb; display: inline-flex; align-items: center; justify-content: center; line-height: 1.25; padding-inline: 10px; }
 
+/* قرار تصميم (مصطفى، 15/12/2026): صفحة الهبوط ثابتة غامقة في الوضعين — دي صفحة براند،
+   واللي جاي من لينك خارجي لازم يشوف نفس الشكل دايمًا. متلوّنهاش بالثيم. */
 /* صفحة الهبوط (شاشة الدخول): صفحة واحدة، الدخول جزء منها */
 html body .boq-ob.is-landing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "top top" "hero card" "price price" "proof proof" "mob mob" "feats feats" "who who" "end end"; gap: 0 48px; align-content: start; padding: 0 clamp(16px, 5vw, 72px) 56px; min-height: 100vh; background: linear-gradient(170deg, #10151f 0%, #1a2331 55%, #232f42 100%); color: #eef1f6; overflow-x: hidden; place-items: stretch; }
 .boq-ob.is-landing > * { min-width: 0; }
