@@ -964,6 +964,8 @@ export function App() {
     const [cOpenRow, setCOpenRow] = useState<string | null>(null);
     // فشل جلب مشروع سحابي من صف المكتبة — كان بيفضل ساكت والزر يرجع لحاله
     const [cRowErr, setCRowErr] = useState<string>('');
+    // علامة سجل المراجعة: العدد الكلي على الجهاز مقابل المحفوظ سحابيًا — بتظهر للمستخدم بسطر واحد
+    const [cloudFbMeta, setCloudFbMeta] = useState<{ total: number; saved: number; lastTs: string; trimmed: boolean } | null>(null);
     // الموبايل: البنود بتتعرض على دفعات، ومقاس الشاشة بيحدد حجم الدفعة
     const [itemsShown, setItemsShown] = useState(40);
     // جدول البنود التفصيلي: كنا بنفرش كل البنود مرة واحدة (4000 بند = 56 ألف عنصر في الدوم)
@@ -1895,7 +1897,7 @@ export function App() {
         const cid = uid() + uid();
         const data = cm.payloadOf(copyProject);
         setCBusy(true); setCSavingId(nid);
-        void m.createRemote(cid, cUser, copyName, data).then(async (ts) => {
+        void m.createRemote(cid, cUser, copyName, copyProject).then(async (ts) => {
             const ok = await m.confirmRemote(cid, data);
             if (!ok) { setCMsg(`اتعملت نسخة «${copyName}» على جهازك، بس الحفظ في حسابك ما اتأكدش من السيرفر — جرّب «حفظ في السحابة» تاني.`); return; }
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
@@ -1914,10 +1916,12 @@ export function App() {
         setCMsg(null); setCSideMsg(null);
         setCBusy(true); setCSavingId(current.id);
         setAckId('');
-        void m.pushRemote(cid, current.name, data).then(async (ts) => {
-            const ok = await m.confirmRemote(cid, data);
+        void m.pushRemote(cid, current.name, project).then(async (res) => {
+            const ts = res.ts; const sent = res.data;
+            const ok = await m.confirmRemote(cid, sent);
             if (!ok) { setSyncNote('الحفظ ما اتأكدش من السيرفر — جرّب تاني.'); setToast('الحفظ ما اتأكدش من السيرفر. الشغل محفوظ على جهازك — اضغط «حفظ» تاني.'); return; }
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
+            setCloudFbMeta(res.fbMeta || null);
             void m.indexTouch(cUser, cid, ts);
             setSyncNote('اتحفظ في السحابة ✓');
             setToast('اتحفظت آخر نسخة في حسابك ✓');
@@ -1950,7 +1954,7 @@ export function App() {
             if (!entry.pendingCid) commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === id ? { ...x, pendingCid: cid } : x)) });
             const stopTick = cloudSaveProgress(entry.project.items.length, cm.utf8Bytes(data), saySave);
             let ts: number;
-            try { ts = await cm.createRemote(cid, cUser, entry.name, data); } finally { stopTick(); setCSaveNote(''); }
+            try { ts = await cm.createRemote(cid, cUser, entry.name, entry.project); } finally { stopTick(); setCSaveNote(''); }
             const ack = await cm.confirmRemote(cid, data);
             if (!ack) throw new Error('unconfirmed');
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
@@ -2234,7 +2238,7 @@ export function App() {
         setSyncState('local');
         const t = setTimeout(() => {
             setSyncState('pushing');
-            cm.pushRemoteIfCurrent(cid, current.name, data, revRef.current[cid] || 0).then(async (res) => {
+            cm.pushRemoteIfCurrent(cid, current.name, projectRef.current, revRef.current[cid] || 0).then(async (res) => {
                 if (!res.ok) {
                     // حد تاني كتب بعد النسخة اللي شفناها: ممنوع نرفع فوق شغله — بندمج نسختنا مع نسخته
                     const theirs = normalize(JSON.parse(res.remote.data) as Project);
@@ -2310,6 +2314,15 @@ export function App() {
         return () => { cancelled = true; window.clearTimeout(h as number); offs.forEach((f) => f()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
+    // سطر واحد واضح عن سجل المراجعة: الكلي على الجهاز، المحفوظ سحابيًا، وآخر قرار محفوظ
+    const fbMetaLine = (): string => {
+        const local = current && Array.isArray(current.project.feedback) ? current.project.feedback.length : 0;
+        const meta = (current && (current.project as { feedbackMeta?: { total: number; saved: number; lastTs: string } }).feedbackMeta) || cloudFbMeta;
+        if (!meta || !meta.total) return '';
+        const when = meta.lastTs ? String(meta.lastTs).slice(0, 10) : '';
+        if (local > meta.saved) return `سجل المراجعة: ${local.toLocaleString('en-US')} قرار على الجهاز · ${meta.saved} منهم محفوظين سحابيًا (آخر قرار ${when}) — الباقي محفوظ على جهازك وفي تصدير JSON.`;
+        return `سجل المراجعة: ${local.toLocaleString('en-US')} قرار، كلهم محفوظين سحابيًا (آخر قرار ${when}).`;
+    };
     const openShared = async (cid: string, alsoOpen = true) => {
         // كضيف مفيش جلسة: بنقول الحقيقة بدل ما الزرار يعمل حاجة من غير ما يقول
         if (!cUser) { cErr('انت داخل كضيف — المشاريع السحابية محتاجة تسجيل دخول. مشاريعك على الجهاز زي ما هي.'); setLibOpen(true); return false; }
@@ -2481,7 +2494,7 @@ export function App() {
             const saySave = (m: string) => { setCMsg(m); setCSaveNote(m); };
             const stopTick = cloudSaveProgress(project.items.length, data.length, saySave);
             let ts: number;
-            try { ts = await cm.createRemote(cid, cUser, current.name, data); } finally { stopTick(); setCSaveNote(''); }
+            try { ts = await cm.createRemote(cid, cUser, current.name, current.project); } finally { stopTick(); setCSaveNote(''); }
             const ack = await cm.confirmRemote(cid, data);
             if (!ack) throw new Error('unconfirmed');
             revRef.current[cid] = ts; lastSent.current[cid] = data; setAckId(cid);
@@ -5870,6 +5883,8 @@ export function App() {
                 </>}
             </>}
             {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
+            {/* علامة سجل المراجعة: بتقول بصراحة إن السحابة فيها آخر N قرار بس، وإن الكل على الجهاز وفي تصدير JSON */}
+            {fbMetaLine() ? <p className="boq-note" role="status">{fbMetaLine()}</p> : null}
         </Group>
         <Group label="إدارة المشاريع" heading>
             <Paragraph>كل مشاريعك: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</Paragraph>

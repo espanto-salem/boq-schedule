@@ -31,10 +31,39 @@ export const utf8Bytes = (s: string): number => { try { return new TextEncoder()
 // آخر N قرار مراجعة بيتحفظوا في السحابة: سجل المراجعة كان 1,596,806 حرف في مشروع 1,192 بند (39% من السقف)،
 // وبيكبر مع كل قرار. القرارات القديمة مش محتاجة تتزامن كل مرة — النسخة الكاملة بتفضل على الجهاز اللي كتبها.
 export const FEEDBACK_TAIL = 200;
+export interface FeedbackMeta { total: number; saved: number; lastTs: string; trimmed: boolean }
+const fbKey = (f: unknown): string => { const o = f as { ts?: unknown; itemId?: unknown; predId?: unknown; action?: unknown }; return `${String(o.ts)}|${String(o.itemId)}|${String(o.predId)}|${String(o.action)}`; };
+// دمج سجل المراجعة بالمعرّف: السحابة مابتخسرش قرارات عمرها ما كانت فيها، واللي على الجهاز ما بيقلّش.
+export const mergeFeedback = (cloud: unknown[] | undefined, local: unknown[] | undefined): unknown[] => {
+    const by = new Map<string, unknown>();
+    for (const f of Array.isArray(cloud) ? cloud : []) by.set(fbKey(f), f);
+    for (const f of Array.isArray(local) ? local : []) by.set(fbKey(f), f);
+    return [...by.values()].sort((a, b) => String((a as { ts?: unknown }).ts || '').localeCompare(String((b as { ts?: unknown }).ts || '')));
+};
+export const feedbackMetaOf = (project: unknown): FeedbackMeta | undefined => {
+    const pr = project as { feedback?: unknown[]; feedbackMeta?: FeedbackMeta } | null;
+    if (!pr) return undefined;
+    if (pr.feedbackMeta && typeof pr.feedbackMeta.total === 'number') return pr.feedbackMeta;
+    if (Array.isArray(pr.feedback)) return { total: pr.feedback.length, saved: pr.feedback.length, lastTs: String((pr.feedback[pr.feedback.length - 1] as { ts?: unknown })?.ts || ''), trimmed: false };
+    return undefined;
+};
+// بصمة محلية للكشف عن التغيير (من غير أي دمج): نفس الناتج دايمًا لنفس الحالة المحلية
 export const payloadOf = (project: unknown): string => {
     const pr = project as { feedback?: unknown[] } | null;
     if (!pr || !Array.isArray(pr.feedback) || pr.feedback.length <= FEEDBACK_TAIL) return JSON.stringify(project);
     return JSON.stringify({ ...(pr as object), feedback: pr.feedback.slice(-FEEDBACK_TAIL) });
+};
+// اللي بيترفع للسحابة: اتحاد سجل السحابة مع المحلي، وبعده آخر N قرار + علامة صريحة بالعدد الكلي والمحفوظ
+export const payloadForCloud = (project: unknown, cloudFeedback?: unknown[], cloudMeta?: FeedbackMeta): string => {
+    const pr = project as { feedback?: unknown[] } | null;
+    const local = pr && Array.isArray(pr.feedback) ? pr.feedback : [];
+    const all = mergeFeedback(cloudFeedback, local);
+    if (!pr) return JSON.stringify(project);
+    const kept = all.length > FEEDBACK_TAIL ? all.slice(-FEEDBACK_TAIL) : all;
+    // العدد الكلي عمره ما بيقل: لو نسخة السحابة كانت عارفة إن فيه 11,937 قرار، الرقم ده بيفضل معلن
+    const known = Math.max(all.length, cloudMeta && typeof cloudMeta.total === 'number' ? cloudMeta.total : 0);
+    const meta: FeedbackMeta = { total: known, saved: kept.length, lastTs: String((kept[kept.length - 1] as { ts?: unknown })?.ts || ''), trimmed: known > kept.length };
+    return JSON.stringify({ ...(pr as object), feedback: kept, feedbackMeta: meta });
 };
 export const fmtSize = (bytes: number): string => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} م.ب` : `${Math.max(1, Math.round(bytes / 1024))} ك.ب`;
 /** فيه سجل دخول متخزن على الجهاز؟ — بيفرّق بين «مفيش حساب» و«الحساب موجود والاسترجاع لسه بيفشل» */
@@ -111,8 +140,9 @@ export function roleOf(r: Remote, u: User): Role | null {
     return null;
 }
 
-export async function createRemote(id: string, u: User, name: string, data: string) {
+export async function createRemote(id: string, u: User, name: string, project: unknown) {
     const now = Date.now();
+    const data = payloadForCloud(project);
     // سقف قاعدة البيانات بيتفحص قبل أي كتابة: الرسالة بتقول الحجم المقيس بدل ما الكتابة تترفض وترجع كود غامض
     if (data.length > DATA_CHAR_CAP) throw new Error(`TOO_LARGE ${data.length} ${utf8Bytes(data)}`);
     // المتن الأول وبعده صف الفهرس. قبل كده الاتنين كانوا بيتكتبوا بالتوازي، فلو المتن اترفض (حجم/صلاحية) صف الفهرس
@@ -131,19 +161,25 @@ export async function createRemote(id: string, u: User, name: string, data: stri
     void syncMeta(u).catch((e) => console.warn('meta', (e as Error).message));
     return now;
 }
-export async function pushRemote(id: string, name: string, data: string) {
+// بنقرا نسخة السحابة الأول عشان الدمج: ممنوع نرفع سجل مراجعة أقصر من اللي موجود هناك
+export async function pushRemote(id: string, name: string, project: unknown): Promise<{ ts: number; data: string; fbMeta: FeedbackMeta }> {
     const now = Date.now();
+    const cur = await fetchRemoteEx(id).catch(() => null);
+    // السجل جوه نص data مش على كائن المستند — لازم يتفك قبل الدمج
+    let cloudFb: unknown[] | undefined; let cloudMeta: FeedbackMeta | undefined;
+    if (cur && cur.ok) { try { const prev = JSON.parse(cur.remote.data) as { feedback?: unknown[]; feedbackMeta?: FeedbackMeta }; cloudFb = prev.feedback; cloudMeta = prev.feedbackMeta; } catch (e) { void e; } }
+    const data = payloadForCloud(project, cloudFb, cloudMeta);
     if (data.length > DATA_CHAR_CAP) throw new Error(`TOO_LARGE ${data.length} ${utf8Bytes(data)}`);
     await dbPatch(null, `boq/projects/${id}`, { name, data, updatedAt: now, by: clientId });
-    return now;
+    return { ts: now, data, fbMeta: feedbackMetaOf(JSON.parse(data)) as FeedbackMeta };
 }
 // رفع مشروط: بنقرا updatedAt الأول. لو حد تاني كتب بعد النسخة اللي شفناها ما بنرفعش — بنرجّع نسخته عشان ندمج
-export async function pushRemoteIfCurrent(id: string, name: string, data: string, seenRev: number): Promise<{ ok: true; ts: number } | { ok: false; remote: Remote }> {
+export async function pushRemoteIfCurrent(id: string, name: string, project: unknown, seenRev: number): Promise<{ ok: true; ts: number; data: string } | { ok: false; remote: Remote }> {
     let cur: Remote | null = null;
     try { cur = await fetchRemote(id); } catch (e) { void e; }
     if (cur && cur.updatedAt > seenRev) return { ok: false, remote: cur };
-    const ts = await pushRemote(id, name, data);
-    return { ok: true, ts };
+    const res = await pushRemote(id, name, project);
+    return { ok: true, ts: res.ts, data: res.data };
 }
 // تأكيد إن الكتابة وصلت السيرفر فعلًا: بنقرا المستند من REST ونقارن النص اللي بعتناه
 export async function confirmRemote(id: string, data: string): Promise<boolean> {
