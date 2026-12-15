@@ -4177,7 +4177,7 @@ export function App() {
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
                 <p className="lp-sub lp-chain"><span>مقايسة عربية</span><i aria-hidden="true">→</i><span>مسار حرج (CPM)</span><i aria-hidden="true">→</i><span>جانت قابل للتصدير</span></p>
-                <p className="lp-sub2">من ملف المقايسة لجدول جاهز للتنفيذ — بالعربي، ومن الموبايل.</p>
+                <p className="lp-sub2">من ملف المقايسة لجدول جاهز للتنفيذ، بالعربي ومن الموبايل.</p>
                 <div className="lp-cta"><button type="button" className="lp-start" onClick={goLogin}>ابدأ</button><button type="button" className="lp-ghost" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button></div>
                 <figure className="lp-shot lp-hero-shot"><div className="lp-frame"><i /><i /><i /></div><img src={lpGantt} alt="الجدول الزمني والمسار الحرج" decoding="async" /></figure>
             </section>
@@ -4291,14 +4291,14 @@ export function App() {
                 {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className={`lp-shot${src === lpGantt ? ' lp-shot-g' : ''}`}><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
                 {/* إثبات وظيفي بدل أي شهادة أو رقم عميل مخترع: الزائر يفتح التطبيق نفسه على مشروع تجريبي */}
                 <div className="lp-proof-cta">
-                    <button type="button" className="lp-start" onClick={() => setGuestFlag(true)}>شوف التطبيق شغال — افتح مشروع تجريبي</button>
+                    <button type="button" className="lp-start" onClick={() => setGuestFlag(true)}>شوف التطبيق شغال: افتح مشروع تجريبي</button>
                 </div>
             </section>
             <section className="lp-mob" aria-labelledby="lp-mob-h">
                 <h2 className="lp-mob-h" id="lp-mob-h">نفس الشغل من الموبايل</h2>
-                <p className="lp-mob-sub">لقطات حقيقية من التطبيق على شاشة 390 — جانت بالعربي، تكلفة، ومتابعة، من غير تصغير ولا نسخة مختصرة.</p>
+                <p className="lp-mob-sub">لقطات حقيقية من التطبيق على شاشة 390: جانت بالعربي، والتكلفة، والمتابعة.</p>
                 <div className="lp-mob-grid">
-                    <figure className="lp-phone"><img src={lpMGantt} alt="الجدول الزمني على الموبايل" decoding="async" /><figcaption><b>الجدول</b><span>اسم البند وتاريخه والشريط بالمسار الحرج</span></figcaption></figure>
+                    <figure className="lp-phone"><img src={lpMGantt} alt="الجدول الزمني على الموبايل" decoding="async" /><figcaption><b>الجدول</b><span>اسم البند وتاريخه وشريطه على المخطط</span></figcaption></figure>
                     <figure className="lp-phone"><img src={lpMCost} alt="التكلفة والتدفق النقدي على الموبايل" decoding="async" /><figcaption><b>التكلفة</b><span>صرف شهري وتراكمي على مدى المشروع</span></figcaption></figure>
                     <figure className="lp-phone"><img src={lpMTrack} alt="متابعة التنفيذ على الموبايل" decoding="async" /><figcaption><b>المتابعة</b><span>منحنى القيمة: مخطط ومكتسب وفعلي</span></figcaption></figure>
                 </div>
@@ -4306,7 +4306,7 @@ export function App() {
             <section className="lp-feats">
                 <article><h3>استورد المقايسة زي ما هي</h3><p>Excel أو MS Project أو بريمافيرا. البنود بتتحول لأنشطة بكمياتها وأسعارها.</p></article>
                 <article><h3>علاقات ومسار حرج</h3><p>ربط بين البنود بقواعد التنفيذ، وحساب المسار الحرج (CPM) بأيام العمل والإجازات الأسبوعية.</p></article>
-                <article><h3>إنتاجية وتكلفة</h3><p>الكمية ÷ معدل الإنتاجية × الطاقم تدّي المدة، والتكلفة بتتوزع على الجدول.</p></article>
+                <article><h3>إنتاجية وتكلفة</h3><p>المدة = الكمية ÷ (معدل الإنتاجية × الطاقم)، والتكلفة بتتوزع على الجدول.</p></article>
                 <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
             </section>
             <p className="lp-who">لمهندسي التخطيط ومهندسي المواقع والمقاولين اللي بيشتغلوا من مقايسة.</p>
