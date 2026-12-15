@@ -652,3 +652,14 @@ html[data-boq-theme="midnight"] .gm-zooms .gm-viewbtn,
 html[data-boq-theme="light"] .gm-zooms .gm-viewbtn { margin-inline-end: 10px; padding-inline-end: 10px; border-inline-end: 1px solid var(--vs-hair-2); border-radius: 10px 0 0 10px; }
 html[data-boq-theme="midnight"] .gm-zooms .gm-viewbtn.is-on,
 html[data-boq-theme="light"] .gm-zooms .gm-viewbtn.is-on { background: transparent; border: 1px solid var(--vs-hair-2); border-inline-end: 1px solid var(--vs-hair-2); color: var(--vs-ink); }
+
+/* شاشة الجدول (ديسكتوب): جروب العرض (جانت/شبكة AON) مفصول بخط عن جروب المقياس */
+html[data-boq-theme="midnight"] body .boq-tools > .boq-pills + .boq-pills,
+html[data-boq-theme="light"] body .boq-tools > .boq-pills + .boq-pills {
+    border-inline-start: 1px solid var(--vs-hair-2); padding-inline-start: 12px; margin-inline-start: 6px;
+}
+/* العرض تبديل مش اختيار: إطار بدل فيل */
+html[data-boq-theme="midnight"] body .boq-tools > .boq-pills:first-child .boq-pill.is-on,
+html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.is-on {
+    background: transparent !important; border: 1px solid var(--vs-hair-2) !important; color: var(--vs-ink) !important;
+}
