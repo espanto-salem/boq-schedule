@@ -6,10 +6,10 @@ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless
 for (const width of [1440,1280,768]) {
   const p=await (await b.createBrowserContext()).newPage();
   await p.setViewport({width,height:1000});
-  await p.goto('http://127.0.0.1:8835/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
+  await p.goto('http://127.0.0.1:8837/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
   await W(1500);
   await p.evaluate((j)=>localStorage.setItem('boq.projects.v1',j), lib);
-  await p.goto('http://127.0.0.1:8835/?r=y'+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
+  await p.goto('http://127.0.0.1:8837/?r=y'+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
   await W(3500);
   await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});
   await W(4500);

@@ -1069,18 +1069,21 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             const done = real.length ? Math.round((real.reduce((c, it) => c + Math.min(100, Math.max(0, Number(it.progress) || 0)) * Math.max(1, it.dur), 0) / real.reduce((c, it) => c + Math.max(1, it.dur), 0)) * 100) : 0;
             const maxFloat = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
             const miles = schedule.items.filter((it) => it.milestone || it.dur === 0).length;
-            const card = (label: string, value: string, sub: string, accent: string) => (
-                <div key={label} className="boq-gkpi" style={{ background: 'linear-gradient(160deg, rgba(30,58,95,.95), rgba(18,35,60,.95))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
-                    <div style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>{label}</div>
-                    <div style={{ fontSize: 19, fontWeight: 700, color: accent, marginTop: 2 }}>{value}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{sub}</div>
+            const card = (label: string, value: string, sub: string, accent: string, icon: string, iconBg: string) => (
+                <div key={label} className="boq-gkpi" style={{ background: 'linear-gradient(160deg, rgba(30,58,95,.95), rgba(18,35,60,.95))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <span aria-hidden="true" style={{ flex: 'none', width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', background: `linear-gradient(150deg, ${iconBg}, rgba(10,20,38,.85))`, border: `1px solid ${iconBg}66`, fontSize: 16, color: '#fff' }}>{icon}</span>
+                    <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: 11, color: 'var(--ds-ink-3)' }}>{label}</span>
+                        <span style={{ display: 'block', fontSize: 19, fontWeight: 700, color: accent, marginTop: 2 }}>{value}</span>
+                        <span style={{ display: 'block', fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{sub}</span>
+                    </span>
                 </div>
             );
             return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
-                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE')}
-                {card('نسبة الإنجاز', `${done}%`, 'مرجّحة بمدة البنود', '#7ED0FF')}
-                {card('الهامش الكلي (Float)', `${arDay(maxFloat)}`, 'أكبر هامش في الجدول', '#F4A052')}
-                {card('عدد المعالم', `${miles}`, `من ${schedule.items.length} نشاط`, '#C9B6FF')}
+                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE', '⏳', '#7A5CFF')}
+                {card('نسبة الإنجاز', `${done}%`, 'مرجّحة بمدة البنود', '#7ED0FF', '◎', '#2F7BE5')}
+                {card('الهامش الكلي (Float)', `${arDay(maxFloat)}`, 'أكبر هامش في الجدول', '#F4A052', '↔', '#E8792B')}
+                {card('عدد المعالم', `${miles}`, `من ${schedule.items.length} نشاط`, '#C9B6FF', '◆', '#38B6C4')}
             </div>;
         })()}
         <div className="boq-gtools" role="toolbar" aria-label="أدوات الجانت">
