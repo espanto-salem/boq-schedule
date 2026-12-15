@@ -1025,7 +1025,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [listShown, setListShown] = useState(30);
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
     const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
-    const [critArrowsOnly, setCritArrowsOnly] = useState(false);
+    // أقل من 1024 الأسهم بتتكوّم فوق بعضها: الافتراضي «الحرج بس»، والباقي يظهر من لوحة «الأسهم» أو عند تحديد بند
+    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(() => typeof window !== 'undefined' && window.innerWidth < 1024);
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
     // تابليت/موبايل: عمود التاريخ بياخد صيغة أقصر (يوم/شهر) عشان الهيدر والصفوف يبقوا بنفس العرض

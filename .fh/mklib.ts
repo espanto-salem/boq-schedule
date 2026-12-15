@@ -9,7 +9,7 @@ const xml = readFileSync(process.argv[2], 'utf8');
 const back = importMspdi(xml);
 const project = back.project;
 setHolidays(effectiveHolidays(project));
-const items = project.items.map((it) => { const s = shortLabelOf(it.name); return s ? { ...it, shortLabel: s } : it; });
+const items = project.items;
 const lib = { current: 'p1', list: [{ id: 'p1', name: 'الخصوص', project: { ...project, items } }] };
 writeFileSync('/tmp/khosous-lib.json', JSON.stringify(lib));
 const shorts = items.filter((it) => it.shortLabel);
