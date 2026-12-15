@@ -869,6 +869,8 @@ export function App() {
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
+        // علامة للمظاهر الفاتحة بس (فاتح/أزرق/ترابي) عشان مكوّنات الداشبورد تاخد نسختها الفاتحة
+        document.documentElement.setAttribute('data-boq-light', (theme === 'light' || theme === 'blue' || theme === 'earth') ? '1' : '0');
         if (theme !== 'dark' && theme !== 'midnight') lastLightTheme = theme;
     }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);

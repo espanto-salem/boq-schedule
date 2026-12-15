@@ -11,3 +11,6 @@ en_tasks.json
 ml*.mjs
 gold.json
 ui*.mjs
+
+# باندل التسليم مش كود
+ui.bundle
