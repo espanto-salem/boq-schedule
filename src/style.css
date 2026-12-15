@@ -5276,3 +5276,8 @@ html body .boq-gantt .boq-key { border-radius: 999px; }
 /* الإطار الأحمر حوالين البار: مقفول افتراضيًا، بيتفعّل من لوحة الأسهم («ميّز الحرج بلون») */
 html body .boq-gantt .boq-bar.is-critical { border-color: transparent !important; }
 html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(255, 120, 90, .95) !important; border-width: 1.5px !important; }
+
+/* كروت التحليل تحت الجدول: صف واحد بخمس كروت متساوية على الشاشات الواسعة، عمودين بنفس الترتيب تحت كده.
+   كل صف ارتفاعه واحد (grid-auto-rows: 1fr) فمفيش كارت بيرتفع لوحده. */
+html body .boq-gantt .boq-gcards { display: grid; gap: 8px; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+@media (min-width: 1100px) { html body .boq-gantt .boq-gcards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
