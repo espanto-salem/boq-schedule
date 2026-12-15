@@ -1882,7 +1882,7 @@ html[data-boq-theme="onyx"] .boq-step.is-on b {
 .boq-ai { white-space: nowrap; flex: none; width: auto; max-width: none; writing-mode: horizontal-tb; display: inline-flex; align-items: center; justify-content: center; line-height: 1.25; padding-inline: 10px; }
 
 /* صفحة الهبوط (شاشة الدخول): صفحة واحدة، الدخول جزء منها */
-html body .boq-ob.is-landing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "top top" "hero card" "proof proof" "feats feats" "who who" "end end"; gap: 0 48px; align-content: start; padding: 0 clamp(16px, 5vw, 72px) 56px; min-height: 100vh; background: linear-gradient(170deg, #10151f 0%, #1a2331 55%, #232f42 100%); color: #eef1f6; overflow-x: hidden; place-items: stretch; }
+html body .boq-ob.is-landing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "top top" "hero card" "price price" "proof proof" "mob mob" "feats feats" "who who" "end end"; gap: 0 48px; align-content: start; padding: 0 clamp(16px, 5vw, 72px) 56px; min-height: 100vh; background: linear-gradient(170deg, #10151f 0%, #1a2331 55%, #232f42 100%); color: #eef1f6; overflow-x: hidden; place-items: stretch; }
 .boq-ob.is-landing > * { min-width: 0; }
 .lp-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
 .lp-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; }
@@ -1916,7 +1916,7 @@ html body .boq-ob.is-landing { display: grid; grid-template-columns: minmax(0, 1
 @keyframes lp-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lp-hero, .boq-ob.is-landing .boq-ob-card { animation: none; } .lp-shot, .lp-start { transition: none; } }
 @media (max-width: 900px) {
-  html body .boq-ob.is-landing { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "hero" "card" "proof" "feats" "who" "end"; gap: 0; }
+  html body .boq-ob.is-landing { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "hero" "card" "price" "proof" "mob" "feats" "who" "end"; gap: 0; }
   .lp-proof { grid-template-columns: minmax(0, 1fr); }
   .lp-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-hero { padding: 8px 0 18px; }
@@ -1930,6 +1930,28 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 .lp-shot-g { display: none; }
 @media (max-width: 900px) { .lp-hero-shot { display: none; } .lp-shot-g { display: block; } .lp-proof { grid-template-columns: minmax(0, 1fr); } }
 .lp-shot img { aspect-ratio: auto; object-fit: fill; height: auto; }
+
+/* سلسلة الهيرو: اللي بيميز التطبيق فعلاً — مقايسة عربية → CPM → جانت قابل للتصدير */
+.lp-chain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: none; margin: 0 0 12px; }
+.lp-chain span { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #eaf1fa; border-radius: 999px; padding: 8px 16px; font-size: clamp(14px, 1.5vw, 17px); font-weight: 700; line-height: 1.4; }
+.lp-chain i { color: #f48a3b; font-style: normal; font-weight: 800; font-size: 16px; }
+.lp-sub2 { font-size: clamp(15px, 1.7vw, 18px); line-height: 1.8; color: #c9d2e0; max-width: 34em; margin: 0 0 24px; }
+
+/* إثبات وظيفي: زر يفتح الضيف بدل أي شهادة أو رقم عميل مخترع */
+.lp-proof-cta { grid-column: 1 / -1; display: flex; justify-content: center; padding-top: 4px; }
+
+/* قسم الموبايل: لقطات حقيقية من التطبيق على 390 */
+.lp-mob { grid-area: mob; margin: 30px 0 6px; }
+.lp-mob-h { font-size: clamp(20px, 2.4vw, 26px); margin: 0 0 6px; color: #eaf1fa; font-weight: 800; }
+.lp-mob-sub { margin: 0 0 16px; color: #9fb0cc; font-size: 14px; line-height: 1.7; }
+.lp-mob-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.lp-phone { margin: 0; background: #0b1a2f; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 8px; box-shadow: 0 24px 60px -32px rgba(0,0,0,.9); }
+.lp-phone img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.lp-phone figcaption { display: grid; gap: 2px; padding: 10px 6px 4px; }
+.lp-phone figcaption b { color: #eaf1fa; font-size: 14px; }
+.lp-phone figcaption span { color: #9fb0cc; font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 900px) { .lp-mob-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .lp-mob-grid { grid-template-columns: minmax(0, 1fr); } .lp-phone { max-width: 340px; margin-inline: auto; } }
 .boq-tag.is-idle { white-space: nowrap; }
 @media (max-width: 760px) {
   .boq-tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -3267,7 +3289,7 @@ html body .boq-gantt .boq-gdur, html body .boq-gantt .boq-gnum {
 }
 
 /* F08: كارت الأسعار في صفحة الهبوط + سطر السعر في شاشات بريميوم */
-.lp-price { margin: 32px auto 8px; max-width: 760px; text-align: center; }
+.lp-price { grid-area: price; margin: 32px auto 8px; max-width: 760px; text-align: center; }
 .lp-price h2 { font-size: 22px; margin: 0 0 14px; color: var(--ds-ink-1, #062B58); }
 .lp-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .lp-price-card { border: 1.5px solid var(--ds-line, #d8dee8); border-radius: 14px; padding: 18px 16px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
