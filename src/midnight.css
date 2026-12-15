@@ -745,3 +745,18 @@ html[data-boq-theme="midnight"] .gm-mline { background: #1B2B47; }
 html[data-boq-theme="midnight"] .gm-pick { background: #10223B; border-color: #22344F; }
 html[data-boq-theme="midnight"] .gm-sheet { background: #0B1A2F; }
 html[data-boq-theme="midnight"] .gm-empty { border-color: #22344F; color: var(--ds-ink-2); }
+
+/* 390: شرائح فاتحة + مقاسات لمس */
+html[data-boq-theme="midnight"] .boq-est { background: rgba(244,178,59,.16); color: #FFD9B8; border-color: rgba(244,178,59,.30); }
+html[data-boq-theme="midnight"] .boq-tag { background: #16233B; color: #93A2BA; }
+html[data-boq-theme="midnight"] .boq-tag.is-idle { background: #16233B; color: #93A2BA; }
+@media (max-width: 900px) {
+    .boq-top > .gd-top-ico { width: 44px; height: 44px; border-radius: 12px; }
+    .boq-top > .gd-searchbtn { flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; }
+    .boq-top { margin-inline: -8px !important; }
+}
+@media (max-width: 900px) {
+    .boq-top .gd-top-ico { width: 44px; height: 44px; min-height: 44px; border-radius: 12px; }
+    .boq-top .gd-top-av { width: 40px; height: 40px; }
+}
+@media (max-width: 900px) { .boq-themes { flex-wrap: wrap; } }
