@@ -646,3 +646,9 @@ html[data-boq-theme="midnight"] .boq-bar.is-critical *,
 html[data-boq-theme="light"] .boq-bar.is-critical * { color: var(--vs-on-accent) !important; }
 html[data-boq-theme="midnight"] body .boq-pdbadd .boq-btn,
 html[data-boq-theme="light"] body .boq-pdbadd .boq-btn { color: var(--vs-ghost-ink) !important; }
+
+/* صف المقياس: «عرض» تبديل مش اختيار — نفصله خط رفيع عن شيبس المقياس */
+html[data-boq-theme="midnight"] .gm-zooms .gm-viewbtn,
+html[data-boq-theme="light"] .gm-zooms .gm-viewbtn { margin-inline-end: 10px; padding-inline-end: 10px; border-inline-end: 1px solid var(--vs-hair-2); border-radius: 10px 0 0 10px; }
+html[data-boq-theme="midnight"] .gm-zooms .gm-viewbtn.is-on,
+html[data-boq-theme="light"] .gm-zooms .gm-viewbtn.is-on { background: transparent; border: 1px solid var(--vs-hair-2); border-inline-end: 1px solid var(--vs-hair-2); color: var(--vs-ink); }
