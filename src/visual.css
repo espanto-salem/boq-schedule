@@ -746,3 +746,6 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 }
 /* الليجند أعلى شمال الرسم (في RTL: نهاية السطر = الشمال) */
 .boq-legend.is-parity { justify-content: flex-end; }
+/* تباين: زر تحويل البند لمعلم ◆ — كان --ds-ink-4 (3.46:1 في الليلي) */
+.boq-gantt .boq-glabel button.boq-gms { color: var(--ds-ink-3); }
+.boq-gantt .boq-glabel button.boq-gms:hover { color: var(--ds-good-ink, #2e9e5b); }
