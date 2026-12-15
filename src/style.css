@@ -5288,3 +5288,13 @@ html body .boq-gantt .boq-gchartrow { display: flex; align-items: stretch; gap: 
 html body .boq-gantt .boq-gchartrow > .boq-gscroll { flex: 1 1 auto; min-width: 0; }
 html body .boq-gantt .boq-gvzoom { flex: 0 0 auto; align-self: flex-start; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0; border-radius: 10px; border: 1px solid rgba(122,168,255,.18); background: rgba(16,32,56,.55); }
 html body .boq-gantt .boq-gvzoom-v { white-space: nowrap; font-size: 11px; color: var(--ds-ink-3); direction: ltr; }
+
+/* رسم العلاقات بالإيد: نقطتي بداية/نهاية على الشريط + خط بيتبع الماوس */
+html body .boq-gantt .boq-gchartrow { position: relative; }
+html body .boq-gantt .boq-gdrawlayer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+html body .boq-gantt.is-drawmode .boq-gscroll, html body .boq-gantt .boq-gchartrow.is-drawmode .boq-gscroll { cursor: crosshair; }
+html body .boq-gantt .boq-lnk-h { position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 999px; background: #0b1626; border: 2px solid rgba(170,220,255,.95); cursor: crosshair; z-index: 7; }
+html body .boq-gantt .boq-lnk-h.is-s { left: -6px; }
+html body .boq-gantt .boq-lnk-h.is-e { right: -6px; }
+html body .boq-gantt .boq-lnk-h:hover, html body .boq-gantt .boq-lnk-h.is-on { background: rgba(255,140,120,.95); border-color: #fff; }
+html body .boq-gantt .boq-gtrack.is-target { outline: 1px dashed rgba(255,140,120,.7); outline-offset: -1px; }

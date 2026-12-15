@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { arBand, arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { arBand, arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type LinkType, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { useLocalState } from './ui';
 
@@ -23,9 +23,13 @@ interface Props {
     linkMode?: boolean;
     selected?: string[];
     onToggle?: (id: string) => void;
-    onLink?: (from: string, to: string) => void;
+    onLink?: (from: string, to: string, type?: LinkType) => void;
     /** نفس أكشن «ثبّت الخطة الحالية كخط أساس» في الإعدادات — بيتنادى من كارت المقارنة */
     onFreezeBaseline?: () => void;
+    /** تعديل علاقة موجودة (النوع/الفارق) من قائمة كليك اليمين على السهم */
+    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
+    /** مسح علاقة من قائمة كليك اليمين */
+    onDeleteLink?: (to: string, from: string) => void;
 }
 
 const DAY_PX = 26;
@@ -61,7 +65,7 @@ function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     />;
 }
 
-export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline, onEditLink, onDeleteLink }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -422,6 +426,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const linkFocus = linkFocusRaw === true;
     const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
+    // رسم العلاقات بالإيد: تظهر نقطتي بداية/نهاية على الشريط اللي تحت الماوس، والسحب من نقطة يحدد نوع العلاقة
+    const [drawMode, setDrawMode] = useState(false);
+    const [barHover, setBarHover] = useState<string | null>(null);
+    const [draw, setDraw] = useState<{ from: string; side: 's' | 'e'; x0: number; y0: number; x1: number; y1: number; over: string | null; overSide: 's' | 'e' | null } | null>(null);
+    const [arrowMenu, setArrowMenu] = useState<{ from: string; to: string; x: number; y: number } | null>(null);
+    const [undoLog, setUndoLog] = useState<{ kind: 'add' | 'del'; from: string; to: string; type: LinkType; lag: number }[]>([]);
+    const drawLayerRef = useRef<HTMLDivElement>(null);
+    const holdRef = useRef<number | null>(null);
     // D26: نفس فحص الحلقة المستخدم في واجهة الربط — البنود اللي الربط عليها هيعمل حلقة بتتعلم وبتتمنع
     const [blockMsg, setBlockMsg] = useState('');
     // نتيجة آخر محاولة ربط بالسحب: نجاح أو سبب الفشل (بدل ما الرسالة القديمة تفضل زي ما هي)
@@ -435,6 +447,55 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const hit = el && el.closest ? (el.closest('[data-row-id]') as HTMLElement | null) : null;
         return hit ? hit.getAttribute('data-row-id') : null;
     };
+    const nmOf = (id: string): string => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+    const barSideAt = (rowId: string, clientX: number): 's' | 'e' => {
+        const bar = rootRef.current ? (rootRef.current.querySelector(`.boq-gtrack[data-row-id="${rowId}"] .boq-bar`) as HTMLElement | null) : null;
+        if (!bar) return 's';
+        const r = bar.getBoundingClientRect();
+        return clientX < r.left + r.width / 2 ? 's' : 'e';
+    };
+    const linkTypeOf = (a: 's' | 'e', b: 's' | 'e'): LinkType => (a === 'e' ? (b === 's' ? 'FS' : 'FF') : (b === 's' ? 'SS' : 'SF'));
+    const sideName = (k: 's' | 'e'): string => (k === 's' ? 'بداية' : 'انتهاء');
+    const localPoint = (clientX: number, clientY: number) => {
+        const r = drawLayerRef.current ? drawLayerRef.current.getBoundingClientRect() : null;
+        return { x: clientX - (r ? r.left : 0), y: clientY - (r ? r.top : 0) };
+    };
+    const startDraw = (id: string, side: 's' | 'e', clientX: number, clientY: number) => {
+        const p = localPoint(clientX, clientY);
+        setBlockMsg(''); setLinkNote(null);
+        setDraw({ from: id, side, x0: p.x, y0: p.y, x1: p.x, y1: p.y, over: null, overSide: null });
+    };
+    const moveDraw = (clientX: number, clientY: number) => {
+        setDraw((d) => {
+            if (!d) return d;
+            const p = localPoint(clientX, clientY);
+            const over = rowAt(clientX, clientY);
+            const overId = over && over !== d.from ? over : null;
+            return { ...d, x1: p.x, y1: p.y, over: overId, overSide: overId ? barSideAt(overId, clientX) : null };
+        });
+    };
+    const finishDraw = (id: string, side: 's' | 'e', clientX: number, clientY: number) => {
+        setDraw(null);
+        const over = rowAt(clientX, clientY);
+        if (!over || over === id) { setBlockMsg(''); setLinkNote({ text: 'ما اتربطتش: سيبت الخط في مكان فاضي أو على نفس البند. اسحب من نقطة بداية/نهاية بند لنقطة في بند تاني.', err: true }); return; }
+        const side2 = barSideAt(over, clientX);
+        const type = linkTypeOf(side, side2);
+        const target = project.items.find((x) => x.id === over);
+        if (target && (target.preds || []).some((pr) => pr.id === id)) { setLinkNote({ text: `مش هينفع: فيه علاقة أصلاً بين «${nmOf(id)}» و«${nmOf(over)}». عدّلها بكليك يمين على السهم.`, err: true }); return; }
+        if (wouldCycle(project.items, id, over)) { setLinkNote({ text: `مش هينفع: «${nmOf(over)}» أصلاً سابق لـ «${nmOf(id)}»، فالربط ده بيعمل حلقة مقفولة.`, err: true }); return; }
+        if (!onLink) return;
+        onLink(id, over, type);
+        setUndoLog((l) => l.concat([{ kind: 'add' as const, from: id, to: over, type, lag: 0 }]).slice(-20));
+        setLinkNote({ text: `اتضافت: ${sideName(side)} ${nmOf(id)} ← ${sideName(side2)} ${nmOf(over)} (${type}) — التواريخ اتحدّثت.`, err: false });
+    };
+    const undoLink = () => {
+        const last = undoLog[undoLog.length - 1];
+        if (!last) return;
+        setUndoLog((l) => l.slice(0, -1));
+        if (last.kind === 'add') { onDeleteLink && onDeleteLink(last.to, last.from); setLinkNote({ text: `اتشالت العلاقة اللي لسه متضافه: ${nmOf(last.from)} ← ${nmOf(last.to)}.`, err: false }); }
+        else if (onLink) { onLink(last.from, last.to, last.type); setLinkNote({ text: `رجّعت العلاقة اللي اتشالت: ${nmOf(last.from)} ← ${nmOf(last.to)}.`, err: false }); }
+    };
+
     const total = Math.max(1, schedule.total);
     const dayMode = zoom === 'day';
     const monthMode = zoom === 'month';
@@ -1155,6 +1216,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     <button type="button" role="menuitem" aria-pressed={critArrowsOnly} className={critArrowsOnly ? 'is-on' : ''} onClick={() => setCritArrowsOnly(!critArrowsOnly)}>{critArrowsOnly ? '✓ ' : ''}الحرج بس</button>
                     <button type="button" role="menuitem" aria-pressed={linkHot} className={linkHot ? 'is-on' : ''} onClick={() => setLinkHotRaw(!linkHot)}>{linkHot ? '✓ ' : ''}ميّز الحرج بلون</button>
                     <button type="button" role="menuitem" aria-pressed={linkFocus} className={linkFocus ? 'is-on' : ''} onClick={() => setLinkFocusRaw(!linkFocus)}>{linkFocus ? '✓ ' : ''}أسهم البند المحدد بس</button>
+                    <button type="button" role="menuitem" aria-pressed={drawMode} className={drawMode ? 'is-on' : ''} onClick={() => { setDrawMode(!drawMode); setDraw(null); setOpenPanel(null); }}>{drawMode ? '✓ ' : ''}ارسم علاقة بالإيد</button>
+                    <button type="button" role="menuitem" onClick={undoLink} disabled={!undoLog.length}>{`تراجع عن آخر علاقة${undoLog.length ? '' : ' (مفيش)'}`}</button>
                     <span className="boq-panel-h">لون الأسهم</span>
                     <div className="boq-panel-row">
                         {[['#111827', 'أسود'], ['#6b7280', 'رمادي'], ['#1d4ed8', 'أزرق'], ['#b91c1c', 'أحمر']].map((pair) => (
@@ -1163,6 +1226,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         <input type="color" value={linkColor} onChange={(event) => setLinkColorRaw(event.target.value)} aria-label="لون مخصص للأسهم" title="لون مخصص للأسهم" />
                     </div>
                 </div> : null}
+            </div>
+            <div className="boq-tgroup">
+                <button type="button" className={`boq-icobtn is-wide${drawMode ? ' is-on' : ''}`} aria-label="ارسم علاقة" aria-pressed={drawMode} title="ارسم علاقة: اسحب من نقطة بداية أو نهاية شريط بند لنقطة في بند تاني — نوع العلاقة بيتحدد من الطرفين" onClick={() => { setDrawMode(!drawMode); setDraw(null); setBlockMsg(''); setLinkNote(drawMode ? null : { text: 'وضع الرسم شغّال: قرّب من أي شريط هتلاقي نقطتين — بداية (على الشمال) ونهاية (على اليمين). اسحب من نقطة لنقطة في بند تاني.', err: false }); }}>✎ <span className="boq-icobtn-lbl">ارسم علاقة</span></button>
+                {undoLog.length ? <button type="button" className="boq-icobtn" aria-label="تراجع عن آخر علاقة" title="تراجع عن آخر علاقة اتضافت أو اتشالت" onClick={undoLink}>↺</button> : null}
             </div>
             <div className="boq-tgroup">
                 <button type="button" className={`boq-icobtn${openPanel === 'cols' ? ' is-on' : ''}`} aria-label="الأعمدة" aria-expanded={openPanel === 'cols'} title="الأعمدة: إظهار/إخفاء أعمدة الجدول" onClick={() => setOpenPanel(openPanel === 'cols' ? null : 'cols')}>☰</button>
@@ -1209,7 +1276,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: -Math.max(120, el.clientWidth - namePx - 32) }); }}>← فترة أقدم</button>
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: Math.max(120, el.clientWidth - namePx - 32) }); }}>فترة أحدث →</button>
         </div> : null}
-        <div className="boq-gchartrow">
+        <div className={`boq-gchartrow${drawMode ? ' is-drawmode' : ''}`}>
+        <div ref={drawLayerRef} className="boq-gdrawlayer" aria-hidden="true">
+            {draw ? <svg width="100%" height="100%" style={{ display: 'block' }}>
+                <line x1={draw.x0} y1={draw.y0} x2={draw.x1} y2={draw.y1} stroke="rgba(255,140,120,.95)" strokeWidth={2} strokeDasharray="6 4" />
+                <circle cx={draw.x0} cy={draw.y0} r={4.5} fill="rgba(255,140,120,.95)" />
+                <circle cx={draw.x1} cy={draw.y1} r={4.5} fill="rgba(170,220,255,.95)" />
+            </svg> : null}
+        </div>
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
@@ -1322,17 +1396,39 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 {!row.item.milestone && <span
                                     className={`boq-bar${row.item.critical ? ' is-critical' : ' is-normal'}${(row.item.progress || 0) >= 100 ? ' is-done' : (row.item.progress || 0) > 0 ? ' is-run' : ''}${row.item.id === openId ? ' is-open' : ''}${row.item.pin > 0 ? ' is-pinned' : ''}`}
                                     style={{ left: `${X(row.item.es)}%`, width: `max(${Math.max(pct(barDays(row.item), span), 0.9)}%, 10px)`, ...(row.item.critical ? {} : { background: phaseColor.get(row.item.id) }) }}
+                                    onPointerEnter={() => { if (drawMode) setBarHover(row.item.id); }}
+                                    onPointerLeave={() => { if (drawMode) setBarHover((h) => (h === row.item.id ? null : h)); }}
                                     onPointerDown={(event) => {
+                                        if (drawMode) {
+                                            event.stopPropagation(); event.preventDefault();
+                                            if (event.pointerType === 'touch') {
+                                                // لمس: ضغطة مطوّلة (~350ms) بتفتح الرسم من أقرب طرف، والسحب العادي بيفضل تحريك للجدول
+                                                const side = barSideAt(row.item.id, event.clientX);
+                                                const id = row.item.id;
+                                                const x = event.clientX; const y = event.clientY;
+                                                if (holdRef.current) window.clearTimeout(holdRef.current);
+                                                holdRef.current = window.setTimeout(() => { holdRef.current = null; startDraw(id, side, x, y); }, 350);
+                                                return;
+                                            }
+                                            const side = barSideAt(row.item.id, event.clientX);
+                                            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+                                            startDraw(row.item.id, side, event.clientX, event.clientY);
+                                            return;
+                                        }
                                         if (!linkMode) return beginDrag(event, row.item, 'move');
                                         event.stopPropagation(); event.preventDefault();
                                         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
                                         setLinkDrag({ from: row.item.id, over: null });
                                     }}
                                     onPointerMove={(event) => {
+                                        if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                        if (drawMode) { if (draw) moveDraw(event.clientX, event.clientY); return; }
                                         if (linkMode) { if (linkDrag) { const over = rowAt(event.clientX, event.clientY); setLinkDrag({ from: linkDrag.from, over: over && over !== linkDrag.from ? over : null }); } return; }
                                         moveDrag(event);
                                     }}
                                     onPointerUp={(event) => {
+                                        if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                        if (drawMode) { if (draw) finishDraw(draw.from, draw.side, event.clientX, event.clientY); return; }
                                         if (linkMode) {
                                             const d = linkDrag; setLinkDrag(null);
                                             if (!d) return;
@@ -1357,7 +1453,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                         endDrag(event);
                                     }}
                                     onClick={(event) => { if (linkMode) event.stopPropagation(); }}
-                                    onPointerCancel={(event) => { if (linkMode) setLinkDrag(null); else endDrag(event); }}
+                                    onPointerCancel={(event) => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } if (drawMode) { setDraw(null); return; } if (linkMode) setLinkDrag(null); else endDrag(event); }}
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
                                     title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية وتثبيت البند على اليوم الجديد`}
                                 >
@@ -1372,6 +1468,28 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                         onPointerDown={(event) => { if (!linkMode) beginDrag(event, row.item, 'resize'); }}
                                         title="اسحب لتغيير المدة"
                                     />
+                                    {drawMode && (barHover === row.item.id || draw?.from === row.item.id) ? <>
+                                        <span
+                                            className={`boq-lnk-h is-s${draw?.from === row.item.id && draw.side === 's' ? ' is-on' : ''}`}
+                                            role="button"
+                                            aria-label="اسحب من هنا لربط بداية بند تاني"
+                                            title="نقطة بداية البند — اسحب منها لبداية بند (SS) أو نهايته (SF)"
+                                            onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); startDraw(row.item.id, 's', event.clientX, event.clientY); }}
+                                            onPointerMove={(event) => { if (draw) moveDraw(event.clientX, event.clientY); }}
+                                            onPointerUp={(event) => { event.stopPropagation(); finishDraw(row.item.id, 's', event.clientX, event.clientY); }}
+                                            onPointerCancel={() => setDraw(null)}
+                                        />
+                                        <span
+                                            className={`boq-lnk-h is-e${draw?.from === row.item.id && draw.side === 'e' ? ' is-on' : ''}`}
+                                            role="button"
+                                            aria-label="اسحب من هنا لربط نهاية بند تاني"
+                                            title="نقطة نهاية البند — اسحب منها لبداية بند (FS) أو نهايته (FF)"
+                                            onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); startDraw(row.item.id, 'e', event.clientX, event.clientY); }}
+                                            onPointerMove={(event) => { if (draw) moveDraw(event.clientX, event.clientY); }}
+                                            onPointerUp={(event) => { event.stopPropagation(); finishDraw(row.item.id, 'e', event.clientX, event.clientY); }}
+                                            onPointerCancel={() => setDraw(null)}
+                                        />
+                                    </> : null}
                                 </span>}
                                 {!row.item.milestone && pct(row.item.dur, span) < 6
                                     ? <span className="boq-gdays" style={{ left: `${X(row.item.ef)}%` }}>{row.item.dur}</span>
@@ -1420,6 +1538,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     strokeLinejoin="round"
                                     strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
+                                    style={{ pointerEvents: 'stroke', cursor: 'context-menu' }}
+                                    onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
                                 />
                                 <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: link.overlap ? 1 : 0 })} points="" fill={stroke} />
                             </g>;
@@ -1633,6 +1753,27 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 }) : <p style={{ margin: 0, fontSize: 11.5, color: 'var(--ds-ink-3)' }}>مفيش معالم في المشروع ده.</p>)}
             </div>;
         })()}
+        {arrowMenu ? (() => {
+            const succ = project.items.find((x) => x.id === arrowMenu.to);
+            const pred = succ ? (succ.preds || []).find((p) => p.id === arrowMenu.from) : undefined;
+            const cur = (pred?.type || 'FS') as LinkType;
+            const lag = Number(pred?.lag || 0);
+            const close = () => setArrowMenu(null);
+            return <div className="boq-linkmenu" role="dialog" aria-label="تعديل العلاقة" style={{ position: 'fixed', top: Math.min(window.innerHeight - 220, arrowMenu.y + 6), left: Math.min(window.innerWidth - 250, Math.max(8, arrowMenu.x)), zIndex: 70, background: '#0f2136', border: '1px solid rgba(122,168,255,.3)', borderRadius: 12, padding: 10, width: 236, boxShadow: '0 10px 30px rgba(0,0,0,.45)', direction: 'rtl' }}>
+                <div style={{ fontSize: 11.5, color: 'var(--ds-ink-3)', marginBottom: 6 }}>{`${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)}`}</div>
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" className={`boq-gtool${cur === t ? ' is-on' : ''}`} aria-pressed={cur === t} style={{ flex: '1 1 0', padding: '4px 0' }} onClick={() => { onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { type: t }); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتغير نوع العلاقة لـ ${t}.`, err: false }); close(); }}>{t}</button>)}
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--ds-ink-3)', marginBottom: 8 }}>
+                    <span>فارق (يوم)</span>
+                    <input type="number" defaultValue={lag} min={-365} max={365} step={1} style={{ flex: '1 1 auto', minWidth: 0 }} onKeyDown={(event) => { if (event.key !== 'Enter') return; const v = Number((event.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { lag: v }); setLinkNote({ text: `اتغير الفارق لـ ${v} يوم.`, err: false }); close(); }} />
+                </label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="boq-gtool" style={{ flex: '1 1 0' }} onClick={() => { onDeleteLink && onDeleteLink(arrowMenu.to, arrowMenu.from); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتشالت العلاقة ${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)} — تقدر ترجعها بـ«تراجع».`, err: false }); close(); }}>امسح العلاقة</button>
+                    <button type="button" className="boq-gtool" onClick={close}>إلغاء</button>
+                </div>
+            </div>;
+        })() : null}
         <div className="boq-legend">
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (إطار أحمر)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>

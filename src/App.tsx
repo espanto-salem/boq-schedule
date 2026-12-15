@@ -5010,7 +5010,9 @@ export function App() {
                     linkMode={linkMode}
                     selected={sel}
                     onToggle={toggleSel}
-                    onLink={(from, to) => addLinks([[from, to]], lkType, lkLag, { allowFlip: false })}
+                    onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
+                    onEditLink={(to, from, patch) => editLink(to, from, patch)}
+                    onDeleteLink={(to, from) => deleteLink(to, from)}
                     onFreezeBaseline={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}
                     schedule={ganttSchedule}
                     project={project}
