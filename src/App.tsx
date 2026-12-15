@@ -2477,6 +2477,28 @@ export function App() {
     const [schedAsk, setSchedAsk] = useState(false);
     const [schedReady, setSchedReady] = useState(false);
     useEffect(() => { setSchedAsk(false); setSchedReady(false); }, [lib.current]);
+    // تصدير على مشروع كبير قبل ما الجدول يتحسب: كان بيطلّع ملف شبه فاضي ويقول «تم التنزيل».
+    // دلوقتي بنبدأ الحساب ونستنى، والتصدير بيكمل على الأرقام المحسوبة للمشروع الحالي بس.
+    const afterCalc = useRef<{ id: string; run: () => void } | null>(null);
+    // الدوال الأحدث (بعد الحساب): الـclosure القديم شايف الجدول لسه مش محسوب
+    const latestExp = useRef<{ runExport?: (k: 'xlsx' | 'pdf', f?: boolean, p?: boolean) => Promise<void>; exportChecked?: (k: 'xml' | 'xer') => void; openPrintView?: () => void }>({});
+    const [calcWaitMsg, setCalcWaitMsg] = useState('');
+    useEffect(() => { afterCalc.current = null; setCalcWaitMsg(''); }, [lib.current]);
+    const needCalc = (run: () => void): boolean => {
+        if (!(heavyProj && !schedReady)) return false;
+        afterCalc.current = { id: lib.current, run };
+        setCalcWaitMsg('بنحسب الجدول الأول عشان الملف يطلع كامل… التصدير هيكمل لوحده.');
+        setSchedAsk(true);
+        return true;
+    };
+    useEffect(() => {
+        if (!schedReady) return;
+        const pend = afterCalc.current;
+        if (!pend) return;
+        afterCalc.current = null; setCalcWaitMsg('');
+        if (pend.id === lib.current) pend.run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [schedReady]);
     const firstPageRef = React.useRef(page);
     // أي تبويب محتاج أرقام يبدأ الحساب لوحده
     useEffect(() => { if (heavyProj && page !== firstPageRef.current) setSchedAsk(true); }, [page, heavyProj]);
@@ -3045,7 +3067,8 @@ export function App() {
     const [ganttBusy, setGanttBusy] = React.useState(false);
     useEffect(() => { setGanttAll(false); }, [lib.current]);
 
-    const exportChecked = (kind: 'xml' | 'xer') => {
+    const exportChecked = (kind: 'xml' | 'xer'): void => {
+        if (needCalc(() => latestExp.current.exportChecked?.(kind))) { setExportNote('بنحسب الجدول الأول عشان الملف يطلع كامل… التصدير هيكمل لوحده.'); return; }
         if (schedule.cycle) { setExportNote('التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.'); return; }
         const text = kind === 'xml' ? exportMspdi(project, current.name) : exportXer(project, current.name);
         const v = validateExport(kind, text, project);
@@ -3897,6 +3920,7 @@ export function App() {
         return () => { on = false; };
     }, [exportOpen]);
     const openPrintView = () => {
+        if (needCalc(() => latestExp.current.openPrintView?.())) { setExportMsg({ kind: 'busy', text: 'بنحسب الجدول الأول عشان الطباعة تطلع كاملة…' }); return; }
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         if (!picked.length) { setExportMsg({ kind: 'err', text: 'اختار قسم واحد على الأقل.' }); return; }
         setPrintSel([...picked]);
@@ -3918,7 +3942,8 @@ export function App() {
     // مشروع محفوظ بمحرك أقدم: ما يتحركش لوحده أبدًا (حتى لو سحابي أو من جهاز تاني). التحديث بقرار المستخدم من التنبيه
     // اللي فوق، ومعاه نسخة احتياطية ونسخة في سجل النسخ، والتنبيه بيقول رقم إصدار المحرك القديم والحالي.
 
-    const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false) => {
+    const runExport = async (kind: 'xlsx' | 'pdf', force = false, previewOnly = false): Promise<void> => {
+        if (needCalc(() => { void latestExp.current.runExport?.(kind, force, previewOnly); })) { setExportMsg({ kind: 'busy', text: 'بنحسب الجدول الأول عشان الملف يطلع كامل… التصدير هيكمل لوحده.' }); return; }
         if (schedule.cycle) { setExportMsg({ kind: 'err', text: 'التصدير مقفول: فيه اعتمادية دائرية في الجدول. امسح الرابط اللي بيقفل الحلقة الأول وبعدين صدّر.' }); return; }
         // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات التلقائي الأول
         if (!force && (picked.includes('table') || picked.includes('gantt'))) {
@@ -3961,6 +3986,7 @@ export function App() {
             setExporting(false);
         }
     };
+    latestExp.current = { runExport, exportChecked, openPrintView };
     // ربط البنود المعزولة بنفس محرك العلاقات المستخدم عند الاستيراد، وبعدين نكمل التصدير بالنسخة المحدثة
     const linkOrphansAndExport = () => {
         if (!orphanAsk) return;
