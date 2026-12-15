@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const ctx=await b.createBrowserContext(); const p=await ctx.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,140)));
+await p.setViewport({width:390,height:844});
+const cdp=await p.target().createCDPSession();
+await cdp.send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:'/tmp/dlbr'});
+await p.goto('http://127.0.0.1:8792/',{waitUntil:'domcontentloaded',timeout:40000}); await W(3000);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();}); await W(4500);
+// افتح تبويب التصدير
+const tab=await p.evaluate(()=>{const el=[...document.querySelectorAll('button,a')].find(x=>/تصدير|الملفات/.test((x.textContent||'').trim())); if(el){el.click(); return (el.textContent||'').trim().slice(0,20);} return '';});
+await W(2000);
+const btn=await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(x=>/XML|MSPDI/.test(x.textContent||'')); if(el){el.click(); return (el.textContent||'').trim().slice(0,40);} return '';});
+await W(2500);
+const state1=await p.evaluate(()=>{const t=document.body.innerText; const i=t.indexOf('قبل التنزيل'); const acts=[...document.querySelectorAll('button')].map(x=>(x.textContent||'').trim()).filter(x=>/نزّل الملف دلوقتي|بلاش/.test(x)); return {note:i>=0?t.slice(i,i+420).replace(/\s+/g,' '):'',acts};});
+const before=await p.evaluate(()=>document.querySelectorAll('button').length);
+const fs1=await (await import('node:fs/promises')).readdir('/tmp/dlbr');
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(x=>/نزّل الملف دلوقتي/.test(x.textContent||'')); el?.click();});
+await W(2500);
+const fs2=await (await import('node:fs/promises')).readdir('/tmp/dlbr');
+const after=await p.evaluate(()=>document.body.innerText.match(/اتنزّل الملف بعد فحصه[^\n]{0,80}/)?.[0]||'');
+await p.screenshot({path:'/downloads/export-notes-390.png'});
+console.log(JSON.stringify({tab,btn,state1,before,filesBefore:fs1,filesAfter:fs2,after,errs}));
+await b.close();

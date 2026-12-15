@@ -117,7 +117,13 @@ export async function createRemote(id: string, u: User, name: string, data: stri
     if (data.length > DATA_CHAR_CAP) throw new Error(`TOO_LARGE ${data.length} ${utf8Bytes(data)}`);
     // المتن الأول وبعده صف الفهرس. قبل كده الاتنين كانوا بيتكتبوا بالتوازي، فلو المتن اترفض (حجم/صلاحية) صف الفهرس
     // كان بيفضل لوحده في المكتبة: المشروع بيبان ومش بيتفتح. دلوقتي لو المتن مااتكتبش، مفيش صف أصلاً.
-    await dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
+    try {
+        await dbPut(u, `boq/projects/${id}`, { owner: u.uid, ownerEmail: u.email || '', name, data, updatedAt: now, by: clientId, linkAccess: 'none' });
+    } catch (e) {
+        // المتن مااتكتبش: نشيل أي صف فهرس قديم من محاولة سابقة عشان المكتبة ماتفضلش فيها صف لمشروع مش موجود
+        try { await restCall(u, `boq/users/${u.uid}/index/${id}`, 'DELETE'); } catch (e2) { void e2; }
+        throw e;
+    }
     try { await dbPut(u, `boq/users/${u.uid}/index/${id}`, { name, role: 'owner', upd: now }); } catch (e) {
         // المتن اتحفظ فعلاً: نرجّع خطأ واضح بدل ما نسيب صف ناقص
         throw new Error(`INDEX_FAILED ${String((e as Error).message || e)}`);
@@ -159,22 +165,31 @@ const reasonOf = (msg: string): FetchReason => {
     return 'network';
 };
 // قراءة المشروع بحالة مفهومة. كل سبب فشل ليه اسم، بدل null صامت بيغطي ست حالات مختلفة في الواجهة
-export async function fetchRemoteEx(id: string): Promise<FetchResult> {
+// ميزانية قراءة متدرجة: المشروع الكبير على شبكة بطيئة كان بيقطع عند 10 ثواني بالظبط (AbortController) والنتيجة null.
+// محاولة أولى 15 ث، ومحاولة تانية 45 ث، والتقدم بيظهر للمستخدم بدل انتظار أعمى.
+export const READ_BUDGETS = [15000, 45000];
+export async function fetchRemoteEx(id: string, onProgress?: (p: { attempt: number; total: number; ms: number }) => void): Promise<FetchResult> {
     const path = `boq/projects/${id}`;
     const u = auth.currentUser;
     let restWhy: FetchResult | null = null;
     if (u) {
-        try {
-            const v = await restCall(u, path, 'GET');
-            if (!v) return { ok: false, reason: 'not-found', detail: 'empty' };
-            const r = v as Remote;
-            if (typeof r.data !== 'string') return { ok: false, reason: 'corrupt', detail: 'no-data' };
-            return { ok: true, remote: r };
-        } catch (e) {
-            const msg = String((e as Error).message || e);
-            restWhy = { ok: false, reason: reasonOf(msg), detail: msg };
-            // صلاحية أو مش موجود: الـSDK مش هيزود حاجة
-            if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return restWhy;
+        for (let a = 0; a < READ_BUDGETS.length; a += 1) {
+            const ms = READ_BUDGETS[a];
+            try { onProgress?.({ attempt: a + 1, total: READ_BUDGETS.length, ms }); } catch (e) { void e; }
+            try {
+                const v = await restCall(u, path, 'GET', undefined, undefined, ms);
+                if (!v) return { ok: false, reason: 'not-found', detail: 'empty' };
+                const r = v as Remote;
+                if (typeof r.data !== 'string') return { ok: false, reason: 'corrupt', detail: 'no-data' };
+                return { ok: true, remote: r };
+            } catch (e) {
+                const msg = String((e as Error).message || e);
+                restWhy = { ok: false, reason: reasonOf(msg), detail: `${msg}@${ms}ms` };
+                // صلاحية أو مش موجود: مفيش فايدة من محاولة تانية
+                if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return restWhy;
+                // مهلة: بنعيد بميزانية أطول. غير كده بنكمّل على الـSDK
+                if (reasonOf(msg) !== 'timeout') break;
+            }
         }
     } else {
         restWhy = { ok: false, reason: 'no-auth', detail: 'no-user' };

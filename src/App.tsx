@@ -2321,7 +2321,8 @@ export function App() {
         setCMsg('بجيب المشروع من السحابة…');
         setCOpenRow(cid);
         let got: Awaited<ReturnType<typeof cm.fetchRemoteEx>>;
-        try { got = await cm.fetchRemoteEx(cid); } catch (e) {
+        const t0 = Date.now();
+        try { got = await cm.fetchRemoteEx(cid, (pr) => { setCMsg(`بجيب المشروع من السحابة… محاولة ${pr.attempt} من ${pr.total} (لحد ${Math.round(pr.ms / 1000)} ثانية)`); }); } catch (e) {
             setCOpenRow(null);
             cErr(`مقدرتش أجيب المشروع من السحابة: ${humanCode(String((e as Error).message || e))}`);
             return false;
@@ -2332,7 +2333,7 @@ export function App() {
             const why = got.reason === 'no-auth' ? 'انت مش داخل بحساب، فمفيش صلاحية قراءة'
                 : got.reason === 'permission' ? 'الحساب مش من ضمن اللي ليهم صلاحية على المشروع ده'
                 : got.reason === 'not-found' ? 'مستند المشروع نفسه مش موجود في السحابة (ممكن يكون اتمسح من جهاز تاني) — الصف فاضل في المكتبة من محاولة حفظ ما كملتش'
-                : got.reason === 'timeout' ? 'السحابة ماردّتش في الوقت — المشروع كبير والقراءة عدّت المدة المسموحة'
+                : got.reason === 'timeout' ? `بياخد وقت أطول من المسموح (جرّبنا لحد ${Math.round((Date.now() - t0) / 1000)} ثانية على محاولتين) — جرّب تاني، ولو اتكرر قول لنا`
                 : got.reason === 'http' ? `السحابة رفضت الطلب (${got.detail})`
                 : got.reason === 'corrupt' ? 'المستند موجود بس متن المشروع ناقص أو تالف'
                 : 'مشكلة في الاتصال بالسحابة';
