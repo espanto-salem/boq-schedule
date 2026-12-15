@@ -1063,6 +1063,16 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
         </div> : null}
+        <div className="boq-gheadline" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, margin: '0 0 8px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--ds-ink)' }}>التخطيط المتقدم للمشروع</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--ds-ink-3)' }}>إدارة الجدول الزمني (Gantt) وتحليل المسار الحرج (CPM) — بالعربي، ومن الموبايل.</p>
+            </div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: '0 0 auto' }}>
+                <span style={{ fontSize: 11.5, color: 'var(--ds-ink-3)' }}>المشروع:</span>
+                <b style={{ fontSize: 12.5, color: 'var(--ds-ink)' }}>{String((project as { name?: string }).name || 'بدون اسم')}</b>
+            </div>
+        </div>
         {viewToggle}{listMode ? listView : <>
         {(() => {
             // أرقام حقيقية من الجدول المحسوب (CPM) — مفيش رقم مُقدَّر
@@ -1089,6 +1099,23 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 {card('نسبة الإنجاز', doneTxt, doneSub, '#7ED0FF', '◎', '#2F7BE5')}
                 {card('أطول مسار حر', `${arDay(maxFloat)}`, 'أكبر TF لبند من حساب CPM (مش فرق تواريخ)', '#F4A052', '↔', '#E8792B')}
                 {card('عدد المعالم', `${miles}`, `من ${schedule.items.length} نشاط`, '#C9B6FF', '◆', '#38B6C4')}
+            </div>;
+        })()}
+        {(() => {
+            // سويتشات حقيقية: كل واحد مربوط بحالة موجودة فعلًا في الجانت
+            const sw = (label: string, on: boolean, set: () => void, tone: string) => (
+                <button key={label} type="button" role="switch" aria-checked={on} onClick={set} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, padding: '2px 0', cursor: 'pointer', color: 'var(--ds-ink-2)', fontSize: 11.5 }}>
+                    <span style={{ width: 34, height: 18, borderRadius: 999, background: on ? tone : 'rgba(120,140,170,.35)', position: 'relative', transition: 'background .15s', flex: 'none' }}>
+                        <span style={{ position: 'absolute', top: 2, insetInlineStart: on ? 18 : 2, width: 14, height: 14, borderRadius: 999, background: '#fff', transition: 'inset-inline-start .15s' }} />
+                    </span>
+                    {label}
+                </button>
+            );
+            return <div className="boq-gswitches" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'linear-gradient(160deg, rgba(30,58,95,.85), rgba(18,35,60,.85))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 12, padding: '8px 12px', margin: '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
+                <span style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>مفاتيح العرض</span>
+                {sw('المسار الحرج', !critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
+                {sw('الخط الأساس', showBase, () => setShowBaseRaw(!showBase), '#7c5cff')}
+                {sw('أسهم البند المحدد', linkFocus, () => setLinkFocusRaw(!linkFocus), '#2fa9a0')}
             </div>;
         })()}
         <div className="boq-gtools" role="toolbar" aria-label="أدوات الجانت">
@@ -1385,6 +1412,44 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div>
             </div>
         </div>
+        {(() => {
+            const real = schedule.items.filter((it) => !it.milestone);
+            const crit = schedule.items.filter((it) => it.critical && !it.milestone);
+            const maxTf = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
+            const minFf = schedule.items.length ? Math.min(...schedule.items.map((it) => it.ff || 0)) : 0;
+            const miles = schedule.items.filter((it) => it.milestone || it.dur === 0).slice(0, 7);
+            const base = baselinePlan;
+            const baseDur = base && Array.isArray(base.items) ? base.items.reduce((c, it) => Math.max(c, Number(it.ef) || 0), 0) : 0;
+            const box = (title: string, rows: { k: string; v: string }[]) => (
+                <div key={title} className="boq-gcard" style={{ background: 'linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ds-ink)', marginBottom: 6 }}>{title}</div>
+                    {rows.map((r) => <div key={r.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, padding: '3px 0', borderTop: '1px solid rgba(122,168,255,.10)' }}>
+                        <span style={{ color: 'var(--ds-ink-3)' }}>{r.k}</span><b style={{ color: 'var(--ds-ink)' }}>{r.v}</b>
+                    </div>)}
+                </div>
+            );
+            return <div className="boq-gcards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, marginTop: 10 }} role="group" aria-label="تحليل الجدول">
+                {box('تحليل CPM', [
+                    { k: 'مدة المشروع (CPM)', v: arDay(schedule.total) },
+                    { k: 'أنشطة على المسار الحرج', v: `${crit.length} من ${real.length}` },
+                    { k: 'أقصى هامش كلي (TF)', v: arDay(maxTf) },
+                    { k: 'أقل هامش حر (FF)', v: arDay(minFf) },
+                ])}
+                {box('مقارنة بالخط الأساس', base
+                    ? [
+                        { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
+                        { k: 'انحراف المدة', v: `${schedule.total - baseDur >= 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
+                        { k: 'تاريخ الانتهاء الحالي', v: fmtDate(dateFor(schedule.total)) },
+                    ]
+                    : [{ k: 'الحالة', v: 'مفيش خط أساس مثبّت' }])}
+                {box('المسار الحرج', [
+                    { k: 'أول نشاط حرج', v: (crit[0]?.name || '—').slice(0, 22) },
+                    { k: 'آخر نشاط حرج', v: (crit[crit.length - 1]?.name || '—').slice(0, 22) },
+                    { k: 'إجمالي مدة الأنشطة الحرجة', v: arDay(crit.reduce((c, it) => c + Math.max(1, it.dur), 0)) },
+                ])}
+                {box('المعالم الرئيسية', miles.length ? miles.map((it) => ({ k: dstr(it.es), v: (it.shortLabel || it.name).slice(0, 20) })) : [{ k: 'الحالة', v: 'مفيش معالم' }])}
+            </div>;
+        })()}
         <div className="boq-legend">
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (إطار أحمر)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
