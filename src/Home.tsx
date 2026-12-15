@@ -63,17 +63,33 @@ export function Card({ title, icon, tone, extra, children, className }: {
 
 type Tone = 'violet' | 'teal' | 'amber' | 'blue' | 'green' | 'orange';
 
-export function Kpi({ label, value, unit, sub, chip, tone, icon, bar }: {
-    label: string; value: string; unit?: string; sub?: string; chip?: { text: string; up: boolean } | null; tone: Tone; icon: React.ReactNode; bar?: number | null;
+// سباركلآين من سلسلة محسوبة فعلًا (مفيش سلسلة = مفيش رسم)
+export function Spark({ data, tone, label }: { data: number[]; tone: Tone; label: string }) {
+    if (data.length < 2) return null;
+    const W = 100, H = 24;
+    const max = Math.max(...data), min = Math.min(...data);
+    const span = max - min || 1;
+    const pts = data.map((v, i) => `${((i / (data.length - 1)) * W).toFixed(1)},${(H - 2 - ((v - min) / span) * (H - 4)).toFixed(1)}`).join(' ');
+    return <svg className={`gd-spark is-${tone}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        <polygon points={`0,${H} ${pts} ${W},${H}`} className="gd-spark-area" />
+        <polyline points={pts} />
+    </svg>;
+}
+
+export function Kpi({ label, value, unit, sub, chip, tone, icon, bar, spark, planned }: {
+    label: string; value: string; unit?: string; sub?: string; chip?: { text: string; up: boolean } | null; tone: Tone; icon: React.ReactNode; bar?: number | null; spark?: React.ReactNode; planned?: boolean;
 }) {
-    return <div className={`gd-kpi is-${tone}`}>
+    return <div className={`gd-kpi is-${tone}${planned ? ' is-planned' : ''}`}>
         <span className="gd-kpi-ic" aria-hidden>{icon}</span>
         <div className="gd-kpi-body">
             <span className="gd-kpi-label">{label}</span>
-            <b className="gd-kpi-value">{value}{unit ? <small>{unit}</small> : null}</b>
+            <div className="gd-kpi-top">
+                <b className="gd-kpi-value">{value}{unit ? <small>{unit}</small> : null}</b>
+            </div>
             {chip ? <span className={`gd-chip${chip.up ? ' is-up' : ' is-down'}`}>{chip.up ? '↑' : '↓'} {chip.text}</span> : null}
             {sub ? <span className="gd-kpi-sub">{sub}</span> : null}
             {typeof bar === 'number' ? <span className="gd-kpi-bar"><i style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} /></span> : null}
+            {spark || null}
         </div>
     </div>;
 }
@@ -369,28 +385,44 @@ export default function Home(props: HomeProps) {
     const hasProgress = project.items.some((it) => (it.progress || 0) > 0);
     const calDays = schedule.calTotal || schedule.total;
     const months = Math.max(1, Math.round(calDays / 30.44));
+    const monthsTxt = months === 1 ? 'شهر تقويمي واحد' : months === 2 ? 'شهرين تقويميين' : months <= 10 ? `${months} أشهر تقويمية` : `${months} شهر تقويمي`;
     const base = project.baselinePlan;
     const baseAt = base ? fmtDate(new Date(base.at)) : '';
     const durDelta = base && base.total > 0 ? ((schedule.total - base.total) / base.total) * 100 : null;
     const baseCount = base ? Object.keys(base.items || {}).length : 0;
     const itemDelta = baseCount > 0 ? ((count - baseCount) / baseCount) * 100 : null;
     const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+    // التقدم المخطط التراكمي عند نهاية كل شهر — من منحنى المخطط اليومي نفسه (an.cum)
+    const plannedSeries = useMemo(() => {
+        const n = an.months.length;
+        const total = Math.max(1, an.cum.length);
+        if (n < 2) return [];
+        return an.months.map((_, i) => an.cum[Math.min(total - 1, Math.max(0, Math.round(((i + 1) / n) * total) - 1))] || 0);
+    }, [an.months, an.cum]);
     return <div className="gd-home">
         <Hero onNew={() => (onOpenLib ? onOpenLib() : onGoPage?.('items'))} onWatch={() => onGoPage?.('schedule')} projectName={project.name} />
         <div className="gd-kpis">
             <Kpi tone="violet" label="إجمالي التكلفة" icon="◈"
                 value={hasPrices ? moneyShort(an.totalCost) : '—'} unit={hasPrices ? 'ج.م' : undefined}
-                sub={hasPrices ? `مسعّر ${arBand(priced)} من ${arBand(totalItems)} بند` : 'مفيش أسعار مسجّلة على البنود'} />
+                spark={hasPrices ? <Spark data={an.months.map((m) => m.cost)} tone="violet" label="الصرف الشهري المخطط على مدى المشروع" /> : null}
+                sub={hasPrices ? `مسعّر ${arBand(priced)} من ${arBand(totalItems)}` : 'مفيش أسعار مسجّلة على البنود'} />
             <Kpi tone="teal" label="مدة المشروع" icon="▦"
                 value={String(Math.round(schedule.total))} unit="يوم"
-                sub={`${arBand(months)} شهر تقويمي`} chip={durDelta != null ? { text: pct(durDelta), up: durDelta >= 0 } : null} />
+                sub={monthsTxt} chip={durDelta != null ? { text: pct(durDelta), up: durDelta >= 0 } : null} />
             <Kpi tone="amber" label="عدد الأنشطة" icon="⑃"
                 value={count.toLocaleString('en-US')}
                 chip={itemDelta != null ? { text: pct(itemDelta), up: itemDelta >= 0 } : null}
                 sub={itemDelta != null ? `مقابل خط الأساس ${baseAt}` : 'مفيش خط أساس مثبّت للمقارنة'} />
             <Kpi tone="blue" label="نسبة التنفيذ" icon="◔"
-                value={hasProgress ? an.actualNow.toFixed(1) : '—'} unit={hasProgress ? '%' : undefined}
-                sub={hasProgress ? undefined : 'لسه مفيش تقدم مسجل'} bar={hasProgress ? an.actualNow : null} />
+                value={hasProgress ? an.actualNow.toFixed(1) : (an.plannedNow > 0 ? an.plannedNow.toFixed(1) : 'مش مسجل')}
+                unit={hasProgress || an.plannedNow > 0 ? '%' : undefined}
+                planned={!hasProgress}
+                spark={hasProgress ? <Spark data={plannedSeries} tone="blue" label="التقدم المخطط التراكمي شهريًا" /> : null}
+                chip={hasProgress ? { text: `${Math.abs(an.actualNow - an.plannedNow).toFixed(1)}% ${an.actualNow >= an.plannedNow ? 'قبل المخطط' : 'متأخر عن المخطط'}`, up: an.actualNow >= an.plannedNow } : null}
+                sub={hasProgress ? `المخطط عند تاريخ الحالة ${an.plannedNow.toFixed(1)}%`
+                    : an.plannedNow > 0 ? `مفيش تقدم مسجل على البنود — الرقم ده المخطط حسب الجدول (${an.plannedNow.toFixed(1)}%)`
+                    : 'مفيش تقدم مسجل، والجدول لسه ما بدأش — أول ما تسجّل تقدم البنود الرقم يظهر هنا'}
+                bar={hasProgress ? an.actualNow : (an.plannedNow > 0 ? an.plannedNow : null)} />
         </div>
         {durDelta != null ? <p className="gd-delta-note">فروق المدة والأنشطة محسوبة مقابل خط الأساس المجمّد في {baseAt}.</p> : null}
         <div className="gd-row gd-row-a">
