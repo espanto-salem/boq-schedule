@@ -37,12 +37,17 @@ function cut(name: string, n = 14): string {
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView }: Props) {
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
-    const [zoom, setZoom] = useState<ZoomKey>('fit');
+    // تحت 480 «ملاءمة» مش قادرة ترسم المشروع (سقف 1.6px/يوم)، فالافتراضي «شهر» واختيار المستخدم بيتحفظ
+    const [zoom, setZoom] = useState<ZoomKey>(() => {
+        try { const v = window.localStorage.getItem('boq.gantt.zoom.v1'); if (v && (v in ZOOMS)) return v as ZoomKey; } catch { /* التخزين مقفول */ }
+        return (typeof window !== 'undefined' && window.innerWidth < 480) ? 'month' : 'fit';
+    });
     const [scrollTop, setScrollTop] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
     const [boxH, setBoxH] = useState(420);
     const [boxW, setBoxW] = useState(360);
     const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 104 : 152));
+    const [winW, setWinW] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
     const [selId, setSelId] = useState<string | null>(null);
     // الشيت (تفاصيل البند) بقى طبقة منفصلة عن الاختيار: الاختيار بيفضل بعد ما تقفل الشيت
     // عشان أسهم البند المختار تفضل ظاهرة على الجانت
@@ -112,6 +117,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
         const read = () => {
             setBoxH(el.clientHeight || 420);
             setBoxW(el.clientWidth || 360);
+            setWinW(window.innerWidth);
             const nm = el.querySelector('.gm-name') as HTMLElement | null;
             if (nm && nm.offsetWidth) setNameW(nm.offsetWidth);
         };
@@ -242,21 +248,22 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             ? `${arRel(relTotal)} معتمدة · اختار بند تشوف علاقاته${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`
             : `${arRel(relTotal)} معتمدة · ${arRel(relDrawn)} ظاهرة${relHidden ? ` · ${arRel(relHidden)} مش مرسومة${hiddenWhy ? ` (${hiddenWhy})` : ''}` : ''}${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`;
 
+    const narrow = winW < 480;
+    const zoomKeys = (Object.keys(ZOOMS) as ZoomKey[]).filter((k) => !(narrow && k === 'fit'));
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
-            <div className="gm-zooms" dir="rtl">
+            <div className="gm-zooms" dir="rtl" title="اسحب الجدول بالعرض علشان تشوف باقي المدة">
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
                 <button type="button" className={`boq-pill gm-viewbtn${viewOpen ? ' is-on' : ''}`} aria-label="نوع العرض والدليل" aria-expanded={viewOpen} title="نوع العرض: جانت / شبكة AON + دليل الألوان" onClick={() => setViewOpen(!viewOpen)}>▤ عرض</button>
-                {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => (
-                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => setZoom(k)}>{ZOOM_LABEL[k]}</button>
+                {zoomKeys.map((k) => (
+                    <button key={k} type="button" className={`boq-pill${zoom === k ? ' is-on' : ''}`} onClick={() => { setZoom(k); try { window.localStorage.setItem('boq.gantt.zoom.v1', k); } catch { /* التخزين مقفول */ } }}>{ZOOM_LABEL[k]}</button>
                 ))}
                 {/* موبايل: المقياس select واحد بارتفاع 44 بدل أربع پيلات — مواصفة 390 */}
-                <select className="boq-input gm-zoomsel" aria-label="مقياس الجدول" value={zoom} onChange={(e) => setZoom(e.target.value as ZoomKey)}>
-                    {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
+                <select className="boq-input gm-zoomsel" aria-label="مقياس الجدول" value={zoom} onChange={(e) => { const v = e.target.value as ZoomKey; setZoom(v); try { window.localStorage.setItem('boq.gantt.zoom.v1', v); } catch { /* التخزين مقفول */ } }}>
+                    {zoomKeys.map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
                 </select>
             </div>
-            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج (إطار أحمر) <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = حرج · {rangeTxt}</span></div>
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <span className="gm-arrcount">{arrowText}</span>
@@ -268,7 +275,6 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 </div>
                 <div className="gm-viewpop-legend"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
             </div> : null}
-            {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>

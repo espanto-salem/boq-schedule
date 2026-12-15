@@ -601,3 +601,9 @@ html[data-boq-theme="light"] .boq-sorttog button.is-on { color: #FFFFFF !importa
 /* خانة البحث في شريط أدوات البنود: 58px كانت أكبر من أي كنترول */
 html[data-boq-theme="midnight"] body .boq-input,
 html[data-boq-theme="light"] body .boq-input { height: 40px !important; min-height: 40px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* هيدر «من / إلى»: العمود كان بيقص آخر حرف — ممنوع قص في رأس عمود */
+html[data-boq-theme="midnight"] .boq-irow.is-head > *,
+html[data-boq-theme="light"] .boq-irow.is-head > * { white-space: nowrap; overflow: visible; text-overflow: clip; }
+html[data-boq-theme="midnight"] .boq-irow.is-head,
+html[data-boq-theme="light"] .boq-irow.is-head { min-width: 0; }
