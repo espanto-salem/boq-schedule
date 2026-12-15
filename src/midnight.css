@@ -662,3 +662,63 @@ html[data-boq-theme="midnight"] .boq-pg-home { padding-bottom: 46px; }
 @media (max-width: 900px) {
     .boq-top > .gd-searchbtn { flex: 0 0 34px; width: 34px; min-width: 34px; padding: 0; justify-content: center; border-radius: 12px; }
 }
+
+/* ---------- بقايا فاتحة في الشاشات التانية (ليلي) ---------- */
+html[data-boq-theme="midnight"] { --ds-group-a: #12233C; }
+html[data-boq-theme="midnight"] body .boq-btn:disabled {
+    background: #16233B !important; color: #6D7C93 !important; border-color: #1B2B47 !important; opacity: 1 !important;
+}
+html[data-boq-theme="midnight"] body .boq-btn.is-primary:disabled {
+    background: linear-gradient(120deg,#6E4426,#5E332E) !important; color: #E4C9B6 !important; border: 0 !important; box-shadow: none !important;
+}
+/* الجانت: الرأس والمجموعات */
+html[data-boq-theme="midnight"] body .boq-gantt .boq-ghead {
+    background: #0A1728 !important; border-bottom: 1px solid #16233B !important;
+}
+html[data-boq-theme="midnight"] body .boq-gantt .boq-ghead .boq-glabel {
+    background: #0A1728 !important; color: #B7C4D8 !important;
+}
+html[data-boq-theme="midnight"] body .boq-gantt .boq-ghead .boq-gcol { color: #93A2BA !important; }
+html[data-boq-theme="midnight"] body .boq-gantt .boq-glabel.is-group,
+html[data-boq-theme="midnight"] body .boq-glabel.is-group {
+    background: linear-gradient(90deg,#12233C,#0E1F38) !important; color: #C3CEDF !important;
+}
+/* شارات وحقول صغيرة */
+html[data-boq-theme="midnight"] .boq-idel { background: #10223B; border-color: #22344F; color: #93A2BA; }
+html[data-boq-theme="midnight"] .boq-idel:hover, html[data-boq-theme="midnight"] .boq-idel:focus-visible { background: #2A1A18; border-color: #7A3A28; color: #FFB9A3; }
+html[data-boq-theme="midnight"] .boq-quickhint { background: rgba(244,138,59,.12); color: #FFD9B8; }
+html[data-boq-theme="midnight"] .boq-badge { background: #16233B; color: #C3CEDF; }
+html[data-boq-theme="midnight"] .boq-badge.is-crit { background: rgba(255,122,107,.16); color: #FFC9C0; }
+html[data-boq-theme="midnight"] .boq-badge.is-warn { background: rgba(244,138,59,.16); color: #FFD9B8; }
+html[data-boq-theme="midnight"] .boq-badge.is-ok { background: rgba(58,236,114,.14); color: #B9F5CC; }
+html[data-boq-theme="midnight"] .boq-src { background: #16233B; color: #C3CEDF; }
+html[data-boq-theme="midnight"] .boq-src.is-lib { background: rgba(58,236,114,.14); color: #B9F5CC; }
+html[data-boq-theme="midnight"] .boq-src.is-user { background: rgba(244,138,59,.14); color: #FFD9B8; }
+html[data-boq-theme="midnight"] .boq-propwhy { background: rgba(28,197,213,.10); color: #B7E9EE; }
+/* التحليل */
+html[data-boq-theme="midnight"] .boq-vz-track { background: #12233C; }
+html[data-boq-theme="midnight"] .boq-vz-chip { background: rgba(122,168,255,.10); color: #C3CEDF; }
+html[data-boq-theme="midnight"] .boq-vz-dbadge { background: rgba(244,138,59,.16); color: #FFD9B8; }
+html[data-boq-theme="midnight"] .boq-attn-tl { background: #12233C; }
+/* مفاتيح الإعدادات + عناوين الأكورديون */
+html[data-boq-theme="midnight"] body .boq-switch .boq-switch-knob { background: #22344F; }
+html[data-boq-theme="midnight"] body .boq-main details > summary { background: transparent; color: #C3CEDF; }
+html[data-boq-theme="midnight"] body .boq-badge { background: #16233B !important; color: #C3CEDF !important; }
+html[data-boq-theme="midnight"] body .boq-badge.is-crit { background: rgba(255,122,107,.16) !important; color: #FFC9C0 !important; }
+html[data-boq-theme="midnight"] body .boq-badge.is-warn { background: rgba(244,138,59,.16) !important; color: #FFD9B8 !important; }
+html[data-boq-theme="midnight"] body .boq-badge.is-ok { background: rgba(58,236,114,.14) !important; color: #B9F5CC !important; }
+/* موبايل: التوست في شريط محجوز تحت الهيدر — ما يغطيش أي كارت */
+@media (max-width: 900px) {
+    .boq-toast {
+        position: fixed !important; top: calc(56px + 8px) !important; bottom: auto !important;
+        left: 8px !important; right: 8px !important; inset-inline: 8px !important;
+        transform: none !important; width: auto !important; max-width: none !important;
+        font-size: 13px; padding: 9px 12px; border-radius: 12px; text-align: start;
+        box-shadow: 0 16px 32px -18px rgba(0,0,0,.7);
+    }
+    .boq-app.has-toast .boq-main { padding-top: 68px; }
+}
+@media (max-width: 900px) {
+    .boq-toast { top: 6px !important; }
+    .boq-app.has-toast .boq-main { padding-top: 62px; }
+}

@@ -4271,7 +4271,7 @@ export function App() {
         </>}{cloudDeleteDialog}</div>;
     }
 
-    return <div className={`boq-app${railOn ? ' is-rail' : ''}`} dir="rtl" lang="ar">
+    return <div className={`boq-app${railOn ? ' is-rail' : ''}${toast ? ' has-toast' : ''}`} dir="rtl" lang="ar">
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
@@ -4576,6 +4576,7 @@ export function App() {
             })()}
             <button type="button" className="gd-top-ico" onClick={() => setTheme(theme === 'midnight' ? lastLightTheme : 'midnight')} title={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'} aria-label={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'}>{theme === 'midnight' ? '☀' : '☾'}</button>
             <button type="button" className="gd-searchbtn" onClick={() => setSearchOpen(true)} aria-label="بحث سريع (Ctrl+K)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ width: 16, height: 16, flex: 'none' }}><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
                 <span>ابحث عن مشروع أو نشاط…</span><b className="gd-kbd">Ctrl + K</b>
             </button>
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
