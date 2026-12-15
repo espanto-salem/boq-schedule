@@ -22,7 +22,8 @@ const m = await p.evaluate(() => {
   const scaleGroup = [...document.querySelectorAll('.boq-pg-schedule .boq-tools .boq-pills')].map((g) => ({ disp: getComputedStyle(g).display, pills: g.querySelectorAll('.boq-pill').length, txt: [...g.querySelectorAll('.boq-pill')].map((x) => (x.textContent || '').trim()).join('|') }));
   const kp = [...document.querySelectorAll('.boq-pg-schedule .boq-kpi')].map((x) => { const v = x.querySelector('.boq-kpi-value'); const l = x.querySelector('.boq-kpi-lbl'); return { val: v ? (v.textContent || '').trim() : null, fit: v ? v.scrollWidth <= v.clientWidth + 1 : null, lbl: l ? (l.textContent || '').trim().slice(0, 22) : null }; });
   const keys = [...document.querySelectorAll('.gm-legend .gm-key')].map((k) => ({ cls: k.className.replace('gm-key ', ''), bg: getComputedStyle(k).backgroundColor }));
-  return { chip: cr ? { w: Math.round(cr.width), h: Math.round(cr.height), radius: cs.borderRadius } : null, parent: ps ? { radius: ps.borderRadius, bg: ps.backgroundColor } : null, scaleGroup, kp, keys };
+  const ico = [...document.querySelectorAll('.boq-pg-schedule .boq-kpi-ico')].map((x) => getComputedStyle(x).display);
+  return { ico, chip: cr ? { w: Math.round(cr.width), h: Math.round(cr.height), radius: cs.borderRadius } : null, parent: ps ? { radius: ps.borderRadius, bg: ps.backgroundColor } : null, scaleGroup, kp, keys };
 });
 console.log(JSON.stringify(m).slice(0, 1100));
 await p.evaluate(() => { const k = document.querySelector('.boq-pg-schedule .boq-kpis'); if (k) k.scrollIntoView({ block: 'start' }); });

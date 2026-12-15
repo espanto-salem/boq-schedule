@@ -5405,3 +5405,7 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     /* شيبس المقياس على مستوى الصفحة مش بتتحكم في مقياس الموبايل (المخطط له شيبس لوحده) — تتشال هنا */
     html body .boq-main.boq-pg-schedule .boq-tools .boq-pills + .boq-pills { display: none !important; }
 }
+@media (max-width: 640px) {
+    /* أيقونة الكارت هي div.boq-kpi-ico مش svg مباشر — كانت بتقع فوق الليبل */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-ico { display: none !important; }
+}
