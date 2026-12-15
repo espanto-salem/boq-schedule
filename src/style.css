@@ -2167,7 +2167,7 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-legend { display: flex; align-items: center; gap: 6px; padding: 6px 10px 7px; font-size: 13px; color: var(--muted, #64748b); border-bottom: 1px solid var(--line, #e2e8f0); }
 .gm-key { width: 12px; height: 8px; border-radius: 3px; display: inline-block; margin-inline-start: 6px; }
 .gm-key.is-crit { background: #E8792B; }
-.gm-key.is-norm { background: #2563eb; opacity: .55; }
+.gm-key.is-norm { background: #94a3b8; opacity: .9; }
 .gm-legend-hint { margin-inline-start: auto; opacity: .8; }
 .gm-head-track { position: relative; overflow: hidden; flex: 1; height: 40px; }
 .gm-head-inner { position: relative; height: 40px; }
@@ -5397,4 +5397,11 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { order: 2 !important; }
     /* صف الشيبس: سطر واحد بيتزحلق بدل ما ينزل سطر تاني */
     html body .boq-pg-schedule .boq-tools .boq-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; }
+}
+@media (max-width: 640px) {
+    /* الشيبس: الحاوية كانت display:contents فمفيش فصل ولا شكل موحّد — بقت صف حقيقي */
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; overflow-x: auto !important; background: transparent !important; border-radius: 0 !important; }
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills > .boq-pill { border-radius: 12px !important; }
+    /* شيبس المقياس على مستوى الصفحة مش بتتحكم في مقياس الموبايل (المخطط له شيبس لوحده) — تتشال هنا */
+    html body .boq-main.boq-pg-schedule .boq-tools .boq-pills + .boq-pills { display: none !important; }
 }
