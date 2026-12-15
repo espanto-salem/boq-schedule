@@ -1,0 +1,53 @@
+name: preview
+# قناة معاينة: بتنشر نسخة من «جدول» على قناة Firebase Hosting مؤقتة، مش على الموقع اللايف.
+# مابتنشرش database rules ولا main.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'اسم قناة المعاينة (حروف صغيرة وأرقام وشرطات)'
+        required: true
+        type: string
+      expires:
+        description: 'مدة القناة'
+        required: false
+        default: '7d'
+        type: string
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Check the published demo schedule
+        run: |
+          npx --no-install esbuild .fh/demo-gate.ts --bundle --platform=node --outfile=/tmp/gadwal-demo-gate.cjs --log-level=error
+          node /tmp/gadwal-demo-gate.cjs
+      - run: node build.mjs
+      - name: Deploy to a preview channel (never live)
+        id: channel
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+          EXPIRES: ${{ inputs.expires }}
+        run: |
+          set -euo pipefail
+          case "$CHANNEL" in
+            *[!a-z0-9-]*|'') echo "اسم القناة لازم حروف صغيرة وأرقام وشرطات"; exit 1 ;;
+          esac
+          npx -y firebase-tools@latest hosting:channel:deploy "$CHANNEL" \
+            --only hosting:gadwal --project mira-39d2d --expires "$EXPIRES" --token "$FIREBASE_TOKEN" | tee /tmp/channel.txt
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.web\.app' /tmp/channel.txt | tail -1 || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Print the channel URL and the published version
+        if: always()
+        run: |
+          echo "CHANNEL_URL=${{ steps.channel.outputs.url }}"
+          if [ -n "${{ steps.channel.outputs.url }}" ]; then
+            echo "--- version.json"
+            curl -fsS "${{ steps.channel.outputs.url }}/version.json" || true
+          fi
