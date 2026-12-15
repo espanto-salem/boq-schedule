@@ -4962,6 +4962,7 @@ export function App() {
             <span className="boq-gsum-chip">المدة <b>{schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`}</b></span>
             <span className="boq-gsum-chip">حرجة <b>{schedule.cycle ? '—' : baseline.criticalIds.length}</b></span>
             {endDriver && !schedule.cycle ? <span className="boq-gsum-chip">النهاية من <b>{endDriver.code || endDriver.name.slice(0, 12)}</b></span> : null}
+            {endDriver && !schedule.cycle ? <button type="button" className="boq-gsum-chip is-btn" onClick={() => pick(endDriver.id)}>افتح البند</button> : null}
             <span className="boq-gsum-chip">تقويم <b>{project.weekend && project.weekend.length ? 7 - project.weekend.length : 7} أيام</b></span>
             {holDeduct.hit.length ? <span className="boq-gsum-chip">عطل <b>{holDeduct.hit.length}</b></span> : null}
             {hasPrices && priceSplit.mixed ? <span className="boq-gsum-chip">سعر <b>مختلط</b></span> : null}

@@ -749,3 +749,5 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 /* تباين: زر تحويل البند لمعلم ◆ — كان --ds-ink-4 (3.46:1 في الليلي) */
 .boq-gantt .boq-glabel button.boq-gms { color: var(--ds-ink-3); }
 .boq-gantt .boq-glabel button.boq-gms:hover { color: var(--ds-good-ink, #2e9e5b); }
+.boq-gsum-chip.is-btn { cursor: pointer; font: inherit; color: var(--ds-ink); border-style: dashed; }
+.boq-gsum-chip.is-btn:hover { border-color: var(--ds-blue); }
