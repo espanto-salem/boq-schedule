@@ -5366,3 +5366,25 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     html body .gm-root .gm-legend { padding: 6px 8px !important; font-size: 11px !important; gap: 6px !important; line-height: 1.35 !important; }
     html body .gm-root .gm-legend-hint { font-size: 10.5px !important; }
 }
+@media (max-width: 640px) {
+    /* H: الأربع كروت كلهم في الشاشة (بما فيهم إجمالي التكلفة) */
+    html body .boq-main.boq-pg-schedule .boq-kpis { overflow-x: hidden !important; gap: 4px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { min-width: 0 !important; flex: 1 1 0 !important; padding: 5px 6px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 11.5px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 9.5px !important; }
+    /* I: الدليل صف واحد: نقطة + كلمة، والشرح ورا «؟» */
+    html body .gm-root .gm-legend { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; padding: 6px 8px !important; font-size: 11px !important; white-space: nowrap !important; overflow-x: auto !important; }
+    html body .gm-root .gm-legend .gm-key { margin-inline-end: 4px !important; }
+    html body .gm-root .gm-legendq { min-width: 28px; min-height: 28px; border-radius: 50%; border: 1px solid var(--ds-hairline); background: transparent; color: var(--ds-ink-3); font-size: 12px; line-height: 1; flex: 0 0 auto; }
+    html body .gm-root .gm-legend-hint { white-space: normal !important; font-size: 10.5px !important; flex: 1 1 auto; }
+    /* D+E: مجموعتا الاختيار مفصولتين، وشيبس بارتفاع ثابت وعرض أدنى وحشو */
+    html body .boq-pg-schedule .boq-tools .boq-pills .boq-pill { height: 44px !important; min-width: 64px !important; padding: 0 14px !important; border-radius: 12px !important; flex: 0 0 auto !important; }
+    html body .boq-pg-schedule .boq-tools .boq-pills + .boq-pills { margin-inline-start: 10px !important; padding-inline-start: 10px !important; border-inline-start: 1px solid var(--ds-hairline) !important; }
+}
+@media (max-width: 420px) {
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 10.5px !important; letter-spacing: -.2px !important; }
+}
+@media (max-width: 340px) {
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 9.5px !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 8.5px !important; }
+}

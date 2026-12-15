@@ -48,6 +48,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
+    const [legendOpen, setLegendOpen] = useState(false);
     const [scrollLeft, setScrollLeft] = useState(0);
     const [boxH, setBoxH] = useState(420);
     const [boxW, setBoxW] = useState(360);
@@ -275,7 +276,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                     {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
                 </select>
             </div>
-            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />على المسار الحرج <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">البرتقالي = على المسار الحرج · لون الشريط = الحالة · {rangeTxt}</span></div>
+            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج<i className="gm-key is-norm" />عادي<i className="gm-key is-done" />خلص<i className="gm-key is-run" />جاري<button type="button" className="gm-legendq" aria-expanded={legendOpen} aria-label="شرح الألوان" onClick={() => setLegendOpen(!legendOpen)}>؟</button>{legendOpen ? <span className="gm-legend-hint">البرتقالي = على المسار الحرج · لون الشريط = الحالة من الإنجاز المسجل · {rangeTxt}</span> : null}</div>
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
