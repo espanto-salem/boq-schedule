@@ -1934,7 +1934,10 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 /* سلسلة الهيرو: اللي بيميز التطبيق فعلاً — مقايسة عربية → CPM → جانت قابل للتصدير */
 .lp-chain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: none; margin: 0 0 12px; }
 .lp-chain span { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); color: #eaf1fa; border-radius: 999px; padding: 8px 16px; font-size: clamp(14px, 1.5vw, 17px); font-weight: 700; line-height: 1.4; }
-.lp-chain i { color: #f48a3b; font-style: normal; font-weight: 800; font-size: 16px; }
+/* السهم بين الشرائح مرسوم بالـCSS: في RTL بيتجه شمال، والخطوط العربية مش بتضمن شكل السهم */
+.lp-chain i { position: relative; display: inline-block; width: 22px; height: 10px; font-size: 0; }
+.lp-chain i::before { content: ''; position: absolute; top: 50%; left: 0; right: 6px; height: 2px; background: #f48a3b; border-radius: 2px; transform: translateY(-50%); }
+.lp-chain i::after { content: ''; position: absolute; top: 50%; left: 0; width: 8px; height: 8px; border-left: 2px solid #f48a3b; border-bottom: 2px solid #f48a3b; transform: translateY(-50%) rotate(45deg); }
 .lp-sub2 { font-size: clamp(15px, 1.7vw, 18px); line-height: 1.8; color: #c9d2e0; max-width: 34em; margin: 0 0 24px; }
 
 /* إثبات وظيفي: زر يفتح الضيف بدل أي شهادة أو رقم عميل مخترع */
@@ -1951,6 +1954,11 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 .lp-phone figcaption b { color: #eaf1fa; font-size: 14px; }
 .lp-phone figcaption span { color: #9fb0cc; font-size: 12.5px; line-height: 1.5; }
 @media (max-width: 900px) { .lp-mob-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  /* السلسلة على الموبايل بتنزل تحت بعض، والسهم بيلف لتحت عشان مايفضلش معلق في آخر السطر */
+  .lp-chain { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .lp-chain i { transform: rotate(-90deg); margin-inline-start: 18px; }
+}
 @media (max-width: 620px) { .lp-mob-grid { grid-template-columns: minmax(0, 1fr); } .lp-phone { max-width: 340px; margin-inline: auto; } }
 .boq-tag.is-idle { white-space: nowrap; }
 @media (max-width: 760px) {
