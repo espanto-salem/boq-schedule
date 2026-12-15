@@ -3944,11 +3944,11 @@ export function App() {
     const pageChunk = winW < 700 ? 25 : 120;
     const prodChunk = winW < 700 ? 12 : 120;
     const trackChunk = winW < 700 ? 20 : 120;
-    const trackPageList = schedule.items.slice(0, trackShown);
+    const trackPageList = schedule.items.filter((it) => !String(it.id).startsWith('__')).slice(0, trackShown);
     // فلترة وترتيب البنود مرة واحدة لكل تغيير، مش في كل render (مهم على المشاريع الكبيرة)
     const itemsFiltered = useMemo(() => {
         const q = itemQ.trim();
-        return applyColSort(sortItems(schedule.items))
+        return applyColSort(sortItems(schedule.items.filter((it) => !String(it.id).startsWith('__'))))
             .filter((item) => !divF || (item.sec || '') === divF)
             .filter((item) => !q || item.name.includes(q) || item.code.includes(q) || (item.unit || '').includes(q) || (item.sec || '').includes(q) || (TRADE_SHORT[item.trade] || '').includes(q));
     }, [schedule, divF, itemQ, sortMode, colSortRaw]);
@@ -3956,7 +3956,7 @@ export function App() {
     // نفس الحكاية لجدول البنود التفصيلي في تبويب الجدول
     const dtFiltered = useMemo(() => {
         const q = schedQ.trim();
-        return applyColSort(sortItems(schedule.items)).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
+        return applyColSort(sortItems(schedule.items.filter((it) => !String(it.id).startsWith('__')))).filter((item) => !divF || (item.sec || '') === divF).filter((item) => !q || item.name.includes(q) || item.code.includes(q));
     }, [schedule, divF, schedQ, sortMode, colSortRaw]);
     const dtPageList = useMemo(() => dtFiltered.slice(0, dtShown), [dtFiltered, dtShown]);
     const prodPageList = schedule.items.slice(0, prodShown);
