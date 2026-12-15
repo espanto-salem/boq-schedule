@@ -449,7 +449,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                     <label style={{ display: 'block', fontSize: 12, color: '#9FB6D0', marginBottom: 10 }}>
                         <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
                         <input type="number" defaultValue={lag} min={-365} max={365} step={1}
-                            style={{ width: '100%', height: 48, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 10, color: '#E6F1FF', textAlign: 'end', padding: '0 12px', fontSize: 14, outline: 'none' }}
+                            style={{ width: '100%', boxSizing: 'border-box', height: 48, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 10, color: '#E6F1FF', textAlign: 'end', padding: '0 12px', fontSize: 14, outline: 'none' }}
                             onKeyDown={(e) => { if (e.key !== 'Enter') return; const v = Number((e.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(menu.to, menu.from, { lag: v }); close(); }} />
                     </label>
                     <div style={{ display: 'flex', gap: 8 }}>

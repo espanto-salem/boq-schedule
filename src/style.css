@@ -2203,7 +2203,7 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
   .gm-name-t { font-size: 11.5px; line-height: 1.2; -webkit-line-clamp: 3; }
   /* على الموبايل مفيش هوفر: زرار فتح الصف لازم يبان عشان الاسم المقصوص يتقري كامل */
   /* مربع اختيار الربط: التحديد بحتة لوحده، ودوسة الصف بتفتح التفاصيل */
-  .gm-pick { flex: 0 0 auto; width: 26px; height: 26px; margin-inline-end: 6px; border: 1.5px solid var(--ds-hairline); border-radius: 7px; background: #fff; color: #fff; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .gm-pick { flex: 0 0 auto; width: 26px; height: 26px; margin-inline-end: 6px; border: 1.5px solid var(--ds-hairline); border-radius: 7px; background: var(--ds-raised, #fff); color: var(--ds-raised, #fff); font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
   .gm-pick.is-on { background: #2f6fed; border-color: #2f6fed; }
   .gm-row .gm-name .gm-chev { display: inline-flex; flex: 0 0 auto; width: 44px; height: 40px; border: 1px solid var(--ds-hairline); border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink-2); font-size: 13px; }
   .gm-row.is-open .gm-name .gm-chev { background: var(--ds-ink); color: #fff; border-color: var(--ds-ink); }
@@ -3670,7 +3670,7 @@ html body .boq-counts-grid b { font-variant-numeric: tabular-nums; }
 /* جانت الموبايل: الصف بقى فيه المدة والتواريخ تحت الاسم، والاسم عمود أوسع شوية (من خط الزمن مش من ٤px/يوم) */
 .gm-name { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
 .gm-name-t { -webkit-line-clamp: 2; }
-.gm-meta { font-size: 9.5px; line-height: 1.25; color: #64748b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gm-meta { font-size: 9.5px; line-height: 1.25; color: var(--ds-ink-3, #64748b); white-space: nowrap; font-variant-numeric: tabular-nums; }
 html[data-boq-theme="dark"] .gm-meta, html[data-boq-theme="onyx"] .gm-meta { color: #94a3b8; }
 @media (max-width: 430px) { .gm-head-name, .gm-name { width: 128px; min-width: 128px; } }
 
@@ -4092,8 +4092,8 @@ html[data-boq-theme="dark"] .boq-calstrip .boq-calwarn { color: #ffc37a; }
 /* البند اللي بيحدد نهاية المشروع: الاسم ظاهر جنب التاريخ، والخطر بلون واضح */
 .boq-enddriver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; padding: 10px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: var(--ds-raised); font-size: 13px; color: var(--ds-ink-2); }
 .boq-enddriver b { color: var(--ds-ink); font-weight: 600; }
-.boq-enddriver.is-risk { border-color: #f3c0b8; background: #fff5f3; }
-.boq-enddriver-risk { color: #b42318; font-weight: 600; }
+.boq-enddriver.is-risk { border-color: rgba(214, 40, 55, .45); background: rgba(214, 40, 55, .12); }
+.boq-enddriver-risk { color: var(--ds-red, #b42318); font-weight: 600; }
 
 /* شارة الرابط المستنتج: التطبيق استنتج العلاقة من ترتيب المقايسة، والمستخدم لازم يعرف */
 .boq-badge.is-inferred { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; font-weight: 600; }

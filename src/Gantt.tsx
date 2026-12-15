@@ -1788,7 +1788,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 <label style={{ display: 'block', fontSize: 11.5, color: '#9FB6D0', marginBottom: 10 }}>
                     <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
                     <input type="number" defaultValue={lag} min={-365} max={365} step={1}
-                        style={{ width: '100%', height: 44, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 8, color: '#E6F1FF', textAlign: 'end', padding: '0 10px', fontSize: 13, outline: 'none' }}
+                        style={{ width: '100%', boxSizing: 'border-box', height: 44, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 8, color: '#E6F1FF', textAlign: 'end', padding: '0 10px', fontSize: 13, outline: 'none' }}
                         onFocus={(event) => { event.currentTarget.style.borderColor = '#2DD4BF'; event.currentTarget.style.boxShadow = '0 0 0 2px rgba(45,212,191,.35)'; }}
                         onBlur={(event) => { event.currentTarget.style.borderColor = '#1E3A52'; event.currentTarget.style.boxShadow = 'none'; }}
                         onKeyDown={(event) => { if (event.key !== 'Enter') return; const v = Number((event.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { lag: v }); setLinkNote({ text: `اتغير الفارق لـ ${v} يوم.`, err: false }); close(); }} />
