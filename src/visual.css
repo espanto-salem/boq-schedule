@@ -525,3 +525,79 @@ html[data-boq-theme="midnight"] .boq-step,
 html[data-boq-theme="light"] .boq-step { padding: 6px 10px; }
 html[data-boq-theme="midnight"] .boq-kpihint,
 html[data-boq-theme="light"] .boq-kpihint { margin: 4px 0; font-size: 11px; }
+
+/* ============================================================
+   تباين النصوص: مفاتيح واحدة للمظهرين، والقياس على العُقد نفسها
+   ============================================================ */
+html[data-boq-theme="midnight"] {
+    --vs-on-accent: #231200;
+    --vs-bad-ink: #FF9C90;
+    --vs-warn-ink: #FFC08A;
+    --vs-good-ink: var(--ds-good, #7EE2B0);
+    --vs-ghost-ink: #AFC0D8;
+}
+html[data-boq-theme="light"] {
+    --vs-on-accent: #2A1400;
+    --vs-bad-ink: #A3241B;
+    --vs-warn-ink: #8A3A0F;
+    --vs-good-ink: var(--ds-good, #05603A);
+    --vs-ghost-ink: #55637A;
+}
+/* أي شريحة/زر مفعّل خلفيته برتقالي أو أزرق فاتح: النص غامق مش أبيض */
+html[data-boq-theme="midnight"] .boq-pill.is-on,
+html[data-boq-theme="midnight"] .boq-sorttog button.is-on,
+html[data-boq-theme="midnight"] .boq-divbar button.is-on,
+html[data-boq-theme="midnight"] .boq-step.is-on b,
+html[data-boq-theme="midnight"] .boq-ob-steps .is-on,
+html[data-boq-theme="midnight"] .gd-cta,
+html[data-boq-theme="midnight"] .boq-btn.is-primary,
+html[data-boq-theme="midnight"] .boq-chat-msg.is-user,
+html[data-boq-theme="light"] .boq-divbar button.is-on,
+html[data-boq-theme="light"] .boq-step.is-on b,
+html[data-boq-theme="light"] .boq-ob-steps .is-on,
+html[data-boq-theme="light"] .gd-cta,
+html[data-boq-theme="light"] .boq-btn.is-primary { color: var(--vs-on-accent) !important; }
+html[data-boq-theme="midnight"] .gd-chips button.is-on,
+html[data-boq-theme="light"] .gd-chips button.is-on,
+html[data-boq-theme="light"] .boq-pill.is-on,
+html[data-boq-theme="light"] .boq-sorttog button.is-on { color: #FFFFFF !important; }
+html[data-boq-theme="midnight"] .boq-pill.is-on *,
+html[data-boq-theme="light"] .boq-pill.is-on * { color: inherit !important; }
+/* نصوص الدلالة: أحمر/برتقالي/أخضر على أسطح غامقة */
+html[data-boq-theme="midnight"] .boq-bad,
+html[data-boq-theme="midnight"] .boq-fix { color: var(--vs-bad-ink); }
+html[data-boq-theme="midnight"] .boq-checklist li.is-ok,
+html[data-boq-theme="midnight"] .boq-export-msg.is-ok,
+html[data-boq-theme="midnight"] .boq-gms.is-on { color: var(--vs-good-ink); }
+html[data-boq-theme="midnight"] .boq-holin,
+html[data-boq-theme="midnight"] .boq-mdate,
+html[data-boq-theme="midnight"] .boq-glabel.is-mile { color: var(--vs-warn-ink); }
+html[data-boq-theme="light"] .boq-holin { color: var(--vs-warn-ink); }
+html[data-boq-theme="midnight"] .boq-ver,
+html[data-boq-theme="midnight"] .gd-cmd-foot,
+html[data-boq-theme="light"] .boq-ver { color: var(--vs-ghost-ink); }
+
+/* باقي نصوص الدلالة في التحليل/الإعدادات */
+html[data-boq-theme="midnight"] .boq-scorecard-g b { color: var(--vs-good-ink); }
+html[data-boq-theme="midnight"] .boq-pick-cur em { color: #6FE3C8; }
+html[data-boq-theme="midnight"] .boq-vz-pill,
+html[data-boq-theme="light"] .boq-vz-pill { color: var(--vs-on-accent) !important; }
+html[data-boq-theme="midnight"] .boq-btn.is-quiet,
+html[data-boq-theme="light"] .boq-btn.is-quiet { color: var(--vs-ghost-ink); }
+
+html[data-boq-theme="midnight"] .boq-scorecard.is-ready .boq-scorecard-g b { color: var(--vs-good-ink); }
+html[data-boq-theme="midnight"] body .boq-vz-col.is-on .boq-vz-cname { color: var(--vs-ink); }
+html[data-boq-theme="light"] body .boq-vz-col.is-on .boq-vz-cname { color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .boq-tools .boq-btn:not(.is-primary) { color: var(--vs-ghost-ink); }
+html[data-boq-theme="light"] .boq-tools .boq-btn:not(.is-primary) { color: var(--vs-ghost-ink); }
+
+html[data-boq-theme="midnight"] body .boq-vz-col.is-on .boq-vz-pct { color: var(--vs-ink); }
+html[data-boq-theme="midnight"] body .boq-tools .boq-btn:not(.is-primary),
+html[data-boq-theme="light"] body .boq-tools .boq-btn:not(.is-primary) { color: var(--vs-ghost-ink) !important; }
+
+/* pill الفرز: أزرق فاتح في الليلي (نص غامق)، أزرق قوي في الفاتح (نص أبيض) */
+html[data-boq-theme="midnight"] .boq-sorttog button.is-on { color: #231200 !important; }
+html[data-boq-theme="light"] .boq-sorttog button.is-on { color: #FFFFFF !important; }
+/* خانة البحث في شريط أدوات البنود: 58px كانت أكبر من أي كنترول */
+html[data-boq-theme="midnight"] body .boq-input,
+html[data-boq-theme="light"] body .boq-input { height: 40px !important; min-height: 40px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
