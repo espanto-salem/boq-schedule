@@ -151,8 +151,8 @@ export function EvmCard({ project, an, onGo }: { project: Project; an: Analysis;
             <div><span>BAC — ميزانية الإتمام</span><b>{evm.bac > 0 ? `${moneyShort(evm.bac)} ج.م` : 'غير مسجل'}</b></div>
             <div><span>PV — القيمة المخططة عند تاريخ الحالة</span><b>{evm.pv > 0 ? `${moneyShort(evm.pv)} ج.م` : 'غير مسجل'}</b></div>
         </div>
-        <p className="gd-note">التكلفة الفعلية مش مسجلة، فـ AC وCPI مش محسوبين.
-            {onGo ? <button type="button" className="gd-mini-btn gd-evm-cta" onClick={() => onGo('progress')}>سجّل التكلفة من «المتابعة»</button> : null}</p>
+        <p className="gd-note gd-evm-note">التكلفة الفعلية مش مسجلة، فـ AC وCPI مش محسوبين.</p>
+        {onGo ? <button type="button" className="gd-mini-btn gd-evm-cta" onClick={() => onGo('progress')}>سجّل التكلفة من «المتابعة»</button> : null}
     </Card>;
     return <Card title="أداء المشروع (EVM)" icon="◍" tone="teal" className="gd-evm"
         extra={<span className="gd-info" title="القيمة المكتسبة: SPI/CPI نسبة الفعلي للمخطط، BAC ميزانية الإتمام، EV قيمة الإنجاز، AC التكلفة الفعلية">i</span>}>

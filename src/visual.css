@@ -388,6 +388,8 @@ html[data-boq-theme="light"] .gd-kpi.is-blue .gd-kpi-ic { color: #1B6EA8; }
 .gd-evm-bare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
 .gd-evm-bare > div { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--vs-panel-2); border: 1px solid var(--vs-hair); }
 .gd-evm-bare span { font-size: 11.5px; color: var(--vs-ink-3); }
+.gd-evm-note { margin: 0; line-height: 1.6; }
+.gd-evm-cta { align-self: flex-start; white-space: nowrap; margin: 2px 0 2px; }
 .gd-evm-bare b { font-size: 18px; font-weight: 700; color: var(--vs-ink); white-space: nowrap; }
 .gd-evm-cta { margin-inline-start: 8px; }
 .gd-evm-row dd { white-space: nowrap; }
