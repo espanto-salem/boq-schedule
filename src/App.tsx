@@ -3091,9 +3091,12 @@ export function App() {
         const lines = (v.notes || []).slice();
         if (typeof v.saved === 'number' && typeof v.effective === 'number') lines.unshift(`المحفوظ ${arRel(v.saved)} · الداخل في حساب الجدول ${arRel(v.effective)}`);
         if (lines.length) {
-            const note = `قبل التنزيل (${ext.toUpperCase()}): ${lines.join(' · ')}. الفحص راجَع ${arBand(v.items)} و${arRel(v.links)}${typeof v.dates === 'number' ? ` و${v.dates} تاريخ` : ''} بعد إعادة الاستيراد، وكله مطابق.`;
-            setExpReady({ kind, text, file, mime, note, lines });
-            setExportNote(note);
+            const check = `الفحص راجَع ${arBand(v.items)} و${arRel(v.links)}${typeof v.dates === 'number' ? ` و${v.dates} تاريخ` : ''} بعد إعادة الاستيراد، وكله مطابق`;
+            // الملاحظات بتتعرض نقطة في كل سطر عشان تتقري قبل التأكيد، مش فقرة متلزقة
+            const points = [...lines, check].flatMap((l) => String(l).split(' · ')).map((l) => l.trim()).filter(Boolean);
+            const note = `قبل التنزيل (${ext.toUpperCase()}): ${points.join(' · ')}.`;
+            setExpReady({ kind, text, file, mime, note, lines: points });
+            setExportNote('');
             return;
         }
         downloadNow(kind, text, file, mime);
@@ -6166,6 +6169,10 @@ export function App() {
                     </div>
                     {exportStale ? <p className="boq-export-msg is-err" role="alert">فيه نسخة جديدة من التطبيق اتنشرت والصفحة المفتوحة قديمة، فالتصدير ممكن يفشل. <button type="button" className="boq-btn is-quiet" onClick={() => window.location.reload()}>حدّث الصفحة دلوقتي</button> — شغلك محفوظ ومش هيضيع — وبعدين صدّر عادي.</p> : null}
                     {exportNote ? <p className="boq-note">{exportNote}</p> : null}
+                    {expReady ? <div className="boq-exp-notes" role="status">
+                        <p className="boq-exp-notes-lead">قبل التنزيل ({expReady.kind === 'xer' ? 'XER' : 'XML'}) — اقرأ الفروق دي الأول، وبعدين نزّل:</p>
+                        <ul className="boq-exp-notes-list">{expReady.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                    </div> : null}
                     {expReady ? <div className="boq-modal-acts">
                         <button type="button" className="boq-btn is-primary" onClick={() => { const r = expReady; downloadNow(r.kind, r.text, r.file, r.mime); setExportNote(`اتنزّل الملف بعد فحصه (${r.file}).`); }}>نزّل الملف دلوقتي</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => { setExpReady(null); setExportNote('مفيش حاجة اتنزّلت. الملف جاهز لما تضغط التصدير تاني.'); }}>بلاش</button>

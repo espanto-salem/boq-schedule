@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const proj = readFileSync('/tmp/live_proj.json', 'utf8');
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 900 });
+await p.evaluateOnNewDocument((s) => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('boq.projects.v1', s); localStorage.setItem('seeded', '1'); } } catch (e) {} }, JSON.stringify({ current: 'l1', list: [{ id: 'l1', name: 'الخصوص', project: JSON.parse(proj) }] }));
+await p.goto('http://127.0.0.1:8855/?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(1500);
+console.log('T1', (await p.evaluate(() => document.body.innerText)).slice(0, 300).replace(/\n/g, ' | '));
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(4000);
+console.log('T2', (await p.evaluate(() => document.body.innerText)).slice(0, 400).replace(/\n/g, ' | '));
+const labels = await p.evaluate(() => [...new Set([...document.querySelectorAll('button,a')].map((x) => (x.textContent || '').trim()).filter(Boolean))]);
+console.log('LABELS', JSON.stringify(labels).slice(0, 1500));
+await p.screenshot({ path: '/downloads/exp-dbg-1280.png' });
+await b.close();
