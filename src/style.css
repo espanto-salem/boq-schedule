@@ -5282,3 +5282,9 @@ html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(255, 
 html body .boq-gantt .boq-gcards { display: grid; gap: 8px; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 @media (min-width: 1100px) { html body .boq-gantt .boq-gcards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 1099px) { html body .boq-gantt .boq-gcards .boq-gcard:last-child { grid-column: 1 / -1; } }
+
+/* شريط التكبير الرأسي على شمال الشارت: ＋ / المقياس / － — بره منطقة السكرول فمش بيغطي أي شريط */
+html body .boq-gantt .boq-gchartrow { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+html body .boq-gantt .boq-gchartrow > .boq-gscroll { flex: 1 1 auto; min-width: 0; }
+html body .boq-gantt .boq-gvzoom { flex: 0 0 auto; align-self: flex-start; width: 28px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0; border-radius: 10px; border: 1px solid rgba(122,168,255,.18); background: rgba(16,32,56,.55); }
+html body .boq-gantt .boq-gvzoom-v { writing-mode: vertical-rl; font-size: 10px; color: var(--ds-ink-3); letter-spacing: .5px; }

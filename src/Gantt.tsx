@@ -507,7 +507,17 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         return fitTo(short, w);
     };
     const [boxW, setBoxW] = useState(0);
+    const cardsRef = useRef<HTMLDivElement>(null);
+    const [cardsW, setCardsW] = useState(0);
     const [namePx, setNamePx] = useState(0);
+    useEffect(() => {
+        const el = cardsRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(() => setCardsW(el.clientWidth));
+        ro.observe(el);
+        setCardsW(el.clientWidth);
+        return () => ro.disconnect();
+    }, []);
     useEffect(() => {
         const measure = () => {
             if (scrollRef.current) setBoxW(scrollRef.current.clientWidth);
@@ -1199,6 +1209,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: -Math.max(120, el.clientWidth - namePx - 32) }); }}>← فترة أقدم</button>
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: Math.max(120, el.clientWidth - namePx - 32) }); }}>فترة أحدث →</button>
         </div> : null}
+        <div className="boq-gchartrow">
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
@@ -1417,6 +1428,12 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div>
             </div>
         </div>
+        <div className="boq-gvzoom" role="group" aria-label="تكبير المقياس">
+            <button type="button" className="boq-icobtn" aria-label="تكبير المقياس" title="تكبير المقياس" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>＋</button>
+            <span className="boq-gvzoom-v" title={`المقياس الحالي ×${scale.toFixed(2).replace(/\.00$/, '')}`}>×{scale.toFixed(2).replace(/\.00$/, '')}</span>
+            <button type="button" className="boq-icobtn" aria-label="تصغير المقياس" title="تصغير المقياس" onClick={() => setScale((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}>－</button>
+        </div>
+        </div>
         {(() => {
             const real = schedule.items.filter((it) => !it.milestone);
             const crit = schedule.items.filter((it) => it.critical && !it.milestone);
@@ -1529,7 +1546,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     <span style={{ color: 'var(--ds-ink-3)' }} title={r.tip}>{r.k}</span><b title={r.tip || undefined} style={{ color: 'var(--ds-ink)', textAlign: 'end', overflowWrap: 'anywhere', minWidth: 0 }}>{r.v}</b>
                 </div>)}
             </>);
-            return <div className="boq-gcards" style={{ marginTop: 10 }} role="group" aria-label="تحليل الجدول">
+            // كارت عريض (على 768 بيمتد على العمودين) = صف واحد؛ كارت ضيق (خمسة في صف) = الاسم على سطرين
+            const wideCard = cardsW > 0 && cardsW < 800;
+            return <div ref={cardsRef} className="boq-gcards" style={{ marginTop: 10 }} role="group" aria-label="تحليل الجدول">
                 {box('شبكة المسار الحرج', [
                     { k: 'مدة المسار الحرج', v: arDay(chainDur), tip: 'من بداية أول بند على المسار لآخر يوم فيه — لازم يساوي مدة المشروع' },
                     { k: 'بنود المسار المحرّك', v: `${chain.length} من ${real.length}` },
@@ -1558,14 +1577,6 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             });
                         })()}
                     </svg>
-                    <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 2, alignItems: 'center', fontSize: 9.5, color: 'var(--ds-ink-3)', marginBottom: 2, overflow: 'hidden' }}>
-                        {mid.map((nd, i) => (
-                            <React.Fragment key={`${nd.t}-${i}`}>
-                                <span dir="ltr" title={nd.full} style={{ padding: '0 2px', borderRadius: 4, border: nd.t.startsWith('+') ? '1px dashed rgba(170,220,255,.35)' : '1px solid rgba(170,220,255,.35)', background: nd.t.startsWith('+') ? 'transparent' : 'rgba(10,22,40,.6)', fontSize: 8.5, color: 'var(--ds-ink)', flex: 'none' }}>{nd.t}</span>
-                                {i < mid.length - 1 ? <span aria-hidden="true" style={{ flex: 'none' }}>←</span> : null}
-                            </React.Fragment>
-                        ))}
-                    </div>
                 </>)}
                 {box('تحليل CPM', [
                     { k: 'مدة المشروع (CPM)', v: arDay(schedule.total) },
@@ -1603,13 +1614,19 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     ) : undefined)}
                 {card('المعالم الرئيسية', miles.length ? miles.slice(0, 5).map((it) => {
                     const nm = (it.shortLabel || it.name).replace(/\s·\s\S+$/, '');
-                    return <div key={it.id} style={{ borderTop: '1px solid rgba(122,168,255,.10)', padding: '4px 0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, color: 'var(--ds-ink-3)' }}>
-                            <span dir="ltr" style={{ fontWeight: 700 }}>{String(wbs.get(it.id) || '')}</span>
-                            <span>{dstr(it.es)}</span>
+                    return wideCard
+                        ? <div key={it.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, borderTop: '1px solid rgba(122,168,255,.10)', padding: '5px 0', fontSize: 11.5 }}>
+                            <span dir="ltr" style={{ fontWeight: 700, flex: 'none', color: 'var(--ds-ink)' }}>{String(wbs.get(it.id) || '')}</span>
+                            <span title={it.name} style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ds-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nm}</span>
+                            <span style={{ flex: 'none', fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{dstr(it.es)}</span>
                         </div>
-                        <div title={it.name} style={{ fontSize: 11.5, lineHeight: '15px', maxHeight: 30, color: 'var(--ds-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{nm}</div>
-                    </div>;
+                        : <div key={it.id} style={{ borderTop: '1px solid rgba(122,168,255,.10)', padding: '4px 0' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, color: 'var(--ds-ink-3)' }}>
+                                <span dir="ltr" style={{ fontWeight: 700 }}>{String(wbs.get(it.id) || '')}</span>
+                                <span>{dstr(it.es)}</span>
+                            </div>
+                            <div title={it.name} style={{ fontSize: 11.5, lineHeight: '15px', maxHeight: 30, color: 'var(--ds-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{nm}</div>
+                        </div>;
                 }) : <p style={{ margin: 0, fontSize: 11.5, color: 'var(--ds-ink-3)' }}>مفيش معالم في المشروع ده.</p>)}
             </div>;
         })()}
