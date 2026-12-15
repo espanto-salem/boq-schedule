@@ -187,9 +187,11 @@ export function MiniGantt({ project, schedule, an, onGoPage }: { project: Projec
                 {ticks.map((t) => <span key={t.label + t.x} style={{ right: `${t.x * 100}%` }}>{t.label}</span>)}
             </div>
             <div className="gd-gantt-rows">
-                {ticks.map((t) => <i key={`g${t.x}`} className="gd-gantt-grid" style={{ right: `${t.x * 100}%` }} />)}
-                {todayX != null ? <i className="gd-gantt-today" style={{ right: `${todayX * 100}%` }}>
-                    <b>اليوم</b></i> : null}
+                <div className="gd-gantt-lines">
+                    {ticks.map((t) => <i key={`g${t.x}`} className="gd-gantt-grid" style={{ right: `${t.x * 100}%` }} />)}
+                    {todayX != null ? <i className="gd-gantt-today" style={{ right: `${todayX * 100}%` }}>
+                        <b>اليوم</b></i> : null}
+                </div>
                 {rows.map((r, i) => {
                     const x0 = xFor(r.es);
                     const x1 = xFor(Math.max(r.es + 1, r.ef));
