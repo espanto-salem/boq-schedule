@@ -400,7 +400,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const showBase = showBaseRaw === true && !!baselinePlan;
     const [linkColorRaw, setLinkColorRaw] = useLocalState('boq.glink.color.v1', 'auto');
     const [linkWidthRaw, setLinkWidthRaw] = useLocalState('boq.glink.width.v1', 1.8);
-    const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', false);
+
     const [linkHotRaw, setLinkHotRaw] = useLocalState('boq.glink.hot.v1', false);
     const [themeTag, setThemeTag] = useState('');
     useEffect(() => {
@@ -415,6 +415,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const darkTheme = ['dark', 'onyx', 'eng', 'blue', 'earth'].indexOf(themeTag) !== -1;
     const linkColor = typeof linkColorRaw === 'string' && linkColorRaw !== 'auto' ? linkColorRaw : darkTheme ? '#f2f4f7' : '#111827';
     const linkW = typeof linkWidthRaw === 'number' ? Math.max(1, Math.min(6, linkWidthRaw)) : 1.1;
+    // أقل من 1024: الافتراضي «أسهم البند المحدد بس» — كل الأسهم بتكوّم خطوط على التابلت
+    const [linkFocusRaw, setLinkFocusRaw] = useLocalState('boq.glink.focus.v1', typeof window !== 'undefined' && window.innerWidth < 1024);
     const linkFocus = linkFocusRaw === true;
     const linkHot = linkHotRaw === true;
     const [linkDrag, setLinkDrag] = useState<{ from: string; over: string | null } | null>(null);
@@ -1026,7 +1028,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     // كل الأسهم ظاهرة افتراضيًا. «الحرج بس» وضع اختياري صريح مش هو الافتراضي
     const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
     // أقل من 1024 الأسهم بتتكوّم فوق بعضها: الافتراضي «الحرج بس»، والباقي يظهر من لوحة «الأسهم» أو عند تحديد بند
-    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(() => typeof window !== 'undefined' && window.innerWidth < 1024);
+    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(false);
+
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
     // تابليت/موبايل: عمود التاريخ بياخد صيغة أقصر (يوم/شهر) عشان الهيدر والصفوف يبقوا بنفس العرض
@@ -1060,6 +1063,26 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
         </div> : null}
         {viewToggle}{listMode ? listView : <>
+        {(() => {
+            // أرقام حقيقية من الجدول المحسوب (CPM) — مفيش رقم مُقدَّر
+            const real = schedule.items.filter((it) => !it.milestone);
+            const done = real.length ? Math.round((real.reduce((c, it) => c + Math.min(100, Math.max(0, Number(it.progress) || 0)) * Math.max(1, it.dur), 0) / real.reduce((c, it) => c + Math.max(1, it.dur), 0)) * 100) : 0;
+            const maxFloat = schedule.items.length ? Math.max(...schedule.items.map((it) => it.tf || 0)) : 0;
+            const miles = schedule.items.filter((it) => it.milestone || it.dur === 0).length;
+            const card = (label: string, value: string, sub: string, accent: string) => (
+                <div key={label} className="boq-gkpi" style={{ background: 'linear-gradient(160deg, rgba(30,58,95,.95), rgba(18,35,60,.95))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
+                    <div style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>{label}</div>
+                    <div style={{ fontSize: 19, fontWeight: 700, color: accent, marginTop: 2 }}>{value}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ds-ink-3)' }}>{sub}</div>
+                </div>
+            );
+            return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
+                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE')}
+                {card('نسبة الإنجاز', `${done}%`, 'مرجّحة بمدة البنود', '#7ED0FF')}
+                {card('الهامش الكلي (Float)', `${arDay(maxFloat)}`, 'أكبر هامش في الجدول', '#F4A052')}
+                {card('عدد المعالم', `${miles}`, `من ${schedule.items.length} نشاط`, '#C9B6FF')}
+            </div>;
+        })()}
         <div className="boq-gtools" role="toolbar" aria-label="أدوات الجانت">
             <div className="boq-tgroup">
                 <button type="button" className="boq-icobtn" aria-label="تكبير المقياس" title="تكبير المقياس" onClick={() => setScale((z) => Math.min(6, Math.round((z + 0.25) * 100) / 100))}>＋</button>
