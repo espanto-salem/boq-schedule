@@ -107,7 +107,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const style: Record<string, string> = {};
         {
             const nameW = Math.min(500, Math.max(260, gNameW > 0 ? gNameW : 340));
-            style['--boq-name'] = `${nameW + 316}px`;
+            style['--boq-name'] = (typeof window !== 'undefined' && window.innerWidth >= 1024 && !gNameManual) ? '240px' : `${nameW + 316}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
         return style as React.CSSProperties;
@@ -1027,7 +1027,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const WIDE = typeof window !== 'undefined' && window.innerWidth >= 1024;
     const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(160px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
     const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : (WIDE ? 160 : 150), unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
-    const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
+    // ta3mir parity: عمود الأنشطة = الاسم + نسبة الإنجاز بس، على الشاشات الواسعة
+    const PARITY = WIDE;
+    const wantedCols: string[] = PARITY ? ['name', ...(colOn('prog') ? ['prog'] : [])] : ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
