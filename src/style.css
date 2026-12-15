@@ -5409,3 +5409,9 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     /* أيقونة الكارت هي div.boq-kpi-ico مش svg مباشر — كانت بتقع فوق الليبل */
     html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-ico { display: none !important; }
 }
+@media (max-width: 640px) {
+    /* J: ليبل الكارت يلفّ سطرين بدل ما يتقص عند حد الكارت */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-lbl { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25 !important; }
+    /* K: كل الأرقام بلون النص الأساسي — الكورال للمشكلة الحقيقية بس (الملاحظة تحت الرقم هي اللي بتقولها) */
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi .boq-kpi-value { color: var(--ds-ink) !important; }
+}
