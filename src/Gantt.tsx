@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
+import { arBand, arDay, arRel, TERM_TIP, dateBefore, dateFor, fmtDate, MONTH_SHORT, ganttGroups, phaseColorOf, shortName, wbsOf, workdayCalendar, wouldCycle, type Computed, type Project, type Schedule } from './boq'
 import { procurePlan } from './readiness';;
 import { useLocalState } from './ui';
 
@@ -24,6 +24,8 @@ interface Props {
     selected?: string[];
     onToggle?: (id: string) => void;
     onLink?: (from: string, to: string) => void;
+    /** نفس أكشن «ثبّت الخطة الحالية كخط أساس» في الإعدادات — بيتنادى من كارت المقارنة */
+    onFreezeBaseline?: () => void;
 }
 
 const DAY_PX = 26;
@@ -59,7 +61,7 @@ function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     />;
 }
 
-export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -1508,47 +1510,58 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             else {
                 const shown = [chain[0], chain[chain.length - 2], chain[chain.length - 1]];
                 mid.push({ t: wbsOf(shown[0]), full: `${wbsOf(shown[0])} · ${(shown[0].shortLabel || shown[0].name).slice(0, 60)}` });
-                mid.push({ t: `+${chain.length - 3}`, full: `${chain.length - 3} بند كمان في نفس المسار` });
+                mid.push({ t: `+${arBand(chain.length - 3)}`, full: `${arBand(chain.length - 3)} كمان في نفس المسار — مش عقدة واحدة، دي علامة اختصار` });
                 mid.push({ t: wbsOf(shown[1]), full: `${wbsOf(shown[1])} · ${(shown[1].shortLabel || shown[1].name).slice(0, 60)}` });
                 mid.push({ t: wbsOf(shown[2]), full: `${wbsOf(shown[2])} · ${(shown[2].shortLabel || shown[2].name).slice(0, 60)}` });
             }
             const flow: Flow[] = [{ t: 'S', full: 'بداية المشروع' }, ...mid, { t: 'F', full: 'نهاية المشروع' }];
             const pathLine = chain.length ? `${chain.slice(0, 5).map((it) => it.code || it.id.slice(0, 4)).join(' ← ')}${chain.length > 5 ? ` ← +${chain.length - 5}` : ''}` : '—';
 
-            const box = (title: string, rows: { k: string; v: string; tip?: string; one?: boolean }[], extra?: React.ReactNode) => (
+            const card = (title: string, body: React.ReactNode) => (
                 <div key={title} className="boq-gcard" style={{ background: 'linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ds-ink)', marginBottom: 6 }}>{title}</div>
-                    {extra}
-                    {rows.map((r) => <div key={r.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, padding: '3px 0', borderTop: '1px solid rgba(122,168,255,.10)' }}>
-                        <span style={{ color: 'var(--ds-ink-3)' }} title={r.tip}>{r.k}</span><b title={r.tip || undefined} style={{ color: 'var(--ds-ink)', textAlign: 'end', overflowWrap: 'anywhere', minWidth: 0, ...(r.one ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '62%' } : null) }}>{r.v}</b>
-                    </div>)}
+                    {body}
                 </div>
             );
+            const box = (title: string, rows: { k: string; v: string; tip?: string; one?: boolean }[], extra?: React.ReactNode) => card(title, <>
+                {extra}
+                {rows.map((r) => <div key={r.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, padding: '3px 0', borderTop: '1px solid rgba(122,168,255,.10)' }}>
+                    <span style={{ color: 'var(--ds-ink-3)' }} title={r.tip}>{r.k}</span><b title={r.tip || undefined} style={{ color: 'var(--ds-ink)', textAlign: 'end', overflowWrap: 'anywhere', minWidth: 0 }}>{r.v}</b>
+                </div>)}
+            </>);
             return <div className="boq-gcards" style={{ marginTop: 10 }} role="group" aria-label="تحليل الجدول">
                 {box('شبكة المسار الحرج', [
                     { k: 'مدة المسار الحرج', v: arDay(chainDur), tip: 'من بداية أول بند على المسار لآخر يوم فيه — لازم يساوي مدة المشروع' },
                     { k: 'بنود المسار المحرّك', v: `${chain.length} من ${real.length}` },
                 ], <>
                     <svg viewBox="0 0 176 34" style={{ width: '100%', height: 34, display: 'block', marginBottom: 2 }} role="img" aria-label={`شبكة المسار الحرج: ${pathLine}`}>
-                        {flow.map((nd, i) => {
-                            const slot = (176 - 6) / flow.length;
-                            const x = 3 + i * slot;
-                            const isEnd = nd.t === 'S' || nd.t === 'F';
-                            const w = Math.max(16, slot - 5);
-                            return <g key={`${nd.t}-${i}`}>
-                                {i > 0 ? <line x1={x - 5} y1={17} x2={x} y2={17} stroke="rgba(170,220,255,.55)" strokeWidth={1} /> : null}
-                                <rect x={x} y={8} width={w} height={18} rx={4} fill={isEnd ? 'rgba(122,168,255,.22)' : 'rgba(10,22,40,.85)'} stroke={isEnd ? 'rgba(170,220,255,.7)' : 'rgba(255,140,120,.85)'} strokeWidth={1}>
-                                    <title>{nd.full}</title>
-                                </rect>
-                                <text x={x + w / 2} y={17} textAnchor="middle" dominantBaseline="middle" fontSize={nd.t.length > 4 ? 7.5 : 8.5} fill="var(--ds-ink)" direction="ltr" unicodeBidi="isolate">{nd.t}</text>
-                            </g>;
-                        })}
+                        {(() => {
+                            const gap = 3;
+                            const widths = flow.map((nd) => (nd.t.startsWith('+') ? 42 : 22));
+                            const totalW = widths.reduce((a, b) => a + b, 0) + gap * (flow.length - 1);
+                            const scale = totalW > 172 ? 172 / totalW : 1;
+                            let cursor = 3;
+                            return flow.map((nd, i) => {
+                                const w = widths[i] * scale;
+                                const x = cursor;
+                                cursor += w + gap * scale;
+                                const isEnd = nd.t === 'S' || nd.t === 'F';
+                                const isSkip = nd.t.startsWith('+');
+                                const stroke = isSkip ? 'rgba(170,220,255,.5)' : isEnd ? 'rgba(170,220,255,.7)' : 'rgba(255,140,120,.85)';
+                                return <g key={`${nd.t}-${i}`}>
+                                    {i > 0 ? <line x1={x - gap * scale} y1={17} x2={x} y2={17} stroke="rgba(170,220,255,.55)" strokeWidth={1} /> : null}
+                                    <rect x={x} y={8} width={w} height={18} rx={4} fill={isSkip ? 'transparent' : isEnd ? 'rgba(122,168,255,.22)' : 'rgba(10,22,40,.85)'} stroke={stroke} strokeWidth={1} strokeDasharray={isSkip ? '3 2' : undefined}>
+                                        <title>{nd.full}</title>
+                                    </rect>
+                                    <text x={x + w / 2} y={17} textAnchor="middle" dominantBaseline="middle" fontSize={isSkip ? 7 : 8.5} fill="var(--ds-ink)" direction="ltr" unicodeBidi="isolate">{nd.t}</text>
+                                </g>;
+                            });
+                        })()}
                     </svg>
-                    <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 2, alignItems: 'center', fontSize: 10.5, color: 'var(--ds-ink-3)', marginBottom: 2, overflow: 'hidden' }}>
-                        <span style={{ marginInlineEnd: 2, flex: 'none' }}>المسار:</span>
+                    <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 2, alignItems: 'center', fontSize: 9.5, color: 'var(--ds-ink-3)', marginBottom: 2, overflow: 'hidden' }}>
                         {mid.map((nd, i) => (
                             <React.Fragment key={`${nd.t}-${i}`}>
-                                <span dir="ltr" title={nd.full} style={{ padding: '0 3px', borderRadius: 4, border: nd.t.startsWith('+') ? '1px dashed rgba(170,220,255,.35)' : '1px solid rgba(170,220,255,.35)', background: nd.t.startsWith('+') ? 'transparent' : 'rgba(10,22,40,.6)', fontSize: 9, color: 'var(--ds-ink)', flex: 'none' }}>{nd.t}</span>
+                                <span dir="ltr" title={nd.full} style={{ padding: '0 2px', borderRadius: 4, border: nd.t.startsWith('+') ? '1px dashed rgba(170,220,255,.35)' : '1px solid rgba(170,220,255,.35)', background: nd.t.startsWith('+') ? 'transparent' : 'rgba(10,22,40,.6)', fontSize: 8.5, color: 'var(--ds-ink)', flex: 'none' }}>{nd.t}</span>
                                 {i < mid.length - 1 ? <span aria-hidden="true" style={{ flex: 'none' }}>←</span> : null}
                             </React.Fragment>
                         ))}
@@ -1562,14 +1575,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     { k: 'أقصى هامش كلي (TF)', v: arDay(maxTf) },
                     { k: 'أقل هامش حر (FF)', v: arDay(minFf) },
                 ])}
-                {box('مقارنة بالخط الأساس', base
-                    ? [
-                        { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
-                        { k: 'انحراف المدة', v: `${schedule.total - baseDur >= 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
-                        { k: 'الانتهاء المخطط', v: fmtDate(dateFor(project.start, Math.max(0, baseDur - 1), project.weekend)) },
-                        { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
-                    ]
-                    : [{ k: 'الحالة', v: 'مفيش خط أساس مثبّت' }])}
+                {!base ? card('مقارنة بالخط الأساس', <>
+                    <p style={{ margin: '0 0 8px', fontSize: 11.5, lineHeight: '17px', color: 'var(--ds-ink-3)' }}>مفيش خط أساس مثبّت، فمفيش انحراف بيتحسب. جمّد الخطة الحالية وبعدها أي تعديل هيتقارن بيها.</p>
+                    {onFreezeBaseline ? <button type="button" className="boq-gtool" style={{ width: '100%' }} onClick={onFreezeBaseline}>اعمل خط أساس</button> : null}
+                </>) : box('مقارنة بالخط الأساس', [
+                    { k: 'مدة الخطة المجمّدة', v: arDay(baseDur) },
+                    { k: 'انحراف المدة', v: `${schedule.total - baseDur > 0 ? '+' : ''}${schedule.total - baseDur} يوم` },
+                    { k: 'الانتهاء المخطط', v: fmtDate(dateFor(project.start, Math.max(0, baseDur - 1), project.weekend)) },
+                    { k: 'الانتهاء المتوقع', v: fmtDate(dateFor(project.start, Math.max(0, total - 1), project.weekend)) },
+                ])}
                 {box('الموارد (الأطقم)', peak > 0
                     ? [
                         { k: 'أقصى أطقم في يوم', v: `${Math.round(peak * 10) / 10} طقم` },
@@ -1587,10 +1601,16 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             <line x1={0} y1={38} x2={300} y2={38} stroke="rgba(122,168,255,.35)" strokeWidth={1} />
                         </svg>
                     ) : undefined)}
-                {box('المعالم الرئيسية', miles.length ? miles.slice(0, 5).map((it) => {
-                const nm = (it.shortLabel || it.name).replace(/\s·\s\S+$/, '');
-                return { k: dstr(it.es), v: `${wbs.get(it.id) ? `${wbs.get(it.id)} · ` : ''}${nm}`, tip: `${wbs.get(it.id) ? `${wbs.get(it.id)} · ` : ''}${it.name}`, one: true };
-            }) : [{ k: 'الحالة', v: 'مفيش معالم' }])}
+                {card('المعالم الرئيسية', miles.length ? miles.slice(0, 5).map((it) => {
+                    const nm = (it.shortLabel || it.name).replace(/\s·\s\S+$/, '');
+                    return <div key={it.id} style={{ borderTop: '1px solid rgba(122,168,255,.10)', padding: '4px 0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, color: 'var(--ds-ink-3)' }}>
+                            <span dir="ltr" style={{ fontWeight: 700 }}>{String(wbs.get(it.id) || '')}</span>
+                            <span>{dstr(it.es)}</span>
+                        </div>
+                        <div title={it.name} style={{ fontSize: 11.5, lineHeight: '15px', maxHeight: 30, color: 'var(--ds-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{nm}</div>
+                    </div>;
+                }) : <p style={{ margin: 0, fontSize: 11.5, color: 'var(--ds-ink-3)' }}>مفيش معالم في المشروع ده.</p>)}
             </div>;
         })()}
         <div className="boq-legend">

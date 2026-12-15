@@ -5281,3 +5281,4 @@ html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(255, 
    كل صف ارتفاعه واحد (grid-auto-rows: 1fr) فمفيش كارت بيرتفع لوحده. */
 html body .boq-gantt .boq-gcards { display: grid; gap: 8px; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 @media (min-width: 1100px) { html body .boq-gantt .boq-gcards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1099px) { html body .boq-gantt .boq-gcards .boq-gcard:last-child { grid-column: 1 / -1; } }
