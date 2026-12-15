@@ -98,7 +98,9 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
         dragRef.current = null;
         setDragging(false);
     };
-    const items = schedule.items;
+    // صفوف الجدول = بنود المقايسة بس. معلَما «بداية/تسليم المشروع» بيولّدهم compute للشبكة (ids تبدأ بـ__)،
+    // وعمرهم ما كانوا بنود من عند المستخدم — الديسكتوب بيستثنيهم من الصفوف، والموبايل كان بيعرضهم كصفين زيادة.
+    const items = schedule.items.filter((it) => !String(it.id).startsWith('__'));
     const total = Math.max(1, schedule.total);
     // في وضع الملاءمة: كل أيام المشروع بالظبط في عرض الشريط المتاح
     const trackView = Math.max(120, boxW - nameW - 2);
