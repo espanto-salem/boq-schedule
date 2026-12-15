@@ -4712,13 +4712,13 @@ export function App() {
         </div> : null}
 
         {/* اسم البند اللي بيحدد النهاية — التاريخ مبيطلعش من الفراغ، والقرار بتاعه للمستخدم */}
-        {endDriver && !schedule.cycle && project.items.length > 0 ? <div className={`boq-enddriver${endDriverRisk ? ' is-risk' : ''}`} role="status">
+        {page !== 'schedule' && endDriver && !schedule.cycle && project.items.length > 0 ? <div className={`boq-enddriver${endDriverRisk ? ' is-risk' : ''}`} role="status">
             <span>تاريخ النهاية <bdi dir="ltr">{fmtDate(end)}</bdi> جاي من بند واحد: <b>{endDriver.code ? `${endDriver.code} · ` : ''}{endDriver.name}</b> — {itemDurLabel(endDriver, project)}</span>
             {endDriverRisk ? <span className="boq-enddriver-risk">إنتاجيته {endDriver.prod || 0} × طاقم {endDriver.crew || 0} — رقم مش واقعي لبند تنفيذي، فالنهاية دي مش صالحة للاعتماد. صحّح الإنتاجية، أو علّمه بند توريد طويل الأجل وحدد مدة التوريد.</span> : null}
             <button type="button" className="boq-btn is-quiet" onClick={() => pick(endDriver.id)}>افتح البند</button>
         </div> : null}
 
-        {project.items.length > 0 ? (() => {
+        {page !== 'schedule' && project.items.length > 0 ? (() => {
             // التقويم لازم يبان: 7 أيام في الأسبوع أو صفر عطلة جوه المدى بيغيّروا تاريخ النهاية بالشهور
             const wd = project.weekend && project.weekend.length ? 7 - project.weekend.length : 7;
             const inRange = holDeduct.hit.length;
@@ -4739,7 +4739,7 @@ export function App() {
             <ul className="boq-holn-list">{holDeduct.hit.map((r) => <li key={r.d}>{fmtFull(parseISO(r.d))} — {r.label}{r.approx ? ' (تقديري)' : ''}</li>)}</ul>
         </details> : null}
         {page !== 'analysis' ? <p className="boq-kpihint">اسحب المؤشرات يمين وشمال تشوف الباقي ←</p> : null}
-        {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">الإجمالي المسعّر (مش نهائي): <b>{money(priceSplit.conf + priceSplit.est)} ج.م</b> = مؤكد <b>{money(priceSplit.conf)} ج.م</b> + تقديري <b>{money(priceSplit.est)} ج.م</b>{priceSplit.none ? ` · و${arBand(priceSplit.none)} من غير سعر مش داخل الإجمالي` : ''}. الرقم ده مش نهائي ومينفعش يتعتمد كأنه كذلك.</p> : null}
+        {page !== 'schedule' && hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">الإجمالي المسعّر (مش نهائي): <b>{money(priceSplit.conf + priceSplit.est)} ج.م</b> = مؤكد <b>{money(priceSplit.conf)} ج.م</b> + تقديري <b>{money(priceSplit.est)} ج.م</b>{priceSplit.none ? ` · و${arBand(priceSplit.none)} من غير سعر مش داخل الإجمالي` : ''}. الرقم ده مش نهائي ومينفعش يتعتمد كأنه كذلك.</p> : null}
 
         {(() => { return null; })()}
         {stepIdx >= 0 && page !== 'schedule' && <div className="boq-steps-wrap">
@@ -4961,6 +4961,10 @@ export function App() {
             <span className="boq-gsum-chip">الانتهاء المتوقع <b>{schedule.cycle || !project.items.length ? '—' : fmtDate(end)}</b></span>
             <span className="boq-gsum-chip">المدة <b>{schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`}</b></span>
             <span className="boq-gsum-chip">حرجة <b>{schedule.cycle ? '—' : baseline.criticalIds.length}</b></span>
+            {endDriver && !schedule.cycle ? <span className="boq-gsum-chip">النهاية من <b>{endDriver.code || endDriver.name.slice(0, 12)}</b></span> : null}
+            <span className="boq-gsum-chip">تقويم <b>{project.weekend && project.weekend.length ? 7 - project.weekend.length : 7} أيام</b></span>
+            {holDeduct.hit.length ? <span className="boq-gsum-chip">عطل <b>{holDeduct.hit.length}</b></span> : null}
+            {hasPrices && priceSplit.mixed ? <span className="boq-gsum-chip">سعر <b>مختلط</b></span> : null}
         </div>
         <Group label="الجدول الزمني" heading>
             <div className="boq-tools">

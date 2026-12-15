@@ -1026,7 +1026,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const colOn = (k: string) => !hideCols.includes(k);
     // على الشاشات الواسعة عمود الاسم لازم ياخد مساحته (كان بيتكبس لـ140px لأن الليبل محدود بـ55% من الصندوق)
     const WIDE = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(160px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(0, 1fr)' : 'minmax(160px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
     const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : (WIDE ? 160 : 150), unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
     // ta3mir parity: عمود الأنشطة = الاسم + نسبة الإنجاز بس، على الشاشات الواسعة
     const PARITY = WIDE;
@@ -1155,7 +1155,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
         </div> : null}
-        <div className="boq-gheadline" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, margin: '0 0 8px', flexWrap: 'wrap' }}>
+        <div className="boq-gheadline" style={{ display: WIDE ? 'none' : 'flex', alignItems: 'flex-start', gap: 12, margin: '0 0 8px', flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0, flex: '1 1 260px' }}>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--ds-ink)' }}>التخطيط المتقدم للمشروع</h2>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--ds-ink-3)' }}>إدارة الجدول الزمني (Gantt) وتحليل المسار الحرج (CPM) — بالعربي، ومن الموبايل.</p>
@@ -1212,7 +1212,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     {label}
                 </button>
             );
-            return <div className="boq-gswitches" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'var(--boq-gchip-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 12, padding: '8px 12px', margin: '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
+            return <div className="boq-gswitches" style={{ display: WIDE ? 'inline-flex' : 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'var(--boq-gchip-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 12, padding: WIDE ? '4px 10px' : '8px 12px', margin: WIDE ? '0 0 6px' : '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
                 <span style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>مفاتيح العرض</span>
                 {sw('المسار الحرج', !critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
                 {sw('الخط الأساس', showBase, () => setShowBaseRaw(!showBase), '#7c5cff')}
@@ -1309,6 +1309,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" className={`boq-gplanbtn${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>{critOnly ? 'كل الأنشطة' : 'الحرج بس'}</button>
             {drawMode ? <span className="boq-gplanhint">وضع الرسم شغّال — اسحب من نقطة بداية/نهاية لبند تاني</span> : null}
         </div>
+        {WIDE ? <div className="boq-legend is-parity">
+            <span><i className="boq-key is-normal" />نشاط</span>
+            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />المسار الحرج</span>
+            <span title="الخطة الأصلية وقت تثبيت خط الأساس"><i className="boq-key is-base" />خط الأساس</span>
+        </div> : null}
         <div className={`boq-gchartrow${drawMode ? ' is-drawmode' : ''}`}>
         <div ref={drawLayerRef} className="boq-gdrawlayer" aria-hidden="true">
             {draw ? <svg width="100%" height="100%" style={{ display: 'block' }}>
@@ -1822,11 +1827,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div>
             </div>;
         })() : null}
-        {WIDE ? <div className="boq-legend is-parity">
-            <span><i className="boq-key is-normal" />نشاط</span>
-            <span title={TERM_TIP.CP}><i className="boq-key is-critical" />المسار الحرج</span>
-            <span title="الخطة الأصلية وقت تثبيت خط الأساس"><i className="boq-key is-base" />خط الأساس</span>
-        </div> : <div className="boq-legend">
+        {!WIDE ? <div className="boq-legend">
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />مسار حرج (برتقالي)</span>
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
             <span><i className="boq-key is-done" />خلص (100% إنجاز مسجل)</span>
@@ -1838,7 +1839,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span><i className="boq-key is-procure" />آخر ميعاد شراء خامة حرجة</span>
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — اضغط على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
-        </div>}
+        </div> : null}
         {relTotal > 0 || relSuggested > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{critArrowsOnly ? `وضع «الحرج بس» شغّال: الأسهم الظاهرة علاقات المسار الحرج بس. اضغط «كل الأسهم» (${relTotal} علاقة).` : allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول — الحرج منها أتقل وأغمق.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>

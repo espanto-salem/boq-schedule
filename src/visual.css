@@ -720,3 +720,29 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 .boq-gsum-chip b { color: var(--ds-ink); font-weight: 700; }
 .boq-gsum-chip.is-ok { border-color: rgba(46, 158, 91, .35); background: rgba(46, 158, 91, .10); color: var(--ds-good-ink, #1d7a4d); font-weight: 700; }
 .boq-gsum-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 8px; }
+
+/* جانت أول (ديسكتوب): ضغط صفوف الكارت — العنوان جوه الكارت مش محتاج، والسويتشات والتولبار في سطر واحد */
+@media (min-width: 700px) {
+    .boq-gantt .boq-gheadline { display: none; }
+    .boq-gantt .boq-gpan-note { margin: 2px 0 4px; font-size: 11px; line-height: 1.3; }
+    .boq-gantt .boq-gswitches { display: inline-flex; margin: 0 0 6px; }
+    .boq-gantt .boq-gtools { display: inline-flex; margin: 0 0 6px 14px; vertical-align: top; }
+}
+
+/* جانت أول: دمج سطر شيبس الكارت مع السويتشات، وسطر التلميح في سطر واحد، والتولبار مع شريط العلاقات */
+@media (min-width: 700px) {
+    .boq-gantt .boq-gsum-inline { display: inline-flex; margin: 0 12px 6px 0; vertical-align: top; }
+    .boq-gantt .boq-gpan-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 20px; margin: 2px 0; }
+    #boq-s1 .boq-tools { display: inline-flex; }
+    #boq-s1 .boq-linkbar { display: inline-flex; margin-inline-start: 12px; }
+}
+
+/* جانت أول: على تاب الجدول، سطور الملاحظات والعنوان تتضغط في سطر واحد رفيع */
+@media (min-width: 700px) {
+    .boq-main:has(#boq-s1) > .boq-note,
+    .boq-main:has(#boq-s1) > .boq-note.boq-holn { font-size: 11.5px; margin: 2px 0; padding: 3px 0; }
+    .boq-main:has(#boq-s1) > .boq-note.boq-holn > summary { padding: 2px 0; font-size: 11.5px; }
+    #boq-s1 .boq-h2 { display: none; }
+}
+/* الليجند أعلى شمال الرسم (في RTL: نهاية السطر = الشمال) */
+.boq-legend.is-parity { justify-content: flex-end; }
