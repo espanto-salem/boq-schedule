@@ -1,0 +1,71 @@
+// بوابة: جانت الديسكتوب مطابق لبنية ta3mir على 1440
+// عمود الأنشطة 240px، ارتفاع الصف 34px، 3 مفاتيح ليجند جوه الرسم، سيجمنت تكبير بـ4 خيارات
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, join as joinPath } from 'node:path';
+import puppeteer from '../node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+
+const ROOT = process.env.BOQ_DIST ? process.env.BOQ_DIST.replace(/\/?$/, '/') : joinPath(process.cwd(), 'dist') + '/';
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const server = createServer(async (req, res) => {
+    const url = decodeURIComponent((req.url || '/').split('?')[0]);
+    const path = normalize(join(ROOT, url === '/' ? 'index.html' : url));
+    try { const body = await readFile(path); res.writeHead(200, { 'content-type': MIME[extname(path)] || 'application/octet-stream' }); res.end(body); }
+    catch { res.writeHead(404); res.end('nf'); }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const defects = [];
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+let measured = {};
+try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.goto(`http://127.0.0.1:${port}/?cb=${Date.now()}`, { waitUntil: 'networkidle2', timeout: 60000 });
+    await page.evaluate(() => { localStorage.setItem('boq.theme.v2', '1'); localStorage.setItem('boq.theme.v1', 'midnight'); });
+    await page.reload({ waitUntil: 'networkidle2' });
+    await wait(1200);
+    if (await page.$('.boq-ob-guest')) { await page.click('.boq-ob-guest'); await wait(3500); }
+    for (let i = 0; i < 12; i++) { if (await page.evaluate(() => !!document.querySelector('.gd-kpi'))) break; await wait(1000); }
+    await wait(2000);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button,a')].filter((n) => (n.textContent || '').trim() === 'الجدول'); if (b.length) b[b.length - 1].click(); });
+    for (let i = 0; i < 30; i++) { if (!(await page.evaluate(() => document.body.innerText.includes('بيترسم الجدول')))) break; await wait(1000); }
+    await wait(2500);
+
+    measured = await page.evaluate(() => {
+        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        const lab = [...document.querySelectorAll('.boq-gbody > .boq-glabel.is-item')].find(vis);
+        const gantt = document.querySelector('.boq-gantt');
+        const legend = document.querySelector('.boq-legend');
+        const legendKeys = legend ? [...legend.querySelectorAll('.boq-key')].filter(vis).length : 0;
+        const legendInChart = !!(legend && gantt && gantt.contains(legend));
+        const zoomGroup = [...document.querySelectorAll('[role="group"]')].find((g) => /مقياس العرض/.test(g.getAttribute('aria-label') || ''));
+        const zoomOpts = zoomGroup ? [...zoomGroup.querySelectorAll('button')].filter(vis).map((b) => (b.textContent || '').trim()) : [];
+        return {
+            colW: lab ? Math.round(lab.getBoundingClientRect().width) : null,
+            rowH: lab ? Math.round(lab.getBoundingClientRect().height) : null,
+            legendKeys, legendInChart, zoomOpts,
+        };
+    });
+
+    if (measured.colW === null) defects.push('مش لاقي صف نشاط في الجانت على 1440 — الفحص ما وصلش للشاشة');
+    else if (Math.abs(measured.colW - 240) > 2) defects.push(`عمود الأنشطة ${measured.colW}px — المطلوب 240`);
+    if (measured.rowH !== null && Math.abs(measured.rowH - 34) > 1) defects.push(`ارتفاع صف النشاط ${measured.rowH}px — المطلوب 34`);
+    if (!measured.legendInChart) defects.push('الليجند مش جوه الرسم');
+    if (measured.legendKeys !== 3) defects.push(`مفاتيح الليجند ${measured.legendKeys} — المطلوب 3`);
+    const WANT = ['ملاءمة', 'أسبوع', 'شهر', 'ربع سنة'];
+    if (!measured.zoomOpts.length) defects.push('سيجمنت التكبير (aria-label فيه «مقياس العرض») مش موجود');
+    else {
+        if (measured.zoomOpts.length !== 4) defects.push(`خيارات التكبير ${measured.zoomOpts.length} (${measured.zoomOpts.join(' / ')}) — المطلوب 4`);
+        const missing = WANT.filter((w) => !measured.zoomOpts.includes(w));
+        if (missing.length) defects.push(`خيارات ناقصة في سيجمنت التكبير: ${missing.join(' / ')}`);
+    }
+} catch (e) {
+    defects.push(`تعذر تشغيل الفحص: ${e.message}`);
+} finally {
+    await browser.close();
+    server.close();
+}
+console.log(JSON.stringify({ check: 'gantt-parity', viewport: 1440, defects: defects.length, measured, details: defects }, null, 1));
