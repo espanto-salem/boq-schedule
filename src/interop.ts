@@ -934,8 +934,14 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
             ['%T\tTASK', '%T\tTASKPRED', '%T\tPROJECT', '%T\tRSRC', '%T\tTASKRSRC'].forEach((t) => { if (!text.includes(t)) problems.push(`جدول ${t.slice(3)} ناقص في ملف XER`); });
         }
         const back = kind === 'xml' ? importMspdi(text) : importXer(text);
-        const gotItems = back.project.items.length;
-        const gotLinks = back.project.items.reduce((s, it) => s + it.preds.length, 0);
+        // معلما «بداية المشروع» و«تسليم المشروع» بيتحسبوا في الجدول ويتكتبوا في الملف (MS Project/بريمافيرا محتاجينهم)،
+        // لكنهم مش بنود في المشروع. من غير استثناؤهم الفحص كان بيرفض أي تصدير: «رجّعت 25 بند بدل 23».
+        // الاستثناء بالاسم وبس لو المشروع نفسه مفيهوش بند بنفس الاسم، وروابط المعلمين دي مش بتتعدّ.
+        const ownNames = new Set(project.items.map((it) => it.name));
+        const synth = new Set(back.project.items.filter((it) => (it.name === 'بداية المشروع' || it.name === 'تسليم المشروع') && !ownNames.has(it.name)).map((it) => it.id));
+        const realBack = back.project.items.filter((it) => !synth.has(it.id));
+        const gotItems = realBack.length;
+        const gotLinks = realBack.reduce((s, it) => s + it.preds.filter((p) => !synth.has(p.id)).length, 0);
         if (gotItems !== wantItems) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} بدل ${arBand(wantItems)}`);
         if (gotLinks !== wantLinks) problems.push(`إعادة الاستيراد رجّعت ${arRel(gotLinks)} بدل ${wantLinks}`);
         return { ok: !problems.length, problems, items: gotItems, links: gotLinks };
