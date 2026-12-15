@@ -322,3 +322,5 @@ html[data-boq-theme="midnight"] .lp-price-card span,
 html[data-boq-theme="light"] .lp-price-card span { color: var(--vs-ink-3); }
 html[data-boq-theme="midnight"] .lp-price-card.is-best b { color: var(--vs-orange); }
 html[data-boq-theme="light"] .lp-price-card.is-best b { color: #B85708; }
+/* رقم الخطوة في كارت اللوجين: كان #33415C على #a83408 = 1.54:1 */
+.boq-ob-steps .is-on i { background: #a83408; color: #FFFFFF; }
