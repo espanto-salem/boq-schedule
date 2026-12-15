@@ -937,8 +937,9 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         // معلما «بداية المشروع» و«تسليم المشروع» بيتحسبوا في الجدول ويتكتبوا في الملف (MS Project/بريمافيرا محتاجينهم)،
         // لكنهم مش بنود في المشروع. من غير استثناؤهم الفحص كان بيرفض أي تصدير: «رجّعت 25 بند بدل 23».
         // الاستثناء بالاسم وبس لو المشروع نفسه مفيهوش بند بنفس الاسم، وروابط المعلمين دي مش بتتعدّ.
-        const ownNames = new Set(project.items.map((it) => it.name));
-        const synth = new Set(back.project.items.filter((it) => (it.name === 'بداية المشروع' || it.name === 'تسليم المشروع') && !ownNames.has(it.name)).map((it) => it.id));
+        // المفتاح اسم + رمز: معلم أصلي في المشروع باسم مطابق (ومعاه رمزه) بيتعدّ بند عادي، والمحسوب (من غير رمز) بس هو اللي بيتستثنى
+        const ownKeys = new Set(project.items.map((it) => `${it.name}|${it.code || ''}`));
+        const synth = new Set(back.project.items.filter((it) => (it.name === 'بداية المشروع' || it.name === 'تسليم المشروع') && !ownKeys.has(`${it.name}|${it.code || ''}`)).map((it) => it.id));
         const realBack = back.project.items.filter((it) => !synth.has(it.id));
         const gotItems = realBack.length;
         const gotLinks = realBack.reduce((s, it) => s + it.preds.filter((p) => !synth.has(p.id)).length, 0);
