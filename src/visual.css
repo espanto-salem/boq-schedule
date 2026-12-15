@@ -618,5 +618,31 @@ html[data-boq-theme="midnight"] .boq-lib-add .boq-btn,
 html[data-boq-theme="light"] .boq-lib-add .boq-btn { color: var(--vs-ghost-ink) !important; }
 
 /* كروت تحليل الجدول: الخلفية كانت إنلاين غامقة في المظهرين، فالنص الغامق في الفاتح كان على غامق */
-html[data-boq-theme="midnight"] { --boq-gcard-bg: linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92)); --boq-gcard-line: rgba(122,168,255,.18); }
-html[data-boq-theme="light"] { --boq-gcard-bg: #FFFFFF; --boq-gcard-line: #DCE5F2; }
+html[data-boq-theme="midnight"] { --boq-gcard-bg: linear-gradient(160deg, rgba(28,52,86,.92), rgba(16,32,56,.92)); --boq-gcard-line: rgba(122,168,255,.18); --boq-gchip-bg: linear-gradient(160deg, rgba(30,58,95,.85), rgba(18,35,60,.85)); }
+html[data-boq-theme="light"] { --boq-gcard-bg: #FFFFFF; --boq-gcard-line: #DCE5F2; --boq-gchip-bg: #F1F5FC; }
+
+/* ألوان قيم كروت الجدول: كانت hex فاتحة مكتوبة للأسطح الغامقة بس */
+html[data-boq-theme="midnight"] { --boq-gkpi-1: #EBF3FE; --boq-gkpi-2: #7ED0FF; --boq-gkpi-3: #F4A052; --boq-gkpi-4: #C9B6FF; }
+html[data-boq-theme="light"] { --boq-gkpi-1: #0F3E6B; --boq-gkpi-2: #0A5A86; --boq-gkpi-3: #8A3A0F; --boq-gkpi-4: #4B2FBF; }
+html[data-boq-theme="light"] .boq-gvzoom { background: #F1F5FC; border-color: #DCE5F2; }
+html[data-boq-theme="light"] .boq-gvzoom-v { color: #55637A; }
+html[data-boq-theme="light"] .boq-icobtn { color: #0F1B2D; }
+html[data-boq-theme="light"] .boq-gplanbtn { background: #F1F5FC; border-color: #DCE5F2; color: #0F1B2D; }
+
+html[data-boq-theme="light"] body .boq-gantt .boq-gvzoom-v { color: #3B4A63 !important; }
+html[data-boq-theme="light"] body .boq-gantt .boq-gvzoom { background: #EDF2FA !important; border-color: #DCE5F2 !important; }
+html[data-boq-theme="light"] body .boq-gantt .boq-icobtn { color: #0F1B2D !important; }
+html[data-boq-theme="light"] body .boq-gantt .boq-gplanbtn { background: #EDF2FA !important; border-color: #DCE5F2 !important; color: #0F1B2D !important; }
+/* أيقونات كروت الجدول: الفيل ملوّن فاتح في الفاتح، فالرمز يبقى غامق */
+html[data-boq-theme="light"] .boq-gkpi > span[aria-hidden] { color: #0B1B33 !important; }
+
+/* أيقونات كروت الجدول: الفيل ملوّن فاتح في المظهرين، فالرمز غامق */
+html[data-boq-theme="midnight"] .boq-gkpi > span[aria-hidden] { color: #0B1B33 !important; }
+html[data-boq-theme="midnight"] .boq-bar.is-critical { color: var(--vs-on-accent) !important; }
+html[data-boq-theme="midnight"] body .boq-gantt .boq-gname { color: var(--vs-warn-ink) !important; }
+html[data-boq-theme="midnight"] body .boq-lib-add .boq-btn { color: var(--vs-ghost-ink) !important; }
+
+html[data-boq-theme="midnight"] .boq-bar.is-critical *,
+html[data-boq-theme="light"] .boq-bar.is-critical * { color: var(--vs-on-accent) !important; }
+html[data-boq-theme="midnight"] body .boq-pdbadd .boq-btn,
+html[data-boq-theme="light"] body .boq-pdbadd .boq-btn { color: var(--vs-ghost-ink) !important; }

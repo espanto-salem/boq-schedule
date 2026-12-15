@@ -1176,7 +1176,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             const ownItems = schedule.items.filter((it) => !String(it.id).startsWith('__'));
             const miles = ownItems.filter((it) => it.milestone || it.dur === 0).length;
             const card = (label: string, value: string, sub: string, accent: string, icon: string, iconBg: string) => (
-                <div key={label} className="boq-gkpi" style={{ background: 'linear-gradient(160deg, rgba(30,58,95,.95), rgba(18,35,60,.95))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 14, padding: '10px 12px', minWidth: 0, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <div key={label} className="boq-gkpi" style={{ background: 'var(--boq-gcard-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 14, padding: '10px 12px', minWidth: 0, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                     <span aria-hidden="true" style={{ flex: 'none', width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', background: `linear-gradient(150deg, ${iconBg}, rgba(10,20,38,.85))`, border: `1px solid ${iconBg}66`, fontSize: 16, color: '#fff' }}>{icon}</span>
                     <span style={{ minWidth: 0 }}>
                         <span style={{ display: 'block', fontSize: 11, color: 'var(--ds-ink-3)' }}>{label}</span>
@@ -1186,10 +1186,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div>
             );
             return <div className="boq-gkpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '2px 0 8px' }} role="group" aria-label="ملخص المشروع">
-                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', '#EBF3FE', '⏳', '#7A5CFF')}
-                {card('نسبة الإنجاز', doneTxt, doneSub, '#7ED0FF', '◎', '#2F7BE5')}
-                {card('أطول مسار حر', `${arDay(maxFloat)}`, 'أكبر TF لبند من حساب CPM (مش فرق تواريخ)', '#F4A052', '↔', '#E8792B')}
-                {card('عدد المعالم', `${miles}`, `من ${ownItems.length} نشاط`, '#C9B6FF', '◆', '#38B6C4')}
+                {card('مدة المشروع', `${arDay(schedule.total)}`, 'من أول بند لآخر بند', 'var(--boq-gkpi-1)', '⏳', '#7A5CFF')}
+                {card('نسبة الإنجاز', doneTxt, doneSub, 'var(--boq-gkpi-2)', '◎', '#2F7BE5')}
+                {card('أطول مسار حر', `${arDay(maxFloat)}`, 'أكبر TF لبند من حساب CPM (مش فرق تواريخ)', 'var(--boq-gkpi-3)', '↔', '#E8792B')}
+                {card('عدد المعالم', `${miles}`, `من ${ownItems.length} نشاط`, 'var(--boq-gkpi-4)', '◆', '#38B6C4')}
             </div>;
         })()}
         {(() => {
@@ -1202,7 +1202,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     {label}
                 </button>
             );
-            return <div className="boq-gswitches" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'linear-gradient(160deg, rgba(30,58,95,.85), rgba(18,35,60,.85))', border: '1px solid rgba(122,168,255,.18)', borderRadius: 12, padding: '8px 12px', margin: '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
+            return <div className="boq-gswitches" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'var(--boq-gchip-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 12, padding: '8px 12px', margin: '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
                 <span style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>مفاتيح العرض</span>
                 {sw('المسار الحرج', !critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
                 {sw('الخط الأساس', showBase, () => setShowBaseRaw(!showBase), '#7c5cff')}
