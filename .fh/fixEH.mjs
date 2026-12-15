@@ -18,10 +18,11 @@ for (const w of [390, 320]) {
   const m = await p.evaluate(() => {
     const kp = [...document.querySelectorAll('.boq-pg-schedule .boq-kpi')].map((x) => { const v = x.querySelector('.boq-kpi-value'); const r = x.getBoundingClientRect(); return { w: Math.round(r.width), right: Math.round(r.right), fits: v ? v.scrollWidth <= v.clientWidth + 1 : null, txt: v ? (v.textContent || '').trim().slice(0, 14) : null }; });
     const chips = [...document.querySelectorAll('.boq-pg-schedule .boq-tools .boq-pills .boq-pill')].map((x) => { const r = x.getBoundingClientRect(); const cs = getComputedStyle(x); return { t: (x.textContent || '').trim(), w: Math.round(r.width), h: Math.round(r.height), r: cs.borderRadius }; });
+    const kpOver = [...document.querySelectorAll('.boq-pg-schedule .boq-kpi')].map((x) => ({ over: x.scrollHeight > x.clientHeight + 1, h: Math.round(x.getBoundingClientRect().height) }));
     const lg = document.querySelector('.gm-legend'); const lr = lg && lg.getBoundingClientRect();
     const keys = [...document.querySelectorAll('.gm-legend .gm-key')].length;
     const head = document.querySelector('.gm-head');
-    return { kp, chips, legend: lr ? { h: Math.round(lr.height), keys, q: !!document.querySelector('.gm-legendq') } : null, headTop: head ? Math.round(head.getBoundingClientRect().top) : null, innerW: innerWidth };
+    return { kpOver, kp, chips, legend: lr ? { h: Math.round(lr.height), keys, q: !!document.querySelector('.gm-legendq') } : null, headTop: head ? Math.round(head.getBoundingClientRect().top) : null, innerW: innerWidth };
   });
   console.log(w, JSON.stringify(m).slice(0, 1200));
   await p.evaluate(() => { const l = document.querySelector('.gm-legend'); if (l) l.scrollIntoView({ block: 'center' }); });

@@ -5388,3 +5388,13 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
     html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 9.5px !important; }
     html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 8.5px !important; }
 }
+@media (max-width: 640px) {
+    /* كروت الأرقام: عمود لابل فوق قيمة، بلا أيقونة، وارتفاع يكفي السطرين (كانوا بيتداخلوا) */
+    html body .boq-main.boq-pg-schedule .boq-kpis { align-items: stretch !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: flex-start !important; gap: 1px !important; min-height: 52px !important; padding: 5px 7px !important; overflow: visible !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi > svg, html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi > i { display: none !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { order: 1 !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { order: 2 !important; }
+    /* صف الشيبس: سطر واحد بيتزحلق بدل ما ينزل سطر تاني */
+    html body .boq-pg-schedule .boq-tools .boq-pills { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; }
+}
