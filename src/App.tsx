@@ -4633,7 +4633,7 @@ export function App() {
                 if (!project.approval) alerts.push('الجدول لسه مش معتمد');
                 if (!project.baselinePlan) alerts.push('خط الأساس مش مثبّت');
                 return <span className="gd-bell">
-                    <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}>◔{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
+                    <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" title="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 17, height: 17 }}><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
                     {bellOpen ? <div className="gd-bell-pop" role="status">
                         <h4>محتاج عينك</h4>
                         {alerts.length ? alerts.map((a) => <div key={a} className="gd-bell-item" onClick={() => { setBellOpen(false); setPage('progress'); }}>• {a}</div>) : <p className="gd-bell-ok">كله تمام — مفيش حاجة معلّقة.</p>}

@@ -5426,3 +5426,9 @@ html body .gm-root .gm-zoomgroup { display: flex; gap: 6px; align-items: center;
     html body .gm-root .gm-zoomgroup { flex: 0 0 auto; }
     html body .gm-root .gm-zoomgroup .boq-pill { height: 44px !important; min-width: 56px !important; padding: 0 10px !important; border-radius: 12px !important; }
 }
+
+/* توكن النجاح: قيمة واحدة لكل مظهر، والدكنى لازم تعدّي 4.5:1 على أسطح الكروت
+   (كان #05603a على #0C1C33 = 2.06:1 لأن قاعدة الداكن كانت بتستهدف data-boq-theme="dark" والمظهر اسمه midnight) */
+html { --ds-good: #05603a; }
+html[data-boq-theme="midnight"], html[data-boq-theme="dark"] { --ds-good: #7EE2B0; }
+html body .boq-good { color: var(--ds-good) !important; }
