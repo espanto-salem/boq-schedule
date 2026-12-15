@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const W=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
+const p=await (await b.createBrowserContext()).newPage();
+await p.setViewport({width:1280,height:900});
+await p.goto('http://127.0.0.1:8814/?r='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
+await W(3500);
+await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});
+await W(5000);
+const info=await p.evaluate(()=>({inputs:[...document.querySelectorAll('input[type=file]')].map(i=>i.getAttribute('accept')), btns:[...document.querySelectorAll('button,label')].map(x=>(x.textContent||'').trim().slice(0,26)).filter(t=>/ارفع|استورد|استيراد|ملف/.test(t)).slice(0,8)}));
+console.log(JSON.stringify(info));
+await b.close();
