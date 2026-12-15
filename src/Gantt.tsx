@@ -26,6 +26,11 @@ interface Props {
     onLink?: (from: string, to: string, type?: LinkType) => void;
     /** نفس أكشن «ثبّت الخطة الحالية كخط أساس» في الإعدادات — بيتنادى من كارت المقارنة */
     onFreezeBaseline?: () => void;
+    /** أفعال التولبار: حفظ الخطة، إعادة حساب CPM، فتح التحليل */
+    onSave?: () => void;
+    onRecompute?: () => void;
+    onAnalysis?: () => void;
+    saving?: boolean;
     /** تعديل علاقة موجودة (النوع/الفارق) من قائمة كليك اليمين على السهم */
     onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
     /** مسح علاقة من قائمة كليك اليمين */
@@ -65,7 +70,7 @@ function ColGrip({ k, col, onDown, onMove, onUp, onFit }: {
     />;
 }
 
-export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline, onEditLink, onDeleteLink }: Props) {
+export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, onPick, onPin, onDuration, onStretch, onMilestone, linkMode, selected, onToggle, onLink, onFreezeBaseline, onEditLink, onDeleteLink, onSave, onRecompute, onAnalysis, saving }: Props) {
     const [durMsg, setDurMsg] = useState<{ id: string; text: string } | null>(null);
     useEffect(() => { if (!durMsg) return; const t = window.setTimeout(() => setDurMsg(null), 7000); return () => window.clearTimeout(t); }, [durMsg]);
     const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -1286,6 +1291,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: -Math.max(120, el.clientWidth - namePx - 32) }); }}>← فترة أقدم</button>
             <button type="button" className="boq-btn is-quiet" onClick={() => { const el = scrollRef.current; if (el) el.scrollBy({ left: Math.max(120, el.clientWidth - namePx - 32) }); }}>فترة أحدث →</button>
         </div> : null}
+        <div className="boq-gplanbar" role="toolbar" aria-label="أدوات الخطة">
+            {onSave ? <button type="button" className="boq-gplanbtn is-primary" disabled={!!saving} onClick={onSave}>{saving ? 'بيتحفظ…' : 'حفظ الخطة'}</button> : null}
+            {onRecompute ? <button type="button" className="boq-gplanbtn" onClick={onRecompute}>إعادة حساب CPM</button> : null}
+            {onFreezeBaseline ? <button type="button" className="boq-gplanbtn" onClick={onFreezeBaseline}>{baselinePlan ? 'تحديث الخط الأساس' : 'تثبيت الخط الأساس'}</button> : null}
+            {onAnalysis ? <button type="button" className="boq-gplanbtn" onClick={onAnalysis}>تحليل</button> : null}
+            <button type="button" className={`boq-gplanbtn${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>{critOnly ? 'كل الأنشطة' : 'الحرج بس'}</button>
+            {drawMode ? <span className="boq-gplanhint">وضع الرسم شغّال — اسحب من نقطة بداية/نهاية لبند تاني</span> : null}
+        </div>
         <div className={`boq-gchartrow${drawMode ? ' is-drawmode' : ''}`}>
         <div ref={drawLayerRef} className="boq-gdrawlayer" aria-hidden="true">
             {draw ? <svg width="100%" height="100%" style={{ display: 'block' }}>

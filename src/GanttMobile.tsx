@@ -21,6 +21,11 @@ interface Props {
     onLink?: (from: string, to: string, type?: LinkType) => void;
     onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
     onDeleteLink?: (to: string, from: string) => void;
+    /** أفعال الخطة: حفظ، إعادة حساب CPM، تحليل */
+    onSave?: () => void;
+    onRecompute?: () => void;
+    onAnalysis?: () => void;
+    saving?: boolean;
 }
 
 const ROW_H = 60;
@@ -39,7 +44,7 @@ function cut(name: string, n = 14): string {
 
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink, onSave, onRecompute, onAnalysis, saving }: Props) {
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
@@ -284,6 +289,11 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
             {drawMode ? <div className="gm-linkhint" role="status">وضع الرسم شغّال: اضغط مطوّل (نص ثانية) على أي شريط — هتلاقي نقطتين، بداية على الشمال ونهاية على اليمين — واسحب لنقطة في بند تاني. نوع العلاقة بيتحدد من الطرفين.</div> : null}
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
+            <div className="gm-planbar" role="toolbar" aria-label="أدوات الخطة">
+                {onSave ? <button type="button" className="gm-planbtn is-primary" disabled={!!saving} onClick={onSave}>{saving ? 'بيتحفظ…' : 'حفظ الخطة'}</button> : null}
+                {onRecompute ? <button type="button" className="gm-planbtn" onClick={onRecompute}>إعادة حساب CPM</button> : null}
+                {onAnalysis ? <button type="button" className="gm-planbtn" onClick={onAnalysis}>تحليل</button> : null}
+            </div>
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">

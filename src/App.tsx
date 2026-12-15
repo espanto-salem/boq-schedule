@@ -845,6 +845,7 @@ export function App() {
     const [needVerify, setNeedVerify] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
+    const [saving, setSaving] = useState(false);
     // إجراء تراجع اختياري مع التوست — كل تطبيق بيقول «تم التطبيق» ويسمح بالرجوع بضغطة
     const [undo, setUndo] = useState<(() => void) | null>(null);
     const [libExpand, setLibExpand] = useState(false);
@@ -5002,7 +5003,11 @@ export function App() {
                 ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView}
                     onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
                     onEditLink={(to, from, patch) => editLink(to, from, patch)}
-                    onDeleteLink={(to, from) => deleteLink(to, from)} />
+                    onDeleteLink={(to, from) => deleteLink(to, from)}
+                    onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
+                    onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
+                    onAnalysis={() => setPage('analysis')}
+                    saving={saving} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
@@ -5017,6 +5022,10 @@ export function App() {
                     onEditLink={(to, from, patch) => editLink(to, from, patch)}
                     onDeleteLink={(to, from) => deleteLink(to, from)}
                     onFreezeBaseline={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}
+                    onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
+                    onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
+                    onAnalysis={() => setPage('analysis')}
+                    saving={saving}
                     schedule={ganttSchedule}
                     project={project}
                     view={ganttView}
