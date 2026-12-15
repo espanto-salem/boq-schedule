@@ -4703,7 +4703,7 @@ export function App() {
             onOpenProject={(id) => { setLibOpen(false); openEntry(id); }}
         /></Suspense>}
 
-        {page !== 'analysis' && page !== 'home' ? <div className={`boq-kpis is-page-${page}`}>
+        {page !== 'analysis' && page !== 'home' && page !== 'schedule' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? 'مبدئي — مستني تصحيح بند واحد' : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
@@ -4742,7 +4742,7 @@ export function App() {
         {hasPrices && priceSplit.mixed ? <p className="boq-note is-warn">الإجمالي المسعّر (مش نهائي): <b>{money(priceSplit.conf + priceSplit.est)} ج.م</b> = مؤكد <b>{money(priceSplit.conf)} ج.م</b> + تقديري <b>{money(priceSplit.est)} ج.م</b>{priceSplit.none ? ` · و${arBand(priceSplit.none)} من غير سعر مش داخل الإجمالي` : ''}. الرقم ده مش نهائي ومينفعش يتعتمد كأنه كذلك.</p> : null}
 
         {(() => { return null; })()}
-        {stepIdx >= 0 && <div className="boq-steps-wrap">
+        {stepIdx >= 0 && page !== 'schedule' && <div className="boq-steps-wrap">
             {/* شريط الخطوات الخمسة اتشال: السايدبار فيه نفس الخمسة، والزرار اللي تحت بيفضل بيفتح الخطوة اللي بعدها */}
             {nextStep
                 ? <button type="button" className="boq-btn is-primary boq-stepnext" onClick={() => goStep(project.items.length ? nextStep.id : 'items')}>{project.items.length ? `الخطوة اللي بعدها: ${nextStep.label} ←` : 'ارفع المقايسة الأول ←'}</button>
@@ -4955,6 +4955,13 @@ export function App() {
             </table>{importDiff.length > importDiffLimit ? <div className="boq-tools" style={{ marginTop: 8 }}><button type="button" className="boq-btn" onClick={() => setImportDiffLimit(importDiffLimit + 50)}>عرض المزيد ({importDiff.length - importDiffLimit} فاضل)</button></div> : null}</div> : null}
         </Callout>}
         {page === 'schedule' && <section className="boq-sec" id="boq-s1">
+        {/* جانت أول: سطر ملخص مضغوط بدل 4 كروت KPI — نفس الأرقام في شيبس، والشارت يبدأ على طول */}
+        <div className="boq-gsum" role="status">
+            <span className="boq-gsum-chip is-ok">{schedule.cycle ? 'فيه حلقة دائرية — صلّحها' : (an.late > 0 ? `${an.late} بند متأخر` : 'في الموعد')}</span>
+            <span className="boq-gsum-chip">الانتهاء المتوقع <b>{schedule.cycle || !project.items.length ? '—' : fmtDate(end)}</b></span>
+            <span className="boq-gsum-chip">المدة <b>{schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`}</b></span>
+            <span className="boq-gsum-chip">حرجة <b>{schedule.cycle ? '—' : baseline.criticalIds.length}</b></span>
+        </div>
         <Group label="الجدول الزمني" heading>
             <div className="boq-tools">
                 <div className="boq-pills">
