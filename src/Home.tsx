@@ -88,8 +88,8 @@ export function Spark({ data, tone, label }: { data: number[]; tone: Tone; label
     </svg>;
 }
 
-export function Kpi({ label, value, unit, sub, chip, tone, icon, bar, spark, planned }: {
-    label: string; value: string; unit?: string; sub?: string; chip?: { text: string; up: boolean } | null; tone: Tone; icon: React.ReactNode; bar?: number | null; spark?: React.ReactNode; planned?: boolean;
+export function Kpi({ label, value, unit, sub, chip, tone, icon, bar, spark, sparkNote, planned }: {
+    label: string; value: string; unit?: string; sub?: string; chip?: { text: string; up: boolean } | null; tone: Tone; icon: React.ReactNode; bar?: number | null; spark?: React.ReactNode; sparkNote?: string; planned?: boolean;
 }) {
     return <div className={`gd-kpi is-${tone}${planned ? ' is-planned' : ''}`}>
         <span className="gd-kpi-ic" aria-hidden>{icon}</span>
@@ -101,7 +101,7 @@ export function Kpi({ label, value, unit, sub, chip, tone, icon, bar, spark, pla
             {chip ? <span className={`gd-chip${chip.up ? ' is-up' : ' is-down'}`}>{chip.up ? '↑' : '↓'} {chip.text}</span> : null}
             {sub ? <span className="gd-kpi-sub">{sub}</span> : null}
             {typeof bar === 'number' ? <span className="gd-kpi-bar"><i style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} /></span> : null}
-            {spark || null}
+            {spark ? <>{spark}{sparkNote ? <span className="gd-spark-note">{sparkNote}</span> : null}</> : null}
         </div>
     </div>;
 }
@@ -462,6 +462,7 @@ export default function Home(props: HomeProps) {
             <Kpi tone="violet" label="إجمالي التكلفة" icon={<KpiIco k="cost" />}
                 value={hasPrices ? moneyShort(an.totalCost) : '—'} unit={hasPrices ? 'ج.م' : undefined}
                 spark={hasPrices ? <Spark data={an.months.map((m) => m.cost)} tone="violet" label="الصرف الشهري المخطط على مدى المشروع" /> : null}
+                sparkNote={hasPrices ? 'الصرف المخطط شهريًا' : undefined}
                 sub={hasPrices ? `مسعّر ${arBand(priced)} من ${arBand(totalItems)}` : 'مفيش أسعار مسجّلة على البنود'} />
             <Kpi tone="teal" label="مدة المشروع" icon={<KpiIco k="duration" />}
                 value={String(Math.round(schedule.total))} unit="يوم"
