@@ -148,7 +148,7 @@ body { background: var(--ds-page); }
 .boq-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--ds-ink-2); }
 .boq-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .boq-key { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
-.boq-key.is-critical { background: #b42318; }
+.boq-key.is-critical { background: #E8792B; }
 .boq-key.is-normal { background: var(--ds-blue); }
 .boq-key.is-float { height: 2px; background: rgba(31,42,68,.26); }
 .boq-key.is-today { width: 0; height: 10px; border-left: 1.5px dashed var(--ds-red); border-radius: 0; }
@@ -398,7 +398,7 @@ body { background: var(--ds-page); }
 .boq-gantt { border-radius: 16px; background: linear-gradient(180deg, var(--ds-bg1), var(--ds-raised)); box-shadow: inset 0 0 0 1px var(--ds-hairline); }
 .boq-bar { height: 15px; border-radius: 8px; box-shadow: 0 3px 8px -3px rgba(31,42,68,.45); }
 .boq-bar.is-normal { background: linear-gradient(90deg, var(--ds-blue), #7b8fd0); }
-.boq-bar.is-critical { background: linear-gradient(90deg, var(--ds-red), #ef6a4c); box-shadow: 0 3px 10px -3px rgba(214,40,57,.6); }
+.boq-bar.is-critical { background: linear-gradient(90deg, #F0913F, #E8792B); box-shadow: 0 3px 10px -3px rgba(232,121,43,.55); }
 .boq-glabel.is-group { background: linear-gradient(90deg, var(--ds-group-a, #f4eee9), var(--ds-raised)); color: var(--ds-ink); border-radius: 0 8px 8px 0; }
 .boq-gtrack.is-group { background-color: rgba(31,42,68,.04); }
 .boq-glabel.is-open .boq-gname { color: #7DD3FC; }
@@ -2166,7 +2166,7 @@ html[data-boq-theme="dark"] .gm-row.is-sel .gm-name, html[data-boq-theme="onyx"]
 .gm-head-name { width: 136px; min-width: 136px; font-size: 13px; font-weight: 700; padding: 6px 8px; color: var(--muted, #475569); }
 .gm-legend { display: flex; align-items: center; gap: 6px; padding: 6px 10px 7px; font-size: 13px; color: var(--muted, #64748b); border-bottom: 1px solid var(--line, #e2e8f0); }
 .gm-key { width: 12px; height: 8px; border-radius: 3px; display: inline-block; margin-inline-start: 6px; }
-.gm-key.is-crit { background: #d62836; }
+.gm-key.is-crit { background: #E8792B; }
 .gm-key.is-norm { background: #2563eb; opacity: .55; }
 .gm-legend-hint { margin-inline-start: auto; opacity: .8; }
 .gm-head-track { position: relative; overflow: hidden; flex: 1; height: 40px; }
@@ -2215,7 +2215,7 @@ html body .boq-side-proj .boq-linkbtn:hover { color: #ffffff; }
 .gm-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 11px; border-radius: 999px; opacity: .92; }
 .gm-bar.is-done { background: #15803d !important; }
 .gm-bar.is-run { background: #1d4ed8 !important; }
-.gm-bar.is-crit { outline: 1.5px solid #dc2626; }
+.gm-bar.is-crit { outline: 1.5px solid #E8792B; }
 .gm-today { position: absolute; top: 0; bottom: 0; width: 1px; background: #dc2626; opacity: .35; }
 .gm-empty { padding: 20px 14px; text-align: center; font-weight: 700; border: 1px dashed var(--line, #cbd5e1); border-radius: 12px; margin: 8px 0; }
 .gm-sheet-back { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 90; display: flex; align-items: flex-end; }
@@ -2491,7 +2491,7 @@ body.boq-offbar-on .boq-more { bottom: calc(var(--boq-tabbar-h, 0px) + var(--boq
   html body .boq-gantt .boq-glabel button, html body .boq-gantt .boq-glabel input { min-height: 0 !important; height: 18px !important; }
   html body .boq-gantt .boq-bar { height: 10px; top: 4px; transform: none; border-radius: 3px; }
   html body .boq-gantt .boq-gprog { position: absolute; top: 19px; height: 5px; border-radius: 2px; background: #1d4ed8; pointer-events: none; }
-  html body .boq-gantt .boq-gprog.is-critical { background: #d62839; }
+  html body .boq-gantt .boq-gprog.is-critical { background: rgba(124, 45, 18, .85); }
   html body .boq-gantt .boq-float { top: 15px; transform: none; height: 3px; background: #FF80FF; border-top: 1px solid #000; border-bottom: 1px solid #000; }
   html body .boq-gantt .boq-mile.is-user { width: 9px; height: 9px; background: #111; border: 1px solid #111; top: 8px; }
   html body .boq-gantt .boq-mile.is-user.is-crit { background: #FF0000; border-color: #FF0000; }
@@ -5192,7 +5192,7 @@ html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 1.5px #b91c1
 html body .boq-gantt .boq-bar.is-critical.is-done, html body .boq-gantt .boq-bar.is-critical.is-run { box-shadow: inset 0 0 0 1.5px #b91c1c !important; }
 .boq-key.is-done { background: #15803d; }
 .boq-key.is-run { background: #1d4ed8; }
-.gm-bar.is-crit { box-shadow: inset 0 0 0 1.5px #b91c1c; }
+.gm-bar.is-crit { box-shadow: inset 0 0 0 1.5px #C2410C; }
 
 /* الحالة تغلب لون المرحلة ولون الحرج (الحرج بيفضل باين بالإطار) */
 html body .boq-gantt .boq-bar.is-done { background: #15803d !important; }
@@ -5275,7 +5275,7 @@ html body .boq-gantt .boq-key { border-radius: 999px; }
 
 /* الإطار الأحمر حوالين البار: مقفول افتراضيًا، بيتفعّل من لوحة الأسهم («ميّز الحرج بلون») */
 html body .boq-gantt .boq-bar.is-critical { border-color: transparent !important; }
-html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(255, 120, 90, .95) !important; border-width: 1.5px !important; }
+html body .boq-gantt.is-arrowhot .boq-bar.is-critical { border-color: rgba(232, 121, 43, .95) !important; border-width: 1.5px !important; }
 
 /* كروت التحليل تحت الجدول: صف واحد بخمس كروت متساوية على الشاشات الواسعة، عمودين بنفس الترتيب تحت كده.
    كل صف ارتفاعه واحد (grid-auto-rows: 1fr) فمفيش كارت بيرتفع لوحده. */
@@ -5307,3 +5307,4 @@ html body .gm-draw { pointer-events: none; }
 
 /* عناصر زينة على المسار متمنعش اللمس: خط النهاردة وخطوط الشهور */
 html body .gm-today, html body .gm-mline { pointer-events: none; }
+

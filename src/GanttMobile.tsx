@@ -29,7 +29,7 @@ const NAME_W = 136;
 const ZOOMS = { fit: 0, week: 22, month: 7, year: 2.6 } as const;
 type ZoomKey = keyof typeof ZOOMS;
 const ZOOM_LABEL: Record<ZoomKey, string> = { fit: 'ملاءمة', week: 'أسبوع', month: 'شهر', year: 'سنة' };
-const CRIT = '#d62836';
+const CRIT = '#E8792B';
 
 function cut(name: string, n = 14): string {
     const t = `${name || ''}`.replace(/\s+/g, ' ').trim();
@@ -268,7 +268,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                     {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
                 </select>
             </div>
-            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج (إطار أحمر) <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = حرج · {rangeTxt}</span></div>
+            <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج (إطار برتقالي) <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">لون الشريط = الحالة من الإنجاز المسجل · الإطار البرتقالي = حرج · {rangeTxt}</span></div>
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
