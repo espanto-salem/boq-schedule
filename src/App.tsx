@@ -4550,10 +4550,6 @@ export function App() {
                     <button type="button" title={entry.label} aria-label={entry.label} className={page === entry.id ? 'is-on' : ''} onClick={() => { setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>
                 </React.Fragment>))}
             </nav>
-            <div className="gd-side-undo">
-                <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
-                <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
-            </div>
             <button type="button" className="boq-btn is-primary boq-side-export" onClick={() => setExportOpen(true)}><IcoDownload />تصدير</button>
             <button type="button" className="boq-btn boq-side-export is-quiet" onClick={() => setScreenPrint(true)}>اطبع الشاشة دي (زي ما هي)</button>
                     <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار{"\u00A0"}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
@@ -4617,6 +4613,10 @@ export function App() {
                     </div> : null}
                 </span>;
             })()}
+            <span className="gd-top-undo">
+                <button type="button" className="gd-top-ico" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶</button>
+                <button type="button" className="gd-top-ico" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷</button>
+            </span>
             <button type="button" className="gd-top-ico" onClick={() => setTheme(theme === 'midnight' ? lastLightTheme : 'midnight')} title={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'} aria-label={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'}>{theme === 'midnight' ? '☀' : '☾'}</button>
             <button type="button" className="gd-searchbtn" onClick={() => setSearchOpen(true)} aria-label="بحث سريع (Ctrl+K)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ width: 16, height: 16, flex: 'none' }}><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
@@ -4636,6 +4636,8 @@ export function App() {
             onExport={() => setExportOpen(true)}
             onOpenLib={() => setLibOpen(true)}
             snapshots={loadVersions(current.id)}
+            projects={uniqueLib(lib.list).map((e) => ({ id: e.id, name: e.name || 'مشروع بدون اسم', count: (e.project.items || []).length, at: lastEditFor(e) || undefined, current: e.id === current.id }))}
+            onOpenProject={(id) => { setLibOpen(false); openEntry(id); }}
         /></Suspense>}
 
         {page !== 'analysis' && page !== 'home' ? <div className={`boq-kpis is-page-${page}`}>

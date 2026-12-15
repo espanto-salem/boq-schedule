@@ -19,6 +19,8 @@ export type HomeProps = {
     onOpenLib?: () => void;
     onSearch?: () => void;
     snapshots?: { at: string }[];
+    projects?: { id: string; name: string; count: number; at?: number; current?: boolean }[];
+    onOpenProject?: (id: string) => void;
 };
 
 const NO_SEC = 'من غير قسم';
@@ -62,6 +64,15 @@ export function Card({ title, icon, tone, extra, children, className }: {
 }
 
 type Tone = 'violet' | 'teal' | 'amber' | 'blue' | 'green' | 'orange';
+
+// عيلة أيقونات واحدة للكروت: شبكة 24، خط 1.8، أطراف مدوّرة، currentColor
+const KI: Record<string, React.ReactNode> = {
+    cost: <><circle cx="12" cy="12" r="8" /><path d="M14.6 9.4c-.5-.8-1.4-1.2-2.6-1.2-1.5 0-2.6.8-2.6 2 0 2.6 5.4 1.4 5.4 4 0 1.3-1.2 2.1-2.8 2.1-1.2 0-2.2-.4-2.7-1.3M12 6.4v1.8M12 16.2V18" /></>,
+    duration: <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></>,
+    items: <><path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="1.6" /></>,
+    progress: <><path d="M4 19a8 8 0 1 1 16 0" /><path d="M12 19l4.2-6.4" /></>,
+};
+const KpiIco = ({ k }: { k: string }) => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 20, height: 20, display: 'block' }}>{KI[k] || KI.items}</svg>);
 
 // سباركلآين من سلسلة محسوبة فعلًا (مفيش سلسلة = مفيش رسم)
 export function Spark({ data, tone, label }: { data: number[]; tone: Tone; label: string }) {
@@ -122,7 +133,7 @@ export function Gauge({ value, max, label, display, tone }: { value: number; max
     </div>;
 }
 
-export function EvmCard({ project, an }: { project: Project; an: Analysis }) {
+export function EvmCard({ project, an, onGo }: { project: Project; an: Analysis; onGo?: GoPage }) {
     const evm = useMemo(() => evmOf(project, an), [project, an]);
     const money1 = (v: number) => (v > 0 ? `${moneyShort(v)} ج.م` : 'غير مسجل');
     const ratio = (v: number) => (v > 0 ? v.toFixed(2) : 'غير مسجل');
@@ -133,6 +144,16 @@ export function EvmCard({ project, an }: { project: Project; an: Analysis }) {
         { k: 'EV', v: money1(evm.ev) },
         { k: 'AC', v: money1(evm.ac) },
     ];
+    // مفيش تكلفة فعلية: منعرضش دونات فاضي — نعرض اللي محسوب فعلًا (BAC وPV) وسطر واحد باللي ناقص
+    if (evm.ac <= 0) return <Card title="أداء المشروع (EVM)" icon={<KpiIco k="progress" />} tone="teal" className="gd-evm"
+        extra={<span className="gd-info" title="BAC ميزانية الإتمام، PV القيمة المخططة عند تاريخ الحالة. AC وCPI محتاجين تكلفة فعلية مسجلة">i</span>}>
+        <div className="gd-evm-bare">
+            <div><span>BAC — ميزانية الإتمام</span><b>{evm.bac > 0 ? `${moneyShort(evm.bac)} ج.م` : 'غير مسجل'}</b></div>
+            <div><span>PV — القيمة المخططة عند تاريخ الحالة</span><b>{evm.pv > 0 ? `${moneyShort(evm.pv)} ج.م` : 'غير مسجل'}</b></div>
+        </div>
+        <p className="gd-note">التكلفة الفعلية مش مسجلة، فـ AC وCPI مش محسوبين.
+            {onGo ? <button type="button" className="gd-mini-btn gd-evm-cta" onClick={() => onGo('progress')}>سجّل التكلفة من «المتابعة»</button> : null}</p>
+    </Card>;
     return <Card title="أداء المشروع (EVM)" icon="◍" tone="teal" className="gd-evm"
         extra={<span className="gd-info" title="القيمة المكتسبة: SPI/CPI نسبة الفعلي للمخطط، BAC ميزانية الإتمام، EV قيمة الإنجاز، AC التكلفة الفعلية">i</span>}>
         <div className="gd-evm-body">
@@ -376,8 +397,39 @@ export function Hero({ onNew, onWatch, projectName }: { onNew?: () => void; onWa
     </section>;
 }
 
+// مشاريعك: كروت من مكتبة المشاريع الحقيقية — الاسم وعدد البنود وآخر تعديل بس (مفيش صور ولا أعضاء فريق)
+export function ProjectsRow({ projects, onOpenLib, onOpenProject }: {
+    projects: { id: string; name: string; count: number; at?: number; current?: boolean }[];
+    onOpenLib?: () => void; onOpenProject?: (id: string) => void;
+}) {
+    const [onlyCurrent, setOnlyCurrent] = React.useState(false);
+    const list = onlyCurrent ? projects.filter((p) => p.current) : projects;
+    const tones = ['violet', 'teal', 'amber', 'blue'];
+    return <Card title="مشاريعك" icon="▤" tone="blue" extra={
+        <div className="gd-proj-extra">
+            <div className="gd-chips" role="group" aria-label="فلتر المشاريع">
+                <button type="button" className={onlyCurrent ? '' : 'is-on'} aria-pressed={!onlyCurrent} onClick={() => setOnlyCurrent(false)}>الكل</button>
+                <button type="button" className={onlyCurrent ? 'is-on' : ''} aria-pressed={onlyCurrent} onClick={() => setOnlyCurrent(true)}>المشروع الحالي</button>
+            </div>
+            {onOpenLib ? <button type="button" className="gd-mini-btn" onClick={onOpenLib}>عرض الكل</button> : null}
+        </div>
+    }>
+        {list.length ? <div className="gd-proj-grid">
+            {list.map((p, i) => <button type="button" key={p.id} className={`gd-proj is-${tones[i % tones.length]}${p.current ? ' is-current' : ''}`} onClick={() => (onOpenProject ? onOpenProject(p.id) : onOpenLib?.())}>
+                <span className="gd-proj-tile" aria-hidden>{p.name.trim().slice(0, 1)}</span>
+                <span className="gd-proj-body">
+                    <b>{p.name}</b>
+                    <small>{arBand(p.count)}</small>
+                    <small>{p.at ? `آخر تعديل ${fmtDate(new Date(p.at))}` : 'من غير تعديلات مسجّلة'}</small>
+                </span>
+                {p.current ? <span className="gd-proj-badge">مفتوح دلوقتي</span> : null}
+            </button>)}
+        </div> : <p className="gd-empty">مفيش مشروع مفتوح في الفلتر ده. اختار «الكل» أو افتح مشروع من المكتبة.</p>}
+    </Card>;
+}
+
 export default function Home(props: HomeProps) {
-    const { project, schedule, an, projectId, onGoPage, onExport, onOpenLib, snapshots } = props;
+    const { project, schedule, an, projectId, onGoPage, onExport, onOpenLib, snapshots, projects, onOpenProject } = props;
     const count = schedule.itemCount || schedule.items.length;
     const priced = an.costCoverage.priced;
     const totalItems = an.costCoverage.total || count;
@@ -402,20 +454,20 @@ export default function Home(props: HomeProps) {
     return <div className="gd-home">
         <Hero onNew={() => (onOpenLib ? onOpenLib() : onGoPage?.('items'))} onWatch={() => onGoPage?.('schedule')} projectName={project.name} />
         <div className="gd-kpis">
-            <Kpi tone="violet" label="إجمالي التكلفة" icon="◈"
+            <Kpi tone="violet" label="إجمالي التكلفة" icon={<KpiIco k="cost" />}
                 value={hasPrices ? moneyShort(an.totalCost) : '—'} unit={hasPrices ? 'ج.م' : undefined}
                 spark={hasPrices ? <Spark data={an.months.map((m) => m.cost)} tone="violet" label="الصرف الشهري المخطط على مدى المشروع" /> : null}
                 sub={hasPrices ? `مسعّر ${arBand(priced)} من ${arBand(totalItems)}` : 'مفيش أسعار مسجّلة على البنود'} />
-            <Kpi tone="teal" label="مدة المشروع" icon="▦"
+            <Kpi tone="teal" label="مدة المشروع" icon={<KpiIco k="duration" />}
                 value={String(Math.round(schedule.total))} unit="يوم"
                 sub={monthsTxt} chip={durDelta != null ? { text: pct(durDelta), up: durDelta >= 0 } : null} />
-            <Kpi tone="amber" label="عدد الأنشطة" icon="⑃"
+            <Kpi tone="amber" label="عدد الأنشطة" icon={<KpiIco k="items" />}
                 value={count.toLocaleString('en-US')}
                 chip={itemDelta != null ? { text: pct(itemDelta), up: itemDelta >= 0 } : null}
-                sub={itemDelta != null ? `مقابل خط الأساس ${baseAt}` : 'مفيش خط أساس مثبّت للمقارنة'} />
-            <Kpi tone="blue" label="نسبة التنفيذ" icon="◔"
-                value={hasProgress ? an.actualNow.toFixed(1) : (an.plannedNow > 0 ? an.plannedNow.toFixed(1) : 'مش مسجل')}
-                unit={hasProgress || an.plannedNow > 0 ? '%' : undefined}
+                sub={itemDelta != null ? `مقابل خط الأساس ${baseAt}` : 'بنود المقايسة الحالية'} />
+            <Kpi tone="blue" label="نسبة التنفيذ" icon={<KpiIco k="progress" />}
+                value={(hasProgress ? an.actualNow : an.plannedNow).toFixed(1)}
+                unit="%"
                 planned={!hasProgress}
                 spark={hasProgress ? <Spark data={plannedSeries} tone="blue" label="التقدم المخطط التراكمي شهريًا" /> : null}
                 chip={hasProgress ? { text: `${Math.abs(an.actualNow - an.plannedNow).toFixed(1)}% ${an.actualNow >= an.plannedNow ? 'قبل المخطط' : 'متأخر عن المخطط'}`, up: an.actualNow >= an.plannedNow } : null}
@@ -425,8 +477,9 @@ export default function Home(props: HomeProps) {
                 bar={hasProgress ? an.actualNow : (an.plannedNow > 0 ? an.plannedNow : null)} />
         </div>
         {durDelta != null ? <p className="gd-delta-note">فروق المدة والأنشطة محسوبة مقابل خط الأساس المجمّد في {baseAt}.</p> : null}
+        {projects && projects.length ? <div className="gd-row gd-row-projects"><ProjectsRow projects={projects} onOpenLib={onOpenLib} onOpenProject={onOpenProject} /></div> : null}
         <div className="gd-row gd-row-a">
-            <EvmCard project={project} an={an} />
+            <EvmCard project={project} an={an} onGo={onGoPage} />
             <MiniGantt project={project} schedule={schedule} an={an} onGoPage={onGoPage} />
         </div>
         <div className="gd-row gd-row-b">

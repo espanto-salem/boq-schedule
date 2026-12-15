@@ -338,3 +338,72 @@ html[data-boq-theme="light"] .gd-spark.is-amber { color: #A85F08; }
 /* نسبة التنفيذ من غير تقدم مسجل: الرقم مخطط، فبيبان مخطط (خط متقطع) مش رقم مؤكد */
 .gd-kpi.is-planned .gd-kpi-value { color: var(--vs-ink-3); }
 .gd-kpi.is-planned .gd-kpi-bar i { background: repeating-linear-gradient(90deg, var(--vs-ink-4) 0 5px, transparent 5px 9px); }
+
+/* ---------- 11) كروت المشاريع في لوحة التحكم ---------- */
+.gd-proj-extra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gd-chips { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--vs-well); border: 1px solid var(--vs-hair); }
+.gd-chips button { white-space: nowrap; border: 0; background: transparent; color: var(--vs-ink-3); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.gd-chips button.is-on { background: var(--vs-on-grad); color: #fff; font-weight: 600; }
+.gd-row-projects { grid-template-columns: minmax(0, 1fr); }
+.gd-proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 300px)); justify-content: start; gap: 12px; }
+.gd-proj {
+    position: relative; display: flex; align-items: center; gap: 12px; text-align: start;
+    padding: 12px; border-radius: 13px; border: 1px solid var(--vs-hair); background: var(--vs-panel-2);
+    color: var(--vs-ink); font: inherit; cursor: pointer; transition: border-color .15s ease, transform .15s ease;
+}
+.gd-proj:hover { border-color: var(--vs-hair-2); transform: translateY(-1px); }
+.gd-proj.is-current { border-color: var(--vs-orange); }
+.gd-proj-tile { flex: none; width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #fff; }
+.gd-proj.is-violet .gd-proj-tile { background: linear-gradient(160deg, #6C48EC, #3C208C); }
+.gd-proj.is-teal .gd-proj-tile { background: linear-gradient(160deg, #00E4C8, #0A7F76); }
+.gd-proj.is-amber .gd-proj-tile { background: linear-gradient(160deg, #FFA23A, #E87412); }
+.gd-proj.is-blue .gd-proj-tile { background: linear-gradient(160deg, #379EED, #1B4F8A); }
+.gd-proj-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gd-proj-body b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-proj-body small { font-size: 11.5px; color: var(--vs-ink-3); }
+.gd-proj-badge { position: absolute; inset-inline-end: 10px; top: 10px; font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: rgba(248,132,30,.16); color: #FFC48A; border: 1px solid rgba(248,132,30,.35); }
+html[data-boq-theme="light"] .gd-proj-badge { background: #FFF1E2; color: #8A4405; border-color: #F0C79A; }
+
+.gd-proj-extra .gd-mini-btn { white-space: nowrap; }
+
+/* ---------- 12) تصحيحات جولة 1 (من مراجعة 1440) ---------- */
+/* أيقونة الكارت: 40px، خط واحد، لون الأكسنت — مش دايرة 52px بجليف باهت */
+.gd-kpi-ic { width: 40px; height: 40px; border-radius: 11px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); font-size: 0; }
+.gd-kpi.is-violet .gd-kpi-ic { color: #C3AEFF; }
+.gd-kpi.is-teal .gd-kpi-ic { color: #7BF0EA; }
+.gd-kpi.is-amber .gd-kpi-ic { color: #FFCE8F; }
+.gd-kpi.is-blue .gd-kpi-ic { color: #A9CCFF; }
+html[data-boq-theme="light"] .gd-kpi-ic { background: #F1F5FC; border-color: #DCE5F2; }
+html[data-boq-theme="light"] .gd-kpi.is-violet .gd-kpi-ic { color: #5B34D6; }
+html[data-boq-theme="light"] .gd-kpi.is-teal .gd-kpi-ic { color: #0A7F76; }
+html[data-boq-theme="light"] .gd-kpi.is-amber .gd-kpi-ic { color: #A85F08; }
+html[data-boq-theme="light"] .gd-kpi.is-blue .gd-kpi-ic { color: #1B6EA8; }
+/* السباركلآين: جوا الكارت بمسافة 24px من تحت والجوانب، خط 2px أفتح من التعبئة */
+.gd-spark { margin: 10px 0 24px; width: calc(100% - 0px); height: 26px; }
+.gd-spark polyline { stroke-width: 2; }
+.gd-spark-area { opacity: .10; }
+.gd-kpi.is-violet .gd-spark { color: #B49BFF; }
+.gd-kpi.is-blue .gd-spark { color: #8FC0FF; }
+/* EVM من غير تكلفة فعلية */
+.gd-evm-bare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
+.gd-evm-bare > div { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--vs-panel-2); border: 1px solid var(--vs-hair); }
+.gd-evm-bare span { font-size: 11.5px; color: var(--vs-ink-3); }
+.gd-evm-bare b { font-size: 18px; font-weight: 700; color: var(--vs-ink); white-space: nowrap; }
+.gd-evm-cta { margin-inline-start: 8px; }
+.gd-evm-row dd { white-space: nowrap; }
+/* تراجع/إعادة: مكانهم في السايدبار قبل التصدير في المظهرين، ومفيش طَفْو فوق الإطار */
+html[data-boq-theme="midnight"] .boq-side > .gd-side-undo,
+html[data-boq-theme="light"] .boq-side > .gd-side-undo { order: 6; display: flex; gap: 6px; }
+html[data-boq-theme="midnight"] .boq-side > .boq-side-export,
+html[data-boq-theme="light"] .boq-side > .boq-side-export { order: 7; }
+html[data-boq-theme="midnight"] .boq-side > .boq-verline,
+html[data-boq-theme="light"] .boq-side > .boq-verline { order: 8; margin-top: auto; }
+html[data-boq-theme="light"] .gd-side-undo .boq-btn { background: #F3F6FC; border-color: #DCE5F2; color: #3B4A63; }
+html[data-boq-theme="light"] .gd-side-undo .boq-btn:disabled { opacity: .45; }
+.gd-evm .gd-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gd-evm .gd-evm-cta { margin-inline-start: 0; }
+/* تراجع/إعادة في الشريط العلوي — موجودين في المظهرين بنفس الشكل */
+.gd-top-undo { display: inline-flex; gap: 6px; }
+.gd-top-undo .gd-top-ico { font-size: 15px; }
+.gd-top-undo .gd-top-ico:disabled { opacity: .55; cursor: default; }
+.gd-top-undo .gd-top-ico { font-size: 16px; line-height: 1; }
