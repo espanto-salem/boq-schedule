@@ -4999,7 +4999,10 @@ export function App() {
                 <button type="button" className="boq-btn" onClick={() => setUnpinAsk(true)}>شوفهم وشيل التثبيت</button>
             </div>}
             {winW < 768 && view !== 'net'
-                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView} />
+                ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView}
+                    onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
+                    onEditLink={(to, from, patch) => editLink(to, from, patch)}
+                    onDeleteLink={(to, from) => deleteLink(to, from)} />
                 : view === 'gantt'
                 ? (schedule.items.length > GANTT_MAX_ROWS && !ganttAll
                     ? <div className="boq-note" role="status" style={{ padding: '20px 16px', border: '1px dashed var(--line, #cbd5e1)', borderRadius: 12, margin: '8px 0' }}>
@@ -5719,7 +5722,7 @@ export function App() {
             <CashTerms project={project} update={update} an={an} />
             <div className="boq-rows boq-scroll">
                 <div className="boq-row is-head"><span>البند</span><span>سعر الوحدة</span><span>التكلفة</span></div>
-                {schedule.items.filter((item) => item.id !== '__finish').map((item) => <div className="boq-row" key={item.id}>
+                {schedule.items.filter((item) => !String(item.id).startsWith('__')).map((item) => <div className="boq-row" key={item.id}>
                     <span className="boq-rn"><b className="boq-rn-name">{item.name}</b>{isAdjustmentName(item.name) ? <em className="boq-est" title="صف تعديل سعري على بند سابق: بيدخل التكلفة بس، ومش نشاط في الجدول">صف تعديل سعري</em> : null}<small>{item.qty} {item.unit}{item.extraCost ? <em className="boq-est">+{money(item.extraCost)} تعافي</em> : null}{item.rateSrc === 'ai' ? <em className="boq-est">تقدير السوق</em> : item.rateSrc === 'file' ? <em className="boq-est is-file">من الملف</em> : item.rateSrc === 'manual' ? <em className="boq-est is-manual">تعديل يدوي</em> : item.rateSrc === 'db' ? <em className={`boq-est${dbEmpty() ? '' : ' is-db'}`}>{dbEmpty() ? 'من قاعدة الأسعار (مش محمّلة على الجهاز ده)' : 'من قاعدة أسعارك'}</em> : <em className="boq-est is-nosrc">بدون مصدر</em>}</small></span>
                     <span className="boq-cellsug"><DNum min={0} inputMode="decimal" placeholder="0" aria-label={`سعر ${item.name}`} blankZero value={item.rate || 0} onCommit={(v) => setItem(item.id, { rate: Math.max(0, v), rateSrc: 'manual' })} /><SugBtn pop get={() => suggestRate(item)} apply={(v) => setItem(item.id, { rate: v, rateSrc: 'manual' })} /></span>
                     <span>{money(costOf(item))}</span>

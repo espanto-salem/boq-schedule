@@ -401,7 +401,7 @@ body { background: var(--ds-page); }
 .boq-bar.is-critical { background: linear-gradient(90deg, var(--ds-red), #ef6a4c); box-shadow: 0 3px 10px -3px rgba(214,40,57,.6); }
 .boq-glabel.is-group { background: linear-gradient(90deg, var(--ds-group-a, #f4eee9), var(--ds-raised)); color: var(--ds-ink); border-radius: 0 8px 8px 0; }
 .boq-gtrack.is-group { background-color: rgba(31,42,68,.04); }
-.boq-glabel.is-open .boq-gname { color: var(--ds-red); }
+.boq-glabel.is-open .boq-gname { color: #7DD3FC; }
 .boq-today { border-left-color: var(--ds-accent); opacity: .85; }
 .boq-legend { padding: 10px 12px; border-radius: 12px; background: var(--ds-raised); }
 
@@ -2869,7 +2869,7 @@ html body .boq-gantt .boq-ghead .boq-colgrip::after { width: 2px !important; bac
 html body .boq-gantt .boq-ghead .boq-colgrip:hover::after { background: var(--ds-blue, #5c76ad) !important; width: 3px !important; }
 
 /* أسهم العلاقات: أفتح شوية عشان المشاريع الكبيرة */
-html body .boq-gantt .boq-links { opacity: 0.72; }
+html body .boq-gantt .boq-links { opacity: 1; z-index: 4; }
 
 /* صناديق AON: ٣ صفوف جوه الحدود، الاسم سطر واحد بـellipsis ومش بيتقصّ */
 html body .boq-net .boq-node { padding: 8px; gap: 2px; overflow: visible; height: auto; min-height: 76px; justify-content: center; }
@@ -5298,3 +5298,12 @@ html body .boq-gantt .boq-lnk-h.is-s { left: -6px; }
 html body .boq-gantt .boq-lnk-h.is-e { right: -6px; }
 html body .boq-gantt .boq-lnk-h:hover, html body .boq-gantt .boq-lnk-h.is-on { background: rgba(255,140,120,.95); border-color: #fff; }
 html body .boq-gantt .boq-gtrack.is-target { outline: 1px dashed rgba(255,140,120,.7); outline-offset: -1px; }
+
+/* الموبايل: أسهم العلاقات واضحة (≥3:1) + معاينة الرسم */
+html body .gm-arrow polyline { stroke: #7DD3FC; stroke-width: 1.5; fill: none; opacity: .85; }
+html body .gm-arrow.is-hot polyline { stroke: #7DD3FC; stroke-width: 2; opacity: 1; }
+html body .gm-arrow polygon { fill: #7DD3FC; }
+html body .gm-draw { pointer-events: none; }
+
+/* عناصر زينة على المسار متمنعش اللمس: خط النهاردة وخطوط الشهور */
+html body .gm-today, html body .gm-mline { pointer-events: none; }

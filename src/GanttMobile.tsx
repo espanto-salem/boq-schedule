@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, type Computed, type Project, type Schedule, arBand, arRel } from './boq';
+import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, wouldCycle, type Computed, type LinkType, type Project, type Schedule, arBand, arRel } from './boq';
 
 // جانت الموبايل المبسّط: عمود اسم ضيق على الشمال + بارات على خط زمني أفقي.
 // البنود بترسم بنافذة (virtualization) عشان 4000 بند تفضل سريعة على الموبايل.
@@ -17,6 +17,10 @@ interface Props {
     onToggle?: (id: string) => void;
     /** تغيير نوع العرض (جانت / شبكة AON) من تولبار الموبايل نفسه */
     onView?: (v: 'gantt' | 'net') => void;
+    /** رسم العلاقات بالإيد على الموبايل */
+    onLink?: (from: string, to: string, type?: LinkType) => void;
+    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
+    onDeleteLink?: (to: string, from: string) => void;
 }
 
 const ROW_H = 60;
@@ -35,7 +39,7 @@ function cut(name: string, n = 14): string {
 
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink }: Props) {
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     const [zoom, setZoom] = useState<ZoomKey>('fit');
     const [scrollTop, setScrollTop] = useState(0);
@@ -54,6 +58,14 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     // أسهم العلاقات: الافتراضي «علاقات البند المختار بس»، وزرار «كل الأسهم» بيفتح اللي في الشاشة بسقف
     const [allArrows, setAllArrows] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
+    // رسم العلاقات بالإيد على الموبايل: ضغطة مطوّلة على الشريط تبدأ الرسم من أقرب طرف
+    const [drawMode, setDrawMode] = useState(false);
+    const [draw, setDraw] = useState<{ from: string; side: 's' | 'e'; x0: number; y0: number; x1: number; y1: number; bad: string | null; over: string | null } | null>(null);
+    const [menu, setMenu] = useState<{ from: string; to: string; x: number; y: number } | null>(null);
+    const holdRef = useRef<number | null>(null);
+    const nmOf = (id: string): string => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
+    const typeOf = (a: 's' | 'e', b: 's' | 'e'): LinkType => (a === 'e' ? (b === 's' ? 'FS' : 'FF') : (b === 's' ? 'SS' : 'SF'));
+    const sideName = (k: 's' | 'e'): string => (k === 's' ? 'بداية' : 'انتهاء');
     const arrowMsRef = useRef(0);
     // سحب المحتوى نفسه بيحرّك الجانت أفقيًا (ماوس ولمس) — التمرير الأصلي مش مضمون على كل المتصفحات
     const dragRef = useRef<{ x: number; sl: number; moved: boolean } | null>(null);
@@ -189,7 +201,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const yOf = (it: Computed) => (rowOf.get(it.id) as number) * ROW_H + ROW_H / 2;
     const arrowT0 = typeof performance !== 'undefined' ? performance.now() : 0;
     let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relMilestone = 0; let relOff = 0; let relCap = 0;
-    const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean }[] = [];
+    const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean; from: string; to: string }[] = [];
     if (virt) {
         type Cand = { to: Computed; from: Computed; type: string; ctrl: number; hot: boolean };
         const cand: Cand[] = [];
@@ -228,7 +240,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             const fan = Math.max(-3, Math.min(3, n)) * 1.4;
             const cy = (up ? y1 - ROW_H * 0.34 : y1 + ROW_H * 0.34) + fan;
             const ye = y2 + (up ? 7 : -7);
-            arrows.push({ head: up ? 'up' : 'down', hot: c.hot, drive: Math.abs((best.get(c.to.id) as number) - c.ctrl) < 0.001, pts: [[x1, y1], [x1, cy], [x2, cy], [x2, ye]] });
+            arrows.push({ head: up ? 'up' : 'down', hot: c.hot, drive: Math.abs((best.get(c.to.id) as number) - c.ctrl) < 0.001, pts: [[x1, y1], [x1, cy], [x2, cy], [x2, ye]], from: c.from.id, to: c.to.id });
         });
     }
     arrowMsRef.current = typeof performance !== 'undefined' ? performance.now() - arrowT0 : 0;
@@ -259,6 +271,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج (إطار أحمر) <i className="gm-key is-norm" />بند عادي <i className="gm-key is-done" />خلص <i className="gm-key is-run" />جاري <span className="gm-legend-hint">لون الشريط = الحالة من الإنجاز المسجل · الإطار الأحمر = حرج · {rangeTxt}</span></div>
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
+                <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
                 <span className="gm-arrcount">{arrowText}</span>
             </div>
             {viewOpen ? <div className="gm-viewpop" role="menu" aria-label="نوع العرض والدليل" dir="rtl">
@@ -269,6 +282,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 <div className="gm-viewpop-legend"><i className="gm-key is-crit" />المسار الحرج <i className="gm-key is-norm" />بند عادي <span className="gm-legend-hint">{rangeTxt}</span></div>
             </div> : null}
             {trackW > trackView + 1 && <p className="boq-ghint" dir="rtl">اسحب الجدول بالعرض علشان تشوف باقي المدة.</p>}
+            {drawMode ? <div className="gm-linkhint" role="status">وضع الرسم شغّال: اضغط مطوّل (نص ثانية) على أي شريط — هتلاقي نقطتين، بداية على الشمال ونهاية على اليمين — واسحب لنقطة في بند تاني. نوع العلاقة بيتحدد من الطرفين.</div> : null}
             {linkMode ? <div className="gm-linkhint" role="status">{selected?.length ? `عدد البنود المختارة: ${selected.length} — اضغط بند تاني عشان تربطهم` : 'اضغط على البند عشان تحدده، وبعدين بند تاني'}</div> : null}
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
@@ -292,6 +306,11 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 onPointerLeave={onDragEnd}
             >
                 <div style={{ height: topPad }} />
+                {draw ? <svg className="gm-draw" width={nameW + trackW} height={winItems.length * ROW_H} style={{ top: topPad, left: 0, position: 'absolute', pointerEvents: 'none', zIndex: 6 }} aria-hidden="true">
+                    <line x1={draw.x0} y1={draw.y0} x2={draw.x1} y2={draw.y1} stroke={draw.bad ? '#FF6B6B' : '#2DD4BF'} strokeWidth={2.5} strokeDasharray={draw.bad ? '7 5' : undefined} strokeLinecap="round" />
+                    <circle cx={draw.x0} cy={draw.y0} r={5} fill={draw.bad ? '#FF6B6B' : '#2DD4BF'} />
+                    <circle cx={draw.x1} cy={draw.y1} r={5} fill={draw.bad ? '#FF6B6B' : '#2DD4BF'} />
+                </svg> : null}
                 {virt && arrows.length ? (
                     <svg className="gm-arrows" aria-hidden="true" width={nameW + trackW} height={winItems.length * ROW_H} viewBox={`0 0 ${nameW + trackW} ${winItems.length * ROW_H}`} style={{ top: topPad }}>
                         {arrows.map((a, i) => {
@@ -301,15 +320,31 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                                 : `${last[0]},${last[1]} ${last[0] - 4},${last[1] - 7} ${last[0] + 4},${last[1] - 7}`;
                             return (
                                 <g key={`${a.pts[0][0]}-${i}`} className={`gm-arrow${a.hot ? ' is-hot' : ''}${a.drive ? ' is-drive' : ''}`}>
-                                    <polyline points={a.pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ')} />
-                                    <polygon points={head} />
+                                    <polyline
+                                        points={a.pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ')}
+                                        stroke="transparent"
+                                        strokeWidth={16}
+                                        fill="none"
+                                        style={{ pointerEvents: drawMode ? 'none' : 'stroke' }}
+                                        onPointerDown={(e) => {
+                                            if (!onEditLink && !onDeleteLink) return;
+                                            e.stopPropagation();
+                                            const x = e.clientX; const y = e.clientY; const from = a.from; const to = a.to;
+                                            if (holdRef.current) window.clearTimeout(holdRef.current);
+                                            holdRef.current = window.setTimeout(() => { holdRef.current = null; setMenu({ from, to, x, y }); }, 350);
+                                        }}
+                                        onPointerUp={() => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } }}
+                                        onContextMenu={(e) => { if (!onEditLink && !onDeleteLink) return; e.preventDefault(); setMenu({ from: a.from, to: a.to, x: e.clientX, y: e.clientY }); }}
+                                    />
+                                    <polyline points={a.pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ')} style={{ pointerEvents: 'none' }} />
+                                    <polygon points={head} style={{ pointerEvents: 'none' }} />
                                 </g>
                             );
                         })}
                     </svg>
                 ) : null}
                 {items.slice(first, last).map((it) => (
-                    <div key={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id || fullNames ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); setSheetOpen(true); }}>
+                    <div key={it.id} data-row-id={it.id} className={`gm-row${selId === it.id ? ' is-sel' : ''}${openId === it.id ? ' is-open' : ''}${linkMode && selected?.includes(it.id) ? ' is-picked' : ''}`} style={openId === it.id || fullNames ? undefined : { height: ROW_H }} onClick={() => { if (skipClickRef.current) { skipClickRef.current = false; return; } setSelId(it.id); setSheetOpen(true); }}>
                         <div className="gm-name" dir="rtl" title={it.name}>
                             {linkMode && onToggle ? <button type="button" className={`gm-pick${selected?.includes(it.id) ? ' is-on' : ''}`} aria-pressed={!!selected?.includes(it.id)} aria-label={selected?.includes(it.id) ? 'شيل البند من الاختيار' : 'اختار البند للربط'} onClick={(e) => { e.stopPropagation(); onToggle(it.id); }}>{selected?.includes(it.id) ? '✓' : ''}</button> : null}
                             <span className="gm-name-t">{it.name || 'بند بدون اسم'}</span>
@@ -322,11 +357,69 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             {openId === it.id ? <button type="button" className="gm-chev gm-chev-top" aria-label="اقفل تفاصيل الصف" onClick={(e) => { e.stopPropagation(); setOpenId(null); }}>▴</button> : null}
                             <button type="button" className="gm-chev" aria-expanded={openId === it.id} aria-label={openId === it.id ? 'اقفل تفاصيل الصف' : 'افتح تفاصيل الصف'} onClick={(e) => { e.stopPropagation(); setOpenId(openId === it.id ? null : it.id); }}>{openId === it.id ? '▴' : '▾'}</button>
                         </div>
-                        <div className="gm-track" style={{ width: trackW }}>
+                        <div
+                            className="gm-track"
+                            style={{ width: trackW, touchAction: drawMode ? 'none' : undefined }}
+                            onPointerDown={(e) => {
+                                if (!drawMode) return;
+                                e.stopPropagation();
+                                const bar = e.currentTarget.querySelector('.gm-bar') as HTMLElement | null;
+                                const r = bar ? bar.getBoundingClientRect() : e.currentTarget.getBoundingClientRect();
+                                const side: 's' | 'e' = e.clientX < r.left + r.width / 2 ? 's' : 'e';
+                                const bx = boxRef.current ? boxRef.current.getBoundingClientRect() : ({ left: 0, top: 0 } as DOMRect);
+                                const sl = boxRef.current ? boxRef.current.scrollLeft : 0;
+                                const st = boxRef.current ? boxRef.current.scrollTop : 0;
+                                const id = it.id; const cx = e.clientX; const cy = e.clientY;
+                                if (holdRef.current) window.clearTimeout(holdRef.current);
+                                holdRef.current = window.setTimeout(() => {
+                                    holdRef.current = null;
+                                    setDraw({ from: id, side, x0: cx - bx.left + sl, y0: cy - bx.top + st, x1: cx - bx.left + sl, y1: cy - bx.top + st, bad: null, over: null });
+                                }, 350);
+                            }}
+                            onPointerMove={(e) => {
+                                if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                if (!drawMode || !draw) return;
+                                e.stopPropagation();
+                                const bx = boxRef.current ? boxRef.current.getBoundingClientRect() : ({ left: 0, top: 0 } as DOMRect);
+                                const sl = boxRef.current ? boxRef.current.scrollLeft : 0;
+                                const st = boxRef.current ? boxRef.current.scrollTop : 0;
+                                const el2 = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+                                const rowEl = el2 && el2.closest ? (el2.closest('[data-row-id]') as HTMLElement | null) : null;
+                                const over = rowEl ? rowEl.getAttribute('data-row-id') : null;
+                                const overId = over && over !== draw.from ? over : null;
+                                let bad: string | null = null;
+                                if (overId) {
+                                    const t = project.items.find((x) => x.id === overId);
+                                    if (t && (t.preds || []).some((pr) => pr.id === draw.from)) bad = 'فيه علاقة أصلاً';
+                                    else if (wouldCycle(project.items, draw.from, overId)) bad = 'هتعمل حلقة مقفولة';
+                                }
+                                setDraw({ ...draw, x1: e.clientX - bx.left + sl, y1: e.clientY - bx.top + st, bad, over: overId });
+                            }}
+                            onPointerUp={(e) => {
+                                if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; }
+                                if (!drawMode || !draw) return;
+                                e.stopPropagation();
+                                const el2 = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+                                const rowEl = el2 && el2.closest ? (el2.closest('[data-row-id]') as HTMLElement | null) : null;
+                                const over = rowEl ? rowEl.getAttribute('data-row-id') : null;
+                                const d = draw; setDraw(null);
+                                if (!over || over === d.from || !onLink) return;
+                                const barEl = rowEl ? (rowEl.querySelector('.gm-bar') as HTMLElement | null) : null;
+                                let side2: 's' | 'e' = 's';
+                                if (barEl) { const r2 = barEl.getBoundingClientRect(); side2 = e.clientX < r2.left + r2.width / 2 ? 's' : 'e'; }
+                                const t = project.items.find((x) => x.id === over);
+                                if (t && (t.preds || []).some((pr) => pr.id === d.from)) return;
+                                if (wouldCycle(project.items, d.from, over)) return;
+                                onLink(d.from, over, typeOf(d.side, side2));
+                                setSheetOpen(false);
+                                setSelId(over);
+                            }}
+                            onPointerCancel={() => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } setDraw(null); }}
+                        >
                             {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                             <div
                                 className={`gm-bar${(it.progress || 0) >= 100 ? ' is-done' : (it.progress || 0) > 0 ? ' is-run' : ''}${it.critical ? ' is-crit' : ''}`}
-                                style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb') }}
+                                style={{ left: it.es * dayW, width: Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW), background: it.critical ? CRIT : (colors.get(it.id) || '#2563eb'), touchAction: drawMode ? 'none' : undefined }}
                             />
                             {todayIndex >= 0 && todayIndex <= total ? <i className="gm-today" style={{ left: todayIndex * dayW }} /> : null}
                         </div>
@@ -334,6 +427,37 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 ))}
                 <div style={{ height: botPad }} />
             </div>
+            {menu ? (() => {
+                const succ = project.items.find((x) => x.id === menu.to);
+                const pred = succ ? (succ.preds || []).find((p) => p.id === menu.from) : undefined;
+                const cur = (pred?.type || 'FS') as LinkType;
+                const lag = Number(pred?.lag || 0);
+                const close = () => setMenu(null);
+                const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+                const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+                const W = Math.min(300, vw - 16);
+                const H = 268;
+                const left = Math.min(Math.max(8, menu.x - W / 2), vw - W - 8);
+                const top = Math.min(Math.max(8, menu.y - H / 2), vh - H - 8);
+                const pill = (on: boolean): React.CSSProperties => ({ minHeight: 48, borderRadius: 10, fontWeight: 700, fontSize: 14, border: `1px solid ${on ? '#2DD4BF' : '#1E3A52'}`, background: on ? '#2DD4BF' : '#0B1A2B', color: on ? '#06121F' : '#E6F1FF' });
+                const act: React.CSSProperties = { minHeight: 48, borderRadius: 10, border: '1px solid #1E3A52', background: '#0B1A2B', color: '#E6F1FF', fontWeight: 600 };
+                return <div className="gm-linkmenu" role="dialog" aria-label="تعديل العلاقة" dir="rtl" style={{ position: 'fixed', left, top, width: W, boxSizing: 'border-box', zIndex: 80, background: '#0F2136', border: '1px solid rgba(122,168,255,.3)', borderRadius: 14, padding: 12, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
+                    <div style={{ fontSize: 12.5, color: '#9FB6D0', marginBottom: 8 }}>{`${nmOf(menu.from)} ← ${nmOf(menu.to)}`}</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
+                        {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(menu.to, menu.from, { type: t }); close(); }}>{t}</button>)}
+                    </div>
+                    <label style={{ display: 'block', fontSize: 12, color: '#9FB6D0', marginBottom: 10 }}>
+                        <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
+                        <input type="number" defaultValue={lag} min={-365} max={365} step={1}
+                            style={{ width: '100%', height: 48, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 10, color: '#E6F1FF', textAlign: 'end', padding: '0 12px', fontSize: 14, outline: 'none' }}
+                            onKeyDown={(e) => { if (e.key !== 'Enter') return; const v = Number((e.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(menu.to, menu.from, { lag: v }); close(); }} />
+                    </label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" style={{ ...act, flex: '1 1 0', borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(menu.to, menu.from); close(); }}>امسح</button>
+                        <button type="button" style={{ ...act, flex: '1 1 0' }} onClick={close}>إلغاء</button>
+                    </div>
+                </div>;
+            })() : null}
             {sel && sheetOpen ? (
                 <div className="gm-sheet-back" onClick={() => setSheetOpen(false)}>
                     <div className="gm-sheet" dir="rtl" role="dialog" aria-label="تفاصيل البند" onClick={(e) => e.stopPropagation()}>

@@ -1,24 +1,35 @@
 import puppeteer from 'puppeteer-core';
-const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const tag = process.argv[2] || 'x';
-const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage();
-await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
-await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
-await p.goto('http://127.0.0.1:8897/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button')].find(x=>/مشروع تجريبي/.test(x.textContent||''))?.click();});await W(3000);
-await W(4000);
-const m=await p.evaluate(()=>{
-  const rows=[...document.querySelectorAll('.boq-irow:not(.is-head)')];
-  const hs=rows.map(r=>Math.round(r.getBoundingClientRect().height));
-  const twoLine=rows.filter(r=>{const b=r.querySelector('.boq-icell.is-name b');return b? b.getBoundingClientRect().height>26 : false;}).length;
-  const nameW=rows[0]?.querySelector('.boq-icell.is-name b')?.getBoundingClientRect().width;
-  return {n:rows.length, min:Math.min(...hs), max:Math.max(...hs), avg:Math.round(hs.reduce((a,b)=>a+b,0)/hs.length), twoLine, nameW:Math.round(nameW||0), pageH:document.documentElement.scrollHeight};
-});
-console.log(tag, JSON.stringify(m));
-const el=await p.$('.boq-irow:not(.is-head)');
-await el.evaluate(e=>e.scrollIntoView({block:'start'}));
-await W(300);
-await p.screenshot({path:`/downloads/mobile/items-390-${tag}.png`});
+import { readFileSync } from 'node:fs';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const lib = readFileSync('/tmp/khosous-lib.json', 'utf8');
+const boqCount = (() => { const j = JSON.parse(lib); const p = j.list[0].project; return p.items.length; })();
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+for (const width of [1440, 768]) {
+    const p = await (await b.createBrowserContext()).newPage();
+    await p.setViewport({ width, height: 1000 });
+    await p.goto('http://127.0.0.1:8852/?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await W(900);
+    await p.evaluate((j) => localStorage.setItem('boq.projects.v1', j), lib);
+    await p.goto('http://127.0.0.1:8852/?r=q' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await W(2200);
+    await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+    await W(3000);
+    await p.evaluate(() => { const c = [...document.querySelectorAll('button,a')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 15 && q.height > 10; }); c.find((x) => (x.textContent || '').trim() === 'الجدول')?.click(); });
+    await W(4000);
+    const out = await p.evaluate(() => {
+        const labels = [...document.querySelectorAll('.boq-gbody .boq-glabel')];
+        const itemRows = labels.filter((l) => l.classList.contains('is-item')).length;
+        const groupRows = labels.filter((l) => l.classList.contains('is-group')).length;
+        const mileRows = labels.filter((l) => l.classList.contains('is-mile')).length;
+        const texts = labels.map((l) => (l.textContent || '').trim());
+        const synth = texts.filter((t) => /بداية المشروع|تسليم المشروع|نهاية المشروع/.test(t));
+        const kpis = [...document.querySelectorAll('.boq-gkpi')].map((k) => (k.textContent || '').replace(/\s+/g, ' ').trim());
+        const cards = [...document.querySelectorAll('.boq-gcards .boq-gcard')].map((c) => (c.textContent || '').replace(/\s+/g, ' ').trim());
+        const listRows = document.querySelectorAll('.boq-gbody .boq-grow, .boq-gbody .boq-glabel').length;
+        return { itemRows, groupRows, mileRows, synth, kpis, cpm: cards[1], net: cards[0], total: labels.length, listRows };
+    });
+    console.log(width, 'boqItems=' + boqCount, JSON.stringify(out));
+    await p.screenshot({ path: `/downloads/rows-${width}.png` });
+    await p.close();
+}
 await b.close();
