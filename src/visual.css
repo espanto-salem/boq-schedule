@@ -460,3 +460,32 @@ html[data-boq-theme="midnight"] .boq-top input::placeholder,
 html[data-boq-theme="light"] .boq-top input::placeholder,
 html[data-boq-theme="midnight"] .boq-search input::placeholder,
 html[data-boq-theme="light"] .boq-search input::placeholder { color: var(--vs-ink-3); }
+
+/* نص زر البحث في الشريط العلوي: كان #6B7A90 (4.05:1) */
+html[data-boq-theme="midnight"] .gd-searchbtn,
+html[data-boq-theme="light"] .gd-searchbtn { color: var(--vs-ink-3); }
+/* أفاتار المستخدم: أبيض على #B3491A = 2.46:1 — الفيل بقى أغمق */
+html[data-boq-theme="midnight"] .boq-useravatar,
+html[data-boq-theme="light"] .boq-useravatar,
+html[data-boq-theme="midnight"] .gd-top-av,
+html[data-boq-theme="light"] .gd-top-av { background: #8C3A12; color: #FFFFFF; }
+/* أكشن جنب عنوان الكارت */
+.gd-card-titleact { display: flex; align-items: center; gap: 8px; }
+.gd-proj-all { font-size: 12.5px; color: var(--vs-ink-3); background: transparent; border: 0; padding: 2px 4px; cursor: pointer; white-space: nowrap; }
+.gd-proj-all:hover { color: var(--vs-ink); }
+html[data-boq-theme="light"] .gd-proj-all { color: #55637A; }
+html[data-boq-theme="light"] .gd-proj-all:hover { color: #0F1B2D; }
+
+html[data-boq-theme="midnight"] .boq-useravatar,
+html[data-boq-theme="light"] .boq-useravatar { background: #8C3A12 !important; color: #FFFFFF !important; }
+
+/* h1 الهيرو: كان gradient مقصوص على النص (background-clip:text) — الحروف بتتشوّه
+   فـ«المقايسة» بتتقرأ «المقاييسة». لون واحد نضيف + ظل خفيف للقراية فوق الصورة. */
+html[data-boq-theme="midnight"] .gd-hero-copy h1 {
+    background: none; -webkit-background-clip: border-box; background-clip: border-box;
+    color: #FFFFFF; -webkit-text-fill-color: #FFFFFF; text-shadow: 0 2px 12px rgba(3,10,24,.55);
+}
+html[data-boq-theme="light"] .gd-hero-copy h1 {
+    background: none; -webkit-background-clip: border-box; background-clip: border-box;
+    color: #0F1B2D; -webkit-text-fill-color: #0F1B2D; text-shadow: 0 1px 10px rgba(255,255,255,.7);
+}

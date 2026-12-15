@@ -51,12 +51,13 @@ export function relTime(iso: string, now = Date.now()): string {
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
-export function Card({ title, icon, tone, extra, children, className }: {
-    title: string; icon?: React.ReactNode; tone?: string; extra?: React.ReactNode; children: React.ReactNode; className?: string;
+export function Card({ title, icon, tone, extra, titleAction, children, className }: {
+    title: string; icon?: React.ReactNode; tone?: string; extra?: React.ReactNode; titleAction?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
     return <section className={`gd-card${className ? ` ${className}` : ''}`}>
         <header className="gd-card-head">
             <h3>{icon ? <span className={`gd-ico${tone ? ` is-${tone}` : ''}`} aria-hidden>{icon}</span> : null}{title}</h3>
+            {titleAction ? <div className="gd-card-titleact">{titleAction}</div> : null}
             {extra ? <div className="gd-card-extra">{extra}</div> : null}
         </header>
         {children}
@@ -408,13 +409,14 @@ export function ProjectsRow({ projects, onOpenLib, onOpenProject }: {
     const [onlyCurrent, setOnlyCurrent] = React.useState(false);
     const list = onlyCurrent ? projects.filter((p) => p.current) : projects;
     const tones = ['violet', 'teal', 'amber', 'blue'];
-    return <Card title="مشاريعك" icon="▤" tone="blue" extra={
+    return <Card title="مشاريعك" icon="▤" tone="blue"
+        titleAction={onOpenLib ? <button type="button" className="gd-linkbtn gd-proj-all" onClick={onOpenLib}>كل المشاريع ←</button> : null}
+        extra={
         <div className="gd-proj-extra">
             <div className="gd-chips" role="group" aria-label="فلتر المشاريع">
                 <button type="button" className={onlyCurrent ? '' : 'is-on'} aria-pressed={!onlyCurrent} onClick={() => setOnlyCurrent(false)}>الكل</button>
                 <button type="button" className={onlyCurrent ? 'is-on' : ''} aria-pressed={onlyCurrent} onClick={() => setOnlyCurrent(true)}>المشروع الحالي</button>
             </div>
-            {onOpenLib ? <button type="button" className="gd-mini-btn" onClick={onOpenLib}>عرض الكل</button> : null}
         </div>
     }>
         {list.length ? <div className="gd-proj-grid">
