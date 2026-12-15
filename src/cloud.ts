@@ -155,9 +155,10 @@ export async function confirmRemote(id: string, data: string): Promise<boolean> 
         return String((v as Remote).data || '') === data;
     } catch (e) { void e; return false; }
 }
-export type FetchReason = 'no-auth' | 'permission' | 'not-found' | 'timeout' | 'network' | 'http' | 'corrupt';
+export type FetchReason = 'no-auth' | 'permission' | 'not-found' | 'timeout' | 'network' | 'http' | 'corrupt' | 'cancelled';
 export type FetchResult = { ok: true; remote: Remote } | { ok: false; reason: FetchReason; detail: string };
 const reasonOf = (msg: string): FetchReason => {
+    if (msg === 'cancelled') return 'cancelled';
     if (msg === 'PERMISSION_DENIED') return 'permission';
     if (msg === 'HTTP_404') return 'not-found';
     if (/timeout|deadline/i.test(msg)) return 'timeout';
@@ -167,17 +168,20 @@ const reasonOf = (msg: string): FetchReason => {
 // قراءة المشروع بحالة مفهومة. كل سبب فشل ليه اسم، بدل null صامت بيغطي ست حالات مختلفة في الواجهة
 // ميزانية قراءة متدرجة: المشروع الكبير على شبكة بطيئة كان بيقطع عند 10 ثواني بالظبط (AbortController) والنتيجة null.
 // محاولة أولى 15 ث، ومحاولة تانية 45 ث، والتقدم بيظهر للمستخدم بدل انتظار أعمى.
-export const READ_BUDGETS = [15000, 45000];
-export async function fetchRemoteEx(id: string, onProgress?: (p: { attempt: number; total: number; ms: number }) => void): Promise<FetchResult> {
+// محاولة قراءة واحدة بميزانية 60 ثانية. إعادة المحاولة التلقائية بقت لفشل الاتصال الفوري بس (مش للمهلة):
+// المحاولة التانية كانت بتبدأ الطلب من الأول، فمشروع محتاج 20 ث كان بياخد 35، واللي محتاج 50 ث كان بياخد 60 وينتهي بفشل.
+export const READ_BUDGET_MS = 60000;
+export async function fetchRemoteEx(id: string, opts?: { onProgress?: (p: { attempt: number; total: number; ms: number }) => void; signal?: AbortSignal }): Promise<FetchResult> {
     const path = `boq/projects/${id}`;
     const u = auth.currentUser;
     let restWhy: FetchResult | null = null;
+    const onProgress = opts?.onProgress; const signal = opts?.signal;
     if (u) {
-        for (let a = 0; a < READ_BUDGETS.length; a += 1) {
-            const ms = READ_BUDGETS[a];
-            try { onProgress?.({ attempt: a + 1, total: READ_BUDGETS.length, ms }); } catch (e) { void e; }
+        for (let a = 0; a < 2; a += 1) {
+            const ms = READ_BUDGET_MS;
+            try { onProgress?.({ attempt: a + 1, total: 1, ms }); } catch (e) { void e; }
             try {
-                const v = await restCall(u, path, 'GET', undefined, undefined, ms);
+                const v = await restCall(u, path, 'GET', undefined, undefined, ms, signal);
                 if (!v) return { ok: false, reason: 'not-found', detail: 'empty' };
                 const r = v as Remote;
                 if (typeof r.data !== 'string') return { ok: false, reason: 'corrupt', detail: 'no-data' };
@@ -185,10 +189,10 @@ export async function fetchRemoteEx(id: string, onProgress?: (p: { attempt: numb
             } catch (e) {
                 const msg = String((e as Error).message || e);
                 restWhy = { ok: false, reason: reasonOf(msg), detail: `${msg}@${ms}ms` };
-                // صلاحية أو مش موجود: مفيش فايدة من محاولة تانية
-                if (msg === 'PERMISSION_DENIED' || msg === 'HTTP_404') return restWhy;
-                // مهلة: بنعيد بميزانية أطول. غير كده بنكمّل على الـSDK
-                if (reasonOf(msg) !== 'timeout') break;
+                // صلاحية، مش موجود، مهلة، إلغاء المستخدم: وقف فوري — مفيش محاولة تانية
+                if (reasonOf(msg) !== 'network') return restWhy;
+                // فشل اتصال فوري: محاولة واحدة كمان بس
+                if (a === 1) return restWhy;
             }
         }
     } else {
@@ -412,19 +416,21 @@ export type AiUsage = Record<AiFeature, number>;
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
     return await Promise.race([p, new Promise<T>((_, rej) => { setTimeout(() => rej(new Error('timeout')), ms); })]);
 }
-async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', val?: unknown, queryStr?: string, ms = 10000): Promise<unknown> {
+async function restCall(u: User, path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', val?: unknown, queryStr?: string, ms = 10000, outer?: AbortSignal): Promise<unknown> {
     const tok = await withTimeout(u.getIdToken(), 10000);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
+    const onOuter = () => ctl.abort();
+    if (outer) { if (outer.aborted) throw new Error('cancelled'); outer.addEventListener('abort', onOuter); }
     try {
         const res = await fetch(`${config.databaseURL}/${path}.json?auth=${encodeURIComponent(tok)}${queryStr ? `&${queryStr}` : ''}`, { method, body: method === 'PUT' || method === 'PATCH' ? JSON.stringify(val) : undefined, signal: ctl.signal });
         if (res.status === 401 || res.status === 403) throw new Error('PERMISSION_DENIED');
         if (!res.ok) throw new Error(`HTTP_${res.status}`);
         return await res.json();
     } catch (e) {
-        if ((e as Error).name === 'AbortError') throw new Error('timeout');
+        if ((e as Error).name === 'AbortError') throw new Error(outer && outer.aborted ? 'cancelled' : 'timeout');
         throw e;
-    } finally { clearTimeout(t); }
+    } finally { clearTimeout(t); if (outer) outer.removeEventListener('abort', onOuter); }
 }
 // كتابات وقراءات قاعدة البيانات العامة: على الشبكات اللي بتحجب ويب سوكت الـ SDK بيعلّق للأبد — فبعد ثانية ونص من غير رد بنبدأ REST موازي
 // (نفس الدومين المسموح في CSP) وأول واحد يخلص يكسب، ولو الاتنين فشلوا بنرمي خطأ واضح. في سقف نهائي 25 ثانية عشان مفيش تعليق صامت تاني.

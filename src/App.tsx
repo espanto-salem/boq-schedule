@@ -1030,6 +1030,8 @@ export function App() {
     const cloudLockAt = useRef(0);
     const cloudLock = () => { const now = Date.now(); if (now - cloudLockAt.current < 1800) return false; cloudLockAt.current = now; return true; };
     const openingRef = useRef<Set<string>>(new Set());
+    // تحكم في جلب المشروع: الإلغاء بيقطع الطلب فعليًا (AbortController) مش بيسيبه شغال في الخلفية
+    const fetchCtl = useRef<AbortController | null>(null);
     // صف واحد لكل مشروع سحابي في المكتبة: لو نفس المشروع اتحفظ مرتين بنفس المعرّف السحابي مايتعرضش مرتين
     // القائمة بتعرض كل صف في المخزن. الدمج بالـid بس — والصف اللي ليه نسخة سحابية بيفضل ظاهر ومتعلّم، مش بيتشال من القايمة
     const uniqueLib = (list: LibEntry[]) => { const seen = new Set<string>(); return list.filter((e) => { if (seen.has(e.id)) return false; seen.add(e.id); return true; }); };
@@ -2318,22 +2320,30 @@ export function App() {
         if (openingRef.current.has(cid)) return;
         openingRef.current.add(cid);
         setTimeout(() => { openingRef.current.delete(cid); }, 8000);
-        setCMsg('بجيب المشروع من السحابة…');
+        // مؤشر تقدم مستمر + إلغاء: قراءة واحدة بميزانية 60 ثانية، والمستخدم شايف الثواني ويقدر يلغي
+        const ctl = new AbortController();
+        fetchCtl.current = ctl;
+        const t0 = Date.now();
+        const say = () => setCMsg(`بجيب المشروع من السحابة… ${Math.round((Date.now() - t0) / 1000)} ثانية من 60`);
+        say();
+        const tick = window.setInterval(() => { if (fetchCtl.current === ctl) say(); }, 1000);
         setCOpenRow(cid);
         let got: Awaited<ReturnType<typeof cm.fetchRemoteEx>>;
-        const t0 = Date.now();
-        try { got = await cm.fetchRemoteEx(cid, (pr) => { setCMsg(`بجيب المشروع من السحابة… محاولة ${pr.attempt} من ${pr.total} (لحد ${Math.round(pr.ms / 1000)} ثانية)`); }); } catch (e) {
+        try {
+            got = await cm.fetchRemoteEx(cid, { signal: ctl.signal });
+        } catch (e) {
             setCOpenRow(null);
             cErr(`مقدرتش أجيب المشروع من السحابة: ${humanCode(String((e as Error).message || e))}`);
             return false;
-        }
+        } finally { window.clearInterval(tick); if (fetchCtl.current === ctl) fetchCtl.current = null; }
         setCOpenRow(null);
         // كل سبب فشل بيتقال باسمه — قبل كده ست حالات مختلفة كانت بتطلع نفس السطر
         if (!got.ok) {
             const why = got.reason === 'no-auth' ? 'انت مش داخل بحساب، فمفيش صلاحية قراءة'
                 : got.reason === 'permission' ? 'الحساب مش من ضمن اللي ليهم صلاحية على المشروع ده'
                 : got.reason === 'not-found' ? 'مستند المشروع نفسه مش موجود في السحابة (ممكن يكون اتمسح من جهاز تاني) — الصف فاضل في المكتبة من محاولة حفظ ما كملتش'
-                : got.reason === 'timeout' ? `بياخد وقت أطول من المسموح (جرّبنا لحد ${Math.round((Date.now() - t0) / 1000)} ثانية على محاولتين) — جرّب تاني، ولو اتكرر قول لنا`
+                : got.reason === 'cancelled' ? 'اتلغى الجلب بطلبك — المشروع زي ما هو في السحابة'
+                : got.reason === 'timeout' ? `بياخد وقت أطول من المسموح (جرّبنا ${Math.round((Date.now() - t0) / 1000)} ثانية كاملة، والقراءة بقت بميزانية 60 ثانية) — اضغط «حاول تاني»، ولو اتكرر قول لنا`
                 : got.reason === 'http' ? `السحابة رفضت الطلب (${got.detail})`
                 : got.reason === 'corrupt' ? 'المستند موجود بس متن المشروع ناقص أو تالف'
                 : 'مشكلة في الاتصال بالسحابة';
@@ -2435,6 +2445,7 @@ export function App() {
                 </span>
                 <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
                 <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
+                {cOpenRow === r.id ? <button type="button" className="boq-btn is-quiet" onClick={() => { fetchCtl.current?.abort(); }}>إلغاء</button> : null}
                 {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }}>نزّل على الجهاز</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => { const latest = libRef.current; const rest = latest.list.filter((x) => x.id !== local.id); if (!rest.length) return; if (!window.confirm(`مسح نسخة «${r.name || 'مشروع بدون اسم'}» من الجهاز ده؟ المشروع في حسابك مش هيتأثر.`)) return; commit({ current: latest.current === local.id ? rest[0].id : latest.current, list: rest }); }}>مسح من الجهاز</button> : null}
