@@ -181,7 +181,8 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     let lastRight = -999;
     ticks.forEach((t) => {
         const x = t.idx * dayW;
-        const label = t.idx === 0 ? t.label : MONTH_SHORT[new Date(`${cal[t.idx]}T00:00:00Z`).getUTCMonth()];
+        // على «سنة» العلامة عند تغيّر السنة هي سنة (2027) مش اسم شهر — الشهر هنا بيوهم بعمود شهري
+        const label = t.idx === 0 || zoom === 'year' ? t.label : MONTH_SHORT[new Date(`${cal[t.idx]}T00:00:00Z`).getUTCMonth()];
         const w = estW(label);
         // سطر واحد مرتب: لو الشهر هيتلاصق مع اللي قبله بنسيبه (بدل ما نبادل بين سطرين)
         if (x - lastRight < 6) return;
@@ -268,10 +269,6 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
                 <button type="button" className={`boq-pill gm-viewbtn${viewOpen ? ' is-on' : ''}`} aria-label="نوع العرض والدليل" aria-expanded={viewOpen} title="نوع العرض: جانت / شبكة AON + دليل الألوان" onClick={() => setViewOpen(!viewOpen)}>▤ عرض</button>
-                {/* موبايل: المقياس select واحد بارتفاع 44 بدل أربع پيلات — مواصفة 390 */}
-                <select className="boq-input gm-zoomsel" aria-label="مقياس الجدول" value={zoom} onChange={(e) => setZoom(e.target.value as ZoomKey)}>
-                    {(Object.keys(ZOOMS) as ZoomKey[]).map((k) => <option key={k} value={k}>{ZOOM_LABEL[k]}</option>)}
-                </select>
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج<i className="gm-key is-norm" />عادي<i className="gm-key is-done" />خلص<i className="gm-key is-run" />جاري<button type="button" className="gm-legendq" aria-expanded={legendOpen} aria-label="شرح الألوان" onClick={() => setLegendOpen(!legendOpen)}>؟</button>{legendOpen ? <span className="gm-legend-hint">البرتقالي = على المسار الحرج · لون الشريط = الحالة من الإنجاز المسجل · {rangeTxt}</span> : null}</div>
             <div className="gm-arrowbar" dir="rtl">

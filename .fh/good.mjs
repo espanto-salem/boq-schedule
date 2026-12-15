@@ -27,7 +27,13 @@ async function run(theme) {
     const br = bell && bell.getBoundingClientRect(); const dot = bell && bell.querySelector('.gd-top-dot'); const dr = dot && dot.getBoundingClientRect();
     return { theme: document.documentElement.getAttribute('data-boq-theme'), nodes, bell: br ? { w: Math.round(br.width), h: Math.round(br.height), hasSvg: !!bell.querySelector('svg'), dot: dr ? { top: Math.round(dr.top - br.top), right: Math.round(br.right - dr.right), size: Math.round(dr.width) } : null } : null };
   });
-  console.log(theme, JSON.stringify(out));
+  console.log(theme, JSON.stringify(out).slice(0, 300));
+  await p.evaluate(() => { const d = document.querySelector('details.boq-mobacc'); if (d) { const g = d.querySelector('.boq-good'); if (g) g.scrollIntoView({ block: 'center' }); } });
+  await W(500);
+  await p.screenshot({ path: `/downloads/good-${theme}.png` });
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await W(400);
+  await p.screenshot({ path: `/downloads/bell-${theme}.png`, clip: { x: 0, y: 0, width: 390, height: 120 } });
   await p.close();
 }
 for (const t of ['midnight', 'light']) await run(t);
