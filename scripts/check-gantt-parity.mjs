@@ -43,10 +43,16 @@ try {
         const legendInChart = !!(legend && gantt && gantt.contains(legend));
         const zoomGroup = [...document.querySelectorAll('[role="group"]')].find((g) => /مقياس العرض/.test(g.getAttribute('aria-label') || ''));
         const zoomOpts = zoomGroup ? [...zoomGroup.querySelectorAll('button')].filter(vis).map((b) => (b.textContent || '').trim()) : [];
+        // مجموعة أزرار الصف: العدد مش المقياس — المجموعة هي المقياس
+        const rowBtns = [...document.querySelectorAll('.boq-gbody > .boq-glabel.is-item')].filter(vis).map((row) => [...row.querySelectorAll('button')].filter(vis).map((b) => (b.getAttribute('aria-label') || '').trim()));
+        const setOf = (list) => [...new Set(list.flat().map((x) => x.split(' ')[0] + (x.includes('إخفاء') ? ' إخفاء' : '')))];
+        const quick = document.querySelectorAll('.gd-quick-label small').length;
         return {
             colW: lab ? Math.round(lab.getBoundingClientRect().width) : null,
             rowH: lab ? Math.round(lab.getBoundingClientRect().height) : null,
-            legendKeys, legendInChart, zoomOpts,
+            legendKeys, legendInChart, zoomOpts, rowBtns: rowBtns.slice(0, 3), rows: rowBtns.length,
+            rowsMissing: rowBtns.filter((labels) => !(labels.some((l) => l.includes('معلم')) && labels.some((l) => l.includes('إخفاء')))).length,
+            unmeasured: { '.gd-quick-label small': quick },
         };
     });
 
@@ -55,6 +61,13 @@ try {
     if (measured.rowH !== null && Math.abs(measured.rowH - 34) > 1) defects.push(`ارتفاع صف النشاط ${measured.rowH}px — المطلوب 34`);
     if (!measured.legendInChart) defects.push('الليجند مش جوه الرسم');
     if (measured.legendKeys !== 3) defects.push(`مفاتيح الليجند ${measured.legendKeys} — المطلوب 3`);
+    // كل صف بند لازم يكون فيه بالظبط: زر المعلم + زر الإخفاء
+    const need = ['تحويل البند لمعلم', 'إخفاء من الجدول'];
+    if (!measured.rows) defects.push('مفيش صفوف بنود في الجانت — مش قادر أفحص أزرار الصف');
+    else {
+        if (typeof measured.rowsMissing !== 'number') defects.push('عداد الصفوف الناقصة مش موجود — الفحص ما قاسش المجموعة');
+        else if (measured.rowsMissing > 0) defects.push(`صفوف ناقصة أزرار: ${measured.rowsMissing} من ${measured.rows} — مثال: ${JSON.stringify(measured.rowBtns[0])}`);
+    }
     const WANT = ['ملاءمة', 'أسبوع', 'شهر', 'ربع سنة'];
     if (!measured.zoomOpts.length) defects.push('سيجمنت التكبير (aria-label فيه «مقياس العرض») مش موجود');
     else {
