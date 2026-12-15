@@ -68,12 +68,13 @@ try {
         if (typeof measured.rowsMissing !== 'number') defects.push('عداد الصفوف الناقصة مش موجود — الفحص ما قاسش المجموعة');
         else if (measured.rowsMissing > 0) defects.push(`صفوف ناقصة أزرار: ${measured.rowsMissing} من ${measured.rows} — مثال: ${JSON.stringify(measured.rowBtns[0])}`);
     }
-    const WANT = ['ملاءمة', 'أسبوع', 'شهر', 'ربع سنة'];
+    const WANT = ['ملاءمة', 'يوم', 'أسبوع', 'شهر', 'ربع سنة'];
     if (!measured.zoomOpts.length) defects.push('سيجمنت التكبير (aria-label فيه «مقياس العرض») مش موجود');
     else {
-        if (measured.zoomOpts.length !== 4) defects.push(`خيارات التكبير ${measured.zoomOpts.length} (${measured.zoomOpts.join(' / ')}) — المطلوب 4`);
         const missing = WANT.filter((w) => !measured.zoomOpts.includes(w));
-        if (missing.length) defects.push(`خيارات ناقصة في سيجمنت التكبير: ${missing.join(' / ')}`);
+        if (missing.length) defects.push(`خيارات ناقصة في سيجمنت التكبير: ${missing.join(' / ')} (الموجود: ${measured.zoomOpts.join(' / ')})`);
+        const extra = measured.zoomOpts.filter((o) => !WANT.includes(o));
+        if (extra.length) defects.push(`خيارات مش متوقعة في سيجمنت التكبير: ${extra.join(' / ')}`);
     }
 } catch (e) {
     defects.push(`تعذر تشغيل الفحص: ${e.message}`);

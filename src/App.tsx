@@ -4975,6 +4975,7 @@ export function App() {
                 </div>
                 {view === 'gantt' && <div className="boq-pills" role="group" aria-label="مقياس العرض">
                     <button type="button" className={`boq-pill${zoom === 'fit' ? ' is-on' : ''}`} onClick={() => setZoom('fit')}>ملاءمة</button>
+                    <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يوم</button>
                     <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوع</button>
                     <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهر</button>
                     <button type="button" className={`boq-pill${zoom === 'quarter' ? ' is-on' : ''}`} onClick={() => setZoom('quarter')}>ربع سنة</button>
