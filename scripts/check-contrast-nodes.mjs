@@ -30,6 +30,7 @@ const TARGETS = [
     'header.boq-top button.gd-searchbtn span',
     '.gd-quick-label small',
     '.gd-quick-label',
+    '.boq-gsum-chip.is-ok',
 ];
 const SCREENS = [['الجدول', 'schedule'], ['البنود', 'items'], ['الرئيسية', 'home'], ['التحليل', 'analysis'], ['المتابعة', 'progress'], ['التكلفة', 'cost'], ['إعدادات المشروع', 'settings']];
 

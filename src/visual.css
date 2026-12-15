@@ -412,11 +412,13 @@ html[data-boq-theme="light"] .gd-side-undo .boq-btn:disabled { opacity: .45; }
 .gd-top-undo .gd-top-ico { font-size: 16px; line-height: 1; }
 
 /* كارت «المشروع الحالي» في السايدبار: يفضل كامل في الآخر ومحصلوش قص */
+/* كارت «المشروع الحالي»: في مساره الطبيعي آخر السايدبار — sticky كان بيغطي أزرار القايمة
+   (7 من 10 أزرار مش قابلة للضغط على 1280/1440، و4 على 1920 — بوابة nav-reach) */
 @media (min-width: 861px) {
   html[data-boq-theme="midnight"] .boq-side-proj,
-  html[data-boq-theme="light"] .boq-side-proj { position: sticky; bottom: 0; z-index: 3; }
-  html[data-boq-theme="midnight"] .boq-side-proj { background: #0B1F3A; box-shadow: 0 -12px 22px -14px rgba(3,12,26,.95); }
-  html[data-boq-theme="light"] .boq-side-proj { background: #FFFFFF; box-shadow: 0 -12px 22px -14px rgba(15,35,64,.18); }
+  html[data-boq-theme="light"] .boq-side-proj { position: static; z-index: auto; }
+  html[data-boq-theme="midnight"] .boq-side-proj { background: #0B1F3A; }
+  html[data-boq-theme="light"] .boq-side-proj { background: #FFFFFF; }
 }
 
 /* تباين الليبلات الصغيرة: كل نص 11–13px لازم يعدي 4.5:1 على أرضية الكارت */
@@ -751,3 +753,6 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 .boq-gantt .boq-glabel button.boq-gms:hover { color: var(--ds-good-ink, #2e9e5b); }
 .boq-gsum-chip.is-btn { cursor: pointer; font: inherit; color: var(--ds-ink); border-style: dashed; }
 .boq-gsum-chip.is-btn:hover { border-color: var(--ds-blue); }
+/* شيب «في الموعد»: الأخضر على أرضية الشيب الغامقة كان 2.39:1 — نسخة أفتح في الليلي */
+html[data-boq-theme="midnight"] .boq-gsum-chip.is-ok { color: #7ee2a8; border-color: rgba(126, 226, 168, .35); background: rgba(46, 158, 91, .16); }
+html[data-boq-theme="light"] .boq-gsum-chip.is-ok { color: #1d7a4d; }
