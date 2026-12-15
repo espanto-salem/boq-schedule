@@ -886,13 +886,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const colOn = (k: string) => !hideCols.includes(k);
     // على الشاشات الواسعة عمود الاسم لازم ياخد مساحته (كان بيتكبس لـ140px لأن الليبل محدود بـ55% من الصندوق)
     const WIDE = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(95px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
-    const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : 95, unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
+    const COL_W: Record<string, string> = { wbs: '36px', prog: '52px', code: 'var(--boq-code, 26px)', name: fit ? 'minmax(240px, 1fr)' : (WIDE ? 'minmax(340px, 1fr)' : 'minmax(160px, 1fr)'), unit: '56px', dur: 'var(--boq-dur, 60px)', st: 'var(--boq-st, 74px)', en: 'var(--boq-en, 74px)', tf: 'var(--boq-tf, 44px)', act: '22px', act2: '22px' };
+    const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : (WIDE ? 160 : 150), unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
     const wantedCols: string[] = ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
     let labCols = wantedCols.slice();
+    // على الشاشات الضيقة الأولوية لاسم البند: نشيل كود البند ورقمه والوحدة قبل ما نضغط الاسم
+    if (!WIDE) labCols = labCols.filter((k) => k !== 'code' && k !== 'wbs' && k !== 'unit');
     for (const drop of ['tf', 'prog', 'en', 'st']) {
         if (labCap > 0 && sumPx(labCols) > labCap) labCols = labCols.filter((key) => key !== drop);
     }
@@ -985,7 +987,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <div className="boq-tgroup" role="group" aria-label="فلتر القائمة">
             <button type="button" className={`boq-gtool${listCrit ? ' is-on' : ''}`} aria-pressed={listCrit} onClick={() => { setListCrit(true); setListShown(30); }}>المسار الحرج</button>
             <button type="button" className={`boq-gtool${!listCrit ? ' is-on' : ''}`} aria-pressed={!listCrit} onClick={() => { setListCrit(false); setListShown(30); }}>كل البنود</button>
-            <button type="button" className={`boq-gtool is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء كاملة</span></button>
+            <button type="button" className={`boq-gtool is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء</span></button>
         </div>
         <p className="boq-ghint">مرتبة بتاريخ البداية. اضغط على بند يفتح تفاصيله. الرسم الزمني الكامل بيظهر على الشاشة الأعرض.</p>
         {listItems.slice(0, listShown).map((it) => <button type="button" key={it.id} className={`boq-glrow${it.critical ? ' is-crit' : ''}${openId === it.id ? ' is-open' : ''}`} onClick={() => onPick(it.id)}>
@@ -1060,7 +1062,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </div> : null}
             </div>
             <div className="boq-tgroup">
-                <button type="button" className={`boq-icobtn is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص (الصف بيكبر على قد الاسم)" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء كاملة</span></button>
+                <button type="button" className={`boq-icobtn is-wide${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص (الصف بيكبر على قد الاسم)" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ <span className="boq-icobtn-lbl">أسماء</span></button>
                 <button type="button" className={`boq-icobtn${full ? ' is-on' : ''}`} aria-label="ملء الشاشة" aria-pressed={full} title="ملء الشاشة" onClick={toggleFull}>⛶</button>
             </div>
         </div>
@@ -1086,7 +1088,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
                     <div ref={nameRef} className="boq-glabel is-head" style={{ gridTemplateColumns: labGrid }}>
-                        <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span>
+                        {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }} title="رقم البند التسلسلي (WBS)">#</span> : null}
                         {showCode && colVis('code') ? <React.Fragment><span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>الكود</span><ColGrip k="code" col={colIdx('code')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} /></React.Fragment> : null}
                         <span className="boq-gname" style={{ gridColumn: colIdx('name') }}>البند</span>
                         <ColGrip k="name" col={colIdx('name')} onDown={colDown} onMove={colMove} onUp={colUp} onFit={colFit} />
@@ -1132,9 +1134,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
                                 title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
-                                <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span>
+                                {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
                                 {showCode && colVis('code') ? <span className="boq-gcode" style={{ gridColumn: colIdx('code') }}>{row.item.code}</span> : null}
-                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{fullNames ? row.item.name : shortName(row.item.name, '', false, 0)}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
+                                <span className="boq-gname" style={{ gridColumn: colIdx('name') }} title={row.item.name}>{fullNames ? row.item.name : (row.item.shortLabel || shortName(row.item.name, '', false, 0))}{row.item.milestone ? <span className="boq-msmark" title="معلَم من التطبيق، مش بند مقايسة — نهاية المشروع/مرحلة"> · نهاية المشروع</span> : null}</span>{colVis('unit') ? <span className="boq-gunit" style={{ gridColumn: colIdx('unit') }}>{row.item.unit || ''}</span> : null}
                                 <input
                                     key={`${row.item.id}:${row.item.dur}`}
                                     className="boq-gdur"

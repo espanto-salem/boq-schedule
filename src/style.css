@@ -5209,3 +5209,6 @@ html body .boq-gantt .boq-glabel { height: var(--boq-row); min-height: var(--boq
 html body .boq-gantt .boq-gname { display: block !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; -webkit-line-clamp: unset !important; line-height: 1.35; max-height: calc(var(--boq-row) - 2px); }
 /* إطار الحراجة يبقى مقروء من غير تقريب */
 html body .boq-gantt .boq-bar.is-critical { box-shadow: inset 0 0 0 2px #b91c1c !important; }
+
+/* واجهة الجانت: سطر تسمية الزرار محتاج ارتفاع يكفي الحروف العربية — كان 12px والسطر بيحتاج 15px */
+html body .boq-gantt .boq-icobtn.is-wide .boq-icobtn-lbl { display: inline-block; line-height: 1.25; }

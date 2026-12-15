@@ -63,6 +63,7 @@ import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl, waPlanUrl, PLAN_BTN, PLAN_TXT, PLAN_LABEL, premiumDoc, premiumDaysLeft, premiumActive } from './pricing';
 import { trialState, trialLeftTxt, type TrialState } from './trial';
+import { shortLabelOf } from './shortlabel';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
 import lpGantt from './assets/lp-gantt.webp';
@@ -865,7 +866,19 @@ export function App() {
     const railPref = railRaw === true;
     const railOn = railPref && (page === 'schedule' || page === 'items');
     const setRail = (next: boolean) => setRailRaw(next);
-    const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'midnight'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'midnight'; } });
+    // الداكن افتراضي في كل التطبيق. مظهر قديم محفوظ (فاتح/أزرق/ترابي) ما يقلبش الشاشة لفاتح من نفسه:
+    // بنعمله ترحيل مرة واحدة لمظهر «ليلي»، وبعد كده لو المستخدم اختار فاتح بنحترم اختياره.
+    const [theme, setTheme] = useState<string>(() => {
+        try {
+            const saved = localStorage.getItem('boq.theme.v1');
+            const migrated = localStorage.getItem('boq.theme.v2');
+            if (!saved) { localStorage.setItem('boq.theme.v2', '1'); return 'midnight'; }
+            const id = THEME_ALIAS[saved] || saved;
+            if (!migrated && (id === 'light' || id === 'blue' || id === 'earth')) { localStorage.setItem('boq.theme.v2', '1'); return 'midnight'; }
+            localStorage.setItem('boq.theme.v2', '1');
+            return id;
+        } catch (e) { void e; return 'midnight'; }
+    });
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
@@ -3061,6 +3074,23 @@ export function App() {
     const keepNoteFor = useRef<string | null>(null);
     useEffect(() => { if (keepNoteFor.current && keepNoteFor.current === lib.current) { keepNoteFor.current = null; setAiCmp(null); return; } setImportNote(''); setAiCmp(null); }, [lib.current]);
 
+    // اختصار أسماء البنود للعرض: بيتحسب محليًا مرة واحدة لكل بند وبيتخزن على البند (shortLabel)، مش كل رندر.
+    // مفيش أي طلب شبكة، والأصل في item.name ما بيتغيّرش.
+    useEffect(() => {
+        const cur = libRef.current.list.find((x) => x.id === libRef.current.current) || libRef.current.list[0];
+        if (!cur) return;
+        let changed = 0;
+        const items = cur.project.items.map((it) => {
+            if (it.shortLabel !== undefined) return it;
+            const s = shortLabelOf(it.name);
+            if (s === undefined) return it;
+            changed += 1;
+            return { ...it, shortLabel: s };
+        });
+        if (!changed) return;
+        commit({ ...libRef.current, list: libRef.current.list.map((x) => (x.id === cur.id ? { ...x, project: { ...x.project, items } } : x)) });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lib.current]);
     // مشروع كبير: الجانت مش بيترسم تلقائيًا خالص، القرار للمستخدم (زرار «ارسم الكل»)
     const [ganttAll, setGanttAll] = React.useState(false);
     // حالة رسم الجانت الكبير: الزرار يتعطّل ويقول «بترسم الجانت…» لحد ما الرسم يخلص
@@ -5489,7 +5519,7 @@ export function App() {
             <div className="boq-dtwrap" style={{ ...(dtW > 0 ? { ['--dt-name' as string]: `${dtW}px`, ['--dt-minw' as string]: `${dtW + 330}px` } : {}) }}>
             <div className="boq-table">
                 <div className="boq-tr boq-th">
-                    <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة (يوم)</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF}>سماحية كلية TF</span><span title={TERM_TIP.FF}>سماحية حرة FF</span>
+                    <span className="boq-seq">م</span><span className="is-name">البند<ColDrag label="عرض عمود البند" onDrag={(w) => setDtName(w)} /></span><span title={TERM_TIP.Dur}>المدة (يوم)</span><span title={TERM_TIP.ES}>أبكر بداية ES</span><span title={TERM_TIP.EF}>أبكر نهاية EF</span><span title={TERM_TIP.LS}>أخر بداية LS</span><span title={TERM_TIP.LF}>أخر نهاية LF</span><span title={TERM_TIP.TF} data-label="سماحية كلية TF">TF</span><span title={TERM_TIP.FF} data-label="سماحية حرة FF">FF</span>
                 </div>
                 {(() => {
                     // المعلَم المحسوب صف على الشاشة بس — ماياخدش رقم صف، عشان الترقيم يطابق المقايسة
