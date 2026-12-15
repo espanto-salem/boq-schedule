@@ -509,3 +509,19 @@ html[data-boq-theme="midnight"] .boq-input,
 html[data-boq-theme="light"] .boq-input { height: 40px; min-height: 40px; font-size: 13px; }
 html[data-boq-theme="midnight"] .boq-thsort,
 html[data-boq-theme="light"] .boq-thsort { height: 26px; padding: 0 8px; border-radius: 8px; font-size: 12px; }
+
+/* شاشة البنود: تقليل كتلة التنبيهات فوق الجدول عشان الجدول يبدأ أعلى */
+html[data-boq-theme="midnight"] .boq-enddriver,
+html[data-boq-theme="light"] .boq-enddriver { padding: 8px 12px; font-size: 12.5px; margin: 6px 0; }
+html[data-boq-theme="midnight"] .boq-calstrip,
+html[data-boq-theme="light"] .boq-calstrip { padding: 7px 12px; font-size: 12.5px; margin: 6px 0; gap: 12px; }
+html[data-boq-theme="midnight"] .boq-note.is-warn,
+html[data-boq-theme="light"] .boq-note.is-warn { padding: 8px 12px; font-size: 12px; line-height: 1.55; margin: 6px 0; }
+html[data-boq-theme="midnight"] .boq-holn,
+html[data-boq-theme="light"] .boq-holn { padding: 8px 12px; font-size: 12.5px; margin: 6px 0; }
+html[data-boq-theme="midnight"] .boq-steps-wrap,
+html[data-boq-theme="light"] .boq-steps-wrap { margin: 8px 0; }
+html[data-boq-theme="midnight"] .boq-step,
+html[data-boq-theme="light"] .boq-step { padding: 6px 10px; }
+html[data-boq-theme="midnight"] .boq-kpihint,
+html[data-boq-theme="light"] .boq-kpihint { margin: 4px 0; font-size: 11px; }

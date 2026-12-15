@@ -4680,9 +4680,7 @@ export function App() {
 
         {(() => { return null; })()}
         {stepIdx >= 0 && <div className="boq-steps-wrap">
-            <nav className="boq-steps" aria-label="خطوات المشروع">
-                {steps.map((s, i) => <button key={s.id} type="button" className={`boq-step${page === s.id ? ' is-on' : ''}${stepIdx > i ? ' is-done' : ''}`} aria-current={page === s.id ? 'step' : undefined} onClick={() => goStep(s.id)}><b>{s.n}</b><span>{s.label}</span></button>)}
-            </nav>
+            {/* شريط الخطوات الخمسة اتشال: السايدبار فيه نفس الخمسة، والزرار اللي تحت بيفضل بيفتح الخطوة اللي بعدها */}
             {nextStep
                 ? <button type="button" className="boq-btn is-primary boq-stepnext" onClick={() => goStep(project.items.length ? nextStep.id : 'items')}>{project.items.length ? `الخطوة اللي بعدها: ${nextStep.label} ←` : 'ارفع المقايسة الأول ←'}</button>
                 : <span className="boq-stepdone">آخر خطوة في المسار</span>}
@@ -5304,7 +5302,7 @@ export function App() {
 
         {page === 'items' && <section className="boq-sec" id="boq-s3">
         <Group label="المقايسة" heading>
-            <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / بريمافيرا. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph>
+            {!project.items.length ? <Paragraph>ارفع مقايسة Excel، أو استورد من MS Project / بريمافيرا. ولو عدّلت بنود على جهازك، اضغط «تحديث المقايسة» وارفع الملف المعدّل — بيتحدّث نفس المشروع من غير ما تعمل مشروع جديد، والبنود اللي ما اتغيرتش بتحافظ على علاقاتها ومددها وتقدمها.</Paragraph> : null}
             {project.items.length > 0 && (() => {
                 // عدّادين جنب بعض: فهم البند، ومصدر معدل الإنتاجية (موثق مقابل تقدير عام)
                 const documented = (it: Item) => it.prodSrc === 'lib' || it.prodSrc === 'user' || !!normFor(it.name);
