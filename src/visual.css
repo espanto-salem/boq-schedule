@@ -1,0 +1,324 @@
+/* ============================================================
+   نظام بصري موحّد — مستخرج من 5 صور مرجع (15/12)
+   المصدر: gadwal-visual-tokens.md (قياس بكسل على 1600×900)
+   كل حاجة هنا لون/شكل/مسافة. مفيش أي تغيير في المنطق أو الحسابات.
+   الترتيب: توكنز لكل مظهر ← قواعد مشتركة للاتنين (ليلي + فاتح).
+   ============================================================ */
+
+/* ---------- 1) التوكنز ---------- */
+html[data-boq-theme="midnight"] {
+    --vs-base: #0A1B31; --vs-well: #031228;
+    --vs-panel: #102A4A; --vs-panel-2: #12304F;
+    --vs-hair: rgba(255,255,255,.08); --vs-hair-2: rgba(255,255,255,.14);
+    --vs-side: #03142E; --vs-top: #04142B;
+    --vs-ink: #E8EEF9; --vs-ink-2: #C7D3E6; --vs-ink-3: #8FA3C0; --vs-ink-4: #6E86A6;
+    --vs-orange: #F8841E; --vs-orange-2: #FFA23A; --vs-orange-ink: #0A1B31;
+    --vs-violet: #6C48EC; --vs-violet-deep: #3C208C;
+    --vs-cyan: #00E4C8; --vs-mint: #00F08C; --vs-blue: #269ACD; --vs-blue-2: #379EED;
+    --vs-red: #EC5064; --vs-amber: #F8E060;
+    --vs-on-grad: linear-gradient(90deg, #269ACD, #5E5EA6);
+    --vs-cta-grad: linear-gradient(180deg, #FFA23A, #F47A12);
+    --vs-cta-glow: 0 8px 20px rgba(248,132,30,.35);
+    --vs-shadow: 0 8px 24px rgba(0,8,24,.45);
+    --vs-inner: inset 0 1px 0 rgba(255,255,255,.06);
+    --vs-glow-a: rgba(0,72,140,.55); --vs-glow-b: rgba(108,72,236,.18);
+    --vs-r-card: 15px; --vs-r-sm: 10px; --vs-r-btn: 11px;
+    --vs-side-w: 280px;
+    --vs-gap: 16px; --vs-pad-card: 16px; --vs-pad-page: 20px;
+}
+html[data-boq-theme="light"] {
+    --vs-base: #F5F7FB; --vs-well: #E9EEF7;
+    --vs-panel: #FFFFFF; --vs-panel-2: #F7F9FD;
+    --vs-hair: #E2E8F2; --vs-hair-2: #CFD9E8;
+    --vs-side: #FFFFFF; --vs-top: #FFFFFF;
+    --vs-ink: #0F1B2D; --vs-ink-2: #3B4A63; --vs-ink-3: #64748B; --vs-ink-4: #64748B;
+    --vs-orange: #E87412; --vs-orange-2: #F99A3C; --vs-orange-ink: #FFFFFF;
+    --vs-violet: #5B34D6; --vs-violet-deep: #3B1E9E;
+    --vs-cyan: #0A8F86; --vs-mint: #0B8A57; --vs-blue: #1B6EA8; --vs-blue-2: #2479B8;
+    --vs-red: #C4304A; --vs-amber: #A87A08;
+    --vs-on-grad: linear-gradient(90deg, #269ACD, #5E5EA6);
+    --vs-cta-grad: linear-gradient(180deg, #F99A3C, #E87412);
+    --vs-cta-glow: 0 6px 16px rgba(232,116,18,.28);
+    --vs-shadow: 0 8px 20px rgba(16,32,64,.08);
+    --vs-inner: inset 0 1px 0 rgba(255,255,255,.9);
+    --vs-glow-a: rgba(38,154,205,.10); --vs-glow-b: rgba(108,72,236,.07);
+    --vs-r-card: 15px; --vs-r-sm: 10px; --vs-r-btn: 11px;
+    --vs-side-w: 280px;
+    --vs-gap: 16px; --vs-pad-card: 16px; --vs-pad-page: 20px;
+}
+
+/* ---------- 2) الصفحة والسايدبار ---------- */
+html[data-boq-theme="midnight"] body,
+html[data-boq-theme="light"] body {
+    background:
+        radial-gradient(900px 520px at 84% -8%, var(--vs-glow-a), transparent 62%),
+        radial-gradient(720px 460px at 4% 106%, var(--vs-glow-b), transparent 60%),
+        var(--vs-base);
+    color: var(--vs-ink);
+}
+html[data-boq-theme="midnight"] .boq-app,
+html[data-boq-theme="light"] .boq-app { grid-template-columns: var(--vs-side-w) minmax(0, 1fr); }
+
+html[data-boq-theme="midnight"] .boq-side,
+html[data-boq-theme="light"] .boq-side {
+    background: var(--vs-side);
+    border-inline-end: 1px solid var(--vs-hair);
+    color: var(--vs-ink);
+    padding: 16px 12px 18px; gap: 12px;
+}
+html[data-boq-theme="midnight"] .boq-logo b,
+html[data-boq-theme="light"] .boq-logo b { color: var(--vs-ink); font-size: 19px; letter-spacing: .3px; }
+html[data-boq-theme="midnight"] .boq-logo small,
+html[data-boq-theme="light"] .boq-logo small { color: var(--vs-ink-3); font-size: 11.5px; }
+html[data-boq-theme="midnight"] .boq-logo-mark,
+html[data-boq-theme="light"] .boq-logo-mark { border-radius: 13px; box-shadow: none; }
+
+/* عناصر التنقل: 40px، أيقونة 18، حبّة تدرّج للنشط */
+html[data-boq-theme="midnight"] .boq-side nav button,
+html[data-boq-theme="light"] .boq-side nav button {
+    width: 100%; display: flex; align-items: center; gap: 10px; justify-content: flex-start;
+    min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent;
+    color: var(--vs-ink-3); font-size: 13.5px; font-weight: 500; cursor: pointer; text-align: start;
+    transition: background .15s ease, color .15s ease;
+}
+html[data-boq-theme="midnight"] .boq-side nav button i,
+html[data-boq-theme="light"] .boq-side nav button i { display: inline-flex; color: var(--vs-ink-4); }
+html[data-boq-theme="midnight"] .boq-side nav button:hover,
+html[data-boq-theme="light"] .boq-side nav button:hover { background: var(--vs-panel-2); color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .boq-side nav button.is-on,
+html[data-boq-theme="light"] .boq-side nav button.is-on {
+    background: var(--vs-on-grad); color: #FFFFFF; font-weight: 600;
+    box-shadow: 0 8px 18px -10px rgba(56,120,254,.55), inset 0 0 0 1px rgba(255,255,255,.14);
+}
+html[data-boq-theme="midnight"] .boq-side nav button.is-on i,
+html[data-boq-theme="light"] .boq-side nav button.is-on i { color: #FFFFFF; }
+html[data-boq-theme="midnight"] .boq-menu-cap,
+html[data-boq-theme="light"] .boq-menu-cap {
+    color: var(--vs-ink-4); font-size: 11px; font-weight: 600; letter-spacing: .4px;
+    padding: 10px 12px 4px; margin: 0;
+}
+html[data-boq-theme="midnight"] .boq-userchip,
+html[data-boq-theme="midnight"] .boq-side-proj,
+html[data-boq-theme="light"] .boq-userchip,
+html[data-boq-theme="light"] .boq-side-proj {
+    background: var(--vs-panel); border: 1px solid var(--vs-hair); border-radius: 13px;
+}
+
+/* ---------- 3) الكروت والأقسام ---------- */
+html[data-boq-theme="midnight"] .boq-sec,
+html[data-boq-theme="midnight"] .gd-card,
+html[data-boq-theme="light"] .boq-sec,
+html[data-boq-theme="light"] .gd-card {
+    background: var(--vs-panel); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-card);
+    padding: var(--vs-pad-card); box-shadow: var(--vs-shadow), var(--vs-inner);
+}
+html[data-boq-theme="midnight"] .boq-sec > h2,
+html[data-boq-theme="midnight"] .boq-sec > h3,
+html[data-boq-theme="midnight"] .boq-sec-head h2,
+html[data-boq-theme="light"] .boq-sec > h2,
+html[data-boq-theme="light"] .boq-sec > h3,
+html[data-boq-theme="light"] .boq-sec-head h2 { font-size: 17px; font-weight: 600; color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .gd-card-head h3,
+html[data-boq-theme="light"] .gd-card-head h3 { font-size: 15.5px; font-weight: 600; color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .boq-details,
+html[data-boq-theme="light"] .boq-details {
+    background: var(--vs-panel-2); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-sm); padding: 12px 14px;
+}
+html[data-boq-theme="midnight"] .boq-details > summary,
+html[data-boq-theme="light"] .boq-details > summary { color: var(--vs-ink-2); font-weight: 500; }
+
+/* كروت الأرقام */
+html[data-boq-theme="midnight"] .boq-kpis,
+html[data-boq-theme="light"] .boq-kpis { gap: var(--vs-gap); margin: 0 0 var(--vs-gap); }
+html[data-boq-theme="midnight"] .boq-kpi,
+html[data-boq-theme="light"] .boq-kpi {
+    border-radius: var(--vs-r-card); border: 1px solid var(--vs-hair); padding: 14px 16px; gap: 4px;
+    background: var(--vs-panel); box-shadow: var(--vs-shadow), var(--vs-inner);
+}
+html[data-boq-theme="midnight"] .boq-kpi-label,
+html[data-boq-theme="light"] .boq-kpi-label { font-size: 12.5px; color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .boq-kpi-value,
+html[data-boq-theme="light"] .boq-kpi-value {
+    font-size: 27px; font-weight: 800; color: var(--vs-ink); letter-spacing: -.4px;
+    font-variant-numeric: tabular-nums;
+}
+html[data-boq-theme="midnight"] .boq-kpi-note,
+html[data-boq-theme="light"] .boq-kpi-note { font-size: 11.5px; color: var(--vs-ink-4); }
+html[data-boq-theme="midnight"] .boq-kpi.is-critical .boq-kpi-value { color: #FF8A7B; }
+html[data-boq-theme="light"] .boq-kpi.is-critical .boq-kpi-value { color: #B3232F; }
+
+/* ---------- 4) الأزرار ---------- */
+html[data-boq-theme="midnight"] .boq-btn,
+html[data-boq-theme="light"] .boq-btn {
+    border-radius: var(--vs-r-btn); border: 1px solid var(--vs-hair-2); background: var(--vs-panel);
+    color: var(--vs-ink-2); font-weight: 500; padding: 8px 14px; min-height: 38px;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+html[data-boq-theme="midnight"] .boq-btn:hover,
+html[data-boq-theme="light"] .boq-btn:hover { border-color: var(--vs-hair-2); background: var(--vs-panel-2); color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .boq-btn.is-primary,
+html[data-boq-theme="light"] .boq-btn.is-primary {
+    border: 0; color: var(--vs-orange-ink); font-weight: 700;
+    background: var(--vs-cta-grad); box-shadow: var(--vs-cta-glow);
+}
+html[data-boq-theme="midnight"] .boq-btn.is-primary:hover,
+html[data-boq-theme="light"] .boq-btn.is-primary:hover { filter: brightness(1.05); }
+html[data-boq-theme="midnight"] .boq-btn.is-quiet,
+html[data-boq-theme="light"] .boq-btn.is-quiet { background: transparent; border-color: var(--vs-hair); color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .boq-linkbtn { color: #8FB6FF; }
+html[data-boq-theme="light"] .boq-linkbtn { color: #1B5FBF; }
+
+/* ---------- 5) الحقول ---------- */
+html[data-boq-theme="midnight"] .boq-input,
+html[data-boq-theme="midnight"] select,
+html[data-boq-theme="midnight"] textarea,
+html[data-boq-theme="midnight"] .boq-field input,
+html[data-boq-theme="light"] .boq-input,
+html[data-boq-theme="light"] select,
+html[data-boq-theme="light"] textarea,
+html[data-boq-theme="light"] .boq-field input {
+    background: var(--vs-well); border: 1px solid var(--vs-hair-2); border-radius: var(--vs-r-sm);
+    color: var(--vs-ink); min-height: 38px;
+}
+html[data-boq-theme="light"] .boq-input,
+html[data-boq-theme="light"] select,
+html[data-boq-theme="light"] textarea,
+html[data-boq-theme="light"] .boq-field input { background: #FFFFFF; }
+html[data-boq-theme="midnight"] .boq-input:focus,
+html[data-boq-theme="midnight"] select:focus,
+html[data-boq-theme="midnight"] textarea:focus,
+html[data-boq-theme="light"] .boq-input:focus,
+html[data-boq-theme="light"] select:focus,
+html[data-boq-theme="light"] textarea:focus {
+    border-color: var(--vs-blue); outline: none; box-shadow: 0 0 0 3px rgba(38,154,205,.20);
+}
+html[data-boq-theme="midnight"] .boq-field > span,
+html[data-boq-theme="light"] .boq-field > span { color: var(--vs-ink-3); font-size: 12.5px; }
+
+/* ---------- 6) الجداول ---------- */
+html[data-boq-theme="midnight"] .boq-table,
+html[data-boq-theme="midnight"] .boq-table2,
+html[data-boq-theme="midnight"] .boq-table-wrap,
+html[data-boq-theme="light"] .boq-table,
+html[data-boq-theme="light"] .boq-table2,
+html[data-boq-theme="light"] .boq-table-wrap { border-radius: var(--vs-r-card); }
+html[data-boq-theme="midnight"] .boq-tr { border-bottom: 1px solid var(--vs-hair); }
+html[data-boq-theme="light"] .boq-tr { border-bottom: 1px solid var(--vs-hair); }
+html[data-boq-theme="midnight"] .boq-tr.boq-th,
+html[data-boq-theme="light"] .boq-tr.boq-th {
+    background: var(--vs-well); color: var(--vs-ink-3); font-weight: 600; font-size: 12px;
+    border-bottom: 1px solid var(--vs-hair-2);
+}
+html[data-boq-theme="midnight"] .boq-tr:hover { background: rgba(122,168,255,.05); }
+html[data-boq-theme="light"] .boq-tr:hover { background: #F2F6FC; }
+html[data-boq-theme="midnight"] .boq-table2 th { background: var(--vs-well); color: var(--vs-ink-3); }
+html[data-boq-theme="light"] .boq-table2 th { background: var(--vs-well); color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .boq-table2 td { border-bottom: 1px solid var(--vs-hair); }
+html[data-boq-theme="light"] .boq-table2 td { border-bottom: 1px solid var(--vs-hair); }
+
+/* ---------- 7) الملاحظات والنوافذ والخطوات ---------- */
+html[data-boq-theme="midnight"] .boq-note {
+    background: rgba(122,168,255,.06); border: 1px solid var(--vs-hair-2); border-radius: var(--vs-r-sm);
+    padding: 10px 12px; color: var(--vs-ink-2); font-size: 12.5px;
+}
+html[data-boq-theme="light"] .boq-note {
+    background: #EEF3FB; border: 1px solid var(--vs-hair); border-radius: var(--vs-r-sm);
+    padding: 10px 12px; color: var(--vs-ink-2); font-size: 12.5px;
+}
+html[data-boq-theme="midnight"] .boq-note.is-warn { background: rgba(248,132,30,.10); border-color: rgba(248,132,30,.28); color: #FFD9B8; }
+html[data-boq-theme="midnight"] .boq-note.is-err { background: rgba(236,80,100,.10); border-color: rgba(236,80,100,.30); color: #FFC9C0; }
+html[data-boq-theme="midnight"] .boq-note.is-ok { background: rgba(0,240,140,.08); border-color: rgba(0,240,140,.24); color: #B9F5CC; }
+html[data-boq-theme="light"] .boq-note.is-warn { background: #FFF4E6; border-color: #F5C98A; color: #7A4405; }
+html[data-boq-theme="light"] .boq-note.is-err { background: #FDECEE; border-color: #F0B4BE; color: #8E1E32; }
+html[data-boq-theme="light"] .boq-note.is-ok { background: #E9F7EF; border-color: #A9DBBE; color: #12603C; }
+html[data-boq-theme="midnight"] .boq-steps,
+html[data-boq-theme="light"] .boq-steps {
+    background: var(--vs-well); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-sm); padding: 6px; gap: 4px;
+}
+html[data-boq-theme="midnight"] .boq-steps button,
+html[data-boq-theme="light"] .boq-steps button { border-radius: var(--vs-r-sm); color: var(--vs-ink-3); font-size: 12.5px; }
+html[data-boq-theme="midnight"] .boq-steps button.is-on,
+html[data-boq-theme="light"] .boq-steps button.is-on {
+    background: var(--vs-on-grad); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+}
+html[data-boq-theme="midnight"] .boq-modal { background: var(--vs-panel); border: 1px solid var(--vs-hair-2); border-radius: 18px; }
+html[data-boq-theme="light"] .boq-modal { background: #FFFFFF; border: 1px solid var(--vs-hair-2); border-radius: 18px; box-shadow: 0 24px 60px rgba(16,32,64,.18); }
+html[data-boq-theme="midnight"] .boq-modal-head { border-bottom: 1px solid var(--vs-hair); }
+html[data-boq-theme="light"] .boq-modal-head { border-bottom: 1px solid var(--vs-hair); }
+html[data-boq-theme="midnight"] .boq-modal-back { background: rgba(2,8,18,.72); }
+html[data-boq-theme="light"] .boq-modal-back { background: rgba(15,27,45,.42); }
+html[data-boq-theme="midnight"] .boq-muted,
+html[data-boq-theme="midnight"] .boq-caption { color: var(--vs-ink-4); }
+html[data-boq-theme="light"] .boq-muted,
+html[data-boq-theme="light"] .boq-caption { color: var(--vs-ink-4); }
+html[data-boq-theme="midnight"] .boq-sub { color: var(--vs-ink-2); font-weight: 600; }
+html[data-boq-theme="light"] .boq-sub { color: var(--vs-ink-2); font-weight: 600; }
+
+/* ---------- 8) ترتيب السايدبار (زي الموك: لوجو ← تنقل ← مشروع ← مستخدم ← باقة ← تصدير) ---------- */
+html[data-boq-theme="midnight"] .boq-side > .boq-railbtn,
+html[data-boq-theme="light"] .boq-side > .boq-railbtn { order: 0; }
+html[data-boq-theme="midnight"] .boq-side > .boq-logo,
+html[data-boq-theme="light"] .boq-side > .boq-logo { order: 1; }
+html[data-boq-theme="midnight"] .boq-side > .boq-menu,
+html[data-boq-theme="light"] .boq-side > .boq-menu { order: 2; display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
+html[data-boq-theme="midnight"] .boq-side > .boq-side-proj,
+html[data-boq-theme="light"] .boq-side > .boq-side-proj { order: 3; }
+html[data-boq-theme="midnight"] .boq-side > .boq-usermenu,
+html[data-boq-theme="light"] .boq-side > .boq-usermenu { order: 4; }
+html[data-boq-theme="midnight"] .boq-side > .boq-trial,
+html[data-boq-theme="light"] .boq-side > .boq-trial { order: 5; }
+html[data-boq-theme="midnight"] .boq-side > .boq-side-export,
+html[data-boq-theme="light"] .boq-side > .boq-side-export { order: 6; }
+html[data-boq-theme="midnight"] .boq-side > .boq-verline,
+html[data-boq-theme="light"] .boq-side > .boq-verline { order: 7; margin-top: auto; }
+html[data-boq-theme="midnight"] .boq-menu-cap,
+html[data-boq-theme="light"] .boq-menu-cap { display: block; margin: 8px 10px 2px; }
+
+/* ---------- 9) صفحة الهبوط: نفس التوكنز (لون/حد/نصف قطر/هالة فقط، مفيش لمس للتخطيط) ---------- */
+html[data-boq-theme="midnight"] .lp-frame,
+html[data-boq-theme="light"] .lp-frame { color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .lp-price-card,
+html[data-boq-theme="light"] .lp-price-card {
+    background: var(--vs-panel); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-card);
+    box-shadow: var(--vs-shadow), var(--vs-inner);
+}
+html[data-boq-theme="midnight"] .lp-price-card.is-best,
+html[data-boq-theme="light"] .lp-price-card.is-best { border-color: var(--vs-orange); }
+html[data-boq-theme="midnight"] .lp-mob,
+html[data-boq-theme="light"] .lp-mob {
+    background: var(--vs-panel); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-card);
+    box-shadow: var(--vs-shadow), var(--vs-inner);
+}
+html[data-boq-theme="midnight"] .lp-phone,
+html[data-boq-theme="light"] .lp-phone {
+    background: var(--vs-well); border: 1px solid var(--vs-hair-2); border-radius: 16px;
+}
+html[data-boq-theme="midnight"] .lp-start,
+html[data-boq-theme="light"] .lp-start {
+    background: var(--vs-cta-grad); color: var(--vs-orange-ink); border-radius: var(--vs-r-btn);
+    box-shadow: var(--vs-cta-glow); font-weight: 700;
+}
+html[data-boq-theme="midnight"] .lp-start.is-alt { background: var(--vs-panel-2); color: var(--vs-ink); border: 1px solid var(--vs-hair-2); box-shadow: none; }
+html[data-boq-theme="light"] .lp-start.is-alt { background: var(--vs-panel-2); color: var(--vs-ink); border: 1px solid var(--vs-hair-2); box-shadow: none; }
+html[data-boq-theme="midnight"] .lp-ghost,
+html[data-boq-theme="light"] .lp-ghost {
+    background: transparent; border: 1px solid var(--vs-hair-2); border-radius: var(--vs-r-btn); color: var(--vs-ink-2);
+}
+html[data-boq-theme="midnight"] .lp-chain span,
+html[data-boq-theme="light"] .lp-chain span {
+    background: var(--vs-panel-2); border: 1px solid var(--vs-hair-2); border-radius: 999px; color: var(--vs-ink-2);
+}
+html[data-boq-theme="midnight"] .lp-proof-cta,
+html[data-boq-theme="light"] .lp-proof-cta {
+    background: var(--vs-panel); border: 1px solid var(--vs-hair); border-radius: var(--vs-r-card);
+    box-shadow: var(--vs-shadow), var(--vs-inner);
+}
+html[data-boq-theme="midnight"] .lp-price-note,
+html[data-boq-theme="light"] .lp-price-note { color: var(--vs-ink-3); }
+/* نصوص كروت الأسعار: كانت مظبوطة على كارت أبيض — على اللوحة الغامقة بقت غامقة على غامق */
+html[data-boq-theme="midnight"] .lp-price-card b,
+html[data-boq-theme="light"] .lp-price-card b { color: var(--vs-ink); }
+html[data-boq-theme="midnight"] .lp-price-card span,
+html[data-boq-theme="light"] .lp-price-card span { color: var(--vs-ink-3); }
+html[data-boq-theme="midnight"] .lp-price-card.is-best b { color: var(--vs-orange); }
+html[data-boq-theme="light"] .lp-price-card.is-best b { color: #B85708; }
