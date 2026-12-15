@@ -1,0 +1,48 @@
+name: preview
+# قناة معاينة على Firebase Hosting — مش live، نفس المشروع ونفس الباك إند
+on:
+  push:
+    branches: ['preview/**']
+    paths-ignore: ['PREVIEW_URL.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Check the published demo schedule
+        run: |
+          npx --no-install esbuild .fh/demo-gate.ts --bundle --platform=node --outfile=/tmp/gadwal-demo-gate.cjs --log-level=error
+          node /tmp/gadwal-demo-gate.cjs
+      - run: node build.mjs
+      - name: Deploy a preview channel
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          test -n "$FIREBASE_TOKEN" || { echo "::error::FIREBASE_TOKEN is empty in this job"; exit 1; }
+          npx -y firebase-tools@latest hosting:channel:deploy ui-visual \
+            --only hosting:gadwal --project mira-39d2d --expires 14d \
+            --token "$FIREBASE_TOKEN" 2>&1 | tee /tmp/channel.log
+          URL=$(grep -Eo 'https://[a-z0-9.-]+\.web\.app' /tmp/channel.log | sort -u | head -1)
+          echo "channel url: $URL"
+          echo "PREVIEW_URL=$URL" >> $GITHUB_ENV
+      - name: Publish the channel URL to the branch (API, not git)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -n "$PREVIEW_URL" || { echo "::error::no channel URL in the deploy output"; exit 1; }
+          B64=$(printf '%s\n' "$PREVIEW_URL" | base64 -w0)
+          curl -sS -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/PREVIEW_URL.txt" \
+            -d "{\"message\":\"preview: channel url (build ${GITHUB_RUN_NUMBER})\",\"content\":\"${B64}\",\"branch\":\"preview/ui-visual\"}" \
+            -o /tmp/put.json -w "%{http_code}\n"
+          head -c 200 /tmp/put.json || true
