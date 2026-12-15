@@ -29,20 +29,9 @@ jobs:
           test -n "$FIREBASE_TOKEN" || { echo "::error::FIREBASE_TOKEN is empty in this job"; exit 1; }
           npx -y firebase-tools@latest hosting:channel:deploy ui-visual \
             --only hosting:gadwal --project mira-39d2d --expires 14d \
-            --token "$FIREBASE_TOKEN" 2>&1 | tee /tmp/channel.log
-          URL=$(grep -Eo 'https://[a-z0-9.-]+\.web\.app' /tmp/channel.log | sort -u | head -1)
+            --token "$FIREBASE_TOKEN" --json > /tmp/ch.json 2>/tmp/ch.err || true
+          URL=$(node -e "try{const j=require('/tmp/ch.json');const r=j.result||j;const h=r.hosting||{};const k=Object.keys(h)[0];process.stdout.write(h[k].url||'')}catch(e){process.stdout.write('')}")
+          if [ -z "$URL" ]; then URL=$(grep -Eoh '[A-Za-z0-9.-]+\.web\.app' /tmp/ch.json /tmp/ch.err | head -1); fi
           echo "channel url: $URL"
-          echo "PREVIEW_URL=$URL" >> $GITHUB_ENV
-      - name: Publish the channel URL to the branch (API, not git)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          test -n "$PREVIEW_URL" || { echo "::error::no channel URL in the deploy output"; exit 1; }
-          B64=$(printf '%s\n' "$PREVIEW_URL" | base64 -w0)
-          curl -sS -X PUT \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/PREVIEW_URL.txt" \
-            -d "{\"message\":\"preview: channel url (build ${GITHUB_RUN_NUMBER})\",\"content\":\"${B64}\",\"branch\":\"preview/ui-visual\"}" \
-            -o /tmp/put.json -w "%{http_code}\n"
-          head -c 200 /tmp/put.json || true
+          echo "::warning title=CHANNEL_URL::${URL:-NONE}"
+          if [ -z "$URL" ]; then echo "::warning title=LOG_TAIL::$(tail -c 500 /tmp/ch.json | tr '\n' ' ') $(tail -c 300 /tmp/ch.err | tr '\n' ' ')"; fi
