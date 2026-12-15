@@ -8,6 +8,8 @@ import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, ite
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 const Dashboard = lazy(() => import('./Dashboard'));
+const Home = lazy(() => import('./Home'));
+import Search from './Search';
 import Deadline from './Deadline';
 import { Advisor } from './Advisor';
 import { enforceLogic, noSuccessor, elementOf, kindOf, applyCuring, DEFAULT_CURING, orphanReport, strictStage, auditLinks, finalizeFreshProject, relationDefects, type LinkIssue } from './logic';
@@ -87,6 +89,7 @@ const CSTR_AR: Record<string, string> = {
 const CSTR_SOFT = /^CS_(SNLT|FNLT)$/;
 
 const NAV_PATHS: Record<string, React.ReactNode> = {
+    home: <><path d="M3 10.6 12 3l9 7.6" /><path d="M5.5 9.6V21h13V9.6" /><path d="M9.6 21v-6h4.8v6" /></>,
     items: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></>,
     cost: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.7 0-3 .9-3 2.4 0 3.1 6 1.7 6 4.5 0 1.5-1.3 2.5-3 2.5-1.3 0-2.3-.5-2.8-1.4M12 6v1.8M12 16.2V18" /></>,
     prod: <><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></>,
@@ -102,7 +105,7 @@ const IcoDownload = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 
 // 4 مظاهر بأسماء مختلفة فعلًا (كان في 7 وفيهم تكرار: فاتح/فاتح عصري، غامق/داكن احترافي)
 const THEMES: { id: string; label: string }[] = [
-    { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'داكن' }, { id: 'blue', label: 'أزرق' }, { id: 'earth', label: 'ترابي' },
+    { id: 'midnight', label: 'ليلي' }, { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'داكن' }, { id: 'blue', label: 'أزرق' }, { id: 'earth', label: 'ترابي' },
 ];
 // مظاهر قديمة اتشالت: بنحوّلها لأقرب مظهر موجود عشان اللي محفوظ عنده واحد منهم ما يتلخبطش
 const THEME_ALIAS: Record<string, string> = { onyx: 'dark', dark2: 'dark', nord: 'light', eng: 'blue' };
@@ -854,7 +857,7 @@ export function App() {
     const [page, setPage] = useState<string>(() => {
         try {
             const saved = sessionStorage.getItem('boq.page.v1') || '';
-            return Object.keys(NAV_PATHS).includes(saved) ? saved : 'schedule';
+            return Object.keys(NAV_PATHS).includes(saved) ? saved : 'home';
         } catch (e) { void e; return 'schedule'; }
     });
     useEffect(() => { try { sessionStorage.setItem('boq.page.v1', page); } catch (e) { void e; } }, [page]);
@@ -862,11 +865,11 @@ export function App() {
     const railPref = railRaw === true;
     const railOn = railPref && (page === 'schedule' || page === 'items');
     const setRail = (next: boolean) => setRailRaw(next);
-    const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'light'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'light'; } });
+    const [theme, setTheme] = useState<string>(() => { try { const saved = localStorage.getItem('boq.theme.v1') || 'midnight'; return THEME_ALIAS[saved] || saved; } catch (e) { void e; return 'midnight'; } });
     useEffect(() => {
         try { localStorage.setItem('boq.theme.v1', theme); } catch (e) { void e; }
         document.documentElement.setAttribute('data-boq-theme', theme);
-        if (theme !== 'dark') lastLightTheme = theme;
+        if (theme !== 'dark' && theme !== 'midnight') lastLightTheme = theme;
     }, [theme]);
     const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
     // مشاريع محفوظة على الجهاز = مش محتاجين نطلب دخول كل مرة المتصفح يفتح من الصفر
@@ -1047,6 +1050,17 @@ export function App() {
     const [relAiBusy, setRelAiBusy] = useState(false);
     const [relReview, setRelReview] = useState(false);
     const [exportOpen, setExportOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [bellOpen, setBellOpen] = useState(false);
+    // بحث سريع على المشاريع والبنود: Ctrl+K / Cmd+K، وEsc يقفل
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && (event.key === 'k' || event.key === 'K')) { event.preventDefault(); setSearchOpen((v) => !v); }
+            if (event.key === 'Escape') setBellOpen(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
     const [exporting, setExporting] = useState(false);
     const [exportMsg, setExportMsg] = useState<{ kind: string; text: string } | null>(null);
     const [qQtyErr, setQQtyErr] = useState(false);
@@ -3779,6 +3793,7 @@ export function App() {
     const TAB_MAIN = ['items', 'cost', 'prod', 'schedule', 'progress'];
     const clipName = (n: string) => (n.length > 70 ? `${n.slice(0, 70)}…` : n);
     const nav: { id: string; label: string; icon: string; grp?: string }[] = [
+        { id: 'home', label: 'لوحة التحكم', icon: 'home', grp: 'الرئيسية' },
         { id: 'items', label: 'البنود', icon: '☰', grp: 'العمل' }, { id: 'cost', label: 'التكلفة', icon: '₤', grp: 'العمل' }, { id: 'prod', label: 'الإنتاجية', icon: '⚒', grp: 'العمل' }, { id: 'schedule', label: 'الجدول', icon: '▤', grp: 'الجدول والمتابعة' },
         { id: 'progress', label: 'المتابعة', icon: '✓', grp: 'الجدول والمتابعة' }, { id: 'crews', label: 'الأطقم والتكلفة', icon: '◈', grp: 'الجدول والمتابعة' }, { id: 'analysis', label: 'التحليل', icon: '◔', grp: 'التحليل والتقارير' }, { id: 'ai', label: AI_TAB_LABEL, icon: '✦', grp: 'التحليل والتقارير' }, { id: 'settings', label: 'إعدادات المشروع', icon: '⚙', grp: 'الإدارة' },
     ];
@@ -4531,15 +4546,54 @@ export function App() {
         </Callout>}
         <header className="boq-top">
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
+            <button type="button" className="gd-searchbtn" onClick={() => setSearchOpen(true)} aria-label="بحث سريع (Ctrl+K)">
+                <span>ابحث عن مشروع أو نشاط…</span><b className="gd-kbd">Ctrl + K</b>
+            </button>
             <div className="boq-top-acts">
                 <button type="button" className="boq-btn is-quiet" onClick={undoStep} disabled={histRef.current.past.length === 0} title="تراجع (Ctrl+Z)" aria-label="تراجع">↶ تراجع</button>
                 <button type="button" className="boq-btn is-quiet" onClick={redoStep} disabled={histRef.current.future.length === 0} title="إعادة (Ctrl+Y)" aria-label="إعادة">↷ إعادة</button>
                 <button type="button" className="boq-btn is-primary boq-top-export" onClick={() => setExportOpen(true)}>⬇ تصدير</button>
-                <button type="button" className="boq-btn boq-theme-toggle" onClick={() => setTheme(theme === 'dark' ? lastLightTheme : 'dark')} title={theme === 'dark' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الداكن'} aria-label={theme === 'dark' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الداكن'}><span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span><span>{theme === 'dark' ? 'فاتح' : 'داكن'}</span></button>
+                <button type="button" className="boq-btn boq-theme-toggle" onClick={() => setTheme(theme === 'midnight' ? lastLightTheme : 'midnight')} title={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'} aria-label={theme === 'midnight' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الليلي'}><span aria-hidden="true">{theme === 'midnight' ? '☀' : '☾'}</span><span>{theme === 'midnight' ? 'فاتح' : 'ليلي'}</span></button>
+                {(() => {
+                    // التنبيهات من بيانات المشروع نفسها: مفيش إشعارات مخترعة
+                    const alerts: string[] = [];
+                    if (an.late > 0) alerts.push(`${arBand(an.late)} بند متأخر عن الخطة`);
+                    const unpriced = an.costCoverage.total - an.costCoverage.priced;
+                    if (unpriced > 0) alerts.push(`${arBand(unpriced)} بند من غير سعر`);
+                    if (!project.approval) alerts.push('الجدول لسه مش معتمد');
+                    if (!project.baselinePlan) alerts.push('خط الأساس مش مثبّت');
+                    return <span className="gd-bell">
+                        <button type="button" className="gd-top-ico" aria-label="تنبيهات المشروع" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}>◔{alerts.length ? <i className="gd-top-dot" aria-hidden /> : null}</button>
+                        {bellOpen ? <div className="gd-bell-pop" role="status">
+                            <h4>محتاج عينك</h4>
+                            {alerts.length ? alerts.map((a) => <div key={a} className="gd-bell-item" onClick={() => { setBellOpen(false); setPage('progress'); }}>• {a}</div>) : <p className="gd-bell-ok">كله تمام — مفيش حاجة معلّقة.</p>}
+                        </div> : null}
+                    </span>;
+                })()}
+                <span className="gd-top-user">
+                    <span className="gd-top-av" aria-hidden>{(cUser ? (prof.name || cUser.email || 'م') : 'ض').trim().slice(0, 1)}</span>
+                    <span className="gd-top-who">
+                        <b>{cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : 'ضيف')}</b>
+                        <small>{cUser ? (premiumOn ? 'بريميوم' : 'حساب مجاني') : 'شغل محلي على جهازك'}</small>
+                    </span>
+                </span>
             </div>
         </header>
 
-        {page !== 'analysis' ? <div className={`boq-kpis is-page-${page}`}>
+        {page === 'home' && <Suspense fallback={<p className="boq-muted">بنحمّل لوحة التحكم…</p>}><Home
+            project={project}
+            schedule={schedule}
+            an={an}
+            projectId={current.id}
+            userName={cUser ? (prof.name || (cUser.email || '').split('@')[0]) : 'ضيف'}
+            onGoPage={(next) => { setPage(next); window.scrollTo({ top: 0 }); }}
+            onOpenItem={(id) => { setOpenId(id); setPage('items'); setItemsShown((n) => Math.max(n, 400)); }}
+            onExport={() => setExportOpen(true)}
+            onOpenLib={() => setLibOpen(true)}
+            snapshots={loadVersions(current.id)}
+        /></Suspense>}
+
+        {page !== 'analysis' && page !== 'home' ? <div className={`boq-kpis is-page-${page}`}>
             {/* الرقم اللي كل الشاشات بتقيس عليه هو أيام العمل؛ التقويمي بيظهر جنبه كتفصيل مش كرقم تاني */}
             <Kpi label="مدة المشروع" value={schedule.cycle ? '—' : `${durSplit(project, schedule).work} يوم عمل`} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : (simulated ? `محاكاة تأخير — من غير التأخير ${arDay(baseline.total)} عمل` : `${durSplit(project, schedule).cal} يوم تقويمي`)} tone="critical" main icon="dur" />
             <Kpi label="تاريخ الانتهاء" value={schedule.cycle || !project.items.length ? '—' : fmtDate(end)} flag={endDriverRisk && winW <= 480 ? 'مبدئي' : undefined} note={schedule.cycle ? 'صلّح الحلقة الدائرية الأول' : !project.items.length ? 'ضيف بنود عشان نحسب المدة' : endDriverRisk ? (winW <= 480 ? 'مستني تصحيح بند واحد' : 'مبدئي — مستني تصحيح بند واحد') : (endDriver ? `من بند \u2066${endDriver.code || endDriver.name.slice(0, 14)}\u2069` : 'ميلادي')} tone={endDriverRisk ? 'critical' : undefined} icon="end" action={endDriverRisk && endDriver && winW > 480 ? <button type="button" className="boq-btn is-quiet boq-kpi-fix" onClick={() => pick(endDriver.id)}>صحّح البند</button> : undefined} />
@@ -5974,6 +6028,14 @@ export function App() {
             <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button><div className="boq-moresel"><span className="boq-caption">المشروع الحالي</span><select value={current.id} aria-label="اختار المشروع" onChange={(event) => { switchTo(event.target.value); setMoreOpen(false); }}>{lib.list.map((entry) => { const same = lib.list.filter((x) => x.name === entry.name); const idx = same.findIndex((x) => x.id === entry.id) + 1; return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''}`}</option>; })}</select></div></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}<button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setLibOpen(true); }}><i><NavIco k="projects" /></i><span>مكتبة المشاريع</span></button></div>
             </>, document.body)}
         </nav>
+        <Search
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            projects={lib.list.map((e) => ({ id: e.id, name: e.name }))}
+            items={project.items.map((it) => ({ id: it.id, code: it.code, name: it.name, sec: it.sec }))}
+            onPickProject={(id) => switchTo(id)}
+            onPickItem={(id) => { setOpenId(id); setPage('items'); setItemsShown((n) => Math.max(n, 400)); window.scrollTo({ top: 0 }); }}
+        />
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { if (staleBlock) { setToast('التراجع ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر — شغلك اللي في التاب التاني ما اتغيّرش.'); return; } const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
         {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {

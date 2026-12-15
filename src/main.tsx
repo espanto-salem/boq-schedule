@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import { App } from './App';
 import { emptyProject } from './boq';
 import './style.css';
+import './midnight.css';
 
 class Guard extends React.Component<{ children: React.ReactNode }, { err: string; tries: number; stack: string }> {
     state = { err: '', tries: 0, stack: '' };
