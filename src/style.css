@@ -5337,3 +5337,32 @@ html body .gm-root .gm-planbtn[disabled] { opacity: .6; }
 @media (max-width: 860px) {
     html body .boq-main.boq-pg-schedule { padding-bottom: calc(var(--ds-tabbar-h) + 40px) !important; }
 }
+
+/* ===== 390: صفحة الجدول تفتح على المخطط مش على رأس طويل ===== */
+@media (max-width: 640px) {
+    /* KPIs: شريط أرقام واحد مضغوط بدل أربع كروت كبيرة */
+    html body .boq-main.boq-pg-schedule .boq-kpis { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; overflow-x: auto !important; margin: 2px 0 6px !important; padding: 0 !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi { flex: 0 0 auto !important; min-width: 104px !important; padding: 6px 8px !important; border-radius: 10px !important; gap: 2px !important; overflow: hidden !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-value { font-size: 13px !important; line-height: 1.15 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; max-width: 100% !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-note { display: none !important; }
+    html body .boq-main.boq-pg-schedule .boq-kpis .boq-kpi-lbl { font-size: 10px !important; }
+    /* شرائط المخطط: هوامش أضيق، والدليل ورا زرار */
+    html body .gm-root .gm-zooms { margin: 2px 0 4px !important; padding: 0 !important; }
+    html body .gm-root .gm-arrowbar { margin: 2px 0 4px !important; gap: 6px !important; }
+    html body .gm-root .gm-arrcount { display: none !important; }
+    html body .gm-root .gm-planbar { margin: 2px 0 6px !important; }
+    html body .gm-root .gm-legendbtn { min-height: 44px !important; }
+    /* شكل الـchips: ارتفاع ثابت وعرض أدنى وحشو أفقي (كانت دواير وأشكال مختلفة) */
+    html body .gm-root .gm-zooms .boq-pill { height: 44px !important; min-width: 58px !important; padding: 0 12px !important; border-radius: 12px !important; flex: 0 0 auto !important; }
+    /* فاصل بين مجموعة العرض ومجموعة المقياس */
+    html body .gm-root .gm-zooms .gm-viewbtn { margin-inline-end: 12px !important; }
+    /* B: زرار الخطوة الجاية — حشو حقيقي بدل ما النص يلزق في الحد */
+    html body .boq-main.boq-pg-schedule .boq-stepnext { padding: 0 16px !important; min-height: 44px; }
+    /* C: بيل الطابور — سطح هادي في الوضع الليلي مش أبيض ساطع */
+    html body[data-boq-theme="midnight"] .boq-sugpill, html body .boq-sugpill { background: rgba(122,168,255,.12) !important; border-color: rgba(122,168,255,.28) !important; color: var(--ds-ink-2) !important; border-radius: 12px !important; }
+}
+@media (max-width: 640px) {
+    /* دليل الألوان: سطر واحد مضغوط بدل بلوك 87px */
+    html body .gm-root .gm-legend { padding: 6px 8px !important; font-size: 11px !important; gap: 6px !important; line-height: 1.35 !important; }
+    html body .gm-root .gm-legend-hint { font-size: 10.5px !important; }
+}

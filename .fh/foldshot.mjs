@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const lib = readFileSync('/tmp/khosous-lib.json', 'utf8');
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await (await b.newPage());
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await p.goto('http://127.0.0.1:8852/?r=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(900);
+await p.evaluate((j) => localStorage.setItem('boq.projects.v1', j), lib);
+await p.goto('http://127.0.0.1:8852/?r=q' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await W(2200);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].find((x) => /جرّب بدون حساب/.test(x.textContent || ''))?.click(); });
+await W(3200);
+await p.evaluate(() => { [...document.querySelectorAll('button,a')].filter((x) => (x.textContent || '').trim() === 'الجدول')[0]?.click(); });
+await W(4000);
+const m = await p.evaluate(() => {
+  const rows = document.querySelectorAll('.gm-row').length;
+  const first = document.querySelector('.gm-row');
+  const nav = document.querySelector('.boq-tabbar');
+  const pill = document.querySelector('.boq-stepnext'); const pr = pill ? getComputedStyle(pill) : null;
+  const sug = document.querySelector('.boq-sugpill'); const sr = sug ? getComputedStyle(sug) : null;
+  const chips = [...document.querySelectorAll('.gm-zooms .boq-pill')].map((x) => { const q = x.getBoundingClientRect(); return { t: (x.textContent || '').trim().slice(0, 10), w: Math.round(q.width), h: Math.round(q.height) }; });
+  return { rowsInDom: rows, firstRowTop: first ? Math.round(first.getBoundingClientRect().top) : null, navTop: nav ? Math.round(nav.getBoundingClientRect().top) : null, stepPad: pr ? pr.padding : null, sugBg: sr ? sr.backgroundColor : null, chips };
+});
+console.log(JSON.stringify(m));
+await p.screenshot({ path: '/downloads/m390-fold-after.png' });
+await b.close();
