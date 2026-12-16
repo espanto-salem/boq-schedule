@@ -44,8 +44,11 @@ try {
             zoom: /مقياس|zoom/i.test(g.getAttribute('aria-label') || '') || /zoom/i.test(g.className.toString()),
         }));
         const planbar = !!document.querySelector('.gm-planbar');
+        const adv = document.querySelector('.gm-adv');
+        const advCollapsed = !!adv && !adv.open;
+        const street = document.querySelectorAll('.boq-gstreet-btn').length;
         const planRows = [...document.querySelectorAll('.gm-planbar > *')].map((e) => ({ cls: e.className.toString(), y: Math.round(e.getBoundingClientRect().top), h: Math.round(e.getBoundingClientRect().height) }));
-        return { fit, groups, planRows, planbar };
+        return { fit, groups, planRows, planbar, advCollapsed, street };
     });
 
     for (const f of report.fit) defects.push(`«ملاءمة» ظاهرة على 390: ${f}`);
@@ -54,9 +57,10 @@ try {
         if (g.on > 1) defects.push(`جروب «${g.label}» فيه ${g.on} عناصر مفعّلة — لازم واحد`);
         if (g.primary > 0 && g.zoom) defects.push(`إجراء أساسي (is-primary) جوه جروب مقياس «${g.label}»`);
     }
+    // العقد اتغيّر 16/12: التصميم البسيط بيطلب 4 أيقونات في الشارع وأدوات الخطة في بلوك مطوي
     if (!report.planbar) defects.push('تولبار الجدول (.gm-planbar) مش موجود على 390 — الفحص ما وصلش للشاشة');
-    const rows = [...new Set(report.planRows.map((r) => r.y))];
-    if (report.planbar && rows.length < 2) defects.push(`صف المقياس وصف الإجراءات على نفس السطر (${rows.join(',')})`);
+    if (!report.advCollapsed) defects.push('بلوك «خيارات متقدمة» على الموبايل مش موجود أو مفتوح افتراضيًا');
+    if (report.street !== 4) defects.push(`أزرار الشارع على 390 = ${report.street} — المطلوب 4`);
 } catch (e) {
     defects.push(`تعذر تشغيل الفحص: ${e.message}`);
 } finally {

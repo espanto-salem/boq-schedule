@@ -837,3 +837,30 @@ html body .boq-gantt .boq-glabel.is-item:focus-within > button.is-overlay { opac
 .boq-gadv-app[open] > summary::before { content: '▾ '; }
 /* الموبايل عنده تولباره الخاص — بلوك خيارات العرض للديسكتوب بس */
 @media (max-width: 480px) { .boq-gadv-app { display: none !important; } }
+/* الموبايل: الأدوات في بلوك مطوي — 4 أيقونات بس في الشارع */
+.gm-adv { margin: 0 0 8px; }
+.gm-adv-sum { cursor: pointer; font-size: 12px; color: var(--ds-ink-3); padding: 6px 2px; list-style: none; }
+.gm-adv-sum::-webkit-details-marker { display: none; }
+.gm-adv-sum::before { content: '▸ '; }
+.gm-adv[open] > .gm-adv-sum::before { content: '▾ '; }
+/* عمود المدة: الرقم + «يوم» زي المرجع */
+html body .boq-gantt .boq-gdurcell { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 90px; min-width: 90px; }
+html body .boq-gantt .boq-gdurcell .boq-gdur { width: 44px !important; min-width: 44px !important; }
+html body .boq-gantt .boq-gdurcell i { font-style: normal; font-size: 11px; color: var(--ds-ink-3); }
+html body .boq-gantt .boq-gdur-h { width: 90px !important; min-width: 90px !important; }
+/* صفوف المجموعات: أهدى وأقصر ومن غير شريط بعرض الشارت */
+html body .boq-gantt .boq-glabel.is-group { height: 34px !important; min-height: 34px !important; max-height: 34px !important; background: var(--ds-raised) !important; font-weight: 600; }
+html body .boq-gantt .boq-gtrack.is-group { height: 34px !important; min-height: 34px !important; max-height: 34px !important; background-color: transparent !important; }
+html body .boq-gantt .boq-glabel.is-group { align-self: center !important; }
+html body .boq-gantt .boq-gtrack.is-group { align-self: center !important; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-group { height: 34px !important; min-height: 34px !important; max-height: 34px !important; align-self: center !important; }
+html body .boq-gantt .boq-gbody > .boq-gtrack.is-group { height: 34px !important; min-height: 34px !important; max-height: 34px !important; align-self: center !important; background: transparent !important; }
+/* عمود المدة: عرض يكفي «70 يوم» من غير قطع */
+html body .boq-gantt { --boq-dur: 78px; }
+html body .boq-gantt .boq-gdur-h { width: 78px !important; min-width: 78px !important; max-width: 78px !important; }
+html body .boq-gantt .boq-gdurcell { width: 78px; min-width: 78px; gap: 4px; }
+html body .boq-gantt .boq-gdurcell .boq-gdur { width: 42px !important; min-width: 42px !important; }
+html body .boq-gantt .boq-gdurcell i { font-size: 11.5px; }
+/* صف المجموعة 34px: المحتوى يفضل في سطر واحد وميتقصش */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-group { flex-wrap: nowrap !important; white-space: nowrap !important; overflow: hidden !important; align-items: center !important; gap: 6px; }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-group .boq-gname { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }

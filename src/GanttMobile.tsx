@@ -273,6 +273,8 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const zoomKeys = (Object.keys(ZOOMS) as ZoomKey[]).filter((k) => !(narrow && k === 'fit'));
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
+            <details className="gm-adv">
+            <summary className="gm-adv-sum">خيارات متقدمة (المقياس، العرض، العلاقات، حفظ الخطة)</summary>
             <div className="gm-toolrow">
             <div className="gm-zooms" dir="rtl" title="اسحب الجدول بالعرض علشان تشوف باقي المدة">
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
@@ -310,6 +312,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 {onAnalysis ? <button type="button" className="gm-planbtn" onClick={onAnalysis}>تحليل</button> : null}
                 </div>
             </div>
+            </details>
             <div className="gm-head">
                 <div className="gm-head-name" dir="rtl">البند</div>
                 <div className="gm-head-track">
