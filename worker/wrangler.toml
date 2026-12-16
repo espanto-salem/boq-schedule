@@ -10,13 +10,11 @@ binding = "AI"
 FIREBASE_PROJECT_ID = "mira-39d2d"
 DAILY_LIMIT = "60"
 
-# حد الاستخدام اليومي لكل مستخدم بيتسجل في KV. لازم تعمل الـnamespace الأول:
-#   npx wrangler kv namespace create AI_LIMIT
-# وبعدها تحط الـid اللي بيطبعه هنا (من غير علامات تنصيص زيادة) وتشيل علامة #
-#
-# [[kv_namespaces]]
-# binding = "AI_LIMIT"
-# id = "<الـid من الأمر اللي فوق>"
+# حد الاستخدام اليومي لكل مستخدم بيتسجل في KV (namespace اتعمل على الحساب).
+# مفتاح كل مستخدم: ai:<uid>:<تاريخ UTC> — نفس الشكل اللي الكود بيكتبه.
+[[kv_namespaces]]
+binding = "AI_LIMIT"
+id = "1e348b1f06d64c9ca7fa75f10668e3ec"
 #
 # من غير الـbinding ده البوابة بترفض كل الطلبات برسالة إعداد (fail closed) — وده مقصود
 # عشان مفيش شغل من غير حد استخدام. /health بيقولك limit.store = kv ولا missing.
