@@ -765,8 +765,11 @@ async function hardUpdate(): Promise<void> {
 
 // مشروع تجريبي لسه زي ما هو (محدش عدّله ومش مربوط بحساب): مش نسخة المستخدم، فماينفعش
 // يبقى صف تاني في المكتبة جنب نسخته السحابية ولا يمنع فتح مشروع الحساب بعد الدخول
-const isPristineDemo = (e: { cloudId?: string; broken?: boolean; project?: Project }): boolean =>
-    !e.cloudId && !e.broken && !!e.project && (e.project as { demoSeed?: string }).demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE);
+const isPristineDemo = (e: { cloudId?: string; broken?: boolean; project?: Project }): boolean => {
+    const p = e.project as { demoSeed?: string; log?: unknown[] } | undefined;
+    // «محدش عدّله» بنفس تعريف التطبيق في مكان تاني: مفيش سجل تعديلات
+    return !e.cloudId && !e.broken && !!p && p.demoSeed === DEMO_SEED && !(Array.isArray(p.log) && p.log.length > 0);
+};
 
 function demoFingerprint(p: Project): string {
     return JSON.stringify([p.start, p.weekend, p.holidays || [], p.holidayPack, p.calendars || [], p.whatIf, p.lagCal, p.deadline || '', p.importedAsIs,
