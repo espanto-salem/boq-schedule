@@ -926,44 +926,36 @@ export function App() {
     // الخروج الصريح بيرجّع شاشة الدخول حتى لو فيه مشاريع محلية
     const [forceAuth, setForceAuth] = useState(false);
     // تسجيل الخروج لازم يرجّع لشاشة الدخول: بنشيل علم الضيف من السيشن (كان بيسيب المستخدم داخل كضيف بعد الخروج)
-    // ملاحظة بعد الخروج: المشاريع المحلية بتفضل على الجهاز، والمستخدم لازم يشوف ده قبل ما يمشي
-    const [outNote, setOutNote] = useState('');
-    const doLogout = async () => {
+    // الخروج: الواجهة بترجع لشاشة البداية فورًا (زي الأول)، وبعدها بنقفل جلسة Firebase فعليًا
+    // ونتأكد إن مفتاحها اتشال من التخزين — جلسة سايبة على جهاز مشترك مش مقبولة
+    const doLogout = () => {
         setUserMenu(false);
         setLibOpen(false);
         setNeedVerify(false);
         setVerifyMsg('');
         explicitOutRef.current = true;
-        let ok = true;
-        try {
-            // cm بيتحمّل lazy — لو لسه ماوصلش، بنجيبه دلوقتي بدل ما الخروج يبقى شكلي بس
-            const mod = cm || await import('./cloud');
-            await mod.logout();
-        } catch (e) { void e; ok = false; }
-        // تأكيد إن الجلسة اتشالت من التخزين: مفتاح firebase لو فضل، أي reload هيرجّع الحساب
-        let cleared = true;
-        try {
-            const keys: string[] = [];
-            for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^firebase:authUser:/.test(k)) keys.push(k); }
-            cleared = keys.length === 0;
-            keys.forEach((k) => localStorage.removeItem(k));
-            if (!cleared) { try { indexedDB.deleteDatabase('firebaseLocalStorageDb'); } catch (e) { void e; } }
-        } catch (e) { void e; cleared = false; }
-        const localCount = libRef.current.list.length;
         setGuestFlag(false);
         setForceAuth(true);
         setChosenFlag(false);
-        if (localCount > 0) {
-            setOutNote(`خرجت من حسابك. ${arProj(localCount)} لسه محفوظة على الجهاز ده — أي حد يفتح المتصفح ده هيشوفها.`);
-        } else {
-            setOutNote('خرجت من حسابك.');
-        }
-        if (!cleared) {
-            // آخر حل: إعادة تحميل تبدأ من غير جلسة
+        void (async () => {
+            try {
+                // cm بيتحمّل lazy — لو لسه ماوصلش بنجيبه دلوقتي، وبنستنى signOut بحد أقصى 4 ثواني
+                const mod = cm || await import('./cloud');
+                await Promise.race([mod.logout(), new Promise((r) => setTimeout(r, 4000))]);
+            } catch (e) { void e; }
+            const leftover = (() => {
+                const ks: string[] = [];
+                try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^firebase:authUser:/.test(k)) ks.push(k); } } catch (e) { void e; }
+                return ks;
+            })();
+            if (!leftover.length) return;
+            // الجلسة لسه في التخزين: بنشيلها بإيدينا وبنجدد الصفحة عشان الذاكرة كمان تتفضّى
+            try {
+                leftover.forEach((k) => localStorage.removeItem(k));
+                try { indexedDB.deleteDatabase('firebaseLocalStorageDb'); } catch (e) { void e; }
+            } catch (e) { void e; }
             try { window.location.reload(); } catch (e) { void e; }
-            return;
-        }
-        if (!ok) setToast('خرجت، بس السيرفر ماأكدش الخروج — اقفل الصفحة وافتحها تاني لو الشك.');
+        })();
     };
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
@@ -4322,7 +4314,7 @@ export function App() {
         const landing = stage === 'auth';
         const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر واضغط «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
-            {outNote ? <p className="boq-caption" role="status" style={{ maxWidth: 760, margin: '10px auto 0', padding: '0 16px', textAlign: 'center' }}>{outNote}</p> : null}
+            {lib.list.length ? <p className="boq-caption" role="status" style={{ maxWidth: 760, margin: '10px auto 0', padding: '0 16px', textAlign: 'center' }}>على الجهاز ده فيه {arProj(lib.list.length)} محفوظة — بتفضل موجودة بعد الخروج، وأي حد يفتح المتصفح ده هيشوفها.</p> : null}
             <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
