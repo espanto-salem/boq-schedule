@@ -4422,15 +4422,7 @@ export function App() {
                 </>}
                 </>; })()}
             </div>
-            {cUser && !cUser.emailVerified && !verifiedNow && <div className="boq-verify-bar" role="status">
-                <span className="boq-verify-bar-txt"><b>فعّل إيميلك</b> — التفعيل مش شرط للاستخدام، بس بيأمّن حسابك.</span>
-                <div className="boq-verify-bar-acts">
-                    <button type="button" className="boq-btn is-quiet" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنبعت…'); void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني — بص في البريد والمهمل.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
-                    <button type="button" className="boq-linkbtn" onClick={() => { const m = cm; if (!m) return; void m.refreshVerified().then((ok) => { if (ok) { setVerifiedNow(true); setVerifyMsg(''); } else setVerifyMsg('لسه ماتفعّلش — افتح اللينك اللي في البريد الأول.'); }); }}>تحققت؟ حدّث</button>
-                </div>
-                {verifyMsg && <span className="boq-verify-bar-msg">{verifyMsg}</span>}
-            </div>}
-            <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
+                        <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
                 <span className="boq-caption">المشروع الحالي</span>
                 <select value={current.id} onChange={(event) => switchTo(event.target.value)} aria-label="اختار المشروع">
@@ -4682,6 +4674,14 @@ export function App() {
             </button>
             <div className="boq-top-title"><h1>{current.name}</h1><span>{nav.find((entry) => entry.id === page)?.label || (page === 'account' ? 'إدارة الحساب' : '')}</span></div>
         </header>
+{cUser && !cUser.emailVerified && !verifiedNow && <div className="boq-verify-bar" role="status">
+                <span className="boq-verify-bar-txt"><b>فعّل إيميلك</b> — التفعيل مش شرط للاستخدام، بس بيأمّن حسابك.</span>
+                <div className="boq-verify-bar-acts">
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنبعت…'); void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني — بص في البريد والمهمل.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
+                    <button type="button" className="boq-linkbtn" onClick={() => { const m = cm; if (!m) return; void m.refreshVerified().then((ok) => { if (ok) { setVerifiedNow(true); setVerifyMsg(''); } else setVerifyMsg('لسه ماتفعّلش — افتح اللينك اللي في البريد الأول.'); }); }}>تحققت؟ حدّث</button>
+                </div>
+                {verifyMsg && <span className="boq-verify-bar-msg">{verifyMsg}</span>}
+            </div>}
 
         {page === 'home' && <Suspense fallback={<p className="boq-muted">بنحمّل لوحة التحكم…</p>}><Home
             project={project}

@@ -556,9 +556,10 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .boq-side-proj select, .boq-side-proj input { width: 100%; box-sizing: border-box; min-height: 38px; border-radius: var(--ds-r-sm, 10px); border: 1px solid var(--ds-side-input-line, rgba(255,255,255,.18)); background: var(--ds-side-input-bg, rgba(255,255,255,.1)); color: var(--ds-side-input-ink, #fff); padding: 6px 10px; }
 .boq-side-proj option { color: #1f2a44; }
 .boq-side-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.boq-verify-bar { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--ds-r-lg, 14px); background: color-mix(in srgb, var(--ds-accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--ds-accent) 40%, transparent); font-size: 12.5px; line-height: 1.7; color: var(--ds-side-ink, #fff); }
-.boq-verify-bar-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.boq-verify-bar-msg { opacity: .88; }
+.boq-verify-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-radius: var(--ds-r-md, 12px); background: color-mix(in srgb, var(--ds-accent) 12%, var(--ds-bg1)); border: 1px solid color-mix(in srgb, var(--ds-accent) 34%, var(--ds-line)); font-size: 13px; line-height: 1.6; color: var(--ds-ink); }
+.boq-verify-bar-txt { flex: 1 1 220px; }
+.boq-verify-bar-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.boq-verify-bar-msg { flex-basis: 100%; color: var(--ds-ink-2); }
 .boq-side-acts .boq-btn { padding: 6px 10px; font-size: 13px; background: var(--ds-side-input-bg, rgba(255,255,255,.1)); border-color: var(--ds-side-input-line, rgba(255,255,255,.18)); color: var(--ds-side-ink, #fff); }
 .boq-side-acts .boq-btn.is-danger { background: #d62839; }
 .boq-menu { display: flex; flex-direction: column; gap: 4px; }
