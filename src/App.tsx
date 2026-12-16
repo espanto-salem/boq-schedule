@@ -4450,7 +4450,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" aria-label="سجّل الدخول عشان تفتح السحابة" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
                         : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" aria-label="احفظ المشروع في السحابة" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
-                    {cUser && needVerify && !cUser.emailVerified && <div className="boq-verify-gate" role="dialog" aria-modal="true">
+                    {cUser && needVerify && !cUser.emailVerified && createPortal(<div className="boq-verify-gate" role="dialog" aria-modal="true">
             <div className="boq-verify-card">
                 <div className="boq-verify-ic" aria-hidden>✉</div>
                 <h2>فعّل حسابك من إيميلك</h2>
@@ -4462,7 +4462,7 @@ export function App() {
                     <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
                 </div>
             </div>
-        </div>}
+        </div>, document.body)}
         {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع ({arProj(lib.list.length)})</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
