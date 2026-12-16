@@ -12,7 +12,6 @@ type Store = { getItem(key: string): string | null; setItem(key: string, value: 
 export const VERSIONS_PREFIX = 'boq.versions.v1:';
 const KEY = (projectId: string) => `${VERSIONS_PREFIX}${projectId}`;
 const MAX = 20;
-const MIN_GAP_MS = 60 * 1000;
 
 const defaultStore = (): Store | null => {
     try {
@@ -76,16 +75,16 @@ const packed = (project: unknown): unknown => {
 };
 
 /** اللقطات اللي هتتكتب فعلًا لو حصل حفظ دلوقتي (بدون ما نكتب) — بتستخدمها حارس المساحة */
-const planFrom = (list: Snapshot[], project: unknown, now: number, force: boolean, max: number): Snapshot[] => {
+const planFrom = (list: Snapshot[], project: unknown, now: number, _force: boolean, max: number): Snapshot[] => {
     const last = list[list.length - 1];
     const body = packed(project);
     const same = last ? JSON.stringify(last.project) === JSON.stringify(body) : false;
     if (same) return list;
-    if (last && !force && now - Date.parse(last.at) < MIN_GAP_MS) {
-        // أقل من دقيقة: بنستبدل اللقطة الأخيرة بدل ما نكدّس نسخ متقاربة
-        return list.slice(0, -1).concat([{ at: new Date(now).toISOString(), project: body }]);
-    }
-    return list.concat([{ at: new Date(now).toISOString(), project: body }]).slice(-max);
+    // كل تغيير حقيقي في المحتوى بياخد لقطة، بغض النظر عن الوقت — التعديلين اللي بينهم ثواني
+    // كانوا بيتكدّسوا في لقطة واحدة فالاسترجاع مكانش عملي.
+    let at = now;
+    if (last && at <= Date.parse(last.at)) at = Date.parse(last.at) + 1;
+    return list.concat([{ at: new Date(at).toISOString(), project: body }]).slice(-max);
 };
 
 export function versionPlan(projectId: string, project: unknown, options: PushOptions = {}): Snapshot[] {
