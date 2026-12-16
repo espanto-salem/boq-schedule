@@ -4677,7 +4677,7 @@ export function App() {
 {cUser && !cUser.emailVerified && !verifiedNow && <div className="boq-verify-bar" role="status">
                 <span className="boq-verify-bar-txt"><b>فعّل إيميلك</b> — التفعيل مش شرط للاستخدام، بس بيأمّن حسابك.</span>
                 <div className="boq-verify-bar-acts">
-                    <button type="button" className="boq-btn is-quiet" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنبعت…'); void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني — بص في البريد والمهمل.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنبعت…'); void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني. لو مش لاقيه، بص في مجلد المهمل (Spam).' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
                     <button type="button" className="boq-linkbtn" onClick={() => { const m = cm; if (!m) return; void m.refreshVerified().then((ok) => { if (ok) { setVerifiedNow(true); setVerifyMsg(''); } else setVerifyMsg('لسه ماتفعّلش — افتح اللينك اللي في البريد الأول.'); }); }}>تحققت؟ حدّث</button>
                 </div>
                 {verifyMsg && <span className="boq-verify-bar-msg">{verifyMsg}</span>}

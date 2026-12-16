@@ -81,7 +81,8 @@ export interface VerifySend { ok: boolean; code?: string }
 // مابيبلعش الفشل: بيرجّع الحالة عشان الشاشة تفرّق بين «اتبعت» و«فشل»
 const verifyMail = async (u: User): Promise<VerifySend> => {
     auth.languageCode = 'ar';
-    try { await sendEmailVerification(u, { url: 'https://gadwal.web.app' }); return { ok: true }; }
+    // من غير actionCodeSettings: أي continue URL مثبّت بيرجع auth/unauthorized-continue-uri ويمنع الإرسال
+    try { await sendEmailVerification(u); return { ok: true }; }
     catch (e) { const code = (e as { code?: string })?.code || (e as Error)?.message || 'unknown'; console.warn('[verify] send failed', code); return { ok: false, code }; }
 };
 export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); const send = await verifyMail(c.user); return { user: c.user, send }; }
