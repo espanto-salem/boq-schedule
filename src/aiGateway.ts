@@ -13,7 +13,7 @@
  */
 
 /** لينك البوابة بعد النشر، مثال: 'https://gadwal-ai.example.workers.dev' (من غير / في الآخر) */
-export const AI_PROXY_URL = '';
+export const AI_PROXY_URL = 'https://gadwal-ai.rj00at.workers.dev';
 
 const LEGACY_ENDPOINT = 'https://text.pollinations.ai/openai';
 

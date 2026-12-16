@@ -2448,7 +2448,7 @@ export function App() {
         setCBusy(true); setCMsg('');
         try {
             if (kind === 'reset') { await m.resetPw(cEmail); setCMsg('بعتنا لينك تغيير كلمة السر على إيميلك.'); }
-            else { if (kind === 'up') { await m.signUp(cEmail, cPw); setNeedVerify(true); setVerifyMsg(''); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
+            else { if (kind === 'up') { const r = await m.signUp(cEmail, cPw); setNeedVerify(true); setVerifyMsg(r.send.ok ? '' : `اتعمل الحساب بس إيميل التفعيل مابعتش (${r.send.code}). جرّب «ابعت اللينك تاني» بعد شوية.`); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
         } catch (e) {
             const code = String((e as { code?: string }).code || e);
             cErr(/email-already/.test(code) ? 'البريد الإلكتروني ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'كلمة السر ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'البريد الإلكتروني مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'البريد الإلكتروني أو كلمة السر غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
@@ -4458,7 +4458,7 @@ export function App() {
                 {verifyMsg && <p className="boq-verify-msg">{verifyMsg}</p>}
                 <div className="boq-verify-actions">
                     <button type="button" className="boq-btn is-primary" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنراجع…'); void m.refreshVerified().then((ok) => { if (ok) { setNeedVerify(false); setVerifyMsg(''); setCMsg('تم تفعيل حسابك. أهلا بيك!'); } else setVerifyMsg('الحساب لسه متفعّلش — اتأكد إنك دست على اللينك في البريد الإلكتروني الأول.'); }); }}>فعّلت حسابي — كمّل</button>
-                    <button type="button" className="boq-btn" onClick={() => { const m = cm; if (!m) return; void m.resendVerify().then(() => setVerifyMsg('بعتنا لينك التفعيل تاني.')).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
+                    <button type="button" className="boq-btn" onClick={() => { const m = cm; if (!m) return; void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
                     <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
                 </div>
             </div>
@@ -5923,7 +5923,7 @@ export function App() {
                 <Paragraph>داخل بحساب <b dir="ltr">{cUser.email}</b>{cUser.emailVerified ? '' : ' (البريد الإلكتروني لسه متفعّلش: المشاريع اللي بتتشارك بالبريد الإلكتروني مش هتظهر لحد ما تفعّله من البريد الإلكتروني اللي بعتناه)'}.</Paragraph>
                 <div className="boq-tools">
                     <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
-                    {!cUser.emailVerified && <button type="button" className="boq-btn is-quiet" onClick={() => { void (cm && cm.resendVerify().then(() => setCMsg('بعتنا إيميل التفعيل تاني.'))); }}>ابعت إيميل التفعيل تاني</button>}
+                    {!cUser.emailVerified && <button type="button" className="boq-btn is-quiet" onClick={() => { void (cm && cm.resendVerify().then((r) => setCMsg(r.ok ? 'بعتنا إيميل التفعيل تاني.' : `مقدرناش نبعت الإيميل (${r.code}).`)).catch(() => setCMsg('استنى شوية وجرّب تاني.'))); }}>ابعت إيميل التفعيل تاني</button>}
                 </div>
                 <div className="boq-sub">المشروع الحالي: {current.name}</div>
                 {!current.cloudId ? <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void enableCloud()}>{cSavingId === current.id ? <><Spin />بيتحفظ في حسابك...</> : <><IcoCloud />احفظ المشروع ده في السحابة</>}</button></div> : <>

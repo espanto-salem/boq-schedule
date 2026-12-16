@@ -77,12 +77,18 @@ export function touchMeta(u: User) {
 export async function listMetaUsers(u: User): Promise<Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>> {
     return ((await adminGet(u, 'boq/meta/users')) || {}) as Record<string, { email?: string; verified?: boolean; lastSeen?: number; projects?: number; names?: string }>;
 }
-const verifyMail = (u: User) => { auth.languageCode = 'ar'; return sendEmailVerification(u, { url: 'https://gadwal.web.app' }); };
-export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); try { await verifyMail(c.user); } catch (e) { void e; } return c.user; }
+export interface VerifySend { ok: boolean; code?: string }
+// مابيبلعش الفشل: بيرجّع الحالة عشان الشاشة تفرّق بين «اتبعت» و«فشل»
+const verifyMail = async (u: User): Promise<VerifySend> => {
+    auth.languageCode = 'ar';
+    try { await sendEmailVerification(u, { url: 'https://gadwal.web.app' }); return { ok: true }; }
+    catch (e) { const code = (e as { code?: string })?.code || (e as Error)?.message || 'unknown'; console.warn('[verify] send failed', code); return { ok: false, code }; }
+};
+export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); const send = await verifyMail(c.user); return { user: c.user, send }; }
 export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
 export const logout = () => signOut(auth);
 export const resetPw = (email: string) => sendPasswordResetEmail(auth, email);
-export const resendVerify = async () => { if (auth.currentUser) await verifyMail(auth.currentUser); };
+export const resendVerify = async (): Promise<VerifySend> => (auth.currentUser ? verifyMail(auth.currentUser) : { ok: false, code: 'no-user' });
 export const refreshVerified = async () => { if (!auth.currentUser) return false; await auth.currentUser.reload(); return auth.currentUser.emailVerified; };
 
 export interface Remote { owner: string; ownerEmail: string; name: string; data: string; updatedAt: number; by: string; linkAccess?: string; editors?: Record<string, boolean>; viewers?: Record<string, boolean> }
