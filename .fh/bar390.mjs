@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844 });
+await p.goto('https://gadwal--ui-visual-6a72d7s7.web.app/?cb=' + Date.now(), { waitUntil: 'networkidle2', timeout: 90000 });
+await W(1200);
+await p.evaluate(() => { const el = [...document.querySelectorAll('button, a')].find((e) => (e.textContent || '').includes('افتح مشروع تجريبي')); if (el) el.click(); });
+await W(3000);
+const out = await p.evaluate(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.offsetParent !== null; };
+  const info = (sel) => { const e = document.querySelector(sel); if (!e) return sel + ': absent'; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return `${sel}: visible=${vis(e)} rect=${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)} display=${cs.display} pos=${cs.position}`; };
+  const parts = ['.boq-app', '.boq-side', '.boq-usermenu', '.boq-userchip', '.boq-main', '.boq-verify-bar'];
+  const lines = parts.map(info);
+  const sideKids = [...(document.querySelector('.boq-side')?.children || [])].map((e) => `${e.tagName}.${(e.className || '').toString().split(' ').slice(0, 2).join('.')} vis=${vis(e)}`);
+  const headerish = [...document.querySelectorAll('header, .boq-top, [class*=topbar], [class*=hdr]')].map((e) => `${e.tagName}.${(e.className || '').toString().slice(0, 40)} vis=${vis(e)}`);
+  return { lines, sideKids, headerish };
+});
+console.log(JSON.stringify(out, null, 1));
+await b.close();

@@ -815,6 +815,9 @@ export function App() {
     const [zoom, setZoom] = useState<'week' | 'day' | 'month' | 'fit' | 'quarter'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
     const [verAsk, setVerAsk] = useState<{ at: string; stamp: string; items: number } | null>(null);
+    // تأكيد موحّد لكل عملية خطيرة: نفس شكل المودال الداخلي، وزرار الإلغاء هو الافتراضي (focus) مش الزرار الخطير
+    const [askCfm, setAskCfm] = useState<{ title: string; body: string; label: string; danger?: boolean; yes: () => void } | null>(null);
+    const askThen = (o: { title: string; body: string; label: string; danger?: boolean; yes: () => void }) => setAskCfm(o);
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
@@ -1802,8 +1805,8 @@ export function App() {
             const raw = localStorage.getItem('boq.backup.v1');
             const bk = raw ? JSON.parse(raw) as { at: string; lib: Lib } : null;
             if (!bk || !bk.lib || !Array.isArray(bk.lib.list) || !bk.lib.list.length) { window.alert('مفيش نسخة احتياطية محفوظة لسه. بتتحفظ تلقائياً قبل كل استيراد أو استرجاع.'); return; }
-            if (!window.confirm(`هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${arProj(bk.lib.list.length)}). المشاريع الحالية هتتبدل. تكمّل؟`)) return;
-            commit(bk.lib, true);
+            askThen({ title: 'استرجاع النسخة الاحتياطية', body: `هيرجّع كل مشاريعك لنسخة ${bk.at.slice(0, 16).replace('T', ' ')} (${arProj(bk.lib.list.length)}). المشاريع الحالية هتتبدل.`, label: 'أيوه، رجّع النسخة', danger: true, yes: () => commit(bk.lib, true) });
+            return;
         } catch (e) { window.alert('النسخة الاحتياطية تالفة.'); }
     };
     useEffect(() => {
@@ -2434,7 +2437,7 @@ export function App() {
                 <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
                 {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }} aria-label={`نزّل مشروع ${r.name || 'بدون اسم'} على الجهاز`}>نزّل على الجهاز</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
-                {local ? <button type="button" className="boq-btn is-quiet" onClick={() => { const latest = libRef.current; const rest = latest.list.filter((x) => x.id !== local.id); if (!rest.length) return; if (!window.confirm(`مسح نسخة «${r.name || 'مشروع بدون اسم'}» من الجهاز ده؟ المشروع في حسابك مش هيتأثر.`)) return; commit({ current: latest.current === local.id ? rest[0].id : latest.current, list: rest }); }}>مسح من الجهاز</button> : null}
+                {local ? <button type="button" className="boq-btn is-quiet" onClick={() => { const latest = libRef.current; const rest = latest.list.filter((x) => x.id !== local.id); if (!rest.length) return; askThen({ title: 'مسح نسخة من الجهاز', body: `مسح نسخة «${r.name || 'مشروع بدون اسم'}» من الجهاز ده؟ المشروع في حسابك مش هيتأثر.`, label: 'امسح من الجهاز', danger: true, yes: () => commit({ current: latest.current === local.id ? rest[0].id : latest.current, list: rest }) }); }}>مسح من الجهاز</button> : null}
                 {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" aria-label={`امسح مشروع ${r.name || 'بدون اسم'} من السحابة`} onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
             </div>
         );
@@ -4905,6 +4908,16 @@ export function App() {
                 </div>
             </div>
         </div>, document.body)}
+        {askCfm && createPortal(<div className="boq-modal-back" onClick={() => setAskCfm(null)}>
+            <div className="boq-modal" role="dialog" aria-modal="true" aria-label={askCfm.title} onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>{askCfm.title}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAskCfm(null)}>×</button></div>
+                <p className="boq-p">{askCfm.body}</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className={askCfm.danger ? 'boq-btn is-danger' : 'boq-btn is-primary'} onClick={() => { const run = askCfm.yes; setAskCfm(null); run(); }}>{askCfm.label}</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setAskCfm(null)}>إلغاء</button>
+                </div>
+            </div>
+        </div>, document.body)}
         {rulesAsk && createPortal(<div className="boq-modal-back" onClick={() => setRulesAsk(false)}>
             <div className="boq-modal" role="dialog" aria-label="تحديث الجدول بالقواعد الجديدة" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>تحديث الجدول بالقواعد الجديدة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setRulesAsk(false)}>×</button></div>
@@ -4959,11 +4972,13 @@ export function App() {
             <div className="boq-tools">
                 <button type="button" className="boq-btn" onClick={() => setImportDiffOpen(!importDiffOpen)}>{importDiffOpen ? 'اقفل الفروق' : 'شوف الفروق'}</button>
                 <button type="button" className="boq-btn is-primary" onClick={() => {
-                    if (!window.confirm(`هيترجع ${arBand(importDiff.length)} لتواريخ الملف بدل تواريخ الحساب، والجدول هيتغير. متأكد؟`)) return;
+                    askThen({ title: 'رجّع أرقام الملف', body: `هيترجع ${arBand(importDiff.length)} لتواريخ الملف بدل تواريخ الحساب، والجدول هيتغير.`, label: 'أيوه، رجّع', danger: true, yes: () => {
                     const back = project;
                     update({ ...project, items: project.items.map((it) => { const d = importDiff.find((x) => x.id === it.id); return d ? { ...it, pin: Math.max(0, workIndexFor(project.start, d.fileStart, project.weekend)) } : it; }) });
                     setToast(`اترجعت تواريخ الملف في ${arBand(importDiff.length)}.`);
                     setUndo(() => () => { projectRef.current = back; update(back); setToast('رجّعنا الجدول زي ما كان قبل «رجّع أرقام الملف».'); });
+                    } });
+                    return;
                 }}>رجّع أرقام الملف</button>
             </div>
             {importDiffOpen ? <div className="boq-table-wrap"><table className="boq-table is-cash">
@@ -5292,7 +5307,7 @@ export function App() {
                 <p className="boq-muted" style={{ margin: '2px 0 8px' }}>البنود دي اتشال منها سابق أو بقى ليها سلسلة ناقصة بعد التعديل. تحب أربطهم تلقائيًا ولا يدوي؟</p>
                 <ul style={{ margin: '0 0 12px', paddingInlineStart: 18 }}>{affected.slice(0, 12).map((id) => <li key={id}>{nm(id)}</li>)}{affected.length > 12 ? <li>و{affected.length - 12} غيرهم…</li> : null}</ul>
                 <div className="boq-modal-acts">
-                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => { if (!window.confirm(`اربطهم تلقائيًا: هيتربط ${arBand(affected.length)} من غير ما تراجع كل رابط لوحده، والروابط هتتضاف كمقترحات محتاجة اعتماد. تكمّل؟`)) return; void relAi(affected); }}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
+                    <button type="button" className="boq-btn is-primary" disabled={relAiBusy} onClick={() => { askThen({ title: 'ربط تلقائي', body: `هيتربط ${arBand(affected.length)} من غير ما تراجع كل رابط لوحده، والروابط هتتضاف كمقترحات محتاجة اعتماد.`, label: 'أيوه، اربطهم', yes: () => void relAi(affected) }); }}>{relAiBusy ? 'بيسأل النظام…' : 'اربطهم تلقائيًا'}</button>
                     <button type="button" className="boq-btn" onClick={() => { const ids = affected; setAffected(null); setRelEdit({ ids, at: 0, detect: false }); }}>أربطهم يدوي</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setAffected(null)}>سيبهم زي ما هما</button>
                 </div>
@@ -5721,7 +5736,7 @@ export function App() {
             <div className="boq-pricebox">
                 <div><b>{missingRates ? `${arBand(missingRates)} من ${project.items.length} من غير سعر` : 'كل البنود مسعّرة'}</b><small>{missingRates ? 'التقدير التلقائي بيقدّر سعر الوحدة بالسوق المصري، والأسعار بتتوسم «تقديري» وتقدر تعدّلها.' : 'عدّل أي سعر من الجدول تحت.'}</small></div>
                 <div className="boq-tools">
-                    {missingRates ? <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy} title={priceBusy || aiBusy ? 'التقدير شغال دلوقتي — استنى لما يخلص' : `بيقدّر سعر ${arBand(missingRates)} ناقص`} onClick={() => { if (window.confirm(`هتتقدّر أسعار ${arBand(missingRates)} تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». الخدمة المجانية بترد كل 45 ثانية تقريبًا، فأول سعر ممكن ياخد دقيقة أو أكتر — استنى والشريط بيفضل شغال. تكمّل؟`)) void runPrices(true); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
+                    {missingRates ? <button type="button" className="boq-btn is-primary" disabled={priceBusy || aiBusy} title={priceBusy || aiBusy ? 'التقدير شغال دلوقتي — استنى لما يخلص' : `بيقدّر سعر ${arBand(missingRates)} ناقص`} onClick={() => { askThen({ title: 'تقدير الأسعار الناقصة', body: `هتتقدّر أسعار ${arBand(missingRates)} تلقائيًا. الأسعار دي تقديرية من تقدير السوق المصري (مش تغذية أسعار لحظية) وهتتعلّم «تقديري». الخدمة المجانية بترد كل 45 ثانية تقريبًا، فأول سعر ممكن ياخد دقيقة أو أكتر — استنى والشريط بيفضل شغال.`, label: 'أيوه، قدّر', yes: () => void runPrices(true) }); }}>{priceBusy ? 'بيقدّر…' : 'قدّر الأسعار الناقصة تلقائيًا'}</button>
                         : null}
                     {project.items.some((item) => item.rateSrc === 'ai') && <button type="button" className="boq-btn" disabled={priceBusy || aiBusy} onClick={() => update({ ...project, items: project.items.map((item) => (item.rateSrc === 'ai' ? { ...item, rate: 0, rateSrc: undefined } : item)) })}>امسح الأسعار التقديرية</button>}
                 </div>
@@ -5853,10 +5868,10 @@ export function App() {
                 <label className="boq-field"><span>تاريخ المتابعة</span>
                     <DateField label="تاريخ المتابعة" value={project.statusDate || todayISO()} onChange={(v) => update({ ...project, statusDate: v })} />
                 </label>
-                <button type="button" className="boq-btn" onClick={() => { if (!window.confirm('ده هيكتب «الإنجاز الفعلي» لكل بند مساوي للمخطط لحد تاريخ المتابعة — يعني هيتسجل إنجاز ما حدش أكده، وكل تقارير المتابعة هتطلع كأنها متابعة حقيقية. مفيد لتجربة أو لعرض، ومتستعملوش على مشروع شغال. نكمل؟')) return; update({ ...project, items: project.items.map((item) => {
+                <button type="button" className="boq-btn" onClick={() => { askThen({ title: 'اضبط الفعلي = المخطط', body: 'ده هيكتب «الإنجاز الفعلي» لكل بند مساوي للمخطط لحد تاريخ المتابعة — يعني هيتسجل إنجاز ما حدش أكده، وكل تقارير المتابعة هتطلع كأنها متابعة حقيقية. مفيد لتجربة أو لعرض، ومتستعملوش على مشروع شغال.', label: 'أيوه، اضبط', danger: true, yes: () => update({ ...project, items: project.items.map((item) => {
                     const row = byId.get(item.id);
                     return row ? { ...item, progress: itemPlanned(row, an.statusIdx) } : item;
-                }) }); }}>اضبط الفعلي = المخطط</button>
+                }) }) }); }}>اضبط الفعلي = المخطط</button>
                 <button type="button" className="boq-btn is-quiet" onClick={() => update({ ...project, items: project.items.map((item) => ({ ...item, progress: undefined })) })}>امسح الإنجاز المسجل</button>
             </div>
             {an.statusIdx < 0 ? <p className="boq-note">تاريخ المتابعة ({fmtFull(parseISO(an.statusDate))}) قبل بداية المشروع، فالمخطط صفر. غيّر تاريخ المتابعة لتاريخ داخل مدة المشروع علشان تتقارن بالمخطط.</p> : null}
@@ -6118,8 +6133,8 @@ export function App() {
                     </div>
                     <Caption>{diff.onPlan ? `الخطة مطابقة لخط الأساس المثبت في ${stamp}.` : `خط الأساس مثبت في ${stamp}. ${diff.slipped.length ? `أكتر بند اتأخر: ${diff.slipped[0].name} (+${diff.slipped[0].days} يوم). ` : ''}${diff.added ? `${arBand(diff.added)} جديد. ` : ''}${diff.removed ? `${arBand(diff.removed)} اتشال. ` : ''}`}</Caption>
                     <div className="boq-tools">
-                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm('هتثبت الخطة الحالية كخط أساس جديد، والخط القديم هيتشال. تكمّل؟')) { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط أساس جديد'); } }}>ثبّت الخطة الحالية كخط أساس جديد</button>
-                        <button type="button" className="boq-btn is-quiet" onClick={() => { if (window.confirm('هتشيل خط الأساس؟ المقارنة هتختفي.')) { const next = { ...project }; delete next.baselinePlan; update(next); setToast('اتشال خط الأساس'); } }}>امسح خط الأساس</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { askThen({ title: 'تثبيت خط أساس جديد', body: 'هتثبت الخطة الحالية كخط أساس جديد، والخط القديم هيتشال.', label: 'أيوه، ثبّت', danger: true, yes: () => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط أساس جديد'); } }); }}>ثبّت الخطة الحالية كخط أساس جديد</button>
+                        <button type="button" className="boq-btn is-quiet" onClick={() => { askThen({ title: 'مسح خط الأساس', body: 'هتشيل خط الأساس؟ المقارنة هتختفي.', label: 'أيوه، امسح', danger: true, yes: () => { const next = { ...project }; delete next.baselinePlan; update(next); setToast('اتشال خط الأساس'); } }); }}>امسح خط الأساس</button>
                     </div>
                 </>;
             })()}
@@ -6298,7 +6313,7 @@ export function App() {
         })()}
         {newVer && createPortal(<div className="boq-updatebar" role="alert">
             <span>{editPending ? 'فيه نسخة جديدة — اضغط تحديث لما تخلص.' : 'فيه نسخة جديدة من التطبيق جاهزة — شغلك محفوظ. اضغط «تحديث» لما تحب تنزّلها؛ مفيش تحديث لوحده.'}</span>
-            <button type="button" onClick={() => { if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return; window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
+            <button type="button" onClick={() => { if (editPending) { askThen({ title: 'تحديث التطبيق', body: 'فيه كلام لسه ما اتسجلش — التحديث هيمسحه.', label: 'أيوه، حدّث', danger: true, yes: () => window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash) }); return; } window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(newVer) + '&r=' + Date.now() + window.location.hash); }}>حدّث دلوقتي</button>
             <button type="button" className="boq-upd-dismiss" aria-label="إخفاء التنبيه مؤقتًا" onClick={() => setNewVer(null)}>×</button>
         </div>, document.body)}
         {(!net || netBackMsg) && createPortal(<div ref={offBarRef} className={`boq-offlinebar${net ? ' is-back' : ''}`} role="status">
@@ -6321,7 +6336,7 @@ export function App() {
         {createPortal(<div className="boq-verbar">
             <span className="boq-ver" dir="ltr" title={`رقم البناء الكامل: ${typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}`}>نسخة{"\u00A0"}{typeof __BUILD__ !== "undefined" ? __BUILD__ : "dev"}</span>
             <button type="button" className={`boq-verupd${newVer ? ' is-new' : ''}`} title="تحديث حقيقي: يمسح نسخة الكاش القديمة وينزّل آخر نسخة من السيرفر" onClick={() => {
-                if (editPending && !window.confirm('فيه كلام لسه ما اتسجلش — التحديث هيمسحه. تكمّل؟')) return;
+                if (editPending) { askThen({ title: 'تحديث التطبيق', body: 'فيه كلام لسه ما اتسجلش — التحديث هيمسحه.', label: 'أيوه، حدّث', danger: true, yes: () => void hardUpdate() }); return; }
                 void hardUpdate();
             }}>تحديث</button>
         </div>, document.body)}

@@ -1,18 +1,30 @@
 import puppeteer from 'puppeteer-core';
-import { readFileSync } from 'node:fs';
-const W=(ms)=>new Promise(r=>setTimeout(r,ms));
-const proj=JSON.parse(readFileSync('/tmp/live_proj.json','utf8'));
-const port=process.env.PORT||'8898';
-const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--lang=ar']});
-const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true});
-await p.evaluateOnNewDocument((s)=>{try{ localStorage.setItem('boq.projects.v1',s);}catch(e){}},JSON.stringify({current:'l1',list:[{id:'l1',name:'الخصوص',project:proj}]}));
-await p.goto('http://127.0.0.1:'+port+'/?r='+Date.now(),{waitUntil:'networkidle2'});await W(900);
-await p.evaluate(()=>{[...document.querySelectorAll('button,a')].find(x=>/جرّب بدون حساب/.test(x.textContent||''))?.click();});await W(2200);
-await p.evaluate(()=>{const t=[...document.querySelectorAll('.boq-tabbar button')].find(x=>(x.textContent||'').trim()==='الجدول'); t&&t.click();});await W(2500);
-const r=await p.evaluate(()=>{
-  const bar=[...document.querySelectorAll('button')].find(x=>/فاضل/.test(x.textContent||''));
-  const sha=document.querySelector('meta[name=boq-sha]')?.content; const build=document.querySelector('meta[name=boq-build]')?.content;
-  return {bar:bar?(bar.textContent||'').trim():null,sha,build};
-});
-console.log(JSON.stringify({port,...r}));
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+for (const w of [390, 1280]) {
+  const p = await b.newPage();
+  await p.setViewport({ width: w, height: 900 });
+  await p.goto('https://gadwal--ui-visual-6a72d7s7.web.app/?cb=' + Date.now(), { waitUntil: 'networkidle2', timeout: 90000 });
+  await W(1200);
+  await p.evaluate(() => { const el = [...document.querySelectorAll('button, a')].find((e) => (e.textContent || '').includes('افتح مشروع تجريبي')); if (el) el.click(); });
+  await W(3000);
+  const out = await p.evaluate(() => {
+    const host = document.querySelector('.boq-usermenu');
+    const bar = document.createElement('div');
+    bar.className = 'boq-verify-bar';
+    bar.setAttribute('role', 'status');
+    bar.id = 'vbar';
+    bar.innerHTML = `<span class="boq-verify-bar-txt"><b>فعّل إيميلك</b> — التفعيل مش شرط للاستخدام، بس بيأمّن حسابك.</span>
+      <div class="boq-verify-bar-acts"><button type="button" class="boq-btn is-quiet" id="b1">ابعت اللينك تاني</button><button type="button" class="boq-linkbtn" id="b2">تحققت؟ حدّث</button></div>
+      <span class="boq-verify-bar-msg">بعتنا لينك التفعيل تاني — بص في البريد والمهمل.</span>`;
+    (host ? host.parentElement : document.body).insertBefore(bar, host ? host.nextSibling : null);
+    const r = bar.getBoundingClientRect();
+    const hit = (id) => { const e = document.getElementById(id); const b = e.getBoundingClientRect(); const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return h && h.id === id ? 'ok' : (h ? h.tagName + '.' + (h.className || '') : 'none'); };
+    const cs = getComputedStyle(bar);
+    return { box: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, display: cs.display, position: cs.position, z: cs.zIndex, hitResend: hit('b1'), hitRefresh: hit('b2') };
+  });
+  console.log(`w=${w} ` + JSON.stringify(out));
+  await p.screenshot({ path: `/downloads/verify-bar-${w}.png` });
+  await p.close();
+}
 await b.close();

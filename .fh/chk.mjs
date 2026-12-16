@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
+await p.goto('https://gadwal--ui-visual-6a72d7s7.web.app/?r=' + Date.now(), { waitUntil: 'networkidle2', timeout: 90000 });
+await new Promise((r) => setTimeout(r, 3500));
+const out = await p.evaluate(() => ({ title: document.title, hasGuest: /جرّب بدون حساب/.test(document.body.innerText), theme: document.documentElement.getAttribute('data-boq-theme'), text: document.body.innerText.slice(0, 120).replace(/\n/g, ' | ') }));
+console.log(JSON.stringify({ ...out, errs: errs.slice(0, 3) }));
+await p.screenshot({ path: '/downloads/preview-channel-390.png' });
+await b.close();

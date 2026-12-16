@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--lang=ar'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 900 });
+await p.goto('https://gadwal--ui-visual-6a72d7s7.web.app/?cb=' + Date.now(), { waitUntil: 'networkidle2', timeout: 90000 });
+await W(2000);
+const btns = await p.evaluate(() => [...document.querySelectorAll('button, a')].filter((e) => e.offsetParent !== null).map((e) => (e.textContent || '').trim().slice(0, 45)).filter(Boolean).slice(0, 30));
+console.log('VISIBLE ' + JSON.stringify(btns));
+console.log('TITLE ' + JSON.stringify(document?.title));
+await b.close();
