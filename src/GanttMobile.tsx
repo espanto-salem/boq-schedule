@@ -6,6 +6,25 @@ import { dateFor, fmtDate, MONTH_SHORT, phaseColorOf, workdayCalendar, wouldCycl
 
 import type { CalView } from './calplan';
 
+// إشارة إن صف أزرار الأسهم فيه محتوى مخفي على الشمال (RTL): تلاشي على الحافة، وبيتشال لما توصل لآخر الصف
+function useScrollMore() {
+    const ref = useRef<HTMLDivElement | null>(null);
+    const [more, setMore] = useState(false);
+    const sync = () => {
+        const el = ref.current;
+        if (!el) return;
+        setMore(el.scrollWidth - Math.abs(el.scrollLeft) - el.clientWidth > 2);
+    };
+    useEffect(() => {
+        sync();
+        const on = () => sync();
+        window.addEventListener('resize', on);
+        const t = window.setTimeout(sync, 300);
+        return () => { window.removeEventListener('resize', on); window.clearTimeout(t); };
+    }, []);
+    return { ref, more, sync };
+}
+
 interface Props {
     view?: CalView | null;
     schedule: Schedule;
@@ -47,6 +66,7 @@ function cut(name: string, n = 14): string {
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink, onMilestone, onSave, onRecompute, onAnalysis, saving }: Props) {
+    const { ref: arrRef, more: arrMore, sync: syncArr } = useScrollMore();
     // إخفاء من الجدول (مش حذف): البند بيفضل في البنود وبيختفي من الرسم بس — زي الديسكتوب
     const [hidden, setHidden] = useState<string[]>([]);
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
@@ -289,7 +309,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 ))}
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج<i className="gm-key is-norm" />عادي<i className="gm-key is-done" />خلص<i className="gm-key is-run" />جاري<button type="button" className="gm-legendq" aria-expanded={legendOpen} aria-label="شرح الألوان" onClick={() => setLegendOpen(!legendOpen)}>؟</button>{legendOpen ? <span className="gm-legend-hint">البرتقالي = على المسار الحرج · لون الشريط = الحالة من الإنجاز المسجل · {rangeTxt}</span> : null}</div>
-            <div className="gm-arrowbar" dir="rtl">
+            <div className={`gm-arrowbar${arrMore ? ' is-more' : ''}`} dir="rtl" ref={arrRef} onScroll={syncArr}>
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
                 <span className="gm-arrcount">{arrowText}</span>
