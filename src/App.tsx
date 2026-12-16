@@ -1683,7 +1683,10 @@ export function App() {
         setToast('تمت إعادة التعديل');
     };
     const logEntry = (before: Project, after: Project) => logChange(before, after);
-    const update = (rawNext: Project, keepScen = false): boolean => {
+    const update = (rawNext: Project, keepScen = false, expectId?: string): boolean => {
+        // خانة رقم بتستنى ٣٠٠ مللي قبل ما تبعت — لو المستخدم بدّل المشروع في النص، التعديل ده بتاع مشروع
+        // تاني مش اللي قدامه دلوقتي: بنلغيه بهدوء، مفيش كتابة على الجديد ولا على القديم.
+        if (expectId && libRef.current.current !== expectId) return false;
         userEditedRef.current = libRef.current.current;
         // التعديل العادي مش بيمسح البديل المطبَّق: العلامة بتتبع المشروع مش الجلسة
         void keepScen;
@@ -2720,7 +2723,7 @@ export function App() {
     const scurveTicks = dayTicks(an.total, 1).map((tick) => tick);
     const setItem = (id: string, patch: Partial<Item>) => {
         const latest = projectRef.current;
-        update({ ...latest, items: latest.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+        update({ ...latest, items: latest.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) }, false, current.id);
     };
     const addHoliday = () => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayInput)) return;
@@ -2755,7 +2758,7 @@ export function App() {
         const items = latest.items.map((item) => (item.id === next.id ? next : item));
         const patch = { ...latest, items };
         projectRef.current = patch;
-        update(patch);
+        update(patch, false, current.id);
         if (rateChanged) {
             const beforeDur = durationOf(old);
             const afterDur = durationOf(next);
@@ -2877,7 +2880,7 @@ export function App() {
                 ? it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p))
                 : it.preds.concat([{ id: from, type: (patch.type || 'FS') as LinkType, lag: patch.lag || 0, src: 'user' as const }]) }
             : it)) };
-        projectRef.current = next; update(next);
+        projectRef.current = next; update(next, false, current.id);
         if (patch.lag !== undefined && patch.lag < 0) {
             setLkErr(true);
             setLkMsg(`تحذير: الفارق السالب (${patch.lag} يوم عمل) معناه تداخل — البند هيتزحزح قبل سابقه. اتطبّق زي ما طلبت.`);
@@ -2885,7 +2888,7 @@ export function App() {
     };
     const deleteLink = (to: string, from: string) => {
         const next = { ...project, items: project.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
-        projectRef.current = next; update(next);
+        projectRef.current = next; update(next, false, current.id);
     };
     const reverseLink = (to: string, from: string) => {
         const cur = project;
@@ -2894,12 +2897,12 @@ export function App() {
         const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it));
         if (reaches(stripped, to, from)) { setLkMsg('مينفعش تعكس الرابط ده: هيعمل دورة.'); return; }
         const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => p.id !== to).concat([{ id: to, type: link.type, lag: link.lag }]) } : it));
-        const next = { ...cur, items }; projectRef.current = next; update(next); setLkMsg('اتعكس الرابط.');
+        const next = { ...cur, items }; projectRef.current = next; update(next, false, current.id); setLkMsg('اتعكس الرابط.');
     };
     const clearSelLinks = () => {
         const s = new Set(sel);
         const next = { ...project, items: project.items.map((it) => ({ ...it, preds: it.preds.filter((p) => !(s.has(it.id) && s.has(p.id))) })) };
-        projectRef.current = next; update(next); setLkMsg('اتشالت العلاقات اللي بين البنود المحددة.');
+        projectRef.current = next; update(next, false, current.id); setLkMsg('اتشالت العلاقات اللي بين البنود المحددة.');
     };
 
     // نسخة احتياطية من الروابط: بتتحفظ في المتصفح، فالتفضية تفضل قابلة للرجوع حتى بعد إعادة تحميل الصفحة
@@ -5592,7 +5595,7 @@ export function App() {
         </section>}
 
         {page === 'crews' && <section className="boq-sec" id="boq-s-crews">
-        <Optimiser project={project} update={update} />
+        <Optimiser project={project} projectId={current.id} update={update} />
         </section>}
 
         {page === 'analysis' && <Suspense fallback={<p className="boq-muted">بنحمّل شاشة التحليل…</p>}><Dashboard project={project} schedule={schedule} an={an} title={current.name} onOpenItem={(id) => {
@@ -5832,7 +5835,7 @@ export function App() {
                 })}
                 {schedule.items.length > trackPageList.length ? <div className="boq-morerows"><button type="button" className="boq-btn" onClick={() => setTrackShown((n) => n + trackChunk)}>عرض المزيد ({arBand(schedule.items.length - trackPageList.length)} فاضل)</button><small>معروض {arBand(trackPageList.length)} من {arBand(schedule.items.length)}.</small></div> : null}
             </div>
-            <EvmPanel project={project} update={update} an={an} />
+            <EvmPanel project={project} projectId={current.id} update={update} an={an} />
             <DelayLog project={project} update={update} />
         </Group>
         </section>}
