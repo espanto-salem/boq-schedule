@@ -763,6 +763,11 @@ async function hardUpdate(): Promise<void> {
     window.location.replace(window.location.pathname + '?u=' + Date.now() + window.location.hash);
 }
 
+// مشروع تجريبي لسه زي ما هو (محدش عدّله ومش مربوط بحساب): مش نسخة المستخدم، فماينفعش
+// يبقى صف تاني في المكتبة جنب نسخته السحابية ولا يمنع فتح مشروع الحساب بعد الدخول
+const isPristineDemo = (e: { cloudId?: string; broken?: boolean; project?: Project }): boolean =>
+    !e.cloudId && !e.broken && !!e.project && (e.project as { demoSeed?: string }).demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE);
+
 function demoFingerprint(p: Project): string {
     return JSON.stringify([p.start, p.weekend, p.holidays || [], p.holidayPack, p.calendars || [], p.whatIf, p.lagCal, p.deadline || '', p.importedAsIs,
         p.items.map((i) => [i.id, i.code, i.name, i.trade, i.stage, i.qty, i.unit, i.prod, i.crew, i.manual, i.pin, i.rate, i.progress || 0, i.cstr, i.cal, i.preds.map((r) => [r.id, r.type, r.lag, r.status])])]);
@@ -2367,16 +2372,19 @@ export function App() {
         // على أي جهاز وبعد أي حذف — قبل كده كان uid() جديد فالمعرّف بيتغيّر مع كل استرجاع
         const id = 'i' + cid.replace(/^i/, '').slice(0, 5);
         const entry = { id, name: r.name, project: np, cloudId: cid, role };
+        // مفيش تكرار بالاسم: ديمو أصلي بنفس اسم المشروع السحابي بيتشال وقت الفتح (مش بيانات مستخدم)
+        const dropDemo = libRef.current.list.filter((x) => isPristineDemo(x) && (x.name || '').trim() === (r.name || '').trim()).map((x) => x.id);
+        const baseList = dropDemo.length ? libRef.current.list.filter((x) => !dropDemo.includes(x.id)) : libRef.current.list;
         const roleTxt = role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك';
         if (!alsoOpen) {
             // «نزّل على الجهاز»: بينزل المشروع في المكتبة من غير ما يقلب الصفحة اللي واقف عليها
-            commit({ current: libRef.current.current, list: libRef.current.list.concat([entry]) }, true);
+            commit({ current: libRef.current.current, list: baseList.concat([entry]) }, true);
             setCMsg(`اتنزّل «${r.name}» على جهازك (${roleTxt}) — تفتحه من مكتبة المشاريع.`);
             setToast(`تنزيل: ${r.name}`);
             return true;
         }
         setOpenId(null);
-        commit({ current: id, list: libRef.current.list.concat([entry]) }, true);
+        commit({ current: id, list: baseList.concat([entry]) }, true);
         void cm.setLastProject(cUser, cid);
         setCMsg(`اتفتح «${r.name}» (${roleTxt}).`);
         setLibOpen(false);
@@ -4141,7 +4149,11 @@ export function App() {
     };
     useEffect(() => {
         if (!ready || !loaded) return;
-        if (!(cUser || guestOn) || chosenFlag || setupOpen) return;
+        if (!(cUser || guestOn) || setupOpen) return;
+        // الديمو الأصلي مش مشروع المستخدم: لو هو اللي مفتوح والحساب عنده مشاريع، بنكمّل للمشروع السحابي
+        const curNow = libRef.current.list.find((e) => e.id === libRef.current.current);
+        const demoOnly = !!cUser && !!curNow && isPristineDemo(curNow) && !libRef.current.list.some((e) => !isPristineDemo(e));
+        if (chosenFlag && !demoOnly) return;
         const key = cUser ? cUser.uid : 'guest';
         if (autoOpenKey.current === key) return;
         const cur = libRef.current.current;
@@ -4483,7 +4495,7 @@ export function App() {
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className="boq-libmeta">{`${arBand((entry.project.items || []).length)}`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
-                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">اسم مكرر · {lib.list.filter((x) => x.name === entry.name).findIndex((x) => x.id === entry.id) + 1}</em> : null}{lastEditFor(entry) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(entry))}</em> : null}
+                                    {/^مشروع تجريبي/.test(entry.name || '') ? <span className="boq-savebadge">تجريبي</span> : null}{lib.list.filter((x) => x.name === entry.name).length > 1 ? <em className="boq-crow-id">{(() => { const twins = lib.list.filter((x) => x.name === entry.name); const cloudTwin = twins.some((x) => x.cloudId); if (!cloudTwin) return `اسم مكرر · ${twins.findIndex((x) => x.id === entry.id) + 1}`; return entry.cloudId ? 'النسخة السحابية — وفي نسخة على الجهاز بنفس الاسم' : 'نسخة على الجهاز — مش مربوطة بالسحابة، فيه نسخة سحابية بنفس الاسم'; })()}</em> : null}{lastEditFor(entry) ? <em className="boq-crow-id">آخر تعديل: {lastEditLabel(lastEditFor(entry))}</em> : null}
                                     <div className="boq-tools">
                                         {entry.id !== current?.id ? <button type="button" className="boq-btn" disabled={libOpening === entry.id} onClick={() => openEntry(entry.id)}>{libOpening === entry.id ? 'بيفتح…' : 'افتح'}</button> : <span className="boq-muted">مفتوح دلوقتي</span>}
                                         <button type="button" className="boq-btn is-quiet" onClick={() => saveEntryFile(entry.id)}>حفظ باسم (ملف)</button>
