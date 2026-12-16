@@ -1174,6 +1174,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             </div>
         </div>
         {viewToggle}{listMode ? listView : <>
+        <details className="boq-gadv" data-gantt-adv="1">
+        <summary className="boq-gadv-sum">خيارات متقدمة (CPM، الخط الأساس، الموارد، المعالم)</summary>
         {(() => {
             // أرقام حقيقية من الجدول المحسوب (CPM) — مفيش رقم مُقدَّر
             const real = schedule.items.filter((it) => !it.milestone);
@@ -1322,6 +1324,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span title={TERM_TIP.CP}><i className="boq-key is-critical" />المسار الحرج</span>
             <span title="الخطة الأصلية وقت تثبيت خط الأساس"><i className="boq-key is-base" />خط الأساس</span>
         </div> : null}
+        </details>
         <div className={`boq-gchartrow${drawMode ? ' is-drawmode' : ''}`}>
         <div ref={drawLayerRef} className="boq-gdrawlayer" aria-hidden="true">
             {draw ? <svg width="100%" height="100%" style={{ display: 'block' }}>
@@ -1416,8 +1419,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 {colVis('en') ? <span className="boq-gcol is-en" style={{ gridColumn: colIdx('en') }} title={`النهاية المبكرة: ${dstr(row.item.ef - 1)}`}>{dstrT(row.item.ef - 1)}</span> : null}
                                 {colVis('prog') ? <span className="boq-gcol is-prog" style={{ gridColumn: colIdx('prog') }} title={`نسبة الإنجاز المسجلة: ${row.item.progress || 0}%`}>{(row.item.progress || 0) > 0 ? `${row.item.progress}%` : '—'}</span> : null}
                                 {colVis('tf') ? <span className={`boq-gcol is-tf${row.item.tf > 0 ? '' : ' is-zero'}`} style={{ gridColumn: colIdx('tf') }} title={`الفائض الكلي (Total Float): ${row.item.tf} يوم`}>{row.item.tf}</span> : null}
-                                {onMilestone && colVis('act') ? <button type="button" style={{ gridColumn: colIdx('act') }} className={`boq-gms${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
-                                {colVis('act2') ? <button type="button" style={{ gridColumn: colIdx('act2') }} className="boq-ghide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button> : null}
+                                {onMilestone && (colVis('act') || PARITY) ? <button type="button" style={{ gridColumn: colIdx('act') }} className={`boq-gms${PARITY ? ' is-overlay' : ''}${row.item.milestone ? ' is-on' : ''}`} aria-label={row.item.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} title={row.item.milestone ? 'إلغاء المعلم (يرجع شريط عادي)' : 'تحويل البند لمعلم ◆ (معيّن أخضر على تاريخ بدايته)'} onClick={(event) => { event.stopPropagation(); onMilestone(row.item.id); }}>◆</button> : null}
+                                {colVis('act2') || PARITY ? <button type="button" style={{ gridColumn: colIdx('act2') }} className={`boq-ghide${PARITY ? ' is-overlay' : ''}`} aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" title="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={(event) => { event.stopPropagation(); setHidden((list) => list.concat([row.item.id])); }}>×</button> : null}
                             </div>
                             <div
                                 data-row-id={row.item.id}

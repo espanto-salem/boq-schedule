@@ -4975,6 +4975,20 @@ export function App() {
                 <button type="button" className="boq-gstreet-btn" aria-label="الشاشة" title="ملء الشاشة" onClick={() => document.querySelector<HTMLButtonElement>('.boq-gtools button[aria-label="ملء الشاشة"]')?.click()}><span aria-hidden="true">⛶</span><em>الشاشة</em></button>
                 <button type="button" className="boq-gstreet-btn" aria-label="تحميل" title="تحميل / طباعة" onClick={() => window.print()}><span aria-hidden="true">⤒</span><em>تحميل</em></button>
             </div>
+            <details className="boq-gadv-app">
+                <summary>خيارات العرض (جانت / شبكة AON / مقياس الزمن)</summary>
+                <div className="boq-pills">
+                    <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
+                    <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
+                </div>
+                {view === 'gantt' && <div className="boq-pills" role="group" aria-label="مقياس العرض">
+                    <button type="button" className={`boq-pill${zoom === 'fit' ? ' is-on' : ''}`} onClick={() => setZoom('fit')}>ملاءمة</button>
+                    <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يوم</button>
+                    <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوع</button>
+                    <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهر</button>
+                    <button type="button" className={`boq-pill${zoom === 'quarter' ? ' is-on' : ''}`} onClick={() => setZoom('quarter')}>ربع سنة</button>
+                </div>}
+            </details>
             {winW >= 700 ? (() => {
                 // مصدر واحد للعدّ: نفس دالة طابور المراجعة — البيانات المخزّنة، مش الجدول المحسوب
                 const pend = pendingDecisions(project);

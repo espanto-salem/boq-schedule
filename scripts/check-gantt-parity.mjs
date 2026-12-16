@@ -39,6 +39,7 @@ try {
         const lab = [...document.querySelectorAll('.boq-gbody > .boq-glabel.is-item')].find(vis);
         const gantt = document.querySelector('.boq-gantt');
         const legend = document.querySelector('.boq-legend');
+        const head = document.querySelector('.boq-ghead .boq-glabel');
         const legendKeys = legend ? [...legend.querySelectorAll('.boq-key')].filter(vis).length : 0;
         const legendInChart = !!(legend && gantt && gantt.contains(legend));
         const zoomGroup = [...document.querySelectorAll('[role="group"]')].find((g) => /مقياس العرض/.test(g.getAttribute('aria-label') || ''));
@@ -51,14 +52,23 @@ try {
             colW: lab ? Math.round(lab.getBoundingClientRect().width) : null,
             rowH: lab ? Math.round(lab.getBoundingClientRect().height) : null,
             legendKeys, legendInChart, zoomOpts, rowBtns: rowBtns.slice(0, 3), rows: rowBtns.length,
+            cols: head ? [...head.children].map((c) => (c.textContent || '').trim()).filter(Boolean) : [],
+            barH: (() => { const b2 = document.querySelector('.boq-gtrack .boq-bar'); return b2 ? Math.round(b2.getBoundingClientRect().height) : null; })(),
+            street: document.querySelectorAll('.boq-gstreet-btn').length,
+            advCollapsed: (() => { const d = document.querySelector('.boq-gantt > .boq-gadv'); return !!d && !d.open; })(),
             rowsMissing: rowBtns.filter((labels) => !(labels.some((l) => l.includes('معلم')) && labels.some((l) => l.includes('إخفاء')))).length,
             unmeasured: { '.gd-quick-label small': quick },
         };
     });
 
     if (measured.colW === null) defects.push('مش لاقي صف نشاط في الجانت على 1440 — الفحص ما وصلش للشاشة');
-    else if (Math.abs(measured.colW - 240) > 2) defects.push(`عمود الأنشطة ${measured.colW}px — المطلوب 240`);
-    if (measured.rowH !== null && Math.abs(measured.rowH - 34) > 1) defects.push(`ارتفاع صف النشاط ${measured.rowH}px — المطلوب 34`);
+    const wantCols = ['#', 'البند', 'المدة'];
+    const gotCols = (measured.cols || []).filter(Boolean);
+    if (gotCols.join('|') !== wantCols.join('|')) defects.push(`أعمدة الجدول (${gotCols.join(' / ')}) — المطلوب (${wantCols.join(' / ')})`);
+    if (measured.rowH !== null && Math.abs(measured.rowH - 47) > 1) defects.push(`ارتفاع صف النشاط ${measured.rowH}px — المطلوب 47`);
+    if (measured.barH !== null && Math.abs(measured.barH - 22) > 1) defects.push(`ارتفاع البار ${measured.barH}px — المطلوب 22`);
+    if (measured.street !== 4) defects.push(`أزرار الشارع ${measured.street} — المطلوب 4`);
+    if (!measured.advCollapsed) defects.push('بلوك «خيارات متقدمة» مش موجود أو مفتوح افتراضيًا');
     if (!measured.legendInChart) defects.push('الليجند مش جوه الرسم');
     if (measured.legendKeys !== 3) defects.push(`مفاتيح الليجند ${measured.legendKeys} — المطلوب 3`);
     // كل صف بند لازم يكون فيه بالظبط: زر المعلم + زر الإخفاء

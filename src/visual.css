@@ -801,3 +801,39 @@ html body .boq-gantt .boq-gdur-h { width: 60px !important; min-width: 60px !impo
 /* صف 47px بالـspecificity الصح (فيه قاعدة height:auto !important أعلى) */
 html body .boq-gantt .boq-gbody > .boq-glabel.is-item,
 html body .boq-gantt .boq-gbody > .boq-gtrack { height: 47px !important; min-height: 47px !important; max-height: 47px !important; box-sizing: border-box !important; }
+/* الأدوات المتقدمة: بلوك مطوي تحت الشارت */
+.boq-gantt > .boq-gadv { order: 2; margin: 8px 0 0; }
+.boq-gantt > .boq-gchartrow { order: 1; }
+.boq-gantt > .boq-gcards { order: 3; }
+.boq-gadv-sum { cursor: pointer; font-size: 12.5px; color: var(--ds-ink-3); padding: 6px 2px; list-style: none; }
+.boq-gadv-sum::-webkit-details-marker { display: none; }
+.boq-gadv-sum::before { content: '▸ '; }
+.boq-gadv[open] > .boq-gadv-sum::before { content: '▾ '; }
+
+/* خط اليوم زي المرجع: أحمر متقطع + بادج «اليوم» */
+html body .boq-gantt .boq-today { border-left: 2px dashed #E5484D !important; opacity: 1 !important; z-index: 4; }
+html body .boq-gantt .boq-today::before { content: 'اليوم'; position: absolute; top: -2px; inset-inline-start: -18px; background: #E5484D; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 5px; }
+
+/* الشيبس والتلميحات مش في الشارع: الشيبس تحت الشارت، والتلميحات مخفية */
+#boq-s1 { display: flex; flex-direction: column; }
+#boq-s1 > .boq-gsum { order: 3; }
+#boq-s1 > .boq-group { order: 1; }
+html body .boq-gantt > .boq-muted,
+html body .boq-gantt > .boq-hint { display: none !important; }
+
+/* صف المجموعة: بدون شريط rollup رمادي (المرجع مفيهوش) */
+html body .boq-gantt .boq-grollup { display: none !important; }
+/* أزرار الصف (معلم/إخفاء) في التصميم البسيط: فوق خلية الاسم، بتظهر عند المرور */
+html body .boq-gantt .boq-glabel.is-item { position: relative; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay { position: absolute; top: 50%; transform: translateY(-50%); width: 20px; min-width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: var(--ds-ink-3); opacity: 0; z-index: 5; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-gms { inset-inline-start: 62px; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-ghide { inset-inline-start: 40px; }
+html body .boq-gantt .boq-glabel.is-item:hover > button.is-overlay,
+html body .boq-gantt .boq-glabel.is-item:focus-within > button.is-overlay { opacity: 1; }
+#boq-s1 .boq-group > .boq-gadv-app { order: 3; margin: 0 0 8px; }
+.boq-gadv-app > summary { cursor: pointer; font-size: 12.5px; color: var(--ds-ink-3); padding: 6px 2px; list-style: none; }
+.boq-gadv-app > summary::-webkit-details-marker { display: none; }
+.boq-gadv-app > summary::before { content: '▸ '; }
+.boq-gadv-app[open] > summary::before { content: '▾ '; }
+/* الموبايل عنده تولباره الخاص — بلوك خيارات العرض للديسكتوب بس */
+@media (max-width: 480px) { .boq-gadv-app { display: none !important; } }
