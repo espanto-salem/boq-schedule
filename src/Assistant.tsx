@@ -1,5 +1,5 @@
 import { APP_BILLING_REPLY, isAppBillingQuestion } from './billingQuestion';
-import { ensureAiConsent } from './ai';
+import { aiErrorMessage, ensureAiConsent } from './ai';
 import { aiFetch, aiFailureMessage } from './aiGateway';
 import { TRIAL_TXT } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
@@ -550,6 +550,8 @@ function buildOps(raw: unknown, items: Item[], command: string): CmdOp[] {
 }
 
 async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
+    // نفس حاجز الموافقة بتاع باقي مسارات الذكاء: مفيش إرسال بيانات مشروع قبل موافقة المستخدم
+    if (!ensureAiConsent()) throw new Error('no-consent');
     const list = items.map((it) => `${it.code || '-'}|${it.name}`).join('\n');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
@@ -596,7 +598,7 @@ function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Pro
             if (!built.length) setErr('مفهمتش الأمر ده كتعديل على الجدول. جرّب صيغة زي: «اربط بند العزل بعد بند المحارة» أو «خلي مدة بند الدهانات 10 أيام».');
             else { setOps(built); onConsume(); }
         } catch (error) {
-            setErr(String((error as Error).message || '') || 'الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+            setErr(aiErrorMessage(error));
         } finally {
             setBusy(false);
         }
@@ -798,7 +800,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
             setDraft(reply.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '').replace(/`{1,3}/g, '').trim());
             onConsume();
         } catch (error) {
-            setErr(String((error as Error).message || '') || 'الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+            setErr(aiErrorMessage(error));
         } finally {
             setBusy(false);
         }

@@ -23,6 +23,28 @@ export const ensureAiConsent = (): boolean => {
     return true;
 };
 
+/** كل كود خطأ داخلي في مسارات الذكاء ليه رسالة عربية — مفيش كود خام بيوصل للمستخدم */
+export const aiErrorMessage = (error: unknown): string => {
+    const raw = String((error as Error)?.message || error || '').trim();
+    if (/[\u0600-\u06FF]/.test(raw)) return raw;
+    switch (raw) {
+        case 'no-consent': return AI_NO_CONSENT_MSG;
+        case 'no json': return 'الرد اللي رجع من خدمة الذكاء مش مفهوم — جرّب تاني.';
+        case 'empty': return 'خدمة الذكاء رجعت رد فاضي — جرّب تاني.';
+        case 'too few':
+        case 'too few prices':
+        case 'empty alts': return 'خدمة الذكاء رجعت نتيجة ناقصة — جرّب تاني.';
+        case 'busy': return 'خدمة الذكاء مضغوطة دلوقتي — استنى دقيقة وجرّب تاني.';
+        case 'slow': return 'خدمة الذكاء اتأخرت في الرد — جرّب تاني.';
+        case 'down': return AI_UNAVAILABLE_TEXT;
+        case 'audit parse': return 'مقدرتش أقرا نتيجة المدقق — جرّب تاني.';
+        default: break;
+    }
+    const http = raw.match(/^http (\d{3})$/);
+    if (http) return `خدمة الذكاء رجعت خطأ (كود ${http[1]}) — جرّب تاني.`;
+    return AI_UNAVAILABLE_TEXT;
+};
+
 const PROMPT_HEAD = `انت مهندس تخطيط مصري خبير في جداول التنفيذ للمباني (مدني، معماري، صحي، كهرباء).
 هديك بنود مقايسة بكمياتها. لكل بند قدّر:
 - trade: واحد من civil, arch, plumbing, electrical, mech (mech = ميكانيكا وغاز: مواسير الغاز والكمبروسور والديسبنسر والخزانات)
