@@ -297,9 +297,9 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const zoomKeys = (Object.keys(ZOOMS) as ZoomKey[]).filter((k) => !(narrow && k === 'fit'));
     return (
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
-            <details className="gm-adv">
+            <details className="gm-adv" onToggle={() => { window.setTimeout(syncArr, 60); }}>
             <summary className="gm-adv-sum">خيارات متقدمة (المقياس، العرض، العلاقات، حفظ الخطة)</summary>
-            <div className="gm-toolrow">
+            <div className={`gm-toolrow${arrMore ? ' is-more' : ''}`} ref={arrRef} onScroll={syncArr}>
             <div className="gm-zooms" dir="rtl" title="اسحب الجدول بالعرض علشان تشوف باقي المدة">
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
@@ -309,7 +309,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 ))}
             </div>
             <div className="gm-legend" dir="rtl"><i className="gm-key is-crit" />حرج<i className="gm-key is-norm" />عادي<i className="gm-key is-done" />خلص<i className="gm-key is-run" />جاري<button type="button" className="gm-legendq" aria-expanded={legendOpen} aria-label="شرح الألوان" onClick={() => setLegendOpen(!legendOpen)}>؟</button>{legendOpen ? <span className="gm-legend-hint">البرتقالي = على المسار الحرج · لون الشريط = الحالة من الإنجاز المسجل · {rangeTxt}</span> : null}</div>
-            <div className={`gm-arrowbar${arrMore ? ' is-more' : ''}`} dir="rtl" ref={arrRef} onScroll={syncArr}>
+            <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
                 <span className="gm-arrcount">{arrowText}</span>
