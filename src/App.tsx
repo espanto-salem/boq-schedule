@@ -4199,6 +4199,8 @@ export function App() {
     const demoCleanupDone = useRef(false);
     useEffect(() => {
         if (!loaded || !cUser || !cloudLoaded || demoCleanupDone.current) return;
+        // قايمة فاضية معناها إن الواتشر لسه ماجابتش حاجة — ما نعلّمش إن التنضيف خلص
+        if (!cRows.length) return;
         const list = libRef.current.list;
         const cloudNames = new Set(cRows.map((r) => (r.name || '').trim()));
         const drop = list.filter((e) => isPristineDemo(e) && cloudNames.has((e.name || '').trim())).map((e) => e.id);
