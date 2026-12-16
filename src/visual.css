@@ -756,3 +756,48 @@ html[data-boq-theme="light"] body .boq-tools > .boq-pills:first-child .boq-pill.
 /* شيب «في الموعد»: الأخضر على أرضية الشيب الغامقة كان 2.39:1 — نسخة أفتح في الليلي */
 html[data-boq-theme="midnight"] .boq-gsum-chip.is-ok { color: #7ee2a8; border-color: rgba(126, 226, 168, .35); background: rgba(46, 158, 91, .16); }
 html[data-boq-theme="light"] .boq-gsum-chip.is-ok { color: #1d7a4d; }
+
+/* ===== الجانت البسيط (مرجع مصطفى 16/12): 3 أعمدة، صف 47، بار 22، أسابيع ===== */
+.boq-gantt { --boq-row: 47px; }
+.boq-gantt .boq-glabel.is-item,
+.boq-gantt .boq-gtrack { height: 47px !important; min-height: 47px !important; max-height: 47px !important; box-sizing: border-box; }
+html body .boq-gantt .boq-bar { height: 22px !important; top: 50% !important; transform: translateY(-50%) !important; border-radius: 999px !important; }
+.boq-gantt .boq-bar em,
+.boq-gantt .boq-gdays { display: none !important; }
+.boq-gantt .boq-rcell { border-inline-start: 1px solid var(--ds-hairline); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--ds-ink-3); }
+.boq-gantt .boq-month { border-inline-start: 1px solid var(--ds-hairline); font-weight: 700; }
+.boq-gantt .boq-glabel.is-item .boq-gname { font-size: 13px; }
+.boq-gantt .boq-gbody > .boq-glabel.is-item > .boq-gnum.is-wbs { font-size: 12px; color: var(--ds-ink-3); }
+/* عمود المدة لازم يبان (كان عرضه صفر فالعنوان والخانة بيتقفلوا) */
+html body .boq-gantt .boq-gdur,
+html body .boq-gantt .boq-gdur-h { width: 60px !important; min-width: 60px !important; max-width: 60px !important; box-sizing: border-box; }
+
+/* ===== شارع الجدول: 4 أيقونات، والشارت بعده على طول، والباقي تحته ===== */
+.boq-gstreet { display: inline-flex; gap: 8px; align-items: stretch; margin: 0 0 10px; }
+.boq-gstreet-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 62px; padding: 7px 6px; border-radius: 12px; border: 1px solid var(--ds-line); background: var(--ds-raised); color: var(--ds-ink-2); cursor: pointer; }
+.boq-gstreet-btn span { font-size: 17px; line-height: 1; }
+.boq-gstreet-btn em { font-style: normal; font-size: 11px; }
+.boq-gstreet-btn:hover { border-color: var(--ds-blue); color: var(--ds-ink); }
+
+/* ترتيب: الشارع → الشارت → الباقي */
+#boq-s1 .boq-group { display: flex; flex-direction: column; }
+#boq-s1 .boq-group > .boq-h2 { order: 0; }
+#boq-s1 .boq-group > .boq-gstreet { order: 1; }
+#boq-s1 .boq-group > .boq-gantt { order: 2; }
+#boq-s1 .boq-group > .boq-linkbar { order: 3; }
+#boq-s1 .boq-group > .boq-sugbar { order: 4; }
+#boq-s1 .boq-group > *:not(.boq-h2):not(.boq-gstreet):not(.boq-gantt):not(.boq-linkbar):not(.boq-sugbar) { order: 5; }
+
+/* جوه كارت الجانت: الشارت الأول، والأدوات تحته */
+.boq-gantt { display: flex; flex-direction: column; }
+.boq-gantt > .boq-gchartrow { order: 1; }
+.boq-gantt > .boq-gsum-inline,
+.boq-gantt > .boq-gswitches,
+.boq-gantt > .boq-gtools,
+.boq-gantt > .boq-gpan-note,
+.boq-gantt > .boq-gplanbar,
+.boq-gantt > .boq-legend.is-parity { order: 2; }
+.boq-gantt > .boq-gcards { order: 3; }
+/* صف 47px بالـspecificity الصح (فيه قاعدة height:auto !important أعلى) */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item,
+html body .boq-gantt .boq-gbody > .boq-gtrack { height: 47px !important; min-height: 47px !important; max-height: 47px !important; box-sizing: border-box !important; }

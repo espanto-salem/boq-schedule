@@ -107,7 +107,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const style: Record<string, string> = {};
         {
             const nameW = Math.min(500, Math.max(260, gNameW > 0 ? gNameW : 340));
-            style['--boq-name'] = (typeof window !== 'undefined' && window.innerWidth >= 1024 && !gNameManual) ? '240px' : `${nameW + 316}px`;
+            style['--boq-name'] = (typeof window !== 'undefined' && window.innerWidth >= 1024 && !gNameManual) ? '320px' : `${nameW + 316}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
         return style as React.CSSProperties;
@@ -249,7 +249,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [showDates, setShowDates] = useState(true);
     // على الشاشات الضيقة بنبدأ مخفيين «الكود» و«الفائض» عشان الاسم يبقى مقروء — ويرجعوا من زرار «الأعمدة» عادي
     // افتراضياً: الكود/الوحدة/المدة/الفائض مقفولين، والإنجاز % ظاهر
-    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, ['code', 'unit', 'dur', 'tf']);
+    const [hideColsRaw, setHideCols] = useLocalState(`boq.gchide.${projKey}.v1`, ['code', 'unit', 'tf']);
     const hideCols: string[] = Array.isArray(hideColsRaw) ? (hideColsRaw as string[]) : [];
     const showCode = !hideCols.includes('code');
     // عرض عمود الاسم: بيتظبط لوحده على أطول اسم لحد 480px، إلا لو المستخدم سحب العمود بنفسه
@@ -1030,7 +1030,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const COL_PX: Record<string, number> = { wbs: 28, prog: 52, code: 26, name: fit ? 190 : (WIDE ? 160 : 150), unit: 56, dur: 60, st: 74, en: 74, tf: 44, act: 22, act2: 22 };
     // ta3mir parity: عمود الأنشطة = الاسم + نسبة الإنجاز بس، على الشاشات الواسعة
     const PARITY = WIDE;
-    const wantedCols: string[] = PARITY ? ['name', ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])] : ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
+    const wantedCols: string[] = PARITY ? ['wbs', 'name', 'dur'] : ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
     const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
@@ -1061,6 +1061,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     }
     const firstWork = ((Math.max(...project.weekend) + 1) % 7);
     const rulerSegs: { label: string; from: number; to: number; key?: number }[] = [];
+    let lastMonthKey = -1; let weekNo = 0;
     for (let day = -padB; day < total + padA; day += 1) {
         const d = dateAt(day);
         // مفيش خلايا محور بعد نهاية المشروع (كانت آخر الخلايا بتتكرر بنفس تاريخ النهاية)
@@ -1074,7 +1075,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             continue;
         }
         const last = rulerSegs[rulerSegs.length - 1];
-        if (day === -padB || d.getUTCDay() === firstWork) { if (last) last.to = day; rulerSegs.push({ label: showMonths ? String(d.getUTCDate()) : MONTH_SHORT[d.getUTCMonth()], from: day, to: total + padA }); }
+        if (day === -padB || d.getUTCDay() === firstWork) {
+            if (last) last.to = day;
+            // المرجع: أسابيع W1..W4 جوّه كل شهر
+            const mk = d.getUTCFullYear() * 12 + d.getUTCMonth();
+            if (mk !== lastMonthKey) { lastMonthKey = mk; weekNo = 0; }
+            weekNo += 1;
+            rulerSegs.push({ label: `W${weekNo}`, from: day, to: total + padA });
+        }
     }
     if (rulerSegs.length > 0) rulerSegs[rulerSegs.length - 1].to = total + padA;
     const yearSegs: { label: string; from: number; to: number }[] = [];
@@ -1085,7 +1093,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     });
     const axis = (
         <div className="boq-axiswrap">
-            {showMonths && !monthMode ? <div className="boq-years">
+            {false && showMonths && !monthMode ? <div className="boq-years">
                 {yearSegs.map((y) => <span key={'y' + y.from} className="boq-year" style={{ left: `${X(y.from)}%`, width: `${pct(y.to - y.from, span)}%` }}>{y.label}</span>)}
             </div> : null}
             {showMonths && !monthMode ? <div className="boq-months">
@@ -1150,7 +1158,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.filter((k) => !(PARITY && k === 'dur')).map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>

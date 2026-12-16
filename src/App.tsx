@@ -4968,18 +4968,12 @@ export function App() {
             {hasPrices && priceSplit.mixed ? <span className="boq-gsum-chip">سعر <b>مختلط</b></span> : null}
         </div>
         <Group label="الجدول الزمني" heading>
-            <div className="boq-tools">
-                <div className="boq-pills">
-                    <button type="button" className={`boq-pill${view === 'gantt' ? ' is-on' : ''}`} onClick={() => setView('gantt')}>جانت</button>
-                    <button type="button" className={`boq-pill${view === 'net' ? ' is-on' : ''}`} onClick={() => setView('net')}>شبكة AON</button>
-                </div>
-                {view === 'gantt' && <div className="boq-pills" role="group" aria-label="مقياس العرض">
-                    <button type="button" className={`boq-pill${zoom === 'fit' ? ' is-on' : ''}`} onClick={() => setZoom('fit')}>ملاءمة</button>
-                    <button type="button" className={`boq-pill${zoom === 'day' ? ' is-on' : ''}`} onClick={() => setZoom('day')}>يوم</button>
-                    <button type="button" className={`boq-pill${zoom === 'week' ? ' is-on' : ''}`} onClick={() => setZoom('week')}>أسبوع</button>
-                    <button type="button" className={`boq-pill${zoom === 'month' ? ' is-on' : ''}`} onClick={() => setZoom('month')}>شهر</button>
-                    <button type="button" className={`boq-pill${zoom === 'quarter' ? ' is-on' : ''}`} onClick={() => setZoom('quarter')}>ربع سنة</button>
-                </div>}
+            {/* الشارع البسيط: 4 أيقونات بس زي المرجع — الباقي في «خيارات متقدمة» تحت الشارت */}
+            <div className="boq-gstreet" role="toolbar" aria-label="أدوات الجدول">
+                <button type="button" className="boq-gstreet-btn" aria-label="تصدير" title="تصدير" onClick={() => setExportOpen(true)}><span aria-hidden="true">⤓</span><em>تصدير</em></button>
+                <button type="button" className="boq-gstreet-btn" aria-label="تصغير" title="تصغير المقياس" onClick={() => document.querySelector<HTMLButtonElement>('.boq-gvzoom button[aria-label="تصغير المقياس"]')?.click()}><span aria-hidden="true">−</span><em>تصغير</em></button>
+                <button type="button" className="boq-gstreet-btn" aria-label="الشاشة" title="ملء الشاشة" onClick={() => document.querySelector<HTMLButtonElement>('.boq-gtools button[aria-label="ملء الشاشة"]')?.click()}><span aria-hidden="true">⛶</span><em>الشاشة</em></button>
+                <button type="button" className="boq-gstreet-btn" aria-label="تحميل" title="تحميل / طباعة" onClick={() => window.print()}><span aria-hidden="true">⤒</span><em>تحميل</em></button>
             </div>
             {winW >= 700 ? (() => {
                 // مصدر واحد للعدّ: نفس دالة طابور المراجعة — البيانات المخزّنة، مش الجدول المحسوب
