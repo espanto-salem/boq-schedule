@@ -1,82 +1,79 @@
-# بوابة الذكاء (gadwal-ai) — مزوّدين مجانيين بترتيب وتحويل تلقائي
+# بوابة الذكاء (gadwal-ai)
 
-## ليه البوابة دي موجودة
+## القرار اللي بتحكمها
 
-كل خواص الذكاء في «جدول» كانت بتكلم مزوّد واحد بس (`text.pollinations.ai`) من المتصفح، من غير أي بديل.
-المزوّد ده اتغيّر عنده حاجتين:
+التطبيق ده بيتباع، فبيانات مشاريعه (أسماء بنود، كميات، أسعار، إجمالي تكلفة) مش بتتبعت لمزوّد مجاني
+بيستخدم المحتوى للتدريب. عشان كده:
 
-- موديل `openai` (اللي التطبيق بيبعته) بيرجع **400** — `Invalid model or alias: "openai/gpt-6-luna:classic"`،
-  يعني الاسم القديم بقى بيحلّ لموديل متقاعد. اتقاس ٣ مرات في ١٦ ديسمبر ٢٠٢٦ بنفس النتيجة.
-- الطبقة المجانية بقت **رد واحد كل ٤٥ ثانية لكل IP** (`402 FREE_LIMIT`)، فأي خاصية بتعمل أكتر من نداء ورا بعض بتقع.
+- **مزوّد واحد بس: Cloudflare Workers AI.** مفيش تحويل صامت لأي مزوّد تاني. لو وقف، الخاصية بتقول
+  للمستخدم «خدمة الذكاء مش متاحة دلوقتي» وبتقف — مش بتحاول عند حد تاني.
+- **كل طلب لازم يكون معاه Firebase ID token صالح.** البوابة بتتحقق من التوقيع (RS256) بمفاتيح
+  Google العامة وبتفحص `aud` و`iss` و`exp` و`iat`، وأي طلب من غير توكن صحيح بيترفض.
+  فحص الـOrigin لوحده مش حماية (أي حد يزوّره بـcurl)، فمش معتمد عليه.
+- **حد استخدام يومي لكل مستخدم (uid)** في KV — افتراضي ٦٠ طلب/يوم، والرد لما يتعدى الحد رسالة عربية واضحة.
 
-البوابة دي بتحط طبقة واحدة قدام كل النداءات: المفاتيح على السيرفر، والتبديل بين المزوّدين تلقائي.
+مزوّدي Gemini وGroq وMistral وOpenRouter كودهم موجود في `src/index.js` تحت `INACTIVE_PROVIDERS`
+للمرجع بس، **ومش بيتنادى**. Pollinations اتشال من الكود ومن الـCSP بالكامل.
 
-## الترتيب والحدود (من صفحات المزوّدين نفسها، ١٦ ديسمبر ٢٠٢٦)
-
-| # | المزوّد | الحد المجاني | كارت؟ | متوافق OpenAI؟ | ليه في الترتيب ده |
-|---|---------|---------------|-------|-----------------|--------------------|
-| 1 | Google Gemini (AI Studio) | موديلات `gemini-3.8-flash` و`gemini-3.5-flash-lite` مجانية (Free of charge). الـRPM/RPD لكل موديل بتظهر في AI Studio | لأ | لأ (`generateContent`) — محوّل مكتوب هنا | أحسن عربي وأكبر سقف يومي |
-| 2 | Groq | `openai/gpt-oss-120b`: 10 RPM / 100 RPD / 8K TPM / 200K TPD (على مستوى الحساب) | لأ | أيوه | سريع جدًا وJSON منتظم |
-| 3 | Mistral (free tier) | الأرقام بتظهر في Console بتاعهم بعد التسجيل (مش منشورة على صفحة الـdocs) | لأ (تأكيد موبايل) | أيوه | احتياطي تالت بمفتاح تاني |
-| 4 | OpenRouter `:free` | 20 RPM و **50 طلب/يوم** (لو مفيش رصيد)، 1000/يوم لو فيه ١٠$ رصيد | لأ | أيوه | الحساب موجود بالفعل، بس سقفه اليومي صغير فمش ينفع عمود فقري |
-| 5 | Cloudflare Workers AI | 10,000 neurons/يوم (مثال: llama-3.1-8b ≈ 4.1k neurons لكل 1M إدخال و34.9k لكل 1M إخراج) | لأ | لأ (binding) | مجاني على نفس حساب الـWorker، من غير أي مفتاح |
-| 6 | Pollinations (بدون مفتاح) | رد واحد كل ٤٥ ثانية لكل IP — **ومكسور حاليًا** | لأ | أيوه | آخر محاولة بس |
-
-ملاحظة مهمة: موديلات OpenRouter المجانية اللي شغالة دلوقتي بتتقفل وتتفتح، والافتراضي هنا
-`z-ai/glm-5.3:free` — لو اتقفل، غيّره من `OPENROUTER_MODEL` (القائمة: `GET https://openrouter.ai/api/v1/models` واختار اللي آخره `:free`).
-
-## الحسابات (كلها مجانية، بدون كارت — بتتعمل من صاحب التطبيق)
-
-1. **Cloudflare** (بتستضيف البوابة): https://dash.cloudflare.com/sign-up — إيميل + باسورد، مفيش كارت.
-2. **Google AI Studio** (مفتاح Gemini): https://aistudio.google.com/apikey — «Create API key» على حساب جوجل.
-3. **Groq**: https://console.groq.com — تسجيل بجوجل، بعدها API Keys → Create.
-4. **Mistral**: https://console.mistral.ai — تسجيل، تأكيد موبايل، بعدها API Keys.
-5. **OpenRouter**: الحساب موجود خلاص (`OpenRouter API key (Gadwal)` في الـvault) — مفيش خطوة جديدة.
-
-المفاتيح **مش** بتتبعت في شات ولا بتتحفظ في الريبو. بتتحط أسرار على الـWorker:
+## إعداد Cloudflare (مرة واحدة)
 
 ```bash
 cd worker
-npx wrangler login                     # يفتح المتصفح، تسجيل دخول Cloudflare
-npx wrangler secret put GEMINI_KEY     # الصق المفتاح لما يطلبه
-npx wrangler secret put GROQ_KEY
-npx wrangler secret put MISTRAL_KEY
-npx wrangler secret put OPENROUTER_KEY
-npx wrangler deploy                    # بيطبع اللينك: https://gadwal-ai.<subdomain>.workers.dev
+npx wrangler login                                  # تسجيل دخول Cloudflare (مجاني، بدون كارت)
+npx wrangler kv namespace create AI_LIMIT           # بيطبع id — حطّه في wrangler.toml
+npx wrangler deploy                                 # بيطبع اللينك: https://gadwal-ai.<subdomain>.workers.dev
 ```
 
-## التفعيل في التطبيق (خطوتين بعد الـdeploy)
+المطلوب قبل الـdeploy:
 
-1. `src/aiGateway.ts`: حط اللينك في `AI_PROXY_URL` (من غير `/` في الآخر).
-2. الـCSP: ضيف نفس الدومين في `connect-src` في `firebase.json` و`devops/firebase.json`، مثلًا:
-   `... https://text.pollinations.ai https://gadwal-ai.<subdomain>.workers.dev ...`
+1. `[[kv_namespaces]]` في `wrangler.toml` مفتوح ومكتوب فيه الـ`id` بتاع `AI_LIMIT`.
+2. `FIREBASE_PROJECT_ID` في `[vars]` = `mira-39d2d` (نفس مشروع Firebase بتاع التطبيق).
+3. `DAILY_LIMIT` = 60 (أو أي رقم تقرره).
 
-قبل الخطوتين دول التطبيق بيفضل على المسار القديم زي ما هو — مفيش أي كسر.
+من غير الـKV البوابة بترفض كل الطلبات برسالة إعداد (fail closed) — مقصود، عشان مفيش شغل من غير حد.
 
-## التحقق إنه شغال فعلًا
+## التحقق
 
 ```bash
 curl -s https://gadwal-ai.<subdomain>.workers.dev/health | python3 -m json.tool
 ```
 
-كل مزوّد بيظهر بـ`ok: true/false` و`status` و`ms` و`error`. متقولش «شغال» على أي مزوّد قبل ما تشوف `ok: true` في الرد ده.
+بيرجّع الإعدادات بس (من غير أي نداء موديل ومن غير توكن):
+
+- `providers[].configured` — هل الـbinding موجود
+- `limit.store` — لازم تكون `kv`؛ لو `missing` يبقى الـKV مش متظبط
+- `auth` — `firebase-id-token`
+- `chain` — لازم تكون `["workers-ai"]` بس
+
+ونداء حقيقي واحد (بيتطلب توكن مستخدم مسجّل):
+
+```bash
+curl -s -H "Authorization: Bearer <ID_TOKEN>" "https://gadwal-ai.<subdomain>.workers.dev/health?probe=1"
+```
 
 ## شكل الـAPI
 
 ```
-POST /v1/chat
+POST /v1/chat        Authorization: Bearer <Firebase ID token>
 { "messages": [{"role":"user","content":"..."}], "json": true, "maxTokens": 2048 }
 
-200 { "ok": true,  "text": "...", "provider": "gemini", "model": "...", "tried": [...] }
-200 { "ok": false, "message": "خدمة الذكاء مش متاحة دلوقتي — ...", "tried": [...] }
+200 { "ok": true,  "text": "...", "provider": "workers-ai", "model": "...", "used": 3, "limit": 60 }
+200 { "ok": false, "code": "unavailable", "message": "خدمة الذكاء مش متاحة دلوقتي — ..." }
+401 { "ok": false, "code": "auth", "message": "خصائص الذكاء محتاجة تسجيل دخول بحساب — ..." }
+429 { "ok": false, "code": "quota", "message": "وصلت لحد استخدام الذكاء النهاردة..." }
+500 { "ok": false, "code": "config", "message": "خدمة الذكاء مش متظبطة على السيرفر — كلّم المطور." }
 ```
 
-`tried` بيوضح كل مزوّد جرّب، وليه اتخطى (مفيش مفتاح / في فترة تهدئة) أو فشل (الكود والرسالة) — ده اللي بيخلي التشخيص بعد كده دقيقة واحدة.
+## التفعيل في التطبيق
+
+`src/aiGateway.ts` فيه `AI_PROXY_URL` مضبوط على لينك الـWorker، والـCSP في `firebase.json` و
+`devops/firebase.json` بيسمح بيه. المتصفح مابيبعتش أي مفتاح — التوكن بس.
+
+**ترتيب النشر مهم:** التطبيق الأول (اللي بيبعت التوكن)، وبعده الـWorker (اللي بقى بيتحقق منه).
+العكس هيقفل الذكاء مؤقتًا على النسخة القديمة اللي لسه مش بتبعت توكن.
 
 ## ملاحظات
 
-- المفاتيح كلها على السيرفر. الـbundle فيه لينك البوابة بس.
-- الـCORS بيقبل `*.web.app` و`*.firebaseapp.com` و`localhost` بس.
-- الـWorker المجاني: 100,000 طلب/يوم و10ms CPU لكل طلب — كفاية جدًا للاستخدام ده.
-- فترة التهدئة في الذاكرة داخل الـWorker (بتتصفّر مع إعادة التشغيل) — كفاية، ولو عايز تهدئة مشتركة بين النسخ استخدم KV.
-- لو الاستخدام كبر: ممكن نضيف حد طلبات لكل IP (KV/Durable Object) أو Turnstile على زرار الميزة.
+- حد KV مش ذرّي (get ثم put)، فالزيادة تقريبية — كفاية كحد استخدام، مش محاسبة.
+- الـWorker المجاني: 100,000 طلب/يوم و10ms CPU لكل طلب، وWorkers AI: 10,000 neurons/يوم.
+- لو الاستخدام كبر: Durable Object بدل KV لحد ذرّي، أو Turnstile على زرار الميزة.

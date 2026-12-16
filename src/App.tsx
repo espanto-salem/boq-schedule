@@ -54,7 +54,7 @@ import { KbPanel } from './KbPanel';
 import { SectorTemplates } from './SectorTemplates';
 import { projectFromTemplate, type TemplateLike } from './templateApply';
 import { ReviewPanel } from './Review';
-import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, geminiKey, setAiConsent, setGeminiKey } from './ai';
+import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, setAiConsent } from './ai';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Optimiser } from './Optimiser';
 import { Network } from './Network';
@@ -4071,7 +4071,7 @@ export function App() {
         if (!targets.length) return;
         setPriceBusy(true);
         setPriceProg({ done: 0, total: Math.max(1, Math.ceil(targets.length / 25)) });
-        setPriceNote('بيسأل النظام المجاني عن أسعار السوق المصري… الخدمة المجانية بترد كل 45 ثانية تقريباً، فأول سعر ممكن ياخد دقيقة أو أكتر — سيب الصفحة مفتوحة والشريط شغال.');
+        setPriceNote('بيسأل خدمة الذكاء عن أسعار السوق المصري… سيب الصفحة مفتوحة والشريط شغال.');
         try {
             let clampedRates = 0;
             const result = await aiEstimatePrices(targets, (done, total, wait) => { setPriceProg({ done, total }); setPriceNote(`بيقدّر الأسعار على دفعات: ${done} من ${total}${wait ? ` (الدفعة الجاية بعد ${wait} ث)` : '…'}`); });
@@ -4079,7 +4079,9 @@ export function App() {
             update({ ...latest, ...(result.ok > 0 ? { ratesDate: todayISO() } : {}), items: latest.items.map((item) => { const price = result.prices.get(item.id); if (!price) return item; const checked = saneRate(item.name, item.unit, price); if (checked.clamped) clampedRates += 1; return { ...item, rate: checked.value, rateSrc: 'ai' as const }; }) });
             setPriceNote(`خلصت بنجاح ✓ اتقدّرت أسعار ${arBand(result.ok)}${result.failed ? ` (و${arBand(result.failed)} ما اتقدّروش، اكتب سعرهم بإيدك)` : ''} بالجنيه المصري. الأسعار دي تقديرية من تقدير السوق مش من عروض أسعار حقيقية، وعليها علامة «تقديري». راجعها وعدّلها قبل الاعتماد.` + (clampedRates ? ` ملاحظة: ${arBand(clampedRates)} سعر طلع برّه حدود السوق فاتحصر على أقرب حد — شوفه قبل ما تعتمد.` : ''));
         } catch (error) {
-            setPriceNote(String((error as Error)?.message) === 'no-consent' ? AI_NO_CONSENT_MSG : 'خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
+            const reason = String((error as Error)?.message || '');
+            const ours = /[\u0600-\u06FF]/.test(reason);
+            setPriceNote(reason === 'no-consent' ? AI_NO_CONSENT_MSG : ours ? reason : 'خدمة التقدير التلقائي ما ردّشت دلوقتي. حاول تاني بعد شوية، أو اكتب الأسعار بإيدك.');
         } finally {
             setPriceBusy(false);
             setPriceProg(null);
@@ -6014,13 +6016,9 @@ export function App() {
                 </div>
             </div>
             <details className="boq-field">
-                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: مفتاح خدمة خارجية (اختياري — التطبيق شغال من غيره)</summary>
-                <div className="boq-tools" style={{ marginTop: 6 }}>
-                    <input type="password" className="boq-input" placeholder={geminiKey() ? 'في مفتاح محفوظ على جهازك — اكتب الجديد لو عايز تغيّره' : 'الصق المفتاح هنا'} aria-label="مفتاح خدمة التقدير" onBlur={(e) => { const v = e.target.value.trim(); if (v) setGeminiKey(v); e.target.value = ''; }} />
-                    {geminiKey() && <button type="button" className="boq-btn is-quiet" onClick={() => setGeminiKey('')}>مسح المفتاح</button>}
-                </div>
+                <summary className="boq-muted" style={{ cursor: 'pointer' }}>خيارات متقدمة: موافقة إرسال بيانات المشروع لمزوّد الذكاء</summary>
                 <AiConsentRow />
-                <em className="boq-muted">التقدير والاقتراحات المحسوبة مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تضغط بنفسك وبعد موافقتك على إرسال بيانات المشروع لخدمة خارجية. المفتاح ده خيار متقدم بيتخزن على جهازك بس ومبيظهرش بعد الحفظ، ولو موجود بيتستخدم قبل الخدمة المجانية العامة. في النسخة المجانية جوجل ممكن تستخدم المحتوى المبعوت لتحسين منتجاتها.</em>
+                <em className="boq-muted">التقدير والاقتراحات المحسوبة مش بيتبعتوا لوحدهم: بيتبعتوا بس لما تضغط بنفسك وبعد موافقتك على إرسال بيانات المشروع لمزوّد خارجي لمعالجتها.</em>
             </details>
                         <NumberField label="فترة معالجة الخرسانة بين الصبّات (أيام)" value={project.curing ?? DEFAULT_CURING} onChange={(curing) => update(applyCuring({ ...project, curing: Math.max(0, Math.round(curing)) }, true))} hint="فارق نهاية ← بداية بين قواعد ← أعمدة ← أسقف. التغيير بيتطبّق على العلاقات الموجودة"  suggest={() => ({ value: 7, basis: 'الكود المصري للخرسانة بيطلب معالجة 7 أيام على الأقل للأسمنت العادي قبل التحميل الكامل' })} />
             <div className="boq-tools">

@@ -1,22 +1,35 @@
 /**
- * gadwal-ai — بوابة واحدة لكل مزوّدي الذكاء المجانيين في تطبيق «جدول».
+ * gadwal-ai — بوابة الذكاء الوحيدة لتطبيق «جدول».
  *
- * المتصفح بيكلم لينك واحد بس. المفاتيح كلها هنا على السيرفر (Worker secrets)،
- * ومفيش أي مفتاح في الـbundle. البوابة بتجرب المزوّدين بالترتيب، وأول واحد يرد بيرجع رده.
- * أي 429/402/5xx/مهلة/شبكة/موديل غلط = تحويل تلقائي للتالي، والمزوّد اللي بيفشل بيدخل
- * فترة تهدئة عشان مانضيّعش وقت في كل طلب.
+ * قرار صاحب المشروع (١٦ ديسمبر ٢٠٢٦): **مزوّد واحد بس** — Cloudflare Workers AI —
+ * لأن بيانات المشروع الحقيقية (أسماء بنود، كميات، أسعار، إجمالي تكلفة) مش هتتبعت
+ * لمزوّد مجاني تاني، ومفيش تحويل صامت لطرف تالت. لو Workers AI وقف، الخاصية بتقول
+ * للمستخدم إن الخدمة مش متاحة دلوقتي، ومفيش أي محاولة عند حد تاني.
  *
- * POST /v1/chat   { messages:[{role,content}], json?:true, maxTokens?:n }
- *   → { ok:true, text, provider, model, tried:[...] }
- *   → { ok:false, message, tried:[...] }   (200 عشان الواجهة تعرض رسالة مفهومة، مش خطأ صامت)
- * GET  /health    بيجرب كل مزوّد بطلب صغير ويرجّع حالته الحقيقية دلوقتي
+ * الحماية:
+ *  - كل طلب لازم يكون معاه Firebase ID token صالح في `Authorization: Bearer …`
+ *    (توقيع RS256 بيتفحص على السيرفر بمفاتيح Google العامة، ومعاه aud/iss/exp/iat).
+ *    فحص الـOrigin لوحده مش حماية، فمش معتمد عليه.
+ *  - حد استخدام يومي لكل مستخدم (uid) في KV، افتراضي ٦٠ طلب/يوم، والرد لما يتعدى
+ *    الحد رسالة عربية واضحة.
+ *
+ * POST /v1/chat   (يتطلب توكن)
+ *   { messages:[{role,content}], json?:true, maxTokens?:n }
+ *   → 200 { ok:true, text, provider, model, ms }
+ *   → 200 { ok:false, code:'quota'|'unavailable'|'auth', message }
+ * GET  /health    إعدادات البوابة بس — من غير أي نداء موديل ومن غير توكن
+ * GET  /health?probe=1 (يتطلب توكن) — نداء حقيقي واحد على المزوّد النشط
  */
 
-const ATTEMPT_TIMEOUT_MS = 25000;
-const COOLDOWN_RATE_MS = 60 * 1000;
-const COOLDOWN_BROKEN_MS = 5 * 60 * 1000;
-const COOLDOWN_AUTH_MS = 10 * 60 * 1000;
-const ALL_FAILED_MESSAGE = 'خدمة الذكاء مش متاحة دلوقتي — كل المزوّدين المجانيين مش بيردّوا. جرّب تاني بعد دقيقة، وشغلك في المشروع متأثرش.';
+const PROVIDER_TIMEOUT_MS = 30000;
+const DEFAULT_DAILY_LIMIT = 60;
+const DEFAULT_PROJECT_ID = 'mira-39d2d';
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+const UNAVAILABLE_MESSAGE = 'خدمة الذكاء مش متاحة دلوقتي — جرّب تاني بعد شوية، وشغلك في المشروع متأثرش.';
+const AUTH_MESSAGE = 'خصائص الذكاء محتاجة تسجيل دخول بحساب — سجّل الدخول وجرّب تاني.';
+const LIMIT_MESSAGE = 'وصلت لحد استخدام الذكاء النهاردة. الحد بيتصفّر بعد منتصف الليل بتوقيت UTC.';
+const CONFIG_MESSAGE = 'خدمة الذكاء مش متظبطة على السيرفر — كلّم المطور.';
 
 const ALLOWED_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*(web\.app|firebaseapp\.com)$/;
 
@@ -25,7 +38,7 @@ function cors(origin) {
     return {
         'Access-Control-Allow-Origin': ok ? origin : 'https://gadwal.web.app',
         'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
     };
@@ -38,303 +51,306 @@ function reply(data, status, origin) {
     });
 }
 
-function flat(messages) {
-    return (messages || [])
-        .map((m) => {
-            const text = typeof m.content === 'string' ? m.content : '';
-            if (!text) return '';
-            return m.role === 'system' ? `تعليمات النظام: ${text}` : text;
-        })
-        .filter(Boolean)
-        .join('\n\n');
+/* ---------------- Firebase ID token ---------------- */
+
+function b64urlToBytes(text) {
+    const pad = text.length % 4 === 0 ? '' : '='.repeat(4 - (text.length % 4));
+    const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+    return bytes;
 }
 
-async function post(url, init, ms) {
+function b64urlToJson(text) {
+    return JSON.parse(new TextDecoder().decode(b64urlToBytes(text)));
+}
+
+let keyCache = { keys: new Map(), expires: 0 };
+
+async function publicKeys() {
+    if (keyCache.expires > Date.now() && keyCache.keys.size) return keyCache.keys;
+    const res = await fetch(JWKS_URL);
+    if (!res.ok) throw new Error(`jwks http ${res.status}`);
+    const body = await res.json();
+    const maxAge = Number((/max-age=(\d+)/.exec(res.headers.get('cache-control') || '') || [])[1]) || 3600;
+    const keys = new Map();
+    for (const jwk of (body && body.keys) || []) if (jwk && jwk.kid) keys.set(jwk.kid, jwk);
+    keyCache = { keys, expires: Date.now() + maxAge * 1000 };
+    return keys;
+}
+
+/** بيرجّع {uid, email} لو التوكن صالح، أو null لو مش صالح لأي سبب */
+async function verifyIdToken(token, projectId) {
+    try {
+        const parts = String(token || '').split('.');
+        if (parts.length !== 3) return null;
+        const header = b64urlToJson(parts[0]);
+        const payload = b64urlToJson(parts[1]);
+        if (!header || header.alg !== 'RS256' || !header.kid) return null;
+        const keys = await publicKeys();
+        const jwk = keys.get(header.kid);
+        if (!jwk) return null;
+        const key = await crypto.subtle.importKey(
+            'jwk',
+            jwk,
+            { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+            false,
+            ['verify'],
+        );
+        const signature = b64urlToBytes(parts[2]);
+        const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+        const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, signature, signed);
+        if (!valid) return null;
+        const now = Math.floor(Date.now() / 1000);
+        if (!payload || typeof payload.sub !== 'string' || !payload.sub) return null;
+        if (payload.aud !== projectId) return null;
+        if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
+        if (typeof payload.exp !== 'number' || payload.exp <= now) return null;
+        if (typeof payload.iat !== 'number' || payload.iat > now + 60) return null;
+        return { uid: payload.sub, email: String(payload.email || '') };
+    } catch (e) {
+        return null;
+    }
+}
+
+/* ---------------- حد الاستخدام اليومي (KV) ---------------- */
+
+function todayKey(uid) {
+    return `ai:${uid}:${new Date().toISOString().slice(0, 10)}`;
+}
+
+async function takeQuota(env, uid) {
+    const limit = Number(env.DAILY_LIMIT) || DEFAULT_DAILY_LIMIT;
+    const store = env.AI_LIMIT;
+    if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') {
+        return { ok: false, code: 'config', message: CONFIG_MESSAGE, limit, used: 0 };
+    }
+    const key = todayKey(uid);
+    const used = Number(await store.get(key)) || 0;
+    if (used >= limit) return { ok: false, code: 'quota', message: LIMIT_MESSAGE, limit, used };
+    // KV مش ذرّي: الزيادة تقريبية، وده كفاية كحد استخدام (مش محاسبة)
+    await store.put(key, String(used + 1), { expirationTtl: 172800 });
+    return { ok: true, limit, used: used + 1 };
+}
+
+/* ---------------- المزوّد النشط ---------------- */
+
+async function withTimeout(promiseFactory, ms) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ms);
     try {
-        return await fetch(url, { ...init, signal: controller.signal });
+        return await promiseFactory(controller.signal);
     } finally {
         clearTimeout(timer);
     }
 }
 
-function openAiShape(data) {
-    const text = data && data.choices && data.choices[0] && data.choices[0].message
-        ? String(data.choices[0].message.content || '')
-        : '';
-    if (!text) throw new Error('empty-reply');
-    return { text, model: String((data && data.model) || '') };
-}
+const WORKERS_AI = {
+    id: 'workers-ai',
+    label: 'Cloudflare Workers AI',
+    configured: (env) => !!env.AI,
+    model: (env) => env.CF_MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+    async run(env, req, signal) {
+        const model = WORKERS_AI.model(env);
+        const body = await env.AI.run(model, {
+            messages: req.messages,
+            max_tokens: req.maxTokens || 2048,
+        }, { signal });
+        const text = String((body && (body.response || (body.result && body.result.response))) || '');
+        if (!text) throw new Error('empty-reply');
+        return { text, model };
+    },
+};
 
-function providerError(status, body) {
-    const message = String(
-        (body && body.error && (body.error.message || body.error.code)) || (body && body.message) || '',
-    ).slice(0, 300);
-    const err = new Error(message || `http ${status}`);
-    err.status = status;
-    if (status === 402 || status === 429) {
-        const hit = /(?:after|retry in)\s*(\d+)\s*s/i.exec(message);
-        err.wait = hit ? Number(hit[1]) : 0;
-    }
-    return err;
-}
-
-/** كل مزوّد: مفتاحه من الـsecrets، وموديله الافتراضي، وشكل النداء */
-const PROVIDERS = [
+/**
+ * المزوّدين التانيين — كودهم محفوظ للمرجع بس **مش بيتنادى** بقرار صاحب المشروع
+ * (مفيش إرسال بيانات مشروع لمزوّد مجاني تاني، ومفيش تحويل صامت).
+ * لو رجع القرار يوم، بيتفعّلوا بتغيير ACTIVE_CHAIN — لكن ده محتاج موافقة صريحة.
+ */
+const INACTIVE_PROVIDERS = [
     {
         id: 'gemini',
         label: 'Google Gemini (AI Studio)',
-        key: (env) => env.GEMINI_KEY,
+        configured: (env) => !!env.GEMINI_KEY,
         model: (env) => env.GEMINI_MODEL || 'gemini-3.8-flash',
-        async run(env, req, model, ms) {
-            const res = await post(
+        async run(env, req, signal) {
+            const model = this.model(env);
+            const text = req.messages.map((m) => (m.role === 'system' ? `تعليمات النظام: ${m.content}` : m.content)).join('\n\n');
+            const res = await fetch(
                 `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_KEY)}`,
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    signal,
                     body: JSON.stringify({
-                        contents: [{ role: 'user', parts: [{ text: flat(req.messages) }] }],
+                        contents: [{ role: 'user', parts: [{ text }] }],
                         generationConfig: {
                             maxOutputTokens: req.maxTokens || 2048,
                             ...(req.json ? { responseMimeType: 'application/json' } : {}),
                         },
                     }),
                 },
-                ms,
             );
             const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw providerError(res.status, body);
+            if (!res.ok) throw new Error(`gemini http ${res.status}`);
             const parts = (body && body.candidates && body.candidates[0] && body.candidates[0].content && body.candidates[0].content.parts) || [];
-            const text = parts.map((p) => String(p.text || '')).join('');
-            if (!text) throw new Error('empty-reply');
-            return { text, model: String(body.modelVersion || model) };
+            const out = parts.map((p) => String(p.text || '')).join('');
+            if (!out) throw new Error('empty-reply');
+            return { text: out, model };
         },
     },
     {
         id: 'groq',
         label: 'Groq',
-        key: (env) => env.GROQ_KEY,
+        configured: (env) => !!env.GROQ_KEY,
         model: (env) => env.GROQ_MODEL || 'openai/gpt-oss-120b',
-        async run(env, req, model, ms) {
-            const res = await post(
-                'https://api.groq.com/openai/v1/chat/completions',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_KEY}` },
-                    body: JSON.stringify({
-                        model,
-                        messages: req.messages,
-                        max_tokens: req.maxTokens || 2048,
-                        ...(req.json ? { response_format: { type: 'json_object' } } : {}),
-                    }),
-                },
-                ms,
-            );
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw providerError(res.status, body);
-            return openAiShape(body);
-        },
-    },
-    {
-        id: 'mistral',
-        label: 'Mistral (free tier)',
-        key: (env) => env.MISTRAL_KEY,
-        model: (env) => env.MISTRAL_MODEL || 'mistral-small-latest',
-        async run(env, req, model, ms) {
-            const res = await post(
-                'https://api.mistral.ai/v1/chat/completions',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.MISTRAL_KEY}` },
-                    body: JSON.stringify({
-                        model,
-                        messages: req.messages,
-                        max_tokens: req.maxTokens || 2048,
-                        ...(req.json ? { response_format: { type: 'json_object' } } : {}),
-                    }),
-                },
-                ms,
-            );
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw providerError(res.status, body);
-            return openAiShape(body);
-        },
-    },
-    {
-        id: 'openrouter',
-        label: 'OpenRouter (:free)',
-        key: (env) => env.OPENROUTER_KEY,
-        model: (env) => env.OPENROUTER_MODEL || 'z-ai/glm-5.3:free',
-        async run(env, req, model, ms) {
-            const res = await post(
-                'https://openrouter.ai/api/v1/chat/completions',
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${env.OPENROUTER_KEY}`,
-                        'HTTP-Referer': 'https://gadwal.web.app',
-                        'X-Title': 'Gadwal',
-                    },
-                    body: JSON.stringify({
-                        model,
-                        messages: req.messages,
-                        max_tokens: req.maxTokens || 2048,
-                        ...(req.json ? { response_format: { type: 'json_object' } } : {}),
-                    }),
-                },
-                ms,
-            );
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw providerError(res.status, body);
-            return openAiShape(body);
-        },
-    },
-    {
-        id: 'workers-ai',
-        label: 'Cloudflare Workers AI',
-        key: (env) => (env.AI ? 'binding' : ''),
-        model: (env) => env.CF_MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
-        async run(env, req, model) {
-            const body = await env.AI.run(model, {
-                messages: req.messages,
-                max_tokens: req.maxTokens || 2048,
+        async run(env, req, signal) {
+            const model = this.model(env);
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_KEY}` },
+                signal,
+                body: JSON.stringify({ model, messages: req.messages, max_tokens: req.maxTokens || 2048 }),
             });
-            const text = String((body && (body.response || (body.result && body.result.response))) || '');
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(`groq http ${res.status}`);
+            const text = String((body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content) || '');
             if (!text) throw new Error('empty-reply');
             return { text, model };
         },
     },
     {
-        id: 'pollinations',
-        label: 'Pollinations (بدون مفتاح)',
-        key: () => 'anonymous',
-        model: (env) => env.POLLINATIONS_MODEL || 'openai-fast',
-        async run(env, req, model, ms) {
-            const res = await post(
-                'https://text.pollinations.ai/openai',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Referer: 'https://gadwal.web.app/' },
-                    body: JSON.stringify({
-                        model,
-                        messages: req.messages,
-                        max_tokens: req.maxTokens || 2048,
-                        ...(req.json ? { response_format: { type: 'json_object' } } : {}),
-                    }),
-                },
-                ms,
-            );
+        id: 'mistral',
+        label: 'Mistral (free tier)',
+        configured: (env) => !!env.MISTRAL_KEY,
+        model: (env) => env.MISTRAL_MODEL || 'mistral-small-latest',
+        async run(env, req, signal) {
+            const model = this.model(env);
+            const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.MISTRAL_KEY}` },
+                signal,
+                body: JSON.stringify({ model, messages: req.messages, max_tokens: req.maxTokens || 2048 }),
+            });
             const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw providerError(res.status, body);
-            return openAiShape(body);
+            if (!res.ok) throw new Error(`mistral http ${res.status}`);
+            const text = String((body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content) || '');
+            if (!text) throw new Error('empty-reply');
+            return { text, model };
+        },
+    },
+    {
+        id: 'openrouter',
+        label: 'OpenRouter (:free)',
+        configured: (env) => !!env.OPENROUTER_KEY,
+        model: (env) => env.OPENROUTER_MODEL || 'z-ai/glm-5.3:free',
+        async run(env, req, signal) {
+            const model = this.model(env);
+            const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${env.OPENROUTER_KEY}`,
+                    'HTTP-Referer': 'https://gadwal.web.app',
+                    'X-Title': 'Gadwal',
+                },
+                signal,
+                body: JSON.stringify({ model, messages: req.messages, max_tokens: req.maxTokens || 2048 }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(`openrouter http ${res.status}`);
+            const text = String((body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content) || '');
+            if (!text) throw new Error('empty-reply');
+            return { text, model };
         },
     },
 ];
 
-const cool = new Map();
+/** المزوّد الوحيد المسموح بالنداء. */
+const ACTIVE_CHAIN = [WORKERS_AI];
 
-function cooldownFor(status) {
-    if (status === 401 || status === 403) return COOLDOWN_AUTH_MS;
-    if (status === 400 || status === 404) return COOLDOWN_BROKEN_MS;
-    return COOLDOWN_RATE_MS;
-}
-
-async function attempt(provider, env, req, ms) {
-    const model = provider.model(env);
-    const started = Date.now();
-    try {
-        const out = await provider.run(env, req, model, ms);
-        return { ok: true, text: out.text, model: out.model || model, ms: Date.now() - started };
-    } catch (error) {
-        const status = Number(error && error.status) || 0;
-        return {
-            ok: false,
-            status,
-            ms: Date.now() - started,
-            error: String((error && error.message) || error).slice(0, 300),
-            wait: Number(error && error.wait) || 0,
-        };
-    }
-}
-
-function keyOf(provider, env) {
-    try {
-        return provider.key(env) || '';
-    } catch (e) {
-        return '';
-    }
-}
+/* ---------------- المسارات ---------------- */
 
 async function handleChat(request, env, origin) {
+    const auth = String(request.headers.get('Authorization') || '');
+    const token = /^Bearer\s+(.+)$/i.exec(auth);
+    const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID;
+    const who = token ? await verifyIdToken(token[1], projectId) : null;
+    if (!who) return reply({ ok: false, code: 'auth', message: AUTH_MESSAGE }, 401, origin);
+
     let payload;
     try {
         payload = await request.json();
     } catch (e) {
-        return reply({ ok: false, message: 'الطلب مش JSON صالح', tried: [] }, 400, origin);
+        return reply({ ok: false, code: 'bad-request', message: 'الطلب مش JSON صالح' }, 400, origin);
     }
     const messages = Array.isArray(payload && payload.messages) ? payload.messages : [];
-    if (!messages.length) return reply({ ok: false, message: 'مفيش رسائل في الطلب', tried: [] }, 400, origin);
+    if (!messages.length) return reply({ ok: false, code: 'bad-request', message: 'مفيش رسائل في الطلب' }, 400, origin);
+
+    const quota = await takeQuota(env, who.uid);
+    if (!quota.ok) {
+        return reply({ ok: false, code: quota.code, message: quota.message, limit: quota.limit, used: quota.used }, quota.code === 'quota' ? 429 : 500, origin);
+    }
 
     const req = { messages, json: !!payload.json, maxTokens: Number(payload.maxTokens) || 2048 };
-    const tried = [];
-
-    for (const provider of PROVIDERS) {
-        if (!keyOf(provider, env)) {
-            tried.push({ provider: provider.id, skipped: 'no-key' });
-            continue;
-        }
-        const until = cool.get(provider.id) || 0;
-        if (until > Date.now()) {
-            tried.push({ provider: provider.id, skipped: 'cooldown', seconds: Math.ceil((until - Date.now()) / 1000) });
-            continue;
-        }
-        const out = await attempt(provider, env, req, ATTEMPT_TIMEOUT_MS);
-        if (out.ok) {
-            cool.delete(provider.id);
+    for (const provider of ACTIVE_CHAIN) {
+        if (!provider.configured(env)) continue;
+        const started = Date.now();
+        try {
+            const out = await withTimeout((signal) => provider.run(env, req, signal), PROVIDER_TIMEOUT_MS);
+            return reply(
+                { ok: true, text: out.text, provider: provider.id, model: out.model, ms: Date.now() - started, used: quota.used, limit: quota.limit },
+                200,
+                origin,
+            );
+        } catch (error) {
             return reply(
                 {
-                    ok: true,
-                    text: out.text,
+                    ok: false,
+                    code: 'unavailable',
+                    message: UNAVAILABLE_MESSAGE,
                     provider: provider.id,
-                    model: out.model,
-                    ms: out.ms,
-                    tried: tried.concat([{ provider: provider.id, ok: true, ms: out.ms }]),
+                    error: String((error && error.message) || error).slice(0, 200),
+                    ms: Date.now() - started,
                 },
                 200,
                 origin,
             );
         }
-        cool.set(provider.id, Date.now() + cooldownFor(out.status));
-        tried.push({ provider: provider.id, status: out.status, error: out.error, ms: out.ms });
     }
-
-    return reply({ ok: false, message: ALL_FAILED_MESSAGE, tried }, 200, origin);
+    return reply({ ok: false, code: 'config', message: CONFIG_MESSAGE }, 500, origin);
 }
 
-async function handleHealth(env, origin) {
-    const req = { messages: [{ role: 'user', content: 'رد بكلمة واحدة: تمام' }], json: false, maxTokens: 16 };
-    const results = [];
-    for (const provider of PROVIDERS) {
-        if (!keyOf(provider, env)) {
-            results.push({ provider: provider.id, label: provider.label, configured: false, ok: false });
-            continue;
-        }
-        const out = await attempt(provider, env, req, 20000);
-        results.push({
-            provider: provider.id,
-            label: provider.label,
-            configured: true,
-            ok: out.ok,
-            status: out.ok ? 200 : out.status || 0,
-            ms: out.ms,
-            error: out.ok ? undefined : out.error,
-            model: provider.model(env),
-        });
+async function handleHealth(request, env, origin) {
+    const url = new URL(request.url);
+    const probe = url.searchParams.get('probe') === '1';
+    const config = {
+        ok: true,
+        chain: ACTIVE_CHAIN.map((p) => p.id),
+        providers: ACTIVE_CHAIN.map((p) => ({ id: p.id, label: p.label, configured: p.configured(env), model: p.model(env) })),
+        inactive: INACTIVE_PROVIDERS.map((p) => ({ id: p.id, note: 'كود محفوظ — مش بيتنادى' })),
+        auth: 'firebase-id-token',
+        limit: { store: env.AI_LIMIT ? 'kv' : 'missing', perDay: Number(env.DAILY_LIMIT) || DEFAULT_DAILY_LIMIT },
+        project: env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID,
+    };
+    if (!probe) return reply(config, 200, origin);
+
+    const auth = String(request.headers.get('Authorization') || '');
+    const token = /^Bearer\s+(.+)$/i.exec(auth);
+    const who = token ? await verifyIdToken(token[1], env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID) : null;
+    if (!who) return reply({ ok: false, code: 'auth', message: AUTH_MESSAGE }, 401, origin);
+    const provider = ACTIVE_CHAIN.find((p) => p.configured(env));
+    if (!provider) return reply({ ...config, ok: false, code: 'config', message: CONFIG_MESSAGE }, 500, origin);
+    const started = Date.now();
+    try {
+        const out = await withTimeout(
+            (signal) => provider.run(env, { messages: [{ role: 'user', content: 'رد بكلمة واحدة: تمام' }], json: false, maxTokens: 16 }, signal),
+            20000,
+        );
+        return reply({ ok: true, provider: provider.id, model: out.model, ms: Date.now() - started, text: out.text.slice(0, 80) }, 200, origin);
+    } catch (error) {
+        return reply({ ok: false, code: 'unavailable', provider: provider.id, error: String((error && error.message) || error).slice(0, 200), ms: Date.now() - started }, 200, origin);
     }
-    const working = results.filter((r) => r.ok).length;
-    return reply({ ok: working > 0, working, results }, 200, origin);
 }
 
 export default {
@@ -342,7 +358,7 @@ export default {
         const origin = request.headers.get('Origin') || '';
         const url = new URL(request.url);
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
-        if (url.pathname === '/health' && request.method === 'GET') return handleHealth(env, origin);
+        if (url.pathname === '/health' && request.method === 'GET') return handleHealth(request, env, origin);
         if (url.pathname === '/v1/chat' && request.method === 'POST') return handleChat(request, env, origin);
         return reply({ ok: false, message: 'not found' }, 404, origin);
     },

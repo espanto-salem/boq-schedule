@@ -2,22 +2,17 @@ import type { Item, LinkType, Pred, Trade } from './boq';
 import { todayISO } from './analysis';
 import { aiFetch } from './aiGateway';
 
-const ENDPOINT = 'https://text.pollinations.ai/openai';
 const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
 
 export interface AiResult { items: Item[]; relations: number; model: string }
 
 
-// مفتاح Gemini المجاني (AI Studio) اختياري وبيتخزن محلياً على جهاز المستخدم — من غير أي Billing
-export const geminiKey = (): string => { try { return localStorage.getItem('boq.geminiKey') || ''; } catch (e) { return ''; } };
-export const setGeminiKey = (key: string) => { try { key ? localStorage.setItem('boq.geminiKey', key) : localStorage.removeItem('boq.geminiKey'); } catch (e) { void e; } };
-
 // موافقة المستخدم على إرسال بيانات المشروع لخدمة خارجية: مفيش أي إرسال قبلها، وبتتخزن على جهازه
 const CONSENT_KEY = 'boq.aiConsent';
 export const aiConsent = (): boolean => { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } };
 export const setAiConsent = (on: boolean) => { try { if (on) localStorage.setItem(CONSENT_KEY, 'yes'); else localStorage.removeItem(CONSENT_KEY); } catch (e) { void e; } };
-export const AI_CONSENT_TEXT = 'وظايف الذكاء الاصطناعي في التطبيق (تقدير الأسعار، تقدير البنود، ربط البنود، اقتراح البدايل، مدقق العلاقات، مساعد المحادثة) بتبعت أسماء البنود والكميات والمدد لخدمة خارجية (Pollinations، أو Google لو انت حاطط مفتاح Gemini) مش تابعة للتطبيق. تحب تكمل؟';
+export const AI_CONSENT_TEXT = 'وظايف الذكاء الاصطناعي في التطبيق (تقدير الأسعار، تقدير البنود، ربط البنود، اقتراح البدايل، مدقق العلاقات، مساعد المحادثة) بتبعت أسماء البنود والكميات والمدد لمزوّد خارجي واحد (Cloudflare Workers AI) لمعالجتها. تحب تكمل؟';
 
 export const AI_NO_CONSENT_MSG = 'إنت مش موافق على إرسال بيانات المشروع لخدمة خارجية — تقدر توافق من «خيارات متقدمة» في إعدادات المشروع.';
 // للمسارات اللي المستخدم بيبدأها بنفسه: بنسأل أول مرة بس، والموافقة بتتخزن على جهازه
@@ -27,31 +22,6 @@ export const ensureAiConsent = (): boolean => {
     setAiConsent(true);
     return true;
 };
-
-async function askGemini(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
-    const key = geminiKey();
-    if (!key) throw new Error('no gemini key');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 70000);
-    try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: 'application/json', maxOutputTokens: maxTokens },
-            }),
-        });
-        if (!response.ok) throw new Error(`gemini http ${response.status}`);
-        const data = await response.json();
-        const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
-        if (!raw) throw new Error('gemini empty');
-        return { raw, model: String(data?.modelVersion || 'gemini-3.8-flash') };
-    } finally {
-        clearTimeout(timer);
-    }
-}
 
 const PROMPT_HEAD = `انت مهندس تخطيط مصري خبير في جداول التنفيذ للمباني (مدني، معماري، صحي، كهرباء).
 هديك بنود مقايسة بكمياتها. لكل بند قدّر:
@@ -121,7 +91,7 @@ async function estimateChunk(items: Item[]): Promise<AiResult> {
     let raw: string;
     let model = '';
     try {
-        const response = await aiFetch(ENDPOINT, {
+        const response = await aiFetch({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -195,7 +165,7 @@ async function estimateChunk(items: Item[]): Promise<AiResult> {
 }
 
 const CHUNK = 25;
-const GAP_MS = 46000; // الخدمة المجانية بدون مفتاح: رد واحد كل 45 ثانية لكل جهاز
+const GAP_MS = 1200; // فاصل صغير بين الدفعات: المزوّد الحالي (Workers AI) مش محتاج الـ45 ثانية القديمة
 
 export interface AiRun { items: Item[]; relations: number; model: string; okItems: number; failedItems: number; chunks: number; failedChunks: number }
 
@@ -215,6 +185,7 @@ export async function aiEstimateAll(items: Item[], onProgress: (done: number, to
     const chunks: Item[][] = [];
     for (let at = 0; at < reps.length; at += CHUNK) chunks.push(reps.slice(at, at + CHUNK));
     const results: (AiResult | null)[] = [];
+    let firstFailure: unknown = null;
     let lastCall = 0;
     for (let index = 0; index < chunks.length; index++) {
         if (cancel && cancel()) break;
@@ -229,6 +200,7 @@ export async function aiEstimateAll(items: Item[], onProgress: (done: number, to
             try {
                 result = await estimateChunk(chunks[index]);
             } catch (error) {
+                if (firstFailure === null) firstFailure = error;
                 const failure = error as { status?: number; wait?: number };
                 if ((globalThis as any).__aiDebug) console.log('chunk', index, 'attempt', attempt, String(error));
                 if (failure.status === 402) lastCall = Date.now() + Math.min(60, Math.max(0, failure.wait || 0)) * 1000 - GAP_MS + 1500;
@@ -251,7 +223,7 @@ export async function aiEstimateAll(items: Item[], onProgress: (done: number, to
         okReps += chunk.length;
         model = model || result.model;
     });
-    if (!okReps) throw new Error('all chunks failed');
+    if (!okReps) throw firstFailure || new Error('all chunks failed');
     let okItems = 0;
     const out = items.map((item) => {
         const rep = repByKey.get(keyOf(item)) as Item;
@@ -281,7 +253,7 @@ async function priceChunk(items: Item[]): Promise<Map<string, number>> {
     const timer = setTimeout(() => controller.abort(), 70000);
     let raw = '';
     try {
-        const response = await aiFetch(ENDPOINT, {
+        const response = await aiFetch({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -325,6 +297,7 @@ export async function aiEstimatePrices(items: Item[], onProgress: (done: number,
     const chunks: Item[][] = [];
     for (let at = 0; at < reps.length; at += PRICE_CHUNK) chunks.push(reps.slice(at, at + PRICE_CHUNK));
     const done = new Map<string, number>();
+    let firstPriceFailure: unknown = null;
     let lastCall = 0;
     for (let index = 0; index < chunks.length; index++) {
         let got: Map<string, number> | null = null;
@@ -333,6 +306,7 @@ export async function aiEstimatePrices(items: Item[], onProgress: (done: number,
             if (wait > 0 && lastCall > 0) { onProgress(index, chunks.length, Math.ceil(wait / 1000)); await sleep(wait); }
             lastCall = Date.now();
             try { got = await priceChunk(chunks[index]); } catch (error) {
+                if (firstPriceFailure === null) firstPriceFailure = error;
                 const failure = error as { status?: number; wait?: number };
                 if (failure.status === 402) lastCall = Date.now() + Math.min(60, Math.max(0, failure.wait || 0)) * 1000 - GAP_MS + 1500;
                 else if (attempt >= 1) break;
@@ -347,7 +321,7 @@ export async function aiEstimatePrices(items: Item[], onProgress: (done: number,
         const price = done.get(rep.id);
         if (price) prices.set(item.id, price);
     });
-    if (!prices.size) throw new Error('no prices');
+    if (!prices.size) throw firstPriceFailure || new Error('no prices');
     return { prices, ok: prices.size, failed: items.length - prices.size };
 }
 
@@ -361,13 +335,12 @@ export interface AiAlts {
 }
 
 async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; model: string }> {
-    if (geminiKey()) { try { return await askGemini(prompt, maxTokens); } catch (e) { void e; } }
     let lastErr: unknown = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 70000);
         try {
-            const response = await aiFetch(ENDPOINT, {
+            const response = await aiFetch({
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 signal: controller.signal,

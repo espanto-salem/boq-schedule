@@ -12,7 +12,6 @@ import { Late } from './Late';
 import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows, verdictOf, type ProdIssue, type ReadyCheckKey, type ReadyMarks, type ReadyRow } from './readiness';
 
 export { AI_TAB_LABEL } from './labels';
-const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
 export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready' | 'film' | 'late';
@@ -70,6 +69,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
 function SignInGate({ onSignIn }: { onSignIn: () => void }) {
     return <section className="boq-sec">
         <h1 className="boq-h1">سلاحك السري</h1>
+        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي (Cloudflare Workers AI) لمعالجتها.</p>
         <div className="boq-upgrade">
             <span className="boq-upgrade-badge">للمسجلين بس — أنت داخل كضيف دلوقتي</span>
             <h3>سجّل الدخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
@@ -277,7 +277,7 @@ async function askAI(question: string, facts: string, history: Msg[], billingGua
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
         const prior = history.slice(-4).map((m) => `${m.role === 'user' ? 'المهندس' : 'المساعد'}: ${m.text}`).join('\n');
-        const response = await aiFetch(ENDPOINT, {
+        const response = await aiFetch( {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -554,7 +554,7 @@ async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
-        const response = await aiFetch(ENDPOINT, {
+        const response = await aiFetch( {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -881,6 +881,7 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
     }
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
+        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي (Cloudflare Workers AI) لمعالجتها.</p>
         {!premium ? <PriceLine compact /> : null}
         <p className="boq-note">مساعد فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيستخدم خدمة تحليل على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">

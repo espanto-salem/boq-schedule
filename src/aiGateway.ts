@@ -1,23 +1,34 @@
 /**
  * طبقة واحدة لكل نداءات الذكاء في التطبيق.
  *
- * كل نداء ذكاء في التطبيق بيعدّي من هنا. النداء بيروح للبوابة (`worker/` — Cloudflare Worker)
- * اللي شايلة مفاتيح المزوّدين على السيرفر، والبوابة بتجربهم بالترتيب وبتتحوّل تلقائي على
- * 429 / 402 / 5xx / مهلة / سقف / موديل غلط. المتصفح مابيعرفش أي مفتاح.
+ * كل نداء ذكاء في التطبيق بيعدّي من هنا، وبيروح للبوابة (`worker/` — Cloudflare Worker)
+ * ومعاه Firebase ID token بتاع المستخدم. البوابة بتتحقق من التوكن على السيرفر، وبتعدّ
+ * طلبات كل مستخدم، وبتبعت الطلب لمزوّد واحد بس (Cloudflare Workers AI) — مفيش تحويل
+ * صامت لمزوّد تاني ومفيش أي مفتاح في المتصفح.
  *
- * الشكل: `aiFetch` بديل مباشر لـ`fetch` للمسار القديم، بيرجّع نفس شكل رد OpenAI
+ * الشكل: `aiFetch` بديل مباشر لـ`fetch` في كل مواضع الاستخدام، بيرجّع نفس شكل رد OpenAI
  * (`choices[0].message.content`)، فكل مواضع الاستخدام القديمة فضلت زي ما هي.
- *
- * لو البوابة لسه مش منشورة (اللينك تحت فاضي) أو الشبكة وقعت، بنرجع للمسار القديم
- * (Pollinations مباشرة) عشان مفيش حاجة تكسر.
  */
 
-/** لينك البوابة بعد النشر، مثال: 'https://gadwal-ai.example.workers.dev' (من غير / في الآخر) */
-export const AI_PROXY_URL = '';
+import { auth } from './cloud';
 
-const LEGACY_ENDPOINT = 'https://text.pollinations.ai/openai';
+/** لينك البوابة (Cloudflare Worker). مفيش أي مزوّد بيتنادى من المتصفح مباشرة. */
+export const AI_PROXY_URL = 'https://gadwal-ai.rj00at.workers.dev';
 
 export const AI_UNAVAILABLE_TEXT = 'خدمة الذكاء مش متاحة دلوقتي — جرّب تاني بعد دقيقة، وشغلك في المشروع متأثرش.';
+
+export const AI_SIGNIN_TEXT = 'خصائص الذكاء محتاجة تسجيل دخول بحساب — سجّل الدخول وجرّب تاني.';
+
+/** التوكن بيتجاب من جلسة Firebase الحالية، وبيتبعت في الهيدر للبوابة */
+async function idToken(): Promise<string> {
+    const user = auth && auth.currentUser;
+    if (!user) return '';
+    try {
+        return await user.getIdToken();
+    } catch (e) {
+        return '';
+    }
+}
 
 type ChatMessage = { role: string; content: string };
 
@@ -47,9 +58,12 @@ function bodyOf(init?: RequestInit): { messages: ChatMessage[]; json: boolean; m
 
 async function viaProxy(init: RequestInit | undefined): Promise<OpenAIishResponse> {
     const call = bodyOf(init);
+    const token = await idToken();
+    // مفيش جلسة → مفيش نداء أصلاً: البوابة بترفض أي طلب من غير توكن
+    if (!token) return makeResponse(false, 401, { error: { message: AI_SIGNIN_TEXT, code: 'auth' } });
     const res = await fetch(`${AI_PROXY_URL}/v1/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         signal: init ? init.signal : undefined,
         body: JSON.stringify({ messages: call.messages, json: call.json, maxTokens: call.maxTokens }),
     });
@@ -58,8 +72,7 @@ async function viaProxy(init: RequestInit | undefined): Promise<OpenAIishRespons
         | null;
     if (!res.ok || !data || data.ok === false) {
         const message = (data && data.message) || AI_UNAVAILABLE_TEXT;
-        // 503 = البوابة جرّبت كل المزوّدين ومحدش رد. مش بنعيد من المتصفح لأن ده هيطوّل الانتظار.
-        return makeResponse(false, res.ok ? 503 : res.status, { error: { message, code: 'AI_UNAVAILABLE' } });
+        return makeResponse(false, res.ok ? 503 : res.status, { error: { message, code: (data && data.code) || 'AI_UNAVAILABLE' } });
     }
     return makeResponse(true, 200, {
         choices: [{ message: { content: String(data.text || '') } }],
@@ -69,17 +82,16 @@ async function viaProxy(init: RequestInit | undefined): Promise<OpenAIishRespons
 }
 
 /**
- * بديل `fetch` لكل نداءات الذكاء. لو اللينك مش متظبط بيروح للمسار القديم زي الأول.
+ * بديل `fetch` لكل نداءات الذكاء: كل حاجة بتروح للبوابة، ومفيش أي مسار بديل لمزوّد تاني.
  */
-export async function aiFetch(input: string, init?: RequestInit): Promise<OpenAIishResponse> {
-    if (AI_PROXY_URL && input === LEGACY_ENDPOINT) {
-        try {
-            return await viaProxy(init);
-        } catch (error) {
-            // البوابة نفسها مش موصولة (شبكة/DNS/مهلة) → المسار القديم
-        }
+export async function aiFetch(init?: RequestInit): Promise<OpenAIishResponse> {
+    if (!AI_PROXY_URL) return makeResponse(false, 503, { error: { message: AI_UNAVAILABLE_TEXT, code: 'config' } });
+    try {
+        return await viaProxy(init);
+    } catch (error) {
+        // البوابة نفسها مش موصولة (شبكة/DNS/مهلة): رسالة واضحة، ومن غير أي محاولة عند حد تاني
+        return makeResponse(false, 503, { error: { message: AI_UNAVAILABLE_TEXT, code: 'network' } });
     }
-    return (await fetch(input, init)) as unknown as OpenAIishResponse;
 }
 
 /** رسالة جاهزة للواجهة من رد فاشل (بترجّع النص الافتراضي لو مفيش رسالة من السيرفر) */
