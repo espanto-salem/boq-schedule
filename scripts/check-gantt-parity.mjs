@@ -78,6 +78,67 @@ try {
         if (typeof measured.rowsMissing !== 'number') defects.push('عداد الصفوف الناقصة مش موجود — الفحص ما قاسش المجموعة');
         else if (measured.rowsMissing > 0) defects.push(`صفوف ناقصة أزرار: ${measured.rowsMissing} من ${measured.rows} — مثال: ${JSON.stringify(measured.rowBtns[0])}`);
     }
+    // أزرار الصف: مش كفاية إنها في الـDOM — لازم تبان عند المرور وتشتغل فعلًا
+    measured.rowBtnSelectors = ['button.boq-gms', 'button.boq-ghide'];
+    if (measured.rows) {
+        const sizes = await page.evaluate(() => ['boq-gms', 'boq-ghide'].map((c) => {
+            const e = document.querySelector('.boq-gbody > .boq-glabel.is-item button.' + c);
+            if (!e) return { c, w: 0, h: 0 };
+            const r = e.getBoundingClientRect();
+            return { c, w: Math.round(r.width), h: Math.round(r.height) };
+        }));
+        measured.rowBtnSizes = sizes;
+        for (const s of sizes) if (s.w < 24 || s.h < 24) defects.push(`حجم ${s.c} = ${s.w}×${s.h} — المطلوب 24×24 على الأقل`);
+        const hit = await page.evaluate(() => ['boq-gms', 'boq-ghide'].map((c) => {
+            const e = document.querySelector('.boq-gbody > .boq-glabel.is-item button.' + c);
+            if (!e) return { c, top: 'missing', isBtn: false };
+            const r = e.getBoundingClientRect();
+            const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { c, opacity: Number(getComputedStyle(e).opacity), pe: getComputedStyle(e).pointerEvents, top: t ? String(t.className || t.tagName).slice(0, 40) : null, isBtn: !!(t && (t === e || e.contains(t))) };
+        }));
+        measured.rowBtnHiddenHitTest = hit;
+        for (const h of hit) if (h.isBtn) defects.push(`${h.c} بيستقبل ضغط وهو مخفي (opacity ${h.opacity}) — لازم pointer-events: none وقت الإخفاء`);
+    }
+    if (measured.rows) {
+        const rowEl = await page.$('.boq-gbody > .boq-glabel.is-item');
+        const box = rowEl ? await rowEl.boundingBox() : null;
+        if (box) {
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+            await wait(450);
+            const hov = await page.evaluate(() => {
+                const o = (sel) => { const e = document.querySelector(sel); return e ? Number(getComputedStyle(e).opacity) : null; };
+                return { gms: o('.boq-gbody > .boq-glabel.is-item button.boq-gms'), ghide: o('.boq-gbody > .boq-glabel.is-item button.boq-ghide') };
+            });
+            measured.rowBtnOpacityOnHover = hov;
+            if (!(hov.gms > 0.5) || !(hov.ghide > 0.5)) defects.push(`أزرار الصف مش بتظهر عند المرور على الصف (opacity ◆=${hov.gms} ×=${hov.ghide})`);
+            const before = await page.evaluate(() => {
+                const b = document.querySelector('.boq-gbody > .boq-glabel.is-item button.boq-gms');
+                if (!b) return { err: 'no-milestone-btn' };
+                const label = b.getAttribute('aria-label') || '';
+                b.click();
+                return { label };
+            });
+            await wait(800);
+            const after = await page.evaluate(() => { const b = document.querySelector('.boq-gbody > .boq-glabel.is-item button.boq-gms'); return b ? (b.getAttribute('aria-label') || '') : ''; });
+            measured.rowBtnMilestone = { before: before.label || null, after };
+            if (before.err) defects.push('زر المعلم ◆ مش موجود في أول صف — مش قادر أفحص الضغط');
+            else if (after === before.label) defects.push(`زر المعلم ◆ مش بيغيّر حالته لما يتضغط (aria-label فضل «${after}») — الضغط مش شغال`);
+            await page.evaluate(() => { const b = document.querySelector('.boq-gbody > .boq-glabel.is-item button.boq-gms'); if (b) b.click(); });
+            await wait(600);
+            const hide = await page.evaluate(() => {
+                const rowsBefore = document.querySelectorAll('.boq-gbody > .boq-glabel.is-item').length;
+                const h = document.querySelector('.boq-gbody > .boq-glabel.is-item button.boq-ghide');
+                if (!h) return { err: 'no-hide-btn' };
+                h.click();
+                return { rowsBefore };
+            });
+            await wait(800);
+            const rowsAfter = await page.evaluate(() => document.querySelectorAll('.boq-gbody > .boq-glabel.is-item').length);
+            measured.rowBtnHide = { before: hide.rowsBefore || null, after: rowsAfter };
+            if (hide.err) defects.push('زر الإخفاء × مش موجود في أول صف — مش قادر أفحص الضغط');
+            else if (rowsAfter !== hide.rowsBefore - 1) defects.push(`زر الإخفاء × مش بيشيل الصف (قبل ${hide.rowsBefore} · بعد ${rowsAfter}) — الضغط مش شغال`);
+        }
+    }
     const WANT = ['ملاءمة', 'يوم', 'أسبوع', 'شهر', 'ربع سنة'];
     if (!measured.zoomOpts.length) defects.push('سيجمنت التكبير (aria-label فيه «مقياس العرض») مش موجود');
     else {

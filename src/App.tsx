@@ -5063,6 +5063,7 @@ export function App() {
             </div>}
             {winW < 768 && view !== 'net'
                 ? <GanttMobile schedule={ganttSchedule} project={project} view={ganttView} todayIndex={todayIndex} linkMode={linkMode} selected={sel} onToggle={toggleSel} onView={setView}
+                    onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                     onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
                     onEditLink={(to, from, patch) => editLink(to, from, patch)}
                     onDeleteLink={(to, from) => deleteLink(to, from)}

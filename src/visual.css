@@ -864,3 +864,24 @@ html body .boq-gantt .boq-gdurcell i { font-size: 11.5px; }
 /* صف المجموعة 34px: المحتوى يفضل في سطر واحد وميتقصش */
 html body .boq-gantt .boq-gbody > .boq-glabel.is-group { flex-wrap: nowrap !important; white-space: nowrap !important; overflow: hidden !important; align-items: center !important; gap: 6px; }
 html body .boq-gantt .boq-gbody > .boq-glabel.is-group .boq-gname { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+/* أزرار الصف: 24×24، ومش hit target وهي مخفية */
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay { width: 24px; min-width: 24px; height: 24px; font-size: 13px; opacity: 0; pointer-events: none; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-gms { inset-inline-start: 44px; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-ghide { inset-inline-start: 74px; }
+html body .boq-gantt .boq-glabel.is-item:hover > button.is-overlay,
+html body .boq-gantt .boq-glabel.is-item:focus-within > button.is-overlay,
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay:focus-visible { opacity: 1; pointer-events: auto; }
+/* المساحة بتاعة الزرارين بتتاخد من padding الاسم مش من عرض العمود */
+html body .boq-gantt .boq-glabel.is-item .boq-gname { padding-inline-start: 44px; }
+/* أزرار تفاصيل الصف على الموبايل */
+.gm-sheet-acts { display: flex; gap: 8px; margin-top: 12px; }
+.gm-sheet-acts .gm-act-btn { flex: 1 1 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--ds-line, #2b3446); background: var(--ds-raised, #212a3b); color: var(--ds-ink, #e9eef7); font: inherit; font-size: 13px; font-weight: 700; padding: 0 8px; }
+.gm-sheet-acts .gm-act-btn:active { transform: scale(.98); }
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > button.boq-gms.is-overlay,
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item > button.boq-ghide.is-overlay {
+    width: 24px !important; min-width: 24px !important; max-width: 24px !important;
+    height: 24px !important; min-height: 24px !important; max-height: 24px !important;
+    box-sizing: border-box !important; padding: 0 !important; border: 0 !important;
+    display: flex !important; align-items: center; justify-content: center;
+    border-radius: 7px;
+}

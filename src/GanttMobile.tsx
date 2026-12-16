@@ -22,6 +22,8 @@ interface Props {
     onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
     onDeleteLink?: (to: string, from: string) => void;
     /** أفعال الخطة: حفظ، إعادة حساب CPM، تحليل */
+    /** تحويل البند لمعلم / إلغاء المعلم — نفس سلوك الديسكتوب */
+    onMilestone?: (id: string) => void;
     onSave?: () => void;
     onRecompute?: () => void;
     onAnalysis?: () => void;
@@ -44,7 +46,9 @@ function cut(name: string, n = 14): string {
 
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink, onSave, onRecompute, onAnalysis, saving }: Props) {
+export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink, onMilestone, onSave, onRecompute, onAnalysis, saving }: Props) {
+    // إخفاء من الجدول (مش حذف): البند بيفضل في البنود وبيختفي من الرسم بس — زي الديسكتوب
+    const [hidden, setHidden] = useState<string[]>([]);
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
     // تحت 480 «ملاءمة» مش قادرة ترسم المشروع (سقف 1.6px/يوم)، فالافتراضي «شهر» واختيار المستخدم بيتحفظ
     const [zoom, setZoom] = useState<ZoomKey>(() => {
@@ -106,7 +110,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     };
     // صفوف الجدول = بنود المقايسة بس. معلَما «بداية/تسليم المشروع» بيولّدهم compute للشبكة (ids تبدأ بـ__)،
     // وعمرهم ما كانوا بنود من عند المستخدم — الديسكتوب بيستثنيهم من الصفوف، والموبايل كان بيعرضهم كصفين زيادة.
-    const items = schedule.items.filter((it) => !String(it.id).startsWith('__'));
+    const items = schedule.items.filter((it) => !String(it.id).startsWith('__') && !hidden.includes(it.id));
     const total = Math.max(1, schedule.total);
     // في وضع الملاءمة: كل أيام المشروع بالظبط في عرض الشريط المتاح
     const trackView = Math.max(120, boxW - nameW - 2);
@@ -502,6 +506,10 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             <span>سوابق</span><b>{(sel.preds || []).length ? (sel.preds || []).map((p) => byId.get(p.id)?.name || p.id).slice(0, 4).join('، ') : 'مفيش'}</b>
                             <span>لواحق</span><b>{(succs.get(sel.id) || []).length ? (succs.get(sel.id) || []).slice(0, 4).map((x) => x.name).join('، ') : 'مفيش'}</b>
                             {sel.critical ? <><span>المسار</span><b className="gm-crit">حرج</b></> : null}
+                        </div>
+                        <div className="gm-sheet-acts">
+                            {onMilestone ? <button type="button" className="gm-act-btn gm-act-mile" aria-label={sel.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'} onClick={() => onMilestone(sel.id)}>{sel.milestone ? 'إلغاء المعلم' : 'تحويل البند لمعلم'}</button> : null}
+                            <button type="button" className="gm-act-btn gm-act-hide" aria-label="إخفاء من الجدول (مش حذف — البند بيفضل في البنود)" onClick={() => { setHidden((list) => list.concat([sel.id])); setSheetOpen(false); }}>إخفاء من الجدول</button>
                         </div>
                     </div>
                 </div>
