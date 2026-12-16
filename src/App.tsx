@@ -4313,7 +4313,7 @@ export function App() {
         const landing = stage === 'auth';
         const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر واضغط «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
-            {lib.list.length ? <p className="boq-caption" role="status" style={{ maxWidth: 760, margin: '10px auto 0', padding: '0 16px', textAlign: 'center' }}>على الجهاز ده فيه {arProj(lib.list.length)} محفوظة — بتفضل موجودة بعد الخروج، وأي حد يفتح المتصفح ده هيشوفها.</p> : null}
+            {lib.list.length ? <p className="boq-caption" role="status" style={{ maxWidth: 760, margin: '10px auto 0', padding: '0 16px', textAlign: 'center' }}>على الجهاز ده فيه {arProj(lib.list.length)} من مشاريعك — بتفضل موجودة بعد الخروج، وأي حد يفتح المتصفح ده هيشوفها.</p> : null}
             <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
