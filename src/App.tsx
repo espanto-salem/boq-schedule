@@ -2381,13 +2381,15 @@ export function App() {
         const roleTxt = role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك';
         if (!alsoOpen) {
             // «نزّل على الجهاز»: بينزل المشروع في المكتبة من غير ما يقلب الصفحة اللي واقف عليها
-            commit({ current: libRef.current.current, list: baseList.concat([entry]) }, true);
+            commit({ current: libRef.current.current, list: baseList.concat([entry]) }, true, dropDemo.length ? { allowShrink: true } : undefined);
             setCMsg(`اتنزّل «${r.name}» على جهازك (${roleTxt}) — تفتحه من مكتبة المشاريع.`);
             setToast(`تنزيل: ${r.name}`);
             return true;
         }
         setOpenId(null);
-        commit({ current: id, list: baseList.concat([entry]) }, true);
+        // لو المكتبة رفضت الكتابة، ما نعلنش نجاح: المشروع مش هيتفتح فعليًا
+        const committed = commit({ current: id, list: baseList.concat([entry]) }, true, dropDemo.length ? { allowShrink: true } : undefined);
+        if (!committed) { cErr('مقدرناش نفتح المشروع على الجهاز — المكتبة رفضت الكتابة. جرّب تاني أو نزّله على الجهاز من الصف.'); return false; }
         void cm.setLastProject(cUser, cid);
         setCMsg(`اتفتح «${r.name}» (${roleTxt}).`);
         setLibOpen(false);
