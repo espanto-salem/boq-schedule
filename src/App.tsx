@@ -965,7 +965,6 @@ export function App() {
         }
         if (!ok) setToast('خرجت، بس السيرفر ماأكدش الخروج — اقفل الصفحة وافتحها تاني لو الشك.');
     };
-    useEffect(() => { if (cUser) setOutNote(''); }, [cUser]);
     const [chosenFlag, setChosenFlag] = useLocalState('boq.chosen.v1', false);
     const [setupOpen, setSetupOpen] = useState(false);
     const [su, setSu] = useState({ name: '', client: '', location: '', start: todayISO(), deadline: '', weekend: '5,6' });
