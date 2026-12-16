@@ -814,6 +814,7 @@ export function App() {
     const [view, setView] = useState<'gantt' | 'net'>('gantt');
     const [zoom, setZoom] = useState<'week' | 'day' | 'month' | 'fit' | 'quarter'>('week');
     const [confirmClear, setConfirmClear] = useState(false);
+    const [verAsk, setVerAsk] = useState<{ at: string; stamp: string; items: number } | null>(null);
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
@@ -2431,10 +2432,10 @@ export function App() {
                 </span>
                 <span>{r.role === 'owner' ? 'ملكك' : r.role === 'editor' ? 'تعديل' : 'قراءة'}</span>
                 <button type="button" className="boq-btn" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id).then((done) => { if (done) setChosenFlag(true); else setCRowErr(r.id); }); }}>{cOpenRow === r.id ? 'بيجيب…' : 'افتح'}</button>
-                {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }}>نزّل على الجهاز</button> : null}
+                {!local ? <button type="button" className="boq-btn is-quiet" disabled={cOpenRow === r.id} onClick={() => { setCRowErr(''); void openShared(r.id, false).then((done) => { if (!done) setCRowErr(r.id); }); }} aria-label={`نزّل مشروع ${r.name || 'بدون اسم'} على الجهاز`}>نزّل على الجهاز</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => duplicateEntry(local.id)}>نسخة في حسابي</button> : null}
                 {local ? <button type="button" className="boq-btn is-quiet" onClick={() => { const latest = libRef.current; const rest = latest.list.filter((x) => x.id !== local.id); if (!rest.length) return; if (!window.confirm(`مسح نسخة «${r.name || 'مشروع بدون اسم'}» من الجهاز ده؟ المشروع في حسابك مش هيتأثر.`)) return; commit({ current: latest.current === local.id ? rest[0].id : latest.current, list: rest }); }}>مسح من الجهاز</button> : null}
-                {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
+                {r.role === 'owner' ? <button type="button" className="boq-btn is-quiet" aria-label={`امسح مشروع ${r.name || 'بدون اسم'} من السحابة`} onClick={() => void deleteCloudRow(r)}>امسح</button> : null}
             </div>
         );
     };
@@ -4321,7 +4322,7 @@ export function App() {
                 <SectorTemplates onApply={applyTemplate} />
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
-                    {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
+                    {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" aria-label={`افتح مشروع ${entry.name || 'بدون اسم'}`} onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
                 </>}
                 {cUser && cRows.length > 0 && <>
                     <div className="boq-sub">مشاريعك في السحابة ({cRows.length})</div>
@@ -4884,6 +4885,23 @@ export function App() {
                     <button type="button" className={`boq-btn${dupAsk.cloud ? '' : ' is-primary'}`} onClick={dupUpdate}>{dupAsk.cloud ? 'حدّث الموجود (هيغيّر نسخة السحابة)' : 'حدّث المشروع الموجود'}</button>
                     <button type="button" className={`boq-btn${dupAsk.cloud ? ' is-primary' : ''}`} onClick={dupCopy}>افتح كنسخة جديدة</button>
                     <button type="button" className="boq-btn is-quiet" onClick={() => setDupAsk(null)}>إلغاء</button>
+                </div>
+            </div>
+        </div>, document.body)}
+        {verAsk && createPortal(<div className="boq-modal-back" onClick={() => setVerAsk(null)}>
+            <div className="boq-modal" role="dialog" aria-label="استرجاع نسخة من سجل النسخ" onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>استرجاع نسخة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setVerAsk(null)}>×</button></div>
+                <p className="boq-p">هترجع المشروع لنسخة <b>{verAsk.stamp}</b> ({arBand(verAsk.items)} بند). التعديلات اللي بعدها هتتشال — بس تقدر ترجعها بـ«تراجع».</p>
+                <p className="boq-note">مفيش تراجع بعد قفل الصفحة، فلو النسخة الحالية مهمة اعمل «حفظ باسم (ملف)» الأول.</p>
+                <div className="boq-modal-acts">
+                    <button type="button" className="boq-btn is-danger" onClick={() => {
+                        const found = restoreVersion(current.id, verAsk.at);
+                        if (!found) { setVerAsk(null); setToast('النسخة دي مش موجودة'); return; }
+                        update(found.project as Project);
+                        setToast(`رجعت المشروع لنسخة ${verAsk.stamp}`);
+                        setVerAsk(null);
+                    }}>أيوه، استرجع</button>
+                    <button type="button" className="boq-btn is-quiet" onClick={() => setVerAsk(null)}>إلغاء</button>
                 </div>
             </div>
         </div>, document.body)}
@@ -6134,13 +6152,7 @@ export function App() {
                         return <div className="boq-verrow" key={row.at}>
                             <span>{stamp}</span>
                             <small>{arBand(items)}</small>
-                            <button type="button" className="boq-btn is-quiet" onClick={() => {
-                                const found = restoreVersion(current.id, row.at);
-                                if (!found) { setToast('النسخة دي مش موجودة'); return; }
-                                if (!window.confirm(`هترجع المشروع لنسخة ${stamp} (${arBand(items)}). التعديلات اللي بعدها هتتشال — بس تقدر ترجعها بـ«تراجع». تكمّل؟`)) return;
-                                update(found.project as Project);
-                                setToast(`رجعت المشروع لنسخة ${stamp}`);
-                            }}>استرجع</button>
+                            <button type="button" className="boq-btn is-quiet" aria-label={`استرجع نسخة ${stamp} — ${arBand(items)} بند`} onClick={() => setVerAsk({ at: row.at, stamp, items })}>استرجع</button>
                         </div>;
                     })}
                 </div>;
