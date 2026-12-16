@@ -6152,7 +6152,7 @@ export function App() {
                         return <div className="boq-verrow" key={row.at}>
                             <span>{stamp}</span>
                             <small>{arBand(items)}</small>
-                            <button type="button" className="boq-btn is-quiet" aria-label={`استرجع نسخة ${stamp} — ${arBand(items)} بند`} onClick={() => setVerAsk({ at: row.at, stamp, items })}>استرجع</button>
+                            <button type="button" className="boq-btn is-quiet" aria-label={`استرجع نسخة ${stamp} — ${arBand(items)}`} onClick={() => setVerAsk({ at: row.at, stamp, items })}>استرجع</button>
                         </div>;
                     })}
                 </div>;
