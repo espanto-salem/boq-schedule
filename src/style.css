@@ -5484,3 +5484,11 @@ html body .boq-exp-notes-lead { margin: 0 0 8px; font-size: 12.5px; font-weight:
 html body .boq-exp-notes-list { margin: 0; padding-inline-start: 18px; }
 html body .boq-exp-notes-list li { margin: 5px 0; font-size: 12.5px; line-height: 1.7; color: var(--ds-ink-2); }
 
+/* أزرار المودال الموحّد (التأكيدات): الزرار الخطير أحمر مليان مش زر رمادي،
+   والإلغاء زرار بحد ظاهر — مش نص. (ثيم midnight بيكسر is-danger لأنه بيحدد .boq-btn بلون رمادي) */
+html .boq-modal.is-ask .boq-modal-acts .boq-btn.is-danger { background: var(--ds-red, #d62839); border-color: var(--ds-red, #d62839); color: #fff; font-weight: 700; }
+html[data-boq-theme="midnight"] .boq-modal.is-ask .boq-modal-acts .boq-btn.is-danger,
+html[data-boq-theme="light"] .boq-modal.is-ask .boq-modal-acts .boq-btn.is-danger { background: var(--ds-red, #FF7A6B); border-color: var(--ds-red, #FF7A6B); color: #2a1010; font-weight: 700; }
+html .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { background: transparent; border: 1px solid var(--ds-hairline, #d7dde7); }
+html[data-boq-theme="midnight"] .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { border-color: rgba(255,255,255,.30); color: #E7EEF9; }
+html[data-boq-theme="light"] .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { border-color: rgba(15,23,42,.24); color: #1F2937; }

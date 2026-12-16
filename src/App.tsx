@@ -4909,7 +4909,7 @@ export function App() {
             </div>
         </div>, document.body)}
         {askCfm && createPortal(<div className="boq-modal-back" onClick={() => setAskCfm(null)}>
-            <div className="boq-modal" role="dialog" aria-modal="true" aria-label={askCfm.title} onClick={(e) => e.stopPropagation()}>
+            <div className="boq-modal is-ask" role="dialog" aria-modal="true" aria-label={askCfm.title} onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>{askCfm.title}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAskCfm(null)}>×</button></div>
                 <p className="boq-p">{askCfm.body}</p>
                 <div className="boq-modal-acts">
