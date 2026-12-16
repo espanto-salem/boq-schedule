@@ -1,5 +1,6 @@
 import type { Item, LinkType, Pred, Trade } from './boq';
 import { todayISO } from './analysis';
+import { aiFetch } from './aiGateway';
 
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
@@ -120,7 +121,7 @@ async function estimateChunk(items: Item[]): Promise<AiResult> {
     let raw: string;
     let model = '';
     try {
-        const response = await fetch(ENDPOINT, {
+        const response = await aiFetch(ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -280,7 +281,7 @@ async function priceChunk(items: Item[]): Promise<Map<string, number>> {
     const timer = setTimeout(() => controller.abort(), 70000);
     let raw = '';
     try {
-        const response = await fetch(ENDPOINT, {
+        const response = await aiFetch(ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -366,7 +367,7 @@ async function askAi(prompt: string, maxTokens: number): Promise<{ raw: string; 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 70000);
         try {
-            const response = await fetch(ENDPOINT, {
+            const response = await aiFetch(ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 signal: controller.signal,
