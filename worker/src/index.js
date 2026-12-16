@@ -201,7 +201,9 @@ const PROVIDERS = [
                 messages: req.messages,
                 max_tokens: req.maxTokens || 2048,
             });
-            const text = String((body && (body.response || (body.result && body.result.response))) || '');
+            const raw = body && (body.response !== undefined ? body.response : (body.result && body.result.response));
+            // في وضع JSON بيرجّع كائن جاهز مش نص — String() عليه بيدي «[object Object]» والتطبيق بيقول «no json»
+            const text = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? JSON.stringify(raw) : String(raw || '');
             if (!text) throw new Error('empty-reply');
             return { text, model };
         },
