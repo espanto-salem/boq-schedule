@@ -4891,7 +4891,7 @@ export function App() {
         {verAsk && createPortal(<div className="boq-modal-back" onClick={() => setVerAsk(null)}>
             <div className="boq-modal" role="dialog" aria-label="استرجاع نسخة من سجل النسخ" onClick={(e) => e.stopPropagation()}>
                 <div className="boq-modal-head"><h2>استرجاع نسخة</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setVerAsk(null)}>×</button></div>
-                <p className="boq-p">هترجع المشروع لنسخة <b>{verAsk.stamp}</b> ({arBand(verAsk.items)} بند). التعديلات اللي بعدها هتتشال — بس تقدر ترجعها بـ«تراجع».</p>
+                <p className="boq-p">هترجع المشروع لنسخة <b>{verAsk.stamp}</b> ({arBand(verAsk.items)}). التعديلات اللي بعدها هتتشال — بس تقدر ترجعها بـ«تراجع».</p>
                 <p className="boq-note">مفيش تراجع بعد قفل الصفحة، فلو النسخة الحالية مهمة اعمل «حفظ باسم (ملف)» الأول.</p>
                 <div className="boq-modal-acts">
                     <button type="button" className="boq-btn is-danger" onClick={() => {
