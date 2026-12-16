@@ -2,21 +2,24 @@ name = "gadwal-ai"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Workers AI: بيشتغل من غير أي مفتاح لأنه binding على نفس الحساب (10,000 neurons/يوم مجانًا)
+# Workers AI — المزوّد الوحيد المسموح (binding على نفس الحساب، من غير أي مفتاح)
 [ai]
 binding = "AI"
 
-# المفاتيح بتتحط أسرار من الـCLI، مش في الملف ده ومش في الريبو:
-#   npx wrangler secret put GEMINI_KEY
-#   npx wrangler secret put GROQ_KEY
-#   npx wrangler secret put MISTRAL_KEY
-#   npx wrangler secret put OPENROUTER_KEY
+[vars]
+FIREBASE_PROJECT_ID = "mira-39d2d"
+DAILY_LIMIT = "60"
+
+# حد الاستخدام اليومي لكل مستخدم بيتسجل في KV. لازم تعمل الـnamespace الأول:
+#   npx wrangler kv namespace create AI_LIMIT
+# وبعدها تحط الـid اللي بيطبعه هنا (من غير علامات تنصيص زيادة) وتشيل علامة #
 #
-# متغيرات اختيارية لو عايز تغيّر موديل أي مزوّد:
-# [vars]
-# GEMINI_MODEL = "gemini-3.8-flash"
-# GROQ_MODEL = "openai/gpt-oss-120b"
-# MISTRAL_MODEL = "mistral-small-latest"
-# OPENROUTER_MODEL = "z-ai/glm-5.3:free"
-# CF_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
-# POLLINATIONS_MODEL = "openai-fast"
+# [[kv_namespaces]]
+# binding = "AI_LIMIT"
+# id = "<الـid من الأمر اللي فوق>"
+#
+# من غير الـbinding ده البوابة بترفض كل الطلبات برسالة إعداد (fail closed) — وده مقصود
+# عشان مفيش شغل من غير حد استخدام. /health بيقولك limit.store = kv ولا missing.
+
+# موديل Workers AI (اختياري)
+# [vars] CF_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
