@@ -4194,6 +4194,23 @@ export function App() {
             if (ok) setChosenFlag(true); else autoOpenKey.current = null;
         })();
     }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows, cloudLoaded]);
+    // تنضيف لمرة واحدة بعد ما قايمة السحابة توصل: نسخة الديمو الأصلية اللي بنفس اسم مشروع سحابي
+    // بتتشال. مشروع اتعدّل فيه أي حاجة (سجل تعديلات) ما بيتلمسش — بيفضل بعلامته إنه نسخة على الجهاز.
+    const demoCleanupDone = useRef(false);
+    useEffect(() => {
+        if (!loaded || !cUser || !cloudLoaded || demoCleanupDone.current) return;
+        const list = libRef.current.list;
+        const cloudNames = new Set(cRows.map((r) => (r.name || '').trim()));
+        const drop = list.filter((e) => isPristineDemo(e) && cloudNames.has((e.name || '').trim())).map((e) => e.id);
+        if (!drop.length) { demoCleanupDone.current = true; return; }
+        demoCleanupDone.current = true;
+        const keep = list.filter((e) => !drop.includes(e.id));
+        if (!keep.length) return;
+        const nextCurrent = drop.includes(libRef.current.current) ? keep[0].id : libRef.current.current;
+        if (commit({ current: nextCurrent, list: keep }, true, { allowShrink: true })) {
+            setToast(`شيلنا ${arProj(drop.length)} تجريبي من على الجهاز — النسخة السحابية هي اللي بتتزامن.`);
+        }
+    }, [loaded, cUser, cloudLoaded, cRows]);
 
     const authPending = cUser === undefined && !authWaitOver;
     // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
@@ -4496,7 +4513,7 @@ export function App() {
                             {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={goAuth}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
-                                {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
+                                {uniqueLib(lib.list).map((entry) => <div key={entry.id} data-boq-demo={isPristineDemo(entry) ? 'seed' : 'real'} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
                                     <input className="boq-input" defaultValue={entry.name || 'مشروع بدون اسم'} aria-label={`اسم المشروع ${entry.name || 'مشروع بدون اسم'}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== entry.name) renameEntry(entry.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                                     <span className="boq-libmeta">{`${arBand((entry.project.items || []).length)}`}{lastEditFor(entry) ? ` · آخر تعديل ${fmtDate(new Date(lastEditFor(entry)))}` : ' · من غير تعديلات مسجّلة'}</span>
                                     <span className={`boq-savebadge${entry.cloudId ? ' is-cloud' : ''}`}>{entry.broken ? <><IcoCloud />محتاج إصلاح — بياناته زي ما هي على جهازك</> : (cloudOn && entry.cloudId) ? <><IcoCloud />{`في حسابك — بيتزامن أوتوماتيك${entry.role === 'editor' ? ' (عندك تعديل)' : entry.role === 'viewer' ? ' (قراءة بس)' : ''}`}</> : entry.cloudId ? <><IcoCloud />نسخة سحابية — بتظهر كاملة لما تدخل حسابك</> : <><IcoDevice />على جهازك بس</>}</span>
