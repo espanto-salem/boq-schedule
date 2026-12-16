@@ -847,7 +847,7 @@ export function App() {
     const [libOpening, setLibOpening] = useState('');
     const [userMenu, setUserMenu] = useState(false);
     const [renOpen, setRenOpen] = useState(false);
-    const [needVerify, setNeedVerify] = useState(false);
+    const [verifiedNow, setVerifiedNow] = useState(false);
     const [verifyMsg, setVerifyMsg] = useState('');
     const [toast, setToast] = useState('');
     const [saving, setSaving] = useState(false);
@@ -2448,7 +2448,7 @@ export function App() {
         setCBusy(true); setCMsg('');
         try {
             if (kind === 'reset') { await m.resetPw(cEmail); setCMsg('بعتنا لينك تغيير كلمة السر على إيميلك.'); }
-            else { if (kind === 'up') { const r = await m.signUp(cEmail, cPw); setNeedVerify(true); setVerifyMsg(r.send.ok ? '' : `اتعمل الحساب بس إيميل التفعيل مابعتش (${r.send.code}). جرّب «ابعت اللينك تاني» بعد شوية.`); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
+            else { if (kind === 'up') { const r = await m.signUp(cEmail, cPw); setVerifyMsg(r.send.ok ? '' : `اتعمل الحساب بس إيميل التفعيل مابعتش (${r.send.code}). جرّب «ابعت اللينك تاني» بعد شوية.`); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
         } catch (e) {
             const code = String((e as { code?: string }).code || e);
             cErr(/email-already/.test(code) ? 'البريد الإلكتروني ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'كلمة السر ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'البريد الإلكتروني مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'البريد الإلكتروني أو كلمة السر غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
@@ -4422,6 +4422,14 @@ export function App() {
                 </>}
                 </>; })()}
             </div>
+            {cUser && !cUser.emailVerified && !verifiedNow && <div className="boq-verify-bar" role="status">
+                <span className="boq-verify-bar-txt"><b>فعّل إيميلك</b> — التفعيل مش شرط للاستخدام، بس بيأمّن حسابك.</span>
+                <div className="boq-verify-bar-acts">
+                    <button type="button" className="boq-btn is-quiet" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنبعت…'); void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني — بص في البريد والمهمل.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
+                    <button type="button" className="boq-linkbtn" onClick={() => { const m = cm; if (!m) return; void m.refreshVerified().then((ok) => { if (ok) { setVerifiedNow(true); setVerifyMsg(''); } else setVerifyMsg('لسه ماتفعّلش — افتح اللينك اللي في البريد الأول.'); }); }}>تحققت؟ حدّث</button>
+                </div>
+                {verifyMsg && <span className="boq-verify-bar-msg">{verifyMsg}</span>}
+            </div>}
             <div className={`boq-side-proj${projOpen ? ' is-open' : ''}`}>
                 <button type="button" className="boq-btn boq-projtoggle" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}>{projOpen ? 'إخفاء خيارات المشروع' : 'خيارات المشروع'}</button>
                 <span className="boq-caption">المشروع الحالي</span>
@@ -4450,20 +4458,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
                     {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" aria-label="سجّل الدخول عشان تفتح السحابة" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
                         : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" aria-label="احفظ المشروع في السحابة" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
-                    {cUser && needVerify && !cUser.emailVerified && createPortal(<div className="boq-verify-gate" role="dialog" aria-modal="true">
-            <div className="boq-verify-card">
-                <div className="boq-verify-ic" aria-hidden>✉</div>
-                <h2>فعّل حسابك من إيميلك</h2>
-                <p>بعتنا لينك التفعيل على <b dir="ltr">{cUser.email}</b>. افتح البريد الإلكتروني واضغط على اللينك عشان حسابك يتفعّل — ده بيأمّن حسابك ومشاريعك. لو مش لاقي البريد الإلكتروني بص في الرسايل المهملة (Spam).</p>
-                {verifyMsg && <p className="boq-verify-msg">{verifyMsg}</p>}
-                <div className="boq-verify-actions">
-                    <button type="button" className="boq-btn is-primary" onClick={() => { const m = cm; if (!m) return; setVerifyMsg('بنراجع…'); void m.refreshVerified().then((ok) => { if (ok) { setNeedVerify(false); setVerifyMsg(''); setCMsg('تم تفعيل حسابك. أهلا بيك!'); } else setVerifyMsg('الحساب لسه متفعّلش — اتأكد إنك دست على اللينك في البريد الإلكتروني الأول.'); }); }}>فعّلت حسابي — كمّل</button>
-                    <button type="button" className="boq-btn" onClick={() => { const m = cm; if (!m) return; void m.resendVerify().then((r) => setVerifyMsg(r.ok ? 'بعتنا لينك التفعيل تاني.' : `مقدرناش نبعت اللينك (${r.code}). جرّب تاني بعد شوية.`)).catch(() => setVerifyMsg('استنى شوية وجرّب تاني.')); }}>ابعت اللينك تاني</button>
-                    <button type="button" className="boq-btn is-quiet" onClick={doLogout}>تسجيل خروج</button>
-                </div>
-            </div>
-        </div>, document.body)}
-        {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
+                            {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع ({arProj(lib.list.length)})</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</p>
