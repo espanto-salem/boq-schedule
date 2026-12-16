@@ -1,5 +1,6 @@
 import { APP_BILLING_REPLY, isAppBillingQuestion } from './billingQuestion';
 import { ensureAiConsent } from './ai';
+import { aiFetch, aiFailureMessage } from './aiGateway';
 import { TRIAL_TXT } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
@@ -276,7 +277,7 @@ async function askAI(question: string, facts: string, history: Msg[], billingGua
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
         const prior = history.slice(-4).map((m) => `${m.role === 'user' ? 'المهندس' : 'المساعد'}: ${m.text}`).join('\n');
-        const response = await fetch(ENDPOINT, {
+        const response = await aiFetch(ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -289,7 +290,7 @@ async function askAI(question: string, facts: string, history: Msg[], billingGua
                 max_tokens: 900,
             }),
         });
-        if (!response.ok) throw new Error(`http ${response.status}`);
+        if (!response.ok) throw new Error(await aiFailureMessage(response));
         const data = await response.json();
         const raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '').trim() : '';
         if (!raw) throw new Error('empty');
@@ -553,7 +554,7 @@ async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
-        const response = await fetch(ENDPOINT, {
+        const response = await aiFetch(ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -567,7 +568,7 @@ async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
                 max_tokens: 1200,
             }),
         });
-        if (!response.ok) throw new Error(`http ${response.status}`);
+        if (!response.ok) throw new Error(await aiFailureMessage(response));
         const data = await response.json();
         const raw = data && data.choices && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
         const start = raw.indexOf('{');
@@ -595,8 +596,7 @@ function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Pro
             if (!built.length) setErr('مفهمتش الأمر ده كتعديل على الجدول. جرّب صيغة زي: «اربط بند العزل بعد بند المحارة» أو «خلي مدة بند الدهانات 10 أيام».');
             else { setOps(built); onConsume(); }
         } catch (error) {
-            void error;
-            setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+            setErr(String((error as Error).message || '') || 'الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
         } finally {
             setBusy(false);
         }
@@ -798,8 +798,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
             setDraft(reply.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '').replace(/`{1,3}/g, '').trim());
             onConsume();
         } catch (error) {
-            void error;
-            setErr('الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
+            setErr(String((error as Error).message || '') || 'الخدمة المجانية ضغطها عالي دلوقتي — استنى دقيقة وجرّب تاني.');
         } finally {
             setBusy(false);
         }

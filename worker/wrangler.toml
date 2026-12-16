@@ -1,0 +1,22 @@
+name = "gadwal-ai"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Workers AI: بيشتغل من غير أي مفتاح لأنه binding على نفس الحساب (10,000 neurons/يوم مجانًا)
+[ai]
+binding = "AI"
+
+# المفاتيح بتتحط أسرار من الـCLI، مش في الملف ده ومش في الريبو:
+#   npx wrangler secret put GEMINI_KEY
+#   npx wrangler secret put GROQ_KEY
+#   npx wrangler secret put MISTRAL_KEY
+#   npx wrangler secret put OPENROUTER_KEY
+#
+# متغيرات اختيارية لو عايز تغيّر موديل أي مزوّد:
+# [vars]
+# GEMINI_MODEL = "gemini-3.8-flash"
+# GROQ_MODEL = "openai/gpt-oss-120b"
+# MISTRAL_MODEL = "mistral-small-latest"
+# OPENROUTER_MODEL = "z-ai/glm-5.3:free"
+# CF_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+# POLLINATIONS_MODEL = "openai-fast"

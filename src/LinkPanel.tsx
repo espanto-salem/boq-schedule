@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { TERM_TIP, LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project, arRel } from './boq';
 import { illogicalLink } from './sanity';
+import { aiFetch } from './aiGateway';
 
 interface Props {
     item: Computed;
@@ -96,7 +97,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         try {
             const ctl = new AbortController();
             const timer = setTimeout(() => ctl.abort(), 45000);
-            const res = await fetch(ENDPOINT, {
+            const res = await aiFetch(ENDPOINT, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
                 body: JSON.stringify({ model: 'openai', response_format: { type: 'json_object' }, max_tokens: 800, messages: [{ role: 'user', content: 'بند في مقايسة أعمال مقاولات: "' + me.name + '". من القائمة دي اختار البنود اللي لازم تخلص قبل ما يبدأ (p) والبنود اللي لازم تبدأ بعد ما يخلص (s). رجّع JSON بالشكل {"p":[أرقام],"s":[أرقام]} بحد أقصى 3 في كل واحد، وأرقام بس من القائمة. القائمة: ' + JSON.stringify(list) }] }),
             });
