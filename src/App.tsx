@@ -931,7 +931,6 @@ export function App() {
     const doLogout = () => {
         setUserMenu(false);
         setLibOpen(false);
-        setNeedVerify(false);
         setVerifyMsg('');
         explicitOutRef.current = true;
         setGuestFlag(false);
