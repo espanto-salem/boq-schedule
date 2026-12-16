@@ -272,7 +272,7 @@ export const __test_deterministic = deterministic;
 export const __test_digest = digest;
 
 async function askAI(question: string, facts: string, history: Msg[], billingGuard = false): Promise<string> {
-    if (!ensureAiConsent()) throw new Error('no-consent');
+    if (!(await ensureAiConsent())) throw new Error('no-consent');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);
     try {
@@ -551,7 +551,7 @@ function buildOps(raw: unknown, items: Item[], command: string): CmdOp[] {
 
 async function askOps(command: string, items: Item[]): Promise<CmdOp[]> {
     // نفس حاجز الموافقة بتاع باقي مسارات الذكاء: مفيش إرسال بيانات مشروع قبل موافقة المستخدم
-    if (!ensureAiConsent()) throw new Error('no-consent');
+    if (!(await ensureAiConsent())) throw new Error('no-consent');
     const list = items.map((it) => `${it.code || '-'}|${it.name}`).join('\n');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 70000);

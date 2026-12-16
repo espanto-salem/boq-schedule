@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compute, dateFor, durationOf, durSplit, fmtDate, type Item, type Project, arDay, arBand } from './boq';
 import { costOf, money } from './analysis';
 import { aiConsent, AI_CONSENT_TEXT, aiProposeAlternatives, setAiConsent, type AiAlts } from './ai';
+import { ask } from './ask';
 import { fastestPlanAsync, fastestPlanCached, type FastestPlan } from './fastest';
 import { enforceLogic } from './logic';
 
@@ -143,10 +144,10 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     }, [fp, ref, baseSch, critList]);
 
     // الطلب اليدوي: أول مرة بيسأل المستخدم، والموافقة بتتخزن على جهازه
-    const runAi = () => {
+    const runAi = async () => {
         if (!critList.length) return;
         if (!aiConsent()) {
-            if (!window.confirm(AI_CONSENT_TEXT)) return;
+            if (!(await ask({ title: 'موافقة الذكاء الاصطناعي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true }))) return;
             setAiConsent(true);
         }
         const cacheKey = `boq-ai-alts:v1:${fp}`;
@@ -232,10 +233,10 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات محسوبة على بنودك من خدمة خارجية، اضغط «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
         {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
-            {' '}<button type="button" className="boq-btn" onClick={() => {
+            {' '}<button type="button" className="boq-btn" onClick={async () => {
                 if (!convPreview) return;
                 const msg = `هيتم إلغاء تثبيت المدة في ${arBand(ref.items.length)}. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${arDay(baseSch.total)} لـ ${arDay(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
-                if (!window.confirm(msg)) return;
+                if (!(await ask({ title: 'تحويل المدد لمدد محسوبة', body: msg, label: 'أيوه، حوّل', danger: true }))) return;
                 onConvert({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) });
             }}>حوّل المدد لمدد محسوبة</button>
         </p> : null}

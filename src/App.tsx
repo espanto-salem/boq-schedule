@@ -55,6 +55,7 @@ import { SectorTemplates } from './SectorTemplates';
 import { projectFromTemplate, type TemplateLike } from './templateApply';
 import { ReviewPanel } from './Review';
 import { AI_NO_CONSENT_MSG, aiConsent, ensureAiConsent, setAiConsent } from './ai';
+import { ask as askModal, registerAskHost } from './ask';
 import { CapacityPanel, CashTerms, EvmPanel, DelayLog, SugBtn } from './Extras';
 import { Optimiser } from './Optimiser';
 import { Network } from './Network';
@@ -816,8 +817,21 @@ export function App() {
     const [confirmClear, setConfirmClear] = useState(false);
     const [verAsk, setVerAsk] = useState<{ at: string; stamp: string; items: number } | null>(null);
     // تأكيد موحّد لكل عملية خطيرة: نفس شكل المودال الداخلي، وزرار الإلغاء هو الافتراضي (focus) مش الزرار الخطير
-    const [askCfm, setAskCfm] = useState<{ title: string; body: string; label: string; danger?: boolean; yes: () => void } | null>(null);
+    const [askCfm, setAskCfm] = useState<{ title: string; body: string; label: string; cancelLabel?: string; danger?: boolean; blocking?: boolean; yes: () => void; no?: () => void } | null>(null);
     const askThen = (o: { title: string; body: string; label: string; danger?: boolean; yes: () => void }) => setAskCfm(o);
+    // جسر المودال: أي ملف يقدر ينادي ask() وينتظر الجواب (ai.ts وغيره)
+    useEffect(() => {
+        registerAskHost((req, resolve) => setAskCfm({ ...req, yes: () => resolve(true), no: () => resolve(false) }));
+        return () => registerAskHost(null);
+    }, []);
+    // الموافقة الإلزامية: Esc مابيقفلش
+    useEffect(() => {
+        if (!askCfm || !askCfm.blocking) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [askCfm]);
+    const closeAsk = () => { const c = askCfm; setAskCfm(null); c?.no?.(); };
     const [interopReview, setInteropReview] = useState<{ r: ReturnType<typeof importProjectFile>; np: Project; fileClamped: boolean; fileName: string; warn: string[]; clean: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [demoConfirm, setDemoConfirm] = useState(false);
@@ -4908,13 +4922,22 @@ export function App() {
                 </div>
             </div>
         </div>, document.body)}
-        {askCfm && createPortal(<div className="boq-modal-back" onClick={() => setAskCfm(null)}>
-            <div className="boq-modal is-ask" role="dialog" aria-modal="true" aria-label={askCfm.title} onClick={(e) => e.stopPropagation()}>
-                <div className="boq-modal-head"><h2>{askCfm.title}</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setAskCfm(null)}>×</button></div>
+        {askCfm && createPortal(<div className={`boq-modal-back${askCfm.blocking ? ' is-blocking' : ''}`} onClick={askCfm.blocking ? undefined : closeAsk}>
+            <div className={`boq-modal is-ask${askCfm.blocking ? ' is-blocking' : ''}`} role="dialog" aria-modal="true" aria-label={askCfm.title} onClick={(e) => e.stopPropagation()}>
+                <div className="boq-modal-head"><h2>{askCfm.title}</h2>{askCfm.blocking ? null : <button type="button" className="boq-x" aria-label="اقفل" onClick={closeAsk}>×</button>}</div>
                 <p className="boq-p">{askCfm.body}</p>
                 <div className="boq-modal-acts">
-                    <button type="button" className={askCfm.danger ? 'boq-btn is-danger' : 'boq-btn is-primary'} onClick={() => { const run = askCfm.yes; setAskCfm(null); run(); }}>{askCfm.label}</button>
-                    <button type="button" className="boq-btn is-quiet" onClick={() => setAskCfm(null)}>إلغاء</button>
+                    {askCfm.blocking ? (
+                        <>
+                            <button type="button" className="boq-btn" onClick={() => { const run = askCfm.yes; setAskCfm(null); run(); }}>{askCfm.label}</button>
+                            <button type="button" className="boq-btn" onClick={closeAsk}>{askCfm.cancelLabel || 'إلغاء'}</button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" className={askCfm.danger ? 'boq-btn is-danger' : 'boq-btn is-primary'} onClick={() => { const run = askCfm.yes; setAskCfm(null); run(); }}>{askCfm.label}</button>
+                            <button type="button" className="boq-btn is-quiet" onClick={closeAsk}>{askCfm.cancelLabel || 'إلغاء'}</button>
+                        </>
+                    )}
                 </div>
             </div>
         </div>, document.body)}
@@ -5202,7 +5225,7 @@ export function App() {
             // مسار النظام: يقترح روابط للبنود المتأثرة ويسيبها في مراجعة العلاقات للاعتماد
             const relAi = async (ids: string[]) => {
                 setRelAiBusy(true); setRelNote('');
-                if (!ensureAiConsent()) { setRelAiBusy(false); setRelNote(AI_NO_CONSENT_MSG); return; }
+                if (!(await ensureAiConsent())) { setRelAiBusy(false); setRelNote(AI_NO_CONSENT_MSG); return; }
                 try {
                     const audit = await aiAuditRelations({ items: project.items });
                     const targets = audit.missing.filter((m) => ids.indexOf(m.to) !== -1);

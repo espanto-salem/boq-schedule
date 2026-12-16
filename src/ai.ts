@@ -1,6 +1,7 @@
 import type { Item, LinkType, Pred, Trade } from './boq';
 import { todayISO } from './analysis';
 import { aiFetch } from './aiGateway';
+import { ask } from './ask';
 
 const TRADES: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
@@ -16,9 +17,12 @@ export const AI_CONSENT_TEXT = 'وظايف الذكاء الاصطناعي في 
 
 export const AI_NO_CONSENT_MSG = 'إنت مش موافق على إرسال بيانات المشروع لخدمة خارجية — تقدر توافق من «خيارات متقدمة» في إعدادات المشروع.';
 // للمسارات اللي المستخدم بيبدأها بنفسه: بنسأل أول مرة بس، والموافقة بتتخزن على جهازه
-export const ensureAiConsent = (): boolean => {
+export const ensureAiConsent = async (): Promise<boolean> => {
     if (aiConsent()) return true;
-    try { if (!window.confirm(AI_CONSENT_TEXT)) return false; } catch (e) { void e; return false; }
+    // موافقة إلزامية بمودال داخلي: نص الموافقة كامل، «موافق» و«مش موافق» بنفس الوزن،
+    // ومفيش تخطي بـEsc ولا بضغطة بره المودال
+    const ok = await ask({ title: 'موافقة الذكاء الاصطناعي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true });
+    if (!ok) return false;
     setAiConsent(true);
     return true;
 };

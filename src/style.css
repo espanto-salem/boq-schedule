@@ -5109,6 +5109,9 @@ html body .boq-lkname { white-space: normal !important; overflow: hidden !import
 .gm-arrowbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line, #e2e8f0); }
 /* إشارة سكرول أفقي في صف أزرار الأسهم (RTL): تلاشي على الحافة الشمال لما يكون فيه محتوى مخفي — نفس نمط .boq-kpis */
 .gm-toolrow.is-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+/* لما المستخدم يسحب لآخر الصف: قناع على الشمال كمان عشان يبان إن فيه حاجة راجعة */
+.gm-toolrow.is-back { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
+.gm-toolrow.is-more.is-back { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .gm-arrowbar .boq-pill { min-height: 44px; min-width: 44px; }
 .gm-arrcount { font-size: 12.5px; color: var(--muted, #64748b); }
 
@@ -5493,3 +5496,10 @@ html[data-boq-theme="light"] .boq-modal.is-ask .boq-modal-acts .boq-btn.is-dange
 html body .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { border: 1px solid var(--vs-hair, #d7dde7) !important; background: transparent !important; }
 html[data-boq-theme="midnight"] body .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { border-color: rgba(255,255,255,.32) !important; color: #E7EEF9 !important; }
 html[data-boq-theme="light"] body .boq-modal.is-ask .boq-modal-acts .boq-btn.is-quiet { border-color: rgba(15,23,42,.26) !important; color: #1F2937 !important; }
+
+/* أي زرار خطير في الثيمات الغامقة لازم يبان أحمر مش رمادي: قاعدة الثيم .boq-btn
+   (خلفية رمادية) أولويتها أعلى من .boq-btn.is-danger، فبنعيد الأحمر بأولوية أعلى */
+html[data-boq-theme="midnight"] .boq-btn.is-danger,
+html[data-boq-theme="dark"] .boq-btn.is-danger { background: var(--ds-red, #d62839) !important; border-color: var(--ds-red, #d62839) !important; color: #2a1010 !important; font-weight: 700; }
+html[data-boq-theme="midnight"] .boq-btn.is-danger:hover,
+html[data-boq-theme="dark"] .boq-btn.is-danger:hover { filter: brightness(1.06); }

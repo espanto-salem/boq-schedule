@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, pendingDecisions, wouldCycle, arRel } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
+import { ask } from './ask';
 import { ruleById, CORPUS_TOTALS, STAGE_RULES } from './kb';
 import { KB_TOTALS } from './linkkb';
 import { auditLinks } from './logic';
@@ -123,7 +124,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // اعتماد دفعة واحدة لكل العلاقات المقترحة المعروضة في الفلتر الحالي — قرار صريح من المهندس وكل علاقة بتتسجل في السجل
     const [skippedLinks, setSkippedLinks] = useState<{ to: string; from: string; type: string; why: string }[]>([]);
     const [skippedOpen, setSkippedOpen] = useState(false);
-    const acceptShown = () => {
+    const acceptShown = async () => {
         // كل المقترحات بما فيهم منخفضة الثقة — بس بعد تأكيد صريح بيقول العدد وإن منهم أقل ثقة
         const targets = rows.filter((r) => isProposal(statusOf(r)));
         const lowCount = targets.filter((r) => r.pred.conf === 'low').length;
@@ -134,7 +135,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         const msg = `اعتماد جماعي: هيتعمد ${arRel(total)} مرة واحدة، وكل واحدة هتتسجل في سجل الملاحظات.`
             + (lowCount ? ` منهم ${arRel(lowCount)} أقل ثقة (قاعدة التسلسل/الأنشطة) — تقدر تعتمدهم فردي لو تحب.` : '')
             + ' أي علاقة هتعمل حلقة مقفولة في الجدول هتتخطى ومش هتتعمد. تكمّل؟';
-        if (!window.confirm(msg)) return;
+        if (!(await ask({ title: 'اعتماد جماعي للعلاقات', body: msg, label: 'أيوه، اعتمد', danger: true }))) return;
         setSkippedLinks([]);
         setSkippedOpen(false);
         const keys = new Set<string>();
@@ -221,7 +222,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const flagFor = (row: RelRow) => (audit?.flags || []).filter((f) => f.from === row.pred.id && f.to === row.item.id);
     const runAudit = async () => {
         setAuditBusy(true); setAuditErr('');
-        if (!ensureAiConsent()) { setAuditBusy(false); setAuditErr(AI_NO_CONSENT_MSG); return; }
+        if (!(await ensureAiConsent())) { setAuditBusy(false); setAuditErr(AI_NO_CONSENT_MSG); return; }
         try { setAudit(await aiAuditRelations(project)); } catch (e) {
             const code = e instanceof Error ? e.message : '';
             setAuditErr(code === 'busy' ? 'الخدمة المجانية مضغوطة دلوقتي — استنى دقيقة وجرب تاني.'

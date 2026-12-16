@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { humanCode } from './human';
 import { ADMIN_UID, listBlocked, listMetaUsers, listPremium, setBlocked, setPremiumPlan, loadPremiumValue, premiumDoc, premiumActive, premiumDaysLeft, PLAN_LABEL, wipeUserData, fetchRemote, deleteRemote, type User, type PremiumPlan } from './cloud';
+import { ask } from './ask';
 
 declare const __BUILD__: string;
 import { Caption, Group } from './ui';
@@ -53,7 +54,7 @@ export function AdminPanel({ user }: { user: User }) {
     }, []);
     const explain = (e: unknown) => `العملية ماتمّتش: ${humanCode(String((e as Error).message || e))}. لو الرسالة عن صلاحية، يبقى قواعد قاعدة البيانات محتاجة تسمح لحساب المالك بالكتابة على boq/blocked وبيانات المستخدمين — تتظبط من صلاحيات قاعدة البيانات نفسها.`;
     const blockUser = async (uid: string, email: string, on: boolean) => {
-        if (on && !window.confirm(`حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).`)) return;
+        if (on && !(await ask({ title: 'حظر مستخدم', danger: true, label: 'أيوه، احظر', body: `حظر ${email}؟ هيتوقف عنه الحفظ والمزامنة السحابية من التطبيق (شغله المحلي على جهازه مش بيتأثر).` }))) return;
         setBusy(uid); setActMsg('');
         try {
             await setBlocked(user, uid, on);
@@ -63,8 +64,8 @@ export function AdminPanel({ user }: { user: User }) {
     };
     const premiumUser = async (uid: string, email: string, act: PremiumPlan | null, extend: boolean) => {
         const label = act ? PLAN_LABEL[act] : '';
-        if (act && !window.confirm(`${extend ? 'تمديد' : 'تفعيل'} بريميوم ${label} لـ ${email}؟ هيتسجل تاريخ انتهاء.`)) return;
-        if (!act && !window.confirm(`إلغاء بريميوم ${email}؟ هيرجع لحالة ما بعد التجربة (الميزات مقفولة وبياناته مقروءة).`)) return;
+        if (act && !(await ask({ title: act ? (extend ? 'تمديد بريميوم' : 'تفعيل بريميوم') : 'إلغاء بريميوم', danger: true, label: 'أيوه، كمّل', body: `${extend ? 'تمديد' : 'تفعيل'} بريميوم ${label} لـ ${email}؟ هيتسجل تاريخ انتهاء.` }))) return;
+        if (!act && !(await ask({ title: 'إلغاء بريميوم', danger: true, label: 'أيوه، الغِ', body: `إلغاء بريميوم ${email}؟ هيرجع لحالة ما بعد التجربة (الميزات مقفولة وبياناته مقروءة).` }))) return;
         setBusy(uid); setActMsg('');
         try {
             await setPremiumPlan(user, uid, act, extend, extend ? undefined : (until || undefined));
@@ -75,8 +76,8 @@ export function AdminPanel({ user }: { user: User }) {
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     const wipeUser = async (uid: string, email: string) => {
-        if (!window.confirm(`مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع.`)) return;
-        if (!window.confirm('تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟')) return;
+        if (!(await ask({ title: 'مسح بيانات مستخدم', danger: true, label: 'أيوه، امسح', body: `مسح بيانات ${email} نهائياً؟ هيتمسح كل مشاريعه السحابية وفهرسه وسجل متابعته من قاعدة البيانات، ومفيش تراجع.` }))) return;
+        if (!(await ask({ title: 'تأكيد أخير', danger: true, label: 'أيوه، امسح نهائي', body: 'تأكيد أخير: كل المشاريع السحابية للمستخدم ده هتتمسح فعلاً. تكمّل؟' }))) return;
         setBusy(uid); setActMsg('');
         try {
             await wipeUserData(user, uid);

@@ -10,10 +10,12 @@ import type { CalView } from './calplan';
 function useScrollMore() {
     const ref = useRef<HTMLDivElement | null>(null);
     const [more, setMore] = useState(false);
+    const [back, setBack] = useState(false);
     const sync = () => {
         const el = ref.current;
         if (!el) return;
         setMore(el.scrollWidth - Math.abs(el.scrollLeft) - el.clientWidth > 2);
+        setBack(Math.abs(el.scrollLeft) > 2);
     };
     useEffect(() => {
         sync();
@@ -22,7 +24,7 @@ function useScrollMore() {
         const t = window.setTimeout(sync, 300);
         return () => { window.removeEventListener('resize', on); window.clearTimeout(t); };
     }, []);
-    return { ref, more, sync };
+    return { ref, more, back, sync };
 }
 
 interface Props {
@@ -66,7 +68,7 @@ function cut(name: string, n = 14): string {
 // تاريخ مختصر يوم/شهر للأرقام اللي بتتقرا في الصف
 const dmyOf = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 export function GanttMobile({ schedule, project, view, todayIndex, linkMode, selected, onToggle, onView, onLink, onEditLink, onDeleteLink, onMilestone, onSave, onRecompute, onAnalysis, saving }: Props) {
-    const { ref: arrRef, more: arrMore, sync: syncArr } = useScrollMore();
+    const { ref: arrRef, more: arrMore, back: arrBack, sync: syncArr } = useScrollMore();
     // إخفاء من الجدول (مش حذف): البند بيفضل في البنود وبيختفي من الرسم بس — زي الديسكتوب
     const [hidden, setHidden] = useState<string[]>([]);
     const dmy = (i: number) => dmyOf(dateFor(project.start, Math.max(0, i), project.weekend));
@@ -299,7 +301,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
         <div className={`gm-root${fullNames ? ' is-fullnames' : ''}`} dir="ltr">
             <details className="gm-adv" onToggle={() => { window.setTimeout(syncArr, 60); }}>
             <summary className="gm-adv-sum">خيارات متقدمة (المقياس، العرض، العلاقات، حفظ الخطة)</summary>
-            <div className={`gm-toolrow${arrMore ? ' is-more' : ''}`} ref={arrRef} onScroll={syncArr}>
+            <div className={`gm-toolrow${arrMore ? ' is-more' : ''}${arrBack ? ' is-back' : ''}`} ref={arrRef} onScroll={syncArr}>
             <div className="gm-zooms" dir="rtl" title="اسحب الجدول بالعرض علشان تشوف باقي المدة">
                 <span className="gm-count">{arBand(schedule.itemCount || items.length)}</span>
                 <button type="button" className={`boq-pill gm-namesbtn${fullNames ? ' is-on' : ''}`} aria-label="أسماء كاملة" aria-pressed={fullNames} title="أسماء كاملة: كل اسم بند يبان كامل من غير قص" onClick={() => { const next = !fullNames; setFullNames(next); try { window.localStorage.setItem('boq.gantt.fullnames.v1', next ? '1' : '0'); } catch { /* التخزين مقفول */ } }}>⇕ أسماء كاملة</button>
