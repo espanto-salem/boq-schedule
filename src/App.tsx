@@ -2345,7 +2345,9 @@ export function App() {
         const np = normalize(JSON.parse(r.data) as Project);
         if (!np) { cErr('بيانات المشروع تالفة.'); return false; }
         revRef.current[cid] = r.updatedAt; lastSent.current[cid] = JSON.stringify(np); setAckId(cid);
-        const id = uid();
+        // معرّف ثابت مشتق من معرّف السحابة: نفس المشروع السحابي بيرجع لنفس المعرّف المحلي كل مرة،
+        // على أي جهاز وبعد أي حذف — قبل كده كان uid() جديد فالمعرّف بيتغيّر مع كل استرجاع
+        const id = 'i' + cid.replace(/^i/, '').slice(0, 5);
         const entry = { id, name: r.name, project: np, cloudId: cid, role };
         const roleTxt = role === 'viewer' ? 'قراءة فقط' : role === 'editor' ? 'تعديل' : 'مالك';
         if (!alsoOpen) {
