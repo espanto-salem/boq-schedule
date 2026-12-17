@@ -134,7 +134,7 @@ export function CashTerms({ project, update, an }: { project: Project; update: (
     </>;
 }
 
-export function EvmPanel({ project, update, an }: { project: Project; update: (p: Project) => void; an: Analysis }) {
+export function EvmPanel({ project, projectId, update, an }: { project: Project; projectId?: string; update: (p: Project, keepScen?: boolean, expectId?: string) => void; an: Analysis }) {
     const items = project.items;
     const { bac, pv, ev, ac, cpi, spi, eac } = evmOf(project, an);
     const f = (v: number) => (v > 0 ? v.toFixed(2) : '-');
@@ -182,7 +182,7 @@ export function EvmPanel({ project, update, an }: { project: Project; update: (p
             <div className="boq-rows boq-scroll">
                 {items.map((it) => <div className="boq-row" key={it.id}>
                     <span className="boq-rn">{it.name}<small>المخطط {money(costOf(it))}</small></span>
-                    <DNum min={0} inputMode="decimal" placeholder="0" aria-label={`تكلفة فعلية ${it.name}`} blankZero value={it.ac || 0} onCommit={(v) => update({ ...project, items: project.items.map((x) => (x.id === it.id ? { ...x, ac: Math.max(0, v) } : x)) })} />
+                    <DNum min={0} inputMode="decimal" placeholder="0" aria-label={`تكلفة فعلية ${it.name}`} blankZero value={it.ac || 0} onCommit={(v) => update({ ...project, items: project.items.map((x) => (x.id === it.id ? { ...x, ac: Math.max(0, v) } : x)) }, false, projectId)} />
                 </div>)}
             </div>
         </details>

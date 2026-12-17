@@ -121,7 +121,7 @@ function FrontierChart({ points, sel, onSelect }: { points: Point[]; sel: number
     </div>;
 }
 
-export function Optimiser({ project, update }: { project: Project; update: (p: Project) => void }) {
+export function Optimiser({ project, projectId, update }: { project: Project; projectId?: string; update: (p: Project, keepScen?: boolean, expectId?: string) => void }) {
     const rates = useMemo(() => ({ ...defaultRates(), ...(project.crewRates || {}) }), [project.crewRates]);
     const sizes = useMemo(() => ({ ...defaultCrewSizes(), ...(project.crewSizes || {}) }), [project.crewSizes]);
     const [out, setOut] = useState<OptimiseResult | null>(null);
@@ -152,16 +152,16 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
     }, [sig, ratesSig]);
 
     const setRate = (trade: string, value: number): void => {
-        update({ ...project, crewRates: { ...rates, [trade]: Math.max(0, Math.round(value)) } });
+        update({ ...project, crewRates: { ...rates, [trade]: Math.max(0, Math.round(value)) } }, false, projectId);
         setNote('');
     };
     const setSize = (trade: string, value: number): void => {
         const n = Math.min(50, Math.max(1, Math.round(value)));
-        update({ ...project, crewSizes: { ...sizes, [trade]: n } });
+        update({ ...project, crewSizes: { ...sizes, [trade]: n } }, false, projectId);
         setNote('');
     };
     const resetRates = (): void => {
-        update({ ...project, crewRates: undefined, crewSizes: undefined });
+        update({ ...project, crewRates: undefined, crewSizes: undefined }, false, projectId);
         setNote('رجعت أسعار وأحجام الأطقم الافتراضية.');
     };
 
@@ -236,10 +236,10 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
         {TRADES.map((t) => <div className="boq-opt-rate" key={t}>
             <b className="boq-opt-rate-nm">{TRADE_LABEL[t]}</b>
             <Field label="تكلفة الطقم/يوم (ج.م)">
-                <DNum value={rates[t] || 0} onCommit={(v) => setRate(t, v)} min={0} max={100000} step={50} aria-label={`تكلفة طقم ${TRADE_LABEL[t]}`} />
+                <DNum key={`${projectId || ''}-r-${t}`} value={rates[t] || 0} onCommit={(v) => setRate(t, v)} min={0} max={100000} step={50} aria-label={`تكلفة طقم ${TRADE_LABEL[t]}`} />
             </Field>
             <Field label="أفراد الطقم">
-                <DNum value={sizes[t] || 1} onCommit={(v) => setSize(t, v)} min={1} max={50} step={1} aria-label={`أفراد طقم ${TRADE_LABEL[t]}`} />
+                <DNum key={`${projectId || ''}-s-${t}`} value={sizes[t] || 1} onCommit={(v) => setSize(t, v)} min={1} max={50} step={1} aria-label={`أفراد طقم ${TRADE_LABEL[t]}`} />
             </Field>
             <em className="boq-muted">{RATE_DEFAULT[t] ? RATE_DEFAULT[t].team : 'طقم'} · {sizes[t]} أفراد</em>
         </div>)}
