@@ -239,7 +239,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
             {' '}<button type="button" className="boq-btn" onClick={async () => {
                 if (!convPreview) return;
-                const msg = `هيتم إلغاء تثبيت المدة في ${arBand(ref.items.length)}. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${arDay(baseSch.total)} لـ ${arDay(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
+                const msg = `هيتم إلغاء تثبيت المدة في ${arBand(ref.items.length)}. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${Math.round(baseSch.total)} لـ ${Math.round(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
                 if (!(await ask({ title: 'تحويل المدد لمدد محسوبة', body: msg, label: 'أيوه، حوّل', danger: true }))) return;
                 onConvert({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) });
             }}>حوّل المدد لمدد محسوبة</button>
