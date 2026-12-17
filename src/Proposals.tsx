@@ -112,9 +112,18 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     const [bigRun, setBigRun] = useState(false);
     const baseSch = useMemo(() => (bigAuto && !bigRun ? ({ items: [], total: 0, cycle: false } as unknown as ReturnType<typeof compute>) : compute(ref)), [ref, bigAuto, bigRun]);
     const baseCost = useMemo(() => ref.items.reduce((s, it) => s + costOf(it), 0), [ref]);
-    // مشروع جاي من ملف: كل مدة فيه مثبتة يدويًا، فبدايل «زيادة الأطقم» مالهاش حاجة تعملها.
-    // بنقولها صريح وبنعرض تحويل المدد لمدد محسوبة بموافقة صريحة وبأرقام قبل/بعد.
+    // كل مدة مثبتة (مش محسوبة) فبدايل «زيادة الأطقم» مالهاش حاجة تعملها. بنفرّق في التسمية بين
+    // مدد جاية من ملف مستورد ومدد كتبها المستخدم بإيده — الاتنين مش حاجة واحدة، والقرار بيبان بالأرقام.
     const pinnedAll = ref.items.filter((it) => !it.milestone).length > 0 && ref.items.filter((it) => !it.milestone).every((it) => (it.manual || 0) > 0);
+    const pinnedItems = ref.items.filter((it) => !it.milestone && (it.manual || 0) > 0);
+    const pinnedFromFile = pinnedItems.filter((it) => it.prodSrc === 'file').length;
+    const pinnedCount = pinnedItems.length;
+    const pinnedFromFileAll = pinnedCount > 0 && (pinnedFromFile === pinnedCount || (pinnedFromFile === 0 && !!ref.importedAsIs));
+    const pinnedLabel = pinnedFromFileAll
+        ? 'مدد جاية من الملف المستورد زي ما هي'
+        : pinnedFromFile > 0
+            ? `مدد مثبتة: ${pinnedFromFile} من الملف و${pinnedCount - pinnedFromFile} بإيدك`
+            : 'مدد مثبتة يدويًا';
     const convPreview = useMemo(() => (pinnedAll ? compute({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) }) : null), [pinnedAll, ref]);
 
     // بنود المسار الحرج (غير اليدوية) بالترتيب — مرجع أرقام النظام
@@ -236,13 +245,13 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) && fromAi === options.length ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">{ai.state === 'done' && fromAi > 0 ? `النظام ظبط ${fromAi} من البدائل دي على بنود المسار الحرج، والباقي محسوب على جهازك بقواعد بسيطة — مكتوب على كل كارت مصدره. ` : 'الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. '}تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات محسوبة على بنودك من خدمة خارجية، اضغط «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
-        {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
+        {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده {pinnedLabel} ({arBand(pinnedCount)})، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك، ومفيش حاجة بتتغيّر غير لما توافق.
             {' '}<button type="button" className="boq-btn" onClick={async () => {
                 if (!convPreview) return;
-                const msg = `هيتم إلغاء تثبيت المدة في ${arBand(ref.items.length)}. المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${Math.round(baseSch.total)} لـ ${Math.round(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
+                const msg = `هيتم إلغاء تثبيت المدة في ${arBand(pinnedCount)} (${pinnedLabel}). المدة هتتحسب من الكمية والإنتاجية والأطقم، وإجمالي المشروع هيتغيّر من ${Math.round(baseSch.total)} لـ ${Math.round(convPreview.total)} يوم عمل، والنهاية والمسار الحرج هيتغيّروا معاه. تحب نكمل؟`;
                 if (!(await ask({ title: 'تحويل المدد لمدد محسوبة', body: msg, label: 'أيوه، حوّل', danger: true }))) return;
                 onConvert({ ...ref, items: ref.items.map((it) => ({ ...it, manualSet: false, manual: 0 })) });
-            }}>حوّل المدد لمدد محسوبة</button>
+            }}>حوّل {pinnedCount} مدة مثبتة لمدد محسوبة</button>
         </p> : null}
 
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
@@ -282,7 +291,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
                     <p><b>المميزات:</b> {o.pros}</p>
                     <p><b>العيوب:</b> {o.cons}</p>
                     {rec === o.key ? <p className="boq-propwhy">ليه مقترح: {why}</p> : null}
-                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => onApply(o.key, o.project)}>{isOn ? 'مطبَّق' : o.changed === 0 ? (pinnedAll ? 'مفيش تغيير — المدد مثبتة من الملف' : 'مفيش تغيير') : `طبّق «${o.title}»`}</button>
+                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => onApply(o.key, o.project)}>{isOn ? 'مطبَّق' : o.changed === 0 ? (pinnedAll ? (pinnedFromFileAll ? 'مفيش تغيير — المدد جاية من الملف' : 'مفيش تغيير — المدد مثبتة يدويًا') : 'مفيش تغيير') : `طبّق «${o.title}»`}</button>
                 </div>;
             })}
         </div>
