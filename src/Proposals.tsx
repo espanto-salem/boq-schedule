@@ -234,7 +234,10 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
 
     // قبل أي «طبّق»: أرقام اللي هيتغيّر فعلاً — زيادة الأطقم، شيل تثبيت المدة، العلاقات، والمدة الكلية
     const applyWithNumbers = async (o: Option) => {
-        const byId = new Map(o.project.items.map((it) => [it.id, it] as [string, Item]));
+        // نفس المسار اللي هيتحفظ فعلًا: التطبيق بيعمل enforceLogic تاني قبل الحفظ، وده ممكن يغيّر علاقة
+        // زيادة، فالأرقام لازم تتحسب على النسخة النهائية دي مش على البديل قبل التطبيق.
+        const saved = enforceLogic(o.project).project;
+        const byId = new Map(saved.items.map((it) => [it.id, it] as [string, Item]));
         let crewUp = 0; let pinCleared = 0; let lagMoved = 0;
         // المقارنة مع المشروع اللي قدام المستخدم دلوقتي (مش مع الجدول المرجعي) — الأرقام لازم توصف اللي هيحصل فعلًا
         project.items.forEach((it) => {
@@ -247,7 +250,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             const after = (next.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
             if (before !== after) lagMoved += 1;
         });
-        const durLine = `${Math.round(liveSch.cycle ? o.days : liveSch.total)} لـ ${Math.round(o.days)} يوم عمل`;
+        const durLine = `${Math.round(liveSch.cycle ? o.days : liveSch.total)} لـ ${Math.round(compute(saved).total)} يوم عمل`;
         const body = `هيزوّد أطقم ${crewUp} بند · هيشيل تثبيت المدة عن ${pinCleared} بند · هيغيّر علاقات ${lagMoved} بند · المدة ${durLine}.`;
         if (!(await ask({ title: `تطبيق «${o.title}»`, body, label: 'أيوه، طبّق' }))) return;
         onApply(o.key, o.project);
