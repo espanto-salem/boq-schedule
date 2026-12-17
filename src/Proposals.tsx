@@ -236,7 +236,8 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     const applyWithNumbers = async (o: Option) => {
         const byId = new Map(o.project.items.map((it) => [it.id, it] as [string, Item]));
         let crewUp = 0; let pinCleared = 0; let lagMoved = 0;
-        ref.items.forEach((it) => {
+        // المقارنة مع المشروع اللي قدام المستخدم دلوقتي (مش مع الجدول المرجعي) — الأرقام لازم توصف اللي هيحصل فعلًا
+        project.items.forEach((it) => {
             const next = byId.get(it.id);
             if (!next) return;
             if ((next.crew || 1) > (it.crew || 1)) crewUp += 1;
@@ -245,7 +246,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             const after = (next.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
             if (before !== after) lagMoved += 1;
         });
-        const durLine = `${Math.round(baseSch.total)} لـ ${Math.round(o.days)} يوم عمل`;
+        const durLine = `${Math.round(liveSch.cycle ? o.days : liveSch.total)} لـ ${Math.round(o.days)} يوم عمل`;
         const body = `هيزوّد أطقم ${crewUp} بند · هيشيل تثبيت المدة عن ${pinCleared} بند · هيغيّر علاقات ${lagMoved} بند · المدة ${durLine}.`;
         if (!(await ask({ title: `تطبيق «${o.title}»`, body, label: 'أيوه، طبّق' }))) return;
         onApply(o.key, o.project);
