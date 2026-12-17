@@ -145,22 +145,57 @@ async function withTimeout(promiseFactory, ms) {
     }
 }
 
+// سلسلة موديلات Workers AI — كلها على نفس الحساب ونفس الـbinding، مفيش مفتاح ولا حساب جديد.
+// لو موديل رجّع 429/5xx/timeout أو رد فاضي، بنجرّب اللي بعده في نفس الطلب ونفس الحد اليومي.
+// الترتيب من الأرخص للأغلى، عشان التحويل يبقى نادر ومحدود التكلفة.
+// تقدر تغيّرها من [vars] CF_MODELS="model1,model2" أو بموديل واحد CF_MODEL.
+const DEFAULT_MODELS = [
+    '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+    '@cf/meta/llama-3.2-3b-instruct',
+    '@cf/mistralai/mistral-small-3.1-24b-instruct',
+];
+
 const WORKERS_AI = {
     id: 'workers-ai',
     label: 'Cloudflare Workers AI',
     configured: (env) => !!env.AI,
-    model: (env) => env.CF_MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast',
+    models: (env) => {
+        const list = String(env.CF_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
+        if (list.length) return list;
+        return env.CF_MODEL ? [String(env.CF_MODEL)] : DEFAULT_MODELS;
+    },
+    model: (env) => WORKERS_AI.models(env)[0],
     async run(env, req, signal) {
-        const model = WORKERS_AI.model(env);
-        const body = await env.AI.run(model, {
-            messages: req.messages,
-            max_tokens: req.maxTokens || 2048,
-        }, { signal });
-        // في وضع JSON ممكن الـbinding يرجّع كائن جاهز — String() عليه بيدي «[object Object]»
-        const raw = body && (body.response !== undefined ? body.response : (body.result && body.result.response));
-        const text = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? JSON.stringify(raw) : String(raw || '');
-        if (!text) throw new Error('empty-reply');
-        return { text, model };
+        const models = WORKERS_AI.models(env);
+        const budget = Math.max(4000, Math.floor(PROVIDER_TIMEOUT_MS / models.length));
+        const fails = [];
+        for (let at = 0; at < models.length; at += 1) {
+            const model = models[at];
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), budget);
+            const onAbort = () => controller.abort();
+            if (signal) { if (signal.aborted) controller.abort(); else signal.addEventListener('abort', onAbort); }
+            try {
+                const body = await env.AI.run(model, {
+                    messages: req.messages,
+                    max_tokens: req.maxTokens || 2048,
+                }, { signal: controller.signal });
+                // في وضع JSON ممكن الـbinding يرجّع كائن جاهز — String() عليه بيدي «[object Object]»
+                const raw = body && (body.response !== undefined ? body.response : (body.result && body.result.response));
+                const text = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? JSON.stringify(raw) : String(raw || '');
+                if (!text) throw new Error('empty-reply');
+                return { text, model, attempts: at + 1, failed: fails };
+            } catch (error) {
+                const why = controller.signal.aborted && !(signal && signal.aborted) ? 'timeout' : String((error && error.message) || error);
+                fails.push({ model, error: why.slice(0, 120) });
+            } finally {
+                clearTimeout(timer);
+                if (signal) signal.removeEventListener('abort', onAbort);
+            }
+        }
+        const err = new Error(`all-models-failed: ${fails.map((f) => `${f.model} (${f.error})`).join(' | ')}`.slice(0, 400));
+        err.failed = fails;
+        throw err;
     },
 };
 
@@ -295,30 +330,28 @@ async function handleChat(request, env, origin) {
     }
 
     const req = { messages, json: !!payload.json, maxTokens: Number(payload.maxTokens) || 2048 };
+    let lastFail = null;
     for (const provider of ACTIVE_CHAIN) {
         if (!provider.configured(env)) continue;
         const started = Date.now();
         try {
             const out = await withTimeout((signal) => provider.run(env, req, signal), PROVIDER_TIMEOUT_MS);
             return reply(
-                { ok: true, text: out.text, provider: provider.id, model: out.model, ms: Date.now() - started, used: quota.used, limit: quota.limit },
+                { ok: true, text: out.text, provider: provider.id, model: out.model, attempts: out.attempts || 1, ms: Date.now() - started, used: quota.used, limit: quota.limit },
                 200,
                 origin,
             );
         } catch (error) {
-            return reply(
-                {
-                    ok: false,
-                    code: 'unavailable',
-                    message: UNAVAILABLE_MESSAGE,
-                    provider: provider.id,
-                    error: String((error && error.message) || error).slice(0, 200),
-                    ms: Date.now() - started,
-                },
-                200,
-                origin,
-            );
+            // مزوّد فشل مايقفلش الطريق على اللي بعده — التحويل جوه نفس الطلب ونفس الحد اليومي
+            lastFail = { provider: provider.id, error: String((error && error.message) || error).slice(0, 300), ms: Date.now() - started };
         }
+    }
+    if (lastFail) {
+        return reply(
+            { ok: false, code: 'unavailable', message: UNAVAILABLE_MESSAGE, provider: lastFail.provider, error: lastFail.error, ms: lastFail.ms },
+            200,
+            origin,
+        );
     }
     return reply({ ok: false, code: 'config', message: CONFIG_MESSAGE }, 500, origin);
 }
@@ -329,7 +362,7 @@ async function handleHealth(request, env, origin) {
     const config = {
         ok: true,
         chain: ACTIVE_CHAIN.map((p) => p.id),
-        providers: ACTIVE_CHAIN.map((p) => ({ id: p.id, label: p.label, configured: p.configured(env), model: p.model(env) })),
+        providers: ACTIVE_CHAIN.map((p) => ({ id: p.id, label: p.label, configured: p.configured(env), model: p.model(env), models: p.models ? p.models(env) : [p.model(env)] })),
         inactive: INACTIVE_PROVIDERS.map((p) => ({ id: p.id, note: 'كود محفوظ — مش بيتنادى' })),
         auth: 'firebase-id-token',
         limit: { store: env.AI_LIMIT ? 'kv' : 'missing', perDay: Number(env.DAILY_LIMIT) || DEFAULT_DAILY_LIMIT },

@@ -466,30 +466,42 @@ export async function aiProposeAlternatives(crit: { item: Item; dur: number }[],
 {"fast":[[رقم,أطقم]],"balanced":[[رقم,أطقم]],"safe":[[رقم,أيام_فاصلة]]}
 البنود:
 ` + JSON.stringify(list);
-    const read = (raw: string): AiAlts => {
+    const read = (raw: string) => {
         const compact = extractJson(raw) as { fast?: unknown[]; balanced?: unknown[]; safe?: unknown[] };
-        const pairs = (rows: unknown[] | undefined, max: number): [number, number][] => (Array.isArray(rows) ? rows : [])
+        const rowsOf = (rows: unknown[] | undefined): [number, number][] => (Array.isArray(rows) ? rows : [])
             .map((row) => [Math.round(Number((row as unknown[])[0])), Math.round(Number((row as unknown[])[1]))] as [number, number])
-            .filter((row) => Number.isInteger(row[0]) && row[0] >= 1 && row[0] <= n && Number.isFinite(row[1]) && row[1] >= 1 && row[1] <= max);
-        const fast = pairs(compact.fast, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
-        const balanced = pairs(compact.balanced, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
-        const safe = pairs(compact.safe, 3);
-        return { fast, balanced, safe, model: '' };
+            .filter((row) => Number.isFinite(row[0]) && Number.isFinite(row[1]));
+        const inRange = (rows: [number, number][], max: number): [number, number][] => rows
+            .filter((row) => Number.isInteger(row[0]) && row[0] >= 1 && row[0] <= n && row[1] >= 1 && row[1] <= max);
+        const rawFast = rowsOf(compact.fast); const rawBal = rowsOf(compact.balanced); const rawSafe = rowsOf(compact.safe);
+        const fast = inRange(rawFast, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+        const balanced = inRange(rawBal, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+        const safe = inRange(rawSafe, 3);
+        // أعلى رقم رجع في الرد — بنقوله للنموذج في محاولة التصحيح عشان يعرف غلطه بالأرقام
+        const maxSeen = [...rawFast, ...rawBal, ...rawSafe].reduce((m, row) => Math.max(m, row[0]), 0);
+        return { alts: { fast, balanced, safe, model: '' } as AiAlts, got: rawFast.length + rawBal.length + rawSafe.length, kept: fast.length + balanced.length + safe.length, maxSeen };
     };
     const first = await askAi(prompt, 4000);
-    let alts = read(first.raw);
+    let picked = read(first.raw);
     let model = first.model;
-    // النموذج الصغير بيرجّع أحيانًا أرقام برّه القايمة أو أطقم مساوية للحالي، فالرد بيوصل 200 ومفيش صف مقبول.
-    // محاولة تصحيح واحدة صريحة بدل ما نرجّع للمستخدم بدائل فاضية.
-    if (!alts.fast.length && !alts.balanced.length && !alts.safe.length) {
+    // النموذج الصغير بيرجّع أرقام برّه القايمة (شوفنا 14..26 لقايمة فيها 13 بند) أو أطقم مساوية للحالي،
+    // فالرد بيوصل 200 و«fast» و«balanced» بيتفلتروا كلهم. محاولة تصحيح واحدة صريحة بالأرقام الغلط.
+    if (!picked.alts.fast.length && !picked.alts.balanced.length) {
+        const why = picked.got
+            ? `الأرقام اللي رجّعتها في "fast" و"balanced" (لحد ${picked.maxSeen}) أغلبها برّه القايمة أو أطقمها مش أكبر من الحالي، والقايمة فيها ${n} بند بس`
+            : '"fast" و"balanced" جم فاضيين أو مش JSON صالح';
         const fix = await askAi(`${prompt}
 
-ردك السابق كله مرفوض: الأرقام لازم تكون من 1 لـ ${n} بس، والأطقم في "fast" و"balanced" أكبر من الأطقم الحالية المكتوبة في العمود السادس. رجّع JSON بس.`, 2500);
-        alts = read(fix.raw);
-        model = fix.model;
-        if (!alts.fast.length && !alts.balanced.length && !alts.safe.length) throw new Error('empty alts');
+ردك السابق مرفوض: ${why}. رجّع أرقام من 1 لـ ${n} بس، وأطقم أكبر من الأطقم الحالية المكتوبة في العمود السادس. JSON بس.`, 2500);
+        const second = read(fix.raw);
+        if (second.alts.fast.length || second.alts.balanced.length || second.alts.safe.length) {
+            picked = second;
+            model = fix.model;
+        } else if (!picked.alts.safe.length) {
+            throw new Error('empty alts');
+        }
     }
-    return { ...alts, model };
+    return { ...picked.alts, model };
 }
 
 export interface AiFixRun { pairs: [string, string][]; model: string }

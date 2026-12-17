@@ -19,5 +19,8 @@ id = "1e348b1f06d64c9ca7fa75f10668e3ec"
 # من غير الـbinding ده البوابة بترفض كل الطلبات برسالة إعداد (fail closed) — وده مقصود
 # عشان مفيش شغل من غير حد استخدام. /health بيقولك limit.store = kv ولا missing.
 
-# موديل Workers AI (اختياري)
-# [vars] CF_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+# موديلات Workers AI (اختياري): سلسلة بترتيب الأولوية — لو الأول رجّع 429/5xx/timeout أو رد فاضي
+# بنجرّب اللي بعده في نفس الطلب ونفس الحد اليومي. الافتراضي في الكود:
+#   @cf/meta/llama-3.1-8b-instruct-fp8-fast → @cf/meta/llama-3.2-3b-instruct → @cf/mistralai/mistral-small-3.1-24b-instruct
+# [vars] CF_MODELS = "@cf/meta/llama-3.2-3b-instruct,@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+# [vars] CF_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"   # موديل واحد بس
