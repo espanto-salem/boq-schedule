@@ -9,6 +9,8 @@ import path from 'path';
 
 const DIST = path.resolve('dist');
 const PORT = Number(process.env.PORT || 8199);
+// BASE: بيسمح بتشغيل نفس الاختبار على بيلد منشور (T219_BASE=https://...) — الافتراضي dist المحلي
+const BASE = process.env.T219_BASE || `http://127.0.0.1:${PORT}`;
 const RATE_SEL = 'input[aria-label="تكلفة طقم أعمال مدنية"]';
 const PICK_SEL = 'select[aria-label="اختار المشروع"]';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,9 +62,9 @@ const read = (page) => page.evaluate(() => {
 
 // مشروعين مختلفين: «مشروع تجريبي» (23 بند، سعر مدني 5000) و«مشروع ب» (21 بند، أول بند باسمه، من غير سعر)
 async function setup(page) {
-    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => localStorage.clear());
-    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await sleep(1300);
     if (!(await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('افتح المشروع التجريبي'))))) {
         await clickText(page, 'جرّب بدون حساب');
@@ -99,7 +101,7 @@ async function setup(page) {
         localStorage.setItem('boq.projects.v1', JSON.stringify(lib));
         return { demoId: demo.id, otherId: other.id };
     });
-    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await sleep(1900);
     await clickText(page, 'الأطقم والتكلفة');
     await sleep(1600);
