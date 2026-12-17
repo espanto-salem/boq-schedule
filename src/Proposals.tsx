@@ -232,6 +232,24 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
         else { rec = 'fast'; why = 'ولا بديل بيلحق الموعد النهائي بالكامل، والأسرع أقرب واحد ليه.'; }
     } else if (bal.delta === 0 && fast.delta === 0) { rec = 'safe'; why = 'التسريع مش بيوفر وقت هنا، فالأمان أحسن.'; }
 
+    // قبل أي «طبّق»: أرقام اللي هيتغيّر فعلاً — زيادة الأطقم، شيل تثبيت المدة، العلاقات، والمدة الكلية
+    const applyWithNumbers = async (o: Option) => {
+        const byId = new Map(o.project.items.map((it) => [it.id, it] as [string, Item]));
+        let crewUp = 0; let pinCleared = 0; let lagMoved = 0;
+        ref.items.forEach((it) => {
+            const next = byId.get(it.id);
+            if (!next) return;
+            if ((next.crew || 1) > (it.crew || 1)) crewUp += 1;
+            if ((it.manual || 0) > 0 && !((next.manual || 0) > 0)) pinCleared += 1;
+            const before = (it.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
+            const after = (next.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
+            if (before !== after) lagMoved += 1;
+        });
+        const durLine = `${Math.round(baseSch.total)} لـ ${Math.round(o.days)} يوم عمل`;
+        const body = `هيزوّد أطقم ${crewUp} بند · هيشيل تثبيت المدة عن ${pinCleared} بند · هيغيّر علاقات ${lagMoved} بند · المدة ${durLine}.`;
+        if (!(await ask({ title: `تطبيق «${o.title}»`, body, label: 'أيوه، طبّق' }))) return;
+        onApply(o.key, o.project);
+    };
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     // فرق تاريخ النهاية (تقويم) — نفس الرقم اللي بيطلع لو المستخدم طرح التاريخين المكتوبين على الكارت
     const fmtCalDelta = (d: number) => (d === 0 ? <span>النهاية: نفس التاريخ</span> : d < 0 ? <b className="boq-good">النهاية أبكر بـ {-d} يوم تقويمي</b> : <b className="boq-bad">النهاية أبعد بـ {arDay(d)} تقويمي</b>);
@@ -291,7 +309,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
                     <p><b>المميزات:</b> {o.pros}</p>
                     <p><b>العيوب:</b> {o.cons}</p>
                     {rec === o.key ? <p className="boq-propwhy">ليه مقترح: {why}</p> : null}
-                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => onApply(o.key, o.project)}>{isOn ? 'مطبَّق' : o.changed === 0 ? (pinnedAll ? (pinnedFromFileAll ? 'مفيش تغيير — المدد جاية من الملف' : 'مفيش تغيير — المدد مثبتة يدويًا') : 'مفيش تغيير') : `طبّق «${o.title}»`}</button>
+                    <button type="button" className={`boq-btn${isOn ? '' : rec === o.key ? ' is-primary' : ''}`} disabled={isOn || o.changed === 0} onClick={() => void applyWithNumbers(o)}>{isOn ? 'مطبَّق' : o.changed === 0 ? (pinnedAll ? (pinnedFromFileAll ? 'مفيش تغيير — المدد جاية من الملف' : 'مفيش تغيير — المدد مثبتة يدويًا') : 'مفيش تغيير') : `طبّق «${o.title}»`}</button>
                 </div>;
             })}
         </div>
