@@ -242,6 +242,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             if (!next) return;
             if ((next.crew || 1) > (it.crew || 1)) crewUp += 1;
             if ((it.manual || 0) > 0 && !((next.manual || 0) > 0)) pinCleared += 1;
+            // ترتيب ثابت للطرفين — enforceLogic بيعيد ترتيب preds، وفرق الترتيب مش تغيير حقيقي في العلاقة
             const before = (it.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
             const after = (next.preds || []).map((x) => x.id + x.type + x.lag).sort().join(',');
             if (before !== after) lagMoved += 1;
