@@ -20,7 +20,7 @@ function cheapFast(p: Project): FastestPlan {
     return { project: r.project, rows: [], total: sch.total, changed: r.changed, end: dateFor(r.project.start, Math.max(0, sch.total - 1), r.project.weekend) };
 }
 
-interface Option { key: 'fast' | 'balanced' | 'safe'; title: string; project: Project; changed: number; premium: number; days: number; end: Date; delta: number; /** فرق تاريخ النهاية بالتقويم — نفس التاريخ اللي الكارت بيطبعه */ calDelta: number; costDelta: number; pros: string; cons: string }
+interface Option { key: 'fast' | 'balanced' | 'safe'; title: string; project: Project; changed: number; premium: number; days: number; end: Date; delta: number; /** فرق تاريخ النهاية بالتقويم — نفس التاريخ اللي الكارت بيطبعه */ calDelta: number; costDelta: number; pros: string; cons: string; /** مصدر البديل: رد النظام (ai) ولا قواعد الجهاز (rules) */ src: 'ai' | 'rules' }
 
 function boost(project: Project, factor: number, minDur: number, passes: number): { project: Project; changed: Set<string> } {
     let cur = project; const changed = new Set<string>();
@@ -174,7 +174,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     const fastReady = fastP && fastP.key === ref ? fastP.plan : null;
     const options = useMemo((): Option[] => {
         if (baseSch.cycle || !ref.items.length || !fastReady) return [];
-        const mk = (key: Option['key'], title: string, r: { project: Project; changed: Set<string> }, pros: string, cons: string): Option => {
+        const mk = (key: Option['key'], title: string, r: { project: Project; changed: Set<string> }, pros: string, cons: string, src: Option['src']): Option => {
             // الرقم اللي بيتكتب على الكارت لازم يكون رقم الجدول اللي هيتطبَّق فعلًا:
             // التطبيق بيمرّ على enforceLogic، فلازم الكارت يمر عليه كمان وإلا يوعد برقم مش هيتحقق
             const applied = enforceLogic(r.project).project;
@@ -185,21 +185,24 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             const baseEnd = dateFor(ref.start, Math.max(0, baseSch.total - 1), ref.weekend);
             // فرق التاريخ نفسه (تقويم) — هو اللي المستخدم بيحسبه لما يطرح «النهاية» من «النهاية»
             const calDelta = baseEnd && end ? Math.round((end.getTime() - baseEnd.getTime()) / 86400000) : delta;
-            return { key, title, project: applied, changed: r.changed.size, premium, days: s.total, end, delta, calDelta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons };
+            return { key, title, project: applied, changed: r.changed.size, premium, days: s.total, end, delta, calDelta, costDelta: premium + delta * baseCost * OVERHEAD_PER_DAY, pros, cons, src };
         };
         const heuristic = (): Option[] => [
-            mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
-            mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
-            mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
+            mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.', 'rules'),
+            mk('balanced', 'المتوازن', boost(ref, 1.5, 8, 2), 'بيوفر وقت معقول من غير ضغط كبير: بيزوّد الأطقم على أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.', 'rules'),
+            mk('safe', 'الأكثر أمانًا', safeBuffer(ref), 'بيحط يوم فاصل قبل تسليم الشغل بين الفئات على المسار الحرج، فالأخطاء والتشطيبات بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.', 'rules'),
         ];
         // بدائل النظام: لو النموذج رد وطلّع تغيير حقيقي في بديل واحد على الأقل، هو الأساس — وإلا قواعد
         if (ai.state === 'done' && ai.alts) {
-            const aiOptions = [
-                mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن: النظام زوّد أطقم بنود المسار الحرج اللي تسريعها منطقي.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.'),
-                mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: النظام زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.'),
-                mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'النظام حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.'),
-            ];
-            if (aiOptions.some((o) => o.changed > 0)) return aiOptions;
+            // الأسرع دايمًا محرك الجهاز (fastestPlan) — رد النموذج مابيلمسوش. المتوازن والأمان من رد النموذج،
+            // ولو رد النموذج مطلعش تغيير حقيقي في واحد منهم بنرجع لقواعد الجهاز لنفس البديل،
+            // بدل ما البديل يفضل «مفيش تغيير» لأن الرد كان ناقص أو أرقامه برّه القايمة.
+            const rules = heuristic();
+            const aiFast = mk('fast', 'الأسرع', fastReady, 'بينهي المشروع أبكر ما يمكن بزيادة الأطقم على بنود المسار الحرج.', 'محتاج أطقم ومعدات أكتر وتنسيق أصعب، والتكلفة أعلى، وأي تأخير في التوريد بيظهر بسرعة.', 'rules');
+            const aiBal = mk('balanced', 'المتوازن', crewMoves(ref, ai.alts.balanced, critList, 5), 'بيوفر وقت معقول من غير ضغط كبير: النظام زوّد أطقم أطول بنود المسار الحرج بس.', 'التوفير في الوقت أقل من الأسرع، وفي الغالب لسه محتاج متابعة للمسار الحرج.', 'ai');
+            const aiSafe = mk('safe', 'الأكثر أمانًا', lagMoves(ref, ai.alts.safe, critList), 'النظام حط فواصل زمنية قبل البنود اللي بتستلم شغل فئة تانية على المسار الحرج، فالأخطاء بتتصلّح من غير ما الجدول يتهز.', 'المشروع بيخلص متأخر شوية، ومفيش توفير في الوقت.', 'ai');
+            const merged = [aiFast, aiBal.changed > 0 ? aiBal : rules[1], aiSafe.changed > 0 ? aiSafe : rules[2]];
+            if (merged.some((o) => o.changed > 0)) return merged;
         }
         return heuristic();
     }, [ref, baseSch, baseCost, ai, critList, fastReady]);
@@ -226,10 +229,11 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     // وفرق أيام العمل في المدد بيتقال صريح باسمه، عشان مفيش رقمين بيتخانقوا على نفس المعنى
     const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">المدد: {Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'}</span>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
+    const fromAi = options.filter((o) => o.src === 'ai').length;
     const liveSch = compute(project);
 
     return <div className="boq-prop">
-        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
+        {ai.state === 'done' && ai.alts && options.some((o) => o.changed > 0) && fromAi === options.length ? <p className="boq-muted">البدائل دي ظبطها النظام على بنود المسار الحرج في مشروعك تحديدًا: اختار أنهي بنود تتسرّع وأنهي بنود تحتاج فاصل أمان. تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.</p> : <p className="boq-muted">{ai.state === 'done' && fromAi > 0 ? `النظام ظبط ${arBand(fromAi)} من البدائل دي على بنود المسار الحرج، والباقي محسوب على جهازك بقواعد بسيطة — مكتوب على كل كارت مصدره. ` : 'الاقتراحات دي محسوبة بقواعد وأرقام بسيطة — مش تقدير هندسي معتمد: بنزوّد أطقم بنود المسار الحرج أو بنحط يوم فاصل. '}تقدير التكلفة بافتراض {PREMIUM * 100}% زيادة على بنود الأطقم المزودة و{OVERHEAD_PER_DAY * 100}% من قيمة المشروع مصاريف غير مباشرة لكل يوم، فاعتبره تقدير مش رقم مضمون.{ai.state === 'loading' ? ' بنبعت طلب البدائل للخدمة الخارجية وبنستنى الرد…' : ''}{ai.state === 'failed' ? ' طلب البدائل ما نجحش دلوقتي فدي بالقواعد —' : ''}{ai.state === 'failed' ? <button type="button" className="boq-btn is-quiet" onClick={runAi}>جرّب تاني</button> : null}</p>}
         {ai.state === 'idle' ? <p className="boq-muted">البدائل تحت دي محسوبة على جهازك بقواعد بسيطة. لو عايز اقتراحات محسوبة على بنودك من خدمة خارجية، اضغط «اقترح بدائل» — هيظهرلك تنبيه قبل أي إرسال. <button type="button" className="boq-btn is-quiet" onClick={runAi}>اقترح بدائل</button></p> : null}
         <p className="boq-legend"><b className="boq-good">أخضر = توفير / أسرع</b> <b className="boq-bad">أحمر = زيادة تكلفة / أبطأ</b></p>
         {pinnedAll ? <p className="boq-note is-warn">كل المدد في المشروع ده مثبتة من الملف، فالبدائل اللي بتزوّد أطقم مش هتقصّرها. لو عايز البدائل تشتغل، حوّل المدد لمدد محسوبة الأول — القرار قرارك.
@@ -268,7 +272,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             {options.map((o) => {
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
-                    <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
+                    <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}{ai.state === 'done' ? <span className="boq-proprec">{o.src === 'ai' ? 'من النظام' : 'قواعد الجهاز'}</span> : null}</b>
                     <span className="boq-propnum">{arDay(o.days)} يوم عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>

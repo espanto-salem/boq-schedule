@@ -453,6 +453,7 @@ ${JSON.stringify(links)}`;
 
 export async function aiProposeAlternatives(crit: { item: Item; dur: number }[], total: number): Promise<AiAlts> {
     if (!ensureAiConsent()) throw new Error('no-consent');
+    const n = crit.length;
     const list = crit.map((entry, at) => [at + 1, entry.item.name, entry.item.unit, entry.item.qty, entry.dur, entry.item.crew || 1, entry.item.trade]);
     const prompt = `انت مهندس تخطيط مصري خبير في تسريع وتأمين جداول تنفيذ المباني.
 دي بنود المسار الحرج لمشروع مدته ${total} يوم عمل، جاية كمصفوفات [رقم، الاسم، الوحدة، الكمية، المدة بالأيام، الأطقم الحالية، الفئة].
@@ -460,20 +461,35 @@ export async function aiProposeAlternatives(crit: { item: Item; dur: number }[],
 1) "fast" الأسرع: زوّد الأطقم على البنود اللي تسريعها منطقي فعلاً (مدتها 3 أيام أو أكتر وبتتجزأ على مساحات أو أدوار، زي الخرسانة والمباني والمحارة والبلاط). ما تزودش أطقم بنود مدتها يوم أو يومين، ولا بنود اختبارات أو تسليم أو توريدات. أقصى عدد أطقم 6، والرقم الجديد لازم يكون أكبر من الحالي.
 2) "balanced" المتوازن: نفس الفكرة بس بزيادة أقل وعلى أطول البنود بس (مدة 5 أيام أو أكتر).
 3) "safe" الأكثر أمانًا: من غير تسريع، حط فاصل زمني (من 1 لـ 3 أيام) قبل البنود اللي بتعتمد على فئة مختلفة (زي محارة بعد مباني، دهانات بعد محارة، تركيبات بعد دهانات).
+قواعد الشكل (إلزامية): عدد البنود تحت ${n} بند بالظبط، فالأرقام المسموحة من 1 لـ ${n} بس، وأي رقم برّه المدى ده هيتلغي. عمود الأطقم الحالية هو رقم 6 في كل صف، وأي صف في "fast" أو "balanced" لازم أطقمه أكبر من الحالي. رجّع الصفوف اللي فيها تغيير حقيقي بس (بحد أقصى 12 صف في القايمة)، ولو مفيش تغيير في قايمة سيبها [].
 رجّع JSON مضغوط فقط بدون أي شرح بالشكل ده بالظبط (استخدم الأرقام كمعرّفات):
 {"fast":[[رقم,أطقم]],"balanced":[[رقم,أطقم]],"safe":[[رقم,أيام_فاصلة]]}
 البنود:
 ` + JSON.stringify(list);
-    const { raw, model } = await askAi(prompt, 4000);
-    const compact = extractJson(raw) as { fast?: unknown[]; balanced?: unknown[]; safe?: unknown[] };
-    const pairs = (rows: unknown[] | undefined, max: number): [number, number][] => (Array.isArray(rows) ? rows : [])
-        .map((row) => [Math.round(Number((row as unknown[])[0])), Math.round(Number((row as unknown[])[1]))] as [number, number])
-        .filter((row) => Number.isInteger(row[0]) && row[0] >= 1 && row[0] <= crit.length && Number.isFinite(row[1]) && row[1] >= 1 && row[1] <= max);
-    const fast = pairs(compact.fast, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
-    const balanced = pairs(compact.balanced, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
-    const safe = pairs(compact.safe, 3);
-    if (!fast.length && !balanced.length && !safe.length) throw new Error('empty alts');
-    return { fast, balanced, safe, model };
+    const read = (raw: string): AiAlts => {
+        const compact = extractJson(raw) as { fast?: unknown[]; balanced?: unknown[]; safe?: unknown[] };
+        const pairs = (rows: unknown[] | undefined, max: number): [number, number][] => (Array.isArray(rows) ? rows : [])
+            .map((row) => [Math.round(Number((row as unknown[])[0])), Math.round(Number((row as unknown[])[1]))] as [number, number])
+            .filter((row) => Number.isInteger(row[0]) && row[0] >= 1 && row[0] <= n && Number.isFinite(row[1]) && row[1] >= 1 && row[1] <= max);
+        const fast = pairs(compact.fast, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+        const balanced = pairs(compact.balanced, 6).filter((row) => row[1] > (crit[row[0] - 1].item.crew || 1));
+        const safe = pairs(compact.safe, 3);
+        return { fast, balanced, safe, model: '' };
+    };
+    const first = await askAi(prompt, 4000);
+    let alts = read(first.raw);
+    let model = first.model;
+    // النموذج الصغير بيرجّع أحيانًا أرقام برّه القايمة أو أطقم مساوية للحالي، فالرد بيوصل 200 ومفيش صف مقبول.
+    // محاولة تصحيح واحدة صريحة بدل ما نرجّع للمستخدم بدائل فاضية.
+    if (!alts.fast.length && !alts.balanced.length && !alts.safe.length) {
+        const fix = await askAi(`${prompt}
+
+ردك السابق كله مرفوض: الأرقام لازم تكون من 1 لـ ${n} بس، والأطقم في "fast" و"balanced" أكبر من الأطقم الحالية المكتوبة في العمود السادس. رجّع JSON بس.`, 2500);
+        alts = read(fix.raw);
+        model = fix.model;
+        if (!alts.fast.length && !alts.balanced.length && !alts.safe.length) throw new Error('empty alts');
+    }
+    return { ...alts, model };
 }
 
 export interface AiFixRun { pairs: [string, string][]; model: string }
