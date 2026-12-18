@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Check the published demo schedule
@@ -26,12 +26,12 @@ jobs:
           npx --no-install esbuild .fh/demo-gate.ts --bundle --platform=node --outfile=/tmp/gadwal-demo-gate.cjs --log-level=error
           node /tmp/gadwal-demo-gate.cjs
       - run: node build.mjs
-      - run: npx -y firebase-tools@latest hosting:sites:create gadwal --project mira-39d2d --token "$FIREBASE_TOKEN" || echo "site gadwal already exists"
+      - run: npx -y firebase-tools@15.40.0 hosting:sites:create gadwal --project mira-39d2d --token "$FIREBASE_TOKEN" || echo "site gadwal already exists"
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-      - run: npx -y firebase-tools@latest deploy --only hosting:gadwal --project mira-39d2d --token "$FIREBASE_TOKEN"
+      - run: npx -y firebase-tools@15.40.0 deploy --only hosting:gadwal --project mira-39d2d --token "$FIREBASE_TOKEN"
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-      - run: npx -y firebase-tools@latest deploy --only database --project mira-39d2d --token "$FIREBASE_TOKEN"
+      - run: npx -y firebase-tools@15.40.0 deploy --only database --project mira-39d2d --token "$FIREBASE_TOKEN"
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
