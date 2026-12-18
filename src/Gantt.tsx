@@ -4,6 +4,7 @@ import { procurePlan } from './readiness';;
 import { useLocalState } from './ui';
 
 import type { CalView } from './calplan';
+import './gantt.css';
 
 interface Props {
     /** محور أيام تقويمية للمشاريع المستوردة من بريمافيرا */
@@ -369,9 +370,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     const a = JSON.parse(pl.getAttribute('data-arrow') || '{}') as { x1: number; x2: number; i1: number; i2: number; ov: [number, number][] | null };
                     const x1p = (a.x1 / 100) * w;
                     const x2p = (a.x2 / 100) * w;
-                    const yTop = yAt(a.i1, 0.72);
+                    const yTop = yAt(a.i1, 0.5);
                     const yMid = yAt(a.i2, 0.5);
-                    const route = a.ov && a.ov.length ? a.ov.map((pt) => `${(pt[0] / 100) * w},${py(pt[1])}`) : [`${x1p},${yTop}`, `${x1p},${yMid}`, `${x2p},${yMid}`];
+                    const stub = x2p >= x1p + 18 ? x1p + 10 : x1p + 8;
+                    const route = [`${x1p},${yTop}`, `${stub},${yTop}`, `${stub},${yMid}`, `${x2p},${yMid}`];
                     pl.setAttribute('points', route.join(' '));
                 } catch (e) { void e; }
             });
@@ -380,9 +382,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     const h = JSON.parse(pg.getAttribute('data-head') || '{}') as { x2: number; i2: number; ov: number };
                     const x2p = (h.x2 / 100) * w;
                     const y2p = yAt(h.i2, 0.5);
-                    pg.setAttribute('points', h.ov
-                        ? `${x2p},${y2p + 1} ${x2p - 4},${y2p - 6} ${x2p + 4},${y2p - 6}`
-                        : `${x2p},${y2p} ${x2p - 7},${y2p - 3.5} ${x2p - 7},${y2p + 3.5}`);
+                    const dir = h.ov ? -1 : 1;
+                    pg.setAttribute('points', `${x2p},${y2p} ${x2p - dir * 7},${y2p - 3.5} ${x2p - dir * 7},${y2p + 3.5}`);
                 } catch (e) { void e; }
             });
         };
@@ -613,6 +614,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
     const [drag, setDrag] = useState<{ id: string; label: string } | null>(null);
     const [scale, setScale] = useState(1);
+    // عرض لوحة البنود الثابتة: سحب الحد بيغيّره وبيتحفظ، والطي بيصغّرها لعمود أرقام
+    const [panelW, setPanelW] = useLocalState('boq.gpanel.w.v1', 0);
+    const [panelCollapsed, setPanelCollapsed] = useLocalState('boq.gpanel.collapsed.v1', false);
+    const panelDrag = useRef<{ x: number; w: number } | null>(null);
+    const [gsearch, setGsearch] = useState('');
+    const searchIdx = useRef(0);
+    const [gpop, setGpop] = useState<{ id: string; x: number; y: number } | null>(null);
     const dragRef = useRef<{ id: string; mode: 'move' | 'resize'; startX: number; pxPerDay: number; es0: number; dur0: number } | null>(null);
 
     // التقسيم في الجانت = نفس تقسيم شيتات ملف الإكسل (item.sec)، والترتيب بأقرب بداية، وترقيم WBS ولون لكل مرحلة
@@ -727,206 +735,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         if (count > linkCountRef.current) setShowDeps(true);
         linkCountRef.current = count;
     }, [links.length]);
-    // مسار السهم: يطلع من حرف شريط السابق لفوق (في الممر بين الصفوف)، يمشي أفقي، ينزل في أقرب ممر فاضي،
-    // وبعدين يدخل على أول/آخر شريط التالي من فوقه — عشان مفيش خط يعدي على جسم أي نشاط.
-    // الممرات بتتوزّع: كل سهم بياخد أقرب نقطة فاضية له مع جزاء على الازدحام، بدل ما كل الخطوط تتكدس على اليمين
-    // الممر بوحدات الصفوف (مش بكسل): الشريط ارتفاعه 15px في صف 30px، فالممر فوق الشريط بحوالي 0.33 صف
-    const corridor = 0.38;
-    const usedLanes = new Map<number, number>();
-    const spanRows: { y: number; a: number; b: number }[] = [];
-    rowSpanX.forEach((spanX, position) => spanRows.push({ y: position + TOP_ROWS + 0.5, a: spanX.a, b: spanX.b }));
-    spanRows.sort((p, q) => p.y - q.y);
-    // أول فهرس y بتاعه أكبر من أو يساوي القيمة (spanRows مرتبة بالـ y) علشان نتفادى المرور على كل الصفوف
-    const lowerIdx = (y: number): number => { let lo = 0; let hi = spanRows.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (spanRows[mid].y < y) lo = mid + 1; else hi = mid; } return lo; };
-    const laneGrid: number[] = [];
-    for (let x = 0.25; x <= 99.75; x += 0.25) laneGrid.push(x);
-    const clampX = (x: number) => Math.max(0.3, Math.min(99.7, x));
-    const freeScore = (x: number, lo: number, hi: number): number => {
-        // كام صف بيمر عليه العمود الرأسي عند x بين الصفين lo و hi (0 = ممر نضيف)
-        let hits = 0;
-        for (let k = lowerIdx(lo + 0.01); k < spanRows.length; k += 1) {
-            const sp = spanRows[k];
-            if (sp.y >= hi - 0.01) break;
-            // العمود الرأسي بيمشي في الممر فوق الصفوف: صف المصدر وأبعد صف هدف مش بيتقاطعوا معاه، فمنحسبهمش
-            if (sp.y <= lo + 0.01) continue;
-            if (x > sp.a - 0.2 && x < sp.b + 0.2) hits += 1;
-        }
-        return hits;
-    };
-    // تجميع الأسهم حسب مصدرها: كل الأسهم الخارجة من نفس البند بتاخد عمود رأسي واحد (ترنك) بيتفرّع على الصفوف.
-    // من غير التجميع ده، كل سهم بيدور على ممر لوحده فتطلع «غابة» أعمدة جنب بعض في أول المشروع.
-    const laneGroups = new Map<string, { x1: number; y1: number; lo: number; hi: number; members: GArrow[] }>();
-    links.forEach((l) => {
-        // الأسهم القصيرة (الهدف قريب من المصدر) بتاخد ممر لوحدها قريب؛ التجميع في ممر واحد للبعيدة بس
-        const key = `${l.x1.toFixed(2)}|${l.y1.toFixed(2)}${Math.abs(l.y2 - l.y1) <= 4 ? `|${l.to}` : ''}`;
-        const lo = Math.min(l.y1, l.y2);
-        const hi = Math.max(l.y1, l.y2);
-        const g = laneGroups.get(key);
-        if (g) { g.lo = Math.min(g.lo, lo); g.hi = Math.max(g.hi, hi); g.members.push(l); }
-        else laneGroups.set(key, { x1: l.x1, y1: l.y1, lo, hi, members: [l] });
-    });
-    // الأولوية للأسهم المحرّكة: بتحجز ممراتها النضيفة الأول، والباقي (الفواتح) ياخد اللي يفضل.
-    // في المشاريع الكبيرة (مئات العلاقات) ده اللي بيخلي السلسلة الحاكمة واضحة والنظر ما يتوهش
-    const laneOrder = [...laneGroups.values()].sort((a, b) => {
-        const ad = a.members.some((m) => m.drive) ? 0 : 1;
-        const bd = b.members.some((m) => m.drive) ? 0 : 1;
-        return ad - bd;
-    });
-    laneOrder.forEach((g) => {
-        const stub = Math.min(2.5, Math.abs(g.members[0].x2 - g.x1) / 2 + 0.6);
-        const ideal = clampX(g.x1 + stub);
-        let best = -1;
-        let bestScore = Infinity;
-        for (let i = 0; i < laneGrid.length; i += 1) {
-            const x = laneGrid[i];
-            const hits = freeScore(x, g.lo, g.hi);
-            const crowd = usedLanes.get(x) || 0;
-            // تقاطع مع شريط = تكلفة كبيرة، بس مش منع تام: لو مفيش ممر نضيف نختار الأقل تقاطعاً بدل ما نرجّع لكل سهم ممر لوحده
-            // الممر النضيف (صفر تقاطع مع أي شريط) بيكسب دايمًا لو موجود؛ التقاطع عقوبة كبيرة جدًا
-            const score = Math.abs(x - ideal) + hits * 200 + crowd * 2.5;
-            if (score < bestScore) { bestScore = score; best = x; }
-        }
-        const lane = best >= 0 ? best : ideal;
-        usedLanes.set(lane, (usedLanes.get(lane) || 0) + 1);
-        g.members.forEach((l) => {
-            l.pts = [[l.x1, l.y1], [l.x1, l.y1 - corridor], [lane, l.y1 - corridor], [lane, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
-        });
-    });
-
-    // ممرات متدرجة: لو لسه فيه سهم عموده الرأسي بيعدي على شريط (مفيش ممر نضيف على طول المسافة)،
-    // السهم ينزل درجة درجة: أفقي في ممر الصف، رأسي في عمود فاضي، لحد ما يوصل — عشان صفر تعدّي على أي شريط
-    const rowCount = Math.max(1, rows.length);
-    const rowIndexAt = (y: number) => Math.max(0, Math.min(rowCount - 1, Math.round(y - TOP_ROWS - 0.5)));
-    // مهم: spanRows مش مفهرسة بترتيب الصفوف (بتتخطى صفوف الأقسام والمعالم)، فالمقارنة بالـ y مش بالفهرس
-    const colFree = (x: number, r0: number, r1: number): boolean => {
-        const y0 = Math.min(r0, r1) + TOP_ROWS + 0.5;
-        const y1 = Math.max(r0, r1) + TOP_ROWS + 0.5;
-        for (let k = lowerIdx(y0 - 0.01); k < spanRows.length; k += 1) {
-            const sp = spanRows[k];
-            if (sp.y > y1 + 0.01) break;
-            if (sp.y < y0 - 0.01) continue;
-            if (x > sp.a - 0.2 && x < sp.b + 0.2) return false;
-        }
-        return true;
-    };
-    const colStep = 0.25;
-    const cols = Math.round(100 / colStep) + 1;
-    const staircase = (l: GArrow): [number, number][] | null => {
-        const rs = rowIndexAt(l.y1);
-        const rt = rowIndexAt(l.y2);
-        const cs = Math.max(1, Math.min(cols - 2, Math.round(clampX(l.x1) / colStep)));
-        const ct = Math.max(1, Math.min(cols - 2, Math.round(clampX(l.x2) / colStep)));
-        const keyOf = (r: number, c: number) => r * cols + c;
-        const prev = new Map<number, number>();
-        const start = keyOf(rs, cs);
-        const goal = keyOf(rt, ct);
-        prev.set(start, -1);
-        let queue: number[] = [start];
-        let guard = 0;
-        while (queue.length && !prev.has(goal) && guard < 300000) {
-            const next: number[] = [];
-            for (const cur of queue) {
-                guard += 1;
-                const r = Math.floor(cur / cols);
-                const c = cur - r * cols;
-                const moves: number[] = [];
-                if (r > 0) moves.push(keyOf(r - 1, c));
-                if (r < rowCount - 1) moves.push(keyOf(r + 1, c));
-                if (c > 1) moves.push(keyOf(r, c - 1));
-                if (c < cols - 2) moves.push(keyOf(r, c + 1));
-                for (const nk of moves) {
-                    if (prev.has(nk)) continue;
-                    const nr = Math.floor(nk / cols);
-                    const nc = nk - nr * cols;
-                    if (nr !== r && !colFree(nc * colStep, r, nr)) continue;
-                    prev.set(nk, cur);
-                    next.push(nk);
-                }
-            }
-            queue = next;
-        }
-        if (!prev.has(goal)) return null;
-        const path: { r: number; c: number }[] = [];
-        let cur = goal;
-        let hops = 0;
-        while (cur !== -1 && hops < 5000) {
-            const r = Math.floor(cur / cols);
-            path.push({ r, c: cur - r * cols });
-            cur = prev.get(cur) as number;
-            hops += 1;
-        }
-        path.reverse();
-        const raw: [number, number][] = [[l.x1, l.y1], [l.x1, l.y1 - corridor]];
-        path.forEach((p) => raw.push([p.c * colStep, p.r + TOP_ROWS + 0.5 - corridor]));
-        raw.push([l.x2, l.y2 - corridor], [l.x2, l.y2]);
-        const out: [number, number][] = [];
-        raw.forEach((pt) => {
-            const last = out[out.length - 1];
-            const before = out[out.length - 2];
-            if (last && before && ((Math.abs(before[0] - last[0]) < 0.01 && Math.abs(last[0] - pt[0]) < 0.01) || (Math.abs(before[1] - last[1]) < 0.01 && Math.abs(last[1] - pt[1]) < 0.01))) out[out.length - 1] = pt;
-            else out.push(pt);
-        });
-        return out;
-    };
-    // ضبط نهائي للممرات: بدل ما نقرر «العمود فاضي ولا لأ» من فحص واحد، بنعدّ التقاطعات الحقيقية
-    // (العمود الرأسي + الخطين الأفقيين) لكل ممر بديل حوالين الممر الحالي، ونختار الأقل تقاطعات.
-    // ده اللي بيخلي الأسهم المحرّكة صفر لمس على شكل أي نشاط على بيانات المشاريع الكبيرة.
-    const spanAtY = (y: number) => {
-        for (let k = lowerIdx(y - 0.0100001); k < spanRows.length; k += 1) { if (spanRows[k].y - y >= 0.01) break; if (Math.abs(spanRows[k].y - y) < 0.01) return spanRows[k]; }
-        return null;
-    };
-    const crossCount = (pts: [number, number][]): number => {
-        let n = 0;
-        for (let i = 0; i < pts.length - 1; i += 1) {
-            const ax = pts[i][0];
-            const ay = pts[i][1];
-            const bx = pts[i + 1][0];
-            const by = pts[i + 1][1];
-            if (Math.abs(ax - bx) < 0.01) {
-                const lo = Math.min(ay, by) + corridor;
-                const hi = Math.max(ay, by) + corridor;
-                for (let k = lowerIdx(lo + 0.01); k < spanRows.length; k += 1) {
-                    const sp = spanRows[k];
-                    if (sp.y >= hi - 0.01) break;
-                    // العمود الرأسي بيمشي فوق الصفوف: صف أول القطعة وآخرها مش بيتقاطعوا معاه
-                    if (sp.y <= lo + 0.01) continue;
-                    if (ax > sp.a - 0.8 && ax < sp.b + 0.8) n += 1;
-                }
-            } else {
-                const sp = spanAtY(Math.min(ay, by) + corridor);
-                if (sp && Math.max(Math.min(ax, bx), sp.a - 0.8) < Math.min(Math.max(ax, bx), sp.b + 0.8)) n += 1;
-            }
-        }
-        return n;
-    };
-    links.forEach((l) => {
-        if (!l.pts.length) return;
-        const lane0 = l.pts[2][0];
-        const build = (lane: number): [number, number][] => [[l.x1, l.y1], [l.x1, l.y1 - corridor], [lane, l.y1 - corridor], [lane, l.y2 - corridor], [l.x2, l.y2 - corridor], [l.x2, l.y2]];
-        let bestPts = l.pts;
-        let bestScore = crossCount(l.pts) * 100;
-        for (let d = 1; d <= 20; d += 1) {
-            for (const cand of [lane0 + d * 0.25, lane0 - d * 0.25]) {
-                if (cand <= 0.4 || cand >= 99.6) continue;
-                const pts2 = build(cand);
-                const sc = crossCount(pts2) * 100 + d;
-                if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
-            }
-        }
-        // لو لسه فيه تقاطع، ندوّر على أقرب عمود نضيف في شبكة الممرات كلها (مش حوالين الممر بس).
-        // العمود اللي بعد آخر شريط دايمًا نضيف، فالأسهم المحرّكة بتوصل لصفر لمس على أي بيانات.
-        if (bestScore > 0) {
-            for (let i = 0; i < laneGrid.length; i += 1) {
-                const cand = laneGrid[i];
-                if (Math.abs(cand - lane0) <= 5) continue;
-                const pts2 = build(cand);
-                const sc = crossCount(pts2) * 100 + Math.abs(cand - lane0) * 0.05;
-                if (sc < bestScore) { bestScore = sc; bestPts = pts2; }
-            }
-        }
-        l.pts = bestPts;
-    });
-
+    // توجيه الأسهم: كوع قياسي نظيف (أفقي-رأسي-أفقي) بيتحسب وقت الرسم — مفيش حساب ممرات مكلف على كل رندر
     // سحب الشريط الزمني نفسه لتحريكه (pan) — بالماوس بس، واللمس بيستخدم التمرير الطبيعي
     const panRef = useRef<{ x: number; y: number; sl: number; st: number; on: boolean } | null>(null);
     const panDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -1039,16 +848,30 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     for (const drop of ['tf', 'prog', 'en', 'st']) {
         if (labCap > 0 && sumPx(labCols) > labCap) labCols = labCols.filter((key) => key !== drop);
     }
-    const colVis = (k: string) => labCols.includes(k);
+    const colVis = (k: string) => panelCollapsed === true ? (k === 'wbs' || k === 'name') : labCols.includes(k);
     const colIdx = (k: string) => labCols.indexOf(k) + 1;
     const labGrid = labCols.map((key) => COL_W[key]).join(' ');
     const labMin = sumPx(labCols);
-    const labPx = labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0;
+    const panelPx = panelCollapsed === true ? 92 : (typeof panelW === 'number' && panelW > 0 ? Math.max(180, Math.min(640, panelW)) : 0);
+    const labPx = panelPx > 0 ? panelPx : (labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0);
     // عرض خلية الاسم = عرض الليبل ناقص باقي الأعمدة (بعد ما labPx بيتحسب)
     const nameCellPx = Math.max(120, (labPx > 0 ? labPx : labMin) - (sumPx(labCols) - (COL_PX['name'] || 0)));
     nameCellPxRef.current = nameCellPx;
     const labCss = labPx > 0 ? `${labPx}px` : 'var(--boq-name)';
 
+    // تظليل العطلات الأسبوعية والرسمية على المسار بس (مش على لوحة البنود)
+    const shadeBg = (() => {
+        if (span > 1600) return '';
+        const hol = new Set((project.holidays || []) as string[]);
+        const stops: string[] = [];
+        for (let day = -padB; day < total + padA; day += 1) {
+            const d = dateAt(day);
+            const iso = d.toISOString().slice(0, 10);
+            const kind = hol.has(iso) ? 'var(--gx-holiday)' : project.weekend.indexOf(d.getUTCDay()) !== -1 ? 'var(--gx-weekend)' : 'transparent';
+            stops.push(`${kind} ${X(day)}% ${X(day + 1)}%`);
+        }
+        return `linear-gradient(90deg, ${stops.join(', ')})`;
+    })();
     const monthSegs: { label: string; from: number; to: number }[] = [];
     let monthKey = -1;
     for (let day = -padB; day < total + padA; day += 1) {
@@ -1157,7 +980,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         <button type="button" className={`boq-gtool${mview === 'chart' ? ' is-on' : ''}`} aria-pressed={mview === 'chart'} onClick={() => setMview('chart')}>الرسم الزمني</button>
     </div> : null;
 
-    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.filter((k) => !(PARITY && k === 'dur')).map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
+    return <div ref={rootRef} data-namew={Math.round(nameCellPx)} className={`boq-gantt${panelCollapsed === true ? ' is-panel-collapsed' : ''}${full ? ' is-full' : ''}${linkHot ? ' is-arrowhot' : ''}${nameMode === 'full' ? ' is-fullnames' : ''}${hideCols.filter((k) => !(PARITY && k === 'dur')).map((k) => ` is-h-${k}`).join('')}`} style={Object.keys(colStyle).length ? colStyle : undefined}>
         {durMsg ? <div role="alert" className="boq-gdurmsg" style={{ position: 'fixed', insetInline: 'auto', left: 16, bottom: 16, zIndex: 60, background: '#7a1f2b', color: '#fff', padding: '10px 14px', borderRadius: 10, fontSize: 13, maxWidth: 320, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
             {durMsg.text}
             <button type="button" onClick={() => setDurMsg(null)} style={{ marginInlineStart: 10, background: 'transparent', border: '1px solid rgba(255,255,255,.5)', color: '#fff', borderRadius: 6, padding: '2px 8px', cursor: 'pointer' }}>تم</button>
@@ -1316,6 +1139,25 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             {onFreezeBaseline ? <button type="button" className="boq-gplanbtn" onClick={onFreezeBaseline}>{baselinePlan ? 'تحديث الخط الأساس' : 'تثبيت الخط الأساس'}</button> : null}
             {onAnalysis ? <button type="button" className="boq-gplanbtn" onClick={onAnalysis}>تحليل</button> : null}
             <button type="button" className={`boq-gplanbtn${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>{critOnly ? 'كل الأنشطة' : 'الحرج بس'}</button>
+            <span className="boq-gsearch"><span aria-hidden="true">🔍</span><input type="search" value={gsearch} placeholder="ابحث عن بند…" aria-label="ابحث عن بند في الجانت"
+                onChange={(event) => { setGsearch(event.target.value); searchIdx.current = 0; }}
+                onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    const q = gsearch.trim();
+                    if (!q) return;
+                    const hits = rows.filter((r) => r.kind === 'item' && (r.item.name.includes(q) || (r.item.code || '').includes(q)));
+                    if (!hits.length) { setLinkNote({ text: `مفيش بند بيطابق «${q}».`, err: true }); return; }
+                    const hit = hits[searchIdx.current % hits.length];
+                    searchIdx.current += 1;
+                    if (hit.kind !== 'item') return;
+                    onPick(hit.item.id);
+                    const el = rootRef.current?.querySelector(`.boq-glabel[data-row-id="${hit.item.id}"]`) as HTMLElement | null;
+                    if (el) el.scrollIntoView({ block: 'center' });
+                    if (scrollRef.current) scrollRef.current.scrollLeft = Math.max(0, (trackPx * X(hit.item.es)) / 100 - 60);
+                    setLinkNote({ text: `لقينا ${hits.length} بند بيطابق «${q}» — Enter تاني للبند اللي بعده.`, err: false });
+                }} /></span>
+            <span className="boq-gzoomrange" dir="ltr"><span aria-hidden="true">－</span><input type="range" min={0.5} max={6} step={0.25} value={scale} aria-label="مقياس الزوم" onChange={(event) => setScale(Number(event.target.value))} /><span aria-hidden="true">＋</span></span>
+            <button type="button" className="boq-gplanbtn" aria-pressed={panelCollapsed === true} title="طي/فتح لوحة البنود" onClick={() => setPanelCollapsed(!(panelCollapsed === true))}>{panelCollapsed === true ? 'افتح اللوحة' : 'اطوِ اللوحة'}</button>
             {drawMode ? <span className="boq-gplanhint">وضع الرسم شغّال — اسحب من نقطة بداية/نهاية لبند تاني</span> : null}
         </div>
         {WIDE ? <div className="boq-legend is-parity">
@@ -1336,6 +1178,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 </g> : null}
             </svg> : null}
         </div>
+        <button type="button" className="boq-gpanel-handle" aria-label="اسحب لتغيير عرض لوحة البنود، ودوس مرتين للرجوع للعرض التلقائي" title="اسحب لتغيير عرض لوحة البنود · دبل كليك: عرض تلقائي"
+            style={{ left: `${labPx}px` }}
+            onDoubleClick={() => { setPanelW(0); setPanelCollapsed(false); }}
+            onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); panelDrag.current = { x: event.clientX, w: labPx }; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); }}
+            onPointerMove={(event) => { const d = panelDrag.current; if (!d) return; setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(640, Math.round(d.w + (event.clientX - d.x))))); }}
+            onPointerUp={() => { panelDrag.current = null; }}
+            onPointerCancel={() => { panelDrag.current = null; }}
+            onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(640, labPx + (event.key === 'ArrowRight' ? 16 : -16)))); } }}
+        />
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
                 <div className="boq-ghead" style={{ gridTemplateColumns: `${labCss} ${trackPx}px`, width: `calc(${labCss} + ${trackPx + END_PAD}px)` }}>
@@ -1378,7 +1229,17 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 data-row-id={row.item.id}
                                 style={{ gridTemplateColumns: labGrid }}
                                 className={`boq-glabel is-item${row.item.id === openId ? ' is-open' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
-                                onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
+                                tabIndex={0}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onPick(row.item.id); return; }
+                                    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                                    event.preventDefault();
+                                    const labels = Array.from(rootRef.current?.querySelectorAll('.boq-glabel.is-item') || []) as HTMLElement[];
+                                    const i = labels.indexOf(event.currentTarget as HTMLElement);
+                                    const next = labels[i + (event.key === 'ArrowDown' ? 1 : -1)];
+                                    if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
+                                }}
+                                onClick={(event) => { if (linkMode && onToggle) { onToggle(row.item.id); return; } onPick(row.item.id); setGpop({ id: row.item.id, x: event.clientX, y: event.clientY }); }}
                                 title={`${row.item.code} · ${row.item.name}\nالمدة ${arDay(row.item.dur)} | البداية ${dstr(row.item.es)} | النهاية ${dstr(row.item.ef - 1)} | أخر بداية ${dstr(row.item.ls)} | أخر نهاية ${dstr(row.item.lf - 1)} | السماحية ${row.item.tf} | الحرة ${row.item.ff}`}
                             >
                                 {colVis('wbs') ? <span className="boq-gnum is-wbs" style={{ gridColumn: colIdx('wbs') }}>{wbs.get(row.item.id)}</span> : null}
@@ -1543,12 +1404,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     : null}
                             </div>
                         </React.Fragment>)}
+                    {shadeBg ? <span className="boq-gshade" aria-hidden="true" style={{ gridColumn: 2, gridRow: '1 / -1', left: 0, width: `${trackPx}px`, backgroundImage: shadeBg }} /> : null}
                     {todayIndex >= 0 && todayIndex <= total && <span
                         className="boq-today"
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
-                    {showDeps && <svg ref={linksRef} className="boq-links" style={{ position: 'absolute', top: 0, insetInlineStart: 0, width: `${Math.max(1, trackPx)}px`, height: `${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}px` }} viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
+                    {showDeps && <svg ref={linksRef} className="boq-links" style={{ position: 'absolute', top: 0, left: 0, width: `${Math.max(1, trackPx)}px`, height: `${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}px` }} viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if ((linkFocus || narrow) && focusId && !near) return null;
@@ -1563,11 +1425,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const stroke = isCrit && linkHot ? '#E8792B' : linkColor;
                             const strokeW = link.drive ? 2.2 : 1.4;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
-                            const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
+                            const stubPct = link.x1 + (10 / Math.max(1, trackPx)) * 100;
+                            const route: [number, number][] = [[link.x1, link.y1], [stubPct, link.y1], [stubPct, link.y2], [link.x2, link.y2]];
                             const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');
                             const tipX = (link.x2 / 100) * w;
-                            const prevX = (link.overlap ? link.pts[link.pts.length - 1][0] : link.x1) / 100 * w;
-                            const dirX = tipX >= prevX ? 1 : -1;
+                            const dirX = tipX >= (link.x1 / 100) * w + 10 ? 1 : -1;
                             const tipY = yPx(link.y2);
                             const head = `${tipX},${tipY} ${tipX - dirX * 6.5},${tipY - 3.6} ${tipX - dirX * 6.5},${tipY + 3.6}`;
                             const baseOpacity = focusId && !near ? 0.12 : link.drive ? 1 : 0.55;
@@ -1582,7 +1444,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 />
                                 <polyline
                                     points={pts}
-                                    data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: link.overlap ? link.pts : null })}
+                                    data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: null })}
                                     fill="none"
                                     stroke={stroke}
                                     strokeWidth={strokeW}
@@ -1592,7 +1454,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     style={{ pointerEvents: 'stroke', cursor: 'context-menu' }}
                                     onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
                                 />
-                                <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: link.overlap ? 1 : 0 })} points={head} fill={stroke} />
+                                <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: dirX < 0 ? 1 : 0 })} points={head} fill={stroke} />
                             </g>;
                         })}
                     </svg>}
@@ -1804,6 +1666,20 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                 }) : <p style={{ margin: 0, fontSize: 11.5, color: 'var(--ds-ink-3)' }}>مفيش معالم في المشروع ده.</p>)}
             </div>;
         })()}
+        {gpop && byId.get(gpop.id) ? (() => {
+            const it = byId.get(gpop.id) as Computed;
+            return <div className="boq-gpop" role="dialog" aria-label={`تفاصيل ${it.name}`} style={{ top: Math.max(8, Math.min(window.innerHeight - 240, gpop.y + 10)), left: Math.max(8, Math.min(window.innerWidth - 312, gpop.x)) }}>
+                <button type="button" className="boq-gpop-x" aria-label="إغلاق التفاصيل" onClick={() => setGpop(null)}>✕</button>
+                <h3>{it.code ? `${it.code} · ` : ''}{it.name}</h3>
+                <dl>
+                    <dt>المدة</dt><dd>{arDay(it.dur)}{it.milestone ? ' · معلم ◆' : ''}</dd>
+                    <dt>البداية</dt><dd>{dstr(it.es)}</dd>
+                    <dt>النهاية</dt><dd>{dstr(it.ef - 1)}</dd>
+                    <dt>المسار الحرج</dt><dd>{it.critical ? 'أيوه — برتقالي' : `لا · فائض كلي ${arDay(it.tf)}`}</dd>
+                    <dt>الإنجاز</dt><dd>{(it.progress || 0) > 0 ? `${it.progress}%` : 'غير مسجّل'}</dd>
+                </dl>
+            </div>;
+        })() : null}
         {arrowMenu ? (() => {
             const succ = project.items.find((x) => x.id === arrowMenu.to);
             const pred = succ ? (succ.preds || []).find((p) => p.id === arrowMenu.from) : undefined;
