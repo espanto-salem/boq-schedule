@@ -371,7 +371,7 @@ const short = (text: string, max: number) => (text.length > max ? `${text.slice(
 const cleanText = (text: string) => String(text || '').replace(/[\u200b-\u200f]/g, '').replace(/^["'«“]+|["'»”]+$/g, '').replace(/\s+/g, ' ').trim();
 
 export interface SkippedRow { row: number; why: string; text: string; }
-export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; divisions: { name: string; count: number; total: number }[]; skipped: SkippedRow[]; }
+export interface ExtractResult { lines: string[]; count: number; total: number; headings: string[]; divisions: { name: string; count: number; total: number }[]; skipped: SkippedRow[]; skippedTotal: number; }
 
 /** صفوف الملاحظات والتعليمات مش أقسام: مينفعش تتحول لاسم قسم */
 const NOTE_ROW = /^(ملاحظ|ملحوظ|يجب|يرجى|يراع|يراعى|يراعى|على المقاول|علي المقاول|السعر يشمل|الاسعار تشمل|الأسعار تشمل|تنبيه|هام|يتم|يرجى ملاحظة|ملاحظات|ملاحظه|n\.?b)/i;
@@ -417,7 +417,8 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
     let sec = '';
     const division = divisionOf(sheet.name);
     const skipped: SkippedRow[] = [];
-    const skip = (r: number, why: string, text: string) => { if (skipped.length < 12) skipped.push({ row: r + 1, why, text: cleanText(String(text || '')).slice(0, 60) }); };
+    let skippedTotal = 0;
+    const skip = (r: number, why: string, text: string) => { skippedTotal += 1; if (skipped.length < 12) skipped.push({ row: r + 1, why, text: cleanText(String(text || '')).slice(0, 60) }); };
     const get = (row: string[], c: number) => (c >= 0 ? row[c] || '' : '');
     for (let r = plan.header + 1; r < sheet.rows.length; r++) {
         const row = sheet.rows[r] || [];
@@ -456,8 +457,9 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
                 if (code && !zeroSerial) { ctx = ''; ctxCode = code; subN = 0; }
                 if (ctx && ctx !== name && (!code || (zeroSerial && isContinuation(name)))) { zeroName = `${short(ctx, 2000)} - ${name}`; subN += 1; if (ctxCodeOf && !zeroSerial) zeroCode = `${ctxCodeOf}-${subN}`; }
                 const zeroUnit = normUnit(get(row, cols.unit)) || unitFromName(name) || (zeroName !== name ? unitFromName(ctx) : '');
+                const zeroUnitRaw = !zeroUnit && cleanText(get(row, cols.unit)) ? cleanText(get(row, cols.unit)) : '';
                 const zeroTag = (v: string) => v.replace(/[\t\n]/g, ' ');
-                lines.push([short(zeroName, 4000), '0', zeroUnit, ...(qtyBad ? ['#qtybad=1'] : []), ...(rateOnly > 0 ? [`#rate=${rateOnly}`] : []), ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
+                lines.push([short(zeroName, 4000), '0', zeroUnit, ...(qtyBad ? ['#qtybad=1'] : []), ...(rateOnly > 0 ? [`#rate=${rateOnly}`] : []), ...(zeroUnitRaw ? [`#unitraw=${zeroUnitRaw.replace(/[\t\n]/g, ' ').slice(0, 30)}`] : []), ...(zeroCode && zeroCode.length <= 14 ? [`#code=${zeroTag(zeroCode)}`] : []), ...(division ? [`#sec=${zeroTag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${zeroTag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
                 continue;
             }
@@ -493,7 +495,8 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         if (isKg && rate > 0) rate = Math.round(rate * 1000 * 100) / 100;
         const isLump = /^(بالمقطوعي[هة]|مقطوعي[هة]|مقطوع[هة]?|ls|l\.s|l\/s|lump\s*sum|lumpsum)$/i.test(unitKey(unitCell)) || /^\s*(بالمقطوعي[هة])/.test(squash(name));
         if (isLump) rowTags.push('#lump=1');
-        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), ...(division ? [`#sec=${tag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
+        const unitRaw = !unit && cleanText(unitCell) ? cleanText(unitCell) : '';
+        lines.push([itemName, String(outQty), unit, ...(rate > 0 ? [`#rate=${rate}`] : []), ...(unitRaw ? [`#unitraw=${unitRaw.replace(/[\t\n]/g, ' ').slice(0, 30)}`] : []), ...(code && code.length <= 14 ? [`#code=${tag(code)}`] : []), ...(division ? [`#sec=${tag(division).slice(0, 60)}`] : []), ...(sec && sec !== division ? [`#sub=${tag(sec).slice(0, 70)}`] : [])].join('\t'));
         lines[lines.length - 1] += rowTags.length ? ('\t' + rowTags.join('\t')) : '';
     }
     const divMap = new Map<string, { name: string; count: number; total: number }>();
@@ -506,14 +509,14 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
         at.count += 1; at.total += (Number(cells[1]) || 0) * (rateCell ? Number(rateCell.slice(6)) || 0 : 0);
         divMap.set(name, at);
     });
-    return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()), skipped };
+    return { lines, count: lines.length, total, headings, divisions: Array.from(divMap.values()), skipped, skippedTotal };
 }
 
-export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; dateCols: string[]; skipped: (SkippedRow & { sheet: string })[]; }
+export interface ImportSummary { sheets: { name: string; count: number; total: number }[]; lines: string[]; needMap: boolean; unknown: string[]; dateCols: string[]; skipped: (SkippedRow & { sheet: string })[]; skippedTotal: number; headings: string[]; }
 
 // استيراد تلقائي لكل الشيتات اللي فيها بنود
 export function autoImport(sheets: SheetData[]): ImportSummary {
-    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [], dateCols: [], skipped: [] };
+    const out: ImportSummary = { sheets: [], lines: [], needMap: false, unknown: [], dateCols: [], skipped: [], skippedTotal: 0, headings: [] };
     const run = (wantAuto: boolean) => sheets.forEach((sheet) => {
         const plan = detectPlan(sheet.rows);
         if (!plan || plan.auto !== wantAuto) return;
@@ -530,6 +533,8 @@ export function autoImport(sheets: SheetData[]): ImportSummary {
             });
         }
         const res = extractItems(sheet, plan);
+        out.skippedTotal += res.skippedTotal;
+        res.headings.forEach((h) => { if (!out.headings.includes(h)) out.headings.push(h); });
         res.skipped.forEach((row) => { if (out.skipped.length < 20) out.skipped.push({ ...row, sheet: sheet.name }); });
         if (!res.count || (!wantAuto && res.count < 3)) return;
         out.sheets.push({ name: sheet.name, count: res.count, total: res.total });
@@ -567,9 +572,10 @@ export interface ImportValidation {
     summary: string;
 }
 
-export function validateImport(items: { code?: string; name?: string; unit?: string; qty?: number; rate?: number; crew?: number; prod?: number }[]): ImportValidation {
+export function validateImport(items: { code?: string; name?: string; unit?: string; qty?: number; rate?: number; crew?: number; prod?: number; unitEst?: boolean; unitRaw?: string }[]): ImportValidation {
     const issues: ImportIssue[] = [];
     const seen = new Map<string, number>();
+    const seenRow = new Map<string, number>();
     const list = Array.isArray(items) ? items : [];
     list.forEach((item, index) => {
         const code = String(item.code || '').trim();
@@ -584,7 +590,9 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
             issues.push({ index, code, name, kind: 'missing-qty', text: `«${label}» من غير كمية — الكمية لازم تكون أكبر من صفر` });
         }
         if (!unit || !UNITS.includes(unit)) {
-            issues.push({ index, code, name, kind: 'missing-unit', text: `«${label}» وحدته «${unit || 'فاضية'}» ومش من الوحدات المعروفة (${UNITS.join('، ')}) — هيتحسب بالوحدة اللي في الملف` });
+            issues.push({ index, code, name, kind: 'missing-unit', text: `«${label}» وحدته «${item.unitRaw || unit || 'فاضية'}» ومش من الوحدات المعروفة (${UNITS.join('، ')}) — راجعها وعدّلها بعد الاستيراد` });
+        } else if (item.unitEst) {
+            issues.push({ index, code, name, kind: 'missing-unit', text: item.unitRaw ? `«${label}» وحدته «${item.unitRaw}» ومش من الوحدات المعروفة (${UNITS.join('، ')}) — اتحطت «${unit}» كتقدير ولازم تراجعها` : `«${label}» مالوش وحدة في المصدر — اتحطت «${unit}» كتقدير ولازم تراجعها` });
         }
         if (code) {
             const first = seen.get(code);
@@ -593,6 +601,12 @@ export function validateImport(items: { code?: string; name?: string; unit?: str
             } else {
                 seen.set(code, index);
             }
+        }
+        const rowKey = name && qty > 0 ? `${name.replace(/\s+/g, ' ')}|${unit}|${qty}|${Number(item.rate || 0)}` : '';
+        if (rowKey) {
+            const firstRow = seenRow.get(rowKey);
+            if (firstRow != null) issues.push({ index, code, name, kind: 'duplicate', text: `«${label}» مكرر بنفس الاسم والكمية والوحدة والسعر (بند رقم ${firstRow + 1} وبند رقم ${index + 1}) — لو مش مقصود امسح واحد` });
+            else seenRow.set(rowKey, index);
         }
         const odd: string[] = [];
         if (qty > 100000) odd.push(`الكمية كبيرة جدًا (${qty})`);

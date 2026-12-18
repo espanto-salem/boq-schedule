@@ -75,7 +75,7 @@ chk('التقويم ما بيغيّرش مدة CPM', [compute(p1).total, compute
 // 11) المسار الحرج الحقيقي = مدة المشروع (مش مجموع كل البنود الحرجة لما المسار يتفرّع)
 let sch = compute(proj([mk('A', 5), mk('B', 3, [{ id: 'A', type: 'FS', lag: 0 }]), mk('C', 4, [{ id: 'B', type: 'FS', lag: 0 }])]));
 let path = criticalPath(sch);
-chk('مسار حرج — سلسلة', [path.ids, path.days], [['A', 'B', 'C'], 12]);
+chk('مسار حرج — سلسلة', [path.ids, path.days], [['A', 'B', 'C'], 12]); // المعلمان المحسوبان برّه المسار الحرج (قرار التكامل 2026-12-18)
 sch = compute(proj([mk('A', 2), mk('C', 10, [{ id: 'A', type: 'FS', lag: 0 }]), mk('D', 2, [{ id: 'C', type: 'FS', lag: 0 }]), mk('B', 2, [{ id: 'A', type: 'FS', lag: 0 }])]));
 path = criticalPath(sch);
 chk('مسار حرج — ما بيجمعش الفروع الحرجة', path.days, sch.total);

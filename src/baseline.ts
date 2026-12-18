@@ -4,9 +4,13 @@ import type { Schedule } from './boq';
 export interface BaselineItem { es: number; ef: number; dur: number }
 export interface BaselinePlan { at: string; total: number; items: Record<string, BaselineItem> }
 
+// معلَما البداية/التسليم المولّدان تلقائيًا (__start/__finish) مش بنود مستخدم:
+// دخولهم اللقطة كان بيعدّهم بنودًا جديدة/متشالة في كل مقارنة.
+const isComputedMilestone = (id: string) => id === '__start' || id === '__finish';
+
 export function freezeBaseline(schedule: Schedule, at: string = new Date().toISOString()): BaselinePlan {
     const items: Record<string, BaselineItem> = {};
-    (schedule.items || []).forEach((item) => {
+    (schedule.items || []).filter((item) => !isComputedMilestone(item.id)).forEach((item) => {
         items[item.id] = { es: item.es, ef: item.ef, dur: item.dur };
     });
     return { at, total: schedule.total, items };
@@ -31,7 +35,7 @@ export function compareBaseline(baseline: BaselinePlan | undefined, schedule: Sc
     let added = 0;
     let removed = 0;
     const seen = new Set<string>();
-    (schedule.items || []).forEach((item) => {
+    (schedule.items || []).filter((item) => !isComputedMilestone(item.id)).forEach((item) => {
         seen.add(item.id);
         const base = baseline.items[item.id];
         if (!base) { added += 1; return; }
@@ -39,7 +43,7 @@ export function compareBaseline(baseline: BaselinePlan | undefined, schedule: Sc
         if (shift > 0) slipped.push({ id: item.id, name: item.code ? `${item.code} ${item.name}` : item.name, days: shift });
         else if (shift < 0) gained.push({ id: item.id, name: item.code ? `${item.code} ${item.name}` : item.name, days: -shift });
     });
-    Object.keys(baseline.items).forEach((id) => { if (!seen.has(id)) removed += 1; });
+    Object.keys(baseline.items).forEach((id) => { if (!isComputedMilestone(id) && !seen.has(id)) removed += 1; });
     slipped.sort((a, b) => b.days - a.days);
     gained.sort((a, b) => b.days - a.days);
     const totalDelta = nowTotal - baseline.total;

@@ -41,7 +41,11 @@ const nameOf = (item: Computed) => (item.code ? `${item.code} ${item.name}` : it
 export function scheduleQuality(schedule: Schedule, project: Project): QualityReport {
     // معلَم «تسليم المشروع» بيتولد تلقائي عشان المسار يبقى متماسك — مش رابط حقيقي،
     // فمش بنحسبه لاحق للبنود وإلا ملاحظة «بند بيخلص من غير لاحق» هتختفي وهي لسه موجودة
-    const items = (schedule.items || []).filter((item) => !isAdjustmentName((item as unknown as { name?: string }).name || ''));
+    // المعلمان المحسوبان مش بنود: وجودهم (وروابطهم المولّدة لبنود بلا سابق/لاحق) كان بيخفي
+    // البند المعزول والبدايات غير الموثقة من الفحص خالص. الفحص على روابط البنود الحقيقية بس.
+    const items = (schedule.items || [])
+        .filter((item) => item.id !== '__start' && item.id !== '__finish' && !isAdjustmentName((item as unknown as { name?: string }).name || ''))
+        .map((item) => ({ ...item, preds: (item.preds || []).filter((pred) => pred.id !== '__start' && pred.id !== '__finish') }));
     const total = Math.max(1, schedule.total || 1);
     const byId = new Map(items.map((item) => [item.id, item]));
     // لاحق «حقيقي»: بنستثني معلَم التسليم المولّد تلقائي — المعلَم بيقفل الشبكة،
@@ -55,28 +59,36 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     }));
 
     // معلَم المشروع (اللي التطبيق نفسه بيولّده) مش بند مقايسة: نهايته مفيش بعدها حاجة بحكم التعريف، فمش ملاحظة
-    const openStart = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (item.es || 0) > 0);
+    // سابق «حقيقي»: رابط __start المولّد تلقائيًا مش سابق عمل، زي ما رابط __finish مش لاحق عمل.
+    // من غير الاستثناء ده كل بند سايب كان بيبان مربوط، فاختفت ملاحظات العزل والبدايات غير الموثقة.
+    const realPreds = (item: Computed) => (item.preds || []).filter((pred) => byId.has(pred.id) && pred.id !== '__start');
+    const openStart = items.filter((item) => !item.milestone && realPreds(item).length === 0 && (item.es || 0) > 0);
     // معلَم النهاية ملهوش لاحق بحكم التعريف — العكس هو الملاحظة: معلَم نهاية بيتربط بعده حاجة
-    const openFinish = items.filter((item) => !item.milestone && (successors.get(item.id) || 0) === 0 && (item.ef || 0) < total);
+    // نهاية مفتوحة قبل آخر المشروع مش عيب لوحدها: معلَم التسليم بيقفل الشبكة، والفرع القصير
+    // سماحيته هي المعلومة (high-float). العيب الحقيقي معلَم نهاية مربوط بعده بند (تحت).
+    const openFinish: typeof items = [];
     // مقياس تاني منفصل: بند لاحقه الوحيد هو معلَم التسليم — الشبكة سليمة، بس مفيش علاقة عمل حقيقية بعده
     const milestoneOnly = items.length > 15
-        ? items.filter((item) => !item.milestone && (successors.get(item.id) || 0) > 0 && (realSucc.get(item.id) || 0) === 0)
+        ? items.filter((item) => !item.milestone && (realSucc.get(item.id) || 0) === 0 && item.id !== schedule.endDriverId)
         : [];
-    const finishHasSucc = items.filter((item) => item.id === '__finish' && (successors.get(item.id) || 0) > 0);
-    const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (realSucc.get(item.id) || 0) === 0 && items.length > 1);
+    // items فوق مستثنية __finish وروابطه، ففحص «حاجة بعد معلَم التسليم» لازم على الجدول الخام
+    const finishHasSucc = (schedule.items || []).filter((item) => item.id === '__finish' && (schedule.items || []).some((other) => (other.preds || []).some((pred) => pred.id === '__finish')));
+    const noLogic = items.filter((item) => !item.milestone && realPreds(item).length === 0 && (realSucc.get(item.id) || 0) === 0 && items.length > 1);
     // بند من مرحلة لاحقة من غير أي سابق: ده مش ملاحظة، ده الجدول مش جاهز. أول مرحلة في المشروع مش بتتحسب
     // (الحفر مالهوش سابق بحكم التعريف)، وأي مرحلة بعدها لازم تتربط بحاجة قبلها.
     // الإعفاء بقى أضيق: أول نشاط واحد بس (الأول بدايةً) هو اللي مسموح له يبدأ مش مربوط بسابق.
     // الإعفاء القديم كان بالمرحلة، فكان بيعفي أي بند في أول مرحلة — يعني بندين بيبدأوا يوم واحد
     // مش مربوط بسابق كانوا بيعدّوا، وواحد منهم ناقصه رابط.
-    const noPred = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0);
+    const noPred = items.filter((item) => !item.milestone && realPreds(item).length === 0);
     // مش بنستنتج مين «أول بند» من ترتيب الصفوف: البند مش مربوط بسابق لازم يكون معلّم صراحةً
     // إنه نقطة بداية معتمدة (entry). غير كده يظهر كملاحظة مع العلاج، عشان ما نسمحش لبند تايه يعدّي
     // بالغلط، وما نسقّفش جدول شغال على جبهتين بشكل غلط.
     // الجذر الحقيقي مش «ناقص سابق»: بند مالوش أي رابط داخل وبيبدأ مع أول يوم في المشروع = بداية جبهة عمل،
     // وده حال صحيح (تصميم/جسات/رفع مساحي في أول المشروع مثلًا). اللي بيتحاسب هو البند اللي بيفضل مفتوح
     // وهو مش في البداية (بيطفو) — واللي بيبدأ أول يوم وهو من مرحلة لاحقة بيتحاسب من مسار dayzero.
-    const unplaced = noPred.filter((item) => !(item as unknown as { entry?: boolean }).entry && (item.es || 0) > 0);
+    // جذر واحد غير موثّق = بداية المشروع الطبيعية. أكتر من جذر = جبهات عمل، وكل جبهة
+    // لازم تتوثّق بـentry وإلا تتوقف (حالة الأنترلوك) — حتى لو بدأت أول يوم.
+    const unplaced = noPred.filter((item) => !(item as unknown as { entry?: boolean }).entry && ((item.es || 0) > 0 || noPred.length > 1));
     // التأخير الطويل عيب بس لما الفارق يبقى أطول من مدة البند اللي قبله: ساعتها الفجوة مش وقت شغل (بند ناقص أو رابط غلط).
     // الفارق اللي جوه مدة البند = انتظار معتاد، فمش ملاحظة أصلاً ومش بيتعرض ولا بيتحسب.
     // أطول فترة معالجة معروفة في قاعدة المعرفة: الفارق اللي جواها انتظار معالجة، مش بند ناقص.
@@ -145,7 +157,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // فحص العلاقات بيتشغّل على البنود بس — صفوف التعديل السعري مالهاش علاقات أصلًا
     // جذور الشبكة من الجدول المحسوب: بند مالوش رابط داخل وبدايته = أول يوم في الجدول
     const minEs = items.length ? Math.min(...items.map((it) => (it as unknown as { es?: number }).es || 0)) : 0;
-    const rootIds = new Set(items.filter((it) => !it.milestone && (it.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && ((it as unknown as { es?: number }).es || 0) <= minEs + 0.01).map((it) => it.id));
+    const rootIds = new Set(items.filter((it) => !it.milestone && realPreds(it).length === 0 && ((it as unknown as { es?: number }).es || 0) <= minEs + 0.01).map((it) => it.id));
     const logic = auditLinks({ ...(project as object), items: (project.items || []).filter((item) => !isAdjustmentName(item.name)) } as typeof project, rootIds);
     const cycles = logic.filter((entry) => entry.kind === 'cycle');
     const reversed = logic.filter((entry) => entry.kind === 'reversed');

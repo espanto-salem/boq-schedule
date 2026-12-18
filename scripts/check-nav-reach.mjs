@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, join as joinPath } from 'node:path';
 import puppeteer from '../node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+import { resolveChrome, skipIfAuthWall } from './chrome.mjs';
 
 const ROOT = process.env.BOQ_DIST ? process.env.BOQ_DIST.replace(/\/?$/, '/') : joinPath(process.cwd(), 'dist') + '/';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -19,7 +20,7 @@ const VIEWPORTS = [[1280, 900], [1440, 900], [1920, 1080]];
 const defects = [];
 const measured = {};
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+const browser = await puppeteer.launch({ executablePath: resolveChrome('nav-reach'), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 try {
     for (const [w, h] of VIEWPORTS) {
         const page = await browser.newPage();
@@ -30,6 +31,7 @@ try {
         await page.reload({ waitUntil: 'networkidle2' });
         await wait(1200);
         if (await page.$('.boq-ob-guest')) { await page.click('.boq-ob-guest'); await wait(3500); }
+    await skipIfAuthWall(page, 'nav-reach');
         for (let i = 0; i < 12; i++) { if (await page.evaluate(() => !!document.querySelector('.gd-kpi'))) break; await wait(1000); }
         await wait(2500);
         const res = await page.evaluate(() => {
@@ -58,3 +60,4 @@ try {
     server.close();
 }
 console.log(JSON.stringify({ check: 'nav-reach', defects: defects.length, measured, details: defects }, null, 1));
+if (defects.length) process.exit(1);

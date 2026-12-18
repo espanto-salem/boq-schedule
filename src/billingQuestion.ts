@@ -1,4 +1,4 @@
-export const APP_BILLING_REPLY = 'الاشتراك في جدول بيتم بالاتفاق مع صاحب التطبيق على واتساب، والتفعيل يدوي. مفيش دفع جوه التطبيق، ومش بقدر أقولك سعر أو شروط من هنا.';
+export const APP_BILLING_REPLY = 'كل المميزات مجانية حاليًا — مفيش اشتراك ومفيش دفع. الدخول بحساب جوجل بس، وكل حاجة مفتوحة بعد الدخول.';
 
 /** Route app billing before project matching or the remote analysis fallback. */
 export function isAppBillingQuestion(raw: string): boolean {

@@ -80,7 +80,7 @@ function verdictOf(r: Omit<OptimiseResult, 'verdict'>, opts: OptimiseOptions): V
     if (crewBound) {
         lines.push(`أطقمك هي اللي بتحكم: بنفس الخطة ونفس التكلفة، أقصر مدة ممكنة ${n0(r.constrained.finish)} يوم عمل، أطول من المسار الحرج (${n0(r.baseFinish)}) بـ${n0(crewDaysLost)} يوم.`);
     } else {
-        lines.push(`بالأطقم اللي خطتك بتفترضها، أسرع مدة ممكنة هي نفس اللي عندك (${n0(r.baseFinish)} يوم عمل). الأطقم مش هي القيد — المكسب في منحنى الوقت/التكلفة.`);
+        lines.push(`من غير تكسير (نفس مدد بنودك)، سقف الأطقم مش بيطوّل خطتك: المدة ${n0(r.baseFinish)} يوم عمل زي المسار الحرج. الأطقم مش هي القيد — المكسب في منحنى الوقت/التكلفة تحت.`);
     }
 
     if (compressibleDays > 0) {
@@ -88,7 +88,7 @@ function verdictOf(r: Omit<OptimiseResult, 'verdict'>, opts: OptimiseOptions): V
         const extra = fastest.extraMoney !== null
             ? `+${egp(fastest.extraMoney)}`
             : `+${(Math.round(fastest.extraWorkCost * 10) / 10).toFixed(1)} طقم-يوم علاوة تكسير`;
-        lines.push(`أفضل خطة لقيناها بتوصّل لـ${n0(fastest.finish)} يوم عمل، ${n0(compressibleDays)} يوم أقل، بتكلفة إضافية ${extra}.`);
+        lines.push(`أفضل خطة لقيناها هنا (بأطقم خطتك الحالية وسقف العمالة، ومن غير تغيير أي علاقة) بتوصّل لـ${n0(fastest.finish)} يوم عمل، ${n0(compressibleDays)} يوم أقل، بتكلفة إضافية ${extra}. بديل «الأسرع» في شاشة البدائل بقيود أوسع، فرقمه مختلف ومش بيتناقض مع الرقم ده.`);
     } else {
         lines.push('مفيش خطة أسرع من اللي عندك بخيارات التكسير المتاحة.');
     }

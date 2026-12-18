@@ -69,6 +69,10 @@ export interface Item {
     /** البند الفرعي جوه القسم (أعمال الخرسانات المسلحة...) */
     sub?: string;
     unit: string;
+    /** الوحدة مش في المصدر: اتستنتجت من نموذج البند أو افتراضية — لازم تتراجع قبل الاعتماد */
+    unitEst?: boolean;
+    /** الوحدة زي ما جت في الملف لما مش معروفة (مش بتتخزن كوحدة شغالة) */
+    unitRaw?: string;
     qty: number;
     crew: number;
     prod: number;
@@ -329,7 +333,8 @@ export function durationOf(item: Item): number {
     if (item.manual && item.manual > 0) return Math.min(MAX_DAYS, Math.max(1, Math.round(item.manual)));
     const perDay = Math.max(0.0001, (item.prod || 0) * (item.crew || 0));
     const qty = Math.min(MAX_QTY, Math.max(0, item.qty || 0));
-    const d = Math.ceil(qty / perDay);
+    // إنتاجية مشتقة من أيام الملف (prod=1/98) بتطلع 98.00000000000001 بالفاصلة العائمة فالـceil يزود يوم وهمي
+    const d = Math.ceil(qty / perDay - 1e-9);
     return Math.min(MAX_DAYS, Math.max(1, Number.isFinite(d) ? d : 1));
 }
 
@@ -788,11 +793,13 @@ export function criticalPath(schedule: Schedule): { ids: string[]; days: number 
         cur = driver;
     }
     chain.reverse();
+    // المعلَمان المولّدان تلقائيًا بيقفلوا الشبكة بس مش بنود في المسار المعروض
+    const real = chain.filter((item) => item.id !== '__start' && item.id !== '__finish');
     // طول المسار = من بداية أول بند لنهاية آخر بند في السلسلة (بيتطابق مع مدة المشروع، حتى مع علاقات SS/FF والفواصل)
-    const first = chain[0];
-    const last = chain[chain.length - 1];
+    const first = real[0];
+    const last = real[real.length - 1];
     void lagSum;
-    return { ids: chain.map((item) => item.id), days: first && last ? Math.max(0, Math.round(last.ef - first.es)) : 0 };
+    return { ids: real.map((item) => item.id), days: first && last ? Math.max(0, Math.round(last.ef - first.es)) : 0 };
 }
 
 /** وصف مدة المشروع: أيام عمل، ولو المشروع بتقاويم مختلفة نضيف الأيام التقويمية جنبها عشان مفيش رقم يتفهم غلط */
@@ -1233,13 +1240,14 @@ export function csvFor(schedule: Schedule, project: Project): string {
         'السماحية الكلية', 'السماحية الحرة (الفلوت الحر)', 'حرج Critical', 'البداية', 'النهاية', 'السوابق',
     ].join(',')];
     const byId = new Map(schedule.items.map((item) => [item.id, item] as [string, Computed]));
-    schedule.items.forEach((item) => {
+    const stored = new Set(project.items.map((item) => item.id));
+    schedule.items.filter((item) => stored.has(item.id)).forEach((item) => {
         const startDate = dateFor(project.start, item.es, project.weekend);
         const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
         const preds = (item.preds || [])
             .map((pred) => byId.get(pred.id))
             .filter(Boolean)
-            .map((pred) => `${(pred as Computed).code} (${pred.type}${pred.lag ? ` ${pred.lag}` : ''})`)
+            .map((pred) => `${(pred as Computed).code || (pred as Computed).name} (${pred.type}${pred.lag ? ` ${pred.lag}` : ''})`)
             .join(' + ');
         rows.push([
             item.code, item.name, TRADE_SHORT[item.trade], item.unit, `${item.qty}`, `${item.dur}`,
@@ -1254,10 +1262,12 @@ export function csvFor(schedule: Schedule, project: Project): string {
 }
 
 export function jsonFor(project: Project, schedule: Schedule): string {
+    const stored = new Set(project.items.map((item) => item.id));
+    const rows = schedule.items.filter((item) => stored.has(item.id));
     return JSON.stringify({
         project: { start: project.start, weekend: project.weekend, whatIf: project.whatIf },
-        totals: { days: schedule.total, activities: schedule.items.length, critical: schedule.criticalIds.length },
-        activities: schedule.items.map((item) => ({
+        totals: { days: schedule.total, activities: rows.length, critical: schedule.criticalIds.length },
+        activities: rows.map((item) => ({
             code: item.code,
             name: item.name,
             trade: item.trade,
@@ -1331,16 +1341,29 @@ function estCrew(qty: number, unit: string, prod: number): number {
     return days > 30 ? Math.min(6, Math.ceil(days / 30)) : 1;
 }
 
-export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[] }
+export interface ParseResult { items: Item[]; matched: number; unmatched: number; unresolved: string[]; zeroProd: number; zeroCrew: number; lump: number }
 
 export function parseBOQ(text: string): ParseResult {
+    const earlyUnresolved: string[] = [];
+    const splitCsv = (line: string): string[] => {
+        const out: string[] = []; let cur = ''; let quoted = false;
+        for (let i = 0; i < line.length; i += 1) {
+            const ch = line[i];
+            if (quoted) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i += 1; } else quoted = false; } else cur += ch; }
+            else if (ch === '"') quoted = true;
+            else if (ch === ',') { out.push(cur); cur = ''; }
+            else cur += ch;
+        }
+        out.push(cur); return out;
+    };
     const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string; zeroProd?: boolean; zeroCrew?: boolean; lump?: boolean }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
-        if (!raw || raw.length < 3) return;
+        if (!raw) return;
+        if (raw.length < 3) { earlyUnresolved.push(raw); return; }
         let cells = raw.split('\t');
-        if (cells.length < 2) cells = raw.split(',');
+        if (cells.length < 2 && raw.includes(',')) cells = splitCsv(raw);
         if (cells.length < 2) cells = raw.split(/\s{2,}/);
         if (cells.length < 2) cells = raw.split(/\s+-\s+|\s+–\s+/);
         cells = cells.map((cell) => cell.trim()).filter(Boolean);
@@ -1372,7 +1395,9 @@ export function parseBOQ(text: string): ParseResult {
         let zeroProdSeen = false;
         let prodTagV = 0;
         let stageTagV = 0;
+        let unitRawTag = '';
         const hasRateTag = cells.some((cell) => /^#rate=/.test(cell));
+        const hasQtyBadTag = cells.some((cell) => /^#qtybad=1$/.test(cell));
         const numericCells: number[] = [];
         cells.forEach((cell) => {
             const secTag = /^#sec=(.*)$/.exec(cell);
@@ -1380,6 +1405,8 @@ export function parseBOQ(text: string): ParseResult {
             const subTag = /^#sub=(.*)$/.exec(cell);
             if (subTag) { subHint = subTag[1]; return; }
             if (/^#qtybad=1$/.test(cell)) { qtyBadTag = true; return; }
+            const unitRawM = /^#unitraw=(.+)$/.exec(cell);
+            if (unitRawM) { unitRawTag = unitRawM[1]; return; }
             const codeTag = /^#code=(.+)$/.exec(cell);
             if (codeTag) { fileCode = codeTag[1]; return; }
             const rateTag = /^#rate=([\d.]+)$/.exec(cell);
@@ -1393,7 +1420,7 @@ export function parseBOQ(text: string): ParseResult {
             if (stageTag) { stageTagV = Number(stageTag[1]); return; }
             const numeric = Number(cell.replace(/[,٬\s]/g, ''));
             if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
-            if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && hasRateTag)) && /^[\d.,٬\s]+$/.test(cell)) {
+            if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && (hasRateTag || hasQtyBadTag))) && /^[\d.,٬\s]+$/.test(cell)) {
                 qty = numeric;
                 numericCells.push(numeric);
                 return;
@@ -1409,7 +1436,7 @@ export function parseBOQ(text: string): ParseResult {
         let veto = false;
         if (qty >= 1900 && qty <= 2100 && !unit && !rate && numericCells.length === 1) { qty = 0; veto = true; }
         const name = rest.join(' ').replace(/\s+/g, ' ').trim();
-        if (!name) return;
+        if (!name) { earlyUnresolved.push(raw); return; }
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         counter += 1;
@@ -1419,7 +1446,9 @@ export function parseBOQ(text: string): ParseResult {
             trade,
             name,
             unit: unit || (norm ? norm.unit : 'م2'),
-            qty: qty > 0 ? qty : (rate > 0 || qtyBadTag ? 0 : 1),
+            ...(!unit ? { unitEst: true } : {}),
+            ...(unitRawTag ? { unitRaw: unitRawTag } : {}),
+            qty: qty > 0 ? qty : 0,
             crew: crewTagV > 0 ? crewTagV : (norm ? norm.crew : estCrew(qty || 1, unit || 'م2', DEFAULT_PROD_BY_UNIT[unit] || 10)),
             prod: prodTagV > 0 ? prodTagV : (norm ? norm.prod : (DEFAULT_PROD_BY_UNIT[unit] || 10)),
             ...(norm || prodTagV > 0 ? {} : { prodSrc: 'est' as const }),
@@ -1432,11 +1461,10 @@ export function parseBOQ(text: string): ParseResult {
             ...(subHint ? { sub: subHint } : {}),
         } });
     });
-    // سطر مالوش كمية في مقايسة فيها كميات = سطر مش مفهوم، مايتحوّلش لبند بكمية مخترعة
-    const blockHasQty = drafts.some((draft) => draft.hasQty);
-    const looksProse = (name: string) => /[.؟!]$/.test(name) || name.split(/\s+/).length >= 12;
+    // سطر مالوش كمية ولا سعر ولا علامة كمية تالفة = سطر مش مفهوم (عنوان/ملحوظة/زبالة)،
+    // مايتحوّلش لبند بكمية مخترعة — بيظهر في «سطور مش هتتضاف» قبل الاستيراد.
     const items: Item[] = [];
-    const unresolved: string[] = [];
+    const unresolved: string[] = [...earlyUnresolved];
     let matched = 0;
     let unmatched = 0;
     let zeroProd = 0;
@@ -1444,7 +1472,7 @@ export function parseBOQ(text: string): ParseResult {
     let lump = 0;
     drafts.forEach((draft) => {
         if (draft.veto) { unresolved.push(draft.raw); return; }
-        const keep = draft.hasQty || (draft.item.rate || 0) > 0 || draft.qtyBad || (!blockHasQty && !looksProse(draft.item.name));
+        const keep = draft.hasQty || (draft.item.rate || 0) > 0 || draft.qtyBad;
         if (!keep) { unresolved.push(draft.raw); return; }
         // «نفس مواصفات البند السابق...» بند تابع: بيرث المرحلة والتخصص من البند اللي قبله مش من كلمات وصفه
         const prev = items[items.length - 1];

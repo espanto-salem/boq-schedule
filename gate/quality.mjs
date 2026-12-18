@@ -52,8 +52,6 @@ chk('الملخص نص', typeof r.summary === 'string' && r.summary.length > 10,
 const empty = scheduleQuality(compute(emptyProject()), emptyProject());
 chk('مشروع فاضي', [empty.issues.length, typeof empty.score], [0, 'number']);
 
-console.log(`QUALITY-GATE defects: ${bad}`);
-
 // 9) بدايتين معتمدتين على جبهتين: لازم يعدّوا الاتنين، ونفس النتيجة لو ترتيب الصفوف اتقلب
 {
   const a = mk('A', 5, [], { entry: true });
@@ -82,3 +80,4 @@ console.log(`QUALITY-GATE defects: ${bad}`);
   chk('بدايتين من غير توثيق — نفس العدد بترتيب معكوس', n2, n1);
   chk('بدايتين من غير توثيق — مش صالح للاعتماد', r1.score <= 89, true);
 }
+console.log(`QUALITY-GATE defects: ${bad}`);

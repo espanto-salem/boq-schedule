@@ -73,7 +73,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // المقترحات معروضة في طابور القرار فوق — تكرارها في القائمة تحت بيضاعف الشغل على المهندس
     const shown = filter === 'all' ? rows.filter((r) => !isProposal(statusOf(r))) : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : filter === 'demo' ? demoRows : proposed;
     const log = project.feedback || [];
-    // الفحص المحلي: بيشتغل أوفلاين بالكامل (وضع الضيف كمان) — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
+    // الفحص المحلي: بيشتغل أوفلاين بالكامل — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
     const localIssues = useMemo(() => auditLinks(project), [project.items]);
     // عدد الروابط/البنود المتأثرة، مش عدد سطور الملاحظات (ملاحظة واحدة ممكن تلم 2 رابط)
     const localCount = (k: string) => {
@@ -258,7 +258,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
             </p>
             <p className="boq-muted" style={{ margin: '0 0 8px' }}>
-                فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود مش مربوط بسابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
+                فحص محلي أوفلاين (من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود مش مربوط بسابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
             {localIssues.length ? (() => {
                 // تجميع الملاحظات بالسبب: نفس السبب في 11 بند يتعرض مرة واحدة + قايمة أسماء تفتح

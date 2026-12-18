@@ -1,7 +1,7 @@
 import { APP_BILLING_REPLY, isAppBillingQuestion } from './billingQuestion';
 import { aiErrorMessage, ensureAiConsent } from './ai';
 import { aiFetch, aiFailureMessage } from './aiGateway';
-import { TRIAL_TXT } from './pricing';
+import { FREE_ALL } from './pricing';
 import { arBand, arRel, durLabel } from './boq';
 import React, { useMemo, useRef, useState } from 'react';
 import { compute, dateFor, fmtFull, wouldCycle, LINK_LABEL, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
@@ -13,20 +13,9 @@ import { READY_CHECKS, VERDICT_LABEL, prodIssues, procureUrgency, readinessRows,
 
 export { AI_TAB_LABEL } from './labels';
 
-/** نظام الفريميوم: محاولة مجانية واحدة لكل ميزة لكل حساب (عداد سحابي)، وبريميوم يفتح الكل */
+/** كل المميزات مجانية حاليًا (FREE_ALL) — مفيش محاولات محدودة ولا بوابة دفع. الأنواع باقية لتوافق عدّاد الاستخدام القديم. */
 export type AiFeature = 'ask' | 'cmd' | 'radar' | 'report' | 'ready' | 'film' | 'late';
 export type AiUsage = Record<AiFeature, number>;
-const AI_FREE_LIMIT = 1;
-const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً، عايز أشترك في بريميوم في تطبيق جدول — ميزات «سلاحك السري»')}`;
-
-/** F08: السعر معلن في كل مكان بيتكلم عن بريميوم — مفيش اشتراك من غير رقم */
-// مفيش سعر في الكارت: التسعير موقوف بقرار المستخدم، والبريميوم بيتم بالتواصل مع المطور
-function PriceLine({ compact }: { compact?: boolean }) {
-    return <p className={compact ? 'boq-price-line is-compact' : 'boq-price-line'}>
-        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT}
-    </p>;
-}
-const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»', film: '«الفيلم»' };
 
 /** أزرار ثابتة تحت أي نتيجة من «سلاحك السري»: «تمام» يخفي النتيجة، «انسخ» ينسخها، «طلّعها في تقرير» يصدّرها PDF مستقل */
 function ResultActions({ text, pdfTitle, project, filename, onDismiss }: { text: string; pdfTitle: string; project: string; filename: string; onDismiss: () => void }) {
@@ -48,34 +37,15 @@ function ResultActions({ text, pdfTitle, project, filename, onDismiss }: { text:
     </div>;
 }
 
-function UpgradeCard({ feature }: { feature: AiFeature }) {
-    return <div className="boq-upgrade">
-        <span className="boq-upgrade-badge">بريميوم</span>
-        <h3>خلصت محاولتك المجانية في {AI_FEATURE_NAME[feature]}</h3>
-        <p>اشترك في بريميوم وافتح «سلاحك السري» كله من غير حدود:</p>
-        <ul>
-            <li>اسأل جدولك بلا حدود — إجابات من حسابات مشروعك الحقيقية</li>
-            <li>عدّل الجدول بأمر نصي في أي وقت</li>
-            <li>رادار المخاطر المصري قبل كل تعديل كبير</li>
-            <li>تقرير الاستشاري الأسبوعي بضغطة</li>
-            <li>الفيلم المتحرك — مشروعك بيتبني على الشاشة، جاهز يتبعت للعميل</li>
-        </ul>
-        <PriceLine />
-        <a className="boq-btn boq-upgrade-cta" href={DEV_WA} target="_blank" rel="noreferrer">كلّم المطور على واتساب</a>
-        <small>الاشتراك بيتفعّل على حسابك بعد الاتفاق مع المطور على واتساب — ومحاولتك المجانية مرة واحدة لكل ميزة لكل حساب.</small>
-    </div>;
-}
-
 function SignInGate({ onSignIn }: { onSignIn: () => void }) {
     return <section className="boq-sec">
         <h1 className="boq-h1">سلاحك السري</h1>
         <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي لمعالجتها.</p>
         <div className="boq-upgrade">
-            <span className="boq-upgrade-badge">للمسجلين بس — أنت داخل كضيف دلوقتي</span>
-            <h3>سجّل الدخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
-            <p>«سلاحك السري» متاح للحسابات المسجلة. لو بتجرّب كضيف، تقدر تستخدم الجدول والتكلفة والتحليل، وتسجّل الدخول لما تحب تجرّب الميزات دي.</p>
-            <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجّل الدخول / أنشئ حساب مجاني</button>
-            <small>التسجيل مجاني — بريد إلكتروني وكلمة سر بس، وشغلك الحالي على الجهاز مش بيضيع.</small>
+            <span className="boq-upgrade-badge">كل المميزات مجانية حاليًا</span>
+            <h3>سجّل الدخول بجوجل علشان تفتح «سلاحك السري»</h3>
+            <p>الدخول بحساب جوجل بس، وبعده كل المميزات مفتوحة مجانًا — المحاكاة و«لو اتأخر» والرادار والتقارير.</p>
+            <button type="button" className="boq-btn boq-upgrade-cta" onClick={onSignIn}>سجّل الدخول بجوجل</button>
         </div>
     </section>;
 }
@@ -436,7 +406,7 @@ function RiskRadar({ project, schedule, an, name, locked, onConsume }: { project
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">رادار المخاطر المصري</h2>
         <p className="boq-note">فحص إنذار مبكر على جدولك: بنود مكشوفة في الشتا، رمضان والأعياد الرسمية جوه مدة التنفيذ، هشاشة المسار الحرج، ضغط ميعاد التسليم، وذروة العمالة. الحساب محلي وفوري، والتلخيص التلقائي بيترتبلك الأولويات.</p>
-        {locked ? <UpgradeCard feature="radar" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>}
+        {<div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيحلل…' : 'افحص المخاطر دلوقتي'}</button></div>}
         {risks ? <div className="boq-cmdops">
             {!risks.length ? <div className="boq-cmdop"><span>الفحص مالقاش مخاطر جوهرية على الجدول الحالي — الجدول سليم من الزوايا اللي بنفحصها. أعد الفحص بعد أي تعديل كبير.</span></div> : null}
             {risks.map((r, i) => <div key={i} className={`boq-cmdop boq-risk-${r.level}`}>
@@ -613,7 +583,7 @@ function CmdEditor({ project, onApply, name, locked, onConsume }: { project: Pro
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">عدّل الجدول بأمر نصي</h2>
         <p className="boq-note">اكتب التعديل زي ما بتحكي: «اربط العزل بعد المحارة»، «افصل الدهانات عن الأرضيات»، «خلي مدة بند السقف 12 يوم»، «خلي فرق الحفر 3». النظام يقترح، وأنت تعتمد كل تعديل قبل ما يتنفذ — مفيش تعديل بيتعمل من غير اعتمادك.</p>
-        {locked ? <UpgradeCard feature="cmd" /> : <div className="boq-chat-in">
+        {<div className="boq-chat-in">
             <input type="text" value={cmd} placeholder="اكتب أمر التعديل…" aria-label="أمر تعديل الجدول" disabled={busy} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void parse(); }} />
             <button type="button" className="boq-btn is-primary" disabled={busy || !cmd.trim()} onClick={() => void parse()}>{busy ? 'بيترجم…' : 'ترجم الأمر'}</button>
         </div>}
@@ -713,7 +683,7 @@ function ReadyPanel({ project, schedule, an, name, onApply, locked, onConsume }:
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">جاهزية التنفيذ</h2>
         <p className="boq-note">قبل ما أي بند يبدأ: هل الرسومات والخامات والمعدات والفريق ومنطقة العمل جاهزين فعلًا؟ الفحص بيحسب آخر ميعاد لحل كل مانع، وبيظبط مواعيد اعتماد وتوريد الخامات الحرجة بالجدولة العكسية (ومعيّن برتقالي ◆ على الجانت عند آخر ميعاد شراء)، وبيكشف المدد اللي إنتاجيتها مش واقعية ويقترح الفرق المطلوبة. أشر على كل قيد: لسه ← جاهز ← مانع — تأشيراتك بتتحفظ مع المشروع.</p>
-        {locked ? <UpgradeCard feature="ready" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيفحص…' : 'افحص الجاهزية دلوقتي'}</button></div>}
+        {<div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void scan()}>{busy ? 'بيفحص…' : 'افحص الجاهزية دلوقتي'}</button></div>}
         {rows ? <>
             {(() => {
                 const counts = { ready: 0, partial: 0, blocked: 0 };
@@ -809,7 +779,7 @@ function ConsultantReport({ project, schedule, an, name, locked, onConsume }: { 
     return <div className="boq-cmdbox">
         <h2 className="boq-h2">تقرير الاستشاري بضغطة</h2>
         <p className="boq-note">من بيانات المتابعة الحقيقية (نسب الإنجاز، التأخيرات، أعمال الأسبوع الجاي) النظام بيكتب التقرير الأسبوعي الرسمي — عدّله براحتك، وبعدين انسخه أو افتحه في واتساب جاهز للإرسال.</p>
-        {locked ? <UpgradeCard feature="report" /> : <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>}
+        {<div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={busy} onClick={() => void write()}>{busy ? 'بيكتب…' : 'اكتب التقرير الأسبوعي'}</button></div>}
         {err ? <p className="boq-cmderr">{err}</p> : null}
         {draft ? <>
             <textarea className="boq-reportbox" value={draft} aria-label="مسودة التقرير" onChange={(e) => setDraft(e.target.value)} />
@@ -832,12 +802,12 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
     const [msgs, setMsgs] = useState<Msg[]>([{ role: 'bot', text: `أهلاً بيك في «اسأل جدولك» — أنا قاري مشروع «${name}» كله (${arBand(schedule.items.length)}، ${schedule.total} يوم عمل). اسألني بالمصري براحتك عن أي حاجة في المشروع: «أغلى بند؟»، «أكبر بند كمية؟»، «البنود اللي تشتغل في يناير؟»، التسليم، التأخير، المسار الحرج، التكلفة، العمالة، أو أي بند بالاسم. الأرقام اللي بقولها محسوبة من جدولك مش مخترعة.` }]);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
-    // الفيلم: محاولة واحدة مجانية لكل حساب — بعد ما يشغّله مرة، الكارت بيفضل مفتوح في نفس الزيارة وبعدها بوابة البريميوم
+    // الفيلم والمحاكاة مفتوحين دايمًا للمستخدم المسجّل — كل المميزات مجانية حاليًا
     const [filmTried, setFilmTried] = useState(false);
     const [lateTried, setLateTried] = useState(false);
     const listRef = useRef<HTMLDivElement | null>(null);
     const consume = onConsume;
-    const locked = (feature: AiFeature) => !premium && ((usage && usage[feature]) || 0) >= AI_FREE_LIMIT;
+    const locked = (_feature: AiFeature) => !FREE_ALL && !premium && ((usage && usage[_feature]) || 0) >= 1;
     const chatLocked = locked('ask');
 
     const send = async (raw: string) => {
@@ -877,14 +847,10 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
 
     if (!authReady) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل بيانات الحساب…</p></section>;
     if (!signedIn) return <SignInGate onSignIn={onSignIn} />;
-    if (!usage && !premium) {
-        if (usageError) return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><div className="boq-cmdbox"><p className="boq-note">مقدرناش نحمّل حالة حسابك للميزات دي — ممكن تكون مشكلة نت مؤقتة.</p>{usageErrorCode ? <p className="boq-note" dir="ltr" style={{ opacity: 0.55, fontSize: 12, marginTop: 6 }}>({usageErrorCode})</p> : null}<div className="boq-tools"><button type="button" className="boq-btn is-primary" onClick={onRetryUsage}>حاول تاني</button></div></div></section>;
-        return <section className="boq-sec"><h1 className="boq-h1">سلاحك السري</h1><p className="boq-note">بيحمّل حسابك…</p></section>;
-    }
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
         <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي لمعالجتها.</p>
-        {!premium ? <PriceLine compact /> : null}
+        <p className="boq-price-line is-compact"><b>كل المميزات مجانية حاليًا</b> — المحاكاة و«لو اتأخر» والرادار والتقارير مفتوحة من غير حدود.</p>
         <p className="boq-note">مساعد فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيستخدم خدمة تحليل على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">
             {CHIPS.map((chip) => <button key={chip} type="button" className="boq-chip" disabled={busy || chatLocked} onClick={() => void send(chip)}>{chip}</button>)}
@@ -906,7 +872,7 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
                 </div>;
             })}
         </div>
-        {chatLocked ? <UpgradeCard feature="ask" /> : <div className="boq-chat-in">
+        {<div className="boq-chat-in">
             <input
                 type="text"
                 value={text}
@@ -918,12 +884,12 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
             />
             <button type="button" className="boq-btn is-primary" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'بيفكر…' : 'ابعت'}</button>
         </div>}
-        {locked('film') && !filmTried ? <UpgradeCard feature="film" /> : <div className="boq-toolcard">
+        {<div className="boq-toolcard">
             <h2 className="boq-h2">محاكاة اليوم</h2>
             <p className="boq-note">حرّك الشريط على أيام المشروع: كل يوم بيقول تاريخه، وكام بند بيبدأ فيه، وكام بند شغال — ومين بيبدأ بالاسم والكود.</p>
             <Sim project={project} schedule={schedule} onOpen={onOpenItem} onCloseGap={onCloseGap} onStart={() => { setFilmTried(true); if (!premium) consume('film'); }} />
         </div>}
-        {locked('late') && !lateTried ? <UpgradeCard feature="late" /> : <div className="boq-toolcard">
+        {<div className="boq-toolcard">
             <h2 className="boq-h2">لو اتأخر</h2>
             <p className="boq-note">اختار بند وحط تأخير بالأيام، وشوف الجدول قبل وبعد: المشروع بينتهي إمتى، وقد إيه الفلوت بيغطي.</p>
             <Late project={project} schedule={schedule} name={name} stamp={typeof window !== 'undefined' ? (window as any).__BUILD__ : undefined} />
