@@ -1928,7 +1928,8 @@ html body .boq-ob.is-landing .lp-hero { align-self: stretch; display: flex; flex
 .lp-proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lp-shot-g { display: none; }
 @media (max-width: 900px) { .lp-hero-shot { display: none; } .lp-shot-g { display: block; } .lp-proof { grid-template-columns: minmax(0, 1fr); } }
-.lp-shot img { aspect-ratio: auto; object-fit: fill; height: auto; }
+/* لقطات سطح المكتب القديمة فيها شريط جانبي من زمن الضيف على اليمين: بنقصّه بالعرض لحد ما تتولّد لقطات جديدة بعد الدخول */
+.lp-shot img { aspect-ratio: 645 / 540; object-fit: cover; object-position: left top; height: auto; }
 
 /* سلسلة الهيرو: اللي بيميز التطبيق فعلاً — مقايسة عربية → CPM → جانت قابل للتصدير */
 .lp-chain { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: none; margin: 0 0 12px; }
@@ -5501,3 +5502,15 @@ html[data-boq-theme="midnight"] .boq-btn.is-danger,
 html[data-boq-theme="dark"] .boq-btn.is-danger { background: var(--ds-red, #d62839) !important; border-color: var(--ds-red, #d62839) !important; color: #2a1010 !important; font-weight: 700; }
 html[data-boq-theme="midnight"] .boq-btn.is-danger:hover,
 html[data-boq-theme="dark"] .boq-btn.is-danger:hover { filter: brightness(1.06); }
+
+/* ===== Gantt polish 2026-12-18: الحرج ما يضيعش مع الإنجاز، ولمس موبايل ≥44 ===== */
+html body .boq-gantt .boq-bar.is-critical.is-done { background: linear-gradient(90deg, #F0913F, #E8792B); box-shadow: inset 0 -4px 0 #15803d, 0 3px 10px -3px rgba(232,121,43,.55); }
+html body .boq-gantt .boq-bar.is-critical.is-run { background: linear-gradient(90deg, #F0913F, #E8792B); box-shadow: inset 0 -4px 0 #1d4ed8, 0 3px 10px -3px rgba(232,121,43,.55); }
+html body .boq-gantt .boq-mile.is-user.is-crit { background: #E8792B; box-shadow: 0 1px 4px rgba(232,121,43,.6); }
+@media (max-width: 699px) {
+  html body .boq-gantt { --boq-row: 44px; }
+  html body .boq-gantt .boq-gtools { height: auto !important; max-height: none; flex-wrap: wrap !important; }
+  html body .boq-gantt .boq-icobtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  html body .boq-gantt .boq-panel > button, html body .boq-gantt .boq-panel > label { min-height: 44px; }
+  html body .boq-gantt .boq-gms { min-width: 44px; }
+}
