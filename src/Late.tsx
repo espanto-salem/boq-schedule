@@ -14,7 +14,6 @@ const daysWord = (n: number) => {
     if (v === 2) return 'يومين عمل';
     return v <= 10 ? `${v} أيام عمل` : `${v} يوم عمل`;
 };
-const arDigits = (t: string) => t.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 
 /** نفس الصفوف في اللوحاتين، وفيها آخر بند بينتهي عند نهاية المشروع عشان الخط يلمس البار */
 const rowSet = (before: LateBar[], after: LateBar[], bTotal: number, aTotal: number, cap = 10): LateBar[] => {

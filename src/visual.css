@@ -885,3 +885,49 @@ html body .boq-gantt .boq-gbody > .boq-glabel.is-item > button.boq-ghide.is-over
     display: flex !important; align-items: center; justify-content: center;
     border-radius: 7px;
 }
+
+/* ===== مراجعة 2026-12-18: إصلاحات UI/UX ===== */
+/* مبدل المشروع وختم النسخة فوق الطية: المبدل قبل القائمة، والختم ثابت تحت */
+html[data-boq-theme] .boq-side > .boq-side-proj { order: 2; }
+html[data-boq-theme] .boq-side > .boq-menu { order: 3; }
+html[data-boq-theme] .boq-side > .boq-verline { position: sticky; bottom: 0; margin-top: auto; padding: 8px 4px; background: inherit; }
+/* بادج «مفتوح دلوقتي» ما يغطيش عنوان المشروع */
+.gd-proj.is-current .gd-proj-body { padding-inline-end: 92px; }
+/* زرار الإغلاق × تباين واضح في الثيمين وهدف لمس 44 */
+html body .boq-x { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--ds-line, #cbd5e1); background: var(--ds-raised, #eef2f7); color: var(--ds-ink, #172b4d); font-size: 18px; cursor: pointer; }
+html body .boq-x:hover, html body .boq-x:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+/* فلتر مراجعة العلاقات المختار يبان */
+html body .boq-btn.is-active { background: var(--ds-ink, #172b4d); color: #fff; border-color: var(--ds-ink, #172b4d); }
+/* حبوب خطوات البداية أكبر وأوضح */
+html body .boq-ob-steps > span { min-height: 40px; padding: 8px 14px; font-size: 13.5px; }
+html body .boq-ob-steps i { width: 22px; height: 22px; }
+/* هيدر شهور الجانت: قص رشيق مش نص حرف */
+html body .boq-gantt .boq-month { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 2px; }
+/* أزرار صف الجانت: هدف لمس 40 على الأقل لما تظهر */
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-gms,
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-ghide {
+  width: 40px !important; min-width: 40px !important; max-width: 40px !important;
+  height: 40px !important; min-height: 40px !important; max-height: 40px !important;
+}
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-gms { inset-inline-start: 2px; }
+html body .boq-gantt .boq-glabel.is-item > button.is-overlay.boq-ghide { inset-inline-start: 44px; }
+html body .boq-gantt .boq-glabel.is-item .boq-gname { padding-inline-start: 86px; }
+/* مدة الجانت: كتابة مباشرة من غير أسهم صغيرة */
+html body .boq-gantt .boq-gdurcell .boq-gdur { width: 52px !important; min-width: 52px !important; min-height: 40px; appearance: textfield; -moz-appearance: textfield; }
+html body .boq-gantt .boq-gdur::-webkit-outer-spin-button,
+html body .boq-gantt .boq-gdur::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* نص مساعد مقروء */
+html body .boq-muted { font-size: 13px; }
+
+/* مراجعة العلاقات: فلاتر تلفّ من غير قص، وإجراءات جماعية في سطرها */
+.boq-review-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.boq-review-filters .boq-btn{min-height:44px;white-space:normal}
+.boq-review-bulklabel{flex-basis:100%;font-size:13px;font-weight:700;margin-top:4px}
+.review-panel .boq-muted{font-size:13px;line-height:1.6}
+.boq-linkbar{flex-wrap:wrap}
+.boq-linkbar .boq-btn{min-height:44px}
+
+/* أهداف لمس: أزرار الفرز والحبوب لا تقل عن 44px */
+html body .boq-thsort{min-height:44px}
+html body .boq-pill{min-height:44px}
+html body .boq-linkbtn{min-height:44px;padding-inline:6px}

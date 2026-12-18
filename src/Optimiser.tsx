@@ -206,13 +206,12 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
 
         {busy ? <p className="boq-muted">بنعيد الحساب…</p> : null}
 
-        <div className="boq-sub">منحنى الوقت والتكلفة</div>
-        <Paragraph>كل نقطة خطة كاملة ممكن تنفيذها: أيام العمل في الأفقي، وتكلفة العمالة في الرأسي. دوس على أي نقطة تشوف تفاصيلها وتنزّل خطة أطقمها.</Paragraph>
+        <div className="boq-sub">منحنى الوقت والتكلفة — بأطقم خطتك الحالية</div>
+        <Paragraph>كل نقطة خطة كاملة ممكن تنفيذها <b>بأطقم خطتك الحالية وسقف العمالة، ومن غير تغيير أي علاقة</b>: أيام العمل في الأفقي، وتكلفة العمالة في الرأسي. دوس على أي نقطة تشوف تفاصيلها وتنزّل خطة أطقمها. بديل «الأسرع» في شاشة البدائل رقم تاني بقيود أوسع (أطقم لحد 6 للبند وتشغيل متوازي)، فطبيعي يكون أقل من أسرع نقطة هنا.</Paragraph>
         <FrontierChart points={out.frontier} sel={sel} onSelect={setSel} />
-        <p className="boq-muted">الأرقام دي من بحث الأطقم في الشاشة دي. محرك الضغط الكامل في شاشة البدائل بيزوّد أطقم على المسار الحرج كله، فممكن يوصل لرقم أقل — وده الرقم اللي بيتعرض هناك.</p>
         <div className="boq-legend2">
             <span><i style={{ background: 'var(--ds-ink)' }} />خطتك الحالية ({base.finish} يوم · {money(base.money || 0)} ج.م)</span>
-            <span><i style={{ background: '#c63f0a' }} />أسرع نقطة في البحث ده — أكتر أطقم ({fastest.finish} يوم · {money(fastest.money || 0)} ج.م)</span>
+            <span><i style={{ background: '#c63f0a' }} />أسرع نقطة بأطقم خطتك الحالية ({fastest.finish} يوم · {money(fastest.money || 0)} ج.م)</span>
             <span><i style={{ background: '#5c76ad' }} />باقي النقاط ({out.frontier.length - 2})</span>
         </div>
 
@@ -232,7 +231,7 @@ export function Optimiser({ project, update }: { project: Project; update: (p: P
         {note ? <p className="boq-note">{note}</p> : null}
 
         <div className="boq-sub">أسعار وأحجام الأطقم</div>
-        <Paragraph>الأرقام دي أسعار سوق القاهرة (ديسمبر ٢٠٢٦) شاملة المصاريف الإدارية، وهي <b>افتراضية</b> — اكتب أرقامك وهي اللي هتتحسب. السعر لليوم الواحد للطقم كله، مش للفرد.</Paragraph>
+        <Paragraph>الأرقام دي أسعار سوق القاهرة (ديسمبر 2026) شاملة المصاريف الإدارية، وهي <b>افتراضية</b> — اكتب أرقامك وهي اللي هتتحسب. السعر لليوم الواحد للطقم كله، مش للفرد.</Paragraph>
         {TRADES.map((t) => <div className="boq-opt-rate" key={t}>
             <b className="boq-opt-rate-nm">{TRADE_LABEL[t]}</b>
             <Field label="تكلفة الطقم/يوم (ج.م)">

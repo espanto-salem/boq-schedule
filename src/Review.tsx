@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, pendingDecisions, wouldCycle, arRel } from './boq';
+import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, isDemoLink, pendingDecisions, wouldCycle, arRel } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ask } from './ask';
@@ -9,7 +9,7 @@ import { auditLinks } from './logic';
 
 // شاشة مراجعة العلاقات (م2): كل علاقة ليها سبب ومرجع قاعدة وثقة، والمهندس يعتمد أو يعدّل أو يرفض، وكل قرار بينسجل في سجل الملاحظات
 const TYPES: LinkType[] = ['FS', 'SS', 'FF', 'SF'];
-const SRC_LABEL: Record<string, string> = { file: 'من الملف', kb: 'قاعدة التسلسل', rules: 'قواعد المرحلة', ai: 'مدقق النظام', user: 'المهندس' };
+const SRC_LABEL: Record<string, string> = { file: 'من الملف', kb: 'قاعدة التسلسل', rules: 'قواعد المرحلة', ai: 'مدقق النظام', user: 'المهندس', demo: 'بيانات تجريبية' };
 const CONF_LABEL: Record<string, string> = { high: 'ثقة عالية', med: 'ثقة متوسطة', low: 'ثقة منخفضة' };
 const ACTION_LABEL: Record<FeedbackEntry['action'], string> = { accept: 'اعتمد', reject: 'رفض', modify: 'عدّل' };
 
@@ -42,7 +42,7 @@ const short = (s: string, n = 90) => (s.length <= n ? s : s.slice(0, n).replace(
 
 export function ReviewPanel(props: { project: Project; onChange: (p: Project) => void; initialAudit?: AuditResult | null; startClipped?: Set<string> }) {
     const { project } = props;
-    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'all'>('all');
+    const [filter, setFilter] = useState<'proposed' | 'accepted' | 'file' | 'demo' | 'all'>('all');
     const [audit, setAudit] = useState<AuditResult | null>(props.initialAudit ?? null);
     const [auditBusy, setAuditBusy] = useState(false);
     const [auditErr, setAuditErr] = useState('');
@@ -58,7 +58,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // الرابط الجاي من الملف مالوش status: ده مش «معتمد منك» — بنسميه «من الملف» ونحسبه لوحده
     // اقتراح لنفس الرابط الموجود أصلًا من الملف = تأكيد مش قرار: الرابط شغال في الجدول بالفعل
     const dupOfFile = (r: RelRow) => ((r.item.preds || []).some((p) => p !== r.pred && !p.status && p.id === r.pred.id && p.type === r.pred.type));
-    const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' => {
+    const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' | 'demo' => {
+        if (isDemoLink(r.pred) && linkStatus(r.pred) === 'accepted') return 'demo';
         const st = linkStatus(r.pred);
         if (st !== 'accepted' && dupOfFile(r)) return 'file';
         return st === 'accepted' ? 'accepted' : st === 'proposed' ? (r.pred.status === 'suggested' ? 'suggested' : 'proposed') : 'file';
@@ -68,7 +69,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const proposed = rows.filter((r) => isProposal(statusOf(r)));
     const accepted = rows.filter((r) => statusOf(r) === 'accepted');
     const fromFile = rows.filter((r) => statusOf(r) === 'file');
-    const shown = filter === 'all' ? rows : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : proposed;
+    const demoRows = rows.filter((r) => statusOf(r) === 'demo');
+    // المقترحات معروضة في طابور القرار فوق — تكرارها في القائمة تحت بيضاعف الشغل على المهندس
+    const shown = filter === 'all' ? rows.filter((r) => !isProposal(statusOf(r))) : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : filter === 'demo' ? demoRows : proposed;
     const log = project.feedback || [];
     // الفحص المحلي: بيشتغل أوفلاين بالكامل (وضع الضيف كمان) — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
     const localIssues = useMemo(() => auditLinks(project), [project.items]);
@@ -116,7 +119,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         setNote('');
         const items = project.items.map((it) => it.id !== row.item.id ? it : {
             ...it,
-            preds: it.preds.map((p) => (p.id === row.pred.id ? { ...p, type, lag, status: 'accepted' as const } : p)),
+            preds: it.preds.map((p) => (p.id === row.pred.id ? { ...p, type, lag, src: 'user' as const, status: 'accepted' as const } : p)),
         });
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action: 'modify', note: `${type}+${lag}` }, items);
     };
@@ -254,7 +257,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
             <p className="boq-muted" style={{ margin: '4px 0 10px' }}>
                 كل علاقة ليها سبب ومرجع قاعدة ودرجة ثقة. راجع المقترحة واعتمدها أو عدّلها أو ارفضها — كل قرار بينسجل في سجل الملاحظات تحت.
             </p>
-            <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
+            <p className="boq-muted" style={{ margin: '0 0 8px' }}>
                 فحص محلي أوفلاين (شغال حتى في وضع الضيف، من غير أي اتصال): دورات {localCount('cycle')} · فوارق سالبة {localCount('neglag')} · أزواج مكررة {localCount('duplicate')} · تواريخ مستحيلة {localCount('baddate')} · ترتيب معكوس {localCount('reversed')} · بنود مش مربوط بسابق {localCount('dayzero')}. مدقق النظام الخارجي اختياري وزيادة عليه.
             </p>
             {localIssues.length ? (() => {
@@ -314,7 +317,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                             </div>
                         </> : lonely ? <>
                             <p className="boq-queue-main">«{short(lonely.name, 110)}» مفيش له بند سابق — بيبدأ من أول المشروع.</p>
-                            <p className="boq-queue-why">القرار: لو ده مش بداية فعلية، حدد البند اللي بيسبقه من «تعديل العلاقات»، أو علّمه كبداية معتمدة.</p>
+                            <p className="boq-queue-why">القرار: لو ده مش بداية فعلية، حدد البند اللي بيسبقه من «العلاقات ← ربط على الجدول»، أو علّمه كبداية معتمدة.</p>
                             <div className="boq-queue-acts">
                                 <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx(i + 1)}>اللي بعده</button>
                             </div>
@@ -322,11 +325,13 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                     </div>
                 </div>;
             })()}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+            <div className="boq-review-filters" role="group" aria-label="فلاتر العلاقات">
                 <button type="button" className={`boq-btn is-quiet${filter === 'proposed' ? ' is-active' : ''}`} onClick={() => setFilter('proposed')}>المقترحة ({proposedTotal})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — شغّالة ({fromFile.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>اعتمدتها بنفسي ({accepted.length})</button>
-                <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الكل ({rows.length})</button>
+                {demoRows.length ? <button type="button" className={`boq-btn is-quiet${filter === 'demo' ? ' is-active' : ''}`} onClick={() => setFilter('demo')}>بيانات تجريبية ({demoRows.length})</button> : null}
+                <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الشغّالة كلها ({rows.length - proposed.length})</button>
+                <span className="boq-review-bulklabel">إجراءات جماعية:</span>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
                 {proposedTotal > 0 ? <button type="button" className="boq-btn is-quiet" onClick={acceptShown}>اعتماد كل المقترحات ({proposedTotal})</button> : null}
                 {suggestedTotal > 0 && !bulkRejectAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => setBulkRejectAsk(true)}>ارفض كل الاقتراحات ({suggestedTotal})</button> : null}
@@ -339,7 +344,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 </span> : null}
             </div>
             {auditErr && <p className="boq-warn">{auditErr}</p>}
-            {audit && <p className="boq-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>مدقق النظام: {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
+            {audit && <p className="boq-muted" style={{ margin: '0 0 8px' }}>مدقق النظام: {audit.flags.length} ملاحظة على علاقات موجودة، {audit.missing.length} علاقة مقترح إضافتها. ملاحظاته للمراجعة بس، ومبتتطبقش إلا بضغطة منك.</p>}
             {audit && audit.missing.length > 0 && (
                 <div className="boq-depcard" style={{ display: 'block', marginBottom: 8 }}>
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>علاقات المدقق بيقترح إضافتها</div>
@@ -358,8 +363,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className="boq-linkbtn" aria-expanded={skippedOpen} onClick={() => setSkippedOpen(!skippedOpen)}>{skippedOpen ? 'اقفل' : 'شوف اللي اتخطى'} ({skippedLinks.length})</button>
                 {skippedOpen ? <ul className="boq-issues is-scroll">{skippedLinks.map((x, i) => <li key={i}>«{short(x.to, 70)}» بعد «{short(x.from, 70)}» ({x.type}) — {x.why}</li>)}</ul> : null}
             </div> : null}
-            {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : filter === 'file' ? 'كل الروابط إما معتمدة منك أو مقترحة — مفيش روابط جاية من الملف لوحدها.' : 'مفيش علاقات هنا.'}</p>}
-            <div style={{ maxHeight: 420, overflowY: 'auto', display: 'grid', gap: 8 }}>
+            {shown.length === 0 && <p className="boq-muted">{filter === 'proposed' ? 'مفيش علاقات مقترحة مستنية المراجعة.' : filter === 'file' ? 'مفيش روابط جاية من ملف مستورد في المشروع ده — الروابط الشغّالة إما اعتمدتها بنفسك أو بيانات تجريبية أو مقترحة مستنية قرارك.' : filter === 'accepted' ? 'لسه ما اعتمدتش أي علاقة بنفسك.' : filter === 'demo' ? 'مفيش علاقات تجريبية هنا.' : 'مفيش علاقات هنا.'}</p>}
+            <div style={{ display: 'grid', gap: 8 }}>
                 {shown.map((row, i) => {
                     const st = statusOf(row);
                     return (
@@ -381,8 +386,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                             {sourceLine(row.pred.ruleRef) && <div className="boq-muted" style={{ fontSize: 12, marginBottom: 6 }}>المصدر: {sourceLine(row.pred.ruleRef)}</div>}
                             {flagFor(row).map((f, i) => <div key={i} className="boq-warn" style={{ fontSize: 13, marginBottom: 6 }}>ملاحظة المدقق: {f.why}</div>)}
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                                {st !== 'accepted' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
-                                <button type="button" className="boq-linkbtn" onClick={() => act(row, 'reject')}>رفض</button>
+                                {st !== 'accepted' && st !== 'demo' && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'accept')}>اعتماد</button>}
+                                {(st === 'proposed' || st === 'suggested') && <button type="button" className="boq-linkbtn" onClick={() => act(row, 'reject')}>رفض</button>}
                                 <select className="boq-input boq-lktype" style={{ width: 'auto', minWidth: 132, padding: '2px 6px' }} value={row.pred.type} onChange={(e) => modify(row, e.target.value as LinkType, row.pred.lag)}>
                                     {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                                 </select>
@@ -402,7 +407,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         const it = byId.get(f.itemId); const pr = byId.get(f.predId);
                         return (
                             <div key={i} className="boq-muted" style={{ fontSize: 12, padding: '3px 0' }}>
-                                {ACTION_LABEL[f.action]} «{short(it ? it.name : f.itemId, 60)}» بعد «{short(pr ? pr.name : f.predId, 60)}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG')}
+                                {ACTION_LABEL[f.action]} «{short(it ? it.name : f.itemId, 60)}» بعد «{short(pr ? pr.name : f.predId, 60)}»{f.note ? ` (${f.note})` : ''} — {new Date(f.ts).toLocaleString('ar-EG-u-nu-latn')}
                             </div>
                         );
                     })}

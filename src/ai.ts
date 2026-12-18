@@ -13,7 +13,7 @@ export interface AiResult { items: Item[]; relations: number; model: string }
 const CONSENT_KEY = 'boq.aiConsent';
 export const aiConsent = (): boolean => { try { return localStorage.getItem(CONSENT_KEY) === 'yes'; } catch (e) { return false; } };
 export const setAiConsent = (on: boolean) => { try { if (on) localStorage.setItem(CONSENT_KEY, 'yes'); else localStorage.removeItem(CONSENT_KEY); } catch (e) { void e; } };
-export const AI_CONSENT_TEXT = 'وظايف الذكاء الاصطناعي في التطبيق (تقدير الأسعار، تقدير البنود، ربط البنود، اقتراح البدايل، مدقق العلاقات، مساعد المحادثة) بتبعت أسماء البنود والكميات والمدد لمزوّد خارجي واحد (Cloudflare Workers AI) لمعالجتها. تحب تكمل؟';
+export const AI_CONSENT_TEXT = 'وظايف التقدير والاقتراحات في التطبيق (تقدير الأسعار، تقدير البنود، ربط البنود، اقتراح البدايل، مدقق العلاقات، مساعد المحادثة) بتبعت أسماء البنود والكميات والمدد لمزوّد خارجي واحد لمعالجتها. تحب تكمل؟';
 
 export const AI_NO_CONSENT_MSG = 'إنت مش موافق على إرسال بيانات المشروع لخدمة خارجية — تقدر توافق من «خيارات متقدمة» في إعدادات المشروع.';
 // للمسارات اللي المستخدم بيبدأها بنفسه: بنسأل أول مرة بس، والموافقة بتتخزن على جهازه
@@ -21,7 +21,7 @@ export const ensureAiConsent = async (): Promise<boolean> => {
     if (aiConsent()) return true;
     // موافقة إلزامية بمودال داخلي: نص الموافقة كامل، «موافق» و«مش موافق» بنفس الوزن،
     // ومفيش تخطي بـEsc ولا بضغطة بره المودال
-    const ok = await ask({ title: 'موافقة الذكاء الاصطناعي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true });
+    const ok = await ask({ title: 'موافقة إرسال البيانات لمزوّد خارجي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true });
     if (!ok) return false;
     setAiConsent(true);
     return true;
@@ -33,19 +33,19 @@ export const aiErrorMessage = (error: unknown): string => {
     if (/[\u0600-\u06FF]/.test(raw)) return raw;
     switch (raw) {
         case 'no-consent': return AI_NO_CONSENT_MSG;
-        case 'no json': return 'الرد اللي رجع من خدمة الذكاء مش مفهوم — جرّب تاني.';
-        case 'empty': return 'خدمة الذكاء رجعت رد فاضي — جرّب تاني.';
+        case 'no json': return 'الرد اللي رجع من خدمة التقدير مش مفهوم — جرّب تاني.';
+        case 'empty': return 'خدمة التقدير رجعت رد فاضي — جرّب تاني.';
         case 'too few':
         case 'too few prices':
-        case 'empty alts': return 'خدمة الذكاء رجعت نتيجة ناقصة — جرّب تاني.';
-        case 'busy': return 'خدمة الذكاء مضغوطة دلوقتي — استنى دقيقة وجرّب تاني.';
-        case 'slow': return 'خدمة الذكاء اتأخرت في الرد — جرّب تاني.';
+        case 'empty alts': return 'خدمة التقدير رجعت نتيجة ناقصة — جرّب تاني.';
+        case 'busy': return 'خدمة التقدير مضغوطة دلوقتي — استنى دقيقة وجرّب تاني.';
+        case 'slow': return 'خدمة التقدير اتأخرت في الرد — جرّب تاني.';
         case 'down': return AI_UNAVAILABLE_TEXT;
         case 'audit parse': return 'مقدرتش أقرا نتيجة المدقق — جرّب تاني.';
         default: break;
     }
     const http = raw.match(/^http (\d{3})$/);
-    if (http) return `خدمة الذكاء رجعت خطأ (كود ${http[1]}) — جرّب تاني.`;
+    if (http) return `خدمة التقدير رجعت خطأ (كود ${http[1]}) — جرّب تاني.`;
     return AI_UNAVAILABLE_TEXT;
 };
 

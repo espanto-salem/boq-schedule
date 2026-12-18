@@ -1,7 +1,7 @@
 // لوحة التحكم: الصفحة الرئيسية الجديدة — نفس لغة الموك (نيلي داكن، كروت متدرّجة، أكسنت برتقالي).
 // كل رقم هنا محسوب من محرك الجدول والتكلفة الموجود. مفيش رقم من غير مصدر، ومفيش «صفر» مكان «غير مسجل».
 import React, { useMemo } from 'react';
-import { Project, Schedule, fmtDate, dateFor, arBand, TRADE_LABEL, type Item } from './boq';
+import { Project, Schedule, fmtDate, dateFor, arBand, arDay, TRADE_LABEL, type Item } from './boq';
 import { Analysis, costOf, money, evmOf } from './analysis';
 import { loadVersions } from './versions';
 
@@ -241,7 +241,7 @@ export function MiniGantt({ project, schedule, an, onGoPage }: { project: Projec
                         <span className="gd-gantt-name" title={r.name}>{r.name}</span>
                         <span className="gd-gantt-track">
                             <i className={`gd-gantt-bar${i % 3 === 1 ? ' is-alt' : i % 3 === 2 ? ' is-teal' : ''}`}
-                                style={{ right: `${x0 * 100}%`, width: `${w}%` }} title={`${r.name} · ${arBand(r.n)} بند · ${arBand(Math.round(r.ef - r.es))} يوم`} />
+                                style={{ right: `${x0 * 100}%`, width: `${w}%` }} title={`${r.name} · ${arBand(r.n)} · ${arDay(Math.round(r.ef - r.es))}`} />
                         </span>
                     </div>;
                 })}
@@ -459,8 +459,8 @@ export default function Home(props: HomeProps) {
     return <div className="gd-home">
         <Hero onNew={() => (onOpenLib ? onOpenLib() : onGoPage?.('items'))} onWatch={() => onGoPage?.('schedule')} projectName={project.name} />
         <div className="gd-kpis">
-            <Kpi tone="violet" label="إجمالي التكلفة" icon={<KpiIco k="cost" />}
-                value={hasPrices ? moneyShort(an.totalCost) : '—'} unit={hasPrices ? 'ج.م' : undefined}
+            <Kpi tone="violet" label={project.items.some((it) => it.rate > 0 && it.rateSrc !== 'file' && it.rateSrc !== 'manual') ? 'إجمالي التكلفة (فيها تقديري)' : 'إجمالي التكلفة'} icon={<KpiIco k="cost" />}
+                value={hasPrices ? `${moneyShort(an.totalCost)} ج.م` : '—'}
                 spark={hasPrices ? <Spark data={an.months.map((m) => m.cost)} tone="violet" label="الصرف الشهري المخطط على مدى المشروع" /> : null}
                 sparkNote={hasPrices ? 'الصرف المخطط شهريًا' : undefined}
                 sub={hasPrices ? `مسعّر ${arBand(priced)} من ${arBand(totalItems)}` : 'مفيش أسعار مسجّلة على البنود'} />

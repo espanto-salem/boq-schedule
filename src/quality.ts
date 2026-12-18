@@ -7,7 +7,7 @@ import { GLOBAL_PROD } from './globalseed';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
 export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
-export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only' | 'lib-drift';
+export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only' | 'lib-drift' | 'pending-links' | 'estimated-prices';
 
 export interface QualityIssue {
     kind: QualityKind;
@@ -62,7 +62,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const milestoneOnly = items.length > 15
         ? items.filter((item) => !item.milestone && (successors.get(item.id) || 0) > 0 && (realSucc.get(item.id) || 0) === 0)
         : [];
-    const finishHasSucc = items.filter((item) => item.milestone && (successors.get(item.id) || 0) > 0);
+    const finishHasSucc = items.filter((item) => item.id === '__finish' && (successors.get(item.id) || 0) > 0);
     const noLogic = items.filter((item) => !item.milestone && (item.preds || []).filter((pred) => byId.has(pred.id)).length === 0 && (realSucc.get(item.id) || 0) === 0 && items.length > 1);
     // بند من مرحلة لاحقة من غير أي سابق: ده مش ملاحظة، ده الجدول مش جاهز. أول مرحلة في المشروع مش بتتحسب
     // (الحفر مالهوش سابق بحكم التعريف)، وأي مرحلة بعدها لازم تتربط بحاجة قبلها.
@@ -163,6 +163,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const absurd = items.length >= 3 && perItem > ABSURD_DAYS_PER_ITEM;
     const absurdText = `المدة الكلية ${total} يوم عمل على ${arBand(items.length)} — حوالي ${Math.round(perItem)} يوم للبند، وده مستحيل عمليًا (إنتاجية أو أطقم ناقصة)`;
     const absurdShort = `المدة الكلية مش منطقية (${Math.round(perItem)} يوم للبند)`;
+    const pendingLinks = (project.items || []).reduce((n, it) => n + (it.preds || []).filter((pr) => pr.status === 'proposed' || pr.status === 'suggested').length, 0);
+    const estPriced = (project.items || []).filter((it) => (it.rate || 0) > 0 && it.rateSrc !== 'file' && it.rateSrc !== 'manual').length;
     const issues = [
         raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
         raw('dayzero', dayZero, 'بنود بتبدأ أول يوم ومش مربوطة بسابق'),
@@ -181,6 +183,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('milestone-only', milestoneOnly, 'بنود متوصلة بتسليم المشروع بس: مفيش علاقة عمل حقيقية ببند بعدها — الربط بين التخصصات هو اللي بيقفلها'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
+        pendingLinks ? { kind: 'pending-links' as QualityKind, text: `${pendingLinks} علاقة مقترحة لسه مستنية قرارك في «العلاقات ← مراجعة المقترحات» — الجدول الحالي مش شاملها`, count: pendingLinks, items: [] } : null,
+        estPriced ? { kind: 'estimated-prices' as QualityKind, text: `${arBand(estPriced)} بسعر تقديري مش مؤكد — إجمالي التكلفة مش رقم نهائي للاعتماد`, count: 1, items: [] } : null,
     ].filter(Boolean) as QualityIssue[];
 
     // الملاحظة اللي اتقال عنها «مش عيب» بتطلع من القائمة ومن الحساب — والملاحظات المعلوماتية مش بتخصم من الأصل
@@ -189,7 +193,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // الجملة الملخّصة بتتكلم عن الملاحظات اللي بتخصم من الدرجة بس — ملاحظات زي «سماحية واسعة» مش عيب
     // ومينفعش تتقرا كأنها مشكلة في تقرير بيتسلّم لعميل
     const named = shown.filter((entry) => !INFORMATIONAL.includes(entry.kind));
-    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'milestone-only' ? 1 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : 1;
+    const weight = (kind: QualityKind) => INFORMATIONAL.includes(kind) ? 0 : kind === 'cycle' ? 8 : kind === 'absurd-duration' ? 6 : kind === 'end-driver' ? 5 : kind === 'absurd-prod' ? 4 : kind === 'milestone-only' ? 1 : kind === 'reversed' || kind === 'dayzero' ? 3 : kind === 'no-logic' ? 3 : kind === 'open-start' || kind === 'open-finish' ? 2 : kind === 'pending-links' ? 1 : kind === 'estimated-prices' ? 2 : 1;
     const penalty = shown.reduce((sum, entry) => sum + entry.count * weight(entry.kind), 0);
     const denom = Math.max(1, items.length);
     const baseScore = Math.max(0, Math.round(100 - (penalty / denom) * 26));
@@ -218,6 +222,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
             case 'milestone-only': return one(n, 'بند واحد متوصل بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس', 'بندين متوصلين بتسليم المشروع بس', '# بند متوصلين بتسليم المشروع بس');
             case 'lib-drift': return one(n, 'بند واحد قيمته مختلفة عن قاعدة الأسعار', '# بنود قيمتها مختلفة عن قاعدة الأسعار', 'بندين قيمتهم مختلفة عن قاعدة الأسعار', '# بند قيمتها مختلفة عن قاعدة الأسعار');
             case 'prod-rule': return one(n, 'بند إنتاجيته من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', 'بندين إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية', '# بند إنتاجيتهم من قاعدة الأسعار بتطلّع مدة مش منطقية');
+            case 'pending-links': return one(n, 'علاقة مقترحة واحدة مستنية قرارك', '# علاقات مقترحة مستنية قرارك', 'علاقتين مقترحتين مستنيين قرارك', '# علاقة مقترحة مستنية قرارك');
+            case 'estimated-prices': return 'أسعار تقديرية أو ناقصة — الإجمالي مش نهائي';
             case 'zero-duration': return one(n, 'بند واحد مدته صفر', '# بنود مدتها صفر', 'بندين مدتهم صفر', '# بند مدتهم صفر');
             default: return one(n, 'بند واحد بنفس اسم بند تاني', '# بنود بأسماء متكررة', 'بندين بنفس الاسم', '# بند بأسماء متكررة');
         }
@@ -228,8 +234,8 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const top = named.filter((entry) => weight(entry.kind) > 0).sort((x, y) => (rank(x.kind) - rank(y.kind)) || (y.count * weight(y.kind) - x.count * weight(x.kind)))[0];
     const why = top && named.length > 1 ? ` أكتر حاجة نزّلت الدرجة: ${phrase(top)}.` : '';
     const summary = named.length === 0
-        ? `الجدول سليم: ${arBand(items.length)} كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
-        : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${arBand(items.length)}.${why}`;
+        ? `الجدول سليم: ${arBand(schedule.itemCount || items.filter((i) => !i.milestone).length)} كلهم متوصلين بمنطق سليم ومفيش تأخيرات طويلة.`
+        : `في الجدول ${joinAr(named.map(phrase))}، من أصل ${arBand(schedule.itemCount || items.filter((i) => !i.milestone).length)}.${why}`;
     // كلام السقف بيتحسب هنا لأن phrase معرّفة بعد حساب الدرجة
     const scoreNote = blocking.length && baseAfterCycle > BLOCKED_SCORE_CAP ? `الدرجة الحقيقية ${baseAfterCycle.toFixed(1)} — والحد الأقصى ${BLOCKED_SCORE_CAP} لحد ما ${blocking.map((entry) => phrase(entry)).join(' و')} تتصلح` : undefined;
     return { score, issues: shown, total: schedule.itemCount || items.length, summary, rawScore: baseAfterCycle, ...(scoreNote ? { scoreNote } : {}) };

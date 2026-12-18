@@ -77,7 +77,7 @@ export default function Deadline({ project, onApply, compact, end }: { project: 
         </div>
 
         {(project.calendars || []).length > 0 ? <p className="boq-muted">الحساب في الشاشة دي بتقويم المشروع الافتراضي بس، مش بتقاويم البنود. فأرقام «يوم عمل» هنا ممكن تفرق عن الكروت الرئيسية في المشاريع متعددة التقاويم.</p> : null}
-        {base.cycle ? <p className="boq-export-msg is-err">فيه حلقة دائرية في العلاقات — صلّحها الأول من تاب مراجعة العلاقات.</p> : null}
+        {base.cycle ? <p className="boq-export-msg is-err">فيه حلقة دائرية في العلاقات — صلّحها الأول من تاب العلاقات ← مراجعة المقترحات.</p> : null}
 
         {plan ? (plan.rows.length === 0
             ? (verdict === 'ontime'

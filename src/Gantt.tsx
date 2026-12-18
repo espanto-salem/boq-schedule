@@ -1101,13 +1101,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     const px = trackPx * (pct(m.to - m.from, span) / 100);
                     // اسم الشهر كامل دايمًا — بنقص السنة أو الخط لما الخلية تضيق، ومنقصّش الكلمة نفسها
                     const name = MONTH_SHORT[dateAt(m.from).getUTCMonth()] || m.label;
-                    const tier = px >= 78 ? 3 : px >= 50 ? 2 : px >= 34 ? 1 : 0;
+                    const tier = px >= 92 ? 3 : px >= 50 ? 2 : px >= 34 ? 1 : 0;
                     const shortLabel = tier === 3 ? m.label : tier >= 1 ? name : String(dateAt(m.from).getUTCMonth() + 1);
                     return <span key={m.label + m.from} className="boq-month" title={m.label} style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%`, ...(tier === 1 ? { fontSize: 11 } : null) }}>{shortLabel}</span>;
                 })}
             </div> : null}
             {showMonths && monthMode ? <div className="boq-months">
-                {yearSegs.map((m) => <span key={m.label + m.from} className="boq-month" style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{m.label}</span>)}
+                {yearSegs.map((m) => { const px = trackPx * (pct(m.to - m.from, span) / 100); return <span key={m.label + m.from} className="boq-month" title={m.label} style={{ left: `${X(m.from)}%`, width: `${pct(m.to - m.from, span)}%` }}>{px >= 34 ? m.label : ''}</span>; })}
             </div> : null}
             <div className="boq-axis boq-ruler">
                 {rulerSegs.map((g) => <span key={g.from} className={`boq-rcell${dayMode ? ' is-day' : ''}`} style={{ left: `${X(g.from)}%`, width: `${pct(g.to - g.from, span)}%` }}>{g.label}</span>)}
@@ -1697,12 +1697,12 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             else {
                 const shown = [chain[0], chain[chain.length - 2], chain[chain.length - 1]];
                 mid.push({ t: wbsOf(shown[0]), full: `${wbsOf(shown[0])} · ${(shown[0].shortLabel || shown[0].name).slice(0, 60)}` });
-                mid.push({ t: `+${arBand(chain.length - 3)}`, full: `${arBand(chain.length - 3)} كمان في نفس المسار — مش عقدة واحدة، دي علامة اختصار` });
+                mid.push({ t: `+${arBand(chain.length - 3)} مختصر`, full: `${arBand(chain.length - 3)} مختصرين من المسار المحرّك كله (${arBand(chain.length)}) — دي علامة اختصار مش عقدة واحدة` });
                 mid.push({ t: wbsOf(shown[1]), full: `${wbsOf(shown[1])} · ${(shown[1].shortLabel || shown[1].name).slice(0, 60)}` });
                 mid.push({ t: wbsOf(shown[2]), full: `${wbsOf(shown[2])} · ${(shown[2].shortLabel || shown[2].name).slice(0, 60)}` });
             }
             const flow: Flow[] = [{ t: 'S', full: 'بداية المشروع' }, ...mid, { t: 'F', full: 'نهاية المشروع' }];
-            const pathLine = chain.length ? `${chain.slice(0, 5).map((it) => it.code || it.id.slice(0, 4)).join(' ← ')}${chain.length > 5 ? ` ← +${chain.length - 5}` : ''}` : '—';
+            const pathLine = chain.length ? (chain.length <= 4 ? chain.map((it) => it.code || it.id.slice(0, 4)).join(' ← ') : `${chain[0].code || chain[0].id.slice(0, 4)} ← +${chain.length - 3} مختصر (المسار المحرّك كله ${chain.length}) ← ${chain[chain.length - 2].code || chain[chain.length - 2].id.slice(0, 4)} ← ${chain[chain.length - 1].code || chain[chain.length - 1].id.slice(0, 4)}`) : '—';
 
             const card = (title: string, body: React.ReactNode) => (
                 <div key={title} className="boq-gcard" style={{ background: 'var(--boq-gcard-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 14, padding: '10px 12px', minWidth: 0 }}>
