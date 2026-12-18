@@ -452,14 +452,14 @@ body { margin: 0; padding: 0; }
 
         <div className="boq-dash-printhead">
             <b>{title || 'داشبورد المشروع'}</b>
-            <span>{sec === 'all' ? 'كل الأقسام' : sec} · {new Date().toLocaleDateString('ar-EG')}</span>
+            <span>{sec === 'all' ? 'كل الأقسام' : sec} · {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</span>
         </div>
 
         {inc.kpi ? <div className="boq-vz">
             <div className="boq-vz-card boq-vz-funnel">
                 <div className="boq-vz-head">
                     <b>توزيع التكلفة على الأقسام</b>
-                    <span className="boq-vz-hint">{hasPrices ? 'من أسعار المقايسة' : 'البنود من غير أسعار'}</span>
+                    <span className="boq-vz-hint">{hasPrices ? (project.items.some((it) => it.rate > 0 && it.rateSrc !== 'file' && it.rateSrc !== 'manual') ? 'فيها أسعار تقديرية — راجع مصدر كل سعر' : 'من أسعار مؤكدة (ملفك أو إدخالك)') : 'البنود من غير أسعار'}</span>
                 </div>
                 {noItems || !funnelCols.length ? <p className="boq-dash-empty">{noItems ? 'مفيش بنود لسه — ضيف بنود المقايسة عشان التوزيع يتحسب.' : 'مفيش أقسام في المقايسة.'}</p> : <div className="boq-vz-cols" role="list">
                     {funnelCols.map((col) => <div role="listitem" key={col.name} className={`boq-vz-col${col.active ? ' is-on' : ''}`} title={`${col.name} — ${hasPrices ? `${money(col.cost)} ج.م` : 'من غير سعر'} (${col.pct}%)`}>
@@ -474,8 +474,8 @@ body { margin: 0; padding: 0; }
 
             <div className="boq-vz-card boq-vz-total">
                 <div className="boq-vz-head"><b>{project.items.some((it) => !(it.rate > 0)) ? 'إجمالي البنود المسعّرة' : 'إجمالي التكلفة'}</b><span className="boq-vz-hint">{project.items.length} بند{project.items.some((it) => !(it.rate > 0)) ? ` · ${project.items.filter((it) => !(it.rate > 0)).length} من غير سعر` : ''}</span></div>
-                <b className="boq-vz-big" title="مجموع تكلفة كل البنود من أسعار المقايسة">{hasPrices ? money(totalCost) : 'غير مسجل'}</b>
-                {hasPrices ? <span className="boq-vz-unit">ج.م · تقديرية من المقايسة</span> : null}
+                <b className="boq-vz-big" title="مجموع تكلفة كل البنود المسعّرة">{hasPrices ? money(totalCost) : 'غير مسجل'}</b>
+                {hasPrices ? <span className="boq-vz-unit">ج.م{project.items.some((it) => it.rate > 0 && it.rateSrc !== 'file' && it.rateSrc !== 'manual') ? ' · فيها تقديري' : ' · مؤكدة'}</span> : null}
                 <span className={`boq-vz-chip${hasPrices ? '' : ' is-muted'}`}>{hasPrices ? `${costBySection.length} أقسام · ${critItems.length} على أطول مسار حرج` : 'البنود من غير أسعار'}</span>
                 {hasPrices && legendRows.length ? <>
                     <div className="boq-vz-stack" aria-hidden="true">
@@ -571,7 +571,7 @@ body { margin: 0; padding: 0; }
                 <div className="boq-modal-acts">
                     {fixPlan.manual ? <>
                         {fixIssue?.ids?.length ? <button type="button" className="boq-btn is-primary" onClick={() => { setFixPlan(null); onOpenItem?.(fixIssue.ids[0]); }}>افتح البند</button> : null}
-                        <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح مراجعة العلاقات</button>
+                        <button type="button" className="boq-btn" onClick={() => { setFixPlan(null); onGoPage?.('schedule'); }}>افتح العلاقات ← مراجعة المقترحات</button>
                         <button type="button" className="boq-btn is-quiet" onClick={() => setFixPlan(null)}>اقفل</button>
                     </> : <>
                         {fixPlan.pairs.length || fixPlan.lags.length || fixPlan.links.length ? <button type="button" className="boq-btn is-primary" onClick={doFix}>{bulk ? 'نفّذ الدفعة' : 'نفّذ الإصلاح'}</button> : null}
@@ -583,7 +583,7 @@ body { margin: 0; padding: 0; }
                 {approved ? <p className="boq-note is-ok" role="status">معتمد في {fmtDate(new Date(approved.at))} بدرجة {scoreText(approved.score)}/100 — باسم {approved.by}{approved.reason ? ` · تجاوز بسبب: ${approved.reason}` : ''}{approved.delayPlan ? ` · قرار التأخير: ${approved.delayPlan}` : ''}</p> : <div className="boq-approve-form">
                     {pendingDecisions > 0 && !astate.hardBlock && !needOv ? <p className="boq-note is-warn" role="status">الحالة: <b>مش جاهز للاعتماد</b> — فاضل {pendingDecisions} قرار معلّق. الدرجة {scoreText(quality.score)} — {belowGate ? `تحت العتبة (${QUALITY_GATE})` : `عدّت العتبة (${QUALITY_GATE})`}، بس الجدول فيه قرارات لسه محتاجة قرارك.</p> : null}
                     {pendingDecisions === 0 && suggestedCount > 0 && !astate.hardBlock ? <p className="boq-note" role="status">فيه <b>{suggestedCount === 1 ? 'اقتراح واحد' : suggestedCount === 2 ? 'اقتراحين' : suggestedCount <= 10 ? `${suggestedCount} اقتراحات` : `${suggestedCount} اقتراح`}</b> في الطابور — مش مانعين للاعتماد، بس لسه محتاجين مراجعتك.</p> : null}
-                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «مراجعة العلاقات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {scoreText(quality.score)} — {belowGate ? `تحت العتبة (${QUALITY_GATE})` : `فوق العتبة (${QUALITY_GATE})`}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : pendingDecisions > 0 ? null : <p className="boq-note">الدرجة {scoreText(quality.score)} — عدّت العتبة ({QUALITY_GATE}). اكتب اسم المعتمِد واضغط اعتماد.</p>}
+                    {astate.hardBlock ? <p className="boq-note is-err" role="alert">الجدول غير صالح للاعتماد ومفيش تجاوز: {astate.reasons.join('، ')}. صلّح العلاقات في «العلاقات ← مراجعة المقترحات» الأول.</p> : needOv ? <p className="boq-note is-warn">الحالة «{astate.label}»: {astate.reasons.join('، ')}. الدرجة {scoreText(quality.score)} — {belowGate ? `تحت العتبة (${QUALITY_GATE})` : `فوق العتبة (${QUALITY_GATE})`}. الاعتماد مقفول إلا بتجاوز مكتوب: الاسم والسبب بيتسجلوا مع المشروع وبيظهروا في التقرير.</p> : pendingDecisions > 0 ? null : <p className="boq-note">الدرجة {scoreText(quality.score)} — عدّت العتبة ({QUALITY_GATE}). اكتب اسم المعتمِد واضغط اعتماد.</p>}
                     <label className="boq-field"><span>اسم المعتمِد</span><input className="boq-input" value={approver} onChange={(e) => setApprover(e.target.value)} placeholder="اسمك كما تحب يظهر في التقرير" /></label>
                     {needOv ? <label className="boq-field"><span>سبب التجاوز (15 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={ovReason} onChange={(e) => setOvReason(e.target.value)} placeholder="مثال: المسار الحرج متعمد، والسماحية العالية على بنود التوريد" /></label> : null}
                     {lateBlock ? <div className="boq-approve-late"><p className="boq-note is-err" role="alert">الجدول متأخر <b>{delayDays}</b> يوم تقويمي عن تاريخ التسليم ({project.deadline}). ممنوع الاعتماد قبل قرار موثق: خطة ضغط بمدد فعلية أو تمديد رسمي.</p><label className="boq-field"><span>قرار موثق للتأخير (20 حرف على الأقل)</span><textarea className="boq-input" rows={2} value={delayPlan} onChange={(e) => setDelayPlan(e.target.value)} placeholder="مثال: تمديد معتمد من المالك 160 يوم بخطاب رقم 12، أو خطة ضغط بزيادة أطقم بنود المسار الحرج" /></label></div> : null}
@@ -614,10 +614,10 @@ body { margin: 0; padding: 0; }
 
         <div className="boq-dash-row boq-row-a">
             {inc.curve ? (cyc || noItems ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل خط مرجعي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
-                <p className="boq-dash-empty">{noItems ? 'مفيش منحنى لسه: ضيف بنود ومددها، وبعدها المنحنى هيترسم لوحده.' : <>مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «مراجعة العلاقات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</>}</p>
+                <div className="boq-dash-card-head"><b>منحنى S (ملخص) — المخطط مقابل خط مرجعي</b><span>{noItems ? 'مفيش بيانات' : 'متوقف'}</span></div>
+                <p className="boq-dash-empty">{noItems ? 'مفيش منحنى لسه: ضيف بنود ومددها، وبعدها المنحنى هيترسم لوحده.' : <>مفيش منحنى محسوب: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا هيطلع كاذب. صلّح العلاقات من «العلاقات ← مراجعة المقترحات»، والمنحنى هيرجع لوحده.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('schedule')}>افتح الجدول</button></> : null}</>}</p>
             </div> : <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>منحنى S — المخطط مقابل خط مرجعي</b><span>% من الشغل التراكمي</span></div>
+                <div className="boq-dash-card-head"><b>منحنى S (ملخص) — المخطط مقابل خط مرجعي</b><span>% من الشغل التراكمي</span></div>
                 <svg className="boq-dash-svg" viewBox="0 0 320 150" role="img" aria-label="منحنى S">
                     <line x1="34" y1="10" x2="34" y2="128" className="boq-dash-axis" />
                     <line x1="34" y1="128" x2="312" y2="128" className="boq-dash-axis" />
@@ -639,10 +639,11 @@ body { margin: 0; padding: 0; }
                     <span><i className="boq-dash-key is-linear" />خط مرجعي خطي</span>
                     <span>{actualNow == null ? <em className="boq-dash-muted">الفعلي: غير مسجل</em> : <><i className="boq-dash-key is-actual" />الفعلي</>}</span>
                 </div>
+                <p className="boq-dash-sub">النسخة التفصيلية بمؤشرات SPI والمتأخرات تحت في نفس الصفحة: «منحنى S والتقدم المخطط (تفصيلي)».</p>
             </div>) : null}
 
             {inc.cost ? <div className="boq-dash-card">
-                <div className="boq-dash-card-head"><b>توزيع التكلفة على أقسام المقايسة</b><span>{hasPrices ? 'تقديرية' : 'غير مسجل'}</span></div>
+                <div className="boq-dash-card-head"><b>توزيع التكلفة على أقسام المقايسة (ملخص)</b><span>{hasPrices ? 'تقديرية' : 'غير مسجل'}</span></div>
                 {!hasPrices ? <p className="boq-dash-empty">مفيش أسعار مسجلة على البنود — التكلفة هتفضل «غير مسجل» لحد ما تحط الأسعار.{onGoPage ? <> <button type="button" className="boq-linkbtn" onClick={() => onGoPage('cost')}>افتح تاب التكلفة</button></> : null}</p>
                     : asTable ? <table className="boq-dash-table"><thead><tr><th>القسم</th><th>التكلفة</th></tr></thead><tbody>
                         {costBySection.map(([name, value]) => <tr key={name}><td>{name}</td><td>{money(value)}</td></tr>)}
@@ -689,14 +690,14 @@ body { margin: 0; padding: 0; }
 
             {inc.crit ? <div className="boq-dash-card">
                 <div className="boq-dash-card-head"><b>المسار الحرج</b><span>{cyc ? 'متوقف' : 'حسب أقسام المقايسة'}</span></div>
-                {cyc ? <p className="boq-dash-empty">مفيش مسار حرج محسوب: في الجدول حلقة مقفولة في العلاقات، فطول المسار ده رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والمسار هيرجع لوحده.</p>
+                {cyc ? <p className="boq-dash-empty">مفيش مسار حرج محسوب: في الجدول حلقة مقفولة في العلاقات، فطول المسار ده رقم كاذب. صلّح العلاقات من «العلاقات ← مراجعة المقترحات» والمسار هيرجع لوحده.</p>
                     : critTotal === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة في الفلتر الحالي.</p>
                     : <div className="boq-dash-donut-wrap">
                         <svg viewBox="0 0 120 120" className="boq-dash-donut" role="img" aria-label="المسار الحرج">
                             {(() => {
                                 let offset = 0;
                                 return critBySection.map(([name, days], index) => {
-                                    const dash = (days * critScale / critTotal) * 100;
+                                    const dash = critRaw > 0 ? (days / critRaw) * 100 : 0;
                                     const circle = <circle key={name} cx="60" cy="60" r="46" fill="none" stroke={colorOf(name)} strokeWidth="16"
                                         strokeDasharray={`${dash} ${100 - dash}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)" />;
                                     offset += dash;
@@ -708,15 +709,16 @@ body { margin: 0; padding: 0; }
                             <text x="60" y="82" textAnchor="middle" className="boq-dash-donut-label">(يوم)</text>
                         </svg>
                         <ul className="boq-dash-legend-list">
-                            {critBySection.map(([name, days]) => <li key={name}><i style={{ background: colorOf(name) }} />{name}<span>{Math.round((days * critScale / critTotal) * 100)}%</span></li>)}
+                            {critBySection.map(([name, days]) => <li key={name}><i style={{ background: colorOf(name) }} />{name}<span>{days} يوم · {critRaw ? Math.round((days / critRaw) * 100) : 0}%</span></li>)}
                         </ul>
+                        {critRaw !== critTotal ? <p className="boq-dash-sub">مجموع مدد بنود المسار {critRaw} يوم، ومدة المشروع {Math.round(critTotal)} يوم — الفرق فواصل معالجة وانتظار بين البنود على المسار نفسه.</p> : null}
                     </div>}
             </div> : null}
         </div>
 
         {inc.attn ? <div className="boq-dash-card">
             <div className="boq-dash-card-head"><b>أهم 5 بنود محتاجة عينك</b><span>{cyc ? 'متوقف' : 'حرجة أو متأخرة'}</span></div>
-            {cyc ? <p className="boq-dash-empty">مفيش بنود حرجة محسوبة: في الجدول حلقة مقفولة في العلاقات، فتصنيف «حرج» هنا رقم كاذب. صلّح العلاقات من «مراجعة العلاقات» والتصنيف هيرجع لوحده.</p>
+            {cyc ? <p className="boq-dash-empty">مفيش بنود حرجة محسوبة: في الجدول حلقة مقفولة في العلاقات، فتصنيف «حرج» هنا رقم كاذب. صلّح العلاقات من «العلاقات ← مراجعة المقترحات» والتصنيف هيرجع لوحده.</p>
                 : attention.length === 0 ? <p className="boq-dash-empty">مفيش بنود حرجة أو متأخرة في الفلتر الحالي.</p>
                 : <div className="boq-dash-attn">
                     {attentionShown.map((row) => <button type="button" key={row.item.id} className="boq-dash-attn-row" onClick={() => onOpenItem && onOpenItem(row.item.id)}>

@@ -23,7 +23,7 @@ const DEV_WA = `https://wa.me/201022311617?text=${encodeURIComponent('أهلاً
 // مفيش سعر في الكارت: التسعير موقوف بقرار المستخدم، والبريميوم بيتم بالتواصل مع المطور
 function PriceLine({ compact }: { compact?: boolean }) {
     return <p className={compact ? 'boq-price-line is-compact' : 'boq-price-line'}>
-        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT.replace('14', '١٤')}
+        <b>البريميوم بالتواصل مع المطور</b> · {TRIAL_TXT}
     </p>;
 }
 const AI_FEATURE_NAME: Record<AiFeature, string> = { ask: '«اسأل جدولك»', cmd: '«عدّل الجدول بأمر نصي»', radar: '«رادار المخاطر المصري»', report: '«تقرير الاستشاري بضغطة»', ready: '«جاهزية التنفيذ»', film: '«الفيلم»' };
@@ -69,7 +69,7 @@ function UpgradeCard({ feature }: { feature: AiFeature }) {
 function SignInGate({ onSignIn }: { onSignIn: () => void }) {
     return <section className="boq-sec">
         <h1 className="boq-h1">سلاحك السري</h1>
-        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي (Cloudflare Workers AI) لمعالجتها.</p>
+        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي لمعالجتها.</p>
         <div className="boq-upgrade">
             <span className="boq-upgrade-badge">للمسجلين بس — أنت داخل كضيف دلوقتي</span>
             <h3>سجّل الدخول بحساب مجاني علشان تفتح «سلاحك السري»</h3>
@@ -883,7 +883,7 @@ export function Assistant({ project, schedule, name, onApply, onOpenItem, onClos
     }
     return <section className="boq-sec">
         <h1 className="boq-h1">اسأل جدولك</h1>
-        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي (Cloudflare Workers AI) لمعالجتها.</p>
+        <p className="boq-note">الأمر وبيانات المشروع بتتبعت لمزوّد خارجي لمعالجتها.</p>
         {!premium ? <PriceLine compact /> : null}
         <p className="boq-note">مساعد فاهم جدولك بالحساب مش بالكلام: بيجاوب فوراً من أرقام مشروعك الحقيقية (CPM)، ولو السؤال محتاج رأي أوسع بيستخدم خدمة تحليل على نفس الأرقام — من غير ما يخترع رقم واحد.</p>
         <div className="boq-chips" role="group" aria-label="أسئلة جاهزة">

@@ -147,7 +147,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
     const runAi = async () => {
         if (!critList.length) return;
         if (!aiConsent()) {
-            if (!(await ask({ title: 'موافقة الذكاء الاصطناعي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true }))) return;
+            if (!(await ask({ title: 'موافقة إرسال البيانات لمزوّد خارجي', body: AI_CONSENT_TEXT, label: 'موافق', cancelLabel: 'مش موافق', blocking: true }))) return;
             setAiConsent(true);
         }
         const cacheKey = `boq-ai-alts:v1:${fp}`;
@@ -222,7 +222,7 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
 
     const applied = appliedKey ? options.find((o) => o.key === appliedKey) : null;
     // فرق تاريخ النهاية (تقويم) — نفس الرقم اللي بيطلع لو المستخدم طرح التاريخين المكتوبين على الكارت
-    const fmtCalDelta = (d: number) => (d === 0 ? <span>النهاية: نفس التاريخ</span> : d < 0 ? <b className="boq-good">النهاية أبكر بـ {-d} يوم تقويمي</b> : <b className="boq-bad">النهاية أبعد بـ {arDay(d)} تقويمي</b>);
+    const fmtCalDelta = (d: number) => (d === 0 ? <span>النهاية: نفس التاريخ</span> : d < 0 ? <b className="boq-good">النهاية أبكر بـ{'\u00A0'}{-d} يوم تقويمي</b> : <b className="boq-bad">النهاية أبعد بـ{'\u00A0'}{d} يوم تقويمي</b>);
     // وفرق أيام العمل في المدد بيتقال صريح باسمه، عشان مفيش رقمين بيتخانقوا على نفس المعنى
     const fmtWorkDelta = (d: number) => (d === 0 ? null : <span className="boq-muted">المدد: {Math.abs(d)} يوم عمل {d < 0 ? 'أقل' : 'أكتر'}</span>);
     const fmtCost = (c: number) => (Math.abs(c) < 1 ? <span>مفيش تغيير</span> : c < 0 ? <b className="boq-good">توفير {money(Math.abs(c))} ج.م تقريبًا</b> : <b className="boq-bad">زيادة تكلفة {money(Math.abs(c))} ج.م تقريبًا</b>);
@@ -268,8 +268,8 @@ export function Proposals({ project, base, appliedKey, baseReady = true, onApply
             {options.map((o) => {
                 const isOn = appliedKey === o.key;
                 return <div key={o.key} className={`boq-propcard${rec === o.key ? ' is-rec' : ''}${isOn ? ' is-on' : ''}`}>
-                    <b className="boq-proptitle"><span>{o.title}</span>{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
-                    <span className="boq-propnum">{arDay(o.days)} يوم عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
+                    <b className="boq-proptitle"><span>{o.title}</span>{o.key === 'fast' ? <span className="boq-muted"> — أقصى ضغط: أطقم لحد 6 للبند + تشغيل متوازي (FS ← SS) + تقصير مدد يدوية؛ عشان كده رقمه أقل من بحث الأطقم في شاشة «الأطقم والحل الأمثل» اللي بيشتغل بأطقم خطتك الحالية بس ومن غير تغيير علاقات</span> : null}{isOn ? <span className="boq-proprec is-live">مطبَّق دلوقتي</span> : rec === o.key ? <span className="boq-proprec">المقترح</span> : null}</b>
+                    <span className="boq-propnum">{o.days} يوم عمل</span><span>{fmtCalDelta(o.calDelta)}</span>{fmtWorkDelta(o.delta)}
                     <span>النهاية: {fmtDate(o.end)}</span>
                     <span>تكلفة الأطقم الإضافية: {o.premium > 0 ? <b className="boq-bad">زيادة تكلفة {money(o.premium)} ج.م تقريبًا</b> : 'مفيش'}</span>
                     <span>المصاريف غير المباشرة: {fmtCost(o.delta * baseCost * OVERHEAD_PER_DAY)}</span>

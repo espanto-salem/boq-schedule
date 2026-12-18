@@ -72,7 +72,7 @@ export function AdminPanel({ user }: { user: User }) {
             const v = await loadPremiumValue(user, uid).catch(() => null);
             setPremSet((p) => ({ ...p, [uid]: v }));
             const d = premiumDoc(v);
-            setActMsg(act ? `اتفعّل بريميوم ${email} — ${label}${d ? `، بينتهي ${new Date(d.expiresAt).toLocaleDateString('ar-EG')}` : ''}.` : `اتلغى بريميوم ${email} — رجع لحالة ما بعد التجربة.`);
+            setActMsg(act ? `اتفعّل بريميوم ${email} — ${label}${d ? `، بينتهي ${new Date(d.expiresAt).toLocaleDateString('ar-EG-u-nu-latn')}` : ''}.` : `اتلغى بريميوم ${email} — رجع لحالة ما بعد التجربة.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     const wipeUser = async (uid: string, email: string) => {
@@ -125,7 +125,7 @@ export function AdminPanel({ user }: { user: User }) {
                             if (!premiumActive(v)) return 'مجاني';
                             const d = premiumDoc(v);
                             const left = premiumDaysLeft(v);
-                            return <b className="boq-cmdok">{d ? `بريميوم ✓ · باقي ${left} يوم` : 'بريميوم ✓'}<small dir="ltr">{d ? new Date(d.expiresAt).toLocaleDateString('ar-EG') : 'بلا تاريخ انتهاء'}</small></b>;
+                            return <b className="boq-cmdok">{d ? `بريميوم ✓ · باقي ${left} يوم` : 'بريميوم ✓'}<small dir="ltr">{d ? new Date(d.expiresAt).toLocaleDateString('ar-EG-u-nu-latn') : 'بلا تاريخ انتهاء'}</small></b>;
                         })()}</td><td className="is-status">{blocked[uid] ? 'محظور' : 'شغال'}</td><td><div className="boq-tools" style={{ flexWrap: 'wrap' }}>
                         {uid === ADMIN_UID ? null : <>
                             <button type="button" className="boq-btn is-quiet" disabled={busy === uid} onClick={() => void premiumUser(uid, r.email || uid, plan, false)}>{premiumActive(prem[uid]) ? 'غيّر الخطة' : 'فعّل بريميوم'}</button>

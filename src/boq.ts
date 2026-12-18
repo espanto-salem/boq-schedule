@@ -5,7 +5,7 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested'; /** رابط استنتجه التطبيق من ترتيب المقايسة (مش المستخدم) — بيتعلّم ويظهر في مراجعة العلاقات */ inferred?: boolean }
+export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb' | 'demo'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested'; /** رابط استنتجه التطبيق من ترتيب المقايسة (مش المستخدم) — بيتعلّم ويظهر في مراجعة العلاقات */ inferred?: boolean }
 
 export function linkOrigin(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 'continuity' | 'dependency' | 'user' | 'file' {
     if (p.src === 'user') return 'user';
@@ -29,9 +29,12 @@ export function linkStatus(p: { status?: string }): 'accepted' | 'proposed' | 'f
 export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string> = { accepted: 'معتمدة', proposed: 'مقترحة', file: 'مش معتمدة' };
 export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
 /** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
-export function linkSourceLabel(p: { src?: string }): string {
+export function linkSourceLabel(p: { src?: string; reason?: string }): string {
+    // علاقات المشروع التجريبي المزروعة في الكود مش إدخال مستخدم — النسخ المحفوظة القديمة كانت موسومة user مع سبب تجريبي
+    if (p.src === 'demo' || (p.src === 'user' && /تجريبي/.test(p.reason || ''))) return 'بيانات تجريبية';
     return p.src === 'user' ? 'إدخالك أنت' : p.src === 'kb' ? 'قاعدة التسلسل' : p.src === 'rules' ? 'قواعد المرحلة' : p.src === 'ai' ? 'مدقق النظام' : 'من الملف';
 }
+export const isDemoLink = (p: { src?: string; reason?: string }): boolean => p.src === 'demo' || (p.src === 'user' && /تجريبي/.test(p.reason || ''));
 
 export interface FeedbackEntry { ts: string; itemId: string; predId: string; action: 'accept' | 'reject' | 'modify'; note?: string }
 /** ساعات الشغل الفعلية لتقويم بريمافيرا (بالدقايق من بداية اليوم): dow بمفتاح 1=الأحد..7=السبت، وexc بتاريخ ISO (فاضي = إجازة) */
@@ -157,7 +160,7 @@ export const TERM_TIP: Record<string, string> = {
     SPI: 'SPI: كفاءة الجدول — الفعلي ÷ المخطط، وأقل من 1 معناها متأخر عن الخطة',
     CPI: 'CPI: كفاءة التكلفة — قيمة الشغل ÷ التكلفة الفعلية، وأقل من 1 معناها بتصرف أكتر من الشغل',
     EVM: 'EVM: إدارة القيمة المكتسبة — بتقارن قيمة الشغل اللي اتعمل بالتكلفة الفعلية',
-    TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة (الفلوت الحر)', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام', CP: 'Critical Path: المسار الحرج',
+    TF: 'Total Float: السماحية الكلية', FF: 'Free Float: السماحية الحرة (الفلوت الحر)', Dur: 'Duration: المدة', Pred: 'Predecessors: السوابق', Succ: 'Successors: اللواحق', Lag: 'Lag: الفارق بالأيام',
 };
 export const LINK_LABEL: Record<LinkType, string> = {
     FS: 'نهاية ← بداية (FS)',
@@ -1516,7 +1519,7 @@ function makeSample(): Project {
     const finishStage: Record<string, number> = { p1: 9, e1: 9, a1: 10, a2: 11, a3: 11, a4: 11, a5: 12, a6: 12, e2: 11, e3: 12, a7: 12, p2: 13 };
     const items: Item[] = raw.map((item) => ({
         ...item, stage: finishStage[item.id] ?? item.stage, manual: 0, pin: 0,
-        preds: chain[item.id].map(([id, lag = 0]) => ({ id, type: 'FS', lag, src: 'user', reason: 'تسلسل المشروع التجريبي', status: 'accepted' })),
+        preds: chain[item.id].map(([id, lag = 0]) => ({ id, type: 'FS', lag, src: 'demo' as const, reason: 'تسلسل المشروع التجريبي', status: 'accepted' })),
         // أسعار المثال مكتوبة في الكود مش جاية من قاعدة الأسعار — لازم تتوسم بإنها تقديرية
         // بدل ما تقول «من قاعدة أسعارك» والقاعدة فاضية على الجهاز.
         rate: SAMPLE_RATES[item.unit] || 0, rateSrc: 'ai' as const,
@@ -1535,7 +1538,7 @@ function makeSample(): Project {
     return { demoSeed: DEMO_SEED, start: '2027-01-03', weekend: [5, 6], items: withSuggest, whatIf: null, rulesV: RULES_VERSION, holidays, holidayPack: { on: false, off: [], opt: [] } };
 }
 
-export const DEMO_SEED = 'demo-2026-12-v1';
+export const DEMO_SEED = 'demo-2026-12-v2';
 export const SAMPLE: Project = makeSample();
 
 export function emptyProject(): Project {

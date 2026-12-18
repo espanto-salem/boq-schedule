@@ -36,7 +36,7 @@ const endOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, Math.m
 const startOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, item.es, c.project.weekend));
 const endOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
 const sortedItems = (c: Ctx) => c.schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
-const hasEstimates = (c: Ctx) => c.schedule.items.some((item) => item.rateSrc === 'ai');
+const hasEstimates = (c: Ctx) => c.schedule.items.some((item) => (item.rate || 0) > 0 && item.rateSrc !== 'file' && item.rateSrc !== 'manual');
 
 // نفس قاعدة التحليل: أي رقم فعلي مش مسجّل بيتعرض «غير مسجل» — مش صفر
 const progressRecorded = (p: Project) => p.items.some((it) => (it.progress || 0) > 0);
@@ -164,7 +164,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         ];
         rows.forEach((row, i) => { ws.getRow(3 + i).values = row; ws.getCell(3 + i, 1).font = { bold: true, name: 'Arial' }; ws.getCell(3 + i, 2).alignment = { horizontal: 'right' }; });
         body(ws, 3, 2 + rows.length);
-        if (hasEstimates(c)) { ws.getCell(4 + rows.length, 1).value = 'تنبيه: بعض الأسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعتك.'; ws.getCell(4 + rows.length, 1).font = { color: { argb: 'FFD62839' }, name: 'Arial', bold: true }; }
+        if (hasEstimates(c)) { ws.getCell(4 + rows.length, 1).value = 'تنبيه: بعض الأسعار تقديرية (مش مؤكدة من الملف أو تعديل يدوي) وتحتاج مراجعتك.'; ws.getCell(4 + rows.length, 1).font = { color: { argb: 'FFD62839' }, name: 'Arial', bold: true }; }
     }
 
     if (has('table')) {
@@ -271,7 +271,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         for (let r = 2; r <= last + 1; r += 1) { ws.getCell(r, 4).numFmt = '#,##0.##'; ws.getCell(r, 5).numFmt = '#,##0.00'; ws.getCell(r, 6).numFmt = '#,##0'; }
         ws.getRow(last + 1).font = { bold: true, name: 'Arial' };
         items.forEach((item, i) => { if (item.rateSrc === 'ai') ws.getCell(i + 2, 5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3C4' } }; });
-        if (hasEstimates(c)) ws.getCell(last + 3, 2).value = 'الخانات الصفراء أسعار تقديرية تلقائيًا لسوق مصر، راجعها قبل الاعتماد.';
+        if (hasEstimates(c)) ws.getCell(last + 3, 2).value = 'الخانات الصفراء أسعار تقديرية (مش مؤكدة من الملف أو تعديل يدوي)، راجعها قبل الاعتماد.';
     }
 
     if (has('cashflow')) {
@@ -364,7 +364,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} />
                     <Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} />
                 </div>
-                {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.</div>}
+                {hasEstimates(c) && <div className="boq-pwarn">بعض الأسعار تقديرية (مش مؤكدة من الملف أو تعديل يدوي) ولازم تتراجع قبل الاعتماد.</div>}
                 <h3 className="boq-ph3">أهم بنود المسار الحرج{crit.length > 8 ? ` (أول 8 من ${crit.length})` : ` (${crit.length})`}</h3>
                 <Tbl cols={['الرمز', 'البند', 'المدة (يوم)', 'البداية', 'النهاية']} rows={crit.slice(0, 8).map((item) => [item.code, item.name, item.dur, startOfP(item, c), endOfP(item, c)])} />
             </>,
@@ -405,7 +405,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
             title: 'منحنى S',
             body: <>
                 {schedule.cycle ? <>
-                    <div className="boq-pcap">منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات من «مراجعة العلاقات» والمنحنى هيرجع.</div>
+                    <div className="boq-pcap">منحنى S متوقف: في الجدول حلقة مقفولة في العلاقات، وأي رقم هنا كاذب — صلّح العلاقات من «العلاقات ← مراجعة المقترحات» والمنحنى هيرجع.</div>
                 </> : <>
                     <div className="boq-pgrid is-4"><Stat label={`المخطط حتى ${dmyISO(an.statusDate)}`} value={`${an.plannedNow.toFixed(1)}%`} /><Stat label="الفعلي" value={progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'} /><Stat label="SPI" value={progressRecorded(project) && an.plannedNow > 0 ? an.spi.toFixed(2) : '—'} /><Stat label="بنود متأخرة" value={an.late} /></div>
                     <SCurve cum={an.cum} ticks={cd.sTicks} statusIdx={an.statusIdx} actual={an.actualNow} planned={an.plannedNow} hasActual={progressRecorded(project)} />
@@ -421,7 +421,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
             body: <>
                 <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة (ج.م)', 'الإجمالي (ج.م)', 'مصدر السعر']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.rate ? money(item.rate) : '—', item.rate ? money(costOf(item)) : '—', srcLabel(item)])} cls={(k) => (part[k].rateSrc === 'ai' ? 'is-est' : '')} />
                 {i === all.length - 1 && <div className="boq-ptotal">إجمالي التكلفة: {money(an.totalCost)} ج.م</div>}
-                {i === all.length - 1 && hasEstimates(c) && <div className="boq-pwarn">الصفوف الصفراء أسعار تقديرية تلقائيًا لسوق مصر وتحتاج مراجعة.</div>}
+                {i === all.length - 1 && hasEstimates(c) && <div className="boq-pwarn">الصفوف الصفراء أسعار تقديرية (مش مؤكدة من الملف أو تعديل يدوي) وتحتاج مراجعة.</div>}
             </>,
         }));
     }

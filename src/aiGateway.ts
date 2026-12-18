@@ -15,9 +15,9 @@ import { auth } from './cloud';
 /** لينك البوابة (Cloudflare Worker). مفيش أي مزوّد بيتنادى من المتصفح مباشرة. */
 export const AI_PROXY_URL = 'https://gadwal-ai.rj00at.workers.dev';
 
-export const AI_UNAVAILABLE_TEXT = 'خدمة الذكاء مش متاحة دلوقتي — جرّب تاني بعد دقيقة، وشغلك في المشروع متأثرش.';
+export const AI_UNAVAILABLE_TEXT = 'خدمة التقدير مش متاحة دلوقتي — جرّب تاني بعد دقيقة، وشغلك في المشروع متأثرش.';
 
-export const AI_SIGNIN_TEXT = 'خصائص الذكاء محتاجة تسجيل دخول بحساب — سجّل الدخول وجرّب تاني.';
+export const AI_SIGNIN_TEXT = 'خصائص التقدير والاقتراحات محتاجة تسجيل دخول بحساب — سجّل الدخول وجرّب تاني.';
 
 /** التوكن بيتجاب من جلسة Firebase الحالية، وبيتبعت في الهيدر للبوابة */
 async function idToken(): Promise<string> {
