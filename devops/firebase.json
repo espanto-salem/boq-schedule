@@ -18,8 +18,8 @@
           { "key": "X-Frame-Options", "value": "DENY" },
           { "key": "Strict-Transport-Security", "value": "max-age=31536000" },
           { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-          { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-          { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://text.pollinations.ai https://gadwal-ai.rj00at.workers.dev https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://mira-39d2d-default-rtdb.firebaseio.com wss://mira-39d2d-default-rtdb.firebaseio.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" }
+          { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
+          { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://text.pollinations.ai https://gadwal-ai.rj00at.workers.dev https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://mira-39d2d-default-rtdb.firebaseio.com wss://mira-39d2d-default-rtdb.firebaseio.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://mira-39d2d.firebaseapp.com https://apis.google.com https://accounts.google.com; frame-ancestors 'none'; upgrade-insecure-requests" }
         ]
       }
     ]

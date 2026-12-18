@@ -96,7 +96,7 @@ export async function signInGoogle() {
     } catch (e) {
         const code = String((e as { code?: string }).code || '');
         // البوب-أب اتمنع أو البيئة مش بتدعمه: نكمّل بـ redirect لنفس الدومين بدل ما نقف
-        if (/popup-blocked|operation-not-supported/.test(code)) { await signInWithRedirect(auth, provider); return null; }
+        if (/popup-blocked|operation-not-supported|internal-error/.test(code)) { await signInWithRedirect(auth, provider); return null; }
         throw e;
     }
 }
