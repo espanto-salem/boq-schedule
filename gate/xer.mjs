@@ -11,13 +11,20 @@ const before = compute(p);
 const text = exportXer(p, 'اختبار');
 const back = importXer(text).project;
 const after = compute(back);
+// قرار التكامل 2026-12-18: المصدَّر = البنود الحقيقية بس؛ المعلمان المحسوبان
+// (__start/__finish) مش بيتصدّروا وبيتولّدوا من جديد عند الحساب، فالدورة مطابقة تمامًا.
 chk('عدد البنود', back.items.length, 3);
+chk('مفيش معالم محسوبة في الملف', back.items.filter((i) => i.id === '__start' || i.id === '__finish').length, 0);
+chk('هوية البنود راجعة', back.items.map((i) => i.name), p.items.map((i) => i.name));
 chk('عدد العلاقات', back.items.reduce((s, i) => s + i.preds.length, 0), 3);
+chk('دورة تانية ما بتزوّدش', importXer(exportXer(back, 'اختبار')).project.items.length, 3);
 chk('مدة المشروع', after.total, before.total);
 chk('المدد', after.items.map((i) => i.dur).sort(), before.items.map((i) => i.dur).sort());
 const x = importMspdi(exportMspdi(p, 'اختبار')).project;
 const xa = compute(x);
 chk('XML عدد البنود', x.items.length, 3);
+chk('XML مفيش معالم محسوبة', x.items.filter((i) => i.id === '__start' || i.id === '__finish').length, 0);
 chk('XML عدد العلاقات', x.items.reduce((s, i) => s + i.preds.length, 0), 3);
+chk('XML دورة تانية ما بتزوّدش', importMspdi(exportMspdi(x, 'اختبار')).project.items.length, 3);
 chk('XML مدة المشروع', xa.total, before.total);
 console.log(`XER-GATE defects: ${bad}`);

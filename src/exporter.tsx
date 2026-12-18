@@ -35,7 +35,9 @@ const startOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, item
 const endOf = (item: Computed, c: Ctx) => fmtISO(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
 const startOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, item.es, c.project.weekend));
 const endOfP = (item: Computed, c: Ctx) => dmyf(dateFor(c.project.start, Math.max(item.es, item.ef - 1), c.project.weekend));
-const sortedItems = (c: Ctx) => c.schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
+// التقرير على بنود المشروع المخزّنة بس: المعلمان المحسوبان (بداية/تسليم) مش صفوف في الشاشة،
+ // فمينفعش يظهروا في الطباعة/الإكسل/الأسعار ويزوّدوا العدد والتكلفة عن اللي شايفه المستخدم.
+const sortedItems = (c: Ctx) => { const stored = new Set(c.project.items.map((item) => item.id)); return c.schedule.items.filter((item) => stored.has(item.id)).slice().sort((a, b) => a.es - b.es || a.stage - b.stage); };
 const hasEstimates = (c: Ctx) => c.schedule.items.some((item) => (item.rate || 0) > 0 && item.rateSrc !== 'file' && item.rateSrc !== 'manual');
 
 // نفس قاعدة التحليل: أي رقم فعلي مش مسجّل بيتعرض «غير مسجل» — مش صفر
@@ -151,7 +153,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
             ['تاريخ الانتهاء', fmtISO(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))],
             ['مدة المشروع (يوم)', durSplit(project, schedule).cal],
             ['منها (يوم عمل)', durSplit(project, schedule).work],
-            ['عدد البنود', schedule.items.length],
+            ['عدد البنود', schedule.itemCount ?? items.length],
             ['البنود الحرجة', schedule.criticalIds.length],
             ['ذروة العمالة (عامل)', an.peakWorkers],
             ['إجمالي عامل/يوم', Math.round(an.manDays)],
@@ -293,7 +295,7 @@ export async function exportXlsx(c: Ctx, sections: SectionId[], progress: (text:
         items.forEach((item) => { const p = Math.round(itemPlanned(item, an.statusIdx)); ws.addRow([item.code, item.name, p, item.progress || 0, (item.progress || 0) - p, statusOf(item, an)]); });
         head(ws, 1);
         body(ws, 2, ws.rowCount, { zebra: true });
-        ws.getCell(1, 8).value = `تاريخ المتابعة: ${an.statusDate}`; ws.getCell(1, 9).value = `مخطط ${an.plannedNow.toFixed(1)}% / فعلي ${an.actualNow.toFixed(1)}%`;
+        ws.getCell(1, 8).value = `تاريخ المتابعة: ${an.statusDate}`; ws.getCell(1, 9).value = `مخطط ${an.plannedNow.toFixed(1)}% / فعلي ${progressRecorded(project) ? `${an.actualNow.toFixed(1)}%` : 'غير مسجل'}`;
     }
 
     // التواريخ خلايا تاريخ حقيقية بصيغة يوم/شهر/سنة (مش نص)
@@ -357,7 +359,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
                     <Stat label="مدة المشروع" value={durText(project, schedule)} tone="red" />
                     <Stat label="تاريخ البداية" value={fmtFull(parseISO(project.start))} />
                     <Stat label="تاريخ الانتهاء" value={fmtFull(dateFor(project.start, Math.max(0, schedule.total - 1), project.weekend))} />
-                    <Stat label="عدد البنود" value={schedule.items.length} />
+                    <Stat label="عدد البنود" value={schedule.itemCount ?? items.length} />
                     <Stat label="البنود الحرجة" value={schedule.criticalIds.length} tone="red" />
                     <Stat label="ذروة العمالة" value={`${an.peakWorkers} عامل`} />
                     <Stat label="إجمالي التكلفة" value={an.totalCost > 0 ? `${money(an.totalCost)} ج.م` : 'لا يوجد أسعار'} />
@@ -419,7 +421,7 @@ export function buildPages(c: Ctx, sections: SectionId[]): { title: string; body
         parts.forEach((part, i, all) => pages.push({
             title: `الأسعار وتكلفة البنود (${i + 1}/${all.length})`,
             body: <>
-                <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة (ج.م)', 'الإجمالي (ج.م)', 'مصدر السعر']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.rate ? money(item.rate) : '—', item.rate ? money(costOf(item)) : '—', srcLabel(item)])} cls={(k) => (part[k].rateSrc === 'ai' ? 'is-est' : '')} />
+                <Tbl cols={['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة (ج.م)', 'الإجمالي (ج.م)', 'مصدر السعر']} rows={part.map((item) => [item.code, item.name, item.unit, item.qty, item.rate ? money(item.rate) : '—', costOf(item) > 0 ? money(costOf(item)) : '—', srcLabel(item)])} cls={(k) => (part[k].rateSrc === 'ai' ? 'is-est' : '')} />
                 {i === all.length - 1 && <div className="boq-ptotal">إجمالي التكلفة: {money(an.totalCost)} ج.م</div>}
                 {i === all.length - 1 && hasEstimates(c) && <div className="boq-pwarn">الصفوف الصفراء أسعار تقديرية (مش مؤكدة من الملف أو تعديل يدوي) وتحتاج مراجعة.</div>}
             </>,

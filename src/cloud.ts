@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { PLAN_LABEL, premiumDoc, premiumActive, premiumDaysLeft, type PremiumDoc } from './pricing';
-import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, GoogleAuthProvider, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, setPersistence, browserLocalPersistence, browserSessionPersistence, signOut, type User } from 'firebase/auth';
 import { equalTo, get, getDatabase, off, onValue, orderByChild, query, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 
 const config = {
@@ -87,6 +87,19 @@ const verifyMail = async (u: User): Promise<VerifySend> => {
 };
 export async function signUp(email: string, pw: string) { const c = await createUserWithEmailAndPassword(auth, email, pw); const send = await verifyMail(c.user); return { user: c.user, send }; }
 export async function signIn(email: string, pw: string) { return (await signInWithEmailAndPassword(auth, email, pw)).user; }
+/** الدخول الوحيد في الواجهة (قرار 2026-12-18): حساب جوجل. لازم مزوّد Google يكون مفعّل في إعدادات الدخول والدومين مصرح. */
+export async function signInGoogle() {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+        return (await signInWithPopup(auth, provider)).user;
+    } catch (e) {
+        const code = String((e as { code?: string }).code || '');
+        // البوب-أب اتمنع أو البيئة مش بتدعمه: نكمّل بـ redirect لنفس الدومين بدل ما نقف
+        if (/popup-blocked|operation-not-supported/.test(code)) { await signInWithRedirect(auth, provider); return null; }
+        throw e;
+    }
+}
 export const logout = () => signOut(auth);
 export const resetPw = (email: string) => sendPasswordResetEmail(auth, email);
 export const resendVerify = async (): Promise<VerifySend> => (auth.currentUser ? verifyMail(auth.currentUser) : { ok: false, code: 'no-user' });

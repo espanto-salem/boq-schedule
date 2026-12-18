@@ -6,3 +6,6 @@ let defects = 1;
 let details = [];
 try { const j = JSON.parse(r.stdout); defects = j.defects; details = j.details || []; } catch { details = [out.slice(-400)]; }
 console.log(JSON.stringify({ check: 'mobile-toolbar', viewport: 390, defects, details }, null, 1));
+// عقد الخروج: SKIP صريح من السكربت (77) يعدّي زي ما هو، وأي عيب = exit 1 — ممنوع PASS وهمي
+if (r.status === 77) { console.log(out.trim().split('\n').find((l) => l.startsWith('SKIP')) || 'SKIP'); process.exit(77); }
+if (defects > 0 || r.status !== 0) process.exit(1);

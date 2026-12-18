@@ -119,14 +119,18 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     const workers = new Array<number>(total).fill(0);
     const equip = new Array<number>(total).fill(0);
     const cost = new Array<number>(total).fill(0);
+    // المعلمان المحسوبان (بداية/تسليم) مش بنود مخزّنة: دخولهم هنا كان بيضخّم العمالة
+    // وبيكرّر تكلفة إضافية وبيعدّ بنود متأخرة وهمية — التحليل على بنود المشروع بس.
+    const stored = new Set(project.items.map((item) => item.id));
+    const rows = schedule.items.filter((item) => stored.has(item.id));
     let totalCost = 0;
-    schedule.items.forEach((item) => { totalCost += costOf(item); });
+    rows.forEach((item) => { totalCost += costOf(item); });
     const byCost = totalCost > 0;
-    const pricedCount = schedule.items.filter((item) => costOf(item) > 0).length;
+    const pricedCount = rows.filter((item) => costOf(item) > 0).length;
     let weightSum = 0;
     const byDayItem: [number, string, number][] = [];
     const weight = (item: Computed) => (byCost ? costOf(item) : item.dur);
-    schedule.items.forEach((item) => {
+    rows.forEach((item) => {
         weightSum += weight(item);
         const lump = item.pay === 'advance' ? 0.3 : item.pay === 'delivery' ? 0.5 : 0;
         const perDay = (costOf(item) * (1 - lump)) / Math.max(1, item.dur);
@@ -141,7 +145,7 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     const cum = new Array<number>(total).fill(0);
     for (let day = 0; day < total; day += 1) {
         let acc = 0;
-        schedule.items.forEach((item) => {
+        rows.forEach((item) => {
             if (item.es <= day) acc += weight(item) * Math.min(1, (day + 1 - item.es) / Math.max(1, item.dur));
         });
         cum[day] = weightSum > 0 ? (acc / weightSum) * 100 : 0;
@@ -161,13 +165,13 @@ export function analyse(schedule: Schedule, project: Project): Analysis {
     const statusIdx = workIndexFor(project.start, statusDate, project.weekend);
     const plannedNow = statusIdx < 0 ? 0 : statusIdx >= total ? 100 : cum[statusIdx];
     let actual = 0;
-    schedule.items.forEach((item) => { actual += weight(item) * Math.max(0, Math.min(100, item.progress || 0)) / 100; });
+    rows.forEach((item) => { actual += weight(item) * Math.max(0, Math.min(100, item.progress || 0)) / 100; });
     const actualNow = weightSum > 0 ? (actual / weightSum) * 100 : 0;
-    const durSum = schedule.items.reduce((s, it) => s + it.dur, 0);
-    const actualDur = durSum > 0 ? schedule.items.reduce((s, it) => s + it.dur * Math.max(0, Math.min(100, it.progress || 0)), 0) / durSum : 0;
+    const durSum = rows.reduce((s, it) => s + it.dur, 0);
+    const actualDur = durSum > 0 ? rows.reduce((s, it) => s + it.dur * Math.max(0, Math.min(100, it.progress || 0)), 0) / durSum : 0;
     const spi = plannedNow > 0 ? actualNow / plannedNow : 0;
     // بند من غير إنجاز مسجّل مش بيتحسب متأخر (لسه ما اتسجّلش)، بس بعد ما يتسجّل لو أقل من المخطط بيتحسب
-    const late = schedule.items.filter((item) => item.progress != null && itemPlanned(item, statusIdx) - item.progress > 5).length;
+    const late = rows.filter((item) => (item.progress || 0) > 0 && itemPlanned(item, statusIdx) - (item.progress || 0) > 5).length;
 
     const dayISO = workdayCalendar(project.start, project.weekend, total);
     const monthMap = new Map<string, number>();
@@ -205,7 +209,8 @@ export function money(value: number): string {
 export function tsvFor(schedule: Schedule, project: Project): string {
     const head = ['الرمز', 'البند', 'الوحدة', 'الكمية', 'سعر الوحدة', 'التكلفة', 'المدة (يوم)', 'البداية', 'النهاية', 'السماحية TF', 'حرج Critical', 'العمالة', 'المعدات', 'نسبة الإنجاز %'];
     const clean = (value: string | number) => { const t = `${value}`.replace(/[\t\r\n]+/g, ' '); return /^[=+\-@]/.test(t) ? `'${t}` : t; };
-    const rows = schedule.items.map((item) => {
+    const stored = new Set(project.items.map((item) => item.id));
+    const rows = schedule.items.filter((item) => stored.has(item.id)).map((item) => {
         const startDate = fmtISO(dateFor(project.start, item.es, project.weekend));
         const endDate = fmtISO(dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend));
         return [item.code, item.name, item.unit, item.qty, item.rate || 0, Math.round(costOf(item)), item.dur, startDate, endDate, item.tf, item.critical ? 'نعم' : 'لا', workersOf(item), item.equip || 0, item.progress || 0].map(clean).join('\t');

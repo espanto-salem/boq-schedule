@@ -134,6 +134,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
     }, []);
     const [q, setQ] = useState('');
     const [fsec, setFsec] = useState('الكل');
+    const [delAsk, setDelAsk] = useState<number | null>(null); // تأكيد مسح سعر بخطوتين بدل المسح الفوري
     const [nn, setNn] = useState(''); const [nu, setNu] = useState('م2'); const [nr, setNr] = useState(''); const [ns, setNs] = useState<string>(DEF_SEC); const [nf, setNf] = useState('');
     const commit = (list: DbEntry[]) => { setDb(list); saveDb(list); onChange && onChange(); };
     const shown = db.map((e, i) => ({ e, i })).filter(({ e }) => (fsec === 'الكل' || (e.sec || DEF_SEC) === fsec) && (!q.trim() || e.name.includes(q.trim()))).slice(0, 200);
@@ -160,7 +161,9 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
                 <input className="boq-pdbrate" type="number" min={0} value={e.rate} aria-label={`سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, rate: Math.max(0, Number(ev.target.value) || 0) } : x)))} />
                 <select className="boq-input boq-pdbsec" value={e.sec || DEF_SEC} aria-label={`قطاع ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, sec: ev.target.value } : x)))}>{SECTORS.map((s) => <option key={s} value={s}>{s}</option>)}</select>
                 <input className="boq-input boq-pdbref" value={e.ref || ''} placeholder="المصدر (مقايسة/مرجع)" aria-label={`مصدر سعر ${e.name}`} onChange={(ev) => commit(db.map((x, j) => (j === i ? { ...x, ref: ev.target.value } : x)))} />
-                <button type="button" className="boq-lpdel" aria-label="امسح من القاعدة" onClick={() => commit(db.filter((_, j) => j !== i))}>×</button>
+                {delAsk === i
+                    ? <span className="boq-pdbdelask"><button type="button" className="boq-btn is-danger" onClick={() => { commit(db.filter((_, j) => j !== i)); setDelAsk(null); }}>امسح فعلًا</button><button type="button" className="boq-btn is-quiet" onClick={() => setDelAsk(null)}>إلغاء</button></span>
+                    : <button type="button" className="boq-lpdel" aria-label={`امسح «${e.name}» من القاعدة`} title="امسح من القاعدة" onClick={() => setDelAsk(i)}>×</button>}
             </div>)}
             {!db.length && <p className="boq-muted">لسه مفيش أسعار بتاعتك هنا. أي مقايسة ترفعها وفيها أسعار بتتضاف تلقائي، وتقدر تعدّل السعر أو تمسحه. المطابقة دلوقتي شغالة على القاعدة المشتركة ({arBand(sharedCount)}).</p>}
         </div>

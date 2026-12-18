@@ -3,6 +3,12 @@ import fs from 'node:fs';
 import { readXlsxSheets, autoImport } from '../src/xlsx.ts';
 import { parseBOQ, autoSequence, emptyProject } from '../src/boq.ts';
 import { enforceLogic, auditLinks } from '../src/logic.ts';
+// الفيكستشر ملف خاص مش في الريبو (gate/FIXTURES.md): غيابه = SKIP صريح (exit 77) مش FAIL ولا PASS.
+// لو USER_BOQ متظبط والملف مش موجود ده خطأ مقصود التشغيل وبيفشل زي ما هو.
+if (!process.env.USER_BOQ && !fs.existsSync('/downloads/file-0e2ac117.xlsx')) {
+    console.log('SKIP golden-user: ملف المقايسة الأصلي مش موجود محليًا — حط USER_BOQ على نفس الملف (gate/FIXTURES.md)');
+    process.exit(77);
+}
 const buf = fs.readFileSync(process.env.USER_BOQ || '/downloads/file-0e2ac117.xlsx');
 const sheets = await readXlsxSheets(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 const run = () => enforceLogic(autoSequence({ ...emptyProject('x'), whatIf: null, items: parseBOQ(autoImport(sheets).lines.join('\n')).items })).project;

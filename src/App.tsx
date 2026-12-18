@@ -62,8 +62,7 @@ import { Network } from './Network';
 import { DepsEditor } from './Deps';
 import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
-import { PRICE_MONTHLY_TXT, PRICE_YEARLY_TXT, PRICE_SAVE, TRIAL_TXT, waUrl, waPlanUrl, PLAN_BTN, PLAN_TXT, PLAN_LABEL, premiumDoc, premiumDaysLeft, premiumActive } from './pricing';
-import { trialState, trialLeftTxt, type TrialState } from './trial';
+import { FREE_ALL, FREE_ALL_TXT } from './pricing';
 import { shortLabelOf } from './shortlabel';
 import logoFull from './assets/logo-full-light.svg';
 import logoFullDark from './assets/logo-full-dark.svg';
@@ -666,6 +665,8 @@ const BIG_DEFER = 600;
 let lastImportUnknown: string[] = [];
 let lastImportDateCols: string[] = [];
 let lastImportSkipped: { row: number; why: string; text: string; sheet: string }[] = [];
+let lastImportSkippedTotal = 0;
+let lastImportHeadings: string[] = [];
 const EMPTY_SCHEDULE = { items: [], total: 0, cycle: false, cycleIds: [], criticalIds: [] } as unknown as ReturnType<typeof compute>;
 
 const DEFAULT_COLS = ['qty', 'dur', 'dates'];
@@ -837,7 +838,7 @@ export function App() {
     const [demoConfirm, setDemoConfirm] = useState(false);
     // مساحة التخزين: بنقيس قبل الاستيراد ونمنعه لو مش هيتحفظ، بدل ما الشغل يضيع بعد الاستيراد
     const [importSpace, setImportSpace] = useState<{ need: number; free: number } | null>(null);
-    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; newProj?: { name: string }; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[] } | null>(null);
+    const [importReview, setImportReview] = useState<{ items: Item[]; unresolved: string[]; lead: string; base?: Project; fromPaste: boolean; unknown: string[]; dateCols?: string[]; zeroProd?: number; zeroCrew?: number; lump?: number; newProj?: { name: string }; mode: 'new' | 'add' | 'replace' | 'paste'; skipped: { row: number; why: string; text: string; sheet: string }[]; skippedTotal?: number; headings?: string[] } | null>(null);
     const [importText, setImportText] = useState('');
     const [importNote, setImportNote] = useState('');
     const noteRef = useRef<HTMLParagraphElement | null>(null);
@@ -911,21 +912,11 @@ export function App() {
         document.documentElement.setAttribute('data-boq-light', (theme === 'light' || theme === 'blue' || theme === 'earth') ? '1' : '0');
         if (theme !== 'dark' && theme !== 'midnight') lastLightTheme = theme;
     }, [theme]);
-    const [guestFlag, setGuestFlag] = useSessionState('boq.guest.session', false);
-    // مشاريع محفوظة على الجهاز = مش محتاجين نطلب دخول كل مرة المتصفح يفتح من الصفر
-    const [hasLocalLib] = useState(() => {
-        try { const raw = localStorage.getItem('boq.projects.v1'); const lib = raw ? JSON.parse(raw) : null; return !!(lib && Array.isArray(lib.list) && lib.list.length); } catch (e) { void e; return false; }
-    });
-    // الخروج الصريح بيرجّع شاشة الدخول حتى لو فيه مشاريع محلية
-    const [forceAuth, setForceAuth] = useState(false);
-    // تسجيل الخروج لازم يرجّع لشاشة الدخول: بنشيل علم الضيف من السيشن (كان بيسيب المستخدم داخل كضيف بعد الخروج)
+    // الدخول بجوجل بس من غير ضيف (قرار 2026-12-18). تسجيل الخروج بيرجّع لصفحة الدخول.
     const doLogout = () => {
-        setGuestFlag(false);
-        setForceAuth(true);
         setUserMenu(false);
         setLibOpen(false);
         setChosenFlag(false);
-        setNeedVerify(false);
         setVerifyMsg('');
         explicitOutRef.current = true;
         void (cm && cm.logout());
@@ -1022,31 +1013,13 @@ export function App() {
     const [ackId, setAckId] = useState<string>('');
     const [cBlocked, setCBlocked] = useState(false);
     const cloudOn = cUser !== null && !cBlocked;
-    const [cPremium, setCPremium] = useState(false);
-    // وثيقة بريميوم الخام: بتحمل الخطة وتاريخ الانتهاء عشان نعرض «باقي كام يوم»
-    const [premVal, setPremVal] = useState<unknown>(null);
-    // تجربة 14 يوم: العدّاد بيتحدث كل دقيقة من غير أي إعادة تحميل للصفحة
-    const [trial, setTrial] = useState<TrialState>(() => trialState());
-    useEffect(() => {
-        const tick = () => setTrial((prev) => {
-            const next = trialState();
-            return next.daysLeft === prev.daysLeft && next.phase === prev.phase ? prev : next;
-        });
-        const id = window.setInterval(tick, 60000);
-        return () => window.clearInterval(id);
-    }, []);
-    // حساب المالك/الإدارة معفى تمامًا من التجربة: مفيش عدّاد ولا بانر ولا قفل
+    // كل المميزات مجانية حاليًا: مفيش عدّاد تجربة ولا قفل — premiumOn seam بس لو FREE_ALL اتقفل مستقبلًا
     const isOwner = !!cUser && cUser.uid === ADMIN_UID;
-    const premiumOn = cPremium || isOwner;
-    const premLeft = premiumDaysLeft(premVal);
-    const premUntil = premiumDoc(premVal);
-    const trialOn = trial.phase !== 'expired' || isOwner;
+    const premiumOn = FREE_ALL || isOwner;
     const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
     const [aiUsageErr, setAiUsageErr] = useState(false);
     const [aiUsageCode, setAiUsageCode] = useState('');
     const [aiUsageTick, setAiUsageTick] = useState(0);
-    const [cEmail, setCEmail] = useState('');
-    const [cPw, setCPw] = useState('');
     const [shareMail, setShareMail] = useState('');
     const [shareRole, setShareRole] = useState<'editor' | 'viewer'>('viewer');
     const [syncNote, setSyncNote] = useState('');
@@ -1539,7 +1512,7 @@ export function App() {
         if (cUser !== null) explicitOutRef.current = false;
     }, [cUser]);
 
-    // خصوصية: لما مفيش حساب مسجّل (بعد تسجيل الخروج أو ضيف)، أي مشروع سحابي كان متخزن على الجهاز لازم يتشال من الجهاز كله
+    // خصوصية: بعد تسجيل الخروج الصريح، أي مشروع سحابي كان متخزن على الجهاز لازم يتشال من الجهاز كله — والمشاريع المحلية القديمة بتفضل
     // (القايمة + سجل النسخ + سجل الملاحظات + النسخة الاحتياطية) — مشاريع الحساب تفضل في السحابة وترجع لما يسجّل دخول تاني.
     useEffect(() => {
         if (cUser !== null || !ready) return;
@@ -2105,14 +2078,7 @@ export function App() {
         if (!cm || !cUser) { setCBlocked(false); return undefined; }
         return cm.watchBlocked(cUser, setCBlocked);
     }, [cm, cUser]);
-    // حالة بريميوم مدى الحياة من لوحة الإدارة: بتفتح ميزات «سلاحك السري» من غير حدود — وحساب مالك الموقع دايمًا بريميوم
-    useEffect(() => {
-        if (!cm || !cUser) { setCPremium(false); setPremVal(null); return undefined; }
-        if (cUser.uid === ADMIN_UID) { setCPremium(true); setPremVal(true); }
-        cm.loadPremiumValue(cUser).then((v) => { setPremVal(v); setCPremium((prev) => prev || premiumActive(v)); }).catch(() => undefined);
-        return cm.watchPremium(cUser, (on) => { setCPremium(on || cUser.uid === ADMIN_UID); });
-    }, [cm, cUser]);
-    // عداد المحاولات المجانية لـ«سلاحك السري»: سحابي لكل حساب — القواعد بتمنع التصفير أو المسح من جهاز المستخدم
+    // عدّاد استخدام «سلاحك السري» القديم: بيتحمّل للتوافق بس، ومش بيقفل أي ميزة (كل المميزات مجانية حاليًا)
     useEffect(() => {
         if (!cm || !cUser) { setAiUsage(null); setAiUsageErr(false); return undefined; }
         let on = true;
@@ -2340,8 +2306,8 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, cloudIds]);
     const openShared = async (cid: string, alsoOpen = true) => {
-        // كضيف مفيش جلسة: بنقول الحقيقة بدل ما الزرار يعمل حاجة من غير ما يقول
-        if (!cUser) { cErr('انت داخل كضيف — المشاريع السحابية محتاجة تسجيل دخول. مشاريعك على الجهاز زي ما هي.'); setLibOpen(true); return false; }
+        // من غير جلسة: بنقول الحقيقة بدل ما الزرار يعمل حاجة من غير ما يقول
+        if (!cUser) { cErr('سجّل الدخول بجوجل الأول عشان تفتح المشاريع السحابية. مشاريعك على الجهاز زي ما هي.'); setLibOpen(true); return false; }
         if (!cm) { cErr('السحابة مش جاهزة دلوقتي — جرّب تاني بعد شوية.'); return false; }
         const existing = libRef.current.list.find((x) => x.cloudId === cid);
         if (existing) { openEntry(existing.id); return true; }
@@ -2466,17 +2432,21 @@ export function App() {
         if (m && cm && cUser && loaded) void openShared(m[1]).catch((e) => cErr(`ما قدرتش أفتح المشروع المشارك: ${humanCode(String((e as Error).message || e))}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cm, cUser, loaded]);
-    const authDo = async (kind: 'in' | 'up' | 'reset') => {
-        if (!cEmail.trim()) { cErr('اكتب البريد الإلكتروني الأول.'); return; }
-        if (kind !== 'reset' && cPw.length < 6) { cErr('كلمة السر لازم يكون 6 حروف أو أكتر.'); return; }
-        const m = cm || await import('./cloud');
+    // الدخول الوحيد: حساب جوجل. أي فشل بيظهر بالمصري مع إمكانية المحاولة تاني من نفس الزرار.
+    const googleDo = async () => {
+        if (cBusy) return;
         setCBusy(true); setCMsg('');
         try {
-            if (kind === 'reset') { await m.resetPw(cEmail); setCMsg('بعتنا لينك تغيير كلمة السر على إيميلك.'); }
-            else { if (kind === 'up') { const r = await m.signUp(cEmail, cPw); setVerifyMsg(r.send.ok ? '' : `اتعمل الحساب بس إيميل التفعيل مابعتش (${r.send.code}). جرّب «ابعت اللينك تاني» بعد شوية.`); setCMsg(''); } else await m.signIn(cEmail, cPw); setCPw(''); }
+            const m = cm || await import('./cloud');
+            await m.signInGoogle();
         } catch (e) {
             const code = String((e as { code?: string }).code || e);
-            cErr(/email-already/.test(code) ? 'البريد الإلكتروني ده مسجل قبل كده، جرّب تسجيل الدخول.' : /weak-password/.test(code) ? 'كلمة السر ضعيف: 6 حروف على الأقل.' : /invalid-email/.test(code) ? 'البريد الإلكتروني مش مظبوط.' : /invalid-credential|wrong-password|user-not-found/.test(code) ? 'البريد الإلكتروني أو كلمة السر غلط.' : `حصلت مشكلة: ${code.slice(0, 80)}`);
+            cErr(/popup-closed|cancelled-popup/.test(code) ? 'قفلت نافذة الدخول قبل ما تكمّل — اضغط «سجّل الدخول بجوجل» وحاول تاني.'
+                : /popup-blocked/.test(code) ? 'المتصفح منع نافذة الدخول. اسمح بالنوافذ المنبثقة للموقع ده وحاول تاني.'
+                : /network/.test(code) ? 'مفيش اتصال دلوقتي — اتأكد من النت وحاول تاني.'
+                : /operation-not-allowed|unauthorized-domain/.test(code) ? 'الدخول بجوجل لسه مش مفعّل على الدومين ده — كلّم صاحب التطبيق.'
+                : /account-exists/.test(code) ? 'الحساب ده مسجل بطريقة دخول تانية قبل كده — كلّم صاحب التطبيق عشان يربطه بجوجل.'
+                : 'مقدرناش نسجّل دخولك بجوجل دلوقتي — حاول تاني بعد شوية.');
         } finally { setCBusy(false); }
     };
     const enableCloud = async () => {
@@ -3287,7 +3257,7 @@ export function App() {
             return;
         }
         parsed.items = uniqueCodes((base || project).items, applyLib(parsed.items, withGlobal(prodLibRef.current)));
-        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, lump: parsed.lump, newProj: newProjRef.current || undefined, mode, skipped: fromPaste ? [] : lastImportSkipped });
+        setImportReview({ items: parsed.items, unresolved: leftOver, lead, base, fromPaste, unknown: fromPaste ? [] : lastImportUnknown, dateCols: fromPaste ? [] : lastImportDateCols, zeroProd: parsed.zeroProd, zeroCrew: parsed.zeroCrew, lump: parsed.lump, newProj: newProjRef.current || undefined, mode, skipped: fromPaste ? [] : lastImportSkipped, skippedTotal: fromPaste ? 0 : lastImportSkippedTotal, headings: fromPaste ? [] : lastImportHeadings });
     };
     // معدلات إنتاجية جديدة: بند دخل المشروع ومفيش معدل مسجل ليه ← النظام يقدّر المعدل ويدققه،
     // والقايمة الكاملة بتتعرض على الأدمن بس — يعتمد بند بند أو «اعتمد كل البنود»، ومفيش معدل بيتبنّى من غير اعتماده
@@ -3678,6 +3648,8 @@ export function App() {
             lastImportUnknown = auto.unknown || [];
             lastImportDateCols = auto.dateCols || [];
             lastImportSkipped = auto.skipped || [];
+            lastImportSkippedTotal = auto.skippedTotal || lastImportSkipped.length;
+            lastImportHeadings = auto.headings || [];
             if (auto.lines.length > 5000) { setImportNote('الملف فيه أكتر من 5000 بند. قسّمه على أكتر من مشروع.'); return; }
             if (auto.needMap) { setMapSheets(sheets); setMapFileName(file.name); setMapGuessed(auto.lines.length > 0); setImportNote(auto.lines.length ? 'الأعمدة اتخمّنت من المحتوى. راجعها قبل الاستيراد.' : 'مقدرتش أحدد أعمدة البنود لوحدي. اختارها من الشاشة اللي ظهرت.'); return; }
             offerImport(auto.lines, `اتقرأ الملف${auto.sheets.length > 1 ? ` (${auto.sheets.length} أوراق)` : ''}: ${auto.sheets.map((x) => `${x.name} (${arBand(x.count)})`).join('، ')}.${auto.skipped.length ? ` ${arRow(auto.skipped.length)} مش بنود مااتضافوش — شوفهم في تقرير الاستيراد.` : ''} `, file.name);
@@ -3735,6 +3707,8 @@ export function App() {
             lastImportUnknown = auto.unknown || [];
             lastImportDateCols = auto.dateCols || [];
             lastImportSkipped = auto.skipped || [];
+            lastImportSkippedTotal = auto.skippedTotal || lastImportSkipped.length;
+            lastImportHeadings = auto.headings || [];
             if (!auto.lines.length) { setImportNote('ما لقيتش بنود في الملف ده. اتأكد إنه نفس شكل مقايسة Excel.'); return; }
             const parsed = parseBOQ(auto.lines.join('\n'));
             if (!parsed.items.length) { setImportNote('الملف اتقرا بس مفيش سطر بند واضح (اسم + كمية + وحدة).'); return; }
@@ -3844,8 +3818,8 @@ export function App() {
     const priceSplit = useMemo(() => {
         let conf = 0, est = 0, none = 0, unk = 0;
         project.items.forEach((it) => {
-            const v = (it.qty || 0) * (it.rate || 0);
-            if (!(it.rate > 0)) none += 1;
+            const v = costOf(it);
+            if (!(v > 0)) none += 1;
             // «مؤكد» = سعر جه من ملفه أو كتبه بنفسه. قاعدة الأسعار وتقدير النظام وسعر بلا مصدر = تقديري
             else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v;
             else { est += v; if (!it.rateSrc) unk += v; }
@@ -4121,17 +4095,15 @@ export function App() {
     };
 
     const hasHint = (() => { try { return sessionStorage.getItem('boq.authhint') === '1'; } catch (e) { return false; } })();
-    // الدخول الصريح لازم يفتح شاشة الدخول حتى لو فيه مشاريع محفوظة على الجهاز (كانت بتتخطى لشاشة «تحب تبدأ إزاي؟»)
-    const guestOn = guestFlag || (hasLocalLib && !forceAuth);
-    const goAuth = () => { setForceAuth(true); setGuestFlag(false); setChosenFlag(false); setSetupOpen(false); setLibOpen(false); };
-    // الجلسة لسه بتتأكد (cUser === undefined): مفيش أي واجهة ضيف ولا شاشة دخول قبل ما النتيجة تبان
+    // مفيش وضع ضيف: من غير حساب جوجل مفيش دخول للتطبيق، والمشاريع المحلية القديمة بتفضل على الجهاز لحد الدخول
+    // الجلسة لسه بتتأكد (cUser === undefined): مفيش شاشة دخول قبل ما النتيجة تبان
     // شبكة أمان: أول تحميل بعد نشر جديد بينزل الحزمة الجديدة ويسجّل الـservice worker، وساعات بياخد أكتر من ٦ ثواني
     // فالتايمر بقى ٢٠ ثانية — والتحقق لما يوصل التطبيق بيكمل لوحده من غير ما يطلب من حد يعمل reload
     const [authWaitOver, setAuthWaitOver] = useState(false);
     useEffect(() => { const t = window.setTimeout(() => setAuthWaitOver(true), 20000); return () => window.clearTimeout(t); }, []);
     // استكمال تلقائي: لو فيه مشروع مفتوح قبل كده، التطبيق بيفتحه بدل ما يقف على «تحب تبدأ إزاي؟»
     // بعد الدخول بالحساب كان بيقف على قايمة مشاريع من غير أي رسالة — والمستخدم فاكر إن التطبيق معلّق.
-    // استكمال تلقائي بعد الدخول: مرة واحدة لكل حساب (أو للضيف) — مش مرة واحدة للصفحة كلها،
+    // استكمال تلقائي بعد الدخول: مرة واحدة لكل حساب — مش مرة واحدة للصفحة كلها،
     // عشان لو حد خرج ودخل تاني الشاشة ما تقفش على «تحب تبدأ إزاي؟» من غير أي حركة.
     const autoOpenKey = useRef<string | null>(null);
     // آخر مشروع محفوظ في الحساب بيتقرا مرة واحدة لكل حساب — الإفكت بيتنادي كذا مرة مع تحديث قايمة السحابة
@@ -4148,16 +4120,16 @@ export function App() {
     };
     useEffect(() => {
         if (!ready || !loaded) return;
-        if (!(cUser || guestOn) || chosenFlag || setupOpen) return;
-        const key = cUser ? cUser.uid : 'guest';
+        if (!cUser || chosenFlag || setupOpen) return;
+        const key = cUser.uid;
         if (autoOpenKey.current === key) return;
         const cur = libRef.current.current;
         const entry = libRef.current.list.find((e) => e.id === cur && !e.broken);
         if (entry) {
             // مين صاحب المشروع؟ مربوط بحساب = لازم يبان في قايمة الحساب اللي داخل دلوقتي.
-            // مش مربوط بحساب = مشروع الجهاز، وبنفتحه تلقائيًا للضيف بس — لو داخل بحساب مش بنفتحه،
+            // مش مربوط بحساب = مشروع محلي قديم على الجهاز، ومش بنفتحه تلقائيًا —
             // لأن ممكن يكون مشروع حساب تاني اتسجّل خروجه على نفس الجهاز — وبنكمّل لمشروع الحساب.
-            const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : !cUser;
+            const owned = entry.cloudId ? cRows.some((r) => r.id === entry.cloudId) : false;
             if (owned) {
                 autoOpenKey.current = key;
                 setChosenFlag(true);
@@ -4183,11 +4155,11 @@ export function App() {
             const ok = await openShared(target);
             if (ok) setChosenFlag(true); else autoOpenKey.current = null;
         })();
-    }, [ready, loaded, cUser, guestOn, chosenFlag, setupOpen, cRows, cloudLoaded]);
+    }, [ready, loaded, cUser, chosenFlag, setupOpen, cRows, cloudLoaded]);
 
     const authPending = cUser === undefined && !authWaitOver;
-    // لو الجلسة ما اتأكدتش خلال الست ثواني: شاشة محايدة بحاول تاني — مش ضيف ومش شاشة دخول
-    const stage = setupOpen ? 'setup' : (cUser === undefined && !guestFlag) ? (authWaitOver ? 'stalled' : 'loading') : !(cUser || guestOn) ? 'auth' : !chosenFlag ? 'choose' : 'app';
+    // لو الجلسة ما اتأكدتش: شاشة محايدة بحاول تاني — مش شاشة دخول
+    const stage = setupOpen && cUser ? 'setup' : cUser === undefined ? (authWaitOver ? 'stalled' : 'loading') : !cUser ? 'auth' : !chosenFlag ? 'choose' : 'app';
     const pinnedItems = useMemo(() => project.items.filter((it) => (it.pin || 0) > 0), [project.items]);
     // صيغة العدد الصح للبنود المثبّتة
     const pinsAr = (n: number) => n === 1 ? 'بند واحد' : n === 2 ? 'بندين' : n <= 10 ? `${n} بنود` : `${n} بند`;
@@ -4261,32 +4233,23 @@ export function App() {
         </div>, document.body) : null;
     if (stage !== 'app') {
         const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
-        const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); setGuestFlag(false); setForceAuth(true); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
+        const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
         const landing = stage === 'auth';
-        const goLogin = () => { const el = document.getElementById('boq-login'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.querySelector('input'); if (f) (f as HTMLInputElement).focus({ preventScroll: true }); setToast('تسجيل الدخول تحت: اكتب إيميلك وكلمة السر واضغط «تسجيل الدخول».'); } else { setToast('تسجيل الدخول من قائمة المستخدم اللي فوق.'); } };
+        const goLogin = () => { const el = document.getElementById('boq-login'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
             <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
                 <p className="lp-sub lp-chain"><span>مقايسة عربية</span><i aria-hidden="true">→</i><span>مسار حرج (CPM)</span><i aria-hidden="true">→</i><span>جانت قابل للتصدير</span></p>
                 <p className="lp-sub2">من ملف المقايسة لجدول جاهز للتنفيذ، بالعربي ومن الموبايل.</p>
-                <div className="lp-cta"><button type="button" className="lp-start" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button><button type="button" className="lp-ghost" onClick={goLogin}>عندي حساب — تسجيل الدخول</button></div>
+                <div className="lp-cta"><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button></div>
+                <p className="lp-sub2"><b>{FREE_ALL_TXT}</b> — الدخول بحساب جوجل بس، وبعده كل حاجة مفتوحة: الجدول والتكلفة و«سلاحك السري» والمحاكاة والتصدير.</p>
                 <figure className="lp-shot lp-hero-shot"><div className="lp-frame"><i /><i /><i /></div><img src={lpGantt} alt="الجدول الزمني والمسار الحرج" decoding="async" /></figure>
             </section>
             <section className="lp-price" id="boq-price" aria-labelledby="boq-price-h">
-                <h2 id="boq-price-h">الأسعار</h2>
-                <div className="lp-price-grid">
-                    <div className="lp-price-card"><b>{PRICE_MONTHLY_TXT}</b><span>دفعة واحدة كل 30 يوم</span></div>
-                    <div className="lp-price-card is-best"><b>{PRICE_YEARLY_TXT}</b><span>دفعة واحدة كل 365 يوم · توفير{'\u00A0'}{PRICE_SAVE.toLocaleString('en-US')}{'\u00A0'}ج.م عن الشهري</span></div>
-                </div>
-                <p className="lp-price-note">{TRIAL_TXT} — وبعدها الاشتراك بيفتح كل ميزات «سلاحك السري» بلا حدود على حسابك.</p>
-                <p className="lp-price-note">مفيش خصم تلقائي ومفيش بطاقة: بتدفع على واتساب مرة واحدة، وبنفعّل حسابك للمدة اللي دفعت عنها. لو مجددتش، ميزات بريميوم بتتقفل وبياناتك بتفضل موجودة ومقروءة.</p>
-                <div className="lp-cta">
-                    <div className="lp-price-cta">
-                        <a className="lp-start" href={waPlanUrl('monthly')} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
-                        <a className="lp-start is-alt" href={waPlanUrl('yearly')} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
-                    </div>
-                </div>
+                <h2 id="boq-price-h">{FREE_ALL_TXT}</h2>
+                <p className="lp-price-note">مفيش اشتراك ومفيش بطاقة ومفيش فترة تجربة بعدّاد: سجّل دخولك بجوجل واستخدم كل المميزات — استيراد المقايسة، المسار الحرج، التكلفة، «سلاحك السري»، المحاكاة، والتصدير.</p>
+                <div className="lp-cta"><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button></div>
             </section></>}
             {!landing && <aside className="boq-ob-side" aria-hidden="true">
             <div className="boq-ob-side-top"><span className="boq-logo-mark is-img"><img src={logoIcon} alt="" /></span><b>جدول</b></div>
@@ -4298,7 +4261,7 @@ export function App() {
                     <li>تكلفة وإنتاجية ومتابعة تنفيذ — بالعربي بالكامل</li>
                 </ul>
             </div>
-            <p className="boq-ob-side-foot">14 يوم تجربة كاملة — بدون بطاقة</p>
+            <p className="boq-ob-side-foot">{FREE_ALL_TXT} — الدخول بجوجل بس</p>
                 </aside>}<div className="boq-ob-card" id={landing ? 'boq-login' : undefined}>
             {brand}
             {stage === 'loading' && <p className="boq-p">لحظة…</p>}
@@ -4310,18 +4273,12 @@ export function App() {
             {stage === 'auth' && <>
                 {steps(1)}
                 <h1 className="boq-ob-h">تسجيل الدخول</h1>
-                <p className="boq-p">أهلاً بيك. سجّل دخولك عشان مشاريعك تتحفظ وتفتحها من أي جهاز، أو ادخل كضيف وجرّب التطبيق من غير حساب.</p>
+                <p className="boq-p">أهلاً بيك. الدخول بحساب جوجل بس — و{FREE_ALL_TXT}، من غير اشتراك ومن غير فترة تجربة.</p>
                 <div className="boq-ob-form">
-                    <label className="boq-field"><span>البريد الإلكتروني</span><input type="email" autoComplete="email" placeholder="مثال: name@mail.com" value={cEmail} onChange={(e) => setCEmail(e.target.value)} /></label>
-                    <label className="boq-field"><span>كلمة السر</span><input type="password" autoComplete="current-password" placeholder="6 حروف أو أكتر" value={cPw} onChange={(e) => setCPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && cEmail && cPw) void authDo('in'); }} /></label>
-                    <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void authDo('in')}>ادخل</button>
-                    <button type="button" className="boq-btn boq-auth2" disabled={cBusy} onClick={() => void authDo('up')}>إنشاء حساب</button>
-                    <button type="button" className="boq-linkbtn" disabled={cBusy} onClick={() => void authDo('reset')}>نسيت كلمة السر</button>
+                    <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button>
                 </div>
                 {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
-                <div className="boq-ob-or"><span>أو</span></div>
-                <button type="button" className="boq-btn boq-ob-guest" onClick={() => setGuestFlag(true)}>ادخل كضيف (تجربة بدون حساب)</button>
-                <p className="boq-caption">الضيف شغله بيتحفظ على جهازه بس، وتقدر تعمل حساب بعدين من قائمة المستخدم اللي فوق.</p>
+                <p className="boq-caption">مشاريعك بتتحفظ في حسابك وتفتحها من أي جهاز. لو كان عندك مشاريع على الجهاز ده من قبل، هتلاقيها بعد الدخول في «مشاريعك على الجهاز» وتقدر تحفظها في حسابك — مش بتتمسح.</p>
             </>}
             {stage === 'choose' && <>
                 {steps(2)}
@@ -4345,6 +4302,7 @@ export function App() {
                 <SectorTemplates onApply={applyTemplate} />
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
+                    {lib.list.some((entry) => !entry.cloudId) ? <p className="boq-caption">المشاريع اللي «على الجهاز بس» دي كانت محفوظة هنا قبل الدخول — افتح أي مشروع واحفظه في حسابك من «احفظ في السحابة» عشان يفتح من أي جهاز. مفيش حاجة اتمسحت.</p> : null}
                     {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" aria-label={`افتح مشروع ${entry.name || 'بدون اسم'}`} onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
                 </>}
                 {cUser && cRows.length > 0 && <>
@@ -4382,7 +4340,7 @@ export function App() {
                 {[[lpGantt, 'الجدول الزمني والمسار الحرج', 'جانت بأسهم العلاقات والبنود الحرجة'], [lpCost, 'التكلفة', 'إجمالي التكلفة وتوزيعها على البنود'], [lpTrack, 'متابعة التنفيذ', 'المخطط مقابل الفعلي والبنود المتأخرة']].map(([src, t, d]) => <figure key={t} className={`lp-shot${src === lpGantt ? ' lp-shot-g' : ''}`}><div className="lp-frame"><i /><i /><i /></div><img src={src} alt={t} decoding="async" /><figcaption><b>{t}</b><span>{d}</span></figcaption></figure>)}
                 {/* إثبات وظيفي بدل أي شهادة أو رقم عميل مخترع: الزائر يفتح التطبيق نفسه على مشروع تجريبي */}
                 <div className="lp-proof-cta">
-                    <button type="button" className="lp-start" onClick={() => setGuestFlag(true)}>شوف التطبيق شغال: افتح مشروع تجريبي</button>
+                    <button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>سجّل الدخول بجوجل وافتح المشروع التجريبي</button>
                 </div>
             </section>
             <section className="lp-mob" aria-labelledby="lp-mob-h">
@@ -4401,7 +4359,7 @@ export function App() {
                 <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
             </section>
             <p className="lp-who">لمهندسي التخطيط ومهندسي المواقع والمقاولين اللي بيشتغلوا من مقايسة.</p>
-            <section className="lp-end"><button type="button" className="lp-start" onClick={() => setGuestFlag(true)}>جرّب بدون حساب</button><p className="boq-caption">إصدار{'\u00A0'}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p></section>
+            <section className="lp-end"><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>سجّل الدخول بجوجل — {FREE_ALL_TXT}</button><p className="boq-caption">إصدار{'\u00A0'}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p></section>
         </>}{cloudDeleteDialog}</div>;
     }
 
@@ -4409,27 +4367,12 @@ export function App() {
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
             <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
-            {isOwner ? null : !cUser ? <div className="boq-trial is-guest" role="status">
-                <b>أنت بتجرّب جدول كضيف</b>
-                <small>تقدر تجرّب الجدول والتكلفة والتحليل. علشان تجرّب «سلاحك السري»، سجّل الدخول بحساب مجاني.</small>
-                <button type="button" className="boq-btn" onClick={goAuth}>سجّل الدخول</button>
-            </div> : <div className={`boq-trial is-${premiumOn ? 'paid' : trial.phase}`} role="status">
-                <b>{premiumOn ? (premLeft != null ? `بريميوم نشط — باقي ${premLeft} ${premLeft === 1 ? 'يوم' : 'أيام'}` : 'بريميوم نشط') : trialLeftTxt(trial)}</b>
-                <small>{premiumOn
-                    ? (premUntil ? `ينتهي في ${fmtDate(parseISO(premUntil.expiresAt.slice(0, 10)))} · ${PLAN_LABEL[premUntil.plan]}` : 'بلا تاريخ انتهاء')
-                    : trial.phase === 'expired' ? 'ميزات «سلاحك السري» مقفولة، وكل بياناتك موجودة ومقروءة.'
-                    : trial.phase === 'ending' ? 'آخر أيام التجربة — اشترك وكمّل من غير انقطاع.'
-                    : 'تجربة كاملة لكل ميزات «سلاحك السري».'}</small>
-                {!premiumOn && trial.phase === 'active' ? <small className="boq-trial-after">لما التجربة تخلص: الميزات بتتقفل وكل بياناتك بتفضل موجودة ومقروءة. الاشتراك بيتم بالتواصل معانا على واتساب — مفيش خصم تلقائي ومفيش بطاقة.</small> : null}
-                {!premiumOn ? <>
-                    <div className="boq-trial-cta">
-                        <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك على واتساب</a>
-                        <small>ابعت لصاحب التطبيق على واتساب. بعد الاتفاق هيفعّل الاشتراك على حسابك يدويًا. مفيش مدة رد ثابتة معلنة.</small>
-                    </div>
-                </> : null}
-            </div>}
+            <div className="boq-trial is-paid" role="status">
+                <b>{FREE_ALL_TXT}</b>
+                <small>كل المميزات مفتوحة لحسابك — «سلاحك السري» والمحاكاة والتصدير من غير حدود.</small>
+            </div>
             <div className="boq-usermenu is-side">
-                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : (prof.name || 'ضيف')); return <>
+                {(() => { const uname = cUser ? (prof.name || (cUser.email || '').split('@')[0]) : '…'; return <>
                 <button type="button" className="boq-userchip" aria-expanded={userMenu} aria-haspopup="menu" onClick={() => setUserMenu(!userMenu)}>
                     <span className="boq-useravatar" aria-hidden>{uname.trim().slice(0, 1)}</span>
                     <span className="boq-username">{authPending ? 'بنأكد جلستك…' : `مرحبا، ${uname}`}</span>
@@ -4440,12 +4383,11 @@ export function App() {
                     <div className="boq-userdrop" role="menu">
                         <div className="boq-userdrop-who">
                             <span className="boq-useravatar is-big" aria-hidden>{uname.trim().slice(0, 1)}</span>
-                            <span className="boq-userdrop-ids"><b>{uname}</b>{cUser ? <small dir="ltr">{cUser.email}</small> : <small>داخل كضيف — الشغل على جهازك بس</small>}</span>
+                            <span className="boq-userdrop-ids"><b>{uname}</b>{cUser ? <small dir="ltr">{cUser.email}</small> : null}</span>
                         </div>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setPage('account'); window.scrollTo({ top: 0 }); }}>إدارة الحساب</button>
                         <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setLibOpen(true); }}>مكتبة المشاريع</button>
                         {cUser ? <button type="button" role="menuitem" className="is-danger" onClick={doLogout}>تسجيل خروج</button> : null}
-                        {cUser === null ? <button type="button" role="menuitem" onClick={() => { setUserMenu(false); setGuestFlag(false); setChosenFlag(false); setForceAuth(true); }}>تسجيل الخروج</button> : null}
                     </div>
                 </>}
                 </>; })()}
@@ -4476,13 +4418,11 @@ export function App() {
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
                     <button type="button" className="boq-btn boq-sidelib" onClick={() => setLibOpen(true)}>مكتبة المشاريع</button>
-                    {cUser === null ? <button type="button" className="boq-btn boq-sidecloud" aria-label="سجّل الدخول عشان تفتح السحابة" onClick={goAuth}><IcoCloud />سجّل الدخول عشان تفتح السحابة</button>
-                        : cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" aria-label="احفظ المشروع في السحابة" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
+                    {cUser && !current.cloudId && !cBlocked ? <button type="button" className="boq-btn boq-sidecloud" aria-label="احفظ المشروع في السحابة" disabled={cBusy} onClick={() => void enableCloudFor(current.id)}>{cSavingId === current.id ? <><Spin />بيتحفظ...</> : <><IcoCloud />احفظ في السحابة</>}</button> : null}
                             {libOpen && createPortal(<div className="boq-modal-back" onClick={() => setLibOpen(false)}>
                         <div className="boq-modal" role="dialog" aria-label="مكتبة المشاريع" onClick={(e) => e.stopPropagation()}>
                             <div className="boq-modal-head"><h2>مكتبة المشاريع ({arProj(lib.list.length)})</h2><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setLibOpen(false)}>×</button></div>
                             <p className="boq-note">كل مشاريعك في مكان واحد: افتح، غيّر الاسم، اعمل نسخة (حفظ باسم)، احفظ في السحابة أو امسح. المشروع المحفوظ في حسابك بيتزامن أوتوماتيك مع كل تعديل.</p>
-                            {cUser === null && <div className="boq-cloudgate"><div><b>انت داخل كضيف</b> — المشاريع محفوظة على الجهاز ده بس ومش هتتفتح من جهاز تاني.</div><button type="button" className="boq-btn is-primary" onClick={goAuth}>سجّل دخول / اعمل حساب</button></div>}
                             <button type="button" className="boq-libnew" onClick={() => { setLibOpen(false); newProject(); }}>+ افتح مشروع جديد</button>
                             <div className="boq-liblist">
                                 {uniqueLib(lib.list).map((entry) => <div key={entry.id} className={`boq-librow${entry.id === current?.id ? ' is-current' : ''}`}>
@@ -4574,7 +4514,8 @@ export function App() {
                                 {(() => { const z = Math.max(importReview.lump || 0, importReview.items.filter((it) => it.unit === 'عدد' && /مقطوع/.test(it.name)).length); return z ? <li className="is-bad"><b>{arBand(z)}</b> من البنود وحدتها مقطوعية (LS) واتسجلت «عدد»: مفيش وحدة مقطوعية منفصلة في التطبيق. السعر والكمية زي ما في الملف، بس راجع إن الكمية 1 والسعر هو إجمالي المقطوعية.</li> : null; })()}
                                 {importReview.zeroProd ? <li><b>{arBand(importReview.zeroProd)}</b> من البنود إنتاجيتها صفر في الملف، فاتحط معدل افتراضي للوحدة بدلها. راجعها.</li> : null}
                                 {importReview.zeroCrew ? <li><b>{arBand(importReview.zeroCrew)}</b> من البنود عدد أطقمها صفر في الملف، فاتحط طاقم تقديري بدله. راجعه.</li> : null}
-                                {importReview.skipped.length ? <li>صفوف مااتضافتش: {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{importReview.skipped.length > 6 ? ` و${importReview.skipped.length - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
+                                {(importReview.skippedTotal || importReview.skipped.length) ? <li>صفوف مااتضافتش ({importReview.skippedTotal || importReview.skipped.length}): {importReview.skipped.slice(0, 6).map((row) => `صف ${row.row}${row.text ? ` «${row.text.slice(0, 40)}»` : ''} (${row.why})`).join('، ')}{(importReview.skippedTotal || importReview.skipped.length) > 6 ? ` و${(importReview.skippedTotal || importReview.skipped.length) - 6} تاني` : ''} — لو أي صف منهم بند حقيقي، عدّل الملف واستورد تاني.</li> : null}
+                                {importReview.headings && importReview.headings.length ? <li>عناوين أقسام اتقرت من الملف ومش بنود: {importReview.headings.slice(0, 8).map((h) => `«${h.slice(0, 50)}»`).join('، ')}{importReview.headings.length > 8 ? ` و${importReview.headings.length - 8} تاني` : ''} — البنود اللي تحت كل عنوان اتوسمت بيه، راجع إن مفيش سطر كلام اتقرا عنوان بالغلط.</li> : null}
                                 <li>بمعدل إنتاجية موثق: <b>{arBand(importReview.items.filter((it) => it.prodSrc === 'lib' || it.prodSrc === 'user' || it.prodSrc === 'file' || normFor(it.name)).length)}</b> ({importReview.items.filter((it) => normFor(it.name)?.id.startsWith('kb')).length} من قاعدة المعرفة، والباقي من جدول المعدلات أو مكتبتك)</li>
                                 <li>بتقدير عام من غير مصدر: <b>{arBand(importReview.items.filter((it) => it.prodSrc !== 'lib' && it.prodSrc !== 'user' && it.prodSrc !== 'file' && !normFor(it.name)).length)}</b> — راجع مددهم بعد الاستيراد</li>
                                 {importReview.unresolved.length ? <li>سطور مترددة مش هتتضاف: <b>{importReview.unresolved.length}</b><details className="boq-details" style={{ marginTop: 6 }}><summary>اعرضهم كلهم ({importReview.unresolved.length})</summary><ul className="boq-issues is-scroll">{importReview.unresolved.map((row, i) => <li key={i}>{row}</li>)}</ul></details></li> : null}
@@ -4634,13 +4575,6 @@ export function App() {
                     <div className="boq-verline" title="رقم النسخة الحالية — قوله للدعم لو حصلت مشكلة">إصدار{"\u00A0"}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</div>
         </aside>
         <main className={`boq-main boq-pg-${page}`}>
-            {cUser && !isOwner && trial.phase !== 'active' ? <div className={`boq-trialbar is-${trial.phase}`} role="status">
-                <b>{trial.phase === 'expired' ? 'التجربة خلصت — ميزات «سلاحك السري» مقفولة، وبياناتك كلها موجودة ومقروءة.' : `فاضل ${trial.daysLeft} ${trial.daysLeft === 1 ? 'يوم' : 'أيام'} على آخر التجربة.`}</b>
-                <div className="boq-trial-cta">
-                    <a className="boq-btn is-primary" href={waUrl('أهلاً، عايز أشترك في بريميوم تطبيق جدول («سلاحك السري»).')} target="_blank" rel="noreferrer">اشترك على واتساب</a>
-                        <small>ابعت لصاحب التطبيق على واتساب. بعد الاتفاق هيفعّل الاشتراك على حسابك يدويًا. مفيش مدة رد ثابتة معلنة.</small>
-                </div>
-            </div> : null}
         {(() => {
             // نسخة تجريبية قديمة عدّلها المستخدم: ممنوع نكتب عليها من نفسنا — بنعرض عليه التحديث وبنستنى ضغطته
             const staleEdited = lib.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed && e.project.demoSeed !== DEMO_SEED && demoWasEdited(e));
@@ -4672,8 +4606,8 @@ export function App() {
             <span className="gd-top-user">
                 <span className="gd-top-av" aria-hidden>{(cUser ? (prof.name || cUser.email || 'م') : (prof.name || 'ض')).trim().slice(0, 1)}</span>
                 <span className="gd-top-who">
-                    <b>{cUser ? (prof.name || (cUser.email || '').split('@')[0]) : (authPending ? '…' : (prof.name || 'ضيف'))}</b>
-                    <small>{cUser ? (prof.company || prof.title || 'مدير المشروع') : 'جرّب بدون حساب'}</small>
+                    <b>{cUser ? (prof.name || (cUser.email || '').split('@')[0]) : '…'}</b>
+                    <small>{cUser ? (prof.company || prof.title || 'مدير المشروع') : ''}</small>
                 </span>
             </span>
             {(() => {
@@ -5334,16 +5268,6 @@ export function App() {
         })()}
         </section>}
 
-        {page === 'ai' && cUser && !trialOn && !premiumOn ? <section className="boq-sec" id="boq-trial-over"><div className="boq-upgrade">
-            <span className="boq-upgrade-badge">التجربة خلصت</span>
-            <h3>ميزات «سلاحك السري» اتقفلت بعد 14 يوم تجربة</h3>
-            <p>مشاريعك وبياناتك كلها موجودة ومقروءة زي ما هي — الجدول والتكلفة والتقارير شغالين. اللي اتقفل هو ميزات بريميوم بس.</p>
-            <p><b>{PRICE_MONTHLY_TXT}</b> أو <b>{PRICE_YEARLY_TXT}</b> (توفير{'\u00A0'}{PRICE_SAVE.toLocaleString('en-US')}{'\u00A0'}ج.م)</p>
-            <div className="boq-trial-cta">
-                <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('monthly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.monthly}</a>
-                <a className="boq-btn boq-upgrade-cta" href={waPlanUrl('yearly', current?.name)} target="_blank" rel="noreferrer">{PLAN_BTN.yearly}</a>
-            </div>
-        </div></section> : null}
         {page === 'ai' && <Suspense fallback={null}><Assistant project={project} schedule={schedule} name={current.name} onApply={(next) => update(next)} onCloseGap={(day) => {
             if (current.role === 'viewer') return;
             const attempt = proposeGapClosure(project, day, (p) => applyCalDates(p, compute(p)));
@@ -5351,7 +5275,7 @@ export function App() {
             projectRef.current = attempt.project;
             update(attempt.project);
             setToast(`الأيام الفاضية قلت من ${attempt.beforeCount} لـ ${attempt.afterCount}.`);
-        }} onOpenItem={(id) => { setPage('items'); setOpenId(id); setItemsShown((n) => Math.max(n, 400)); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 160); }} premium={premiumOn || trialOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
+        }} onOpenItem={(id) => { setPage('items'); setOpenId(id); setItemsShown((n) => Math.max(n, 400)); window.setTimeout(() => { const el = document.querySelector(`[data-iid="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 160); }} premium={premiumOn} authReady={cUser !== undefined} signedIn={!!cUser} onSignIn={() => { setPage('account'); window.scrollTo({ top: 0 }); }} usage={aiUsage} usageError={aiUsageErr} usageErrorCode={aiUsageCode} onRetryUsage={() => { setAiUsage(null); setAiUsageErr(false); setAiUsageTick((t) => t + 1); }} onConsume={consumeAi} /></Suspense>}
         {page === 'admin' && cUser && <>
             <section className="boq-sec">
                 <button type="button" className="boq-btn is-quiet" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>؟ قواعد الترتيب</button>
@@ -5952,14 +5876,8 @@ export function App() {
             {fileMsg && <p className="boq-export-msg is-ok" role="status">{fileMsg}</p>}
             <div className="boq-sub">الحساب والسحابة</div>
             {cUser === undefined ? <Caption>بيحمّل الحساب…</Caption> : !cUser ? <>
-                <Paragraph>سجّل ببريد إلكتروني وكلمة سر (مجاني) عشان مشاريعك تتحفظ في السحابة وتفتحها من أي جهاز وتشاركها. من غير حساب الشغل بيفضل على جهازك زي ما هو.</Paragraph>
-                <div className="boq-lib-add boq-auth">
-                    <input className="boq-input" type="email" autoComplete="email" placeholder="البريد الإلكتروني" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
-                    <input className="boq-input" type="password" autoComplete="current-password" placeholder="كلمة السر (6 حروف أو أكتر)" value={cPw} onChange={(e) => setCPw(e.target.value)} />
-                    <button type="button" className="boq-btn is-primary" disabled={cBusy || !cEmail || !cPw} onClick={() => void authDo('in')}>دخول</button>
-                    <button type="button" className="boq-btn" disabled={cBusy || !cEmail || !cPw} onClick={() => void authDo('up')}>إنشاء حساب</button>
-                    <button type="button" className="boq-btn is-quiet" disabled={cBusy || !cEmail} onClick={() => void authDo('reset')}>نسيت كلمة السر</button>
-                </div>
+                <Paragraph>الدخول بحساب جوجل بس، و{FREE_ALL_TXT}.</Paragraph>
+                <div className="boq-tools"><button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button></div>
             </> : <>
                 {cBlocked ? <p className="boq-note">الإدارة أوقفت الحفظ والمزامنة السحابية لحسابك. شغلك على جهازك شغال عادي ومحفوظ محلياً.</p> : null}
                 <Paragraph>داخل بحساب <b dir="ltr">{cUser.email}</b>{cUser.emailVerified ? '' : ' (البريد الإلكتروني لسه متفعّلش: المشاريع اللي بتتشارك بالبريد الإلكتروني مش هتظهر لحد ما تفعّله من البريد الإلكتروني اللي بعتناه)'}.</Paragraph>
@@ -6205,7 +6123,7 @@ export function App() {
         </main>
         <nav className="boq-tabbar" aria-label="الأقسام">
             {nav.filter((entry) => TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}
-            <button type="button" className={`${!TAB_MAIN.includes(page) || moreOpen ? 'is-on' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><i>⋯</i><span>المزيد</span></button>
+            <button type="button" className={`${moreOpen || (!TAB_MAIN.includes(page) && page !== 'home') ? 'is-on' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><i>⋯</i><span>المزيد</span></button>
             {moreOpen && createPortal(<>
             <div className="boq-more-back" onClick={() => setMoreOpen(false)} />
             <div className="boq-more" role="menu"><div className="boq-more-head"><strong>المزيد</strong><button type="button" className="boq-x" aria-label="اقفل" onClick={() => setMoreOpen(false)}>×</button><div className="boq-moresel"><span className="boq-caption">المشروع الحالي</span><select value={current.id} aria-label="اختار المشروع" onChange={(event) => { switchTo(event.target.value); setMoreOpen(false); }}>{lib.list.map((entry) => { const same = lib.list.filter((x) => x.name === entry.name); const idx = same.findIndex((x) => x.id === entry.id) + 1; return <option key={entry.id} value={entry.id}>{`${entry.name}${same.length > 1 ? ` (${idx})` : ''}`}</option>; })}</select></div></div>{nav.filter((entry) => !TAB_MAIN.includes(entry.id)).map((entry) => <button key={entry.id} type="button" role="menuitem" className={page === entry.id ? 'is-on' : ''} onClick={() => { setMoreOpen(false); setPage(entry.id); window.scrollTo({ top: 0 }); }}><i><NavIco k={entry.id} /></i><span>{entry.label}</span></button>)}<button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setLibOpen(true); }}><i><NavIco k="projects" /></i><span>مكتبة المشاريع</span></button></div>
@@ -6220,7 +6138,7 @@ export function App() {
             onPickItem={(id) => { setOpenId(id); setPage('items'); setItemsShown((n) => Math.max(n, 400)); window.scrollTo({ top: 0 }); }}
         />
         {toast ? <div className="boq-toast" role="status">{toast}{undo ? <button type="button" className="boq-linkbtn" style={{ marginInlineStart: 10, color: 'inherit', textDecoration: 'underline' }} onClick={() => { if (staleBlock) { setToast('التراجع ما اتحفظش: تاب تاني عدّل نفس المشروع بعد ما فتحت الصفحة دي. اعمل ريفريش وكرّر — شغلك اللي في التاب التاني ما اتغيّرش.'); return; } const fn = undo; setUndo(null); setToast(''); fn(); }}>تراجع</button> : null}</div> : null}
-        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped) => { lastImportSkipped = skipped || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
+        {mapSheets && <ImportMapDialog guessed={mapGuessed} sheets={mapSheets} onClose={() => setMapSheets(null)} onImport={(lines, note, skipped, skippedTotal, headings) => { lastImportSkipped = skipped || []; lastImportSkippedTotal = skippedTotal ?? lastImportSkipped.length; lastImportHeadings = headings || []; lastImportUnknown = []; lastImportDateCols = []; setMapSheets(null); offerImport(lines, `${note} `, mapFileName); }} />}
         {pendingImport && (() => {
             const names = new Set(project.items.map((it) => `${it.name}|${it.qty}`));
             const dup = pendingImport.lines.filter((l) => { const f = l.split('\t'); return names.has(`${f[0]}|${Number(f[1])}`); }).length;

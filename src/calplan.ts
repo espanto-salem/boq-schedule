@@ -1,7 +1,7 @@
 // D-16: حساب الجدول بتقويم لكل بند (زي بريمافيرا).
 // الحساب بيتعمل في فضاء "أيام تقويمية" من أول يوم شغل في المشروع، وكل بند بيستخدم تقويمه
 // في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
-import type { Calendar, Item, Project, Schedule } from './boq.ts';
+import { durationOf as boqDurationOf, type Calendar, type Item, type Project, type Schedule } from './boq.ts';
 import { effectiveHolidays } from './egHolidays';
 import { computeHours, hasHoursCal, type HCal } from './hourcal';
 
@@ -115,8 +115,9 @@ export interface CalPlan {
 
 function durationOf(item: Item): number {
     if (typeof item.dur === 'number') return Math.max(0, item.dur);
-    if (item.manual !== undefined && item.manual !== null) return Math.max(0, item.manual);
-    return 0;
+    // نفس مصدر مدة compute(): البند المستورد مدته إنتاجية مشتقة (manual=0, prod=1/أيام)
+    // من 43820a1، فقراءة manual لوحدها كانت بتصفّر كل المدد في محرك التقاويم.
+    return boqDurationOf(item);
 }
 
 /** حساب الجدول بتقويم لكل بند. نفس منطق compute() بس في فضاء الأيام التقويمية. */
@@ -401,7 +402,7 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
         }
         const tfRaw = h.tfMin / 60 / hpd;
         return {
-            ...item, dur: typeof item.dur === 'number' ? item.dur : Math.max(0, item.manual || 0),
+            ...item, dur: durationOf(item),
             es: eOff, ef: fOff, ls: lsOff, lf: lfDay + 1, tf: Math.round(tfRaw), ff: Math.round(h.ffMin / 60 / hpd),
             critical: (typeof h.tfNetMin === 'number' ? h.tfNetMin : h.tfMin) <= 0 && r.total > 0,
             startISO, endISO, lateStartISO: isoAt(base, lsOff), lateEndISO: isoAt(base, lfDay),

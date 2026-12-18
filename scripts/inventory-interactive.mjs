@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, join as joinPath } from 'node:path';
 import puppeteer from '../node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+import { resolveChrome, skipIfAuthWall } from './chrome.mjs';
 
 const ROOT = process.env.BOQ_DIST ? process.env.BOQ_DIST.replace(/\/?$/, '/') : joinPath(process.cwd(), 'dist') + '/';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -17,7 +18,7 @@ const port = server.address().port;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SCREENS = [['الرئيسية', 'home'], ['البنود', 'items'], ['الجدول', 'schedule'], ['التحليل', 'analysis'], ['المتابعة', 'progress'], ['التكلفة', 'cost'], ['إعدادات المشروع', 'settings']];
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+const browser = await puppeteer.launch({ executablePath: resolveChrome('inventory-interactive'), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 const inv = {};
 try {
     const page = await browser.newPage();
@@ -28,6 +29,7 @@ try {
     await page.reload({ waitUntil: 'networkidle2' });
     await wait(1200);
     if (await page.$('.boq-ob-guest')) { await page.click('.boq-ob-guest'); await wait(3500); }
+    await skipIfAuthWall(page, 'inventory-interactive');
     for (let i = 0; i < 12; i++) { if (await page.evaluate(() => !!document.querySelector('.gd-kpi'))) break; await wait(1000); }
     await wait(2500);
     for (const [label, key] of SCREENS) {

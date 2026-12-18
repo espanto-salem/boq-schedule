@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, join as joinPath } from 'node:path';
 import puppeteer from '../node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+import { resolveChrome, skipIfAuthWall } from './chrome.mjs';
 
 const ROOT = process.env.BOQ_DIST ? process.env.BOQ_DIST.replace(/\/?$/, '/') : joinPath(process.cwd(), 'dist') + '/';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -34,7 +35,7 @@ const TARGETS = [
 ];
 const SCREENS = [['الجدول', 'schedule'], ['البنود', 'items'], ['الرئيسية', 'home'], ['التحليل', 'analysis'], ['المتابعة', 'progress'], ['التكلفة', 'cost'], ['إعدادات المشروع', 'settings']];
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+const browser = await puppeteer.launch({ executablePath: resolveChrome('contrast-nodes'), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 const out = [];
 try {
     for (const theme of ['midnight', 'light']) {
@@ -46,6 +47,7 @@ try {
         await page.reload({ waitUntil: 'networkidle2' });
         await wait(1200);
         if (await page.$('.boq-ob-guest')) { await page.click('.boq-ob-guest'); await wait(3500); }
+    await skipIfAuthWall(page, 'contrast-nodes');
         for (let i = 0; i < 12; i++) { if (await page.evaluate(() => !!document.querySelector('.gd-kpi'))) break; await wait(1000); }
         await wait(2000);
         const attr = await page.evaluate(() => document.documentElement.getAttribute('data-boq-theme'));
@@ -125,3 +127,4 @@ for (const r of out) {
 }
 const zero = TARGETS.filter((t) => !cov[t]);
 console.log(JSON.stringify({ total: out.length, fails: fails.length, neverMatched: zero, coverage: cov, rows: fails.slice(0, 20) }, null, 1));
+if (fails.length) process.exit(1);

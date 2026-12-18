@@ -65,14 +65,14 @@ export function AdminPanel({ user }: { user: User }) {
     const premiumUser = async (uid: string, email: string, act: PremiumPlan | null, extend: boolean) => {
         const label = act ? PLAN_LABEL[act] : '';
         if (act && !(await ask({ title: act ? (extend ? 'تمديد بريميوم' : 'تفعيل بريميوم') : 'إلغاء بريميوم', danger: true, label: 'أيوه، كمّل', body: `${extend ? 'تمديد' : 'تفعيل'} بريميوم ${label} لـ ${email}؟ هيتسجل تاريخ انتهاء.` }))) return;
-        if (!act && !(await ask({ title: 'إلغاء بريميوم', danger: true, label: 'أيوه، الغِ', body: `إلغاء بريميوم ${email}؟ هيرجع لحالة ما بعد التجربة (الميزات مقفولة وبياناته مقروءة).` }))) return;
+        if (!act && !(await ask({ title: 'إلغاء بريميوم', danger: true, label: 'أيوه، الغِ', body: `إلغاء بريميوم ${email}؟ هيتشال تسجيل الخطة بس — كل المميزات مجانية حاليًا ومش هتتقفل عليه حاجة.` }))) return;
         setBusy(uid); setActMsg('');
         try {
             await setPremiumPlan(user, uid, act, extend, extend ? undefined : (until || undefined));
             const v = await loadPremiumValue(user, uid).catch(() => null);
             setPremSet((p) => ({ ...p, [uid]: v }));
             const d = premiumDoc(v);
-            setActMsg(act ? `اتفعّل بريميوم ${email} — ${label}${d ? `، بينتهي ${new Date(d.expiresAt).toLocaleDateString('ar-EG-u-nu-latn')}` : ''}.` : `اتلغى بريميوم ${email} — رجع لحالة ما بعد التجربة.`);
+            setActMsg(act ? `اتفعّل بريميوم ${email} — ${label}${d ? `، بينتهي ${new Date(d.expiresAt).toLocaleDateString('ar-EG-u-nu-latn')}` : ''}.` : `اتلغى بريميوم ${email} — اتشال تسجيل الخطة، والمميزات مجانية للكل حاليًا.`);
         } catch (e) { setActMsg(explain(e)); } finally { setBusy(''); }
     };
     const wipeUser = async (uid: string, email: string) => {
@@ -151,15 +151,15 @@ export function AdminPanel({ user }: { user: User }) {
                             <option value="yearly">سنوي · 365 يوم — 2,400 ج.م</option>
                         </select>
                     </div>
-                    <em>كل تفعيل بيسجل الخطة وتاريخ البداية وتاريخ الانتهاء. «مدّد» بيضيف المدة على آخر تاريخ انتهاء لو الحساب لسه نشط. عند الانتهاء الحساب بيرجع لحالة ما بعد التجربة: الميزات مقفولة والبيانات مقروءة.</em>
+                    <em>كل المميزات مجانية حاليًا لكل الحسابات — الخطة هنا تسجيل إداري بس ومش بتقفل ولا بتفتح أي ميزة. كل تفعيل بيسجل الخطة وتاريخ البداية وتاريخ الانتهاء، و«مدّد» بيضيف المدة على آخر تاريخ انتهاء.</em>
                     <span>تاريخ انتهاء مخصص (اختياري)</span>
                     <div className="boq-tools">
                         <input className="boq-input" type="date" dir="ltr" value={until} onChange={(e) => setUntil(e.target.value)} aria-label="تاريخ انتهاء مخصص للاشتراك" />
                         {until ? <button type="button" className="boq-btn is-quiet" onClick={() => setUntil('')}>امسح التاريخ</button> : null}
                     </div>
-                    <em>لو حطيت تاريخ، التفعيل الجاي بينتهي فيه بالظبط (مفيد لترحيل مشترك قديم، أو لاختبار إن الحساب بيرجع لحالة ما بعد التجربة بعد الانتهاء). «مدّد» بيتجاهله.</em>
+                    <em>لو حطيت تاريخ، التفعيل الجاي بينتهي فيه بالظبط (مفيد لترحيل مشترك قديم). «مدّد» بيتجاهله.</em>
                 </div>
-                <Caption>«فعّل بريميوم» بيسجّل الاشتراك بمدة (30 يوم للشهري، 365 للسنوي) بعد تأكيد الدفع على واتساب. «ألغِ» بيرجّع الحساب فورًا لحالة ما بعد التجربة.</Caption>
+                <Caption>«فعّل بريميوم» بيسجّل خطة بمدة (30 يوم للشهري، 365 للسنوي) كتسجيل إداري — التطبيق كله مجاني حاليًا ومفيش دفع ولا قفل على أي حساب.</Caption>
                 <Caption>القائمة دي بتعرض الحسابات اللي استخدمت التزامن السحابي بس. السجل الكامل للحسابات (بما فيها اللي مش سحابي) موجود في لوحة تحكم Firebase — قسم Authentication. كلمات السر مش موجودة هنا ولا في أي حتة تقدر تشوفها: متخزنة مشفّرة عند Google، والاسترجاع بيتم بلينك على إيميل المستخدم نفسه.</Caption>
             </Group>
         </section>

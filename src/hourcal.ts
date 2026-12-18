@@ -1,6 +1,6 @@
 // محرك الساعات (D17أ): حساب الجدول بساعات الشغل الفعلية لتقاويم بريمافيرا (فترات اليوم + استثناءات بساعات جزئية).
 // الوقت بالدقايق من بداية يوم القاعدة. بيتفعّل بس لو التقويم فيه hrs (جاي من استيراد XER).
-import type { CalHours, Item, Project } from './boq.ts';
+import { durationOf as boqDurationOf, type CalHours, type Item, type Project } from './boq.ts';
 
 const DAY_MIN = 1440;
 const DAY_MS = 86400000;
@@ -142,7 +142,7 @@ export function computeHours(project: Project, startMs: number, calOfItem: (it: 
     const durMin = new Map<string, number>();
     items.forEach((it) => {
         const c = calOfItem(it);
-        const days = typeof it.dur === 'number' ? it.dur : (typeof it.manual === 'number' ? it.manual : 0);
+        const days = typeof it.dur === 'number' ? it.dur : boqDurationOf(it); // مدة المستورد إنتاجية مشتقة، مش manual (43820a1)
         const dayRounded = Math.ceil(Math.max(0, days) - 1e-9);
         // الساعات الأصلية بتتستخدم بس لو لسه مطابقة للمدة بالأيام (المستخدم ممكن يكون عدّلها)
         const useH = typeof it.hrs === 'number' && it.hrs >= 0 && (it.hrs === 0 ? days === 0 : Math.max(1, Math.ceil(it.hrs / c.hoursPerDay - 1e-9)) === dayRounded);

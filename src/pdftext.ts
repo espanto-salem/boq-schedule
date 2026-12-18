@@ -147,11 +147,14 @@ const SEC_TITLE: Record<SectionId, string> = { summary: 'ملخص المشروع
 // قرار المنتج 3: المؤكد والتقديري بيتطبعوا جنب بعض دايماً — ممنوع رقم واحد يبان نهائي
 function costPairs(project: Project): [string, string][] {
     let conf = 0; let est = 0; let none = 0;
-    project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) { none += 1; return; } if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; });
+    project.items.forEach((it) => { const v = costOf(it); if (!(v > 0)) { none += 1; return; } if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; });
     const label = none > 0 ? `إجمالي البنود المسعّرة (${none} بند من غير سعر)` : 'إجمالي التكلفة';
     if (!est) return [[label, conf > 0 ? `${money(conf)} ج.م` : 'لا يوجد أسعار']];
     return [['التكلفة المؤكدة', `${money(conf)} ج.م`], ['التكلفة التقديرية', `${money(est)} ج.م`], ...(none > 0 ? [[`بنود من غير سعر`, `${none} بند`] as [string, string]] : [])];
 }
+
+// نفس قاعدة الشاشة والطباعة: مفيش إنجاز مسجّل = «غير مسجل» مش 0.0% كأنها قياس
+const actualLabel = (c: Ctx) => (c.project.items.some((it) => (it.progress || 0) > 0) ? `${c.an.actualNow.toFixed(1)}%` : 'غير مسجل');
 
 export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: Computed[], progress: (t: string) => void, hasEst: boolean, withCover = false): Promise<{ blob: Blob; pages: number }> {
     const { jsPDF } = await import('jspdf');
@@ -238,8 +241,8 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         newPage('ملخص المشروع');
         const crit = items.filter((it) => it.critical);
         let y = stats([
-            ['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`, true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
-            ['ذروة العمالة', `${an.peakWorkers} عامل`], ...costPairs(project), [`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`],
+            ['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`, true], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', items.length], ['البنود الحرجة', schedule.criticalIds.length, true],
+            ['ذروة العمالة', `${an.peakWorkers} عامل`], ...costPairs(project), [`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', actualLabel(c)],
         ], TOP);
         if (hasEst) { note('بعض الأسعار تقديرية تلقائيًا لسوق مصر ولازم تتراجع قبل الاعتماد.', y + 2, RED); y += 8; }
         if (project.approval) { const ap = project.approval; const wd = new Date(ap.at); const wstr = isNaN(wd.getTime()) ? ap.at : `${String(wd.getDate()).padStart(2, '0')}/${String(wd.getMonth() + 1).padStart(2, '0')}/${wd.getFullYear()}`; font(true, 10, ap.reason ? RED : INK); T(pdf, `${ap.reason ? 'معتمد بتجاوز' : 'معتمد'}: ${ap.by} · ${wstr} · الدرجة ${ap.score}/100${ap.reason ? ` · السبب: ${ap.reason}` : ''}${ap.delayPlan ? ` · قرار التأخير: ${ap.delayPlan}` : ''}`, W - MX, y + 4); y += 8; }
@@ -440,7 +443,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
     }
     if (sections.includes('scurve')) {
         progress('بيرسم منحنى S…'); newPage('منحنى S');
-        const y = stats([[`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['SPI', an.plannedNow > 0 ? an.spi.toFixed(2) : '-'], ['بنود متأخرة', an.late]], TOP);
+        const y = stats([[`المخطط حتى ${dmy(an.statusDate)}`, `${an.plannedNow.toFixed(1)}%`], ['الفعلي', actualLabel(c)], ['SPI', c.project.items.some((it) => (it.progress || 0) > 0) && an.plannedNow > 0 ? an.spi.toFixed(2) : '-'], ['بنود متأخرة', an.late]], TOP);
         const x0 = MX + 14; const w = W - MX - x0; const h = 100; const y0 = y + 8; const n = an.cum.length;
         pdf.setDrawColor(LINE); pdf.line(x0, y0 + h, x0 + w, y0 + h); pdf.line(x0, y0, x0, y0 + h);
         font(false, 8, MUTE); T(pdf, '100%', x0 - 1, y0 + 2); T(pdf, '0%', x0 - 1, y0 + h);
@@ -473,7 +476,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         const parts = chunk(items, 17);
         parts.forEach((part, i) => {
             progress('بيكتب المتابعة…'); newPage(`المتابعة: الفعلي مقابل المخطط (${i + 1}/${parts.length})`);
-            let y = TOP; if (i === 0) y = stats([['تاريخ المتابعة', dmy(an.statusDate)], ['المخطط', `${an.plannedNow.toFixed(1)}%`], ['الفعلي', `${an.actualNow.toFixed(1)}%`], ['بنود متأخرة', an.late]], TOP) + 2;
+            let y = TOP; if (i === 0) y = stats([['تاريخ المتابعة', dmy(an.statusDate)], ['المخطط', `${an.plannedNow.toFixed(1)}%`], ['الفعلي', actualLabel(c)], ['بنود متأخرة', an.late]], TOP) + 2;
             table([{ h: 'الرمز', w: 8 }, { h: 'البند', w: 40 }, { h: 'المخطط %', w: 10, al: 'center' }, { h: 'الفعلي %', w: 10, al: 'center' }, { h: 'الحالة', w: 12 }], part.map((it) => [it.code, it.name, Math.round(itemPlanned(it, an.statusIdx)), it.progress || 0, statusOf(it, c)]), y, (k) => statusOf(part[k], c).startsWith('متأخر'));
         });
     }
@@ -491,7 +494,7 @@ export async function exportPdfText(c: Ctx, sections: SectionId[], sortedItems: 
         font(true, 15, INK); T(pdf, fit(pdf, c.name, W - 2 * MX), W / 2, 80, 'center');
         const meta = [project.client, project.location].filter(Boolean).join(' · ');
         if (meta) { font(false, 10, MUTE); T(pdf, fit(pdf, meta, W - 2 * MX), W / 2, 89, 'center'); }
-        const yc = stats([['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', schedule.items.length], ...costPairs(project)], 108);
+        const yc = stats([['مدة المشروع', `${durSplit(c.project, schedule).cal} يوم · منها ${durSplit(c.project, schedule).work} يوم عمل`], ['تاريخ البداية', dmy(project.start)], ['تاريخ الانتهاء', dOf(schedule.total - 1)], ['عدد البنود', items.length], ...costPairs(project)], 108);
         font(true, 11, INK); T(pdf, 'أقسام التقرير', W - MX, yc + 8);
         font(false, 10, MUTE);
         { let x = W - MX; sections.forEach((s, i) => { const label = SEC_TITLE[s] || s; T(pdf, label, x, yc + 16); x -= pdf.getTextWidth(mirror(label)) + 2.5; if (i < sections.length - 1) { T(pdf, '·', x, yc + 16); x -= pdf.getTextWidth('·') + 2.5; } }); }

@@ -15,7 +15,11 @@ export interface Imported { project: Project; name: string; notes: string[] }
 function ordered(project: Project) {
     setHolidays(effectiveHolidays(project));
     const schedule = applyCalDates(project, compute(project));
-    const items = schedule.items.slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
+    // المعلَمان المولّدان تلقائيًا (__start/__finish) مش بنود مستخدم ومبيتصدّروش:
+    // تصديرهم كان بيرجعهم مهام حقيقية عند إعادة الاستيراد (علاقات وحرج زيادة،
+    // وبداية __start بتقويم غلط كانت بتزحزح تواريخ لاحقيه ساعة فاليوم كله).
+    // compute() بيولّدهم من جديد عند الاستيراد، والعلاقات ليهم بتتفلتر في effPreds.
+    const items = schedule.items.filter((it) => it.id !== '__start' && it.id !== '__finish').slice().sort((a, b) => a.es - b.es || a.stage - b.stage);
     return { schedule, items };
 }
 
@@ -146,7 +150,23 @@ export function exportMspdi(project: Project, name: string): string {
     };
     const xmlBaseline = (item: typeof items[0], st: Date, fin: Date) => {
         const c = Math.round(costOf(item));
-        return `<Baseline><Number>0</Number><Start>${stamp(st, '08:00:00')}</Start><Finish>${stamp(fin, '17:00:00')}</Finish><Duration>PT${item.dur * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Cost>${c}</Cost></Baseline>`;
+        // خط أساس مجمّد في المشروع يتصدّر زي ما هو؛ من غيره الـBaseline هو الخطة الحالية (اتفاق MS Project)
+        const frozen = project.baselinePlan && project.baselinePlan.items ? project.baselinePlan.items[item.id] : undefined;
+        const bSt = frozen ? dateFor(project.start, frozen.es, project.weekend) : st;
+        const bFin = frozen ? dateFor(project.start, Math.max(frozen.es, frozen.ef - 1), project.weekend) : fin;
+        const bDur = frozen ? frozen.dur : item.dur;
+        return `<Baseline><Number>0</Number><Start>${stamp(bSt, '08:00:00')}</Start><Finish>${stamp(bFin, '17:00:00')}</Finish><Duration>PT${bDur * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Cost>${c}</Cost></Baseline>`;
+    };
+    // فصل المؤكد/التقديري جوّه ملف XML نفسه (زي مذكرة XER): رقم واحد في MS Project
+    // مايبانش نهائي وهو تقديري. التكلفة بـcostOf (شاملة التكلفة الإضافية) عشان المجموع يطابق الإجمالي.
+    const xmlSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = costOf(it); if (!(v > 0)) none += 1; else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; }); return { conf, est, none }; })();
+    const xmlNum = (v: number) => Math.round(v).toLocaleString('en-US');
+    const itemNote = (item: typeof items[0]) => {
+        const stored = project.items.find((x) => x.id === item.id);
+        if (!stored) return '';
+        if (!(costOf(stored) > 0)) return '<Notes>بند بلا سعر — مش داخل في إجمالي التكلفة.</Notes>';
+        if (stored.rateSrc !== 'file' && stored.rateSrc !== 'manual') return '<Notes>سعر تقديري (مش مؤكد من الملف أو تعديل يدوي) — راجعه قبل الاعتماد.</Notes>';
+        return '';
     };
     const trades = Array.from(new Set(items.map((item) => item.trade)));
     // MaxUnits = ذروة الأطقم اللي الخطة نفسها بتشغلها من المهنة دي في يوم واحد.
@@ -160,9 +180,9 @@ export function exportMspdi(project: Project, name: string): string {
         const o = outline.get(item.id) as { uid: number; on: string; lvl: number; firstOf?: string };
         let sumXml = '';
         if (o.firstOf) { const g = items.filter((x) => (x.sec || '').trim() === o.firstOf); const so = outline.get('sum:' + o.firstOf) as { uid: number; on: string }; const sMin = Math.min(...g.map((x) => startOf(x).getTime())); const sMax = Math.max(...g.map((x) => finishOf(x).getTime())); const esMin = Math.min(...g.map((x) => x.es)); const efMax = Math.max(...g.map((x) => x.ef)); sumXml = `<Task><UID>${so.uid}</UID><ID>${so.uid}</ID><Name>${esc(o.firstOf)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${so.on}</WBS><OutlineNumber>${so.on}</OutlineNumber><OutlineLevel>1</OutlineLevel><Priority>500</Priority><Start>${stamp(new Date(sMin), '08:00:00')}</Start><Finish>${stamp(new Date(sMax), '17:00:00')}</Finish><Duration>PT${Math.max(0, efMax - esMin) * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>0</Milestone><Summary>1</Summary></Task>`; }
-        return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical>${xmlMoney(item, startOf(item))}<ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType><CalendarUID>${calUidOf(item)}</CalendarUID>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}${preds}${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=boq:${boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id))}</Value></ExtendedAttribute>${xmlBaseline(item, startOf(item), finishOf(item))}</Task>`;
+        return sumXml + `<Task><UID>${o.uid}</UID><ID>${o.uid}</ID><Name>${esc(item.name)}</Name><Type>1</Type><IsNull>0</IsNull><WBS>${esc(item.code || String(i + 1))}</WBS><OutlineNumber>${o.on}</OutlineNumber><OutlineLevel>${o.lvl}</OutlineLevel><Priority>500</Priority><Start>${stamp(startOf(item), '08:00:00')}</Start><Finish>${stamp(finishOf(item), '17:00:00')}</Finish><Duration>PT${hrsM(item)}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${item.dur === 0 ? 1 : 0}</Milestone><Summary>0</Summary><Critical>${item.critical ? 1 : 0}</Critical>${xmlMoney(item, startOf(item))}<ConstraintType>${item.cstr ? (MSP_CSTR_CODE[(item.cstrType || '').toUpperCase()] || (item.cstrOn ? 2 : 4)) : 0}</ConstraintType><CalendarUID>${calUidOf(item)}</CalendarUID>${item.cstr ? `<ConstraintDate>${item.cstr}T08:00:00</ConstraintDate>` : ''}${preds}${item.msKind ? `<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=ms:${item.msKind}</Value></ExtendedAttribute>` : ''}<ExtendedAttribute><FieldID>188743731</FieldID><Value>g=boq:${boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id))}</Value></ExtendedAttribute>${xmlBaseline(item, startOf(item), finishOf(item))}${itemNote(item)}</Task>`;
     }).join('');
-    const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute></Task>`;
+    const summary = `<Task><UID>0</UID><ID>0</ID><Name>${esc(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>${stamp(projStart, '08:00:00')}</Start><Finish>${stamp(projFinish, '17:00:00')}</Finish><Duration>PT${schedule.total * DAY_H}H0M0S</Duration><DurationFormat>7</DurationFormat><Summary>1</Summary><ExtendedAttribute><FieldID>188743731</FieldID><Value>g=lagCal:${project.lagCal || 'succ'}</Value></ExtendedAttribute><Notes>${esc(`التكلفة المؤكدة: ${xmlNum(xmlSplit.conf)} EGP — التكلفة التقديرية: ${xmlNum(xmlSplit.est)} EGP${xmlSplit.none ? ` — ${arBand(xmlSplit.none)} بلا سعر (مش داخل الإجمالي)` : ''}${xmlSplit.est > 0 ? ' — الأسعار التقديرية مش مؤكدة ولازم تتراجع قبل الاعتماد.' : ''}`)}</Notes></Task>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project"><SaveVersion>14</SaveVersion><Name>${esc(cleanProjectName(name))}</Name><Title>${esc(cleanProjectName(name))}</Title><CreationDate>${new Date().toISOString().slice(0, 19)}</CreationDate><ScheduleFromStart>1</ScheduleFromStart><StartDate>${stamp(projStart, '08:00:00')}</StartDate><FinishDate>${stamp(projFinish, '17:00:00')}</FinishDate><CurrencyDigits>0</CurrencyDigits><CurrencySymbol>ج.م</CurrencySymbol><CurrencyCode>EGP</CurrencyCode><CurrencySymbolPosition>1</CurrencySymbolPosition><CalendarUID>${defUid}</CalendarUID><DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime><MinutesPerDay>${Math.round(defHpd * 60)}</MinutesPerDay><MinutesPerWeek>${Math.round(defHpd * 5 * 60)}</MinutesPerWeek><DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><ExtendedAttributes><ExtendedAttribute><FieldID>188743731</FieldID><FieldName>Text1</FieldName><Alias>gadwal</Alias></ExtendedAttribute></ExtendedAttributes><Calendars>${calendarsXml}</Calendars><Tasks>${summary}${tasks}</Tasks><Resources>${resources}</Resources><Assignments>${assignments}</Assignments></Project>`;
 }
 
@@ -202,7 +222,13 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
     const project: Project = { ...emptyProject(), start, weekend, holidays, holidayPack: { on: false, off: [], opt: [] }, ...(calendars && calendars.length ? { calendars } : {}), ...(lagCal ? { lagCal } : {}) };
     setHolidays(holidays);
     const ids = new Map<string, string>();
-    rows.forEach((row, i) => ids.set(row.key, `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`));
+    rows.forEach((row, i) => {
+        // المعلمان المحسوبان اللي صدّرناهم (ord=-1 في الناقل) بيرجعوا بهويتهم،
+        // وإلا كل دورة تصدير/استيراد بتزوّد زوج معالم جديد والعدد بيكبر بلا نهاية.
+        const boqCode = row.boq ? String((row.boq as { code?: unknown }).code || '') : '';
+        const synthId = row.boq && row.milestone && !boqCode && row.name === 'بداية المشروع' ? '__start' : row.boq && row.milestone && !boqCode && row.name === 'تسليم المشروع' ? '__finish' : '';
+        ids.set(row.key, synthId && ![...ids.values()].includes(synthId) ? synthId : `m${i.toString(36)}${Math.random().toString(36).slice(2, 5)}`);
+    });
     let restored = 0;
     let boqBroken = 0;
     const items: Item[] = rows.map((row) => {
@@ -220,6 +246,8 @@ function finishImport(name: string, start: string, weekend: number[], holidays: 
             ...(row.progress !== undefined ? { progress: row.progress } : {}),
             ...(row.actStart ? { actStart: row.actStart } : {}),
             ...(row.actEnd ? { actEnd: row.actEnd } : {}),
+            // المعلم في الملف يفضل معلم بعد الاستيراد — من غير العلامة دي المحرك بيولّد معالم جديدة فوقه
+            ...(row.milestone ? { milestone: true } : {}),
         };
         if (row.boq) { restored += 1; const merged = { ...base, ...(row.boq as Partial<Item>) } as unknown as Record<string, unknown>; BOQ_KEYS.forEach((k) => { if (!(k in (row.boq as object))) delete merged[k]; }); return merged as unknown as Item; }
         return base;
@@ -621,7 +649,7 @@ const xTrades = Array.from(new Set(items.map((item) => item.trade)));
         udf_text: 'g=boq:' + boqPack(project.items.find((x) => x.id === item.id) || item, project.items.findIndex((x) => x.id === item.id)),
     }));
     // قرار المنتج 3: الرقمين المؤكد والتقديري مسجلين جوّه الملف نفسه (WBS memo — بتظهر في بريمافيرا)، وممنوع رقم واحد يبان كأنه نهائي
-    const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = (it.qty || 0) * (it.rate || 0); if (!(it.rate > 0)) none += 1; else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; }); return { conf, est, none }; })();
+    const xSplit = (() => { let conf = 0, est = 0, none = 0; project.items.forEach((it) => { const v = costOf(it); if (!(v > 0)) none += 1; else if (it.rateSrc === 'file' || it.rateSrc === 'manual') conf += v; else est += v; }); return { conf, est, none }; })();
     const xNum = (v: number) => Math.round(v).toLocaleString('en-US');
     const out = [
         `ERMHDR\t${ver}\t${today}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tEGP`,
@@ -952,13 +980,15 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const projIds = new Set(project.items.map((it) => it.id));
         const adj = adjustIds(sch0.items);
         const allIds = new Set(sch0.items.map((it) => it.id));
-        // هوية ثابتة: الناقل g=boq بيشيل رقم البند في المشروع (ord) والاستيراد بيرتّب عليه، والمعالم المحسوبة (من برّه المشروع) ord = -1 فبتيجي الأول.
-        // فالترتيب المتوقع = المحسوبة الأول بترتيبها في الجدول، وبعدها بنود المشروع بترتيبها. التطابق بالموضع، ومتأكَّد بالاسم والرمز كحارس.
-        const synthExp = sch0.items.filter((it) => !projIds.has(it.id));
-        const expOrder = synthExp.map((it) => ({ id: it.id, name: it.name, code: it.code || '' })).concat(project.items.map((it) => ({ id: it.id, name: it.name, code: it.code || '' })));
+        // قرار التكامل 2026-12-18: المعلمان المحسوبان (__start/__finish) مش بيتصدّروا أصلًا
+        // (ordered بيستثنيهم) وبيتولّدوا من جديد عند الاستيراد/الحساب، فالمتوقع = بنود المشروع بس.
+        // هوية ثابتة: الناقل g=boq بيشيل رقم البند في المشروع (ord) والاستيراد بيرتّب عليه.
+        const isSynth = (id: string) => id === '__start' || id === '__finish';
+        const synthExp = sch0.items.filter((it) => isSynth(it.id));
+        const expOrder = project.items.map((it) => ({ id: it.id, name: it.name, code: it.code || '' }));
         const back = kind === 'xml' ? importMspdi(text) : importXer(text);
         const gotItems = back.project.items.length;
-        if (gotItems !== expOrder.length) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} والمتوقع ${arBand(expOrder.length)} (${arBand(project.items.length)} + ${synthExp.length} معلم محسوب)`);
+        if (gotItems !== expOrder.length) problems.push(`إعادة الاستيراد رجّعت ${arBand(gotItems)} والمتوقع ${arBand(expOrder.length)} (بنود المشروع بس — المعالم المحسوبة مش بتتصدّر)`);
         const map = new Map<string, string>(); const mapBack = new Map<string, string>();
         let identityBad = 0;
         if (gotItems === expOrder.length) {
@@ -972,7 +1002,7 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const keyOf = (s0: string, p0: string, t: string, l: number) => `${s0}<-${p0}|${t}|${Math.round(l * 100) / 100}`;
         const want = new Map<string, number>();
         let wantLinks = 0;
-        sch0.items.forEach((it) => effPreds(it, allIds, adj).forEach((pr) => { const k = keyOf(it.id, pr.id, pr.type, pr.lag || 0); want.set(k, (want.get(k) || 0) + 1); wantLinks += 1; }));
+        sch0.items.filter((it) => !isSynth(it.id)).forEach((it) => effPreds(it, allIds, adj).filter((pr) => !isSynth(pr.id)).forEach((pr) => { const k = keyOf(it.id, pr.id, pr.type, pr.lag || 0); want.set(k, (want.get(k) || 0) + 1); wantLinks += 1; }));
         const got = new Map<string, number>();
         let gotLinks = 0;
         back.project.items.forEach((b) => (b.preds || []).forEach((pr) => { const sId = mapBack.get(b.id); const pId = mapBack.get(pr.id); if (!sId || !pId) return; const k = keyOf(sId, pId, pr.type, pr.lag || 0); got.set(k, (got.get(k) || 0) + 1); gotLinks += 1; }));
@@ -982,17 +1012,13 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         if (lost) problems.push(`${arRel(lost)} فعّالة مكتوبة في الجدول ومارجعتش بعد إعادة الاستيراد`);
         if (extra) problems.push(`${arRel(extra)} رجعت بعد إعادة الاستيراد ومش في الشبكة الفعّالة`);
         // تواريخ الأنشطة: الجدول المحسوب من الملف المعاد استيراده لازم يطلع نفس البداية والنهاية لكل بند
-        let dateDiff = 0; let dateCmp = 0; let milestoneShift = 0;
+        let dateDiff = 0; let dateCmp = 0;
         if (gotItems === expOrder.length && !identityBad) {
             try {
                 setHolidays(effectiveHolidays(back.project));
                 const sch1 = applyCalDates(back.project, compute(back.project));
                 const by1 = new Map(sch1.items.map((it) => [it.id, it] as [string, typeof it]));
-                sch0.items.forEach((a0) => { const bId = map.get(a0.id); const b1 = bId ? by1.get(bId) : undefined; if (!b1) return; dateCmp += 1; if (a0.es !== b1.es || a0.ef !== b1.ef) {
-                    // الفرق الوحيد المفسَّر: معلم «تسليم المشروع» المحسوب بيتحط في آخر يوم (es = المدة - 1)، ولما بيتقرا من الملف بيتعامل كمعلم عادي بعد آخر بند (+1 يوم).
-                    // أي بند تاني، أو أي إزاحة غير +1 بالظبط، فرق غير مفسَّر.
-                    if (!projIds.has(a0.id) && a0.name === 'تسليم المشروع' && b1.es === a0.es + 1 && b1.ef === a0.ef + 1) milestoneShift += 1; else dateDiff += 1;
-                } });
+                sch0.items.filter((a0) => projIds.has(a0.id)).forEach((a0) => { const bId = map.get(a0.id); const b1 = bId ? by1.get(bId) : undefined; if (!b1) return; dateCmp += 1; if (a0.es !== b1.es || a0.ef !== b1.ef) dateDiff += 1; });
             } finally { setHolidays(effectiveHolidays(project)); }
             if (dateDiff) problems.push(`${dateDiff} بند من ${dateCmp} تواريخه (بداية/نهاية) اختلفت بعد إعادة الاستيراد`);
         }
@@ -1003,8 +1029,7 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const notes: string[] = [];
         if (adjLinks) notes.push(`${arRel(adjLinks)} على صفوف علاوة (تعديل سعري، مش أنشطة) ما اتكتبتش في الملف لأنها مش داخلة في حساب الجدول`);
         if (inferred) notes.push(`${arRel(inferred)} مستنتجة من ترتيب القسم اتكتبت في الملف، وهترجع روابط عادية لو فتحته في جدول تاني`);
-        if (milestoneShift) notes.push('معلم «تسليم المشروع» المحسوب بيتقرا في البرنامج التاني بعد آخر بند بيوم واحد (نفس الأنشطة، بنفس التواريخ)');
-        if (synthExp.length) notes.push(`${synthExp.length} معلم محسوب (بداية/تسليم المشروع) اتضاف للملف`);
+        if (synthExp.length) notes.push('معلما بداية/تسليم المشروع المحسوبان مش داخلين الملف — بيتولّدوا من جديد عند الاستيراد');
         return { ok: !problems.length, problems, items: gotItems, links: gotLinks, notes, saved: savedLinks, effective: wantLinks, dates: dateCmp };
     } catch (e) {
         problems.push('فشل فحص الملف: ' + String((e as Error).message || e));
