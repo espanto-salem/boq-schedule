@@ -671,8 +671,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             relTotal += 1;
             const source = byId.get(pred.id);
             if (!source) { relMissing += 1; return; }
-            // أسهم من/إلى صفوف الملخص (بداية المشروع، الأقسام، المعالم) مش بتترسم خالص — على مستوى المصدر
-            if (source.milestone || item.milestone) { relHidden += 1; return; }
+            // أسهم المعالم بتترسم زي أي علاقة (المعلَم نقطة على تاريخه) — الصفوف المولّدة __ مش في الفهرس أصلًا
             const from = index.get(pred.id);
             const to = index.get(item.id);
             if (from === undefined || to === undefined) { relHidden += 1; return; }
@@ -680,13 +679,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             links.push({
                 from: pred.id,
                 to: item.id,
-                x1: lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
+                x1: source.milestone ? X(source.es) : lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
                 y1: from + TOP_ROWS + 0.5,
-                x2: lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
+                x2: item.milestone ? X(item.es) : lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
                 y2: to + TOP_ROWS + 0.5,
                 hot: source.critical && item.critical,
                 drive: false,
-                ctrl: (lt === 'FS' || lt === 'FF' ? source.ef : source.es) + (pred.lag || 0),
+                ctrl: (lt === 'FS' ? source.ef : lt === 'SS' ? source.es : lt === 'FF' ? source.ef - item.dur : source.es - item.dur) + (pred.lag || 0),
                 fan: 0,
                 pts: [],
                 // اللاحق بيبدأ قبل ما السابق يخلص (تداخل)؟ ساعتها بس بنستخدم الراوتر اللي بيلف حوالين الأشرطة
@@ -1425,13 +1424,14 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 data-row-id={row.item.id}
                                 className={`boq-gtrack${blocked.has(row.item.id) ? ' is-blocked' : ''}${sel.has(row.item.id) ? ' is-sel' : ''}${linkDrag && linkDrag.over === row.item.id ? ' is-target' : ''}`}
                                 onClick={() => (linkMode && onToggle ? onToggle(row.item.id) : onPick(row.item.id))}
-                                style={{ backgroundSize: `${100 / Math.max(1, ticks.length - 1)}% 100%` }}
+                                style={{ backgroundSize: `${pct(step, span)}% 100%`, backgroundPositionX: `${X(-padB)}%` }}
                             >
                                 {showDates ? <span className="boq-gdates" style={X(row.item.ef) > 65 ? { right: `${Math.max(0, 100 - X(row.item.es))}%`, left: 'auto' } : { left: `${X(row.item.ef)}%`, right: 'auto' }}>{row.item.ef - 1 === row.item.es ? dstr(row.item.es) : <>{dstr(row.item.es)} ← {dstr(row.item.ef - 1)}</>}</span> : null}
-                                {showMarks && row.item.milestone ? <span className={`boq-mile is-user${row.item.critical ? ' is-crit' : ''}`} style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · معلم — ${dstr(row.item.es)}`} /> : null}
+                                {row.item.milestone ? <span className={`boq-mile is-user${row.item.critical ? ' is-crit' : ''}`} style={{ left: `${X(row.item.es)}%` }} title={`${row.item.code} · معلم — ${dstr(row.item.es)}`} /> : null}
                                 {showMarks && !row.item.milestone ? (() => { const plan = procurePlan(row.item); if (!plan) return null; const late = plan.submit < todayIndex; return <span className={`boq-procure${late ? ' is-late' : ''}`} style={{ left: `${X(Math.max(0, plan.submit))}%` }} title={`${row.item.code} · خامة حرجة: ${plan.material}\nآخر تقديم للاعتماد: ${dstr(Math.max(0, plan.submit))}${late ? ' (فات — اتحرك فورًا)' : ''}\nالتوريد للموقع: ${dstr(Math.max(0, plan.supply))}`} />; })() : null}
                                 {showMarks && !row.item.milestone && row.item.ff > 0 && <span
                                     className="boq-float"
+                                    title={`سماحية حرة: ${arDay(row.item.ff)} — يقدر يتأخرها من غير ما يأثر على بداية اللي بعده`}
                                     style={{ left: `${X(row.item.ef)}%`, width: `${Math.max(pct(row.item.ff, span), 0.3)}%` }}
                                 />}
                                 {showBase && !view && !row.item.milestone && baselinePlan && baselinePlan.items[row.item.id] ? <span className="boq-basebar" title={`الخطة الأصلية: ${dstr(baselinePlan.items[row.item.id].es)} ← ${dstr(baselinePlan.items[row.item.id].ef - 1)}`} style={{ left: `${X(baselinePlan.items[row.item.id].es)}%`, width: `${Math.max(pct(baselinePlan.items[row.item.id].dur, span), 0.9)}%` }} /> : null}
@@ -1502,7 +1502,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     onClick={(event) => { if (linkMode) event.stopPropagation(); }}
                                     onPointerCancel={(event) => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } if (drawMode) { setDraw(null); return; } if (linkMode) setLinkDrag(null); else endDrag(event); }}
                                     onDoubleClick={(event) => { event.stopPropagation(); if (row.item.pin > 0) onPin(row.item.id, 0); }}
-                                    title={`${row.item.code} · ${arDay(row.item.dur)} · اسحب لتغيير البداية وتثبيت البند على اليوم الجديد`}
+                                    title={`${row.item.code} · ${dstr(row.item.es)} ← ${dstr(row.item.ef - 1)} · ${arDay(row.item.dur)}${row.item.critical ? ' · على المسار الحرج' : row.item.tf > 0 ? ` · سماحية كلية ${arDay(row.item.tf)}` : ''}${(row.item.progress || 0) > 0 ? ` · إنجاز ${row.item.progress}%` : ''} · اسحب لتغيير البداية`}
                                 >
                                     {pct(row.item.dur, span) >= 6 ? <em>{row.item.dur}</em> : null}
                                     {onStretch ? <span
@@ -1559,8 +1559,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const y2 = yPx(link.y2);
                             const isCrit = link.hot;
                             // خط واضح (≥3:1 على خلفية الصف): #7DD3FC، الحرج أقوى شوية، والسهم بيرجع من نفس اللون
-                            const stroke = isCrit ? 'rgba(125, 211, 252, 0.95)' : 'rgba(125, 211, 252, 0.72)';
-                            const strokeW = 1.5;
+                            // لون الأسهم من اختيار المستخدم فعلًا، والحرج برتقالي لما «ميّز الحرج بلون» شغّال، والمحرّك أتقل
+                            const stroke = isCrit && linkHot ? '#E8792B' : linkColor;
+                            const strokeW = link.drive ? 2.2 : 1.4;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const route: [number, number][] = link.overlap ? link.pts : [[link.x1, link.y1 + 0.22], [link.x1, link.y2], [link.x2, link.y2]];
                             const pts = route.map((p) => `${(p[0] / 100) * w},${yPx(p[1])}`).join(' ');
@@ -1569,7 +1570,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const dirX = tipX >= prevX ? 1 : -1;
                             const tipY = yPx(link.y2);
                             const head = `${tipX},${tipY} ${tipX - dirX * 6.5},${tipY - 3.6} ${tipX - dirX * 6.5},${tipY + 3.6}`;
-                            const baseOpacity = focusId && !near ? 0.12 : 1;
+                            const baseOpacity = focusId && !near ? 0.12 : link.drive ? 1 : 0.55;
                             return <g key={position} opacity={baseOpacity}>
                                 <polyline
                                     points={pts}
@@ -1842,7 +1843,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span title={TERM_TIP.Normal}><i className="boq-key is-normal" />بند عادي</span>
             <span><i className="boq-key is-done" />خلص (100% إنجاز مسجل)</span>
             <span><i className="boq-key is-run" />جاري (إنجاز مسجل)</span>
-            <span>لون الشريط = الحالة من الإنجاز المسجل · البرتقالي = على المسار الحرج (الاتنين مستقلين)</span>
+            <span>البرتقالي = على المسار الحرج دايمًا، وشريط التقدم اللي تحت الشريط بيوري نسبة الإنجاز</span>
             <span title={TERM_TIP.FF}><i className="boq-key is-float" />السماحية الحرة (الفلوت الحر)</span>
             <span><i className="boq-key is-mile" />بداية ونهاية المشروع</span>
             <span title={TERM_TIP.Milestone}><i className="boq-key is-ms" />معلم</span>

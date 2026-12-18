@@ -1812,7 +1812,9 @@ export function App() {
     }, [loaded]);
     const [demoRefreshAsk, setDemoRefreshAsk] = useState<string[] | null>(null);
     const currentDemo = () => {
-        const demos = libRef.current.list.filter((e) => !e.cloudId && !e.broken && !!e.project.demoSeed);
+        // النسخة التجريبية ممكن تكون اتحفظت في السحابة (cloudId) أو من بيلد قديم من غير demoSeed:
+        // بنعرفها بالبذرة، أو بالاسم التجريبي + بصمة بنود الديمو نفسها — مشروع المستخدم مش بيتلخبط معاها
+        const demos = libRef.current.list.filter((e) => !e.broken && (!!e.project.demoSeed || (/^مشروع تجريبي/.test(e.name || '') && demoFingerprint(e.project) === demoFingerprint(SAMPLE))));
         // أي نسخة تجريبية موجودة تُعاد استخدامها — تعديل المستخدم عليها مش سبب لعمل نسخة جديدة بنفس الاسم
         return demos.find((e) => e.project.demoSeed === DEMO_SEED && demoFingerprint(e.project) === demoFingerprint(SAMPLE)) || demos[demos.length - 1];
     };
@@ -4278,7 +4280,7 @@ export function App() {
                     <button type="button" className="boq-btn is-primary" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button>
                 </div>
                 {cMsg && <p className={`boq-export-msg ${cMsgErr ? 'is-err' : 'is-ok'}`} role={cMsgErr ? 'alert' : 'status'}>{cMsg}</p>}
-                <p className="boq-caption">مشاريعك بتتحفظ في حسابك وتفتحها من أي جهاز. لو كان عندك مشاريع على الجهاز ده من قبل، هتلاقيها بعد الدخول في «مشاريعك على الجهاز» وتقدر تحفظها في حسابك — مش بتتمسح.</p>
+                <p className="boq-caption">مشروعك بيتحفظ على جهازك الأول، ولما تدوس «احفظ في السحابة» بيتحفظ في حسابك ويتزامن أوتوماتيك وتفتحه من أي جهاز. لو كان عندك مشاريع على الجهاز ده من قبل، هتلاقيها بعد الدخول في «مشاريعك على الجهاز» — مش بتتمسح.</p>
             </>}
             {stage === 'choose' && <>
                 {steps(2)}
@@ -4290,7 +4292,7 @@ export function App() {
                     if (entry && !entry.broken && !entry.cloudId && cUser) return 'المشروع اللي كان مفتوح محفوظ على الجهاز بس ومش مربوط بحسابك — افتحه من اللي تحت لو بتاعك، أو ابدأ مشروع جديد.';
                     if (entry && entry.broken) return 'المشروع اللي كان مفتوح مش قادرين نقراه دلوقتي — اختار مشروع تاني من تحت، وبياناته زي ما هي على الجهاز.';
                     if (cUser) return cloudLoaded && cRows.length === 0
-                        ? 'حسابك لسه مفيهوش مشاريع — ابدأ «مشروع جديد» أو جرّب «مشروع تجريبي»، وأي مشروع تعمله هيفتح هنا لوحده من أي جهاز.'
+                        ? 'حسابك لسه مفيهوش مشاريع — ابدأ «مشروع جديد» أو جرّب «مشروع تجريبي»، وأي مشروع تعمله بيتحفظ على جهازك، وبعد «احفظ في السحابة» بيفتح من أي جهاز.'
                         : 'مفيش مشروع اتفتح على الجهاز ده قبل كده — اختار مشروع من حسابك تحت، أو ابدأ واحد جديد.';
                     return 'مفيش مشروع مفتوح على الجهاز ده — اختار مشروع من اللي تحت، أو ابدأ واحد جديد.';
                 })()}</p>
@@ -4302,7 +4304,7 @@ export function App() {
                 <SectorTemplates onApply={applyTemplate} />
                 {lib.list.length > 0 && <>
                     <div className="boq-sub">مشاريعك على الجهاز</div>
-                    {lib.list.some((entry) => !entry.cloudId) ? <p className="boq-caption">المشاريع اللي «على الجهاز بس» دي كانت محفوظة هنا قبل الدخول — افتح أي مشروع واحفظه في حسابك من «احفظ في السحابة» عشان يفتح من أي جهاز. مفيش حاجة اتمسحت.</p> : null}
+                    {lib.list.some((entry) => !entry.cloudId) ? <p className="boq-caption">المشاريع اللي «على الجهاز بس» لسه ما اتحفظتش في حسابك — افتح أي مشروع ودوس «احفظ في السحابة» عشان يتزامن ويفتح من أي جهاز. مفيش حاجة اتمسحت.</p> : null}
                     {lib.list.map((entry) => <div key={entry.id} className="boq-sharerow"><span>{entry.name || 'مشروع بدون اسم'}{entry.cloudId ? ' · متزامن مع حسابك' : ' · على الجهاز بس'}</span><button type="button" className="boq-btn" aria-label={`افتح مشروع ${entry.name || 'بدون اسم'}`} onClick={() => { setChosenFlag(true); openEntry(entry.id); }}>افتح</button></div>)}
                 </>}
                 {cUser && cRows.length > 0 && <>
@@ -4413,7 +4415,7 @@ export function App() {
                     <button type="button" className="boq-btn boq-sidenew" onClick={() => { setLibOpen(false); newProject(); }}>+ مشروع جديد</button>
                 </div>
                 <button type="button" className="boq-linkbtn boq-demolink" onClick={() => setDemoConfirm(true)}>افتح المشروع التجريبي (من غير ما يمسح مشروعك)</button>
-                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — مش هيتنقل لجهاز تاني، ولو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />{net ? 'فيه تعديلات محلية — هتترفع للسحابة خلال ثانية' : 'مفيش نت — التعديلات محفوظة على جهازك، وهتترفع أول ما الشبكة ترجع'}</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
+                <div className={`boq-savebadge${cSavingId === current.id ? ' is-saving' : (cloudOn && current.cloudId) ? ' is-cloud' : ''}`}>{cSavingId === current.id ? <><Spin />{cSaveNote || 'بيتحفظ في حسابك...'}</> : !(cloudOn && current.cloudId) ? <><IcoDevice />محفوظ على جهازك بس — دوس «احفظ في السحابة» عشان يتزامن ويفتح من أي جهاز؛ من غيرها لو مسحت بيانات المتصفح هيتمسح</> : syncState === 'loading' ? <><Spin />لسه بقرأ نسخة السحابة…</> : syncState === 'pushing' ? <><Spin />بترفع التعديلات للسحابة…</> : syncState === 'local' ? <><IcoCloud />{net ? 'فيه تعديلات محلية — هتترفع للسحابة خلال ثانية' : 'مفيش نت — التعديلات محفوظة على جهازك، وهتترفع أول ما الشبكة ترجع'}</> : syncState === 'incoming' ? <><IcoCloud />فيه تحديث من السحابة — هيظهر لما تخلص اللي بتكتبه</> : syncState === 'conflict' ? <><span className="boq-bad">تعارض — اتحفظت نسخة من شغلك</span></> : (ackId === current.cloudId) ? <><IcoCloud />متزامن مع السحابة ✓ — افتحه من أي جهاز</> : (ackSlow ? <><span className="boq-bad">الحفظ ما اتأكدش من السيرفر — جرّب تاني</span> <button type="button" className="boq-btn is-quiet" onClick={saveNow}>جرّب تاني</button></> : <><Spin />بيتحفظ في حسابك… لسه ما اتأكدش من السيرفر</>)}</div>
                 {!(cloudOn && current.cloudId) && <button type="button" className="boq-linkbtn" onClick={downloadBackup}>نزّل نسخة احتياطية</button>}
                 {cSideMsg && <p className={`boq-export-msg ${cSideMsg.tone === 'err' ? 'is-err' : 'is-ok'}`} role={cSideMsg.tone === 'err' ? 'alert' : 'status'}>{cSideMsg.text}</p>}
                 <div className="boq-side-acts">
@@ -4651,7 +4653,7 @@ export function App() {
             schedule={schedule}
             an={an}
             projectId={current.id}
-            userName={cUser ? (prof.name || (cUser.email || '').split('@')[0]) : 'ضيف'}
+            userName={cUser ? (prof.name || (cUser.email || '').split('@')[0]) : ''}
             onGoPage={(next) => { setPage(next); window.scrollTo({ top: 0 }); }}
             onOpenItem={(id) => { setOpenId(id); setPage('items'); setItemsShown((n) => Math.max(n, 400)); }}
             onExport={() => setExportOpen(true)}

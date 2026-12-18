@@ -1010,6 +1010,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
         out.forEach((other) => {
             (other.preds || []).forEach((pred) => {
                 if (pred.id !== item.id) return;
+                if ((pred as { status?: string }).status === 'suggested') return; // مقترح معلّق مش بيأثر على السماحية الحرة
                 const lag = pred.lag || 0;
                 const candidate = pred.type === 'SS' ? other.es - lag - item.es
                     : pred.type === 'FF' ? other.ef - lag - item.ef
