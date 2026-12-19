@@ -82,7 +82,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const [scrollLeft, setScrollLeft] = useState(0);
     const [boxH, setBoxH] = useState(420);
     const [boxW, setBoxW] = useState(360);
-    const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 104 : 152));
+    const [nameW, setNameW] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 430 ? 88 : 152));
     const [winW, setWinW] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
     const [selId, setSelId] = useState<string | null>(null);
     // الشيت (تفاصيل البند) بقى طبقة منفصلة عن الاختيار: الاختيار بيفضل بعد ما تقفل الشيت
@@ -345,7 +345,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                     <div className="gm-head-inner" style={{ width: trackW, transform: `translateX(${-scrollLeft}px)` }}>
                         {monthLines.map((idx) => <i key={`m${idx}`} className="gm-mline" style={{ left: idx * dayW }} />)}
                         {shownTicks.map((t) => { const x = t.idx * dayW - scrollLeft; const w = estW(t.label); return { t, x, w }; })
-                            .filter((o) => o.x + o.w > 4 && o.x + o.w <= trackView - 2)
+                            .filter((o) => o.x + o.w > 4 && o.x < trackView - 8)
                             .map((o) => <span key={o.t.idx} className={`gm-tick is-r${o.t.row}`} style={{ left: Math.min(Math.max(o.t.idx * dayW, scrollLeft + 2), Math.max(0, trackW - o.w)) }}>{o.t.label}</span>)}
                     </div>
                 </div>

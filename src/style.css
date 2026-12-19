@@ -5514,3 +5514,21 @@ html body .boq-gantt .boq-mile.is-user.is-crit { background: #E8792B; box-shadow
   html body .boq-gantt .boq-panel > button, html body .boq-gantt .boq-panel > label { min-height: 44px; }
   html body .boq-gantt .boq-gms { min-width: 44px; }
 }
+
+/* ===== شعار جدول الرسمي (لوحة 2026-12-07): نسخة فاتحة/غامقة حسب الخلفية، من غير تشويه ===== */
+html body .boq-logo-full { height: 56px; width: auto; max-width: 100%; object-fit: contain; display: block; }
+html body .lp-brand img.lp-brand-logo { height: 44px; width: auto; max-width: 62vw; object-fit: contain; background: transparent; padding: 0; border-radius: 0; display: block; }
+html body .boq-ob-side-top img.boq-ob-side-logo { height: 50px; width: auto; max-width: 100%; object-fit: contain; display: block; }
+html body .lp-end { flex-direction: column; align-items: center; gap: 18px; }
+html body .lp-end img.lp-foot-logo { height: 52px; width: auto; max-width: 80vw; object-fit: contain; display: block; }
+html body .boq-logo-mark.is-img { background: transparent; border: 0; box-shadow: none; padding: 2px; }
+html body .boq-logo-mark.is-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (max-width: 640px) {
+  html body .lp-brand img.lp-brand-logo { height: 36px; }
+  html body .boq-logo-full { height: 46px; }
+  html body .lp-end img.lp-foot-logo { height: 44px; }
+}
+html body .gd-top-logo { display: none; }
+@media (max-width: 860px) {
+  html body .gd-top-logo { display: block; height: 34px; width: auto; object-fit: contain; flex: none; }
+}

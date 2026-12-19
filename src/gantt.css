@@ -232,3 +232,48 @@ html body .boq-gantt .boq-ghead > .boq-glabel { z-index: 13 !important; }
 html body .boq-gantt .boq-ghead { z-index: 11 !important; }
 html body .boq-gantt .boq-gpanel-handle { z-index: 14; }
 html body .boq-gantt .boq-links { z-index: 3 !important; }
+
+/* ===== 2026-12-19: إصلاح تداخل الجانت (صورة مصطفى) =====
+   السبب: بلوك P6 القديم في style.css (min-width:861px) بيفرض
+   .boq-gtrack{background:#fff} وصفوف مجموعات فاتحة، فالمسار بيظهر
+   أبيض متناوب في الثيم الليلي. هنا بنفرض ألوان الثيم على كل الصفوف. */
+html body .boq-gantt .boq-gbody > .boq-gtrack {
+  background-color: var(--ds-bg1) !important;
+  border-bottom: 1px solid var(--gx-row-line) !important;
+}
+html body .boq-gantt .boq-gbody > .boq-gtrack:nth-child(4n+4) {
+  background-color: var(--ds-raised) !important;
+}
+html body .boq-gantt .boq-gbody > .boq-gtrack.is-group {
+  background-color: var(--ds-raised) !important;
+}
+html body .boq-gantt .boq-gbody > .boq-glabel {
+  background-color: var(--gx-panel-bg) !important;
+  position: sticky !important;
+  left: 0;
+}
+html body .boq-gantt .boq-gbody > .boq-glabel:nth-child(4n+3) {
+  background-color: var(--ds-raised) !important;
+}
+html body .boq-gantt .boq-gbody > .boq-glabel.is-group {
+  background: var(--ds-raised) !important;
+  color: var(--ds-ink) !important;
+}
+html body .boq-gantt .boq-ghead > .boq-glabel,
+html body .boq-gantt .boq-ghead {
+  background-color: var(--gx-head-bg) !important;
+}
+html body .boq-gantt .boq-axiswrap { background-color: var(--gx-head-bg) !important; }
+/* اسم البند: الـpadding الكبير كان بيقص الأسماء على الشاشات المتوسطة */
+html body .boq-gantt .boq-gbody > .boq-glabel.is-item .boq-gname {
+  padding-inline-start: 6px !important;
+}
+/* الأسهم واليوم والتظليل فوق المسار بس وتحت اللوحة المجمدة */
+html body .boq-gantt .boq-links,
+html body .boq-gantt .boq-today,
+html body .boq-gantt .boq-gshade { z-index: 3 !important; }
+html body .boq-gantt .boq-gbody > .boq-glabel { z-index: 12 !important; }
+/* على الشاشات المتوسطة أزرار الزوم الجانبية بتاكل من عرض الرسم */
+@media (max-width: 1023px) {
+  html body .boq-gantt .boq-gvzoom { display: none !important; }
+}
