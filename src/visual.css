@@ -1035,3 +1035,23 @@ html body .gd-chips button { min-height: 44px; min-width: 44px; }
   html body .boq-lktable .boq-lkacts button { padding-inline: 2px; white-space: nowrap; }
   html body .boq-sec { padding-top: 6px; }
 }
+
+/* ===== 2026-12-19 whole-app audit fixes ===== */
+/* offline bar must sit above the mobile tabbar, not behind it */
+@media (max-width: 900px) {
+  html body .boq-offlinebar:not(.is-stale) {
+    bottom: calc(var(--boq-tabbar-h, 61px) + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 60 !important;
+  }
+}
+/* mobile Gantt row chevron: visible glyph, centred */
+html body .boq-gantt .gm-name .gm-chev {
+  font-size: 18px !important; line-height: 1 !important;
+  align-items: center !important; justify-content: center !important;
+}
+/* version pill + library cards + column picker: theme colours, not white */
+html body .boq-verbar { background: var(--ds-raised) !important; color: var(--ds-ink-2) !important; }
+html body .boq-colpick, html body .boq-lpopt { background: var(--ds-raised) !important; color: var(--ds-ink) !important; }
+@media (max-width: 700px) {
+  html body .boq-libtable.is-lib tr { background: var(--ds-bg1) !important; border-color: var(--ds-hairline) !important; color: var(--ds-ink) !important; }
+}

@@ -64,16 +64,13 @@ import { LinkPanel } from './LinkPanel';
 import { Proposals } from './Proposals';
 import { FREE_ALL, FREE_ALL_TXT } from './pricing';
 import { shortLabelOf } from './shortlabel';
-import logoFull from './assets/logo-full-light.svg';
-import logoFullDark from './assets/logo-full-dark.svg';
+import { FULL_LIGHT as logoFull, FULL_DARK as logoFullDark, MARK_LIGHT as logoIcon, MARK_DARK as logoIconDark } from './logoAssets';
 import lpGantt from './assets/lp-gantt.webp';
 import lpTrack from './assets/lp-track.webp';
 import lpCost from './assets/lp-cost.webp';
 import lpMGantt from './assets/lp-m-gantt.webp';
 import lpMCost from './assets/lp-m-cost.webp';
 import lpMTrack from './assets/lp-m-track.webp';
-import logoIcon from './assets/logo-mark-light.svg';
-import logoIconDark from './assets/logo-mark-dark.svg';
 import type { AiFeature, AiUsage } from './Assistant';
 import { AI_TAB_LABEL } from './labels';
 import { ColDrag, ItemPick } from './ui';
@@ -4234,12 +4231,13 @@ export function App() {
             </div>
         </div>, document.body) : null;
     if (stage !== 'app') {
-        const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={logoFull} alt="جدول" /></div>;
+        const darkUi = theme === 'midnight' || theme === 'dark';
+        const brand = <div className="boq-ob-brand"><img className="boq-logo-full" src={darkUi ? logoFullDark : logoFull} alt="جدول" /></div>;
         const steps = (n: number) => <div className="boq-ob-steps" >{['الدخول', 'اختيار المشروع', 'بيانات المشروع'].map((t, i) => <span key={t} role={i + 1 < n ? 'button' : undefined} tabIndex={i + 1 < n ? 0 : undefined} style={i + 1 < n ? { cursor: 'pointer' } : undefined} onClick={() => { if (i + 1 >= n) return; setSetupOpen(false); if (i === 1) setChosenFlag(false); if (i === 0 && !cUser) { setChosenFlag(false); } }} className={i + 1 === n ? 'is-on' : i + 1 < n ? 'is-done' : ''}><i>{i + 1}</i>{t}</span>)}</div>;
         const landing = stage === 'auth';
         const goLogin = () => { const el = document.getElementById('boq-login'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
         return <div className={`boq-ob${landing ? ' is-landing' : ''}`} dir="rtl" lang="ar">{landing && <>
-            <header className="lp-top"><span className="lp-brand"><img src={logoIcon} alt="" width="32" height="32" /><b>جدول</b></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
+            <header className="lp-top"><span className="lp-brand"><img className="lp-brand-logo" src={logoFullDark} alt="جدول" /></span><button type="button" className="lp-toplogin" onClick={goLogin}>تسجيل الدخول</button></header>
             <section className="lp-hero">
                 <h1>من المقايسة للجدول الزمني</h1>
                 <p className="lp-sub lp-chain"><span>مقايسة عربية</span><i aria-hidden="true">→</i><span>مسار حرج (CPM)</span><i aria-hidden="true">→</i><span>جانت قابل للتصدير</span></p>
@@ -4254,7 +4252,7 @@ export function App() {
                 <div className="lp-cta"><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>{cBusy ? 'بيفتح دخول جوجل…' : 'سجّل الدخول بجوجل'}</button></div>
             </section></>}
             {!landing && <aside className="boq-ob-side" aria-hidden="true">
-            <div className="boq-ob-side-top"><span className="boq-logo-mark is-img"><img src={logoIcon} alt="" /></span><b>جدول</b></div>
+            <div className="boq-ob-side-top"><img className="boq-ob-side-logo" src={logoFullDark} alt="جدول" /></div>
             <div className="boq-ob-side-mid">
                 <h2>من المقايسة… لجدول زمني جاهز للتنفيذ</h2>
                 <ul>
@@ -4361,14 +4359,14 @@ export function App() {
                 <article><h3>متابعة المخطط والفعلي</h3><p>نسب الإنجاز مقابل الخطة، والبنود المتأخرة، وخط أساس مجمّد للخطة الأصلية.</p></article>
             </section>
             <p className="lp-who">لمهندسي التخطيط ومهندسي المواقع والمقاولين اللي بيشتغلوا من مقايسة.</p>
-            <section className="lp-end"><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>سجّل الدخول بجوجل — {FREE_ALL_TXT}</button><p className="boq-caption">إصدار{'\u00A0'}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p></section>
+            <section className="lp-end"><img className="lp-foot-logo" src={logoFullDark} alt="جدول" /><button type="button" className="lp-start" disabled={cBusy} onClick={() => void googleDo()}>سجّل الدخول بجوجل — {FREE_ALL_TXT}</button><p className="boq-caption">إصدار{'\u00A0'}{typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p></section>
         </>}{cloudDeleteDialog}</div>;
     }
 
     return <div className={`boq-app${railOn ? ' is-rail' : ''}${toast ? ' has-toast' : ''}`} dir="rtl" lang="ar">
         <aside className={`boq-side${railOn ? ' is-rail' : ''}`}>
             <button type="button" className="boq-railbtn" aria-pressed={railPref} aria-label={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} title={railPref ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية لأيقونات'} onClick={() => setRail(!railPref)}>{railPref ? '»' : '«'}</button>
-            <div className="boq-logo"><span className="boq-logo-mark is-img" aria-hidden><img src={logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
+            <div className="boq-logo"><span className={`boq-logo-mark is-img${theme === 'midnight' || theme === 'dark' ? ' is-on-dark' : ''}`} aria-hidden><img src={theme === 'midnight' || theme === 'dark' ? logoIconDark : logoIcon} alt="" /></span><div><b>جدول</b><small>{prof.name ? `أهلاً ${prof.name}${prof.company ? ` · ${prof.company}` : ""}` : "من المقايسة للجدول الزمني"}</small></div></div>
             <div className="boq-trial is-paid" role="status">
                 <b>{FREE_ALL_TXT}</b>
                 <small>كل المميزات مفتوحة لحسابك — «سلاحك السري» والمحاكاة والتصدير من غير حدود.</small>
@@ -4605,6 +4603,7 @@ export function App() {
             </div>
         </Callout>}
         <header className="boq-top">
+            <img className="gd-top-logo" src={theme === 'midnight' || theme === 'dark' ? logoIconDark : logoIcon} alt="جدول" />
             <span className="gd-top-user">
                 <span className="gd-top-av" aria-hidden>{(cUser ? (prof.name || cUser.email || 'م') : (prof.name || 'ض')).trim().slice(0, 1)}</span>
                 <span className="gd-top-who">
