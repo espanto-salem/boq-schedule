@@ -358,12 +358,12 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     const wetProof = items.filter((x) => /عزل/.test(x.name) && (/حمام|مطبخ|مطابخ|مبلول/.test(x.name) || strictStage(x.name) === 8) && !/اختبار|فحص/.test(x.name));
     const floodTests = items.filter((x) => /اختبار|فحص|تجربة/.test(x.name) && /غمر|عزل|تسريب.*حمام/.test(x.name));
     for (const proof of wetProof) {
-        if (!(proof.manual > 0) && proof.qty > 0 && proof.qty < 500) proof.manual = Math.max(Math.ceil(proof.qty / 50), 5);
+        if (!proof.manualSet && !(proof.manual > 0) && proof.qty > 0 && proof.qty < 500) proof.manual = Math.max(Math.ceil(proof.qty / 50), 5);
         const rough = items.filter((x) => /تمديد|تأسيس|مواسير/.test(x.name) && /صحي|صرف|تغذية|سباكة/.test(x.name) && !/خارجي|طرق|حريق/.test(x.name));
         rough.forEach((x) => addPred(proof, x));
         for (const test of floodTests) {
             addPred(test, proof);
-            test.preds = test.preds.map((p) => p.id === proof.id ? { ...p, type: 'FS' as LinkType, lag: Math.max(1, p.lag) } : p);
+            test.preds = test.preds.map((p) => p.id === proof.id && p.src !== 'user' && p.status !== 'accepted' ? { ...p, type: 'FS' as LinkType, lag: Math.max(1, p.lag) } : p);
         }
     }
     if (floodTests.length && wetProof.length) {
@@ -476,7 +476,7 @@ export function refineLinks(project: Project): Project {
         if (!(/عازل|عزل|ميمبرين|بيتومين/.test(it.name) && strictStage(it.name) === 5)) continue;
         it.preds = it.preds.map((p) => {
             const s = byId.get(p.id);
-            if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) return { ...p, lag: 3 };
+            if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3 && p.src !== 'user' && p.status !== 'accepted') return { ...p, lag: 3 };
             return p;
         });
     }
@@ -729,7 +729,7 @@ export function breakCycles(project: Project): Project {
             for (const it of next) {
                 if (!rest.has(it.id)) continue;
                 for (const p of it.preds || []) {
-                    if (!isActiveLink(p) || !rest.has(p.id)) continue;
+                    if (!isActiveLink(p) || !rest.has(p.id) || p.src === 'user' || p.status === 'accepted') continue; // قرار المهندس ما يتقطعش — الحلقة بتفضل للتدقيق
                     // الأضعف أولًا: مقترح القواعد قبل رابط الملف، وقرار المهندس/المعتمد آخر حاجة تتقطع
                     const score = (p.status === 'proposed' ? 0 : p.src === 'user' || p.status === 'accepted' ? 3 : 1) + (p.lag > 0 || p.type !== 'FS' ? 0 : 0.5);
                     if (!cut || score < cut.score) cut = { id: it.id, pred: p.id, type: p.type, score };

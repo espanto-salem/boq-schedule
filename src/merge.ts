@@ -30,11 +30,17 @@ function mergePreds(mine: Pred[], theirs: Pred[], base: Pred[]): Pred[] {
     theirs.forEach((p) => {
         const k = linkKey(p);
         const local = out.get(k);
-        if (!local) { out.set(k, p); return; }
+        if (!local) {
+            const b0 = baseBy.get(k);
+            if (b0 && same(p, b0)) return; // كان في الأساس وأنا مسحته وهم ما لمسوهش: الحذف يكسب
+            out.set(k, p); return;
+        }
         if (same(local, p)) return;
         const b = baseBy.get(k);
         if (b && same(local, b)) out.set(k, p); // أنا ما لمستهاش وهم عدّلوها
     });
+    // رابط عندي كان في الأساس وهم مسحوه وأنا ما لمستهوش: الحذف يكسب
+    out.forEach((p, k) => { const b0 = baseBy.get(k); if (b0 && same(p, b0) && !theirs.some((q) => linkKey(q) === k)) out.delete(k); });
     return Array.from(out.values());
 }
 

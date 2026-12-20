@@ -890,7 +890,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
             if (adjust.has(item.id)) continue;
             const sec = String(item.sec || '').trim();
             const cur = preds.get(item.id) || [];
-            if (!cur.length && !item.entry && sec && lastInSec.has(sec) && !(item.inferredRejected || []).includes(lastInSec.get(sec) as string)) {
+            if (!cur.length && !(item.preds || []).length && !item.entry && sec && lastInSec.has(sec) && !(item.inferredRejected || []).includes(lastInSec.get(sec) as string)) {
                 const prev = lastInSec.get(sec) as string;
                 // ممنوع الاستنتاج يعمل حلقة: لو البند الحالي سابق للبند اللي قبله في الشبكة، منربطهمش
                 const cycle = prev === item.id || reachesPred(items, prev, item.id);
@@ -1259,8 +1259,8 @@ export function csvFor(schedule: Schedule, project: Project): string {
         const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
         // النوع واللاج من كائن الرابط نفسه، مش من البند المحسوب (كان بيطلع undefined ويفقد اللاج)
         const preds = (item.preds || [])
-            .filter((pred) => byId.has(pred.id) && isActiveLink(pred))
-            .map((pred) => { const c = byId.get(pred.id) as Computed; return `${c.code || c.name} (${pred.type || 'FS'}${pred.lag ? `${pred.lag > 0 ? '+' : ''}${pred.lag}` : ''})`; })
+            .filter((pred) => byId.has(pred.id) && isActiveLink(pred) && !String(pred.id).startsWith('__'))
+            .map((pred) => { const c = byId.get(pred.id) as Computed; return `${c.code || c.name} (${pred.type || 'FS'}${pred.lag ? `${pred.lag > 0 ? '+' : ''}${pred.lag}` : ''}${pred.inferred ? ' مستنتج' : ''})`; })
             .join(' + ');
         rows.push([
             item.code, item.name, TRADE_SHORT[item.trade], item.unit, `${item.qty}`, `${item.dur}`,

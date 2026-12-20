@@ -75,6 +75,7 @@ export function kbPass(project: Project): Project {
     let items: Item[] = project.items.map((it) => {
         let touched = false;
         const preds = it.preds.map((p) => {
+            if (p.src === 'user' || p.status === 'accepted') return p; // رابط مهندس ما يتعدّلش بقاعدة
             const src = byId.get(p.id);
             if (!src) return p;
             const cands = candidatesFor(src.name, it.name);
@@ -138,8 +139,10 @@ export function kbPass(project: Project): Project {
     items = items.map((it) => {
         if (!/مباني|مبانى|طوب|بلوك/.test(it.name)) return it;
         const preds = it.preds.map((p) => {
+            if (p.src === 'user' || p.status === 'accepted') return p; // رابط مهندس ما يتعدّلش بقاعدة
             const src = byId.get(p.id);
             if (!src || !/هيكل|أعمدة|اعمدة|أسقف|اسقف|كمرات|بلاطات|سقف/.test(src.name)) return p;
+            if (p.src === 'user' || p.status === 'accepted') return p;
             if (p.ruleRef !== 'CIV-010' && p.type !== 'SS') return p;
             return { ...p, ruleRef: 'CIV-010', type: 'SS' as const, lag: mLag };
         });
