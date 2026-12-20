@@ -138,12 +138,16 @@ function withLinks(project: Project, itemId: string): Project {
     const stages = Array.from(new Set(project.items.map((item) => item.stage))).sort((a, b) => a - b);
     const position = stages.indexOf(target.stage);
     const earlier = position > 0 ? stages[position - 1] : null;
-    const preds = earlier === null
-        ? []
-        : project.items
-            .filter((item) => item.stage === earlier && item.id !== itemId)
-            .map((item) => ({ id: item.id, type: 'FS' as LinkType, lag: 0 }));
-    return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds } : item)) };
+    // تغيير المرحلة ما يمسحش شبكة المهندس: لو البند مربوط فعلًا بنسيب علاقاته زي ما هي،
+    // ولو مش مربوط بنضيف مقترحات من المرحلة السابقة من غير ما نمس الموجود (مقترح/مرفوض)
+    const existing = target.preds || [];
+    if (earlier === null || existing.some(isActiveLink)) return project;
+    const have = new Set(existing.map((p) => `${p.id}|${p.type}`));
+    const added = project.items
+        .filter((item) => item.stage === earlier && item.id !== itemId && !have.has(`${item.id}|FS`))
+        .map((item) => ({ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, status: 'proposed' as const, reason: 'اتقترح بعد تغيير مرحلة البند — راجعه واعتمده أو ارفضه' }));
+    if (!added.length) return project;
+    return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds: existing.concat(added) } : item)) };
 }
 
 function normalize(project: Project | null, onClamp?: (notes: string[]) => void, enforce = false): Project | null {
@@ -202,6 +206,7 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
         approval: project.approval && typeof project.approval === 'object' && typeof project.approval.at === 'string' ? { at: project.approval.at, score: clampN(project.approval.score, 0, 100, 0), by: String(project.approval.by || '').slice(0, 80), ...(project.approval.reason ? { reason: String(project.approval.reason).slice(0, 400) } : {}), ...(project.approval.delayPlan ? { delayPlan: String(project.approval.delayPlan).slice(0, 400) } : {}) } : undefined,
         importedAsIs: project.importedAsIs === true ? true : undefined,
         readiness: project.readiness && typeof project.readiness === 'object' ? project.readiness : undefined,
+        deletedIds: Array.isArray(project.deletedIds) ? project.deletedIds.filter((x) => typeof x === 'string') : undefined,
         auditStamp: typeof project.auditStamp === 'string' ? project.auditStamp : undefined,
         items: project.items.map((raw, rawIdx) => {
             // ملفات قديمة من غير أطقم/إنتاجية: ما نملاش بقيم افتراضية تنفّخ المدد
@@ -226,20 +231,48 @@ function normalize(project: Project | null, onClamp?: (notes: string[]) => void,
             rate: clampN(item.rate, 0, 1e9, 0, `سعر «${String(item.name || '').slice(0, 24)}»`),
             crew: clampN(item.crew, 1, 500, 1, `طقم «${String(item.name || '').slice(0, 24)}»`),
             prod: clampN(item.prod, 0.0001, 1e6, 20, `إنتاجية «${String(item.name || '').slice(0, 24)}»`),
-            preds: Array.isArray(item.preds) ? item.preds.map((q) => ({ ...q, lag: clampN(q.lag, -3650, 3650, 0, `تأخير علاقة «${String(item.name || '').slice(0, 24)}»`) })) : [],
+            preds: Array.isArray(item.preds) ? item.preds.filter((q) => q && typeof q.id === 'string' && q.id).map((q) => ({
+                ...q,
+                type: (['FS', 'SS', 'FF', 'SF'].includes(q.type) ? q.type : 'FS') as LinkType,
+                status: (['proposed', 'accepted', 'rejected', 'suggested'].includes(q.status || '') ? q.status : undefined),
+                src: (['ai', 'rules', 'user', 'kb', 'demo'].includes(q.src || '') ? q.src : undefined),
+                lag: clampN(q.lag, -3650, 3650, 0, `تأخير علاقة «${String(item.name || '').slice(0, 24)}»`),
+            })) : [],
         })),
         ...(flags.length ? { sanityFlags: flags } : {}),
     };
     // معرفات مكررة (ملف تالف) بتكسر الروابط والجداول — بنفردها بصمت
     {
         const seen = new Set<string>();
+        const renamed = new Map<number, string>(); // موضع النسخة المكررة -> معرفها الجديد
         out.items = out.items.map((item, i) => {
             if (!seen.has(item.id)) { seen.add(item.id); return item; }
             let nid = `${item.id}-${i}`;
             while (seen.has(nid)) nid += 'x';
             seen.add(nid);
-            notes.push(`بند «${String(item.name || '').slice(0, 24)}» كان له نفس معرف بند تاني فاتميّز`);
+            renamed.set(i, nid);
+            notes.push(`بند «${String(item.name || '').slice(0, 24)}» كان له نفس معرف بند تاني فاتميّز، وروابط البنود اللي بعده اتوجهت للنسخة الأقرب ليها`);
             return { ...item, id: nid };
+        });
+        if (renamed.size) {
+            // رابط لبند مكرر المعرف: المقصود غالبًا أقرب نسخة سابقة لموضع البند الرابط
+            const origId = out.items.map((item, i) => (renamed.has(i) ? item.id.slice(0, item.id.lastIndexOf('-')) : item.id));
+            out.items = out.items.map((item, i) => ({
+                ...item,
+                preds: (item.preds || []).map((q) => {
+                    let best = -1;
+                    origId.forEach((oid, j) => { if (oid === q.id && j < i && renamed.has(j)) best = j; });
+                    return best >= 0 ? { ...q, id: renamed.get(best) as string } : q;
+                }),
+            }));
+        }
+        // إزالة تكرار العلاقة بنفس الهوية (سابق+نوع) مع بقاء الأقوى حالة
+        const rank = (q: { status?: string; src?: string }) => (q.status === 'accepted' || q.src === 'user' ? 3 : q.status === 'suggested' ? 1 : q.status === 'rejected' ? 0 : 2);
+        out.items = out.items.map((item) => {
+            const byKey = new Map<string, (typeof item.preds)[number]>();
+            (item.preds || []).forEach((q) => { const k = `${q.id}|${q.type}`; const old = byKey.get(k); if (!old || rank(q) > rank(old)) byKey.set(k, q); });
+            const preds = Array.from(byKey.values());
+            return preds.length === (item.preds || []).length ? item : { ...item, preds };
         });
     }
     // روابط سابقة مستحيلة (لبند مش موجود أو للبند نفسه) بتتشال — وبنقول ده صريح
@@ -360,6 +393,7 @@ function Editor(props: {
     project: Project;
     baseline: Computed | undefined;
     onChange: (next: Item) => void;
+    onProject?: (next: Project) => void;
     onStage: (stage: number) => void;
     onClose: () => void;
     onDelete: () => void;
@@ -542,7 +576,7 @@ function Editor(props: {
             {(item.cstrType || '').toUpperCase() === 'CS_ALAP' ? ' — بيتحفظ وبيتصدّر، ومش بيغيّر الجدولة.' : ''}
         </p>}
 
-        <DepsEditor item={item} project={project} onChange={props.onChange} />
+        <DepsEditor item={item} project={project} onChange={props.onChange} onProject={props.onProject} />
 
         <div className="boq-whatif">
             <span className="boq-preds-label">محاكاة تأخير (What-If)</span>
@@ -1709,7 +1743,7 @@ export function App() {
         const name = it ? it.name : 'بند';
         const kept = project.items.filter((x) => x.id !== gone);
         const dangling = kept.reduce((acc, x) => acc + (x.preds || []).filter((pr) => pr.id === gone).length, 0);
-        update({ ...project, items: kept.map((x) => ((x.preds || []).some((pr) => pr.id === gone) ? { ...x, preds: (x.preds || []).filter((pr) => pr.id !== gone) } : x)), whatIf: null });
+        update({ ...project, deletedIds: Array.from(new Set([...(project.deletedIds || []), gone])), items: kept.map((x) => ((x.preds || []).some((pr) => pr.id === gone) ? { ...x, preds: (x.preds || []).filter((pr) => pr.id !== gone) } : x)), whatIf: null });
         setImportNote('');
         setToast(dangling ? `اتشال «${name}» ومعاه ${arRel(dangling)} كانت بتشاور عليه` : `اتشال «${name}»`);
         setUndo(() => () => { projectRef.current = back; update(back); setToast(`رجّعنا «${name}» زي ما كان`); });
@@ -2866,17 +2900,17 @@ export function App() {
     const orderedSel = () => schedule.items.filter((it) => sel.includes(it.id)).sort((x, y) => x.es - y.es || x.stage - y.stage).map((it) => it.id);
     // اسم مختصر للبند في سطر العلاقة (كود، أو أول كلمات الاسم)
     const lkTag = (id: string) => { const x = byId.get(id); return x ? (x.code || (x.name || '').slice(0, 18) || '?') : '?'; };
-    const editLink = (to: string, from: string, patch: { type?: LinkType; lag?: number }) => {
+    const editLink = (to: string, from: string, patch: { type?: LinkType; lag?: number; fromType?: LinkType }) => {
         // التعديل بيتم على المشروع المعروض نفسه (مش مرجع ممكن يكون قديم)، ولو العلاقة مش متخزنة بنضيفها بالشكل المطلوب
         const base = project;
         const succ = base.items.find((it) => it.id === to);
         const pred = base.items.find((it) => it.id === from);
         if (!succ || !pred) { setLkErr(true); setLkMsg('مش لاقي البندين — حدّث الصفحة وجرّب تاني.'); return; }
-        const has = (succ.preds || []).some((p) => p.id === from);
+        const has = (succ.preds || []).some((p) => p.id === from && (!patch.fromType || p.type === patch.fromType));
         if (!has && patch.type === undefined) { setLkErr(true); setLkMsg('العلاقة دي مش محفوظة في المشروع، فمفيش فارق يتعدّل عليها. اربطهم الأول.'); return; }
         const next = { ...base, items: base.items.map((it) => (it.id === to
             ? { ...it, preds: has
-                ? it.preds.map((p) => (p.id === from ? { ...p, ...patch, src: 'user' as const, status: 'accepted' as const } : p))
+                ? it.preds.map((p) => (p.id === from && (!patch.fromType || p.type === patch.fromType) ? { ...p, type: patch.type || p.type, lag: patch.lag ?? p.lag, src: 'user' as const, status: 'accepted' as const } : p))
                 : it.preds.concat([{ id: from, type: (patch.type || 'FS') as LinkType, lag: patch.lag || 0, src: 'user' as const, status: 'accepted' as const, reason: 'ربطها المهندس يدويًا' }]) }
             : it)) };
         projectRef.current = next; update(next);
@@ -2885,17 +2919,17 @@ export function App() {
             setLkMsg(`تحذير: الفارق السالب (${patch.lag} يوم عمل) معناه تداخل — البند هيتزحزح قبل سابقه. اتطبّق زي ما طلبت.`);
         } else if (patch.lag !== undefined) setLkErr(false);
     };
-    const deleteLink = (to: string, from: string) => {
-        const next = { ...project, items: project.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it)) };
+    const deleteLink = (to: string, from: string, type?: LinkType) => {
+        const next = { ...project, items: project.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => !(p.id === from && (!type || p.type === type))) } : it)) };
         projectRef.current = next; update(next);
     };
-    const reverseLink = (to: string, from: string) => {
+    const reverseLink = (to: string, from: string, type?: LinkType) => {
         const cur = project;
-        const link = cur.items.find((it) => it.id === to)?.preds.find((p) => p.id === from);
+        const link = cur.items.find((it) => it.id === to)?.preds.find((p) => p.id === from && (!type || p.type === type));
         if (!link) return;
-        const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it));
+        const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => !(p.id === from && p.type === link.type)) } : it));
         if (reaches(stripped, to, from)) { setLkMsg('مينفعش تعكس الرابط ده: هيعمل دورة.'); return; }
-        const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => p.id !== to).concat([{ id: to, type: link.type, lag: link.lag, src: 'user' as const, status: 'accepted' as const, reason: 'عكسها المهندس يدويًا' }]) } : it));
+        const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => !(p.id === to && p.type === link.type)).concat([{ id: to, type: link.type, lag: link.lag, src: 'user' as const, status: 'accepted' as const, reason: 'عكسها المهندس يدويًا' }]) } : it));
         const next = { ...cur, items }; projectRef.current = next; update(next); setLkMsg('اتعكس الرابط.');
     };
     const clearSelLinks = () => {
@@ -5055,7 +5089,7 @@ export function App() {
                     onMilestone={(id) => update({ ...project, items: project.items.map((item) => (item.id === id ? { ...item, milestone: !item.milestone } : item)) })}
                     onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
                     onEditLink={(to, from, patch) => editLink(to, from, patch)}
-                    onDeleteLink={(to, from) => deleteLink(to, from)}
+                    onDeleteLink={(to, from, type) => deleteLink(to, from, type)}
                     onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
                     onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
                     onAnalysis={() => setPage('analysis')}
@@ -5072,7 +5106,7 @@ export function App() {
                     onToggle={toggleSel}
                     onLink={(from, to, type) => addLinks([[from, to]], type || lkType, lkLag, { allowFlip: false })}
                     onEditLink={(to, from, patch) => editLink(to, from, patch)}
-                    onDeleteLink={(to, from) => deleteLink(to, from)}
+                    onDeleteLink={(to, from, type) => deleteLink(to, from, type)}
                     onFreezeBaseline={() => { update({ ...project, baselinePlan: freezeBaseline(schedule) }); setToast('اتثبت خط الأساس — أي تغيير بعد كده هيتقارن بيه'); }}
                     onSave={() => { setSaving(true); try { saveNow(); setToast('اتحفظت الخطة'); } finally { window.setTimeout(() => setSaving(false), 400); } }}
                     onRecompute={() => { setSchedAsk(true); setToast('بنجدول المشروع من جديد…'); }}
@@ -5236,10 +5270,10 @@ export function App() {
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
                     <tbody>{shownRows.map((r, ri) => <tr key={r.from + '>' + r.to + '|' + r.type + '|' + (r.status || '') + '|' + ri}>
                         <td data-l="السابق"><button type="button" className="boq-lkname boq-lkname-btn" title={`${nm(r.from)} — اضغط تعرض العلاقة كاملة`} onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: nm(r.from), meta: `سابق · ${r.type}${r.lag ? ` +${r.lag}` : ''}` }, { name: nm(r.to), meta: 'لاحق' }] })}>{nm(r.from)}</button></td><td data-l="اللاحق"><button type="button" className="boq-lkname boq-lkname-btn" title={`${nm(r.to)} — اضغط تعرض العلاقة كاملة`} onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: nm(r.from), meta: `سابق · ${r.type}${r.lag ? ` +${r.lag}` : ''}` }, { name: nm(r.to), meta: 'لاحق' }] })}>{nm(r.to)}</button></td>
-                        <td data-l="النوع"><select className="boq-lktype" title={LINK_LABEL[r.type]} value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select></td>
-                        <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
+                        <td data-l="النوع"><select className="boq-lktype" title={LINK_LABEL[r.type]} value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType, fromType: r.type })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select></td>
+                        <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n, fromType: r.type })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>
                         <td data-l="المصدر"><small className="boq-muted">{linkSourceLabel(r)}<span className="boq-lksrc-st"> · {linkStatusLabel(r)}</span></small></td>
-                        <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
+                        <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => reverseLink(r.to, r.from, r.type)} aria-label={`اعكس علاقة ${nm(r.from)} ب ${nm(r.to)}`}>اعكس</button><button type="button" className="boq-btn is-quiet" onClick={() => deleteLink(r.to, r.from, r.type)} aria-label={`امسح علاقة ${nm(r.from)} ب ${nm(r.to)}`}>امسح</button></td>
                     </tr>)}</tbody></table></div>
             </>}
             </details>
@@ -5558,6 +5592,7 @@ export function App() {
                     project={project}
                     baseline={baseline.items.find((item) => item.id === open.id)}
                     onChange={changeItem}
+                    onProject={(next) => update(next)}
                     onStage={(stage) => update(withLinks({ ...project, items: project.items.map((item) => (item.id === open.id ? { ...item, stage } : item)) }, open.id))}
                     onClose={() => setOpenId(null)}
                     onDelete={() => delItem(open.id)}

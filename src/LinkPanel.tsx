@@ -185,6 +185,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
                             <span>{label(o)}{bad ? ' (هيعمل حلقة مقفولة)' : ''}</span>
                         </label>;
                     })}
+                    {candidates.length > 200 ? <span className="boq-muted">معروض أول 200 من {candidates.length} — ابحث بالاسم عشان توصل لبند بعيد.</span> : null}
                     {!candidates.length && <span className="boq-muted">مفيش بنود مطابقة.</span>}
                 </div>
                 <div className="boq-modal-acts">

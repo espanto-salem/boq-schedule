@@ -32,7 +32,8 @@ function adjustIds(items: { id: string; name: string }[]): Set<string> {
 }
 function effPreds<T extends { id: string; preds?: Item['preds'] }>(item: T, ids: Set<string>, adj: Set<string>): Item['preds'] {
     if (adj.has(item.id)) return [];
-    return (item.preds || []).filter((p) => p && p.id !== item.id && ids.has(p.id) && !adj.has(p.id) && isActiveLink(p));
+    // المستنتج غير المثبت ما بيتصدّرش كرابط حقيقي — التثبيت الصريح بس هو اللي بيخليه يتصدر
+    return (item.preds || []).filter((p) => p && p.id !== item.id && ids.has(p.id) && !adj.has(p.id) && isActiveLink(p) && !p.inferred);
 }
 
 // MSPDI (mspdi.xsd): 0=FF, 1=FS, 2=SF, 3=SS — مش ترتيبنا الداخلي، ده ترتيب المواصفة
@@ -1028,7 +1029,8 @@ export function validateExport(kind: 'xml' | 'xer', text: string, project: Proje
         const inferred = sch0.items.filter((it) => projIds.has(it.id) && (it.preds || []).some((q) => q.inferred)).length;
         const notes: string[] = [];
         if (adjLinks) notes.push(`${arRel(adjLinks)} على صفوف علاوة (تعديل سعري، مش أنشطة) ما اتكتبتش في الملف لأنها مش داخلة في حساب الجدول`);
-        if (inferred) notes.push(`${arRel(inferred)} مستنتجة من ترتيب القسم اتكتبت في الملف، وهترجع روابط عادية لو فتحته في جدول تاني`);
+        if (inferred) notes.push(`${arRel(inferred)} مستنتجة من ترتيب القسم ما اتكتبتش في الملف — ثبّتها صراحة من محرر العلاقات لو عايزها تتصدّر`);
+        notes.push('ملحوظة صيغة: MSPDI/XER ما بيحفظوش حالة العلاقة ولا مصدرها — الشغّالة بتتصدّر رابط حقيقي، والمقترحة/المرفوضة بتتساب، وإعادة الاستيراد بترجعها من الملف من غير حالة جدول.');
         if (synthExp.length) notes.push('معلما بداية/تسليم المشروع المحسوبان مش داخلين الملف — بيتولّدوا من جديد عند الاستيراد');
         return { ok: !problems.length, problems, items: gotItems, links: gotLinks, notes, saved: savedLinks, effective: wantLinks, dates: dateCmp };
     } catch (e) {

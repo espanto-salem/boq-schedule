@@ -5,7 +5,7 @@ import { PROD_RULES } from './kb';
 export type Trade = 'civil' | 'arch' | 'plumbing' | 'electrical' | 'mech';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
 
-export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb' | 'demo'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested'; /** رابط استنتجه التطبيق من ترتيب المقايسة (مش المستخدم) — بيتعلّم ويظهر في مراجعة العلاقات */ inferred?: boolean }
+export interface Pred { id: string; type: LinkType; lag: number; /** اللاج بالساعات من بريمافيرا (بيتتجاهل لو lag اتعدّل) */ lagH?: number; src?: 'ai' | 'rules' | 'user' | 'kb' | 'demo'; reason?: string; ruleRef?: string; conf?: 'high' | 'med' | 'low'; status?: 'proposed' | 'accepted' | 'rejected' | 'suggested'; /** رابط استنتجه التطبيق من ترتيب المقايسة (مش المستخدم) — بيتعلّم ويظهر في مراجعة العلاقات */ inferred?: boolean; /** رابط مهندس مخالف لقاعدة استدلالية — بيتحفظ ويتعلّم تجاوز مقصود بدل ما يتمسح */ override?: boolean }
 
 export function linkOrigin(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 'continuity' | 'dependency' | 'user' | 'file' {
     if (p.src === 'user') return 'user';
@@ -50,6 +50,8 @@ export interface Item {
     ac?: number;
     /** نقطة بداية معتمدة: البند ده مسموح له يبدأ مش مربوط بسابق لأنه بداية جبهة عمل موثّقة */
     entry?: boolean;
+    /** سوابق مستنتجة رفضها المهندس صراحة — الاستنتاج ما يرجعش يربطها تاني */
+    inferredRejected?: string[];
     prodOk?: boolean;
     id: string;
     code: string;
@@ -113,7 +115,7 @@ export interface Project { demoSeed?: string;
     /** المرجع الأصلي قبل تطبيق بديل: بيتحفظ جوه المشروع نفسه عشان يسافر مع نسخة السحابة ويشتغل على جهاز تاني */
     baseRef?: { key: string | null; base: Project } | null;
     /** تقويم اللاج (من إعدادات بريمافيرا): pred = السابق، succ = اللاحق، 24h = 24 ساعة. الافتراضي succ */
-    lagCal?: 'pred' | 'succ' | '24h'; /** خط الأساس المجمّد للخطة الأصلية — بيتثبت بقرار المستخدم وما بيتغيرش مع المتابعة */ baselinePlan?: { at: string; total: number; items: Record<string, { es: number; ef: number; dur: number }> }; /** سجل تعديلات مختصر: آخر 200 تغيير مهم على المشروع */ log?: { at: string; text: string }[]; feedback?: FeedbackEntry[]; /** بصمة آخر تشغيل لمدقق العلاقات — بتخلي المدقق يشتغل مرة واحدة لكل تغيير */ auditStamp?: string; /** قيم خارج المدى المتوقع في مشروع محفوظ: بتتعلّم وتتعرض للمستخدم وتفضل زي ما هي — ممنوع تتغير بصمت */ sanityFlags?: { label: string; value: number; lo: number; hi: number; used?: number }[]; rulesV?: number; ratesDate?: string; /** اعتماد الجدول: مين اعتمده وامتى وبأي درجة، وسبب التجاوز لو الدرجة أقل من العتبة */ approval?: { at: string; score: number; by: string; reason?: string; /** قرار موثق للتأخير عن التسليم: خطة ضغط أو تمديد بمدد فعلية */ delayPlan?: string }; /** استيراد: التواريخ والمدد محمّلة من الملف زي ما هي — إعادة الحساب بتحصل بزر صريح بس */ importedAsIs?: boolean; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; /** ملاحظات جودة قال المستخدم عنها «مش عيب» — بتطلع من القائمة ومن حساب الدرجة */ qDismissed?: string[]; name?: string; calendars?: Calendar[]; holidays?: string[]; /** تقويم الإجازات المصري: مفعّل/متعطّل لكل مشروع واستثناءات */ holidayPack?: { on: boolean; off: string[]; opt: string[] }; statusDate?: string; /** أسعار يوم الطقم لكل تخصص وأحجام الأطقم — بتسافر مع المشروع وبتغلب الافتراضي */ crewRates?: Record<string, number>; crewSizes?: Record<string, number>; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number; /** مدة السداد بالأيام من تقديم المستخلص */ payDays?: number; /** الحقول اللي المستخدم ثبّتها بنفسه — الباقي «تقدير» وبيتعرض للمستخدم */ set?: string[] }; delays?: DelayEntry[]; /** تأشيرات جاهزية التنفيذ لكل بند: readiness[itemId][checkKey] = 0 لسه / 1 جاهز / 2 مانع */ readiness?: Record<string, Record<string, number>> }
+    lagCal?: 'pred' | 'succ' | '24h'; /** خط الأساس المجمّد للخطة الأصلية — بيتثبت بقرار المستخدم وما بيتغيرش مع المتابعة */ baselinePlan?: { at: string; total: number; items: Record<string, { es: number; ef: number; dur: number }> }; /** سجل تعديلات مختصر: آخر 200 تغيير مهم على المشروع */ log?: { at: string; text: string }[]; feedback?: FeedbackEntry[]; /** بصمة آخر تشغيل لمدقق العلاقات — بتخلي المدقق يشتغل مرة واحدة لكل تغيير */ auditStamp?: string; /** قيم خارج المدى المتوقع في مشروع محفوظ: بتتعلّم وتتعرض للمستخدم وتفضل زي ما هي — ممنوع تتغير بصمت */ sanityFlags?: { label: string; value: number; lo: number; hi: number; used?: number }[]; rulesV?: number; ratesDate?: string; /** اعتماد الجدول: مين اعتمده وامتى وبأي درجة، وسبب التجاوز لو الدرجة أقل من العتبة */ approval?: { at: string; score: number; by: string; reason?: string; /** قرار موثق للتأخير عن التسليم: خطة ضغط أو تمديد بمدد فعلية */ delayPlan?: string }; /** استيراد: التواريخ والمدد محمّلة من الملف زي ما هي — إعادة الحساب بتحصل بزر صريح بس */ importedAsIs?: boolean; deadline?: string; client?: string; location?: string; start: string; weekend: number[]; items: Item[]; whatIf: WhatIf | null; /** ملاحظات جودة قال المستخدم عنها «مش عيب» — بتطلع من القائمة ومن حساب الدرجة */ qDismissed?: string[]; name?: string; calendars?: Calendar[]; holidays?: string[]; /** تقويم الإجازات المصري: مفعّل/متعطّل لكل مشروع واستثناءات */ holidayPack?: { on: boolean; off: string[]; opt: string[] }; statusDate?: string; /** أسعار يوم الطقم لكل تخصص وأحجام الأطقم — بتسافر مع المشروع وبتغلب الافتراضي */ crewRates?: Record<string, number>; crewSizes?: Record<string, number>; curing?: number; capacity?: number; cash?: { advance: number; retention: number; tax: number; /** مدة السداد بالأيام من تقديم المستخلص */ payDays?: number; /** الحقول اللي المستخدم ثبّتها بنفسه — الباقي «تقدير» وبيتعرض للمستخدم */ set?: string[] }; delays?: DelayEntry[]; /** تأشيرات جاهزية التنفيذ لكل بند: readiness[itemId][checkKey] = 0 لسه / 1 جاهز / 2 مانع */ readiness?: Record<string, Record<string, number>>; /** شواهد حذف بنود: بتمنع رجوع بند محذوف من جهاز تاني وقت الدمج السحابي */ deletedIds?: string[] }
 export interface DelayEntry { id: string; date: string; text: string; party: string; cls: 'excusable' | 'non' | 'compensable'; days: number }
 
 export const TRADE_ORDER: Trade[] = ['civil', 'arch', 'plumbing', 'electrical', 'mech'];
@@ -888,7 +890,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
             if (adjust.has(item.id)) continue;
             const sec = String(item.sec || '').trim();
             const cur = preds.get(item.id) || [];
-            if (!cur.length && !item.entry && sec && lastInSec.has(sec)) {
+            if (!cur.length && !item.entry && sec && lastInSec.has(sec) && !(item.inferredRejected || []).includes(lastInSec.get(sec) as string)) {
                 const prev = lastInSec.get(sec) as string;
                 // ممنوع الاستنتاج يعمل حلقة: لو البند الحالي سابق للبند اللي قبله في الشبكة، منربطهمش
                 const cycle = prev === item.id || reachesPred(items, prev, item.id);
@@ -1255,10 +1257,10 @@ export function csvFor(schedule: Schedule, project: Project): string {
     schedule.items.filter((item) => stored.has(item.id)).forEach((item) => {
         const startDate = dateFor(project.start, item.es, project.weekend);
         const endDate = dateFor(project.start, Math.max(item.es, item.ef - 1), project.weekend);
+        // النوع واللاج من كائن الرابط نفسه، مش من البند المحسوب (كان بيطلع undefined ويفقد اللاج)
         const preds = (item.preds || [])
-            .map((pred) => byId.get(pred.id))
-            .filter(Boolean)
-            .map((pred) => `${(pred as Computed).code || (pred as Computed).name} (${pred.type}${pred.lag ? ` ${pred.lag}` : ''})`)
+            .filter((pred) => byId.has(pred.id) && isActiveLink(pred))
+            .map((pred) => { const c = byId.get(pred.id) as Computed; return `${c.code || c.name} (${pred.type || 'FS'}${pred.lag ? `${pred.lag > 0 ? '+' : ''}${pred.lag}` : ''})`; })
             .join(' + ');
         rows.push([
             item.code, item.name, TRADE_SHORT[item.trade], item.unit, `${item.qty}`, `${item.dur}`,
@@ -1367,7 +1369,7 @@ export function parseBOQ(text: string): ParseResult {
         }
         out.push(cur); return out;
     };
-    const drafts: { item: Item; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string; zeroProd?: boolean; zeroCrew?: boolean; lump?: boolean }[] = [];
+    const drafts: { item: Item; predsTag?: string; hasQty: boolean; hadNorm: boolean; veto: boolean; qtyBad?: boolean; raw: string; zeroProd?: boolean; zeroCrew?: boolean; lump?: boolean }[] = [];
     let counter = 0;
     text.split(/\r?\n/).forEach((line) => {
         const raw = line.trim();
@@ -1406,6 +1408,7 @@ export function parseBOQ(text: string): ParseResult {
         let zeroProdSeen = false;
         let prodTagV = 0;
         let stageTagV = 0;
+        let predsTag = '';
         let unitRawTag = '';
         const hasRateTag = cells.some((cell) => /^#rate=/.test(cell));
         const hasQtyBadTag = cells.some((cell) => /^#qtybad=1$/.test(cell));
@@ -1429,6 +1432,8 @@ export function parseBOQ(text: string): ParseResult {
             if (prodTag) { prodTagV = Number(prodTag[1]); if (!(prodTagV > 0)) zeroProdSeen = true; return; }
             const stageTag = /^#stage=(\d+)$/.exec(cell);
             if (stageTag) { stageTagV = Number(stageTag[1]); return; }
+            const predsTagM = /^#preds=(.+)$/.exec(cell);
+            if (predsTagM) { predsTag = predsTagM[1]; return; }
             const numeric = Number(cell.replace(/[,٬\s]/g, ''));
             if (qty && !rate && Number.isFinite(numeric) && numeric > 0 && /^[\d.,٬\s]+$/.test(cell)) { rate = numeric; return; }
             if (!qty && Number.isFinite(numeric) && (numeric > 0 || (numeric === 0 && (hasRateTag || hasQtyBadTag))) && /^[\d.,٬\s]+$/.test(cell)) {
@@ -1451,7 +1456,7 @@ export function parseBOQ(text: string): ParseResult {
         const norm = normFor(name);
         const trade = guessTrade(name) || (norm ? norm.trade : (secHint ? guessTrade(secHint) : null) || 'civil');
         counter += 1;
-        drafts.push({ raw, hasQty: qty > 0, hadNorm: !!norm, veto, qtyBad: qtyBadTag, zeroProd: zeroProdSeen, zeroCrew: zeroCrewSeen, lump: lumpSeen, item: {
+        drafts.push({ raw, predsTag, hasQty: qty > 0, hadNorm: !!norm, veto, qtyBad: qtyBadTag, zeroProd: zeroProdSeen, zeroCrew: zeroCrewSeen, lump: lumpSeen, item: {
             id: `p${Date.now().toString(36)}${counter}`,
             code: fileCode || `${TRADE_SHORT[trade].slice(0, 2)}-${counter}`,
             trade,
@@ -1496,6 +1501,23 @@ export function parseBOQ(text: string): ParseResult {
         if (draft.lump) lump += 1;
         if (draft.hadNorm) matched += 1; else unmatched += 1;
     });
+    // عمود السوابق من الملف: أكواد بنود (+ نوع وفارق اختياري) بتتحول لعلاقات حقيقية بدل إعادة توليد الشبكة
+    {
+        const byCode = new Map(items.map((it) => [it.code, it]));
+        drafts.forEach((draft) => {
+            const tag = (draft as { predsTag?: string }).predsTag;
+            if (!tag || !items.includes(draft.item)) return;
+            tag.split(/[,،;]/).map((x) => x.trim()).filter(Boolean).forEach((part) => {
+                const m = /^([A-Za-z0-9\-_]+)(?:\s+(FS|SS|FF|SF)([+-]?\d+)?)?$/i.exec(part);
+                if (!m) return;
+                const target = byCode.get(m[1]);
+                if (!target || target.id === draft.item.id) return;
+                const type = (m[2] ? m[2].toUpperCase() : 'FS') as LinkType;
+                if (draft.item.preds.some((q) => q.id === target.id && q.type === type)) return;
+                draft.item.preds.push({ id: target.id, type, lag: m[3] ? Number(m[3]) : 0, reason: 'من عمود السوابق في ملف الاستيراد' });
+            });
+        });
+    }
     return { items, matched, unmatched, unresolved, zeroProd, zeroCrew, lump };
 }
 
@@ -1653,16 +1675,17 @@ export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين
  */
 /** البنود المش مربوطة بسابق شغّال فعلًا — نفس تعريف عدّاد القرارات وطابور المراجعة.
  *  suggested/rejected مش ربط، واللي هيتوصّل برابط مستنتج من ترتيب قسمه مش مانع. */
-export function unlinkedItems<T extends { id?: string; sec?: string; entry?: boolean; milestone?: boolean; preds?: { id?: string; type?: string; status?: string }[] }>(project: { items: T[] }): T[] {
+export function unlinkedItems<T extends { id?: string; sec?: string; entry?: boolean; milestone?: boolean; inferredRejected?: string[]; preds?: { id?: string; type?: string; status?: string }[] }>(project: { items: T[] }): T[] {
     const items = (project && project.items) || [];
-    const seenSec = new Set<string>();
+    const lastInSec = new Map<string, string>();
     const out: T[] = [];
     items.forEach((it) => {
         const sec = String(it.sec || '').trim();
         const active = (it.preds || []).some((p) => isActiveLink(p));
-        const inferred = !active && !it.entry && !!sec && seenSec.has(sec);
+        const prev = sec ? lastInSec.get(sec) : undefined;
+        const inferred = !active && !it.entry && !!prev && !(it.inferredRejected || []).includes(prev);
         if (!it.entry && !it.milestone && !active && !inferred && !String(it.id || '').startsWith('__')) out.push(it);
-        if (sec) seenSec.add(sec);
+        if (sec && it.id) lastInSec.set(sec, it.id);
     });
     return out;
 }

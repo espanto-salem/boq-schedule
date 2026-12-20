@@ -33,9 +33,9 @@ interface Props {
     onAnalysis?: () => void;
     saving?: boolean;
     /** تعديل علاقة موجودة (النوع/الفارق) من قائمة كليك اليمين على السهم */
-    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
+    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number; fromType?: LinkType }) => void;
     /** مسح علاقة من قائمة كليك اليمين */
-    onDeleteLink?: (to: string, from: string) => void;
+    onDeleteLink?: (to: string, from: string, type?: LinkType) => void;
 }
 
 const DAY_PX = 26;
@@ -439,7 +439,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const [drawMode, setDrawMode] = useState(false);
     const [barHover, setBarHover] = useState<string | null>(null);
     const [draw, setDraw] = useState<{ from: string; side: 's' | 'e'; x0: number; y0: number; x1: number; y1: number; over: string | null; overSide: 's' | 'e' | null; bad: string | null } | null>(null);
-    const [arrowMenu, setArrowMenu] = useState<{ from: string; to: string; x: number; y: number } | null>(null);
+    const [arrowMenu, setArrowMenu] = useState<{ from: string; to: string; type?: LinkType; x: number; y: number } | null>(null);
     const [undoLog, setUndoLog] = useState<{ kind: 'add' | 'del'; from: string; to: string; type: LinkType; lag: number }[]>([]);
     const drawLayerRef = useRef<HTMLDivElement>(null);
     const holdRef = useRef<number | null>(null);
@@ -643,9 +643,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     });
 
     const index = new Map<string, number>();
+    const groupRow = new Map<string, number>();
     rows.forEach((row, position) => {
         if (row.kind === 'item') index.set(row.item.id, position);
+        else groupRow.set(row.trade, position);
     });
+    const tradeOf = new Map<string, string>();
+    groups.forEach((g) => g.rows.forEach((it) => tradeOf.set(it.id, g.trade)));
+    // بند مطوي/مخفي/مفلتر: سهمه بيترسم مجمعًا على صف مجموعته بدل ما يختفي
+    const anchorOf = (id: string) => index.get(id) ?? groupRow.get(tradeOf.get(id) || '');
 
 
     const step = dayMode
@@ -669,7 +675,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         if (row.kind === 'item') rowSpanX.set(position, { a: X(row.item.es), b: X(row.item.ef) });
     });
     // أسهم العلاقات: كل علاقة بين بندين ظاهرين بتترسم، والباقي بيتحسب عشان نقول للمستخدم كام علاقة مش مرسومة وليه
-    type GArrow = { from: string; to: string; x1: number; y1: number; x2: number; y2: number; hot: boolean; drive: boolean; ctrl: number; fan: number; pts: [number, number][]; overlap: boolean };
+    type GArrow = { from: string; to: string; type: LinkType; agg?: number; x1: number; y1: number; x2: number; y2: number; hot: boolean; drive: boolean; ctrl: number; fan: number; pts: [number, number][]; overlap: boolean };
     const links: GArrow[] = [];
     let relTotal = 0;
     let relHidden = 0;
@@ -686,13 +692,17 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             const source = byId.get(pred.id);
             if (!source) { relMissing += 1; return; }
             // أسهم المعالم بتترسم زي أي علاقة (المعلَم نقطة على تاريخه) — الصفوف المولّدة __ مش في الفهرس أصلًا
-            const from = index.get(pred.id);
-            const to = index.get(item.id);
+            const from = anchorOf(pred.id);
+            const to = anchorOf(item.id);
             if (from === undefined || to === undefined) { relHidden += 1; return; }
+            const aggregated = !index.has(pred.id) || !index.has(item.id);
+            if (aggregated && from === to) { relHidden += 1; return; } // جوه نفس المجموعة المطوية: بتتعد في التذييل
             const lt = pred.type || 'FS';
             links.push({
                 from: pred.id,
                 to: item.id,
+                type: lt,
+                agg: aggregated ? 1 : undefined,
                 x1: source.milestone ? X(source.es) : lt === 'SS' || lt === 'SF' ? X(source.es) : X(source.ef),
                 y1: from + TOP_ROWS + 0.5,
                 x2: item.milestone ? X(item.es) : lt === 'FF' || lt === 'SF' ? X(item.ef) : X(item.es),
@@ -708,6 +718,18 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         });
     });
 
+    // تجميع الأسهم المجمعة على نفس صفّي المجموعة: سهم متقطع واحد بعدد ×N
+    {
+        const aggMap = new Map<string, GArrow>();
+        for (let i = links.length - 1; i >= 0; i -= 1) {
+            const l = links[i];
+            if (!l.agg) continue;
+            const k = `${l.y1}|${l.y2}|${l.type}`;
+            const prev = aggMap.get(k);
+            if (prev) { prev.agg = (prev.agg || 1) + 1; prev.hot = prev.hot || l.hot; links.splice(i, 1); }
+            else aggMap.set(k, l);
+        }
+    }
     // السهم «المحرّك»: العلاقة اللي فعلاً بتحدد بداية البند التالي (أبعد تاريخ تحكم) — بتترسم غامق،
     // والباقي بيرسم خفيف للسياق. كده العين بتمشي على سلسلة واحدة واضحة بدل شبكة خطوط متلخبطة
     {
@@ -1429,7 +1451,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const isCrit = link.hot;
                             // خط واضح (≥3:1 على خلفية الصف): #7DD3FC، الحرج أقوى شوية، والسهم بيرجع من نفس اللون
                             // لون الأسهم من اختيار المستخدم فعلًا، والحرج برتقالي لما «ميّز الحرج بلون» شغّال، والمحرّك أتقل
-                            const stroke = isCrit && linkHot ? '#E8792B' : linkColor;
+                            const inCycle = schedule.cycle && schedule.cycleIds.includes(link.from) && schedule.cycleIds.includes(link.to);
+                            const stroke = inCycle ? '#FF6B6B' : isCrit && linkHot ? '#E8792B' : linkColor;
                             const strokeW = link.drive ? 2.2 : 1.4;
                             // كوع P6 من 3 مقاطع: من نهاية شريط السابق → نزول لمنتصف صف اللاحق → أفقي لبدايته
                             const stubPct = link.x1 + (10 / Math.max(1, trackPx)) * 100;
@@ -1447,7 +1470,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     stroke="transparent"
                                     strokeWidth={9}
                                     style={{ pointerEvents: drawMode ? 'none' : 'stroke', cursor: 'context-menu' }}
-                                    onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
+                                    onContextMenu={(event) => { if (link.agg || (!onEditLink && !onDeleteLink)) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, type: link.type, x: event.clientX, y: event.clientY }); }}
                                 />
                                 <polyline
                                     points={pts}
@@ -1456,11 +1479,13 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                     stroke={stroke}
                                     strokeWidth={strokeW}
                                     strokeLinejoin="round"
+                                    strokeDasharray={inCycle ? '2 3' : link.agg ? '5 4' : undefined}
                                     strokeLinecap="round"
                                     vectorEffect="non-scaling-stroke"
                                     style={{ pointerEvents: 'stroke', cursor: 'context-menu' }}
-                                    onContextMenu={(event) => { if (!onEditLink && !onDeleteLink) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, x: event.clientX, y: event.clientY }); }}
+                                    onContextMenu={(event) => { if (link.agg || (!onEditLink && !onDeleteLink)) return; event.preventDefault(); event.stopPropagation(); setArrowMenu({ from: link.from, to: link.to, type: link.type, x: event.clientX, y: event.clientY }); }}
                                 />
+                                {link.agg ? <text x={tipX - dirX * 14} y={tipY - 4} fontSize="10" fill={stroke}>×{link.agg}</text> : null}
                                 <polygon data-head={JSON.stringify({ x2: link.x2, i2: Math.floor(link.y2), ov: dirX < 0 ? 1 : 0 })} points={head} fill={stroke} />
                             </g>;
                         })}
@@ -1689,7 +1714,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         })() : null}
         {arrowMenu ? (() => {
             const succ = project.items.find((x) => x.id === arrowMenu.to);
-            const pred = succ ? (succ.preds || []).find((p) => p.id === arrowMenu.from) : undefined;
+            const pred = succ ? (succ.preds || []).find((p) => p.id === arrowMenu.from && (!arrowMenu.type || p.type === arrowMenu.type)) : undefined;
             const cur = (pred?.type || 'FS') as LinkType;
             const lag = Number(pred?.lag || 0);
             const close = () => setArrowMenu(null);
@@ -1705,7 +1730,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             return <div className="boq-linkmenu" role="dialog" aria-label="تعديل العلاقة" style={{ position: 'fixed', top: Math.max(8, Math.min(window.innerHeight - (narrowMenu ? 300 : 250), arrowMenu.y + 6)), left: Math.min(window.innerWidth - (narrowMenu ? 288 : 268), Math.max(8, arrowMenu.x)), zIndex: 70, background: '#0F2136', border: '1px solid rgba(122,168,255,.3)', borderRadius: 12, padding: 12, width: narrowMenu ? 'min(272px, calc(100vw - 16px))' : 252, boxShadow: '0 10px 30px rgba(0,0,0,.45)', direction: 'rtl' }}>
                 <div style={{ fontSize: 12, color: '#9FB6D0', marginBottom: 8 }}>{`${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)}`}</div>
                 <div style={{ display: 'grid', gridTemplateColumns: narrowMenu ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
-                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { type: t }); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتغير نوع العلاقة لـ ${t}.`, err: false }); close(); }}>{t}</button>)}
+                    {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { type: t, fromType: arrowMenu.type }); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتغير نوع العلاقة لـ ${t}.`, err: false }); close(); }}>{t}</button>)}
                 </div>
                 <label style={{ display: 'block', fontSize: 11.5, color: '#9FB6D0', marginBottom: 10 }}>
                     <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
@@ -1713,10 +1738,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         style={{ width: '100%', boxSizing: 'border-box', height: 44, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 8, color: '#E6F1FF', textAlign: 'end', padding: '0 10px', fontSize: 13, outline: 'none' }}
                         onFocus={(event) => { event.currentTarget.style.borderColor = '#2DD4BF'; event.currentTarget.style.boxShadow = '0 0 0 2px rgba(45,212,191,.35)'; }}
                         onBlur={(event) => { event.currentTarget.style.borderColor = '#1E3A52'; event.currentTarget.style.boxShadow = 'none'; }}
-                        onKeyDown={(event) => { if (event.key !== 'Enter') return; const v = Number((event.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { lag: v }); setLinkNote({ text: `اتغير الفارق لـ ${v} يوم.`, err: false }); close(); }} />
+                        onKeyDown={(event) => { if (event.key !== 'Enter') return; const v = Number((event.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(arrowMenu.to, arrowMenu.from, { lag: v, fromType: arrowMenu.type }); setLinkNote({ text: `اتغير الفارق لـ ${v} يوم.`, err: false }); close(); }} />
                 </label>
                 <div style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" style={{ ...action, borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(arrowMenu.to, arrowMenu.from); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتشالت العلاقة ${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)} — تقدر ترجعها بـ«تراجع».`, err: false }); close(); }}>امسح العلاقة</button>
+                    <button type="button" style={{ ...action, borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(arrowMenu.to, arrowMenu.from, arrowMenu.type); setUndoLog((l) => l.concat([{ kind: 'del' as const, from: arrowMenu.from, to: arrowMenu.to, type: cur, lag }]).slice(-20)); setLinkNote({ text: `اتشالت العلاقة ${nmOf(arrowMenu.from)} ← ${nmOf(arrowMenu.to)} — تقدر ترجعها بـ«تراجع».`, err: false }); close(); }}>امسح العلاقة</button>
                     <button type="button" style={action} onClick={close}>إلغاء</button>
                 </div>
             </div>;
@@ -1734,14 +1759,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             <span>لون لكل مرحلة · الأسهم الغامقة: العلاقة اللي بتحكم بداية البند (المحرّكة)، والفاتحة للسياق — اضغط على أي بند عشان أسهمه تبان لوحدها</span>
             {todayIndex >= 0 && todayIndex <= total ? <span><i className="boq-key is-today" />النهارده</span> : null}
         </div> : null}
+        {schedule.cycle ? <p className="boq-muted" role="alert" style={{ fontSize: 12, margin: '2px 0 0', color: '#FF6B6B' }}>فيه حلقة دائرية: الأسهم الحمرا المتقطعة روابط الحلقة، وتواريخ بنودها مش محسوبة منها لحد ما تمسح رابط يقفل الحلقة.</p> : null}
         {relTotal > 0 || relSuggested > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{critArrowsOnly ? `وضع «الحرج بس» شغّال: الأسهم الظاهرة علاقات المسار الحرج بس. اضغط «كل الأسهم» (${relTotal} علاقة).` : allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول — الحرج منها أتقل وأغمق.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
                 {`${arRel(relTotal)} شغّالة`}{relSuggested > 0 ? ` · ${relSuggested} مقترح مش مرسوم` : ''}
                 {relHidden + relMissing > 0 ? ` · ${relHidden + relMissing} مش مرسومة` : ''}
-                {relHidden > 0 ? ` (${relHidden} صفوفها مطوية أو مخفية — اضغط «فتح الكل» أو «إظهار المخفي»)` : ''}
+                {relHidden > 0 ? ` (${relHidden} جوه مجموعات مطوية)` : ''}{links.some((l) => l.agg) ? ' · الأسهم المتقطعة ×N علاقات مجمعة لبنود مطوية/مخفية' : ''}
                 {relMissing > 0 ? ` (${relMissing} ببند مش موجود في الجدول)` : ''}
-            </p>) : null}
+            {hidden.length ? <> <button type="button" className="boq-linkbtn" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button></> : null}</p>) : null}
         <p className={`boq-hint${blockMsg || linkNote?.err ? ' is-err' : ''}`}>{blockMsg ? blockMsg : linkNote ? linkNote.text : linkMode ? (linkDrag ? 'سيب الماوس/إصبعك على البند اللي هيبدأ بعده عشان تربطهم.' : 'تعديل العلاقات: اسحب من شريط أي بند وسيبه على بند تاني عشان تربطهم (الأول سابق للتاني). أو اضغط على أكتر من بند عشان تحددهم وتربطهم مرة واحدة من اللوحة اللي فوق.') : drag ? drag.label : 'اسحب الشريط عشان تنقله وتغيّر بدايته، واسحب أي طرف من طرفيه عشان تغيّر المدة (الطرف الشمال بيحرك البداية والنهاية ثابتة). الحساب والعلاقات والمسار الحرج بيتحدثوا فورًا وأنت بتسحب.'}</p>
         </>}
     </div>;
