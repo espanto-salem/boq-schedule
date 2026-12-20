@@ -108,7 +108,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const style: Record<string, string> = {};
         {
             const nameW = Math.min(500, Math.max(260, gNameW > 0 ? gNameW : 340));
-            style['--boq-name'] = (typeof window !== 'undefined' && window.innerWidth >= 1024 && !gNameManual) ? '320px' : `${nameW + 316}px`;
+            style['--boq-name'] = `${Math.min(460, Math.max(300, nameW))}px`;
         }
         ['code', 'dur', 'st', 'en', 'tf'].forEach((key) => { const w = gcols[key]; if (typeof w === 'number' && w > 0) style[`--boq-${key}`] = `${w}px`; });
         return style as React.CSSProperties;
@@ -165,7 +165,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const next: Record<string, number> = { ...colNext.current };
         if (drag.key === 'name') {
             const rest = drag.labelW - drag.nameW;
-            next.name = Math.round(Math.min(500, Math.max(260, drag.labelW + dx)));
+            next.name = Math.round(Math.min(460, Math.max(260, drag.labelW + dx)));
         } else {
             const box = Math.round(Math.max(drag.minBox, Math.min(drag.maxBox, drag.cellW + dx)));
             next[drag.key] = Math.max(24, box - drag.off);
@@ -215,7 +215,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         const off = colOffset(cell);
         const next: Record<string, number> = { ...savedCols };
         if (key === 'name') {
-            next.name = Math.round((labelW - nameW) + Math.max(120, Math.min(500, widest + 12)));
+            next.name = Math.round(Math.min(460, (labelW - nameW) + Math.max(120, Math.min(380, widest + 12))));
         } else {
             const box = Math.max(60, Math.min(900, widest + 14 + off));
             const delta = box - Math.round(cell.getBoundingClientRect().width);
@@ -372,8 +372,11 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                     const x2p = (a.x2 / 100) * w;
                     const yTop = yAt(a.i1, 0.5);
                     const yMid = yAt(a.i2, 0.5);
-                    const stub = x2p >= x1p + 18 ? x1p + 10 : x1p + 8;
-                    const route = [`${x1p},${yTop}`, `${stub},${yTop}`, `${stub},${yMid}`, `${x2p},${yMid}`];
+                    const stub = x1p + 10 + (a.fan || 0) * 4;
+                    // لاحق بيبدأ قبل نهاية السابق: ننزل لمنتصف المسافة بين الصفين وبعدين نرجع، بدل خط أفقي طويل فوق الأشرطة
+                    const route = x2p >= stub
+                        ? [`${x1p},${yTop}`, `${stub},${yTop}`, `${stub},${yMid}`, `${x2p},${yMid}`]
+                        : [`${x1p},${yTop}`, `${stub},${yTop}`, `${stub},${(yTop + yMid) / 2}`, `${x2p - 10},${(yTop + yMid) / 2}`, `${x2p - 10},${yMid}`, `${x2p},${yMid}`];
                     pl.setAttribute('points', route.join(' '));
                 } catch (e) { void e; }
             });
@@ -819,14 +822,15 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     };
 
     // عرض مسار الرسم: يملأ الحاوية أو يكبر بالمقياس — كل ضغطة تكبير/تصغير بتأثر فورا
-    const availPx = Math.max(160, boxW - namePx);
+    const panelEst = panelCollapsed === true ? 92 : (typeof panelW === 'number' && panelW > 0 ? Math.max(180, Math.min(520, Math.round(boxW * 0.40) || 520, panelW)) : 360);
+    const availPx = Math.max(160, boxW - panelEst);
     const fitPx = Math.max(200, availPx);
     const needPx = fit && boxW > 0 ? fitPx : Math.max(span * (dayMode ? DAY_PX : monthMode ? 2.2 : quarterMode ? 1.1 : 7), boxW > 0 ? fitPx : 0);
     const scaledPx = Math.round(needPx * scale);
-    // لو المسار بيدخل في المساحة المتاحة أصلًا، التكبير مايخلّيش الجدول يطلع سكرول أفقي على 1440
-    const rawTrack = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx && scaledPx > availPx ? availPx : scaledPx);
-    // الشارت أولوية: مايقلّش عن 45% من عرض الحاوية، واللّابل هو اللي بيسكرول لو الأعمدة كتير
-    const minChartPx = boxW > 0 ? Math.round(boxW * 0.45) : 0;
+    // الافتراضي: المشروع كله يبان من غير سكرول أفقي لو المسار قريب من المساحة المتاحة (لحد 1.4×) —
+    // الأشرطة لازم تبان على طول، مش تتخبى ورا اللوحة. الزوم اليدوي فوق 1 بيكبّر ويسكرول عادي.
+    const rawTrack = Math.max(160, scale === 1 && boxW > 0 && needPx <= availPx * 1.4 ? availPx : scaledPx);
+    const minChartPx = boxW > 0 ? Math.round(boxW * 0.55) : 0;
     const trackPx = Math.max(rawTrack, minChartPx);
     const END_PAD = 96;
     // الشارت أولوية: عمود الأعمدة ماياخدش أكتر من 55% من الحاوية، والاسم هو اللي بيقصّر
@@ -839,7 +843,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     // ta3mir parity: عمود الأنشطة = الاسم + نسبة الإنجاز بس، على الشاشات الواسعة
     const PARITY = WIDE;
     const wantedCols: string[] = PARITY ? ['wbs', 'name', 'dur'] : ['wbs', ...(showCode ? ['code'] : []), 'name', ...(colOn('unit') ? ['unit'] : []), ...(colOn('dur') ? ['dur'] : []), ...(colOn('st') ? ['st'] : []), ...(colOn('en') ? ['en'] : []), ...(colOn('tf') ? ['tf'] : []), ...(colOn('prog') ? ['prog'] : []), ...(colOn('act') ? ['act', 'act2'] : [])];
-    const labCap = boxW > 0 ? Math.round(boxW * (fit ? 0.66 : (WIDE ? 0.78 : 0.55))) : 0;
+    const labCap = boxW > 0 ? Math.round(Math.min(520, Math.max(260, boxW * 0.40))) : 0; // اللوحة عمرها ما تاكل الرسم: 40% كحد أقصى والرسم دايمًا الأغلبية
     const sumPx = (list: string[]) => list.reduce((total, key) => total + (COL_PX[key] || 0), 0);
     // الرسم أولوية: لو اللابل مش قادر يستوعب أعمدته، بنشيل الأقل فايدة بالترتيب (الفائض ثم النهاية ثم البداية)
     let labCols = wantedCols.slice();
@@ -852,8 +856,8 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const colIdx = (k: string) => labCols.indexOf(k) + 1;
     const labGrid = labCols.map((key) => COL_W[key]).join(' ');
     const labMin = sumPx(labCols);
-    const panelPx = panelCollapsed === true ? 92 : (typeof panelW === 'number' && panelW > 0 ? Math.max(180, Math.min(640, panelW)) : 0);
-    const labPx = panelPx > 0 ? panelPx : (labCap > 0 ? Math.max(Math.min(namePx > 0 ? namePx : labMin, labCap), labMin) : 0);
+    const panelPx = panelCollapsed === true ? 92 : (typeof panelW === 'number' && panelW > 0 ? Math.max(180, Math.min(labCap || 520, panelW)) : 0);
+    const labPx = panelPx > 0 ? panelPx : (labCap > 0 ? Math.min(labCap, Math.max(300, Math.min(360, labMin + 60))) : 0);
     // عرض خلية الاسم = عرض الليبل ناقص باقي الأعمدة (بعد ما labPx بيتحسب)
     const nameCellPx = Math.max(120, (labPx > 0 ? labPx : labMin) - (sumPx(labCols) - (COL_PX['name'] || 0)));
     nameCellPxRef.current = nameCellPx;
@@ -1182,10 +1186,10 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             style={{ left: `${labPx}px` }}
             onDoubleClick={() => { setPanelW(0); setPanelCollapsed(false); }}
             onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); panelDrag.current = { x: event.clientX, w: labPx }; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); }}
-            onPointerMove={(event) => { const d = panelDrag.current; if (!d) return; setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(640, Math.round(d.w + (event.clientX - d.x))))); }}
+            onPointerMove={(event) => { const d = panelDrag.current; if (!d) return; setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(labCap || 520, Math.round(d.w + (event.clientX - d.x))))); }}
             onPointerUp={() => { panelDrag.current = null; }}
             onPointerCancel={() => { panelDrag.current = null; }}
-            onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(640, labPx + (event.key === 'ArrowRight' ? 16 : -16)))); } }}
+            onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setPanelCollapsed(false); setPanelW(Math.max(180, Math.min(labCap || 520, labPx + (event.key === 'ArrowRight' ? 16 : -16)))); } }}
         />
         <div ref={scrollRef} className={`boq-gscroll${dayMode ? ' is-day' : ''}`} dir="ltr" onPointerDown={panDown} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
             <div className="boq-ginner" style={{ width: `calc(${labCss} + ${trackPx}px)` }}>
@@ -1410,7 +1414,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                         style={{ left: `${Math.round(trackPx * X(todayIndex) / 100)}px` }}
                         title="النهارده"
                     />}
-                    {showDeps && <svg ref={linksRef} className="boq-links" style={{ position: 'absolute', top: 0, left: 0, width: `${Math.max(1, trackPx)}px`, height: `${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}px` }} viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
+                    {showDeps && <svg ref={linksRef} className="boq-links" style={{ position: 'absolute', top: 0, left: 0, gridColumn: 2, gridRow: '1 / -1', overflow: 'hidden', width: `${Math.max(1, trackPx)}px`, height: `${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}px` }} viewBox={`0 0 ${Math.max(1, trackPx)} ${Math.max(1, rowGeom.total || (rows.length + MILE_ROWS) * rowPx)}`} preserveAspectRatio="none" aria-hidden="true">
                         {links.map((link, position) => {
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if ((linkFocus || narrow) && focusId && !near) return null;
@@ -1444,7 +1448,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                                 />
                                 <polyline
                                     points={pts}
-                                    data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: null })}
+                                    data-arrow={JSON.stringify({ x1: link.x1, x2: link.x2, i1: Math.floor(link.y1), i2: Math.floor(link.y2), ov: null, fan: link.fan })}
                                     fill="none"
                                     stroke={stroke}
                                     strokeWidth={strokeW}

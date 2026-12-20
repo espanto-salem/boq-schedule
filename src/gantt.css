@@ -277,3 +277,15 @@ html body .boq-gantt .boq-gbody > .boq-glabel { z-index: 12 !important; }
 @media (max-width: 1023px) {
   html body .boq-gantt .boq-gvzoom { display: none !important; }
 }
+
+/* ===== 2026-12-20: اللوحة كانت بتاكل ~75% من العرض (صورة مصطفى) =====
+   الأسهم وخط اليوم والتظليل محبوسين في عمود الرسم بس، عمرهم ما يعدّوا
+   على لوحة البنود، وعرض اللوحة نفسه مسقوف في Gantt.tsx عند 40%. */
+html body .boq-gantt .boq-links,
+html body .boq-gantt .boq-today,
+html body .boq-gantt .boq-gshade {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+html body .boq-gantt .boq-links { overflow: hidden; }
+html body .boq-gantt .boq-today::before { inset-inline-start: 4px; }
