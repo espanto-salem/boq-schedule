@@ -40,8 +40,8 @@ interface Props {
     onView?: (v: 'gantt' | 'net') => void;
     /** رسم العلاقات بالإيد على الموبايل */
     onLink?: (from: string, to: string, type?: LinkType) => void;
-    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number }) => void;
-    onDeleteLink?: (to: string, from: string) => void;
+    onEditLink?: (to: string, from: string, patch: { type?: LinkType; lag?: number; fromType?: LinkType }) => void;
+    onDeleteLink?: (to: string, from: string, type?: LinkType) => void;
     /** أفعال الخطة: حفظ، إعادة حساب CPM، تحليل */
     /** تحويل البند لمعلم / إلغاء المعلم — نفس سلوك الديسكتوب */
     onMilestone?: (id: string) => void;
@@ -93,12 +93,12 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const [fullNames, setFullNames] = useState<boolean>(() => { try { return window.localStorage.getItem('boq.gantt.fullnames.v1') === '1'; } catch { return false; } });
     const [viewOpen, setViewOpen] = useState(false);
     // أسهم العلاقات: الافتراضي «علاقات البند المختار بس»، وزرار «كل الأسهم» بيفتح اللي في الشاشة بسقف
-    const [allArrows, setAllArrows] = useState(false);
+    const [allArrows, setAllArrows] = useState(true); // زي سطح المكتب: كل الأسهم افتراضيًا، والسقف معلن في نص العداد
     const boxRef = useRef<HTMLDivElement>(null);
     // رسم العلاقات بالإيد على الموبايل: ضغطة مطوّلة على الشريط تبدأ الرسم من أقرب طرف
     const [drawMode, setDrawMode] = useState(false);
     const [draw, setDraw] = useState<{ from: string; side: 's' | 'e'; x0: number; y0: number; x1: number; y1: number; bad: string | null; over: string | null } | null>(null);
-    const [menu, setMenu] = useState<{ from: string; to: string; x: number; y: number } | null>(null);
+    const [menu, setMenu] = useState<{ from: string; to: string; type?: LinkType; x: number; y: number } | null>(null);
     const holdRef = useRef<number | null>(null);
     const nmOf = (id: string): string => { const it = project.items.find((x) => x.id === id); return it ? (it.code || it.name) : '؟'; };
     const typeOf = (a: 's' | 'e', b: 's' | 'e'): LinkType => (a === 'e' ? (b === 's' ? 'FS' : 'FF') : (b === 's' ? 'SS' : 'SF'));
@@ -241,8 +241,8 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const barEnd = (it: Computed) => nameW + it.es * dayW + Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW);
     const yOf = (it: Computed) => (rowOf.get(it.id) as number) * ROW_H + ROW_H / 2;
     const arrowT0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relOff = 0; let relCap = 0;
-    const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean; from: string; to: string }[] = [];
+    let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relOff = 0; let relCap = 0; let relHiddenPred = 0;
+    const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean; from: string; to: string; type: LinkType }[] = [];
     {
         type Cand = { to: Computed; from: Computed; type: string; ctrl: number; hot: boolean };
         const cand: Cand[] = [];
@@ -253,7 +253,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 if (pr.id.startsWith('__') || to.id.startsWith('__')) return;
                 relTotal += 1;
                 const from = byId.get(pr.id);
-                if (!from) { relMissing += 1; return; }
+                if (!from) { if (hidden.includes(pr.id)) relHiddenPred += 1; else relMissing += 1; return; }
                 const tRow = rowOf.get(to.id); const fRow = rowOf.get(pr.id);
                 if (tRow === undefined || fRow === undefined) { relOff += 1; return; }
                 const tAbs = first + tRow; const fAbs = first + fRow;
@@ -282,14 +282,14 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             const fan = Math.max(-3, Math.min(3, n)) * 1.4;
             const cy = (up ? y1 - ROW_H * 0.34 : y1 + ROW_H * 0.34) + fan;
             const ye = y2 + (up ? 7 : -7);
-            arrows.push({ head: up ? 'up' : 'down', hot: c.hot, drive: Math.abs((best.get(c.to.id) as number) - c.ctrl) < 0.001, pts: [[x1, y1], [x1, cy], [x2, cy], [x2, ye]], from: c.from.id, to: c.to.id });
+            arrows.push({ head: up ? 'up' : 'down', hot: c.hot, drive: Math.abs((best.get(c.to.id) as number) - c.ctrl) < 0.001, pts: [[x1, y1], [x1, cy], [x2, cy], [x2, ye]], from: c.from.id, to: c.to.id, type: c.type as LinkType });
         });
     }
     arrowMsRef.current = typeof performance !== 'undefined' ? performance.now() - arrowT0 : 0;
     if (typeof window !== 'undefined') (window as unknown as { __gmArrowMs?: number }).__gmArrowMs = arrowMsRef.current;
     const relDrawn = arrows.length;
     const relHidden = Math.max(0, relTotal - relDrawn);
-    const hiddenWhy = [relOff ? 'طرف بره الشاشة' : '', relCap ? `سقف ${ARROW_CAP}` : '', relMissing ? 'سابق مش موجود' : ''].filter(Boolean).join(' · ');
+    const hiddenWhy = [relOff ? 'طرف بره الشاشة' : '', relCap ? `سقف ${ARROW_CAP}` : '', relHiddenPred ? 'سابق مخفي' : '', relMissing ? 'سابق مش موجود' : ''].filter(Boolean).join(' · ');
     const arrowText = !virt
         ? `${arRel(relTotal)} شغّالة · الأسهم مقفولة وانت فاتح صف (اقفل الصف ترجع)`
         : (!allArrows && !selId)
@@ -315,7 +315,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             <div className="gm-arrowbar" dir="rtl">
                 <button type="button" className={`boq-pill gm-allarr${allArrows ? ' is-on' : ''}`} aria-pressed={allArrows} title="كل الأسهم: يعرض علاقات كل البنود اللي في الشاشة" onClick={() => setAllArrows(!allArrows)}>كل الأسهم</button>
                 <button type="button" className={`boq-pill${drawMode ? ' is-on' : ''}`} aria-pressed={drawMode} title="ارسم علاقة: اضغط مطوّل على شريط بند واسحب لشريط بند تاني" onClick={() => { setDrawMode(!drawMode); setDraw(null); }}>✎ ارسم علاقة</button>
-                <span className="gm-arrcount">{arrowText}</span>
+                <span className="gm-arrcount">{arrowText}</span>{hidden.length ? <button type="button" className="boq-pill" onClick={() => setHidden([])}>إظهار المخفي ({hidden.length})</button> : null}
             </div>
             </div>
             {viewOpen ? <div className="gm-viewpop" role="menu" aria-label="نوع العرض والدليل" dir="rtl">
@@ -385,12 +385,12 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                                         onPointerDown={(e) => {
                                             if (!onEditLink && !onDeleteLink) return;
                                             e.stopPropagation();
-                                            const x = e.clientX; const y = e.clientY; const from = a.from; const to = a.to;
+                                            const x = e.clientX; const y = e.clientY; const from = a.from; const to = a.to; const aType = a.type;
                                             if (holdRef.current) window.clearTimeout(holdRef.current);
-                                            holdRef.current = window.setTimeout(() => { holdRef.current = null; setMenu({ from, to, x, y }); }, 350);
+                                            holdRef.current = window.setTimeout(() => { holdRef.current = null; setMenu({ from, to, type: aType, x, y }); }, 350);
                                         }}
                                         onPointerUp={() => { if (holdRef.current) { window.clearTimeout(holdRef.current); holdRef.current = null; } }}
-                                        onContextMenu={(e) => { if (!onEditLink && !onDeleteLink) return; e.preventDefault(); setMenu({ from: a.from, to: a.to, x: e.clientX, y: e.clientY }); }}
+                                        onContextMenu={(e) => { if (!onEditLink && !onDeleteLink) return; e.preventDefault(); setMenu({ from: a.from, to: a.to, type: a.type, x: e.clientX, y: e.clientY }); }}
                                     />
                                     <polyline points={a.pts.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ')} style={{ pointerEvents: 'none' }} />
                                     <polygon points={head} style={{ pointerEvents: 'none' }} />
@@ -485,7 +485,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             </div>
             {menu ? (() => {
                 const succ = project.items.find((x) => x.id === menu.to);
-                const pred = succ ? (succ.preds || []).find((p) => p.id === menu.from) : undefined;
+                const pred = succ ? (succ.preds || []).find((p) => p.id === menu.from && (!menu.type || p.type === menu.type)) : undefined;
                 const cur = (pred?.type || 'FS') as LinkType;
                 const lag = Number(pred?.lag || 0);
                 const close = () => setMenu(null);
@@ -500,16 +500,16 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 return <div className="gm-linkmenu" role="dialog" aria-label="تعديل العلاقة" dir="rtl" style={{ position: 'fixed', left, top, width: W, boxSizing: 'border-box', zIndex: 80, background: '#0F2136', border: '1px solid rgba(122,168,255,.3)', borderRadius: 14, padding: 12, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
                     <div style={{ fontSize: 12.5, color: '#9FB6D0', marginBottom: 8 }}>{`${nmOf(menu.from)} ← ${nmOf(menu.to)}`}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 10 }}>
-                        {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(menu.to, menu.from, { type: t }); close(); }}>{t}</button>)}
+                        {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <button key={t} type="button" aria-pressed={cur === t} style={pill(cur === t)} onClick={() => { onEditLink && onEditLink(menu.to, menu.from, { type: t, fromType: menu.type }); close(); }}>{t}</button>)}
                     </div>
                     <label style={{ display: 'block', fontSize: 12, color: '#9FB6D0', marginBottom: 10 }}>
                         <span style={{ display: 'block', marginBottom: 4 }}>فارق (يوم)</span>
                         <input type="number" defaultValue={lag} min={-365} max={365} step={1}
                             style={{ width: '100%', boxSizing: 'border-box', height: 48, background: '#0B1A2B', border: '1px solid #1E3A52', borderRadius: 10, color: '#E6F1FF', textAlign: 'end', padding: '0 12px', fontSize: 14, outline: 'none' }}
-                            onKeyDown={(e) => { if (e.key !== 'Enter') return; const v = Number((e.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(menu.to, menu.from, { lag: v }); close(); }} />
+                            onKeyDown={(e) => { if (e.key !== 'Enter') return; const v = Number((e.currentTarget as HTMLInputElement).value); if (!Number.isFinite(v)) return; onEditLink && onEditLink(menu.to, menu.from, { lag: v, fromType: menu.type }); close(); }} />
                     </label>
                     <div style={{ display: 'flex', gap: 8 }}>
-                        <button type="button" style={{ ...act, flex: '1 1 0', borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(menu.to, menu.from); close(); }}>امسح</button>
+                        <button type="button" style={{ ...act, flex: '1 1 0', borderColor: '#FF6B6B', color: '#FFD9DE' }} onClick={() => { onDeleteLink && onDeleteLink(menu.to, menu.from, menu.type); close(); }}>امسح</button>
                         <button type="button" style={{ ...act, flex: '1 1 0' }} onClick={close}>إلغاء</button>
                     </div>
                 </div>;

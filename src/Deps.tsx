@@ -32,7 +32,7 @@ const TYPE_CARDS: { type: LinkType; title: string; hint: string; example: string
     { type: 'SF', title: 'التاني يبدأ لما ده يخلص', hint: 'حالة نادرة: السابق يبدأ بعد ما البند ده يخلص', example: 'نادراً ما هتحتاجها' },
 ];
 
-export function DepsEditor(props: { item: Computed; project: Project; onChange: (next: Item) => void }) {
+export function DepsEditor(props: { item: Computed; project: Project; onChange: (next: Item) => void; onProject?: (next: Project) => void }) {
     const { item, project } = props;
     const [query, setQuery] = useState('');
     const [addId, setAddId] = useState('');
@@ -85,16 +85,53 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         setUndo(pred);
         props.onChange({ ...item, preds: preds.filter((other) => !(other.id === pred.id && other.type === pred.type)) });
     };
+    // تعديل النوع/الفارق في مكانه من غير مسح وإعادة إضافة (المصدر والسبب بيتحفظوا)
+    const patchLink = (pred: Pred, patch: { type?: LinkType; lag?: number }) => {
+        props.onChange({ ...item, preds: preds.map((other) => (other.id === pred.id && other.type === pred.type
+            ? { ...other, ...patch, status: other.status === 'suggested' ? 'accepted' as const : other.status }
+            : other)) });
+    };
+    // اللواحق: بنود بتعتمد على البند ده — تعديلها بيكتب في preds البند اللاحق نفسه
+    const succs = project.items.filter((other) => other.id !== item.id && !other.id.startsWith('__'))
+        .flatMap((other) => (other.preds || []).filter((pr) => pr.id === item.id).map((pr) => ({ succ: other, pred: pr })));
+    const [succQuery, setSuccQuery] = useState('');
+    const succMatches = project.items.filter((other) => other.id !== item.id && !other.id.startsWith('__')
+        && !succs.some((x) => x.succ.id === other.id && isActiveLink(x.pred))
+        && (!succQuery.trim() || other.name.includes(succQuery.trim()) || other.code.includes(succQuery.trim()))).slice(0, 6);
+    const addSucc = (succId: string) => {
+        if (!props.onProject) return;
+        if (wouldCycle(project.items, item.id, succId)) { setLinkErr('الربط ده هيعمل حلقة مقفولة.'); return; }
+        setLinkErr('');
+        props.onProject({ ...project, items: project.items.map((other) => (other.id === succId
+            ? { ...other, preds: (other.preds || []).filter((pr) => !(pr.id === item.id && !isActiveLink(pr))).concat([{ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) }
+            : other)) });
+        setSuccQuery('');
+    };
+    const removeSucc = (succId: string, type: LinkType) => {
+        if (!props.onProject) return;
+        props.onProject({ ...project, items: project.items.map((other) => (other.id === succId
+            ? { ...other, preds: (other.preds || []).filter((pr) => !(pr.id === item.id && pr.type === type)) }
+            : other)) });
+    };
 
     return <div className="boq-deps">
-        <p className="boq-muted">لإضافة علاقة: ابحث عن البند السابق، اختار نوع العلاقة وفارق الأيام، راجع المعاينة وبعدين اضغط «اربط البندين». للتغيير امسح العلاقة وأضفها من جديد، وتقدر تتراجع عن المسح.</p>
+        <p className="boq-muted">كل تعديل هنا بيتحفظ فورًا — مفيش زرار حفظ، وقفل النافذة مش بيلغي. لإضافة علاقة: ابحث عن البند السابق، اختار النوع والفارق، راجع المعاينة واضغط «اربط البندين».</p>
         {preds.some((p) => p.type === 'SS' || p.type === 'FF') ? <p className="boq-warn">علاقات التداخل وفوارقها مبدئية. راجع تقسيم الأدوار والقطاعات وتوفر الأطقم قبل اعتماد الجدول.</p> : null}
         <span className="boq-preds-label">بيبدأ بعد</span>
         {preds.length === 0 && <span className="boq-muted">مفيش سوابق، البند بيبدأ من أول المشروع.</span>}
         {preds.map((pred) => <div className="boq-depcard" key={pred.id + '|' + pred.type}>
             <span className="boq-depsentence">{sentence(pred, nameOf(pred.id))}</span>
             <span className="boq-deptag">{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''} · {linkStatusLabel(pred)}</span>
-            <button type="button" className="boq-x boq-depdel" aria-label="امسح الرابط" onClick={() => removeLink(pred)}>×</button>
+            <select aria-label="نوع العلاقة" value={pred.type} onChange={(e) => patchLink(pred, { type: e.target.value as LinkType })}>
+                {(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <input type="number" aria-label="فارق الأيام" defaultValue={pred.lag} style={{ width: 64 }}
+                onBlur={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v !== pred.lag) patchLink(pred, { lag: v }); }} />
+            {pred.inferred ? <>
+                <span className="boq-deptag">مستنتج من ترتيب القسم — مش محفوظ</span>
+                <button type="button" className="boq-linkbtn" onClick={() => props.onChange({ ...item, preds: preds.map((o) => (o.id === pred.id && o.type === pred.type ? { ...o, inferred: false, src: 'user' as const, status: 'accepted' as const, reason: 'ثبّتها المهندس صراحة' } : o)) })}>ثبّت الرابط</button>
+                <button type="button" className="boq-linkbtn" onClick={() => props.onChange({ ...item, preds: preds.filter((o) => !(o.id === pred.id && o.type === pred.type)), inferredRejected: Array.from(new Set([...(item.inferredRejected || []), pred.id])) })}>ارفض الاستنتاج</button>
+            </> : <button type="button" className="boq-x boq-depdel" aria-label="امسح الرابط" onClick={() => removeLink(pred)}>×</button>}
         </div>)}
         {undo ? <div className="boq-undo" role="status">
             <span>اتمسح الرابط مع «{nameOf(undo.id)}».</span>
@@ -156,5 +193,21 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
                 <button type="button" className="boq-btn is-primary" onClick={addLink}>اربط البندين</button>
             </> : null}
         </div>
+        <span className="boq-preds-label">بعده ييجي (اللواحق)</span>
+        {succs.length === 0 && <span className="boq-muted">مفيش لواحق، البند مش سابق لأي بند تاني.</span>}
+        {succs.map(({ succ, pred }) => <div className="boq-depcard" key={succ.id + '|' + pred.type}>
+            <span className="boq-depsentence">«{nameOf(succ.id)}» بيبدأ بعد البند ده</span>
+            <span className="boq-deptag">{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''} · {linkStatusLabel(pred)}</span>
+            <button type="button" className="boq-x boq-depdel" aria-label="امسح رابط اللاحق" onClick={() => removeSucc(succ.id, pred.type)}>×</button>
+        </div>)}
+        {props.onProject ? <div className="boq-depadd">
+            <input className="boq-input" type="text" value={succQuery} onChange={(e) => setSuccQuery(e.target.value)}
+                placeholder="ابحث عن بند لاحق تضيفه…" aria-label="ابحث عن البند اللاحق" />
+            <div className="boq-depresults">
+                {succQuery.trim() ? succMatches.map((other) => <button key={other.id} type="button" className="boq-depoption" onClick={() => addSucc(other.id)}>
+                    {other.code ? `${other.code} · ` : ''}{other.name} — يبدأ بعد البند ده (FS)
+                </button>) : null}
+            </div>
+        </div> : null}
     </div>;
 }

@@ -142,7 +142,8 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         });
     });
 
-    const edges: { from: { x: number; y: number }; to: { x: number; y: number }; hot: boolean; suggested: boolean }[] = [];
+    const edges: { from: { x: number; y: number }; to: { x: number; y: number }; hot: boolean; suggested: boolean; type: string; lag: number; fromName: string; toName: string }[] = [];
+    let hiddenEdges = 0;
     shown.forEach((item) => {
         const to = position.get(item.id);
         if (!to) return;
@@ -150,12 +151,14 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             if ((pred as { status?: string }).status === 'rejected' || pred.id.startsWith('__')) return;
             const from = position.get(pred.id);
             const source = byId.get(pred.id);
-            if (!from || !source) return;
+            if (!from || !source) { hiddenEdges += 1; return; }
             edges.push({
                 from: { x: from.x + NODE_W, y: from.y + NODE_H / 2 },
                 to: { x: to.x, y: to.y + NODE_H / 2 },
                 hot: source.critical && item.critical,
                 suggested: (pred as { status?: string }).status === 'suggested',
+                type: pred.type || 'FS', lag: pred.lag || 0,
+                fromName: source.code || source.name, toName: item.code || item.name,
             });
         });
     });
@@ -253,6 +256,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             <button type="button" className={`boq-gtool${full ? ' is-on' : ''}`} aria-pressed={full} onClick={toggleFull}>{full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'}</button>
             <button type="button" className={`boq-gtool${critOnly ? ' is-on' : ''}`} aria-pressed={critOnly} onClick={() => setCritOnly(!critOnly)}>المسار الحرج بس (CP)</button>
         </div>
+        {critOnly ? <p className="boq-hint" role="status">معروض {shown.length} بند حرج من {schedule.items.filter((i) => !i.id.startsWith('__')).length} · {hiddenEdges} علاقة لبنود غير حرجة مخفية بالفلتر · ترتيب الأعمدة للعرض بس، الحساب ما اتغيرش.</p> : null}
         <div ref={wrapRef} className="boq-net-wrap" dir="ltr">
             <div style={{ width: Math.ceil(canvasW * scale), height: Math.ceil(canvasH * scale), position: 'relative' }}>
                 <div ref={netRef} className={`boq-net${linkDrag ? ' is-linking' : ''}`} style={{ width: canvasW, height: canvasH, transform: `scale(${scale})`, transformOrigin: 'top left' }} dir="ltr">
@@ -270,8 +274,10 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                         </defs>
                         {edges.map((edge, index) => {
                             const midX = (edge.from.x + edge.to.x) / 2;
-                            return <polyline
-                                key={index}
+                            const label = edge.type !== 'FS' || edge.lag !== 0 ? `${edge.type}${edge.lag ? (edge.lag > 0 ? `+${edge.lag}` : `${edge.lag}`) : ''}` : '';
+                            return <g key={index}>
+                            <title>{`${edge.fromName} ← ${edge.toName} · ${edge.type}${edge.lag ? (edge.lag > 0 ? `+${edge.lag}` : `${edge.lag}`) : ''}${edge.suggested ? ' · مقترح مش شغّال' : ''}`}</title>
+                            <polyline
                                 points={`${edge.from.x},${edge.from.y} ${midX},${edge.from.y} ${midX},${edge.to.y} ${edge.to.x - 2},${edge.to.y}`}
                                 fill="none"
                                 stroke={edge.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.28)'}
@@ -279,7 +285,9 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                                 strokeDasharray={edge.suggested ? '5 5' : undefined}
                                 opacity={edge.suggested ? 0.55 : 1}
                                 markerEnd={edge.hot ? 'url(#boq-arrow-hot)' : 'url(#boq-arrow)'}
-                            />;
+                            />
+                            {label ? <text x={midX} y={(edge.from.y + edge.to.y) / 2 - 3} textAnchor="middle" fontSize="10" fill="rgba(77,53,51,0.85)" style={{ paintOrder: 'stroke', stroke: 'rgba(255,255,255,0.85)', strokeWidth: 3 }}>{label}</text> : null}
+                            </g>;
                         })}
                         {linkDrag && dragFrom ? <polyline
                             points={`${dragFrom.x + NODE_W},${dragFrom.y + NODE_H / 2} ${(dragFrom.x + NODE_W + linkDrag.px) / 2},${dragFrom.y + NODE_H / 2} ${(dragFrom.x + NODE_W + linkDrag.px) / 2},${linkDrag.py} ${linkDrag.px - 2},${linkDrag.py}`}
@@ -325,6 +333,6 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             ? (linkDrag
                 ? (linkDrag.over ? `سيبه هنا: «${(byId.get(linkDrag.from) || {}).code}» هيبقى سابق لـ «${(byId.get(linkDrag.over) || {}).code}».` : 'سيب المربع على البند اللي هيشتغل بعده عشان يتربطوا.')
                 : 'تعديل العلاقات: اسحب أي مربع وافلته على مربع تاني — الأول يبقى سابق للتاني. ولو ضغطت على مربعات من غير سحب بتتحدد وتقدر تربطها مرة واحدة من اللوحة اللي فوق.')
-            : 'كل مربع بند، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج، والمتقطع مقترح مش شغّال لحد الاعتماد. اضغط على أي بند تعدّله.'}</p>
+            : 'كل مربع بند، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج، والمتقطع مقترح مش شغّال لحد الاعتماد، والسهم من غير تسمية = FS من غير فارق، والتسمية على السهم نوع العلاقة وفارقها. اضغط على أي بند تعدّله.'}</p>
     </div>;
 }

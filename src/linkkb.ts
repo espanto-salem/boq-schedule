@@ -157,21 +157,24 @@ export async function kbProposals(project: Project, catFn?: (n: string) => strin
 export async function sequenceWithKbAdded(project: Project): Promise<Project> {
     const seq = autoSequence(project);
     const kbp = await kbProposals(project);
-    const kbPreds = new Map<string, { id: string; type: LinkType; lag: number } & Record<string, unknown>>();
+    // كل مقترحات البند (لحد 3) بتتحفظ — كانت Map بقيمة واحدة فآخر مقترح يمسح اللي قبله
+    const kbPreds = new Map<string, ({ id: string; type: LinkType; lag: number } & Record<string, unknown>)[]>();
     for (const it of kbp.items) {
         for (const pr of it.preds || []) {
             const p = pr as unknown as { src?: string };
-            if (p.src === 'kb') kbPreds.set(it.id, pr as never);
+            if (p.src === 'kb') kbPreds.set(it.id, [...(kbPreds.get(it.id) || []), pr as never]);
         }
     }
     if (!kbPreds.size) return seq;
     const items = seq.items.map((it) => ({ ...it, preds: [...(it.preds || [])] }));
-    kbPreds.forEach((pr, itemId) => {
+    kbPreds.forEach((prs, itemId) => {
         const cur = items.find((x) => x.id === itemId);
         if (!cur) return;
-        if (cur.preds.some((p) => p.id === pr.id)) return;
-        if (wouldCycle(items, pr.id, itemId)) return;
-        cur.preds = [...cur.preds, pr as never];
+        for (const pr of prs) {
+            if (cur.preds.some((p) => p.id === pr.id && p.type === pr.type)) continue;
+            if (wouldCycle(items, pr.id, itemId)) continue;
+            cur.preds = [...cur.preds, pr as never];
+        }
     });
     return { ...seq, items };
 }

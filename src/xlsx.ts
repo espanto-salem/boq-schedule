@@ -184,7 +184,7 @@ function unitFromName(name: string): string {
     return '';
 }
 
-type Cls = 'code' | 'name' | 'qty' | 'unit' | 'rate' | 'total' | 'prod' | 'crew' | 'stage';
+type Cls = 'code' | 'name' | 'qty' | 'unit' | 'rate' | 'total' | 'prod' | 'crew' | 'stage' | 'preds';
 // أسماء الأعمدة المدعومة (بتتعرض للمستخدم في شاشة الاستيراد وفي النموذج الفاضي)
 export const SUPPORTED_COLS: { label: string; hint: string }[] = [
     { label: 'البند', hint: 'البند / الوصف / Description / Item' },
@@ -196,9 +196,11 @@ export const SUPPORTED_COLS: { label: string; hint: string }[] = [
     { label: 'الإنتاجية', hint: 'الإنتاجية / Productivity / معدل الإنتاجية' },
     { label: 'الطاقم', hint: 'الطاقم / Crew / عدد الأفراد' },
     { label: 'المرحلة', hint: 'المرحلة / Phase / البند الرئيسي' },
+    { label: 'السوابق', hint: 'السوابق / Predecessors — أكواد بنود مفصولة بفواصل، اختياريًا النوع والفارق زي C-1 FS+2' },
 ];
 // مطابقة مستقلة لكل عمود بترتيب أولوية: عمود واحد ميتسجلش في خانتين، و«الفئة» مش سعر
 const HEAD_RULES: [Cls, RegExp][] = [
+    ['preds', /سوابق|سابق|predecessor|^pred\.?$|^preds$/],
     ['code', /^(م|م\.|م\/|مسلسل|مسلسله|رقم|كود|الكود|رقم البند|كود البند|no\.?|#|ser\.?|sr\.?|sl\.?|code|item no\.?|item code|s\/n|ر\.م|الرقم)$/],
     // «أعمال» فيها «عمال» — لازم نطابق كلمة العمال لوحدها، وإلا عمود «بيان الأعمال» بيتقرا طاقم
     ['crew', /طاقم|افراد|^عمال$|^عدد العمال$|^العدد من العمال$|crew|team size/],
@@ -227,6 +229,7 @@ const HEAD_EXACT: Record<Cls, string[]> = {
     prod: ['الانتاجيه', 'انتاجيه', 'معدل الانتاجيه', 'productivity', 'output rate'],
     crew: ['الطاقم', 'طاقم', 'عدد الافراد', 'الافراد', 'افراد', 'عمال', 'crew', 'team size'],
     stage: ['المرحله', 'مرحله', 'المراحل', 'مراحل', 'phase', 'الفئه', 'فئات', 'الفئات', 'category', 'البند الرئيسي', 'بند رئيسي'],
+    preds: ['السوابق', 'سوابق', 'السابق', 'predecessors', 'predecessor', 'pred', 'preds'],
 };
 const HEAD_EXACT_SET = new Map<string, Cls>();
 (Object.keys(HEAD_EXACT) as Cls[]).forEach((cls) => HEAD_EXACT[cls].forEach((word) => HEAD_EXACT_SET.set(squash(word), cls)));
@@ -254,10 +257,10 @@ const isSecondHeader = (row: string[]) => {
     return set.size >= 2 && (set.has('qty') || set.has('unit'));
 };
 
-export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; prod: number; crew: number; stage: number; }
+export interface ColMap { name: number; qty: number; unit: number; code: number; rate: number; total: number; prod: number; crew: number; stage: number; preds: number; }
 export interface SheetPlan { header: number; cols: ColMap; auto: boolean; }
-export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1, prod: -1, crew: -1, stage: -1 };
-const COL_ORDER: Cls[] = ['name', 'code', 'qty', 'unit', 'rate', 'total', 'prod', 'crew', 'stage'];
+export const NO_COLS: ColMap = { name: -1, qty: -1, unit: -1, code: -1, rate: -1, total: -1, prod: -1, crew: -1, stage: -1, preds: -1 };
+const COL_ORDER: Cls[] = ['name', 'code', 'qty', 'unit', 'rate', 'total', 'prod', 'crew', 'stage', 'preds'];
 /** ممنوع نفس العمود يتسجل في خانتين: أول خانة بالترتيب بتاخده والباقي بيتفضّى */
 function dedupeCols(cols: ColMap): ColMap {
     const out = { ...cols };
@@ -435,6 +438,7 @@ export function extractItems(sheet: SheetData, plan: SheetPlan): ExtractResult {
             ...(crewV > 0 ? [`#crew=${crewV}`] : cols.crew >= 0 && String(get(row, cols.crew)).trim() !== '' && crewV === 0 ? ['#crew=0'] : []),
             ...(prodV > 0 ? [`#prod=${prodV}`] : cols.prod >= 0 && String(get(row, cols.prod)).trim() !== '' && prodV === 0 ? ['#prod=0'] : []),
             ...(stageV > 0 ? [`#stage=${stageV}`] : []),
+            ...(cleanText(get(row, cols.preds)) ? [`#preds=${cleanText(get(row, cols.preds)).replace(/[\t\n]/g, ' ').slice(0, 200)}`] : []),
         ];
         if (!name) { if (qty > 0 || parseNum(get(row, cols.rate)) > 0) skip(r, 'من غير وصف', row.filter(Boolean).join(' · ')); continue; }
         // ملف من غير صف عناوين: الصف الأول لو الكمية فيه نص يبقى هو العناوين

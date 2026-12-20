@@ -137,7 +137,8 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
     const [delAsk, setDelAsk] = useState<number | null>(null); // تأكيد مسح سعر بخطوتين بدل المسح الفوري
     const [nn, setNn] = useState(''); const [nu, setNu] = useState('م2'); const [nr, setNr] = useState(''); const [ns, setNs] = useState<string>(DEF_SEC); const [nf, setNf] = useState('');
     const commit = (list: DbEntry[]) => { setDb(list); saveDb(list); onChange && onChange(); };
-    const shown = db.map((e, i) => ({ e, i })).filter(({ e }) => (fsec === 'الكل' || (e.sec || DEF_SEC) === fsec) && (!q.trim() || e.name.includes(q.trim()))).slice(0, 200);
+    const filtered = db.map((e, i) => ({ e, i })).filter(({ e }) => (fsec === 'الكل' || (e.sec || DEF_SEC) === fsec) && (!q.trim() || e.name.includes(q.trim())));
+    const shown = filtered.slice(0, 200);
     const secCount = SECTORS.map((s) => [s, db.filter((e) => (e.sec || DEF_SEC) === s).length] as [string, number]).filter(([, n]) => n > 0);
     const exportCsv = () => {
         const esc = (x: string) => `"${String(x).replace(/"/g, '""')}"`;
@@ -154,6 +155,7 @@ export function PriceDbPanel({ onChange }: { onChange?: () => void }) {
                 {SECTORS.map((s) => <option key={s} value={s}>{s} ({db.filter((e) => (e.sec || DEF_SEC) === s).length})</option>)}
             </select>
         </div>
+        {filtered.length > 200 ? <p className="boq-muted">معروض أول 200 من {filtered.length} — ابحث أو فلتر عشان توصل لباقيهم.</p> : null}
         {secCount.length > 1 ? <p className="boq-muted">القطاعات: {secCount.map(([s, n]) => `${s} ${n}`).join(' · ')}</p> : null}
         <div className="boq-pdb">
             {shown.map(({ e, i }) => <div className="boq-pdbrow" key={i}>

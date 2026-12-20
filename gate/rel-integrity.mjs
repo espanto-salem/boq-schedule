@@ -5,8 +5,9 @@
 // 3) بند هيتوصّل برابط مستنتج من ترتيب القسم ما يتحسبش مانع (الجانت شايفه مربوط).
 // 4) تسميات الحالات صادقة: proposed شغّالة، suggested مش شغّالة.
 // 5) الديمو: كل علاقة شغّالة محلولة، وعدد المحسوب = البنود + معالم مولّدة بس.
-import { SAMPLE, compute, pendingDecisions, unlinkedItems, isActiveLink, autoSequence, linkStatus, linkStatusLabel } from '../src/boq.ts';
-import { breakCycles, linkProjectEnds, autoAcceptRels, refineLinks, orphanReport } from '../src/logic.ts';
+import { SAMPLE, compute, pendingDecisions, unlinkedItems, isActiveLink, autoSequence, linkStatus, linkStatusLabel, csvFor, parseBOQ } from '../src/boq.ts';
+import { breakCycles, linkProjectEnds, autoAcceptRels, refineLinks, orphanReport, enforceLogic } from '../src/logic.ts';
+import { mergeProjects } from '../src/merge.ts';
 import { exportMspdi, exportXer } from '../src/interop.ts';
 
 let defects = 0;
@@ -129,6 +130,86 @@ if (!/شغّالة/.test(linkStatusLabel({ status: 'proposed' })) || /مش شغ�
         item('b', '', [{ id: 'a', type: 'FS', lag: 0, status: 'suggested' }], { stage: 3 }),
     ]));
     if (!orphan.noPred.some((x) => x.id === 'b')) bad('orphanReport hides suggested-only item');
+}
+
+
+// 12) دفعة 2: enforceLogic ما يمسحش رابط مهندس مخالف، يعلّمه override
+{
+    const p = proj([
+        item('a', '', [], { name: 'دهانات بلاستيك', stage: 11 }),
+        item('b', '', [{ id: 'a', type: 'FS', lag: 0, src: 'user', status: 'accepted' }], { name: 'محارة داخلية', stage: 9 }),
+    ]);
+    const out = enforceLogic(p).project;
+    const kept = out.items.find((i) => i.id === 'b').preds.find((q) => q.id === 'a');
+    if (!kept) bad('enforceLogic deleted engineer link');
+    else if (!kept.override) bad('enforceLogic did not flag engineer override');
+}
+// 13) الاعتماد الآلي ما يعتمدش suggested
+{
+    const acc = autoAcceptRels(proj([item('a', '', []), item('b', '', [
+        { id: 'a', type: 'FS', lag: 0, status: 'suggested', src: 'kb' },
+        { id: 'a', type: 'SS', lag: 0, status: 'proposed', src: 'rules' },
+    ], { stage: 2 })]));
+    const preds = acc.project.items[1].preds;
+    if (preds.find((q) => q.type === 'FS').status !== 'suggested') bad('autoAccept approved suggested link');
+    if (preds.find((q) => q.type === 'SS').status !== 'accepted') bad('autoAccept did not approve proposed link');
+}
+// 14) مستنتج مرفوض ما يرجعش، ومش بيتصدر
+{
+    const p = proj([
+        item('a', 'قسم', [], { code: 'A-1' }),
+        item('b', 'قسم', [], { code: 'B-1', stage: 2, inferredRejected: ['a'] }),
+    ]);
+    const sch = compute(p);
+    if (sch.inferredLinkIds.includes('b')) bad('rejected inferred link re-inferred');
+    if (!unlinkedItems(p).some((x) => x.id === 'b')) bad('rejected-inferred item not counted unlinked');
+    const p2 = proj([item('a', 'قسم', [], { code: 'A-1' }), item('b', 'قسم', [], { code: 'B-1', stage: 2 })]);
+    const xml = exportMspdi(p2, 'gate');
+    if ((xml.match(/<PredecessorLink>/g) || []).length !== 0) bad('unpinned inferred link exported');
+}
+// 15) CSV نوع وفارق من الرابط
+{
+    const p = proj([item('a', '', [], { code: 'A-1', manual: 5 }), item('b', '', [{ id: 'a', type: 'SS', lag: 3, status: 'accepted' }], { code: 'B-1', stage: 2 })]);
+    const csv = csvFor(compute(p), p);
+    if (!csv.includes('SS+3')) bad('csv lost link type/lag');
+    if (csv.includes('undefined')) bad('csv contains undefined');
+}
+// 16) دمج سحابي: شاهد حذف + دمج روابط
+{
+    const base = proj([item('a', '', []), item('b', '', [], { stage: 2 }), item('c', '', [], { stage: 3 })]);
+    const mine = { ...base, deletedIds: ['c'], items: [base.items[0], { ...base.items[1], preds: [{ id: 'a', type: 'FS', lag: 0, status: 'accepted' }] }] };
+    const theirs = { ...base, items: [base.items[0], { ...base.items[1], name: 'b2', preds: [{ id: 'a', type: 'SS', lag: 2, status: 'accepted' }] }, base.items[2]] };
+    const merged = mergeProjects(mine, theirs, base).project;
+    if (merged.items.some((i) => i.id === 'c')) bad('deleted item resurrected in merge');
+    const bPreds = merged.items.find((i) => i.id === 'b').preds;
+    if (!(bPreds.some((q) => q.type === 'FS') && bPreds.some((q) => q.type === 'SS'))) bad('link-level merge lost a link');
+}
+// 17) عمود سوابق في الاستيراد النصي/إكسل
+{
+    const parsed = parseBOQ('حفر\t100\tم3\t#code=A-1\nخرسانة\t50\tم3\t#code=B-1\t#preds=A-1 FS+2');
+    const b = parsed.items.find((i) => i.code === 'B-1');
+    const a = parsed.items.find((i) => i.code === 'A-1');
+    if (!b || !a || !b.preds.some((q) => q.id === a.id && q.type === 'FS' && q.lag === 2)) bad('predecessors column not imported');
+}
+// 18) دورة صريحة في الحساب
+{
+    const p = proj([
+        item('a', '', [{ id: 'b', type: 'FS', lag: 0, status: 'accepted' }]),
+        item('b', '', [{ id: 'a', type: 'FS', lag: 0, status: 'accepted' }], { stage: 2 }),
+    ]);
+    const sch = compute(p);
+    if (!sch.cycle || sch.cycleIds.length !== 2) bad('cycle not explicit in compute');
+}
+// 19) عدّاد يتيم موحد مع unlinkedItems
+{
+    const p = proj([
+        item('a', 'قسم', [], { name: 'حفر الأساسات', stage: 1 }),
+        item('b', 'قسم', [], { name: 'خرسانة عادية', stage: 2 }),
+        item('c', '', [], { name: 'دهانات', stage: 11 }),
+    ]);
+    const orph = orphanReport(p).noPred.map((i) => i.id);
+    if (orph.includes('b')) bad('orphanReport counts section-inferred item');
+    if (!orph.includes('c')) bad('orphanReport misses unlinked item');
 }
 
 console.log(`REL-INTEGRITY defects: ${defects}`);

@@ -1,6 +1,6 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { kbPass } from './kb/wire';
-import { enTerms, findCyclePath, reachesPred, arBand, arRel, isActiveLink } from './boq';
+import { enTerms, findCyclePath, reachesPred, arBand, arRel, isActiveLink, unlinkedItems } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
 
@@ -147,6 +147,9 @@ export function kindOf(name: string): Kind {
 // 2) يضيف حديد التسليح قبل خرسانة نفس العنصر.
 // 3) يضمن إن الأعمدة بعد القواعد والأسقف بعد الأعمدة لو الاتنين موجودين.
 export function enforceLogic(project: Project, only?: Set<string>): { project: Project; removed: number; added: number; links: string[] } {
+    // رابط المهندس (يدوي أو معتمد) ما يتمسحش ولا يتعدّل بقاعدة استدلالية — يتعلّم override ويتحفظ
+    const prot = (p: Pred) => p.src === 'user' || p.status === 'accepted';
+    const mark = (p: Pred): Pred => (p.override ? p : { ...p, override: true });
     const st = new Map<string, number | null>();
     project.items.forEach((it) => st.set(it.id, strictStage(it.name)));
     let removed = 0; let added = 0;
@@ -156,14 +159,13 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         if (only && !only.has(it.id)) return it;
         const mine = st.get(it.id);
         if (mine == null) return it;
-        const preds = it.preds.filter((p) => {
-            // الروابط اللي جاية من قاعدة هندسية صريحة مطلوبة ومش بتتشال في التنقيح
-            if (p.ruleRef === 'GEO') return true;
+        const preds = it.preds.flatMap((p) => {
+            if (p.ruleRef === 'GEO') return [p];
             const theirs = st.get(p.id);
-            if (theirs != null && theirs > mine) { removed += 1; return false; }
-            return true;
+            if (theirs != null && theirs > mine) { if (prot(p)) return [mark(p)]; removed += 1; return []; }
+            return [p];
         });
-        return preds.length === it.preds.length ? it : { ...it, preds };
+        return preds.length === it.preds.length && preds.every((q, i) => q === it.preds[i]) ? it : { ...it, preds };
     });
     // خرايط بالمعرف بدل find/findIndex جوه الحلقات: ده كان O(n²) وبيعلّق المشاريع الكبيرة
     // (1000 بند = 24 ثانية، 2000 بند = أكتر من دقيقة). المصفوفة items طولها ثابت، فالمؤشر بيفضل صح
@@ -188,7 +190,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     const reversed = new Set(auditSequencing(items).filter((v) => v.kind === 'link').map((v) => `${v.bId}|${v.aId}`));
     if (reversed.size) {
         for (let i = 0; i < items.length; i += 1) {
-            const keep = items[i].preds.filter((p) => p.ruleRef === 'GEO' || !reversed.has(`${items[i].id}|${p.id}`));
+            const keep = items[i].preds.flatMap((p) => (p.ruleRef === 'GEO' || !reversed.has(`${items[i].id}|${p.id}`) ? [p] : prot(p) ? [mark(p)] : []));
             if (keep.length !== items[i].preds.length) { removed += items[i].preds.length - keep.length; items[i] = { ...items[i], preds: keep }; }
         }
     }
@@ -200,7 +202,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         let touched = false;
         const preds = items[idx].preds.map((p) => {
             const s = byId(p.id);
-            if (s && /مواسير|أنابيب|كابلات|أسلاك|اسلاك/.test(s.name) && !/اختبار|ضغط|فحص/.test(s.name) && p.type === 'FS') { touched = true; return { ...p, type: 'SS' as LinkType, lag: Math.max(p.lag, 2) }; }
+            if (s && /مواسير|أنابيب|كابلات|أسلاك|اسلاك/.test(s.name) && !/اختبار|ضغط|فحص/.test(s.name) && p.type === 'FS' && !prot(p)) { touched = true; return { ...p, type: 'SS' as LinkType, lag: Math.max(p.lag, 2) }; }
             return p;
         });
         if (touched) items[idx] = { ...items[idx], preds };
@@ -229,7 +231,7 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
         let touched = false;
         const preds = items[idx].preds.map((p) => {
             const s = byId(p.id);
-            if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3) { touched = true; return { ...p, lag: 3 }; }
+            if (s && /قواعد|لبشة|لبشه|ميد|أساس|اساس/.test(s.name) && /خرسانة|صب/.test(s.name) && p.type === 'FS' && p.lag < 3 && !prot(p)) { touched = true; return { ...p, lag: 3 }; }
             return p;
         });
         if (touched) items[idx] = { ...items[idx], preds };
@@ -237,11 +239,12 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     // أي رابط مخالف للمنطق (منها تأسيسات صحي/كهرباء قبل عزل مكان غير مبلول)
     for (let i = 0; i < items.length; i += 1) {
         const it = items[i];
-        const keep = it.preds.filter((p) => {
+        const keep = it.preds.flatMap((p) => {
             const src = byId(p.id);
             const bad = src && illogicalLink(src, it, ctx);
+            if (bad && prot(p)) return [mark(p)];
             if (bad) removed += 1;
-            return !bad;
+            return bad ? [] : [p];
         });
         if (keep.length !== it.preds.length) items[i] = { ...it, preds: keep };
     }
@@ -326,11 +329,12 @@ export function enforceLogic(project: Project, only?: Set<string>): { project: P
     for (const it of items.slice()) {
         if (!/خزان|سخان/.test(it.name)) continue;
         const cur2 = byId(it.id) as Item;
-        const keep = cur2.preds.filter((p) => {
+        const keep = cur2.preds.flatMap((p) => {
             const src = byId(p.id);
             const bad = src && /دهان|معجون|ألومنيوم|الومنيوم|نجارة|أبواب|ابواب/.test(src.name);
+            if (bad && prot(p)) return [mark(p)];
             if (bad) removed += 1;
-            return !bad;
+            return bad ? [] : [p];
         });
         if (keep.length !== cur2.preds.length) {
             const idx = (idxOf.get(it.id) ?? -1);
@@ -459,7 +463,7 @@ export function refineLinks(project: Project): Project {
     // تداخل مبدئي للأعمال الموزعة على أدوار/قطاعات، مش لأنشطة المكان الواحد
     items = items.map((it) => ({ ...it, preds: it.preds.map((p) => {
         const src = byId.get(p.id);
-        if (!src || p.type !== 'FS' || p.lag !== 0 || !/أدوار|الأدوار|قطاعات|مناطق متكررة/.test(it.name + ' ' + src.name)) return p;
+        if (!src || p.type !== 'FS' || p.lag !== 0 || p.src === 'user' || p.status === 'accepted' || !/أدوار|الأدوار|قطاعات|مناطق متكررة/.test(it.name + ' ' + src.name)) return p;
         const masonryRough = /مباني|طوب|بلوك/.test(src.name) && /تمديد|مواسير|علب/.test(it.name);
         const plasterPaint = /محارة|بياض|لياسة/.test(src.name) && /دهان|معجون/.test(it.name);
         if (!masonryRough && !plasterPaint) return p;
@@ -530,7 +534,7 @@ export function applyCuring(project: Project, force: boolean): Project {
             const cur = lagFor(b.it.name, b.el);
             const ex = B.preds.find((p) => p.id === a.it.id);
             if (ex) {
-                if (ex.type === 'FS' && (force || ex.lag < cur)) ex.lag = cur;
+                if (ex.type === 'FS' && ex.src !== 'user' && ex.status !== 'accepted' && (force || ex.lag < cur)) ex.lag = cur;
             } else if (cur > 0 && !reaches(items, B.id, a.it.id)) {
                 B.preds.push({ id: a.it.id, type: 'FS', lag: cur, src: 'rules', reason: 'فترة معالجة الخرسانة بين صبّتين متتاليتين قبل فك الشدة أو الحمل', ruleRef: curRef(b.it.name, b.el), conf: 'high', status: 'proposed' } as Pred);
             }
@@ -660,7 +664,10 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     project.items.forEach((it) => it.preds.filter(isActiveLink).forEach((p) => hasSucc.add(p.id)));
     // أول بند في المشروع (أصغر مرحلة وأصغر ترتيب) مش ناقص ربط: هو بداية الشبكة بطبيعته
     const firstIdx = project.items.reduce((best, it, i) => (stages[i] < stages[best] ? i : best), 0);
-    const noPred = project.items.filter((it, i) => i !== firstIdx && !it.entry && !it.preds.some(isActiveLink) && stages[i] > minSt && it.pin === 0);
+    // نفس تعريف عدّاد القرارات (unlinkedItems: مستنتج القسم مش مانع، والرفض الصريح مانع)
+    // مع إعفاءات التدقيق: أول بند، أول مرحلة، والمثبت بتاريخ
+    const unlinked = new Set(unlinkedItems(project).map((it) => it.id));
+    const noPred = project.items.filter((it, i) => unlinked.has(it.id) && i !== firstIdx && stages[i] > minSt && it.pin === 0);
     // بند من غير لاحق ومش مربوط بسابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
     const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && !it.preds.some(isActiveLink));
     return { noPred, noSucc };
@@ -841,7 +848,8 @@ export function autoAcceptRels(project: Project): { project: Project; accepted: 
             ...it,
             preds: it.preds.map((p) => {
                 const st = p.status ?? (p.src === 'user' ? 'accepted' : 'proposed');
-                if (st === 'accepted' || st === 'rejected') return p;
+                // suggested مقترح معلّق مش شغّال: ما يتعتمدش آليًا أبدًا — قراره للمهندس في طابور المراجعة
+                if (st === 'accepted' || st === 'rejected' || st === 'suggested') return p;
                 accepted.push({ itemId: it.id, predId: p.id });
                 return { ...p, status: 'accepted' as const };
             }),
