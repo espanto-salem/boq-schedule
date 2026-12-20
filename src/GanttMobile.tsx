@@ -241,18 +241,19 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     const barEnd = (it: Computed) => nameW + it.es * dayW + Math.max(3, (view ? Math.max(1, it.ef - it.es) : Math.max(1, it.dur)) * dayW);
     const yOf = (it: Computed) => (rowOf.get(it.id) as number) * ROW_H + ROW_H / 2;
     const arrowT0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relMilestone = 0; let relOff = 0; let relCap = 0;
+    let relTotal = 0; let relSuggested = 0; let relMissing = 0; let relOff = 0; let relCap = 0;
     const arrows: { pts: [number, number][]; head: 'up' | 'down'; hot: boolean; drive: boolean; from: string; to: string }[] = [];
-    if (virt) {
+    {
         type Cand = { to: Computed; from: Computed; type: string; ctrl: number; hot: boolean };
         const cand: Cand[] = [];
         items.forEach((to) => {
             (to.preds || []).forEach((pr) => {
                 if ((pr as { status?: string }).status === 'suggested') { relSuggested += 1; return; }
+                if ((pr as { status?: string }).status === 'rejected') return;
+                if (pr.id.startsWith('__') || to.id.startsWith('__')) return;
                 relTotal += 1;
                 const from = byId.get(pr.id);
                 if (!from) { relMissing += 1; return; }
-                if (from.milestone || to.milestone) { relMilestone += 1; return; }
                 const tRow = rowOf.get(to.id); const fRow = rowOf.get(pr.id);
                 if (tRow === undefined || fRow === undefined) { relOff += 1; return; }
                 const tAbs = first + tRow; const fAbs = first + fRow;
@@ -260,7 +261,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                 const pick = allArrows || (!!selId && (to.id === selId || pr.id === selId));
                 if (!pick) return;
                 const lt = pr.type || 'FS';
-                cand.push({ to, from, type: lt, ctrl: (lt === 'FS' || lt === 'FF' ? from.ef : from.es) + (pr.lag || 0), hot: !!(from.critical && to.critical) });
+                cand.push({ to, from, type: lt, ctrl: (lt === 'FS' ? from.ef : lt === 'SS' ? from.es : lt === 'FF' ? from.ef - to.dur : from.es - to.dur) + (pr.lag || 0), hot: !!(from.critical && to.critical) });
             });
         });
         const best = new Map<string, number>();
@@ -271,7 +272,7 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
             || (a.to.es - b.to.es));
         if (cand.length > ARROW_CAP) relCap = cand.length - ARROW_CAP;
         const lanes = new Map<number, number>();
-        cand.slice(0, ARROW_CAP).forEach((c) => {
+        (virt ? cand.slice(0, ARROW_CAP) : []).forEach((c) => {
             const x1 = c.type === 'SS' || c.type === 'SF' ? barStart(c.from) : barEnd(c.from);
             const x2 = c.type === 'FF' || c.type === 'SF' ? barEnd(c.to) : barStart(c.to);
             const y1 = yOf(c.from); const y2 = yOf(c.to);
@@ -288,12 +289,12 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
     if (typeof window !== 'undefined') (window as unknown as { __gmArrowMs?: number }).__gmArrowMs = arrowMsRef.current;
     const relDrawn = arrows.length;
     const relHidden = Math.max(0, relTotal - relDrawn);
-    const hiddenWhy = [relOff ? 'طرف بره الشاشة' : '', relCap ? `سقف ${ARROW_CAP}` : '', relMilestone ? 'بند معلم' : '', relMissing ? 'سابق مش موجود' : ''].filter(Boolean).join(' · ');
+    const hiddenWhy = [relOff ? 'طرف بره الشاشة' : '', relCap ? `سقف ${ARROW_CAP}` : '', relMissing ? 'سابق مش موجود' : ''].filter(Boolean).join(' · ');
     const arrowText = !virt
-        ? `${arRel(relTotal)} معتمدة · الأسهم مقفولة وانت فاتح صف (اقفل الصف ترجع)`
+        ? `${arRel(relTotal)} شغّالة · الأسهم مقفولة وانت فاتح صف (اقفل الصف ترجع)`
         : (!allArrows && !selId)
-            ? `${arRel(relTotal)} معتمدة · اختار بند تشوف علاقاته${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`
-            : `${arRel(relTotal)} معتمدة · ${arRel(relDrawn)} ظاهرة${relHidden ? ` · ${arRel(relHidden)} مش مرسومة${hiddenWhy ? ` (${hiddenWhy})` : ''}` : ''}${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`;
+            ? `${arRel(relTotal)} شغّالة · اختار بند تشوف علاقاته${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`
+            : `${arRel(relTotal)} شغّالة · ${arRel(relDrawn)} ظاهرة${relHidden ? ` · ${arRel(relHidden)} مش مرسومة${hiddenWhy ? ` (${hiddenWhy})` : ''}` : ''}${relSuggested ? ` · ${arRel(relSuggested)} مقترح` : ''}`;
 
     const narrow = winW < 480;
     const zoomKeys = (Object.keys(ZOOMS) as ZoomKey[]).filter((k) => !(narrow && k === 'fit'));
@@ -525,8 +526,8 @@ export function GanttMobile({ schedule, project, view, todayIndex, linkMode, sel
                             <span>النهاية</span><b>{endOf(sel)}</b>
                             <span>المدة</span><b>{sel.dur} يوم عمل</b>
                             {sel.code ? <><span>الكود</span><b dir="ltr">{sel.code}</b></> : null}
-                            <span>سوابق</span><b>{(sel.preds || []).length ? (sel.preds || []).map((p) => byId.get(p.id)?.name || p.id).slice(0, 4).join('، ') : 'مفيش'}</b>
-                            <span>لواحق</span><b>{(succs.get(sel.id) || []).length ? (succs.get(sel.id) || []).slice(0, 4).map((x) => x.name).join('، ') : 'مفيش'}</b>
+                            <span>سوابق</span><b>{(() => { const ps = (sel.preds || []).filter((p) => !p.id.startsWith('__')); return ps.length ? ps.slice(0, 4).map((p) => `${byId.get(p.id)?.code ? byId.get(p.id)?.code + ' · ' : ''}${byId.get(p.id)?.name || 'بند مش موجود'} (${p.type}${p.status === 'suggested' ? ' · مقترح مش شغّال' : p.status === 'rejected' ? ' · مرفوض' : ''})`).join('، ') + (ps.length > 4 ? `، و${ps.length - 4} غيرهم` : '') : 'مفيش'; })()}</b>
+                            <span>لواحق</span><b>{(succs.get(sel.id) || []).length ? (succs.get(sel.id) || []).slice(0, 4).map((x) => `${x.code ? x.code + ' · ' : ''}${x.name}`).join('، ') + ((succs.get(sel.id) || []).length > 4 ? `، و${(succs.get(sel.id) || []).length - 4} غيرهم` : '') : 'مفيش'}</b>
                             {sel.critical ? <><span>المسار</span><b className="gm-crit">حرج</b></> : null}
                         </div>
                         <div className="gm-sheet-acts">

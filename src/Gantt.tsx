@@ -679,6 +679,9 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     schedule.items.forEach((item) => {
         (item.preds || []).forEach((pred) => {
             if ((pred as { status?: string }).status === 'suggested') { relSuggested += 1; return; }
+            if ((pred as { status?: string }).status === 'rejected') return;
+            // روابط المعالم المولّدة (__start/__finish) مش علاقات مستخدم: ما تتعدّش ولا تتقال «مش مرسومة»
+            if (pred.id.startsWith('__') || item.id.startsWith('__')) return;
             relTotal += 1;
             const source = byId.get(pred.id);
             if (!source) { relMissing += 1; return; }
@@ -955,7 +958,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
     const allArrows = allArrowsRaw === null ? true : allArrowsRaw;
     // أقل من 1024 الأسهم بتتكوّم فوق بعضها: الافتراضي «الحرج بس»، والباقي يظهر من لوحة «الأسهم» أو عند تحديد بند
     // الافتراضي «الحرج بس» على كل العروض؛ «كل الأسهم» اختيار من لوحة الأسهم
-    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(true);
+    const [critArrowsOnly, setCritArrowsOnly] = useState<boolean>(false);
 
     // على الموبايل كل الأسهم بتتحول لكومة مش مقروءة: بنعرض أسهم بند واحد بس اللي المستخدم يختاره
     const narrow = boxW > 0 && boxW < 620 && (typeof window === 'undefined' || window.innerWidth < 700);
@@ -1050,7 +1053,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
             );
             return <div className="boq-gswitches" style={{ display: WIDE ? 'inline-flex' : 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', background: 'var(--boq-gchip-bg)', border: '1px solid var(--boq-gcard-line)', borderRadius: 12, padding: WIDE ? '4px 10px' : '8px 12px', margin: WIDE ? '0 0 6px' : '0 0 8px' }} role="group" aria-label="مفاتيح العرض">
                 <span style={{ fontSize: 11, color: 'var(--ds-ink-3)' }}>مفاتيح العرض</span>
-                {sw('المسار الحرج', !critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
+                {sw('أسهم الحرج بس', critArrowsOnly, () => setCritArrowsOnly(!critArrowsOnly), '#f59042')}
                 {sw('الخط الأساس', showBase, () => setShowBaseRaw(!showBase), '#7c5cff')}
                 {sw('أسهم البند المحدد', linkFocus, () => setLinkFocusRaw(!linkFocus), '#2fa9a0')}
             </div>;
@@ -1419,7 +1422,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
                             const near = focusId ? (link.from === focusId || link.to === focusId) : true;
                             if ((linkFocus || narrow) && focusId && !near) return null;
                             if (!showAll && !(link.drive && link.hot) && !(focusId && near)) return null;
-                            if (critArrowsOnly && !link.hot) return null;
+                            if (critArrowsOnly && !link.hot && !(focusId && near)) return null;
                             const w = Math.max(1, trackPx);
                             const x2 = (link.x2 / 100) * w;
                             const y2 = yPx(link.y2);
@@ -1734,7 +1737,7 @@ export function Gantt({ schedule, project, view, openId, zoom, fit, todayIndex, 
         {relTotal > 0 || relSuggested > 0 ? (relHidden + relMissing === 0
             ? <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{critArrowsOnly ? `وضع «الحرج بس» شغّال: الأسهم الظاهرة علاقات المسار الحرج بس. اضغط «كل الأسهم» (${relTotal} علاقة).` : allArrows ? `كل العلاقات (${relTotal}) مرسومة بأسهم على الجدول — الحرج منها أتقل وأغمق.` : `الأسهم المعروضة هي علاقات المسار الحرج المؤثرة على المدة بس. اضغط بند علشان تشوف كل علاقاته، أو «كل الأسهم» (${relTotal} علاقة).`}</p>
             : <p className="boq-muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
-                {`${arRel(relTotal)} معتمدة`}{relSuggested > 0 ? ` · ${relSuggested} مقترح مش مرسوم` : ''}
+                {`${arRel(relTotal)} شغّالة`}{relSuggested > 0 ? ` · ${relSuggested} مقترح مش مرسوم` : ''}
                 {relHidden + relMissing > 0 ? ` · ${relHidden + relMissing} مش مرسومة` : ''}
                 {relHidden > 0 ? ` (${relHidden} صفوفها مطوية أو مخفية — اضغط «فتح الكل» أو «إظهار المخفي»)` : ''}
                 {relMissing > 0 ? ` (${relMissing} ببند مش موجود في الجدول)` : ''}

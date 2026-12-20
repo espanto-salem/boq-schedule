@@ -4,7 +4,7 @@ import { packLib, unpackLib } from './pack';
 import { hashFp, readSchedCache, writeSchedCache } from './schedcache';
 import { Recognition } from './Recognition';
 import { loadLearned } from './learn';
-import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions } from './boq';
+import { durText, itemDurLabel, arBand, arRel, arProj, arVal, arRow, arNoun, itemStart, itemFinish, itemLateStart, itemLateFinish, arDay, durSplit, durNote, pendingDecisions, isActiveLink, unlinkedItems } from './boq';
 import { applyCalDates, calView, applyView } from './calplan';
 import { humanCode } from './human';
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -677,7 +677,7 @@ const ITEM_COLS: { key: string; label: string; tip?: string; render: (item: Comp
     { key: 'early', label: 'أبكر ES / EF', tip: 'ES', render: (item, project) => `${fmtDate(itemStart(project, item))} / ${fmtDate(itemFinish(project, item))}` },
     { key: 'late', label: 'أخر LS / LF', tip: 'LS', render: (item, project) => `${fmtDate(itemLateStart(project, item))} / ${fmtDate(itemLateFinish(project, item))}` },
     { key: 'float', label: 'السماحية TF', tip: 'TF', render: (item) => `${arDay(item.tf)}` },
-    { key: 'preds', label: 'السوابق', tip: 'Pred', render: (item) => String((item.preds || []).length) },
+    { key: 'preds', label: 'السوابق', tip: 'Pred', render: (item) => { const ps = (item.preds || []).filter((p) => !p.id.startsWith('__')); const active = ps.filter(isActiveLink).length; const pending = ps.filter((p) => p.status === 'suggested').length; return pending ? `${active} (+${pending} مقترح مش شغّال)` : String(active); } },
 ];
 
 
@@ -2749,7 +2749,10 @@ export function App() {
             next = { ...next, prodSrc: 'user' };
             if (next.prod > 0 && next.crew > 0) saveLib(upsertEntry(prodLibRef.current, next, 'من تعديلك على بند في مشروع'));
         }
-        const items = latest.items.map((item) => (item.id === next.id ? next : item));
+        // منع تسرّب المحسوب للتخزين: روابط المعالم المولّدة (__start/__finish) والمستنتجة غير المثبتة ما تتكتبش
+        const oldPredIds = new Set((old.preds || []).map((p) => p.id));
+        const cleanNext = { ...next, preds: (next.preds || []).filter((p) => !String(p.id).startsWith('__') && !(p.inferred && !oldPredIds.has(p.id))) } as Item;
+        const items = latest.items.map((item) => (item.id === next.id ? cleanNext : item));
         const patch = { ...latest, items };
         projectRef.current = patch;
         update(patch);
@@ -2785,8 +2788,10 @@ export function App() {
                 a = to; b = from; flipped += 1;
             }
             const target = items.find((it) => it.id === b);
-            if (target && (target.preds || []).some((pred) => pred.id === a)) { exists += 1; skipped += 1; return; }
-            items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag, src: 'user' as const }]) } : it));
+            const existing = target ? (target.preds || []).find((pred) => pred.id === a) : undefined;
+            if (existing && existing.status !== 'suggested' && existing.status !== 'rejected') { exists += 1; skipped += 1; return; }
+            // ربط يدوي فوق مقترح معلّق = اعتماد المقترح وتفعيله، مش «موجود بالفعل»
+            items = items.map((it) => (it.id === b ? { ...it, preds: it.preds.filter((p) => p.id !== a).concat([{ id: a, type, lag, src: 'user' as const, status: 'accepted' as const, reason: 'ربطها المهندس يدويًا' }]) } : it));
             added += 1;
         });
         if (added) {
@@ -2871,8 +2876,8 @@ export function App() {
         if (!has && patch.type === undefined) { setLkErr(true); setLkMsg('العلاقة دي مش محفوظة في المشروع، فمفيش فارق يتعدّل عليها. اربطهم الأول.'); return; }
         const next = { ...base, items: base.items.map((it) => (it.id === to
             ? { ...it, preds: has
-                ? it.preds.map((p) => (p.id === from ? { ...p, ...patch } : p))
-                : it.preds.concat([{ id: from, type: (patch.type || 'FS') as LinkType, lag: patch.lag || 0, src: 'user' as const }]) }
+                ? it.preds.map((p) => (p.id === from ? { ...p, ...patch, src: 'user' as const, status: 'accepted' as const } : p))
+                : it.preds.concat([{ id: from, type: (patch.type || 'FS') as LinkType, lag: patch.lag || 0, src: 'user' as const, status: 'accepted' as const, reason: 'ربطها المهندس يدويًا' }]) }
             : it)) };
         projectRef.current = next; update(next);
         if (patch.lag !== undefined && patch.lag < 0) {
@@ -2890,7 +2895,7 @@ export function App() {
         if (!link) return;
         const stripped = cur.items.map((it) => (it.id === to ? { ...it, preds: it.preds.filter((p) => p.id !== from) } : it));
         if (reaches(stripped, to, from)) { setLkMsg('مينفعش تعكس الرابط ده: هيعمل دورة.'); return; }
-        const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => p.id !== to).concat([{ id: to, type: link.type, lag: link.lag }]) } : it));
+        const items = stripped.map((it) => (it.id === from ? { ...it, preds: it.preds.filter((p) => p.id !== to).concat([{ id: to, type: link.type, lag: link.lag, src: 'user' as const, status: 'accepted' as const, reason: 'عكسها المهندس يدويًا' }]) } : it));
         const next = { ...cur, items }; projectRef.current = next; update(next); setLkMsg('اتعكس الرابط.');
     };
     const clearSelLinks = () => {
@@ -3763,9 +3768,9 @@ export function App() {
         const before = new Set<string>();
         p.items.forEach((it) => (it.preds || []).forEach((q) => before.add(key(it.id, q))));
         const items = sug.items.map((it) => {
-            const dedup = new Set((it.preds || []).filter((q) => q.status !== 'suggested').map((q) => q.id));
+            const dedup = new Set((it.preds || []).filter((q) => q.status !== 'suggested' && q.status !== 'rejected').map((q) => q.id));
             const preds = (it.preds || []).filter((q) => {
-                if (q.status !== 'suggested') return true;
+                if (q.status !== 'suggested' && q.status !== 'rejected') return true;
                 if (dedup.has(q.id)) return false;
                 dedup.add(q.id); return true;
             });
@@ -3918,7 +3923,7 @@ export function App() {
             case 'early': return it.es;
             case 'late': return it.ls;
             case 'float': return it.tf;
-            case 'preds': return (it.preds || []).length;
+            case 'preds': return (it.preds || []).filter((p) => !p.id.startsWith('__') && isActiveLink(p)).length;
             default: return '';
         }
     };
@@ -4014,8 +4019,8 @@ export function App() {
         // تنبيه قبل تصدير الجدول لو في بنود معزولة تمامًا (لا سابق ولا لاحق): نعرض ربطها بمحرك العلاقات التلقائي الأول
         if (!force && (picked.includes('table') || picked.includes('gantt'))) {
             const hasSucc = new Set<string>();
-            project.items.forEach((item) => item.preds.forEach((p) => hasSucc.add(p.id)));
-            const orphans = project.items.filter((item) => item.preds.length === 0 && !hasSucc.has(item.id));
+            project.items.forEach((item) => item.preds.filter(isActiveLink).forEach((p) => hasSucc.add(p.id)));
+            const orphans = unlinkedItems(project).filter((item) => !hasSucc.has(item.id));
             if (orphans.length > 0) { setOrphanAsk({ kind, ids: orphans.map((item) => item.id) }); return; }
         }
         setExporting(true);
@@ -5175,8 +5180,8 @@ export function App() {
                 setRelAiBusy(false);
                 setAffected(null);
             };
-            const rows: { from: string; to: string; type: LinkType; lag: number; src?: Pred['src']; reason?: string; ruleRef?: string }[] = [];
-            project.items.forEach((it) => it.preds.forEach((p) => { if (project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src, reason: p.reason, ruleRef: p.ruleRef }); }));
+            const rows: { from: string; to: string; type: LinkType; lag: number; src?: Pred['src']; reason?: string; ruleRef?: string; status?: Pred['status'] }[] = [];
+            project.items.forEach((it) => { if (it.id.startsWith('__')) return; it.preds.forEach((p) => { if (!p.id.startsWith('__') && project.items.some((x) => x.id === p.id)) rows.push({ from: p.id, to: it.id, type: p.type, lag: p.lag, src: p.src, reason: p.reason, ruleRef: p.ruleRef, status: p.status }); }); });
             const q = lkFilter.trim();
             const shown = rows.filter((r) => (sel.length ? sel.includes(r.from) || sel.includes(r.to) : true) && (!q || nm(r.from).includes(q) || nm(r.to).includes(q)));
             const order = (() => {
@@ -5189,7 +5194,7 @@ export function App() {
             })();
             const relCap = 800;
             const shownRows = order.slice(0, relCap);
-            const itemsList = project.items.filter((it) => !q || nm(it.id).includes(q));
+            const itemsList = project.items.filter((it) => !it.id.startsWith('__') && (!q || nm(it.id).includes(q)));
             return <>
         <Group label="كل العلاقات" heading>
             <details className="boq-details" id="boq-relmgr" open={!!sel.length || !!lkFilter || lkOpen} onToggle={(e) => setLkOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>كل العلاقات — اعرض وعدّل النوع والفارق والعكس والمسح</summary>
@@ -5210,18 +5215,18 @@ export function App() {
             {relNote ? <p className="boq-note" style={{ marginTop: 8 }}>{relNote}</p> : null}
             {startClipped.size ? <p className="boq-note" style={{ marginTop: 8 }}>{startClipped.size === 1 ? 'بند واحد بدايته اتقصّت' : `${arBand(startClipped.size)} بدايتها اتقصّت`} عند بداية المشروع بسبب فارق سالب — مفيش جدولة قبل أول يوم في المشروع.</p> : null}
             {relView === 'items' ? <>
-                <Caption>{arBand(project.items.length)} — اضغط «تعديل» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
+                <Caption>{arBand(itemsList.length)}{itemsList.length > 200 ? ` — معروض أول 200 منهم، ابحث بالاسم عشان توصل لبند بعيد` : ''} — اضغط «تعديل» على أي بند تفتح نافذة علاقاته لوحدها.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-items">
                     <thead><tr><th>البند</th><th>السوابق</th><th>اللواحق (succ)</th><th></th></tr></thead>
                     <tbody>{itemsList.slice(0, 200).map((it) => {
-                        const myPreds = it.preds.filter((p) => project.items.some((x) => x.id === p.id));
-                        const mySuccs = project.items.filter((x) => x.preds.some((p) => p.id === it.id));
+                        const myPreds = it.preds.filter((p) => !p.id.startsWith('__') && project.items.some((x) => x.id === p.id));
+                        const mySuccs = project.items.filter((x) => !x.id.startsWith('__') && x.preds.some((p) => p.id === it.id));
                         return <tr key={it.id}>
                             <td data-l="البند">
                                 <button type="button" className="boq-lkname boq-lkname-btn" title={`${nm(it.id)} — اضغط تعرض الاسم كامل`} onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: nm(it.id), meta: 'البند' }, ...it.preds.slice(0, 6).map((p) => ({ name: nm(p.id), meta: `سابق · ${p.type}${p.lag ? ` +${p.lag}` : ''}` }))] })}>{nm(it.id)}</button>
                             </td>
-                            <td data-l="السوابق">{myPreds.length ? <>{myPreds.slice(0, 2).map((p, i) => <button key={p.id} type="button" className="boq-deptag boq-deptag-btn" title={`${nm(p.id)} · ${p.type}${p.lag ? `+${p.lag}` : ''}`} onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''}` })) })}>{i + 1} · {p.type}{p.lag ? `+${p.lag}` : ''}</button>)}{myPreds.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''}` })) })}>و{myPreds.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
-                            <td data-l="اللواحق">{mySuccs.length ? <>{mySuccs.slice(0, 2).map((s, i) => <button key={s.id} type="button" className="boq-deptag boq-deptag-btn" title={nm(s.id)} onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>{i + 1}</button>)}{mySuccs.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>و{mySuccs.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
+                            <td data-l="السوابق">{myPreds.length ? <>{myPreds.slice(0, 2).map((p, i) => <button key={p.id} type="button" className="boq-deptag boq-deptag-btn" title={`${nm(p.id)} · ${p.type}${p.lag ? `+${p.lag}` : ''} · ${linkStatusLabel(p)}`} onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''} · ${linkStatusLabel(x)}` })) })}>{(project.items.find((x) => x.id === p.id)?.code) || nm(p.id).slice(0, 22)} · {p.type}{p.lag ? `+${p.lag}` : ''}</button>)}{myPreds.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `سوابق «${(it.name || '').slice(0, 40)}»`, rows: myPreds.map((x) => ({ name: nm(x.id), meta: `${x.type}${x.lag ? ` +${x.lag}` : ''} · ${linkStatusLabel(x)}` })) })}>و{myPreds.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
+                            <td data-l="اللواحق">{mySuccs.length ? <>{mySuccs.slice(0, 2).map((s, i) => <button key={s.id} type="button" className="boq-deptag boq-deptag-btn" title={nm(s.id)} onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>{s.code || nm(s.id).slice(0, 22)}</button>)}{mySuccs.length > 2 ? <button type="button" className="boq-deptag boq-deptag-more boq-deptag-btn" onClick={() => setDepSheet({ title: `لواحق «${(it.name || '').slice(0, 40)}»`, rows: mySuccs.map((x) => ({ name: nm(x.id), meta: 'لاحق' })) })}>و{mySuccs.length - 2} غيرهم</button> : null}</> : <small className="boq-muted">مفيش</small>}</td>
                             <td className="boq-lkacts"><button type="button" className="boq-btn is-quiet" onClick={() => setRelEdit({ ids: [it.id], at: 0, detect: true })} aria-label={`تعديل علاقات ${nm(it.id)}`}>تعديل</button></td>
                         </tr>;
                     })}</tbody></table></div>
@@ -5229,7 +5234,7 @@ export function App() {
                 <Caption>{arRel(rows.length)} في المشروع{shown.length !== rows.length ? `، معروض ${shownRows.length} منهم` : ''}{typeof lkSortRaw === 'string' && lkSortRaw !== 'seq' ? ' — مرتبة بالتاريخ' : ' — بترتيب المقايسة'}.</Caption>
                 <div className="boq-table-wrap"><table className="boq-table boq-libtable boq-lktable is-links rel-table">
                     <thead><tr><th>السابق</th><th>اللاحق</th><th>النوع</th><th>الفارق</th><th>المصدر</th><th></th></tr></thead>
-                    <tbody>{shownRows.map((r) => <tr key={r.from + '>' + r.to}>
+                    <tbody>{shownRows.map((r, ri) => <tr key={r.from + '>' + r.to + '|' + r.type + '|' + (r.status || '') + '|' + ri}>
                         <td data-l="السابق"><button type="button" className="boq-lkname boq-lkname-btn" title={`${nm(r.from)} — اضغط تعرض العلاقة كاملة`} onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: nm(r.from), meta: `سابق · ${r.type}${r.lag ? ` +${r.lag}` : ''}` }, { name: nm(r.to), meta: 'لاحق' }] })}>{nm(r.from)}</button></td><td data-l="اللاحق"><button type="button" className="boq-lkname boq-lkname-btn" title={`${nm(r.to)} — اضغط تعرض العلاقة كاملة`} onClick={() => setDepSheet({ title: 'العلاقة كاملة', rows: [{ name: nm(r.from), meta: `سابق · ${r.type}${r.lag ? ` +${r.lag}` : ''}` }, { name: nm(r.to), meta: 'لاحق' }] })}>{nm(r.to)}</button></td>
                         <td data-l="النوع"><select className="boq-lktype" title={LINK_LABEL[r.type]} value={r.type} onChange={(e) => editLink(r.to, r.from, { type: e.target.value as LinkType })} aria-label={`نوع علاقة ${nm(r.from)} ب ${nm(r.to)}`}>{(['FS', 'SS', 'FF', 'SF'] as LinkType[]).map((t) => <option key={t} value={t}>{t}</option>)}</select></td>
                         <td data-l="الفارق"><DNum className="boq-input boq-mini" min={-3650} max={3650} value={r.lag} onCommit={(n) => editLink(r.to, r.from, { lag: n })} aria-label={`فارق أيام بين ${nm(r.from)} و ${nm(r.to)}`} /></td>

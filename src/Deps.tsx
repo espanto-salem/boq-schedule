@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { compute, dateFor, fmtDate, fmtShort, LINK_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
+import { compute, dateFor, fmtDate, fmtShort, LINK_LABEL, linkStatusLabel, isActiveLink, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project } from './boq';
 import { enforceLogic } from './logic';
 
 function sentence(pred: Pred, sourceName: string): string {
@@ -40,7 +40,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
     const [addLag, setAddLag] = useState(0);
     const [linkErr, setLinkErr] = useState('');
     const [undo, setUndo] = useState<Pred | null>(null);
-    const preds = (item.preds || []).filter((pred) => project.items.some((other) => other.id === pred.id));
+    const preds = (item.preds || []).filter((pred) => !pred.id.startsWith('__') && project.items.some((other) => other.id === pred.id));
     const nameOf = (id: string) => {
         const src = project.items.find((other) => other.id === id);
         return src ? (src.code ? `${src.code} · ${src.name}` : src.name) : id;
@@ -48,7 +48,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
 
     const matches = useMemo(() => {
         const q = query.trim();
-        const pool = project.items.filter((other) => other.id !== item.id && !preds.some((pred) => pred.id === other.id));
+        const pool = project.items.filter((other) => other.id !== item.id && !other.id.startsWith('__') && !preds.some((pred) => pred.id === other.id && isActiveLink(pred)));
         if (!q) return pool.slice(0, 6);
         return pool.filter((other) => other.name.includes(q) || other.code.includes(q)).slice(0, 6);
     }, [query, project.items, item.id, preds]);
@@ -58,7 +58,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         if (!addId) return null;
         if (wouldCycle(project.items, addId, item.id)) return { cycle: true } as const;
         const nextItems = project.items.map((other) => other.id === item.id
-            ? { ...other, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) }
+            ? { ...other, preds: preds.filter((pred) => !(pred.id === addId && !isActiveLink(pred))).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) }
             : other);
         const next = compute(enforceLogic({ ...project, items: nextItems }, new Set([item.id])).project);
         if (next.cycle) return { cycle: true } as const;
@@ -75,7 +75,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         }
         setLinkErr('');
         setUndo(null);
-        props.onChange({ ...item, preds: preds.filter((pred) => pred.id !== addId).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) });
+        props.onChange({ ...item, preds: preds.filter((pred) => !(pred.id === addId && !isActiveLink(pred))).concat([{ id: addId, type: addType, lag: addLag, src: 'user' as const, reason: 'أضافها المهندس يدوياً', status: 'accepted' as const }]) });
         setAddId('');
         setQuery('');
         setAddLag(0);
@@ -83,7 +83,7 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
 
     const removeLink = (pred: Pred) => {
         setUndo(pred);
-        props.onChange({ ...item, preds: preds.filter((other) => other.id !== pred.id) });
+        props.onChange({ ...item, preds: preds.filter((other) => !(other.id === pred.id && other.type === pred.type)) });
     };
 
     return <div className="boq-deps">
@@ -91,9 +91,9 @@ export function DepsEditor(props: { item: Computed; project: Project; onChange: 
         {preds.some((p) => p.type === 'SS' || p.type === 'FF') ? <p className="boq-warn">علاقات التداخل وفوارقها مبدئية. راجع تقسيم الأدوار والقطاعات وتوفر الأطقم قبل اعتماد الجدول.</p> : null}
         <span className="boq-preds-label">بيبدأ بعد</span>
         {preds.length === 0 && <span className="boq-muted">مفيش سوابق، البند بيبدأ من أول المشروع.</span>}
-        {preds.map((pred) => <div className="boq-depcard" key={pred.id}>
+        {preds.map((pred) => <div className="boq-depcard" key={pred.id + '|' + pred.type}>
             <span className="boq-depsentence">{sentence(pred, nameOf(pred.id))}</span>
-            <span className="boq-deptag">{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''}</span>
+            <span className="boq-deptag">{LINK_LABEL[pred.type]}{pred.lag ? ` ${pred.lag}` : ''} · {linkStatusLabel(pred)}</span>
             <button type="button" className="boq-x boq-depdel" aria-label="امسح الرابط" onClick={() => removeLink(pred)}>×</button>
         </div>)}
         {undo ? <div className="boq-undo" role="status">

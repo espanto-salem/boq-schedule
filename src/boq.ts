@@ -20,13 +20,18 @@ export function automaticLinkNote(p: Pick<Pred, 'src' | 'ruleRef' | 'reason'>): 
 }
 
 /** حالة الرابط — نفس المصدر الوحيد اللي بتقرا منه شاشة المراجعة (statusOf) */
-export function linkStatus(p: { status?: string }): 'accepted' | 'proposed' | 'file' {
+export function linkStatus(p: { status?: string }): 'accepted' | 'proposed' | 'suggested' | 'rejected' | 'file' {
     const s = p.status;
     if (s === 'accepted') return 'accepted';
-    if (s === 'proposed' || s === 'suggested') return 'proposed';
+    if (s === 'proposed') return 'proposed';
+    if (s === 'suggested') return 'suggested';
+    if (s === 'rejected') return 'rejected';
     return 'file';
 }
-export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'file', string> = { accepted: 'معتمدة', proposed: 'مقترحة', file: 'مش معتمدة' };
+// proposed = شغّالة في الحساب والأسهم ومستنية اعتماد المهندس؛ suggested/rejected = مش شغّالة
+export const LINK_STATUS_LABEL: Record<'accepted' | 'proposed' | 'suggested' | 'rejected' | 'file', string> = { accepted: 'معتمدة', proposed: 'شغّالة — مستنية اعتمادك', suggested: 'مقترحة — مش شغّالة', rejected: 'مرفوضة — مش شغّالة', file: 'من الملف — شغّالة' };
+/** تعريف واحد للرابط الشغّال في CPM والأسهم والعدّادات والتصدير. */
+export const isActiveLink = (p: { status?: string } | null | undefined): boolean => !!p && p.status !== 'suggested' && p.status !== 'rejected';
 export function linkStatusLabel(p: { status?: string }): string { return LINK_STATUS_LABEL[linkStatus(p)]; }
 /** من فين الرابط جه — تفصيل تحت الحالة، مبيغيّرش الحالة */
 export function linkSourceLabel(p: { src?: string; reason?: string }): string {
@@ -442,13 +447,14 @@ export function autoSequence(project: Project): Project {
     const cleaned = {
         ...refined,
         items: refined.items.map((item) => {
-            const seen = new Set<string>();
-            const preds = item.preds.filter((p) => {
+            const byKey = new Map<string, Pred>();
+            const rank = (p: Pred) => p.status === 'accepted' || p.src === 'user' ? 3 : isActiveLink(p) ? 2 : p.status === 'suggested' ? 1 : 0;
+            item.preds.forEach((p) => {
                 const key = `${p.id}|${p.type}`;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
+                const old = byKey.get(key);
+                if (!old || rank(p) > rank(old)) byKey.set(key, p);
             });
+            const preds = Array.from(byKey.values());
             return preds.length === item.preds.length ? item : { ...item, preds };
         }),
     };
@@ -468,6 +474,9 @@ export function autoSequenceBase(project: Project): Project {
         ...project,
         items: project.items.map((item) => {
             const position = stages.indexOf(item.stage);
+            // الاستيراد الإضافي ما يمسحش قرارات موجودة: روابط المهندس/المعتمدة/الملف تفضل، والتوليد يكمّل حواليها بس
+            const kept = (item.preds || []).filter((p) => p.src === 'user' || p.status === 'accepted' || !p.status);
+            const mergeKept = (generated: Pred[]) => kept.concat(generated.filter((p) => !kept.some((k) => k.id === p.id)));
             // الهيكل الخرساني بيتسلسل على نفسه: الأعمدة بعد القواعد بـ 3 أيام معالجة، والأسقف بعد الأعمدة بـ 7.
             // مفيش عمود أو سقف بيستنى عزل الأساسات أو الردم — دي أعمال بتتم بالتوازي حوالين الهيكل.
             const el = elOf(item);
@@ -475,7 +484,7 @@ export function autoSequenceBase(project: Project): Project {
                 const prevEl = el === 'cols' ? 'found' : 'cols';
                 const pool = project.items.filter((o) => o.id !== item.id && isPour(o, prevEl));
                 const fallback = !pool.length && prevEl === 'cols' ? project.items.filter((o) => o.id !== item.id && isPour(o, 'found')) : pool;
-                if (fallback.length) return { ...item, preds: fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7, src: 'rules' as const, reason: 'تسلسل العناصر الإنشائية: كل عنصر بيعتمد على صب العنصر اللي قبله (قواعد ← أعمدة ← أسقف)', ruleRef: 'CUR', conf: 'high' as const, status: 'proposed' as const })) };
+                if (fallback.length) return { ...item, preds: mergeKept(fallback.slice(0, 4).map((o) => ({ id: o.id, type: 'FS' as LinkType, lag: el === 'cols' ? 3 : 7, src: 'rules' as const, reason: 'تسلسل العناصر الإنشائية: كل عنصر بيعتمد على صب العنصر اللي قبله (قواعد ← أعمدة ← أسقف)', ruleRef: 'CUR', conf: 'high' as const, status: 'proposed' as const }))) };
             }
             // عزل الأساسات بييجي بعد القواعد/اللبشة مباشرة، مش بعد المباني
             const foundationSeal = item.stage === 8 && /أساس|اساس|قواعد|لبشة|لبشه|ميد|بدروم/.test(item.name || '');
@@ -505,7 +514,7 @@ export function autoSequenceBase(project: Project): Project {
                 const seen = new Set(upgraded.map((x) => x.id));
                 preds = upgraded.concat(extra.filter((x) => !seen.has(x.id)));
             }
-            return { ...item, preds };
+            return { ...item, preds: mergeKept(preds) };
         }),
     };
 }
@@ -604,9 +613,9 @@ export function linkOrphans(project: Project): Project {
         ...project,
         items: project.items.map((item) => {
             const position = stages.indexOf(item.stage);
-            if (item.preds.length || position <= 0) return item;
+            if ((item.preds || []).some(isActiveLink) || position <= 0) return item;
             const targets = linkTargets(project.items, item, stages[position - 1]);
-            return { ...item, preds: targets.map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استكمال تلقائي: البند كان مش مربوط بسابق، اتربط بالمرحلة السابقة', conf: 'low' as const, status: 'proposed' as const })) };
+            return { ...item, preds: (item.preds || []).concat(targets.filter((other) => !(item.preds || []).some((p) => p.id === other.id)).map((other) => ({ id: other.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'استكمال تلقائي: البند كان مش مربوط بسابق، اتربط بالمرحلة السابقة', conf: 'low' as const, status: 'proposed' as const }))) };
         }),
     };
 }
@@ -639,7 +648,7 @@ export function reachesPred(items: Item[], from: string, target: string): boolea
         if (seen.has(id)) continue;
         seen.add(id);
         const it = items.find((x) => x.id === id);
-        (it ? it.preds : []).forEach((p) => stack.push(p.id));
+        (it ? it.preds : []).filter(isActiveLink).forEach((p) => stack.push(p.id));
     }
     return false;
 }
@@ -658,7 +667,7 @@ export function findCyclePath(items: Item[], cycleIds: string[]): string[] {
     const dfs = (id: string): string[] | null => {
         state.set(id, 1); stack.push(id);
         const it = map.get(id);
-        for (const p of it ? it.preds : []) {
+        for (const p of (it ? it.preds : []).filter(isActiveLink)) {
             if (!inSet.has(p.id)) continue;
             const st = state.get(p.id) || 0;
             if (st === 1) { const i = stack.indexOf(p.id); return stack.slice(i).concat([p.id]); }
@@ -864,7 +873,7 @@ export function compute(project: Project, constraints?: Record<string, number>):
     items.forEach((item) => {
         // مقترحات قاعدة التسلسل ('suggested') مش بتدخل حساب الجدول قبل اعتماد المهندس
         if (adjust.has(item.id)) { preds.set(item.id, []); return; }
-        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && pred.status !== 'suggested' && !adjust.has(pred.id)));
+        preds.set(item.id, (item.preds || []).filter((pred) => pred && pred.id !== item.id && byId.has(pred.id) && isActiveLink(pred) && !adjust.has(pred.id)));
     });
 
     // استنتاج الترتيب داخل القسم: البند اللي مش مربوط بسابق، ومش معلّم كبداية معتمدة، بيتوصل بالبند اللي قبله
@@ -1010,7 +1019,8 @@ export function compute(project: Project, constraints?: Record<string, number>):
         out.forEach((other) => {
             (other.preds || []).forEach((pred) => {
                 if (pred.id !== item.id) return;
-                if ((pred as { status?: string }).status === 'suggested') return; // مقترح معلّق مش بيأثر على السماحية الحرة
+                if (!isActiveLink(pred as { status?: string })) return; // المعلّق/المرفوض مش بيأثر على السماحية الحرة
+                if (adjust.has(other.id)) return; // صف التعديل السعري مش نشاط لاحق
                 const lag = pred.lag || 0;
                 const candidate = pred.type === 'SS' ? other.es - lag - item.es
                     : pred.type === 'FF' ? other.ef - lag - item.ef
@@ -1641,7 +1651,23 @@ export const arRow = (n: number): string => arNoun(n, 'صف واحد', 'صفين
  * قبل كده الشريط كان بيعدّ من `schedule.items` (المحسوب) والطابور من `project.items` (المخزّن)،
  * فكانوا يطلعوا رقمين مختلفين على نفس المشروع. المرجع دلوقتي هو البيانات المخزّنة بس.
  */
-export function pendingDecisions(project: { items: { entry?: boolean; milestone?: boolean; preds?: { status?: string }[] }[] }): { links: number; lonely: number; total: number; blocking: number; suggested: number } {
+/** البنود المش مربوطة بسابق شغّال فعلًا — نفس تعريف عدّاد القرارات وطابور المراجعة.
+ *  suggested/rejected مش ربط، واللي هيتوصّل برابط مستنتج من ترتيب قسمه مش مانع. */
+export function unlinkedItems<T extends { id?: string; sec?: string; entry?: boolean; milestone?: boolean; preds?: { id?: string; type?: string; status?: string }[] }>(project: { items: T[] }): T[] {
+    const items = (project && project.items) || [];
+    const seenSec = new Set<string>();
+    const out: T[] = [];
+    items.forEach((it) => {
+        const sec = String(it.sec || '').trim();
+        const active = (it.preds || []).some((p) => isActiveLink(p));
+        const inferred = !active && !it.entry && !!sec && seenSec.has(sec);
+        if (!it.entry && !it.milestone && !active && !inferred && !String(it.id || '').startsWith('__')) out.push(it);
+        if (sec) seenSec.add(sec);
+    });
+    return out;
+}
+
+export function pendingDecisions(project: { items: { id?: string; sec?: string; entry?: boolean; milestone?: boolean; preds?: { id?: string; type?: string; status?: string }[] }[] }): { links: number; lonely: number; total: number; blocking: number; suggested: number } {
     const items = (project && project.items) || [];
     let links = 0;
     items.forEach((it) => {
@@ -1649,7 +1675,7 @@ export function pendingDecisions(project: { items: { entry?: boolean; milestone?
         const fileKeys = new Set((it.preds || []).filter((p) => !p.status).map((p) => `${p.id}|${p.type}`));
         (it.preds || []).forEach((p) => { if ((p.status === 'suggested' || p.status === 'proposed') && !fileKeys.has(`${p.id}|${p.type}`)) links += 1; });
     });
-    const lonely = items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length;
+    const lonely = unlinkedItems(project).length;
     // blocking = بنود مش مربوط بسابق (بتمنع الاعتماد). suggested = روابط مقترحة (مكانها الطابور)
     return { links, lonely, total: links + lonely, blocking: lonely, suggested: links };
 }

@@ -1,7 +1,7 @@
 // MS Project (MSPDI XML) and Primavera P6 (XER) import and export.
 import { effectiveHolidays } from './egHolidays';
 import { costOf, todayISO } from './analysis';
-import { TRADE_LABEL, arRel, arBand, isAdjustmentName } from './boq';
+import { TRADE_LABEL, arRel, arBand, isAdjustmentName, isActiveLink } from './boq';
 import { applyCalDates, prevWorkdayISO } from './calplan';
 import { compute, dateFor, fmtISO, setHolidays, workIndexFor, emptyProject, guessStage, guessTrade, type CalHours, type Calendar, type Item, type LinkType, type Project } from './boq';
 
@@ -32,7 +32,7 @@ function adjustIds(items: { id: string; name: string }[]): Set<string> {
 }
 function effPreds<T extends { id: string; preds?: Item['preds'] }>(item: T, ids: Set<string>, adj: Set<string>): Item['preds'] {
     if (adj.has(item.id)) return [];
-    return (item.preds || []).filter((p) => p && p.id !== item.id && ids.has(p.id) && !adj.has(p.id) && p.status !== 'suggested');
+    return (item.preds || []).filter((p) => p && p.id !== item.id && ids.has(p.id) && !adj.has(p.id) && isActiveLink(p));
 }
 
 // MSPDI (mspdi.xsd): 0=FF, 1=FS, 2=SF, 3=SS — مش ترتيبنا الداخلي، ده ترتيب المواصفة

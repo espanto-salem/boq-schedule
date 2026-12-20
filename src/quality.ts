@@ -1,12 +1,12 @@
 // فاحص جودة الجدول: بيقرا الجدول المحسوب ويطلع ملاحظات هندسية مفهومة (أطراف مفتوحة، منطق ناقص، تأخيرات طويلة، عوم عالي).
 import type { Computed, Project, Schedule } from './boq';
 import { auditLinks, DEFAULT_CURING } from './logic';
-import { arBand, isAdjustmentName, arRel } from './boq';
+import { arBand, isAdjustmentName, arRel, isActiveLink } from './boq';
 import { findEntry } from './prodlib';
 import { GLOBAL_PROD } from './globalseed';
 
 // أنواع «معلومات» مش عيوب: نص الملاحظة نفسه بيقول إنها مش غلط، فمينفعش تنزّل الدرجة
-export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name'];
+export const INFORMATIONAL: QualityKind[] = ['high-float', 'duplicate-name', 'milestone-only'];
 export type QualityKind = 'cycle' | 'reversed' | 'absurd-duration' | 'absurd-prod' | 'end-driver' | 'dayzero' | 'open-start' | 'open-finish' | 'no-logic' | 'long-lag' | 'high-float' | 'zero-duration' | 'duplicate-name' | 'unplaced' | 'prod-rule' | 'milestone-only' | 'lib-drift' | 'pending-links' | 'estimated-prices';
 
 export interface QualityIssue {
@@ -53,7 +53,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const successors = new Map<string, number>();
     const realSucc = new Map<string, number>();
     items.forEach((item) => (item.preds || []).forEach((pred) => {
-        if (!byId.has(pred.id)) return;
+        if (!byId.has(pred.id) || !isActiveLink(pred)) return;
         successors.set(pred.id, (successors.get(pred.id) || 0) + 1);
         if (item.id !== '__finish') realSucc.set(pred.id, (realSucc.get(pred.id) || 0) + 1);
     }));
@@ -61,14 +61,14 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // معلَم المشروع (اللي التطبيق نفسه بيولّده) مش بند مقايسة: نهايته مفيش بعدها حاجة بحكم التعريف، فمش ملاحظة
     // سابق «حقيقي»: رابط __start المولّد تلقائيًا مش سابق عمل، زي ما رابط __finish مش لاحق عمل.
     // من غير الاستثناء ده كل بند سايب كان بيبان مربوط، فاختفت ملاحظات العزل والبدايات غير الموثقة.
-    const realPreds = (item: Computed) => (item.preds || []).filter((pred) => byId.has(pred.id) && pred.id !== '__start');
-    const openStart = items.filter((item) => !item.milestone && realPreds(item).length === 0 && (item.es || 0) > 0);
+    const realPreds = (item: Computed) => (item.preds || []).filter((pred) => byId.has(pred.id) && pred.id !== '__start' && isActiveLink(pred));
+    const openStart = items.filter((item) => !item.milestone && !item.entry && realPreds(item).length === 0 && (item.es || 0) > 0);
     // معلَم النهاية ملهوش لاحق بحكم التعريف — العكس هو الملاحظة: معلَم نهاية بيتربط بعده حاجة
     // نهاية مفتوحة قبل آخر المشروع مش عيب لوحدها: معلَم التسليم بيقفل الشبكة، والفرع القصير
     // سماحيته هي المعلومة (high-float). العيب الحقيقي معلَم نهاية مربوط بعده بند (تحت).
     const openFinish: typeof items = [];
     // مقياس تاني منفصل: بند لاحقه الوحيد هو معلَم التسليم — الشبكة سليمة، بس مفيش علاقة عمل حقيقية بعده
-    const milestoneOnly = items.length > 15
+    const milestoneOnly = items.length > 1
         ? items.filter((item) => !item.milestone && (realSucc.get(item.id) || 0) === 0 && item.id !== schedule.endDriverId)
         : [];
     // items فوق مستثنية __finish وروابطه، ففحص «حاجة بعد معلَم التسليم» لازم على الجدول الخام
@@ -95,7 +95,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     // قاعدة «التأخير الطويل» كانت بتعلّم على اللاج اللي محرك المعالجة نفسه بيضيفه (7 أيام بين صبتين) —
     // يعني الجدول يطلع من «اربطهم تلقائي» وفيه عيب من قواعده.
     const curingMax = Math.max(0, project.curing ?? DEFAULT_CURING);
-    const gapDefect = (item: { preds?: { id: string; lag?: number }[] }) => (item.preds || []).some((pred) => {
+    const gapDefect = (item: { preds?: { id: string; lag?: number; status?: string }[] }) => (item.preds || []).filter(isActiveLink).some((pred) => {
         const lag = Math.abs(pred.lag || 0);
         const P = byId.get(pred.id);
         if (lag <= curingMax) return false;
@@ -176,6 +176,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
     const absurdText = `المدة الكلية ${total} يوم عمل على ${arBand(items.length)} — حوالي ${Math.round(perItem)} يوم للبند، وده مستحيل عمليًا (إنتاجية أو أطقم ناقصة)`;
     const absurdShort = `المدة الكلية مش منطقية (${Math.round(perItem)} يوم للبند)`;
     const pendingLinks = (project.items || []).reduce((n, it) => n + (it.preds || []).filter((pr) => pr.status === 'proposed' || pr.status === 'suggested').length, 0);
+    const pendingOff = (project.items || []).reduce((n, it) => n + (it.preds || []).filter((pr) => pr.status === 'suggested').length, 0);
     const estPriced = (project.items || []).filter((it) => (it.rate || 0) > 0 && it.rateSrc !== 'file' && it.rateSrc !== 'manual').length;
     const issues = [
         raw('cycle', cycles, 'روابط دائرية (حلقة مقفولة): الحلقة بتعطّل حساب الجدول'),
@@ -195,7 +196,7 @@ export function scheduleQuality(schedule: Schedule, project: Project): QualityRe
         issue('milestone-only', milestoneOnly, 'بنود متوصلة بتسليم المشروع بس: مفيش علاقة عمل حقيقية ببند بعدها — الربط بين التخصصات هو اللي بيقفلها'),
         issue('zero-duration', zeroDuration, 'بنود مدتها صفر'),
         issue('duplicate-name', duplicateName, 'بنود بنفس الاسم متكررة: ممكن تكون مكررة بالغلط'),
-        pendingLinks ? { kind: 'pending-links' as QualityKind, text: `${pendingLinks} علاقة مقترحة لسه مستنية قرارك في «العلاقات ← مراجعة المقترحات» — الجدول الحالي مش شاملها`, count: pendingLinks, items: [] } : null,
+        pendingLinks ? { kind: 'pending-links' as QualityKind, text: `${pendingLinks} علاقة مستنية قرارك في «العلاقات ← مراجعة المقترحات»${pendingOff ? ` — منها ${pendingOff} مقترحة مش شغّالة في الجدول لحد الاعتماد، والباقي شغّال ومستني اعتمادك` : ' — وهي شغّالة في الجدول ومستنية اعتمادك'}`, count: pendingLinks, items: [] } : null,
         estPriced ? { kind: 'estimated-prices' as QualityKind, text: `${arBand(estPriced)} بسعر تقديري مش مؤكد — إجمالي التكلفة مش رقم نهائي للاعتماد`, count: 1, items: [] } : null,
     ].filter(Boolean) as QualityIssue[];
 

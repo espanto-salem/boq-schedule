@@ -1,7 +1,7 @@
 // D-16: حساب الجدول بتقويم لكل بند (زي بريمافيرا).
 // الحساب بيتعمل في فضاء "أيام تقويمية" من أول يوم شغل في المشروع، وكل بند بيستخدم تقويمه
 // في تحويل المدة (أيام عمل) لأيام تقويمية، وفي الوصول لأول يوم شغل، وفي تحويل الـlag.
-import { durationOf as boqDurationOf, type Calendar, type Item, type Project, type Schedule } from './boq.ts';
+import { durationOf as boqDurationOf, isActiveLink, type Calendar, type Item, type Project, type Schedule } from './boq.ts';
 import { effectiveHolidays } from './egHolidays';
 import { computeHours, hasHoursCal, type HCal } from './hourcal';
 
@@ -134,7 +134,7 @@ export function computeCal(project: Project, constraints?: Record<string, number
     items.forEach((item) => {
         preds.set(item.id, ((item.preds || []) as { id: string; type?: string; lag?: number }[])
             // مقترحات قاعدة التسلسل ('suggested') مش بتدخل التقويم قبل الاعتماد
-            .filter((p) => p && p.id !== item.id && byId.has(p.id) && (p as { status?: string }).status !== 'suggested')
+            .filter((p) => p && p.id !== item.id && byId.has(p.id) && isActiveLink(p as { status?: string }))
             .map((p) => ({ id: p.id, type: p.type || 'FS', lag: p.lag || 0 })));
     });
 
@@ -361,8 +361,8 @@ function computeCalHours(project: Project, cals: Map<string, CalDef>, def: CalDe
     const calOfItem = (it: Item) => hOf(it.cal && cals.has(String(it.cal)) ? String(it.cal) : '');
     const pinTime = (it: Item) => (it.pin ? advance(base, def, zeroOff, it.pin) * 1440 : 0);
     // نفس استبعاد مقترحات القاعدة اللي في المسار اليومي: محرك الساعات كان بيحسبها فالجدول كان بيتغير قبل الاعتماد
-    const noSug: Project = project.items.some((it) => (it.preds || []).some((q) => q.status === 'suggested'))
-        ? { ...project, items: project.items.map((it) => ((it.preds || []).some((q) => q.status === 'suggested') ? { ...it, preds: (it.preds || []).filter((q) => q.status !== 'suggested') } : it)) }
+    const noSug: Project = project.items.some((it) => (it.preds || []).some((q) => !isActiveLink(q)))
+        ? { ...project, items: project.items.map((it) => ((it.preds || []).some((q) => !isActiveLink(q)) ? { ...it, preds: (it.preds || []).filter(isActiveLink) } : it)) }
         : project;
     let r = computeHours(noSug, base, calOfItem, pinTime, constraints);
     // CS_ALAP (أقرب موعد ممكن في بريمافيرا): البند بيتأجل لأقصى حد، يعني بيتحط على بدايته المتأخرة
