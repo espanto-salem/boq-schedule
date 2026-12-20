@@ -142,9 +142,9 @@ function withLinks(project: Project, itemId: string): Project {
     // ولو مش مربوط بنضيف مقترحات من المرحلة السابقة من غير ما نمس الموجود (مقترح/مرفوض)
     const existing = target.preds || [];
     if (earlier === null || existing.some(isActiveLink)) return project;
-    const have = new Set(existing.map((p) => `${p.id}|${p.type}`));
+    const have = new Set(existing.map((p) => p.id));
     const added = project.items
-        .filter((item) => item.stage === earlier && item.id !== itemId && !have.has(`${item.id}|FS`))
+        .filter((item) => item.stage === earlier && item.id !== itemId && !item.id.startsWith('__') && !have.has(item.id)).slice(0, 3)
         .map((item) => ({ id: item.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, status: 'proposed' as const, reason: 'اتقترح بعد تغيير مرحلة البند — راجعه واعتمده أو ارفضه' }));
     if (!added.length) return project;
     return { ...project, items: project.items.map((item) => (item.id === itemId ? { ...item, preds: existing.concat(added) } : item)) };
