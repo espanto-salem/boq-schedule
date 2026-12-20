@@ -44,7 +44,7 @@ export function Sim({ project, schedule, onStart, onOpen, onCloseGap }: { projec
     const [q, setQ] = useState('');
     const [open, setOpen] = useState(false);
 
-    const all = (schedule.items || []) as unknown as SimItem[];
+    const all = ((schedule.items || []) as unknown as SimItem[]).filter((it) => !String(it.id).startsWith('__'));
     const totalItems = all.length;
     const only = useMemo(() => (picked.length ? new Set(picked) : null), [picked]);
     const items = useMemo(() => all.filter((i) => !only || only.has(i.id)), [all, only]);

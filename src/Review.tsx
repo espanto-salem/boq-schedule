@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, isDemoLink, pendingDecisions, wouldCycle, arRel } from './boq';
+import { automaticLinkNote, compute, linkStatus, linkStatusLabel, linkSourceLabel, isDemoLink, pendingDecisions, unlinkedItems, wouldCycle, arRel } from './boq';
 import type { FeedbackEntry, Item, LinkType, Pred, Project } from './boq';
 import { AI_NO_CONSENT_MSG, aiAuditRelations, ensureAiConsent, type AuditResult } from './ai';
 import { ask } from './ask';
@@ -51,18 +51,18 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const byId = useMemo(() => new Map(project.items.map((it) => [it.id, it])), [project.items]);
     const rows = useMemo(() => {
         const out: RelRow[] = [];
-        project.items.forEach((item) => (item.preds || []).forEach((pred) => out.push({ item, pred, predItem: byId.get(pred.id) })));
+        project.items.forEach((item) => { if (item.id.startsWith('__')) return; (item.preds || []).forEach((pred) => { if (!pred.id.startsWith('__')) out.push({ item, pred, predItem: byId.get(pred.id) }); }); });
         return out;
     }, [project.items, byId]);
     // الرابط الجاي من الملف أو من المهندس مالوش status — ده رابط حقيقي معتمد، مش مقترح
     // الرابط الجاي من الملف مالوش status: ده مش «معتمد منك» — بنسميه «من الملف» ونحسبه لوحده
     // اقتراح لنفس الرابط الموجود أصلًا من الملف = تأكيد مش قرار: الرابط شغال في الجدول بالفعل
     const dupOfFile = (r: RelRow) => ((r.item.preds || []).some((p) => p !== r.pred && !p.status && p.id === r.pred.id && p.type === r.pred.type));
-    const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'file' | 'demo' => {
+    const statusOf = (r: RelRow): 'accepted' | 'proposed' | 'suggested' | 'rejected' | 'file' | 'demo' => {
         if (isDemoLink(r.pred) && linkStatus(r.pred) === 'accepted') return 'demo';
         const st = linkStatus(r.pred);
         if (st !== 'accepted' && dupOfFile(r)) return 'file';
-        return st === 'accepted' ? 'accepted' : st === 'proposed' ? (r.pred.status === 'suggested' ? 'suggested' : 'proposed') : 'file';
+        return st === 'accepted' ? 'accepted' : st === 'rejected' ? 'rejected' : st === 'proposed' ? 'proposed' : st === 'suggested' ? 'suggested' : 'file';
     };
     // مقترح القاعدة ('suggested') بيتعامل زي المقترح: بيظهر هنا وبس، ومش بيدخل حساب الجدول قبل الاعتماد
     const isProposal = (st: string) => st === 'proposed' || st === 'suggested';
@@ -71,7 +71,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const fromFile = rows.filter((r) => statusOf(r) === 'file');
     const demoRows = rows.filter((r) => statusOf(r) === 'demo');
     // المقترحات معروضة في طابور القرار فوق — تكرارها في القائمة تحت بيضاعف الشغل على المهندس
-    const shown = filter === 'all' ? rows.filter((r) => !isProposal(statusOf(r))) : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : filter === 'demo' ? demoRows : proposed;
+    const shown = filter === 'all' ? rows.filter((r) => !isProposal(statusOf(r)) && statusOf(r) !== 'rejected') : filter === 'accepted' ? accepted : filter === 'file' ? fromFile : filter === 'demo' ? demoRows : proposed;
     const log = project.feedback || [];
     // الفحص المحلي: بيشتغل أوفلاين بالكامل — دورات، فوارق سالبة، أزواج مكررة، تواريخ مستحيلة
     const localIssues = useMemo(() => auditLinks(project), [project.items]);
@@ -89,7 +89,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // الـset بيضم اللي هيتعتمد في نفس الضغطة عشان الاعتماد الجماعي ما يعملش حلقة هو كمان.
     const activeItems = (extra?: Set<string>) => project.items.map((it) => ({
         ...it,
-        preds: (it.preds || []).filter((p) => p.status !== 'suggested' || (!!extra && extra.has(`${it.id}|${p.id}|${p.type}`))),
+        preds: (it.preds || []).filter((p) => (p.status !== 'suggested' && p.status !== 'rejected') || (!!extra && extra.has(`${it.id}|${p.id}|${p.type}`))),
     }));
     const cycleMsg = (fromName: string, toName: string) => `مش هينفع نعتمد «${short(toName)}» بعد «${short(fromName)}»: كده الجدول بيبقى فيه حلقة مقفولة (كل بند مستني التاني). العلاقة سايبها من غير اعتماد.`;
     const act = (row: RelRow, action: 'accept' | 'reject') => {
@@ -119,7 +119,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         setNote('');
         const items = project.items.map((it) => it.id !== row.item.id ? it : {
             ...it,
-            preds: it.preds.map((p) => (p.id === row.pred.id ? { ...p, type, lag, src: 'user' as const, status: 'accepted' as const } : p)),
+            preds: it.preds.map((p) => (p.id === row.pred.id && p.type === row.pred.type ? { ...p, type, lag, src: 'user' as const, status: 'accepted' as const } : p)),
         });
         record({ ts: new Date().toISOString(), itemId: row.item.id, predId: row.pred.id, action: 'modify', note: `${type}+${lag}` }, items);
     };
@@ -160,7 +160,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         }));
         const entries: FeedbackEntry[] = acceptedTargets.map((r) => ({ ts: new Date().toISOString(), itemId: r.item.id, predId: r.pred.id, action: 'accept' as const, note: 'اعتماد جماعي' }));
         aiList.forEach((m) => {
-            const actNow = items.map((it) => ({ ...it, preds: (it.preds || []).filter((p) => p.status !== 'suggested') }));
+            const actNow = items.map((it) => ({ ...it, preds: (it.preds || []).filter((p) => p.status !== 'suggested' && p.status !== 'rejected') }));
             if (wouldCycle(actNow, m.from, m.to)) {
                 skipped += 1;
                 const toName = project.items.find((x) => x.id === m.to)?.name || m.to;
@@ -191,7 +191,8 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
         props.onChange({ ...project, items });
         setBulkRejectUndo(before);
         setBulkRejectAsk(false);
-        setNote(`اتشال ${suggestedTotal} اقتراح بضغطة واحدة — علاقاتك الأصلية ومدد البنود زي ما هي. تقدر ترجّعهم بزر «تراجع».`);
+        const activeProposed = project.items.reduce((n, it) => n + (it.preds || []).filter((p) => p.status === 'proposed').length, 0);
+        setNote(`اتشال ${suggestedTotal} اقتراح بضغطة واحدة${activeProposed ? ` — منهم ${activeProposed} كانوا شغّالين في الجدول، فالتواريخ ممكن تتغير` : ' — ولا واحد منهم كان شغّال، فالتواريخ زي ما هي'}. تقدر ترجّعهم بزر «تراجع».`);
     };
     const undoBulkReject = () => {
         if (!bulkRejectUndo) return;
@@ -203,7 +204,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     // أثر المقترحات قبل الاعتماد: لو اعتمدت المعروض كله، النهاية والحرجة بيروحوا فين؟ وفيه حلقة؟
     // ده مش زرار اعتماد جماعي — ده تحذير بيمنع الاعتماد الأعمى
     const impact = useMemo(() => {
-        const list = proposed.filter((r) => r.pred.status === 'suggested' || r.pred.status === 'proposed');
+        const list = proposed.filter((r) => r.pred.status === 'suggested');
         if (!list.length) return null;
         const keys = new Set(list.map((r) => `${r.item.id}|${r.pred.id}|${r.pred.type}`));
         const items = project.items.map((it) => ({
@@ -238,7 +239,7 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const acceptMissing = (from: string, to: string, why: string) => {
         const items = project.items.map((it) => it.id !== to ? it : {
             ...it,
-            preds: it.preds.some((p) => p.id === from) ? it.preds.map((p) => (p.id === from ? { ...p, status: 'accepted' as const } : p)) : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'accepted' as const }]),
+            preds: it.preds.some((p) => p.id === from) ? it.preds.map((p) => (p.id === from ? { ...p, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, status: 'accepted' as const } : p)) : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'accepted' as const }]),
         });
         record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'accept', note: 'اعتماد علاقة من اقتراح المدقق' }, items);
         setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
@@ -246,7 +247,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
     const addMissing = (from: string, to: string, why: string) => {
         const items = project.items.map((it) => it.id !== to ? it : {
             ...it,
-            preds: it.preds.some((p) => p.id === from) ? it.preds : it.preds.concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'proposed' as const }]),
+            preds: it.preds.some((p) => p.id === from && p.status !== 'suggested' && p.status !== 'rejected')
+                ? it.preds
+                : it.preds.filter((p) => p.id !== from).concat([{ id: from, type: 'FS' as LinkType, lag: 0, src: 'ai' as const, reason: `اقتراح مدقق النظام: ${why}`, conf: 'med' as const, status: 'proposed' as const }]),
         });
         record({ ts: new Date().toISOString(), itemId: to, predId: from, action: 'modify', note: 'إضافة علاقة من اقتراح المدقق' }, items);
         setAudit(audit ? { ...audit, missing: audit.missing.filter((m) => !(m.from === from && m.to === to)) } : audit);
@@ -277,9 +280,9 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                         {who.length ? <details className="boq-details" style={{ marginTop: 4 }}><summary>اعرض البنود ({who.length})</summary><ul className="boq-issues is-scroll">{who.map((w, j) => <li key={j}>{w || '—'}</li>)}</ul></details> : null}
                     </li>)}</ul></details>;
             })() : <p className="boq-note" role="status">الفحص المحلي: مفيش ملاحظات (0).</p>}
-            {(proposed.length + project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length).length) > 0 && (() => {
+            {(proposed.length + unlinkedItems(project).length) > 0 && (() => {
                 // الطابور بيضم نوعين قرار: رابط مقترح محتاج اعتماد/رفض، وبند مش مربوط بسابق محتاج يتوصل
-                const noPred = project.items.filter((it) => !it.entry && !it.milestone && !(it.preds || []).length);
+                const noPred = unlinkedItems(project);
                 // نفس دالة الشريط والپيل — عشان الرقم مايتفرّقش بين شاشتين
                 const pend = pendingDecisions(project);
                 const total = pend.total;
@@ -304,21 +307,22 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                     <div className="boq-queue-head">
                         {/* المانع (بنود مش مربوطة بسابق) هو اللي بيوقف الاعتماد؛ الاقتراحات بتتعدّ لوحدها */}
                                                 <b>{pend.blocking === 1 ? 'قرار واحد مانع' : pend.blocking === 2 ? 'قرارين مانعين' : pend.blocking <= 10 ? `${pend.blocking} قرارات مانعة` : `${pend.blocking} قرار مانع`}{pend.suggested ? ` · و${pend.suggested === 1 ? 'اقتراح واحد' : pend.suggested === 2 ? 'اقتراحين' : pend.suggested <= 10 ? `${pend.suggested} اقتراحات` : `${pend.suggested} اقتراح`} مش مانع` : ''}</b>
-                        <span>{i < pend.blocking ? (pend.blocking === 1 ? 'القرار المانع الوحيد' : `القرار المانع ${i + 1} من ${pend.blocking}`) : (pend.suggested ? `اقتراح ${i + 1 - pend.blocking} من ${pend.suggested}` : '')}</span>
+                        <span>{isLink ? `اقتراح ${i + 1} من ${proposed.length}` : (pend.blocking === 1 ? 'القرار المانع الوحيد' : `القرار المانع ${i - proposed.length + 1} من ${pend.blocking}`)}</span>
                     </div>
                     <div className="boq-queue-body">
                         {isLink && cur ? <>
                             <p className="boq-queue-main">«{short(cur.item.name, 110)}» يبدأ بعد «{short(cur.predItem ? cur.predItem.name : cur.pred.id, 110)}»؟</p>
                             <p className="boq-queue-why">ليه ده مقترح: {why}</p>
                             <div className="boq-queue-acts">
-                                <button type="button" className="boq-btn is-primary" onClick={() => { act(cur, 'accept'); setQIdx(i + 1); }}>اعتمد</button>
-                                <button type="button" className="boq-btn" onClick={() => { act(cur, 'reject'); setQIdx(i + 1); }}>ارفض</button>
+                                <button type="button" className="boq-btn is-primary" onClick={() => { act(cur, 'accept'); }}>اعتمد</button>
+                                <button type="button" className="boq-btn" onClick={() => { act(cur, 'reject'); }}>ارفض</button>
                                 <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx(i + 1)}>اللي بعده</button>
                             </div>
                         </> : lonely ? <>
                             <p className="boq-queue-main">«{short(lonely.name, 110)}» مفيش له بند سابق — بيبدأ من أول المشروع.</p>
                             <p className="boq-queue-why">القرار: لو ده مش بداية فعلية، حدد البند اللي بيسبقه من «العلاقات ← ربط على الجدول»، أو علّمه كبداية معتمدة.</p>
                             <div className="boq-queue-acts">
+                                <button type="button" className="boq-btn is-primary" onClick={() => record({ ts: new Date().toISOString(), itemId: lonely.id, predId: '', action: 'modify', note: 'نقطة بداية معتمدة' }, project.items.map((it) => (it.id === lonely.id ? { ...it, entry: true } : it)))}>دي نقطة بداية معتمدة</button>
                                 <button type="button" className="boq-btn is-quiet" onClick={() => setQIdx(i + 1)}>اللي بعده</button>
                             </div>
                         </> : null}
@@ -330,16 +334,16 @@ export function ReviewPanel(props: { project: Project; onChange: (p: Project) =>
                 <button type="button" className={`boq-btn is-quiet${filter === 'file' ? ' is-active' : ''}`} onClick={() => setFilter('file')}>من الملف — شغّالة ({fromFile.length})</button>
                 <button type="button" className={`boq-btn is-quiet${filter === 'accepted' ? ' is-active' : ''}`} onClick={() => setFilter('accepted')}>اعتمدتها بنفسي ({accepted.length})</button>
                 {demoRows.length ? <button type="button" className={`boq-btn is-quiet${filter === 'demo' ? ' is-active' : ''}`} onClick={() => setFilter('demo')}>بيانات تجريبية ({demoRows.length})</button> : null}
-                <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الشغّالة كلها ({rows.length - proposed.length})</button>
+                <button type="button" className={`boq-btn is-quiet${filter === 'all' ? ' is-active' : ''}`} onClick={() => setFilter('all')}>الشغّالة كلها ({rows.filter((r) => !isProposal(statusOf(r)) && statusOf(r) !== 'rejected').length})</button>
                 <span className="boq-review-bulklabel">إجراءات جماعية:</span>
                 <button type="button" className="boq-btn is-quiet" disabled={auditBusy} onClick={runAudit}>{auditBusy ? 'المدقق شغّال...' : 'شغّل مدقق النظام'}</button>
                 {proposedTotal > 0 ? <button type="button" className="boq-btn is-quiet" onClick={acceptShown}>اعتماد كل المقترحات ({proposedTotal})</button> : null}
                 {suggestedTotal > 0 && !bulkRejectAsk ? <button type="button" className="boq-btn is-quiet" onClick={() => setBulkRejectAsk(true)}>ارفض كل الاقتراحات ({suggestedTotal})</button> : null}
-                {bulkRejectAsk ? <span className="boq-impact is-bad">هتشيل <b>{suggestedTotal}</b> اقتراح مرة واحدة — علاقاتك الأصلية مش هتتأثر. <button type="button" className="boq-btn is-danger" onClick={doBulkReject}>أيوه، ارفضهم كلهم</button> <button type="button" className="boq-linkbtn" onClick={() => setBulkRejectAsk(false)}>إلغاء</button></span> : null}
+                {bulkRejectAsk ? <span className="boq-impact is-bad">هتشيل <b>{suggestedTotal}</b> اقتراح مرة واحدة — اللي حالته «شغّالة — مستنية اعتمادك» هيتشال من الحساب والتواريخ ممكن تتغير، والمقترح المش شغّال مش هيأثر. <button type="button" className="boq-btn is-danger" onClick={doBulkReject}>أيوه، ارفضهم كلهم</button> <button type="button" className="boq-linkbtn" onClick={() => setBulkRejectAsk(false)}>إلغاء</button></span> : null}
                 {bulkRejectUndo ? <button type="button" className="boq-linkbtn" onClick={undoBulkReject}>تراجع عن الرفض الجماعي</button> : null}
                 {/* مفيش اعتماد جماعي: الاعتماد واحد واحد بحرس حلقة — أثر الاعتماد كله معروض كتحذير */}
                 {impact ? <span className={`boq-impact${impact.cycle || impact.t1 < impact.t0 ? ' is-bad' : ''}`}>
-                    لو اعتمدت الـ{impact.n} المعروضين كلهم: النهاية {impact.t0} ← {impact.t1} يوم عمل · الحرجة {impact.c0} ← {impact.c1}
+                    لو اعتمدت الـ{impact.n} المقترحين المش شغّالين: النهاية {impact.t0} ← {impact.t1} يوم عمل · الحرجة {impact.c0} ← {impact.c1} (الشغّالة مستنية اعتمادك داخلة الحساب أصلًا)
                     {impact.cycle ? ' · هيطلع حلقة دائرية — مفيش اعتماد جماعي، اعتمد واحد واحد' : ''}
                 </span> : null}
             </div>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { TERM_TIP, LINK_LABEL, TRADE_LABEL, wouldCycle, type Computed, type Item, type LinkType, type Project, arRel } from './boq';
+import { TERM_TIP, LINK_LABEL, TRADE_LABEL, linkStatusLabel, isActiveLink, wouldCycle, type Computed, type Item, type LinkType, type Pred, type Project, arRel } from './boq';
 import { illogicalLink } from './sanity';
 import { aiFetch } from './aiGateway';
 
@@ -31,16 +31,17 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
     const items = project.items;
     const byId = new Map(items.map((x) => [x.id, x] as [string, Item]));
     const me = byId.get(item.id) as Item;
-    const preds = me.preds.filter((p) => byId.has(p.id));
-    const succs = items.filter((x) => x.preds.some((p) => p.id === item.id));
+    const preds = me.preds.filter((p) => !p.id.startsWith('__') && byId.has(p.id));
+    const succLinks = items.flatMap((x) => x.id.startsWith('__') ? [] : x.preds.filter((p) => p.id === item.id).map((p) => ({ x, p })));
+    const succs = Array.from(new Map(succLinks.map((r) => [r.x.id, r.x])).values());
 
     const setItems = (next: Item[]) => onProject({ ...project, whatIf: null, items: next });
 
     const candidates = useMemo(() => {
         if (!picker) return [];
-        const have = new Set(picker === 'pred' ? preds.map((p) => p.id) : succs.map((s) => s.id));
+        const have = new Set(picker === 'pred' ? preds.filter(isActiveLink).map((p) => p.id) : succLinks.filter((r) => isActiveLink(r.p)).map((r) => r.x.id));
         const term = q.trim();
-        return items.filter((x) => x.id !== item.id && !have.has(x.id) && (!term || label(x).includes(term)));
+        return items.filter((x) => x.id !== item.id && !x.id.startsWith('__') && !have.has(x.id) && (!term || label(x).includes(term)));
     }, [picker, q, items, item.id, preds.length, succs.length]);
 
     const blocked = (other: Item): boolean => (picker === 'pred' ? !allowed(items, other.id, item.id) : !allowed(items, item.id, other.id));
@@ -54,7 +55,7 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
             const from = picker === 'pred' ? id : item.id;
             const to = picker === 'pred' ? item.id : id;
             if (!allowed(cur, from, to)) { skipped += 1; return; }
-            cur = cur.map((x) => (x.id === to ? { ...x, preds: x.preds.filter((p) => p.id !== from).concat([{ id: from, type, lag: 0 }]) } : x));
+            cur = cur.map((x) => (x.id === to ? { ...x, preds: x.preds.filter((p) => !(p.id === from && !isActiveLink(p))).concat([{ id: from, type, lag: 0, src: 'user' as const, status: 'accepted' as const, reason: 'ربطها المهندس يدويًا' }]) } : x));
             added += 1;
         });
         if (added) setItems(cur);
@@ -62,10 +63,10 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         setPicker(null); setChosen([]);
     };
 
-    const patchLink = (to: string, from: string, patch: { type?: LinkType; lag?: number }) =>
-        setItems(items.map((x) => (x.id === to ? { ...x, preds: x.preds.map((p) => (p.id === from ? { ...p, ...patch } : p)) } : x)));
-    const dropLink = (to: string, from: string) => {
-        setItems(items.map((x) => (x.id === to ? { ...x, preds: x.preds.filter((p) => p.id !== from) } : x)));
+    const patchLink = (to: string, from: string, oldType: LinkType, patch: { type?: LinkType; lag?: number }) =>
+        setItems(items.map((x) => (x.id === to ? { ...x, preds: x.preds.map((p) => (p.id === from && p.type === oldType ? { ...p, ...patch, src: 'user' as const, status: 'accepted' as const } : p)) } : x)));
+    const dropLink = (to: string, from: string, type: LinkType) => {
+        setItems(items.map((x) => (x.id === to ? { ...x, preds: x.preds.filter((p) => !(p.id === from && p.type === type)) } : x)));
         setMsg('اتشال الرابط.');
     };
 
@@ -77,8 +78,8 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         const pick = (list: Item[], dir: 1 | -1) => list
             .sort((a, b) => (Number(b.trade === me.trade) - Number(a.trade === me.trade)) || (dir === 1 ? st(a) - st(b) : st(b) - st(a)))
             .slice(0, 2).map((x) => x.id);
-        const before = pool.filter((x) => st(x) < mine && !preds.some((p) => p.id === x.id));
-        const after = pool.filter((x) => st(x) > mine && !succs.some((s) => s.id === x.id));
+        const before = pool.filter((x) => st(x) < mine && !preds.some((p) => p.id === x.id && isActiveLink(p)));
+        const after = pool.filter((x) => st(x) > mine && !succLinks.some((r) => r.x.id === x.id && isActiveLink(r.p)));
         // أقرب مرحلة أولًا
         const nearest = (list: Item[], dir: 1 | -1) => {
             const best = list.length ? (dir === -1 ? Math.max(...list.map(st)) : Math.min(...list.map(st))) : 0;
@@ -136,18 +137,16 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
         setAiBusy(false);
     };
 
-    const row = (it: Item, side: Side) => {
+    const row = (it: Item, side: Side, p: Pred) => {
         const to = side === 'pred' ? item.id : it.id;
         const from = side === 'pred' ? it.id : item.id;
-        const p = (byId.get(to) as Item).preds.find((x) => x.id === from);
-        if (!p) return null;
-        return <div className="boq-lprow" key={side + it.id}>
-            <span className="boq-lpname">{label(it)}</span>
-            <select className="boq-lpsel" value={p.type} aria-label="نوع العلاقة" onChange={(e) => patchLink(to, from, { type: e.target.value as LinkType })}>
+        return <div className="boq-lprow" key={side + it.id + '|' + p.type}>
+            <span className="boq-lpname">{label(it)} <small className="boq-muted">· {linkStatusLabel(p)}</small></span>
+            <select className="boq-lpsel" value={p.type} aria-label="نوع العلاقة" onChange={(e) => patchLink(to, from, p.type, { type: e.target.value as LinkType })}>
                 {(Object.keys(LINK_LABEL) as LinkType[]).map((t) => <option key={t} value={t}>{LINK_LABEL[t]}</option>)}
             </select>
-            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق الزمني (Lag) بالأيام" title={TERM_TIP.Lag} onChange={(e) => patchLink(to, from, { lag: Math.round(Number(e.target.value) || 0) })} />
-            <button type="button" className="boq-lpdel" aria-label="امسح الرابط" onClick={() => dropLink(to, from)}>×</button>
+            <input className="boq-lplag" type="number" value={p.lag} aria-label="الفارق الزمني (Lag) بالأيام" title={TERM_TIP.Lag} onChange={(e) => patchLink(to, from, p.type, { lag: Math.round(Number(e.target.value) || 0) })} />
+            <button type="button" className="boq-lpdel" aria-label="امسح الرابط" onClick={() => dropLink(to, from, p.type)}>×</button>
         </div>;
     };
 
@@ -160,13 +159,13 @@ export function LinkPanel({ item, project, stages, onProject, onClose }: Props) 
             <div className="boq-lpcol">
                 <h4 title={TERM_TIP.Pred}>بيبدأ بعد، السوابق ({preds.length})</h4>
                 {preds.length === 0 && <span className="boq-muted">مفيش سوابق.</span>}
-                {preds.map((p) => row(byId.get(p.id) as Item, 'pred'))}
+                {preds.map((p) => row(byId.get(p.id) as Item, 'pred', p))}
                 <button type="button" className="boq-btn" onClick={() => open('pred')}>ضيف سوابق</button>
             </div>
             <div className="boq-lpcol">
-                <h4 title={TERM_TIP.Succ}>بعده ييجي، اللواحق Succ ({succs.length})</h4>
-                {succs.length === 0 && <span className="boq-muted">مفيش لواحق.</span>}
-                {succs.map((s) => row(s, 'succ'))}
+                <h4 title={TERM_TIP.Succ}>بعده ييجي، اللواحق Succ ({succLinks.length})</h4>
+                {succLinks.length === 0 && <span className="boq-muted">مفيش لواحق.</span>}
+                {succLinks.map((r) => row(r.x, 'succ', r.p))}
                 <button type="button" className="boq-btn" onClick={() => open('succ')}>ضيف لواحق</button>
             </div>
         </div>

@@ -54,12 +54,12 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
     };
 
     // فلتر المسار الحرج: بيخلي الشبكة بالبنود الحرجة بس — والمستويات بتتحسب من جديد على الظاهر
-    const shown = critOnly ? schedule.items.filter((item) => item.critical) : schedule.items;
+    const shown = (critOnly ? schedule.items.filter((item) => item.critical) : schedule.items).filter((item) => !item.id.startsWith('__'));
     const byId = new Map(shown.map((item) => [item.id, item] as [string, Computed]));
     const level = new Map<string, number>();
     const ordered = shown.slice().sort((a, b) => a.es - b.es || a.code.localeCompare(b.code));
     ordered.forEach((item) => {
-        const levels = (item.preds || []).map((pred) => level.get(pred.id)).filter((value): value is number => value !== undefined);
+        const levels = (item.preds || []).filter((pred) => { const st = (pred as { status?: string }).status; return st !== 'suggested' && st !== 'rejected' && !pred.id.startsWith('__'); }).map((pred) => level.get(pred.id)).filter((value): value is number => value !== undefined);
         level.set(item.id, levels.length ? Math.max(...levels) + 1 : 0);
     });
 
@@ -142,11 +142,12 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
         });
     });
 
-    const edges: { from: { x: number; y: number }; to: { x: number; y: number }; hot: boolean }[] = [];
+    const edges: { from: { x: number; y: number }; to: { x: number; y: number }; hot: boolean; suggested: boolean }[] = [];
     shown.forEach((item) => {
         const to = position.get(item.id);
         if (!to) return;
         (item.preds || []).forEach((pred) => {
+            if ((pred as { status?: string }).status === 'rejected' || pred.id.startsWith('__')) return;
             const from = position.get(pred.id);
             const source = byId.get(pred.id);
             if (!from || !source) return;
@@ -154,6 +155,7 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                 from: { x: from.x + NODE_W, y: from.y + NODE_H / 2 },
                 to: { x: to.x, y: to.y + NODE_H / 2 },
                 hot: source.critical && item.critical,
+                suggested: (pred as { status?: string }).status === 'suggested',
             });
         });
     });
@@ -274,6 +276,8 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
                                 fill="none"
                                 stroke={edge.hot ? 'rgba(237,49,62,0.55)' : 'rgba(77,53,51,0.28)'}
                                 strokeWidth={1.2}
+                                strokeDasharray={edge.suggested ? '5 5' : undefined}
+                                opacity={edge.suggested ? 0.55 : 1}
                                 markerEnd={edge.hot ? 'url(#boq-arrow-hot)' : 'url(#boq-arrow)'}
                             />;
                         })}
@@ -321,6 +325,6 @@ export function Network({ schedule, project, openId, onPick, linkMode, selected,
             ? (linkDrag
                 ? (linkDrag.over ? `سيبه هنا: «${(byId.get(linkDrag.from) || {}).code}» هيبقى سابق لـ «${(byId.get(linkDrag.over) || {}).code}».` : 'سيب المربع على البند اللي هيشتغل بعده عشان يتربطوا.')
                 : 'تعديل العلاقات: اسحب أي مربع وافلته على مربع تاني — الأول يبقى سابق للتاني. ولو ضغطت على مربعات من غير سحب بتتحدد وتقدر تربطها مرة واحدة من اللوحة اللي فوق.')
-            : 'كل مربع بند، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج. اضغط على أي بند تعدّله.'}</p>
+            : 'كل مربع بند، والأسهم هي العلاقات المنطقية. الأحمر على المسار الحرج، والمتقطع مقترح مش شغّال لحد الاعتماد. اضغط على أي بند تعدّله.'}</p>
     </div>;
 }

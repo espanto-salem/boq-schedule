@@ -6,7 +6,7 @@
  * exactly the numbers the scheduler shows and never re-invents them.
  */
 import type { Project } from '../boq.ts';
-import { durationOf, compute, dateFor, fmtDate } from '../boq.ts';
+import { durationOf, compute, dateFor, fmtDate, isActiveLink } from '../boq.ts';
 import { CREW_SIZE_BY_TRADE } from '../analysis.ts';
 import type { OptItem, OptLink, Plan, Pool } from './model.ts';
 import type { Point } from './frontier.ts';
@@ -40,7 +40,7 @@ export function planFromProject(project: Project): Plan {
     const ids = new Set(project.items.map((it) => it.id));
     const items: OptItem[] = project.items.map((it) => {
         const preds: OptLink[] = (it.preds || [])
-            .filter((p) => p && p.id !== it.id && ids.has(p.id) && p.status !== 'suggested')
+            .filter((p) => p && p.id !== it.id && ids.has(p.id) && isActiveLink(p))
             .map((p) => ({ id: p.id, type: p.type, lag: p.lag || 0 }));
         return {
             id: it.id,

@@ -1,6 +1,6 @@
 import type { FeedbackEntry, Item, Pred, Project, LinkType } from './boq';
 import { kbPass } from './kb/wire';
-import { enTerms, findCyclePath, reachesPred, arBand, arRel } from './boq';
+import { enTerms, findCyclePath, reachesPred, arBand, arRel, isActiveLink } from './boq';
 import { auditSequencing, illogicalLink } from './sanity';
 import { STAGE_RULES, CROSS_RULES, CURING_RULES, DEFAULT_CURING_DAYS } from './kb';
 
@@ -405,7 +405,7 @@ function reaches(items: Item[], from: string, target: string): boolean {
         if (seen.has(id)) continue;
         seen.add(id);
         const it = items.find((x) => x.id === id);
-        (it ? it.preds : []).forEach((p) => stack.push(p.id));
+        (it ? it.preds : []).filter(isActiveLink).forEach((p) => stack.push(p.id));
     }
     return false;
 }
@@ -413,10 +413,18 @@ function reaches(items: Item[], from: string, target: string): boolean {
 // تحسينات هندسية على العلاقات: الحديد يتداخل مع الصب (مش FS كامل)، وأي بند من غير لاحق يتربط بالمرحلة اللي بعده.
 // ممنوع تكرار نفس السابق لنفس البند (كان بيحصل من تداخل خطوات الاشتقاق)
 function dedupePreds(items: Item[]): Item[] {
+    // الهوية = السابق + النوع: SS+FF لنفس الزوج علاقة هندسية صحيحة، والتكرار الحقيقي نفس النوع.
+    // لو فيه نسخة معلّقة ونسخة شغّالة لنفس الهوية، الشغّالة تكسب مهما كان ترتيبها.
+    const rank = (p: Pred) => p.status === 'accepted' || p.src === 'user' ? 3 : isActiveLink(p) ? 2 : p.status === 'suggested' ? 1 : 0;
     return items.map((it) => {
-        const seen = new Set<string>();
-        const preds = it.preds.filter((p) => { if (seen.has(p.id)) return false; seen.add(p.id); return true; });
-        return preds.length === it.preds.length ? it : { ...it, preds };
+        const byKey = new Map<string, Pred>();
+        (it.preds || []).forEach((p) => {
+            const key = `${p.id}|${p.type}`;
+            const old = byKey.get(key);
+            if (!old || rank(p) > rank(old)) byKey.set(key, p);
+        });
+        const preds = Array.from(byKey.values());
+        return preds.length === (it.preds || []).length ? it : { ...it, preds };
     });
 }
 
@@ -433,10 +441,10 @@ export function refineLinks(project: Project): Project {
         const preds = it.preds.map((p) => {
             const pi = info.get(p.id);
             const pr = byId.get(p.id);
-            if (!pi || !pr || pi.kind !== 'rebar' || pi.el !== mine.el || p.type !== 'FS' || p.lag !== 0) return p;
+            if (!pi || !pr || pi.kind !== 'rebar' || pi.el !== mine.el || p.type !== 'FS' || p.lag !== 0 || p.src === 'user' || p.status === 'accepted' || !p.status) return p;
             const rd = dur(pr);
             if (rd < 3) return p;
-            return { id: p.id, type: 'SS' as const, lag: Math.max(1, Math.ceil(rd * 0.4)) };
+            return { ...p, type: 'SS' as const, lag: Math.max(1, Math.ceil(rd * 0.4)) };
         });
         return { ...it, preds };
     });
@@ -545,7 +553,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
     const succ = new Map<string, string[]>();
     items.forEach((it) => { indeg.set(it.id, 0); succ.set(it.id, []); });
     // المقترحات المعلّقة مش جزء من الجدول، فمينفعش تتحسب في كشف الحلقة وتخلّي الكارت يقول إن المشروع فيه حلقة
-    const real = (it: { preds?: { id: string; status?: string }[] }) => (it.preds || []).filter((p) => p.status !== 'suggested');
+    const real = (it: { preds?: { id: string; status?: string }[] }) => (it.preds || []).filter((p) => isActiveLink(p));
     items.forEach((it) => real(it).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
     const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
     const done = new Set<string>();
@@ -574,7 +582,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
         }
     }
     // 2) رابط معكوس عن التسلسل الهندسي (دهان قبل محارة، سقف قبل أعمدة…)
-    const activeItems = items.map((item) => ({ ...item, preds: item.preds.filter((p) => p.status !== 'suggested') }));
+    const activeItems = items.map((item) => ({ ...item, preds: item.preds.filter((p) => isActiveLink(p)) }));
     const byId = new Map(activeItems.map((item) => [item.id, item]));
     const reversed = new Set<string>();
     const reportReverse = (a: Item, b: Item, reason: string) => {
@@ -605,7 +613,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
     });
     // 4) علاقات بفارق سالب: تداخل حقيقي، مش تسريع — فحص محلي بيشتغل أوفلاين
     const nameOf2 = (id: string) => { const it = items.find((x) => x.id === id); return it ? clip(it.name) : id; };
-    const realP = (it: Item) => (it.preds || []).filter((p) => p.status !== 'suggested');
+    const realP = (it: Item) => (it.preds || []).filter((p) => isActiveLink(p));
     const negs: { to: string; from: string; lag: number }[] = [];
     items.forEach((it) => realP(it).forEach((p) => { if (p.lag < 0) negs.push({ to: it.id, from: p.id, lag: p.lag }); }));
     if (negs.length) {
@@ -614,7 +622,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
     }
     // 5) نفس الزوج (سابق/لاحق) متكرر أكتر من مرة
     const seenPair = new Map<string, number>();
-    items.forEach((it) => realP(it).forEach((p) => { if (!ids.has(p.id) || p.id === it.id) return; const k = `${p.id}|${it.id}`; seenPair.set(k, (seenPair.get(k) || 0) + 1); }));
+    items.forEach((it) => realP(it).forEach((p) => { if (!ids.has(p.id) || p.id === it.id) return; const k = `${p.id}|${it.id}|${p.type}`; seenPair.set(k, (seenPair.get(k) || 0) + 1); }));
     const dups = [...seenPair.entries()].filter(([, n]) => n > 1);
     if (dups.length) {
         const ex = dups.slice(0, 3).map(([k]) => { const [from, to] = k.split('|'); return `«${nameOf2(to)}» بعد «${nameOf2(from)}»`; }).join(' · ');
@@ -637,7 +645,7 @@ export function auditLinks(project: Project, rootIds?: Set<string>): LinkIssue[]
 
 export function noSuccessor(project: Project): Item[] {
     const has = new Set<string>();
-    project.items.forEach((it) => it.preds.forEach((p) => has.add(p.id)));
+    project.items.forEach((it) => it.preds.filter(isActiveLink).forEach((p) => has.add(p.id)));
     const maxStage = Math.max(0, ...project.items.map((it) => strictStage(it.name) || it.stage || 0));
     return project.items.filter((it) => !has.has(it.id) && (strictStage(it.name) || it.stage || 0) < Math.max(13, maxStage));
 }
@@ -649,12 +657,12 @@ export function orphanReport(project: Project): { noPred: Item[]; noSucc: Item[]
     const minSt = Math.min(...stages);
     const maxSt = Math.max(...stages);
     const hasSucc = new Set<string>();
-    project.items.forEach((it) => it.preds.forEach((p) => hasSucc.add(p.id)));
+    project.items.forEach((it) => it.preds.filter(isActiveLink).forEach((p) => hasSucc.add(p.id)));
     // أول بند في المشروع (أصغر مرحلة وأصغر ترتيب) مش ناقص ربط: هو بداية الشبكة بطبيعته
     const firstIdx = project.items.reduce((best, it, i) => (stages[i] < stages[best] ? i : best), 0);
-    const noPred = project.items.filter((it, i) => i !== firstIdx && it.preds.length === 0 && stages[i] > minSt && it.pin === 0);
+    const noPred = project.items.filter((it, i) => i !== firstIdx && !it.entry && !it.preds.some(isActiveLink) && stages[i] > minSt && it.pin === 0);
     // بند من غير لاحق ومش مربوط بسابق = منعزل تماماً عن الشبكة. أما بنود آخر كل تخصص (زي الفرش) فطبيعي ميكونش ليها لاحق.
-    const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && it.preds.length === 0);
+    const noSucc = project.items.filter((it, i) => !hasSucc.has(it.id) && stages[i] < maxSt && !it.preds.some(isActiveLink));
     return { noPred, noSucc };
 }
 
@@ -670,7 +678,7 @@ export function linkGasPlant(project: Project): Project {
     const equip = items.filter((it) => GAS_EQUIP.test(it.name.slice(0, 80)) && !concrete(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
     const lag = project.curing ?? DEFAULT_CURING;
     if (bases.length) {
-        equip.forEach((it) => { it.preds = bases.filter((b) => b.id !== it.id).map((b) => ({ id: b.id, type: 'FS' as LinkType, lag, src: 'rules' as const, reason: 'معدات المحطة بتركب بعد خرسانة قواعدها ومعالجتها', conf: 'high' as const, status: 'proposed' as const })); });
+        equip.forEach((it) => { const add = bases.filter((b) => b.id !== it.id && !it.preds.some((p) => p.id === b.id)).map((b) => ({ id: b.id, type: 'FS' as LinkType, lag, src: 'rules' as const, reason: 'معدات المحطة بتركب بعد خرسانة قواعدها ومعالجتها', conf: 'high' as const, status: 'proposed' as const })); it.preds = it.preds.concat(add); });
     }
     const piping = items.filter((it) => /مواسير/.test(it.name.slice(0, 60)) && /غاز|ضغط عالي/.test(it.name) && !/اختبار|تشغيل|تسليم/.test(it.name.slice(0, 40)));
     const tests = items.filter((it) => ((/غاز/.test(it.name) && /(اختبار|فحص).*(ضغط|تشغيل)|تشغيل تجريبي|تسليم/.test(it.name)) || (/(اختبار|فحص)\s*(ال)?ضغط|تشغيل تجريبي|تسليم (ال)?محطة/.test(it.name) && !/مياه|صرف|حريق|ردم|خرسانة|شبكة/.test(it.name))) && !equip.includes(it) && (bases.length || equip.length));
@@ -691,7 +699,7 @@ export function breakCycles(project: Project): Project {
         const indeg = new Map<string, number>();
         const succ = new Map<string, string[]>();
         items.forEach((it) => { indeg.set(it.id, 0); succ.set(it.id, []); });
-        items.forEach((it) => (it.preds || []).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
+        items.forEach((it) => (it.preds || []).filter(isActiveLink).forEach((p) => { if (ids.has(p.id) && p.id !== it.id) { indeg.set(it.id, (indeg.get(it.id) || 0) + 1); (succ.get(p.id) as string[]).push(it.id); } }));
         const queue = items.filter((it) => !indeg.get(it.id)).map((it) => it.id);
         const done = new Set<string>();
         while (queue.length) {
@@ -701,7 +709,7 @@ export function breakCycles(project: Project): Project {
         }
         const rest = new Set(items.filter((it) => !done.has(it.id)).map((it) => it.id));
         if (!rest.size) break;
-        const backward = (it: Item, p: Pred) => rest.has(it.id) && rest.has(p.id) && (stageOf.get(p.id) as number) > (stageOf.get(it.id) as number);
+        const backward = (it: Item, p: Pred) => isActiveLink(p) && p.src !== 'user' && p.status !== 'accepted' && rest.has(it.id) && rest.has(p.id) && (stageOf.get(p.id) as number) > (stageOf.get(it.id) as number);
         let changed = false;
         let next = items.map((it) => {
             const keep = (it.preds || []).filter((p) => !backward(it, p));
@@ -710,19 +718,19 @@ export function breakCycles(project: Project): Project {
         });
         if (!changed) {
             // مفيش علاقة للخلف: نشيل علاقة واحدة (الأضعف: ليها لاج أو مش FS) من الحلقة
-            let cut: { id: string; pred: string } | null = null;
+            let cut: { id: string; pred: string; type: string; score: number } | null = null;
             for (const it of next) {
                 if (!rest.has(it.id)) continue;
                 for (const p of it.preds || []) {
-                    if (!rest.has(p.id)) continue;
-                    const weak = p.lag > 0 || p.type !== 'FS';
-                    if (!cut || weak) { cut = { id: it.id, pred: p.id }; if (weak) break; }
+                    if (!isActiveLink(p) || !rest.has(p.id)) continue;
+                    // الأضعف أولًا: مقترح القواعد قبل رابط الملف، وقرار المهندس/المعتمد آخر حاجة تتقطع
+                    const score = (p.status === 'proposed' ? 0 : p.src === 'user' || p.status === 'accepted' ? 3 : 1) + (p.lag > 0 || p.type !== 'FS' ? 0 : 0.5);
+                    if (!cut || score < cut.score) cut = { id: it.id, pred: p.id, type: p.type, score };
                 }
-                if (cut) break;
             }
             if (!cut) break;
             const c = cut;
-            next = next.map((it) => (it.id === c.id ? { ...it, preds: it.preds.filter((p) => p.id !== c.pred) } : it));
+            next = next.map((it) => (it.id === c.id ? { ...it, preds: it.preds.filter((p) => !(p.id === c.pred && p.type === c.type && isActiveLink(p))) } : it));
         }
         items = next;
     }
@@ -828,12 +836,12 @@ export function applyCrossRules(project: Project): Project {
 export function autoAcceptRels(project: Project): { project: Project; accepted: { itemId: string; predId: string }[] } {
     const accepted: { itemId: string; predId: string }[] = [];
     const items = project.items.map((it) => {
-        if (!it.preds.some((p) => (p.status ?? (p.src === 'user' ? 'accepted' : 'proposed')) !== 'accepted')) return it;
+        if (!it.preds.some((p) => p.status !== 'rejected' && (p.status ?? (p.src === 'user' ? 'accepted' : 'proposed')) !== 'accepted')) return it;
         return {
             ...it,
             preds: it.preds.map((p) => {
                 const st = p.status ?? (p.src === 'user' ? 'accepted' : 'proposed');
-                if (st === 'accepted') return p;
+                if (st === 'accepted' || st === 'rejected') return p;
                 accepted.push({ itemId: it.id, predId: p.id });
                 return { ...p, status: 'accepted' as const };
             }),
@@ -858,25 +866,34 @@ export function linkProjectEnds(project: Project): Project {
     const hasSucc = new Set<string>();
     real.forEach((it) => {
         (it.preds || []).forEach((p) => {
-            if (!p || !p.id || !ids.has(p.id)) return;
+            if (!p || !p.id || !ids.has(p.id) || !isActiveLink(p)) return;
             hasPred.add(it.id);
             hasSucc.add(p.id);
         });
     });
-    const looseStarts = real.filter((it) => !hasPred.has(it.id));
+    const looseStarts = real.filter((it) => !it.entry && !hasPred.has(it.id));
     const looseEnds = real.filter((it) => !hasSucc.has(it.id));
     let items = project.items.slice();
     const baseOf = (src: Item) => ({ ...src, code: '', dur: 0, qty: 0, rate: 0, manual: 0, manualSet: true, prod: 0, milestone: true as const });
-    if (looseStarts.length && !items.some((it) => it.id === '__start')) {
-        const ms: Item = { ...baseOf(looseStarts[0] as Item), id: '__start', name: 'بداية المشروع', preds: [] };
-        items = items.map((it) => (looseStarts.some((x) => x.id === it.id)
-            ? { ...it, preds: [{ id: '__start', type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط ببداية المشروع: البند ملهوش سابق', status: 'accepted' as const }, ...(it.preds || [])] }
+    if (looseStarts.length) {
+        const hasStart = items.some((it) => it.id === '__start');
+        items = items.map((it) => (looseStarts.some((x) => x.id === it.id) && !(it.preds || []).some((p) => p.id === '__start' && isActiveLink(p))
+            ? { ...it, preds: [{ id: '__start', type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط ببداية المشروع: البند ملهوش سابق شغّال', status: 'accepted' as const }, ...(it.preds || [])] }
             : it));
-        items = [ms, ...items];
+        if (!hasStart) {
+            const ms: Item = { ...baseOf(looseStarts[0] as Item), id: '__start', name: 'بداية المشروع', preds: [] };
+            items = [ms, ...items];
+        }
     }
-    if (looseEnds.length && !items.some((it) => it.id === '__finish')) {
-        const ms: Item = { ...baseOf(looseEnds[0] as Item), id: '__finish', name: 'تسليم المشروع', preds: looseEnds.map((it) => ({ id: it.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط بنهاية المشروع: البند ملهوش لاحق', status: 'accepted' as const })) };
-        items = [...items, ms];
+    if (looseEnds.length) {
+        const finish = items.find((it) => it.id === '__finish');
+        const add = looseEnds.filter((it) => !(finish?.preds || []).some((p) => p.id === it.id && isActiveLink(p)))
+            .map((it) => ({ id: it.id, type: 'FS' as LinkType, lag: 0, src: 'rules' as const, reason: 'ربط بنهاية المشروع: البند ملهوش لاحق شغّال', status: 'accepted' as const }));
+        if (finish) items = items.map((it) => (it.id === '__finish' ? { ...it, preds: (it.preds || []).concat(add) } : it));
+        else {
+            const ms: Item = { ...baseOf(looseEnds[0] as Item), id: '__finish', name: 'تسليم المشروع', preds: add };
+            items = [...items, ms];
+        }
     }
     return { ...project, items };
 }
@@ -897,18 +914,16 @@ export function relationDefects(project: Project, audit: LinkIssue[]): { total: 
     audit.forEach((a) => { if (a.kind === 'cycle' && /حلقة مقفولة/.test(a.text)) out.push({ kind: 'cycle', text: a.text }); });
     audit.forEach((a) => { if (a.kind === 'reversed') out.push({ kind: 'reversed', text: a.text }); });
     let dangling = 0;
-    const pairTypes = new Map<string, Set<string>>();
+    const exact = new Map<string, number>();
     project.items.forEach((it) => (it.preds || []).forEach((p) => {
-        if (!p || !p.id) return;
+        if (!p || !p.id || !isActiveLink(p)) return;
         if (p.id === it.id || !ids.has(p.id)) { dangling += 1; return; }
-        const k = `${p.id}>${it.id}`;
-        const set = pairTypes.get(k) || new Set<string>();
-        set.add(String(p.type));
-        pairTypes.set(k, set);
+        const k = `${p.id}>${it.id}|${p.type}`;
+        exact.set(k, (exact.get(k) || 0) + 1);
     }));
-    if (dangling) out.push({ kind: 'dangling', text: `${dangling} رابط بيشاور على بند مش موجود (أو على البند نفسه)` });
+    if (dangling) out.push({ kind: 'dangling', text: `${dangling} رابط شغّال بيشاور على بند مش موجود (أو على البند نفسه)` });
     let clash = 0;
-    pairTypes.forEach((set) => { if (set.size > 1) clash += 1; });
-    if (clash) out.push({ kind: 'typeclash', text: `${clash} زوج علاقة متسجل بنوعين مختلفين في نفس المشروع` });
+    exact.forEach((n) => { if (n > 1) clash += 1; });
+    if (clash) out.push({ kind: 'typeclash', text: `${clash} علاقة شغّالة مكررة بنفس السابق والنوع على نفس البند` });
     return { total: out.length, items: out };
 }
